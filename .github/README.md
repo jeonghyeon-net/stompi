@@ -13,7 +13,7 @@ stompi is a guitar pedal you put together from two small boards. The Raspberry P
 
 ## Status
 
-**stompi is at an early stage.** It starts up and blinks a light, but does not make any sound yet.
+stompi is in development and not ready to play yet.
 
 ## What you need
 
@@ -29,9 +29,9 @@ stompi is a guitar pedal you put together from two small boards. The Raspberry P
 
 1. Download [**stompi.img.xz**](https://github.com/jeonghyeon-net/stompi/releases/latest/download/stompi.img.xz). You do not need to unpack it.
 2. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on your computer and put the microSD card in.
-3. In Imager, choose **Raspberry Pi 5** as the device. For the operating system, choose **Use custom** at the bottom of the list and pick the file you downloaded.
+3. In Imager, choose **Raspberry Pi 5** as the device. For the operating system, choose **Use custom** and pick the file you downloaded.
 4. Choose your microSD card and write it. If Imager offers to customise the settings, skip that.
-5. Put the card in the Raspberry Pi 5 and turn on the power. The green light on the board blinks once a second when stompi is running.
+5. Put the card in the Raspberry Pi 5 and turn on the power.
 
 > [!WARNING]
 > Writing the card erases everything on it.

@@ -13,7 +13,7 @@ stompi は、2 枚の小さな基板で作るギターペダルです。Raspberr
 
 ## 開発状況
 
-**まだ初期段階です。** 今は起動してランプが点滅するだけで、音は出ません。
+開発中のため、まだ演奏には使えません。
 
 ## 必要なもの
 
@@ -29,9 +29,9 @@ stompi は、2 枚の小さな基板で作るギターペダルです。Raspberr
 
 1. [**stompi.img.xz**](https://github.com/jeonghyeon-net/stompi/releases/latest/download/stompi.img.xz) をダウンロードします。解凍は不要です。
 2. パソコンに [Raspberry Pi Imager](https://www.raspberrypi.com/software/) をインストールし、microSD カードを挿します。
-3. Imager でデバイスに **Raspberry Pi 5** を選びます。OS は一覧の一番下にある**カスタムイメージを使う**を選び、ダウンロードしたファイルを指定します。
+3. Imager でデバイスに **Raspberry Pi 5** を選びます。OS は **カスタムイメージを使う** を選び、ダウンロードしたファイルを指定します。
 4. microSD カードを選んで書き込みます。設定のカスタマイズを聞かれたら、スキップしてください。
-5. カードを Raspberry Pi 5 に挿して電源を入れます。基板の緑のランプが 1 秒に 1 回点滅すれば、正常に起動しています。
+5. カードを Raspberry Pi 5 に挿して電源を入れます。
 
 > [!WARNING]
 > カードに入っていたデータはすべて消えます。

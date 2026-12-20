@@ -1,3 +1,1 @@
 Write `stompi.img.xz` to an SD card with [Raspberry Pi Imager](https://www.raspberrypi.com/software/). Step by step: [English](https://github.com/jeonghyeon-net/stompi#install) · [한국어](https://github.com/jeonghyeon-net/stompi/blob/main/.github/translations/README.ko.md#설치하기) · [日本語](https://github.com/jeonghyeon-net/stompi/blob/main/.github/translations/README.ja.md#インストール) · [简体中文](https://github.com/jeonghyeon-net/stompi/blob/main/.github/translations/README.zh-CN.md#安装) · [繁體中文](https://github.com/jeonghyeon-net/stompi/blob/main/.github/translations/README.zh-TW.md#安裝)
-
-stompi does not make any sound yet. For now it starts up and blinks the green light.
