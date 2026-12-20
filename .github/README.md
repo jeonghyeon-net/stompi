@@ -1,51 +1,44 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <img alt="stompi: a Raspberry Pi 5 with a Pisound on top" src="assets/banner-light.svg" width="800">
+    <img alt="A Raspberry Pi 5 with a Pisound on top" src="assets/banner-light.svg" width="800">
   </picture>
 </p>
 
-<p align="center">A guitar multi-effects pedal on a Raspberry Pi 5. No operating system, just Go.</p>
+<p align="center">Turn a Raspberry Pi 5 into a guitar multi-effects pedal.</p>
 
-<p align="center"><b>English</b> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a></p>
+<p align="center"><b>English</b> · <a href="translations/README.ko.md">한국어</a> · <a href="translations/README.ja.md">日本語</a> · <a href="translations/README.zh-CN.md">简体中文</a> · <a href="translations/README.zh-TW.md">繁體中文</a></p>
 
-stompi is a guitar pedal made of a Raspberry Pi 5 and a [Pisound](https://blokas.io/pisound/) audio board. It starts in place of Linux, so the sound never has to wait for an operating system. It is built on [go-raspi5](https://github.com/jeonghyeon-net/go-raspi5).
+stompi is a guitar pedal you put together from two small boards. The Raspberry Pi 5 creates the effects, and your guitar and amp plug into the Pisound on top of it.
 
-The project is just getting started. Right now it boots and says hello. The effects come next.
+## Status
 
-## Get started
+**stompi is at an early stage.** It starts up but does not make any sound yet, so there is nothing to install for now. Setup instructions will appear here together with the first version you can play.
 
-You need [Go](https://go.dev/dl/) and the emulator [qemu-raspi5](https://github.com/jeonghyeon-net/qemu-raspi5). No board is needed for this.
+## What you need
 
-```sh
-git clone https://github.com/jeonghyeon-net/stompi && cd stompi
-export QEMU=/path/to/qemu-raspi5/qemu-system-aarch64
-go tool raspi5 run .
+| Part | What it is for |
+|---|---|
+| [Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/) | Creates the effects |
+| [Pisound](https://blokas.io/pisound/) | Connects your guitar and amp |
+| microSD card | Holds stompi |
+| Power supply for the Raspberry Pi 5 | Powers both boards |
+| Two guitar cables (6.35 mm, ¼″) | Guitar to Pisound, Pisound to amp |
+
+## How it connects
+
+```
+Guitar  →  Pisound IN  →  Pisound OUT  →  Amp
 ```
 
-It prints:
+The Pisound has two knobs: **GAIN** sets how loud your guitar goes in, and **VOLUME** sets how loud the sound comes out.
 
-```
-Hello from stompi: go1.27.5, 4 cores, 45.5 °C
-```
+## Found a problem?
 
-## On a Raspberry Pi 5
+Write to [kim@jeonghyeon.net](mailto:kim@jeonghyeon.net). stompi is a personal project: reports are welcome, but code contributions are not accepted.
 
-If the Pi already runs Linux, you can start stompi once over SSH as root. The tool prints what stompi wrote, and the Pi returns to Linux:
-
-```sh
-go tool raspi5 try root@raspberrypi.local .
-```
-
-To start it from an SD card, format the card as FAT32 and put the boot files and stompi on it. <code>/Volumes/CARD</code> stands for the card:
-
-```sh
-go tool raspi5 firmware -o /Volumes/CARD boot
-go tool raspi5 build -o /Volumes/CARD .
-```
-
-Messages appear on the debug UART, the small connector between the two HDMI ports, at 115200 baud.
+Want to look inside? See the [development notes](docs/development.md).
 
 ---
 
-Raspberry Pi is a trademark of Raspberry Pi Ltd, and Pisound is a product of Blokas. Neither company has a part in this project.
+<sub>Raspberry Pi is a trademark of Raspberry Pi Ltd, and Pisound is a product of Blokas. stompi is not affiliated with either company.</sub>
