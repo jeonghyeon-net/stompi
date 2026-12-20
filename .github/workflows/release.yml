@@ -1,0 +1,60 @@
+# Every change of the program on main becomes a release that can be written to
+# an SD card. The version is made by version.sh.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ['**.go', go.mod, go.sum, '.github/scripts/**', '.github/workflows/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Choose the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name' | .github/scripts/version.sh > version
+          echo "VERSION=$(cat version)" >> "$GITHUB_ENV"
+
+      - name: Make the SD card image
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy mtools
+          .github/scripts/image.sh
+
+      - name: Start it in the emulator
+        env:
+          QEMU_URL: https://github.com/jeonghyeon-net/qemu-raspi5/releases/download/v11.2.0-raspi5.2/qemu-raspi5-linux-x86_64.tar.gz
+          QEMU_SHA256: f3c2bf29849e9f0e0d1bf751df1e320492ec5f7862f7bca0a596d9ab6a560b83
+        run: |
+          mkdir out/qemu
+          curl -fsSL "$QEMU_URL" -o out/qemu.tar.gz
+          echo "$QEMU_SHA256  out/qemu.tar.gz" | sha256sum -c
+          tar -xzf out/qemu.tar.gz -C out/qemu
+          mcopy -i out/stompi.img@@1M ::kernel_2712.img out/kernel.img
+          timeout 30 "$(find out/qemu -name qemu-system-aarch64 -type f)" -M raspi5b -m 1G -nographic \
+            -global bcm2712-firmware.config=pciex4_reset=0 -kernel out/kernel.img < /dev/null | tee out/log || true
+          grep -q '^Hello from stompi' out/log
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          xz -9 out/stompi.img
+          gh release create "$VERSION" out/stompi.img.xz --target "$GITHUB_SHA" --title "$VERSION" --notes-file .github/docs/release-notes.md

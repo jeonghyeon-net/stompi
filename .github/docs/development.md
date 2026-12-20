@@ -17,15 +17,16 @@ go tool raspi5 run .
 go tool raspi5 try root@raspberrypi.local .
 ```
 
-This prints what stompi wrote, and the Pi returns to Linux.
+This prints what stompi wrote, and the Pi returns to Linux after three minutes at most.
 
-## From an SD card
-
-Format the card as FAT32. `/Volumes/CARD` stands for the card.
+## An SD card image
 
 ```sh
-go tool raspi5 firmware -o /Volumes/CARD boot
-go tool raspi5 build -o /Volumes/CARD .
+.github/scripts/image.sh
 ```
 
-Messages appear on the debug UART, between the two HDMI ports, at 115200 baud.
+This writes `out/stompi.img` and needs [mtools](https://www.gnu.org/software/mtools/). Messages appear on the debug UART, between the two HDMI ports, at 115200 baud.
+
+## Releases
+
+Every change of the program on `main` is built, started in the emulator and released by `.github/workflows/release.yml`. The version is the date in Korea and a hexadecimal number that starts at 1 every day: `v2026.12.21-1`, then `-2`, up to `-f`, then `-10`.

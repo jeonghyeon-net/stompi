@@ -13,7 +13,7 @@ stompi is a guitar pedal you put together from two small boards. The Raspberry P
 
 ## Status
 
-**stompi is at an early stage.** It starts up but does not make any sound yet, so there is nothing to install for now. Setup instructions will appear here together with the first version you can play.
+**stompi is at an early stage.** It starts up and blinks a light, but does not make any sound yet.
 
 ## What you need
 
@@ -24,6 +24,19 @@ stompi is a guitar pedal you put together from two small boards. The Raspberry P
 | microSD card | Holds stompi |
 | Power supply for the Raspberry Pi 5 | Powers both boards |
 | Two guitar cables (6.35 mm, ¼″) | Guitar to Pisound, Pisound to amp |
+
+## Install
+
+1. Download [**stompi.img.xz**](https://github.com/jeonghyeon-net/stompi/releases/latest/download/stompi.img.xz). You do not need to unpack it.
+2. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on your computer and put the microSD card in.
+3. In Imager, choose **Raspberry Pi 5** as the device. For the operating system, choose **Use custom** at the bottom of the list and pick the file you downloaded.
+4. Choose your microSD card and write it. If Imager offers to customise the settings, skip that.
+5. Put the card in the Raspberry Pi 5 and turn on the power. The green light on the board blinks once a second when stompi is running.
+
+> [!WARNING]
+> Writing the card erases everything on it.
+
+To update, download the newest file and write the card again.
 
 ## How it connects
 
@@ -38,6 +51,10 @@ The Pisound has two knobs: **GAIN** sets how loud your guitar goes in, and **VOL
 Write to [kim@jeonghyeon.net](mailto:kim@jeonghyeon.net). stompi is a personal project: reports are welcome, but code contributions are not accepted.
 
 Want to look inside? See the [development notes](docs/development.md).
+
+## License
+
+stompi is free to use, also on stage, under the [GPL-3.0](../LICENSE). If you pass on a changed version, you have to publish its source code under the same license. stompi comes without any warranty: you use it at your own risk.
 
 ---
 

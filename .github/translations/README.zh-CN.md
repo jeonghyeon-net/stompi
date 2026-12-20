@@ -13,7 +13,7 @@ stompi 是一款由两块小电路板组成的吉他效果器。树莓派 5 负�
 
 ## 项目进度
 
-**项目仍处于早期阶段。** 目前只能启动，还不会发出声音，因此暂时没有可安装的版本。第一个可以演奏的版本完成后，安装方法会写在这里。
+**项目仍处于早期阶段。** 目前只会启动并闪烁指示灯，还不会发出声音。
 
 ## 所需物品
 
@@ -24,6 +24,19 @@ stompi 是一款由两块小电路板组成的吉他效果器。树莓派 5 负�
 | microSD 卡 | 存放 stompi |
 | 树莓派 5 电源适配器 | 为两块电路板供电 |
 | 两根吉他线（6.35 mm） | 连接吉他与 Pisound、Pisound 与音箱 |
+
+## 安装
+
+1. 下载 [**stompi.img.xz**](https://github.com/jeonghyeon-net/stompi/releases/latest/download/stompi.img.xz)，无需解压。
+2. 在电脑上安装 [Raspberry Pi Imager](https://www.raspberrypi.com/software/)，并插入 microSD 卡。
+3. 在 Imager 中将设备选为 **Raspberry Pi 5**，操作系统选择列表最下方的**使用自定义镜像**，然后选中下载的文件。
+4. 选择 microSD 卡并开始写入。如果询问是否自定义设置，请跳过。
+5. 将卡插入树莓派 5 并接通电源。电路板上的绿灯每秒闪烁一次，就说明 stompi 已正常运行。
+
+> [!WARNING]
+> 写入会清除卡上的所有内容。
+
+更新时，下载最新的文件并重新写入即可。
 
 ## 连接方法
 
@@ -38,6 +51,10 @@ Pisound 上有两个旋钮：**GAIN** 调节吉他的输入大小，**VOLUME** �
 请发送邮件至 [kim@jeonghyeon.net](mailto:kim@jeonghyeon.net)。stompi 是个人项目，欢迎反馈问题，但不接受代码贡献。
 
 想了解内部实现，请看[开发文档](../docs/development.md)（英文）。
+
+## 许可证
+
+stompi 采用 [GPL-3.0](../../LICENSE) 许可证，任何人都可以免费使用，包括用于演出。如果分发修改后的版本，必须以相同的许可证公开其源代码。stompi 不提供任何担保，使用风险由您自行承担。
 
 ---
 
