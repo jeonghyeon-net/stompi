@@ -32,6 +32,7 @@ jobs:
             ~/.cache/go-raspi5
             ~/.cache/tamago-go
           key: tamago-${{ runner.os }}-${{ hashFiles('firmware/go.sum') }}
+          restore-keys: tamago-${{ runner.os }}-
 
       - name: Choose the version
         env:
