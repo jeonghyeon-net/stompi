@@ -5,7 +5,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: ['firmware/**', '.github/scripts/**', '.github/workflows/**']
+    paths: ['firmware/**', '.github/scripts/**']
   workflow_dispatch:
 
 permissions:
@@ -55,9 +55,10 @@ jobs:
           echo "$QEMU_SHA256  out/qemu.tar.gz" | sha256sum -c
           tar -xzf out/qemu.tar.gz -C out/qemu
           mcopy -i out/stompi.img@@1M ::kernel_2712.img out/kernel.img
-          timeout 30 "$(find out/qemu -name qemu-system-aarch64 -type f)" -M raspi5b -m 1G -nographic \
-            -global bcm2712-firmware.config=pciex4_reset=0 -kernel out/kernel.img < /dev/null | tee out/log || true
-          grep -q '^Hello from stompi' out/log
+          "$(find out/qemu -name qemu-system-aarch64 -type f)" -M raspi5b -m 1G -nographic \
+            -global bcm2712-firmware.config=pciex4_reset=0 -kernel out/kernel.img < /dev/null > out/log &
+          timeout 60 sh -c "until grep '^Hello from stompi' out/log; do sleep 0.2; done"
+          kill $!
 
       - name: Publish
         env:
