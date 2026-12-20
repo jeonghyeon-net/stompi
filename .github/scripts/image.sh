@@ -1,7 +1,8 @@
 #!/bin/sh
 # Makes out/stompi.img, ready to be written to an SD card: one FAT32 partition
-# with stompi, the boot files of the Raspberry Pi 5 and the licenses.
-# VERSION, if set, is written to version.txt on the card.
+# with stompi, the boot files of the Raspberry Pi 5, the firmware of its Wi-Fi
+# chip and the licenses. Also makes out/stompi.update, stompi alone, for pedals
+# that have it already. VERSION, if set, becomes the version.
 # Needs Go, curl and mtools.
 set -eu
 cd "$(dirname "$0")/../.."
@@ -12,27 +13,36 @@ mkdir -p "$card/licenses"
 cp LICENSE "$card/licenses/stompi.txt"
 cd firmware
 
+[ -z "${VERSION:-}" ] || echo "$VERSION" > version.txt
 go tool raspi5 build -o "$card" .
+gzip -9nc "$card/kernel_2712.img" > ../out/stompi.update
+# Updates need the names that update.go describes.
+sed -i.old /^kernel=/d "$card/config.txt" && rm "$card/config.txt.old"
+(cat "$card/config.txt" && echo kernel=kernel8.img) > "$card/tryboot.txt"
 go tool raspi5 firmware -o "$card" boot >/dev/null
+go tool raspi5 firmware -o "$card/wifi" wifi >/dev/null
 
 go list -e -deps -tags tamago -f '{{with .Module}}{{.Path}} {{.Dir}}{{end}}' . | sort -u |
 while read -r path dir; do
-	[ "$path" = github.com/jeonghyeon-net/stompi/firmware ] || cp "$dir/LICENSE" "$card/licenses/$(basename "$path").txt"
+	[ "$path" = github.com/jeonghyeon-net/stompi/firmware ] || cp "$dir"/LICENSE* "$card/licenses/$(echo "$path" | tr / -).txt"
 done
 raw=https://raw.githubusercontent.com
 curl -fsSL "$raw/golang/go/$(go env GOVERSION)/LICENSE" -o "$card/licenses/go.txt"
 firmware=65b6a5a78b5b8e9e9f1832ade0bb8749bca72c98
 curl -fsSL "$raw/raspberrypi/firmware/$firmware/boot/COPYING.linux" -o "$card/licenses/linux.txt"
+wifi=323b1ec66b69c7b8f0f5cfa47e282d085b2e129e
+curl -fsSL "$raw/RPi-Distro/firmware-nonfree/$wifi/debian/copyright" -o "$card/licenses/wifi.txt"
 cat > "$card/licenses/README.txt" <<END
 The .dtb files come from Linux for the Raspberry Pi, under the license in
 linux.txt. Their source: https://github.com/raspberrypi/linux
 The files themselves: https://github.com/raspberrypi/firmware/tree/$firmware/boot
+The files in wifi are the firmware of the Wi-Fi chip, under the license of
+Cypress in wifi.txt: https://github.com/RPi-Distro/firmware-nonfree/tree/$wifi
 kernel_2712.img is stompi, under the license in stompi.txt. Its source:
 https://github.com/jeonghyeon-net/stompi
 The other files here are the licenses of the software it contains.
 END
 chmod -R u+w "$card"
-echo "${VERSION:-development}" > "$card/version.txt"
 
 dd if=/dev/zero of="$img" bs=512 count=0 seek=$((start + size)) 2>/dev/null
 # partition table: one entry, type 0x0c (FAT32), from sector 2048, 129024 long

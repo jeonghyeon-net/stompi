@@ -1,0 +1,51 @@
+# Builds the phone app.
+name: App
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            build: apk
+          - os: macos-latest
+            build: ios --no-codesign
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/flutter
+            ~/.pub-cache
+            ~/.gradle/caches
+            ~/.npm
+          key: app-${{ runner.os }}-${{ hashFiles('app/pubspec.lock', 'app/ui/package-lock.json') }}
+      - run: |
+          [ -d ~/flutter ] || git clone -q --depth 1 --branch 3.50.1 https://github.com/flutter/flutter ~/flutter
+          echo ~/flutter/bin >> "$GITHUB_PATH"
+      - run: npm ci && npm run build
+        working-directory: app/ui
+      - run: flutter build ${{ matrix.build }}
+        working-directory: app
+      - uses: actions/upload-artifact@v7
+        if: matrix.build == 'apk'
+        with:
+          name: stompi.apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk

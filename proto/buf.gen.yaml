@@ -1,0 +1,11 @@
+version: v2
+plugins:
+  - local: [go, -C, ../firmware, tool, protoc-gen-go]
+    out: ../firmware/gen
+    opt: paths=source_relative
+  - local: [go, -C, ../firmware, tool, protoc-gen-connect-go]
+    out: ../firmware/gen
+    opt: [paths=source_relative, package_suffix]
+  - local: protoc-gen-es
+    out: ../app/ui/src/gen
+    opt: target=ts

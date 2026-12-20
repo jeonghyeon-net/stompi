@@ -5,50 +5,54 @@ stompi is written in Go and runs without an operating system, on [go-raspi5](htt
 ## Folders
 
 ```
-proto/              what the phone and the pedal say to each other
-firmware/           the program on the pedal, in Go
-  device/pisound      sound in and out, the button, MIDI
-  audio/chain         the order of the effects, bypass
-  audio/effect        the effects
-  storage/preset      saved sounds
-  storage/model       amp models and cabinets
-  network/bluetooth   the connection to the phone
-  network/wifi        the connection to the internet
-  network/tone3000    finding and downloading tones
-  rpc                 the pedal's answers to what proto/ defines
-  update              new versions, from the phone or from GitHub
-mobile/             the phone app, in Flutter
-  lib                 start of the app, the web view, the bridge to web/
-  ios, android        the native projects
-  plugins             native add-ons in Swift and Kotlin, such as Bluetooth
-web/                the screens inside the app, in SolidJS and TypeScript
+proto/      what the phone and the pedal say to each other
+firmware/   the program on the pedal, in Go
+app/        the phone app, in Flutter
+  ui/         its screens, in SolidJS and TypeScript
 ```
 
-## In the emulator
+`proto/stompi.proto` is the contract. Go and TypeScript code is generated from it, so a call that one side does not know, or a message that does not fit, does not compile. After a change, run this in `app/ui`:
 
-You need [Go](https://go.dev/dl/) and [qemu-raspi5](https://github.com/jeonghyeon-net/qemu-raspi5). Run the commands in `firmware`.
+```sh
+npm install
+npm run generate
+```
+
+The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/phone.go` is one end, `app/lib/link.dart` the other.
+
+## The pedal
+
+You need [Go](https://go.dev/dl/). Run the commands in `firmware`. In the emulator, [qemu-raspi5](https://github.com/jeonghyeon-net/qemu-raspi5):
 
 ```sh
 export QEMU=/path/to/qemu-raspi5/qemu-system-aarch64
 go tool raspi5 run .
 ```
 
-## Once on a Raspberry Pi 5 that runs Linux
+Once on a Raspberry Pi 5 that runs Linux, whose SD card it then uses:
 
 ```sh
 go tool raspi5 try root@raspberrypi.local .
 ```
 
-This prints what stompi wrote, and the Pi returns to Linux after three minutes at most.
+This prints what stompi wrote, and the Pi returns to Linux after three minutes at most. Messages also appear on the debug UART, between the two HDMI ports, at 115200 baud, and in the app under Debug.
 
-## An SD card image
+`.github/scripts/image.sh` makes `out/stompi.img` for SD cards and `out/stompi.update` for the app. It needs [mtools](https://www.gnu.org/software/mtools/).
+
+## The app
+
+You need [Flutter](https://docs.flutter.dev/get-started/install) and [Node.js](https://nodejs.org). Run this in `app`:
 
 ```sh
-.github/scripts/image.sh
+npm --prefix ui install
+npm --prefix ui run build
+flutter run --release
 ```
 
-This writes `out/stompi.img` and needs [mtools](https://www.gnu.org/software/mtools/). Messages appear on the debug UART, between the two HDMI ports, at 115200 baud.
+## Updates
+
+A pedal that is in a Wi-Fi network looks for a new release every day, the app can also send one over Bluetooth. The pedal runs it at the next start. If it does not work, the old version comes back by itself: see `firmware/update.go`.
 
 ## Releases
 
-Every change of the program on `main` is built, started in the emulator and released by `.github/workflows/release.yml`. The version is the date in Korea and a hexadecimal number that starts at 1 every day: `v2026.12.21-1`, then `-2`, up to `-f`, then `-10`.
+Every change of the pedal's program on `main` is released by `.github/workflows/release.yml`, so test before you push. The version is the date in Korea and a hexadecimal number that starts at 1 every day: `v2026.12.21-1`, then `-2`, up to `-f`, then `-10`.

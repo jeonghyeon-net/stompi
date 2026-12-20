@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package stompi;
+
+import "google/protobuf/empty.proto";
+
+option go_package = "github.com/jeonghyeon-net/stompi/firmware/gen;gen";
+
+service Pedal {
+  // The state now, and again after every change.
+  rpc Watch(google.protobuf.Empty) returns (stream State);
+  rpc SetBypass(SetBypassRequest) returns (google.protobuf.Empty);
+  // Answers once the pedal is in the network, and remembers it.
+  rpc JoinWifi(JoinWifiRequest) returns (google.protobuf.Empty);
+  // Sends the next piece of an update file.
+  rpc Upload(UploadRequest) returns (google.protobuf.Empty);
+  // Gets the newest release from GitHub, if it is another one.
+  rpc Download(google.protobuf.Empty) returns (google.protobuf.Empty);
+  // Starts the pedal again, with the update if there is one.
+  rpc Restart(google.protobuf.Empty) returns (google.protobuf.Empty);
+  rpc Debug(google.protobuf.Empty) returns (DebugResponse);
+}
+
+message State {
+  bool bypass = 1;
+  string version = 2;
+  string wifi = 3; // the network's name, empty without one
+  bool update_ready = 4;
+}
+
+message SetBypassRequest {
+  bool bypass = 1;
+}
+
+message JoinWifiRequest {
+  string name = 1;
+  string password = 2;
+}
+
+message UploadRequest {
+  uint32 offset = 1;
+  bytes data = 2;
+  bool last = 3;
+}
+
+message DebugResponse {
+  string log = 1; // its end
+  double temperature = 2; // °C
+  uint64 dropouts = 3; // blocks of audio that were lost
+}

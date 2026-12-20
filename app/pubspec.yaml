@@ -1,0 +1,23 @@
+name: stompi
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  file_selector: ^1.1.0
+  flutter:
+    sdk: flutter
+  http2: ^3.2.1
+  shared_preferences: ^2.5.6
+  universal_ble: ^3.5.1
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    - ui/dist/index.html
