@@ -4,19 +4,25 @@ stompi is written in Go and runs without an operating system, on [go-raspi5](htt
 
 ## Folders
 
-| Folder | What it is for |
-|---|---|
-| `firmware/` | The program on the pedal, in Go |
-| `firmware/pisound` | Sound in and out, the button, MIDI |
-| `firmware/effect` | The effects |
-| `firmware/chain` | The order of the effects, bypass |
-| `firmware/preset` | Saving and loading sounds |
-| `firmware/remote` | Control from the phone over Bluetooth |
-| `firmware/tone3000` | Finding and downloading tones |
-| `firmware/update` | New versions, over Bluetooth or from GitHub |
-| `app/shell` | The phone app around the web view, in Flutter: Bluetooth and other native functions |
-| `app/web` | The screens of the app, in SolidJS and TypeScript |
-| `protocol/` | The messages between the phone and the pedal |
+```
+proto/              what the phone and the pedal say to each other
+firmware/           the program on the pedal, in Go
+  device/pisound      sound in and out, the button, MIDI
+  audio/chain         the order of the effects, bypass
+  audio/effect        the effects
+  storage/preset      saved sounds
+  storage/model       amp models and cabinets
+  network/bluetooth   the connection to the phone
+  network/wifi        the connection to the internet
+  network/tone3000    finding and downloading tones
+  rpc                 the pedal's answers to what proto/ defines
+  update              new versions, from the phone or from GitHub
+mobile/             the phone app, in Flutter
+  lib                 start of the app, the web view, the bridge to web/
+  ios, android        the native projects
+  plugins             native add-ons in Swift and Kotlin, such as Bluetooth
+web/                the screens inside the app, in SolidJS and TypeScript
+```
 
 ## In the emulator
 
