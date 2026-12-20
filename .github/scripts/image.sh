@@ -5,17 +5,19 @@
 # Needs Go, curl and mtools.
 set -eu
 cd "$(dirname "$0")/../.."
-card=out/card img=out/stompi.img
+card=$PWD/out/card img=$PWD/out/stompi.img
 start=2048 size=129024 # sectors
 rm -rf "$card" "$img"
 mkdir -p "$card/licenses"
+cp LICENSE "$card/licenses/stompi.txt"
+cd firmware
 
 go tool raspi5 build -o "$card" .
 go tool raspi5 firmware -o "$card" boot >/dev/null
 
 go list -e -deps -tags tamago -f '{{with .Module}}{{.Path}} {{.Dir}}{{end}}' . | sort -u |
 while read -r path dir; do
-	[ "$path" = github.com/jeonghyeon-net/stompi ] || cp "$dir/LICENSE" "$card/licenses/$(basename "$path").txt"
+	[ "$path" = github.com/jeonghyeon-net/stompi/firmware ] || cp "$dir/LICENSE" "$card/licenses/$(basename "$path").txt"
 done
 raw=https://raw.githubusercontent.com
 curl -fsSL "$raw/golang/go/$(go env GOVERSION)/LICENSE" -o "$card/licenses/go.txt"
@@ -29,7 +31,6 @@ kernel_2712.img is stompi, under the license in stompi.txt. Its source:
 https://github.com/jeonghyeon-net/stompi
 The other files here are the licenses of the software it contains.
 END
-cp LICENSE "$card/licenses/stompi.txt"
 chmod -R u+w "$card"
 echo "${VERSION:-development}" > "$card/version.txt"
 

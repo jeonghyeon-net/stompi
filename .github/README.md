@@ -33,9 +33,6 @@ stompi is in development and not ready to play yet.
 4. Choose your microSD card and write it. If Imager offers to customise the settings, skip that.
 5. Put the card in the Raspberry Pi 5 and turn on the power.
 
-> [!WARNING]
-> Writing the card erases everything on it.
-
 To update, download the newest file and write the card again.
 
 ## How it connects
