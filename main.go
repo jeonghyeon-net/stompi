@@ -1,6 +1,5 @@
 //go:build tamago
 
-// Stompi is a guitar multi-effects pedal on a Raspberry Pi 5.
 package main
 
 import (
