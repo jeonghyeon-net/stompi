@@ -11,7 +11,7 @@ func init() {
 		New: func() Block { return newWah() },
 		Params: []Param{
 			switchKnob("mode", "Mode", 0, "envelope", "lfo", "pedal"),
-			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24},
+			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 6},
 			{Name: "low", Title: "Low", Unit: "Hz", Min: 80, Max: 1000, Default: 350, Log: true},
 			{Name: "high", Title: "High", Unit: "Hz", Min: 500, Max: 5000, Default: 2200, Log: true},
 			{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 15, Default: 5, Log: true},
@@ -52,7 +52,8 @@ func newWah() *wah {
 }
 
 // window is the range of levels, in octaves of amplitude, that the envelope
-// sweeps over: 40 dB, up to full scale.
+// sweeps over: 40 dB, up to full scale. The sensitivity starts at 6 dB, so
+// that a guitar that peaks around -12 dBFS opens it most of the way.
 const window = 40 / 6.0206
 
 func (w *wah) Process(x, p []float32, c *Context) {
