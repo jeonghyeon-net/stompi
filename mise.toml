@@ -18,8 +18,8 @@ _.path = ["control/ui/node_modules/.bin"]
 description = "Go and TypeScript code from proto, unless older versions would not understand it"
 dir = "proto"
 run = [
-  "rm -rf ../out/main && mkdir -p ../out/main && git -C .. archive main:proto | tar -x -C ../out/main",
-  "buf breaking --against ../out/main",
+  "rm -rf ../.github/build/main && mkdir -p ../.github/build/main && git -C .. archive main:proto | tar -x -C ../.github/build/main",
+  "buf breaking --against ../.github/build/main",
   "buf generate",
 ]
 
@@ -37,10 +37,10 @@ run = [
 run = [
   "test -z \"$(gofmt -l firmware)\" || { gofmt -l firmware; exit 1; }",
   # golangci-lint runs go, which must be TamaGo's for the pedal
-  "mkdir -p out/tamago && ln -sf \"$(mise which tamago)\" out/tamago/go",
-  "cd firmware && PATH={{config_root}}/out/tamago:$PATH GOOS=tamago GOARCH=arm64 GOOSPKG=github.com/usbarmory/tamago GOFLAGS=-tags=linkcpuinit golangci-lint run ./...",
+  "mkdir -p .github/build/tamago && ln -sf \"$(mise which tamago)\" .github/build/tamago/go",
+  "cd firmware && PATH={{config_root}}/.github/build/tamago:$PATH GOOS=tamago GOARCH=arm64 GOOSPKG=github.com/usbarmory/tamago GOFLAGS=-tags=linkcpuinit golangci-lint run ./...",
   "shfmt -d .github/scripts && shellcheck -S warning .github/scripts/*.sh",
-  "cd firmware && PATH={{config_root}}/out/tamago:$PATH GOOS=tamago GOARCH=arm64 GOOSPKG=github.com/usbarmory/tamago GOFLAGS=-tags=linkcpuinit go-arch-lint check",
+  "cd firmware && PATH={{config_root}}/.github/build/tamago:$PATH GOOS=tamago GOARCH=arm64 GOOSPKG=github.com/usbarmory/tamago GOFLAGS=-tags=linkcpuinit go-arch-lint check",
   "ast-grep scan -c .github/ast-grep/sgconfig.yml --error firmware control",
   "actionlint",
   "swift format lint --strict control/dev/bridge.swift",

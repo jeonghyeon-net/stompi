@@ -33,8 +33,8 @@ Future<void> main() async {
     }
   });
 
-  // A new out/stompi.update goes to the pedal over Wi-Fi, which then runs it.
-  final update = File('../out/stompi.update');
+  // A new .github/build/stompi.update goes to the pedal over Wi-Fi, which then runs it.
+  final update = File('../.github/build/stompi.update');
   final files = await HttpServer.bind(InternetAddress.anyIPv4, 8081);
   files.listen(
     (request) => request.response.addStream(update.openRead()).whenComplete(request.response.close),

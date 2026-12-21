@@ -43,7 +43,7 @@ go tool raspi5 try root@raspberrypi.local .
 
 This prints what StomPi wrote, and the Pi returns to Linux after three minutes at most. Messages also appear on the debug UART, between the two HDMI ports, at 115200 baud, and in the app under Debug.
 
-`.github/scripts/image.sh` makes `out/stompi.img` for SD cards and `out/stompi.update` for the app. It needs [mtools](https://www.gnu.org/software/mtools/).
+`.github/scripts/image.sh` makes `.github/build/stompi.img` for SD cards and `.github/build/stompi.update` for the app. It needs [mtools](https://www.gnu.org/software/mtools/).
 
 ## The app
 
@@ -63,7 +63,7 @@ npm --prefix ui run dev
 
 The first time, hold the pedal's button until its light blinks.
 
-While it runs, a pedal in the same Wi-Fi gets every new `out/stompi.update`, from `.github/scripts/image.sh`, and starts again with it.
+While it runs, a pedal in the same Wi-Fi gets every new `.github/build/stompi.update`, from `.github/scripts/image.sh`, and starts again with it.
 
 ## Updates
 

@@ -1,12 +1,12 @@
 #!/bin/sh
-# Makes out/stompi.img, ready to be written to an SD card: one FAT32 partition
+# Makes .github/build/stompi.img, ready to be written to an SD card: one FAT32 partition
 # with stompi, the boot files of the Raspberry Pi 5, the firmware of its Wi-Fi
-# chip and the licenses. Also makes out/stompi.update, stompi alone, for pedals
+# chip and the licenses. Also makes .github/build/stompi.update, stompi alone, for pedals
 # that have it already. VERSION, if set, becomes the version.
 # Needs Go, curl and mtools.
 set -eu
 cd "$(dirname "$0")/../.."
-card=$PWD/out/card img=$PWD/out/stompi.img
+build=$PWD/.github/build card=$build/card img=$build/stompi.img
 start=2048 size=129024 # sectors
 rm -rf "$card" "$img"
 mkdir -p "$card/licenses"
@@ -15,7 +15,7 @@ cd firmware
 
 [ -z "${VERSION:-}" ] || echo "$VERSION" >version.txt
 go tool raspi5 build -o "$card" .
-gzip -9nc "$card/kernel_2712.img" >../out/stompi.update
+gzip -9nc "$card/kernel_2712.img" >"$build/stompi.update"
 # Updates need the names that update.go describes.
 sed -i.old /^kernel=/d "$card/config.txt" && rm "$card/config.txt.old"
 (cat "$card/config.txt" && echo kernel=kernel8.img) >"$card/tryboot.txt"

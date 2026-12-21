@@ -1,4 +1,4 @@
-out/
+/.github/build/
 /control/ui/dist/
 /control/ui/node_modules/
 .DS_Store

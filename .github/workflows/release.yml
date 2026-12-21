@@ -51,5 +51,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          xz -T0 out/stompi.img
-          gh release create "$VERSION" out/stompi.img.xz out/stompi.update --target "$GITHUB_SHA" --title "$VERSION" --notes-file .github/docs/release-notes.md
+          xz -T0 .github/build/stompi.img
+          gh release create "$VERSION" .github/build/stompi.img.xz .github/build/stompi.update --target "$GITHUB_SHA" --title "$VERSION" --notes-file .github/docs/release-notes.md
