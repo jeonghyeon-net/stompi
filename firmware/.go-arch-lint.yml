@@ -22,6 +22,7 @@ vendors:
 components:
   entrypoint: { in: cmd/entrypoint }
   rig: { in: internal/rig }
+  tuner: { in: internal/tuner }
   sound: { in: internal/sound }
   effect: { in: internal/effect }
   dsp: { in: internal/dsp }
@@ -36,11 +37,14 @@ components:
   proto: { in: internal/bluetooth-low-energy/proto }
 deps:
   entrypoint:
-    mayDependOn: [rig, sound, effect, debug, update, panel, pisound, wifi, bluetooth-low-energy, proto]
+    mayDependOn: [rig, tuner, sound, effect, debug, update, panel, pisound, wifi, bluetooth-low-energy, proto]
     canUse: [tamago, go-raspi5, connect, roots]
   rig:
     mayDependOn: [effect, service, midi, proto]
     canUse: [go-raspi5, protobuf]
+  tuner:
+    mayDependOn: [service, proto]
+    canUse: [protobuf]
   sound:
     mayDependOn: [effect, pisound, service, proto]
     canUse: [protobuf]
