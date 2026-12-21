@@ -98,26 +98,62 @@ func TestDelay(t *testing.T) {
 
 func TestOversampler(t *testing.T) {
 	var o Oversampler
+	var o4 Oversampler4
 	same := func(x float32) float32 { return o.Process(x, func(v float32) float32 { return v }) }
+	same4 := func(x float32) float32 { return o4.Process(x, func(v float32) float32 { return v }) }
 	for _, hz := range []float64{100, 1000, 10000, 18000} {
 		near(t, "passes", gain(hz, same), 0, 0.05)
+		near(t, "passes at 4x", gain(hz, same4), 0, 0.05)
 	}
 	// a soft clipper driven by 5 kHz makes a 7th harmonic at 35 kHz, which
 	// folds to 13 kHz without oversampling
 	clip := func(v float32) float32 { return Tanh(4 * v) }
-	alias := func(f func(float32) float32) float64 {
-		var re, im float64
-		for i := range Rate {
-			y := float64(f(float32(0.5 * math.Sin(2*math.Pi*5000*float64(i)/Rate))))
-			re += y * math.Cos(2*math.Pi*13000*float64(i)/Rate)
-			im += y * math.Sin(2*math.Pi*13000*float64(i)/Rate)
-		}
-		return 20 * math.Log10(math.Hypot(re, im)/Rate+1e-12)
-	}
-	plain := alias(clip)
-	over := alias(func(x float32) float32 { return o.Process(x, clip) })
-	if plain-over < 40 {
+	plain := alias(clip, 0.5, 13000)
+	if over := alias(func(x float32) float32 { return o.Process(x, clip) }, 0.5, 13000); plain-over < 40 {
 		t.Errorf("the alias at 13 kHz is %.1f dB plain and %.1f dB oversampled", plain, over)
+	}
+	// a hard clipper makes harmonics far above: the 19th, at 95 kHz, folds to
+	// 1 kHz at four times the rate
+	hard := func(v float32) float32 { return min(max(8*v, -1), 1) }
+	if over := alias(func(x float32) float32 { return o4.Process(x, hard) }, 0.5, 1000); over > -50 {
+		t.Errorf("the alias at 1 kHz of a hard clipper at 4x is %.1f dB", over)
+	}
+}
+
+// alias returns the level in dB at hz of what f makes of a sine at 5 kHz.
+func alias(f func(float32) float32, amplitude, hz float64) float64 {
+	var re, im float64
+	for i := range Rate {
+		y := float64(f(float32(amplitude * math.Sin(2*math.Pi*5000*float64(i)/Rate))))
+		re += y * math.Cos(2*math.Pi*hz*float64(i)/Rate)
+		im += y * math.Sin(2*math.Pi*hz*float64(i)/Rate)
+	}
+	return 20 * math.Log10(2*math.Hypot(re, im)/Rate+1e-12)
+}
+
+func TestClippers(t *testing.T) {
+	var soft SoftClip
+	soft.Knees(1, 0.5)
+	var hard HardClip
+	var rectifier Rectifier
+	// slowly, they follow their curves, half a frame late
+	for i := range 2000 {
+		x := 3 * math.Sin(float64(i)*0.001)
+		mid := 3 * math.Sin((float64(i)-0.5)*0.001)
+		if i == 0 {
+			continue
+		}
+		near(t, "soft", float64(soft.Process(float32(x))), float64(soft.Curve(float32(mid))), 1e-4)
+		near(t, "hard", float64(hard.Process(float32(x))), max(min(mid, 1), -1), 1e-4)
+		near(t, "rectifier", float64(rectifier.Process(float32(x))), math.Abs(mid), 1e-4)
+	}
+	// at 5 kHz, the 7th harmonic of a hard clip folds to 13 kHz: the
+	// antiderivative takes some 8 dB off it, before any oversampling
+	var clip HardClip
+	plain := alias(func(x float32) float32 { return min(max(4*x, -1), 1) }, 0.5, 13000)
+	smooth := alias(func(x float32) float32 { return clip.Process(4 * x) }, 0.5, 13000)
+	if plain-smooth < 6 {
+		t.Errorf("the alias at 13 kHz is %.1f dB plain and %.1f dB with the antiderivative", plain, smooth)
 	}
 }
 
