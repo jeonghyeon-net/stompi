@@ -5,7 +5,7 @@
 #   rig, debug, update, panel                      what the app and MIDI change
 #   sound                                          the audio loop
 #   effect, pisound, wifi, bluetooth-low-energy    blocks and chips
-#   dsp, service, midi, proto                      what the others share
+#   dsp, nam, service, midi, proto                 what the others share
 #
 # A new library or a new way between the parts has to be added here.
 version: 3
@@ -26,6 +26,7 @@ components:
   sound: { in: internal/sound }
   effect: { in: internal/effect }
   dsp: { in: internal/dsp }
+  nam: { in: internal/nam }
   debug: { in: internal/debug }
   update: { in: internal/update }
   panel: { in: internal/panel }
@@ -49,7 +50,7 @@ deps:
     mayDependOn: [effect, pisound, service, proto]
     canUse: [protobuf]
   effect:
-    mayDependOn: [dsp]
+    mayDependOn: [dsp, nam]
   debug:
     mayDependOn: [proto]
     canUse: [go-raspi5, protobuf]
