@@ -15,8 +15,10 @@ import (
 	"github.com/jeonghyeon-net/go-raspi5/fan"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/debug"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/panel"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/pisound"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/rig"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/sound"
 	_ "golang.org/x/crypto/x509roots/fallback"
 )
@@ -29,15 +31,17 @@ var version = "development"
 func main() {
 	goos.Exit = func(int32) { board.Reboot() }
 	board.Watchdog(panel.Watchdog)
-	s := sound.New()
+	engine := effect.NewEngine()
+	s := sound.New(engine, func([]float32) {})
+	r := rig.New(engine, s.Switch)
 	d := debug.New(s.Dropouts)
 	log.SetOutput(io.MultiWriter(os.Stdout, d))
 	log.Print("stompi ", version)
 	go func() { log.Print("sound: ", s.Play()) }()
 	go cool()
-	go func() { log.Print("pisound: ", midi(s)) }()
+	go func() { log.Print("pisound: ", midi(r)) }()
 	b := bluetooth_low_energy.New()
-	go func() { log.Print(start(s, d, b)) }()
+	go func() { log.Print(start(s, r, d, b)) }()
 	log.Fatal(panel.Run(s, b))
 }
 
@@ -51,12 +55,12 @@ func cool() {
 	log.Print("fan: ", f.Auto(context.Background()))
 }
 
-// midi passes what comes into the MIDI port of the Pisound to the sound.
-func midi(s *sound.Sound) error {
+// midi passes what comes into the MIDI port of the Pisound to the rig.
+func midi(r *rig.Rig) error {
 	mcu, err := pisound.OpenMCU()
 	if err != nil {
 		return err
 	}
 	log.Printf("pisound: %+v", mcu.Info)
-	return mcu.Run(s.Receive)
+	return mcu.Run(r.Receive)
 }

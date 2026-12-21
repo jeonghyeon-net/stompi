@@ -2,9 +2,10 @@
 # uses the layers below it, so no two parts can need each other:
 #
 #   entrypoint
-#   sound, debug, update, panel                    what the pedal does
-#   pisound, wifi, bluetooth-low-energy            the chips it does it with
-#   service, midi, proto                           what the others share
+#   rig, debug, update, panel                      what the app and MIDI change
+#   sound                                          the audio loop
+#   effect, pisound, wifi, bluetooth-low-energy    blocks and chips
+#   dsp, service, midi, proto                      what the others share
 #
 # A new library or a new way between the parts has to be added here.
 version: 3
@@ -20,7 +21,10 @@ vendors:
   roots: { in: golang.org/x/crypto/x509roots/fallback }
 components:
   entrypoint: { in: cmd/entrypoint }
+  rig: { in: internal/rig }
   sound: { in: internal/sound }
+  effect: { in: internal/effect }
+  dsp: { in: internal/dsp }
   debug: { in: internal/debug }
   update: { in: internal/update }
   panel: { in: internal/panel }
@@ -32,11 +36,16 @@ components:
   proto: { in: internal/bluetooth-low-energy/proto }
 deps:
   entrypoint:
-    mayDependOn: [sound, debug, update, panel, pisound, wifi, bluetooth-low-energy, proto]
+    mayDependOn: [rig, sound, effect, debug, update, panel, pisound, wifi, bluetooth-low-energy, proto]
     canUse: [tamago, go-raspi5, connect, roots]
-  sound:
-    mayDependOn: [pisound, service, midi, proto]
+  rig:
+    mayDependOn: [effect, service, midi, proto]
     canUse: [go-raspi5, protobuf]
+  sound:
+    mayDependOn: [effect, pisound, service, proto]
+    canUse: [protobuf]
+  effect:
+    mayDependOn: [dsp]
   debug:
     mayDependOn: [proto]
     canUse: [go-raspi5, protobuf]

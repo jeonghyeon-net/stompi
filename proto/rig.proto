@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package stompi;
+
+import "google/protobuf/empty.proto";
+
+// The blocks that the sound goes through, the presets that keep them, and
+// the files they play: models of amps and impulse responses of cabinets.
+service Rig {
+  // The chain now, and again after every change.
+  rpc Watch(google.protobuf.Empty) returns (stream RigState);
+  // The presets and the files now, and again after every change.
+  rpc WatchLibrary(google.protobuf.Empty) returns (stream Library);
+  // The kinds of blocks, and their knobs.
+  rpc Kinds(google.protobuf.Empty) returns (Catalog);
+
+  // Puts a new block of a kind at a place in the chain.
+  rpc Add(AddRequest) returns (google.protobuf.Empty);
+  rpc Remove(BlockRequest) returns (google.protobuf.Empty);
+  // Moves a block to another place in the chain.
+  rpc Move(MoveRequest) returns (google.protobuf.Empty);
+  // Turns a block on or off.
+  rpc Switch(SwitchRequest) returns (google.protobuf.Empty);
+  // Turns a knob. The chain is not sent again for it.
+  rpc Set(SetRequest) returns (google.protobuf.Empty);
+  // Chooses the file a block plays.
+  rpc Choose(ChooseRequest) returns (google.protobuf.Empty);
+
+  // Loads the preset at a place, which MIDI Program Change also does.
+  rpc Load(PresetRequest) returns (google.protobuf.Empty);
+  // Keeps the chain as the preset at a place.
+  rpc Save(SaveRequest) returns (google.protobuf.Empty);
+  rpc Delete(PresetRequest) returns (google.protobuf.Empty);
+
+  // A tap of the tempo, which MIDI Control Change 64 also is.
+  rpc Tap(google.protobuf.Empty) returns (google.protobuf.Empty);
+  rpc SetTempo(SetTempoRequest) returns (google.protobuf.Empty);
+
+  // Sends the next piece of a file.
+  rpc Upload(FileUpload) returns (google.protobuf.Empty);
+  rpc DeleteFile(File) returns (google.protobuf.Empty);
+}
+
+message RigState {
+  repeated Block chain = 1;
+  int32 preset = 2; // the place of the preset loaded, -1 for none
+  bool changed = 3; // since it was loaded or saved
+  float tempo = 4; // beats a minute
+}
+
+message Block {
+  uint32 id = 1;
+  string kind = 2;
+  bool on = 3;
+  repeated float values = 4; // of the knobs, in the order of the kind's
+  string file = 5;
+}
+
+message Library {
+  repeated string presets = 1; // their names, by place: "" for an empty one
+  repeated File files = 2;
+}
+
+message File {
+  string folder = 1; // a kind's files: models or impulses
+  string name = 2;
+}
+
+message Catalog {
+  repeated Kind kinds = 1;
+}
+
+message Kind {
+  string name = 1;
+  string title = 2;
+  string group = 3;
+  repeated Param params = 4;
+  string files = 5; // the folder of files it plays, or empty
+}
+
+message Param {
+  string name = 1;
+  string title = 2;
+  string unit = 3;
+  float min = 4;
+  float max = 5;
+  float default_value = 6;
+  repeated string choices = 7; // for a switch
+  bool log = 8;
+}
+
+message AddRequest {
+  string kind = 1;
+  uint32 place = 2;
+}
+
+message BlockRequest {
+  uint32 id = 1;
+}
+
+message MoveRequest {
+  uint32 id = 1;
+  uint32 place = 2;
+}
+
+message SwitchRequest {
+  uint32 id = 1;
+  bool on = 2;
+}
+
+message SetRequest {
+  uint32 id = 1;
+  uint32 param = 2;
+  float value = 3;
+}
+
+message ChooseRequest {
+  uint32 id = 1;
+  string file = 2;
+}
+
+message PresetRequest {
+  uint32 place = 1;
+}
+
+message SaveRequest {
+  uint32 place = 1;
+  string name = 2;
+}
+
+message SetTempoRequest {
+  float tempo = 1;
+}
+
+message FileUpload {
+  File file = 1;
+  uint32 offset = 2;
+  bytes data = 3;
+  bool last = 4;
+}
+
+// A preset as the pedal keeps it.
+message Preset {
+  string name = 1;
+  repeated Block chain = 2;
+  float tempo = 3;
+}

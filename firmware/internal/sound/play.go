@@ -4,20 +4,21 @@ package sound
 
 import "github.com/jeonghyeon-net/stompi/firmware/internal/pisound"
 
-// Play passes the sound through, block by block.
+// frames is the size of a block: 64 frames, 1.3 ms.
+const frames = 64
+
+// Play runs the sound, block by block.
 func (s *Sound) Play() error {
-	stream, err := pisound.OpenAudio(48000, 64)
+	stream, err := pisound.OpenAudio(48000, frames)
 	if err != nil {
 		return err
 	}
-	block := make([]int32, 2*64)
+	block := make([]int32, 2*frames)
 	for {
 		if err := stream.Read(block); err != nil {
 			return err
 		}
-		for i := 0; i < len(block); i += 2 {
-			block[i+1] = block[i] // a guitar cable has the left channel only
-		}
+		s.engine.Run(block, s.listen)
 		if err := stream.Write(block); err != nil {
 			return err
 		}

@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package stompi;
+
+import "google/protobuf/empty.proto";
+
+// A tuner for guitar and bass.
+service Tuner {
+  // The note now, about 20 times a second while the tuner is on.
+  rpc Watch(google.protobuf.Empty) returns (stream TunerState);
+  rpc Set(TunerSettings) returns (google.protobuf.Empty);
+}
+
+message TunerSettings {
+  bool on = 1;
+  float reference = 2; // the frequency of A4, 435 to 445 Hz
+  bool mute = 3; // silences the output while the tuner is on
+}
+
+message TunerState {
+  TunerSettings settings = 1;
+  int32 note = 2; // as in MIDI, 69 for A4; -1 while nothing is heard
+  float cents = 3; // from the note, -50 to 50
+  float frequency = 4;
+}

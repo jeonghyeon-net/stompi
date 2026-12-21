@@ -7,21 +7,25 @@ import (
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/debug"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/rig"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/sound"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/update"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/wifi"
 )
 
-// start brings up what needs the card: the phones, the controller, the Wi-Fi
-// and the updates.
-func start(s *sound.Sound, d *debug.Debug, b *bluetooth_low_energy.Bluetooth) error {
+// start brings up what needs the card: the presets, the phones, the
+// controller, the Wi-Fi and the updates.
+func start(s *sound.Sound, r *rig.Rig, d *debug.Debug, b *bluetooth_low_energy.Bluetooth) error {
 	card, db, err := storage()
 	if err != nil {
 		return err
 	}
 	w, u := wifi.New(db), update.New(version, card, db)
 	offline := w.Open(card)
-	if err := b.Start(db, services(s, w, u, d), s.Receive); err != nil {
+	if err := r.Start(db, card); err != nil {
+		log.Print("rig: ", err) // the pedal still plays, and can be mended
+	}
+	if err := b.Start(db, services(s, r, w, u, d), r.Receive); err != nil {
 		return err
 	}
 	if err := u.Keep(); err != nil {

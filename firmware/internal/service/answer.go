@@ -1,5 +1,3 @@
-//go:build tamago
-
 package service
 
 import (

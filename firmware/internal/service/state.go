@@ -1,5 +1,3 @@
-//go:build tamago
-
 // Package service holds what the services of the pedal share.
 package service
 
@@ -36,6 +34,16 @@ func (s *State[T]) Change(f func(T)) {
 	s.now = next
 	close(s.changed)
 	s.changed = make(chan struct{})
+}
+
+// Quietly changes the state without telling the watchers: they see it with
+// the next change. It suits what changes often, such as a knob turning.
+func (s *State[T]) Quietly(f func(T)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := proto.CloneOf(s.now)
+	f(next)
+	s.now = next
 }
 
 // Watch sends the state now and after each change.
