@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="StomPi: Pisound を載せた Raspberry Pi 5 と、スマートフォンの StomPi Control" src="../assets/stompi.svg" width="800">
+  <img alt="StomPi: Pisound を載せた Raspberry Pi 5 と、スマートフォンの StomPi Control" src="../assets/pedal-and-phone.svg" width="800">
 </p>
 
 <p align="center">Raspberry Pi 5 で作るギター用マルチエフェクター</p>

@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="StomPi：裝上 Pisound 的樹莓派 5，以及手機上的 StomPi Control" src="../assets/stompi.svg" width="800">
+  <img alt="StomPi：裝上 Pisound 的樹莓派 5，以及手機上的 StomPi Control" src="../assets/pedal-and-phone.svg" width="800">
 </p>
 
 <p align="center">用樹莓派 5 打造的吉他綜合效果器</p>

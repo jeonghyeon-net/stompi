@@ -5,10 +5,12 @@
     .ink { fill: #14201c; }
     .muted { fill: #5a6763; }
     .shadow { fill: #14201c; opacity: .13; }
+    .link { fill: none; color: #1a9068; stroke: #1a9068; stroke-width: 4; stroke-linecap: round; }
     @media (prefers-color-scheme: dark) {
       .ink { fill: #f0f4f2; }
       .muted { fill: #9aa8a3; }
       .shadow { fill: #000; opacity: .5; }
+      .link { color: #2bb487; stroke: #2bb487; }
     }
   </style>
   <defs>
@@ -21,17 +23,44 @@
   <text class="ink" x="40" y="200" font-size="104" font-weight="600" letter-spacing="-3">StomPi</text>
   <text class="muted" x="45" y="252" font-size="29">Guitar multi-effects pedal</text>
 
+  <!-- The pedal and the phone talk over Bluetooth. -->
+  <g class="link" transform="translate(-30 0)">
+    <path d="M840 150 Q915 20 988 130" stroke-dasharray="2 12"/>
+    <path d="M832 132 L840 150 L858 144"/>
+    <path d="M970 128 L988 130 L986 112"/>
+    <circle cx="915" cy="72" r="5" fill="currentColor" stroke="none"/>
+    <path d="M901 58 a20 20 0 0 1 28 0M890 47 a35 35 0 0 1 50 0"/>
+  </g>
+
   <!-- Isometric, in tenths of a millimetre: x = (v - u) * 8.66, y = -(u + v) * 5 - z * 10,
        u along the long side of the boards, v across them, z up. -->
-  <g transform="translate(720 354) scale(.325)">
-    <!-- the phone, standing: its face is the plane v = 77, drawn in (u, z) -->
-    <path class="shadow" d="M1169.1 -115.0L857.3 -295.0L909.3 -325.0L1221.1 -145.0Z"/>
-    <g transform="matrix(-8.66 -5 0 -10 701.5 -405)">
-      <rect x="-58" y="0" width="36" height="75" rx="5" fill="#121816"/>
+  <g transform="translate(690 354) scale(.325)">
+    <!-- the phone: a folded Galaxy Z Fold8, its cover screen in the plane v = 77, drawn in (u, z) -->
+    <path class="shadow" d="M1269.6 -57.0L857.3 -295.0L923.2 -333.0L1335.4 -95.0Z"/>
+    <!-- the back half, then the front half: aluminium edges with a seam between them -->
+    <rect transform="matrix(-8.66 -5 0 -10 715.3 -413.0)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#4a5560"/>
+    <rect transform="matrix(-8.66 -5 0 -10 711.2 -410.6)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#4a5560"/>
+    <rect transform="matrix(-8.66 -5 0 -10 707.2 -408.4)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#4a5560"/>
+    <rect transform="matrix(-8.66 -5 0 -10 703.2 -406.0)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#4a5560"/>
+    <rect transform="matrix(-8.66 -5 0 -10 699.1 -403.6)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#4a5560"/>
+    <rect transform="matrix(-8.66 -5 0 -10 695.1 -401.4)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#4a5560"/>
+    <rect transform="matrix(-8.66 -5 0 -10 691.0 -399.0)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#1e2328"/>
+    <rect transform="matrix(-8.66 -5 0 -10 687.0 -396.6)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#5d6a76"/>
+    <rect transform="matrix(-8.66 -5 0 -10 683.0 -394.4)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#5d6a76"/>
+    <rect transform="matrix(-8.66 -5 0 -10 678.9 -392.0)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#5d6a76"/>
+    <rect transform="matrix(-8.66 -5 0 -10 674.9 -389.6)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#5d6a76"/>
+    <rect transform="matrix(-8.66 -5 0 -10 670.9 -387.4)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#5d6a76"/>
+    <rect transform="matrix(-8.66 -5 0 -10 666.8 -385.0)" x="-69.6" y="0" width="47.6" height="72.0" rx="3.5" fill="#5d6a76"/>
+    <!-- the side keys, on the front half -->
+    <g transform="matrix(-8.66 -5 0 -10 678.9 -392.0)" fill="#3d4650">
+      <rect x="-70.19999999999999" y="39.6" width="1.2" height="10.8" rx=".6"/>
+      <rect x="-70.19999999999999" y="30.2" width="1.2" height="6.5" rx=".6"/>
     </g>
-    <g transform="matrix(-8.66 -5 0 -10 666.8 -385)">
-      <rect x="-58" y="0" width="36" height="75" rx="5" fill="#1c2321"/>
-      <rect x="-56" y="2.5" width="32" height="70" rx="3.5" fill="url(#screen)"/>
+    <!-- the cover screen, nothing on it yet -->
+    <g transform="matrix(-8.66 -5 0 -10 666.8 -385.0)">
+      <rect x="-69.1" y=".5" width="46.6" height="71.0" rx="3.0" fill="#0b0d0f"/>
+      <rect x="-68.0" y="1.6" width="44.4" height="68.8" rx="2.1" fill="url(#screen)"/>
+      <circle cx="-45.8" cy="67.8" r="1.1" fill="#0b0d0f"/>
     </g>
     <!-- the pedal: a Raspberry Pi 5 with a Pisound on top, jacks to the front -->
     <path class="shadow" d="M-415.7 -735.0L-405.5 -739.5L-393.7 -742.3L-381.1 -743.3L-368.4 -742.3L-356.6 -739.5L-346.4 -735.0L485.0 -255.0L492.8 -249.1L497.7 -242.3L499.3 -235.0L497.7 -227.7L492.8 -220.9L485.0 -215.0L34.6 45.0L24.5 49.5L12.7 52.3L0.0 53.3L-12.7 52.3L-24.5 49.5L-34.6 45.0L-866.0 -435.0L-873.8 -440.9L-878.7 -447.7L-880.4 -455.0L-878.7 -462.3L-873.8 -469.1L-866.0 -475.0Z"  stroke-width="1.2" stroke-linejoin="round"/>
