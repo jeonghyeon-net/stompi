@@ -13,6 +13,7 @@ import (
 
 	"github.com/jeonghyeon-net/go-raspi5/board"
 	"github.com/jeonghyeon-net/go-raspi5/disk"
+	"github.com/jeonghyeon-net/go-raspi5/fan"
 	"github.com/jeonghyeon-net/go-raspi5/gpio"
 	"github.com/jeonghyeon-net/go-raspi5/kv"
 	"github.com/jeonghyeon-net/go-raspi5/sd"
@@ -29,6 +30,12 @@ func main() {
 	p := newPedal(version)
 	log.SetOutput(io.MultiWriter(os.Stdout, p))
 	log.Print("stompi ", version)
+	if f, err := fan.Open(); err != nil {
+		log.Print(err)
+	} else {
+		f.Set(255)
+		time.AfterFunc(3*time.Second, func() { log.Print("fan: ", f.RPM(), " rpm") })
+	}
 	go func() { log.Print("audio: ", p.play()) }()
 	go func() {
 		if err := p.start(); err != nil {

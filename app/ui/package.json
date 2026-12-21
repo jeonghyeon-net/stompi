@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "generate": "cd ../../proto && buf breaking --against '../.git#branch=main,subdir=proto' && buf generate",
+    "generate": "cd ../../proto && rm -rf ../out/main && mkdir -p ../out/main && git -C .. archive main:proto | tar -x -C ../out/main && buf breaking --against ../out/main && buf generate",
     "dev": "vite",
     "build": "tsc && vite build"
   },
