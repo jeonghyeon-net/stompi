@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file debug.proto.
  */
 export const file_debug: GenFile = /*@__PURE__*/
-  fileDesc("CgtkZWJ1Zy5wcm90bxIGc3RvbXBpIkEKC0RlYnVnUmVwb3J0EgsKA2xvZxgBIAEoCRITCgt0ZW1wZXJhdHVyZRgCIAEoARIQCghkcm9wb3V0cxgDIAEoBDI7CgVEZWJ1ZxIyCgNHZXQSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaEy5zdG9tcGkuRGVidWdSZXBvcnRCnwEKCmNvbS5zdG9tcGlCCkRlYnVnUHJvdG9QAVpNZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvaW50ZXJuYWwvYmx1ZXRvb3RoLWxvdy1lbmVyZ3kvcHJvdG+iAgNTWFiqAgZTdG9tcGnKAgZTdG9tcGniAhJTdG9tcGlcR1BCTWV0YWRhdGHqAgZTdG9tcGliBnByb3RvMw", [file_google_protobuf_empty]);
+  fileDesc("CgtkZWJ1Zy5wcm90bxIGc3RvbXBpInIKC0RlYnVnUmVwb3J0EgsKA2xvZxgBIAEoCRITCgt0ZW1wZXJhdHVyZRgCIAEoARIQCghkcm9wb3V0cxgDIAEoBBIMCgRsb2FkGAQgASgCEhEKCW1vc3RfbG9hZBgFIAEoAhIOCgZmYXVsdHMYBiABKAQyOwoFRGVidWcSMgoDR2V0EhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhMuc3RvbXBpLkRlYnVnUmVwb3J0Qp8BCgpjb20uc3RvbXBpQgpEZWJ1Z1Byb3RvUAFaTWdpdGh1Yi5jb20vamVvbmdoeWVvbi1uZXQvc3RvbXBpL2Zpcm13YXJlL2ludGVybmFsL2JsdWV0b290aC1sb3ctZW5lcmd5L3Byb3RvogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.DebugReport
@@ -38,6 +38,27 @@ export type DebugReport = Message<"stompi.DebugReport"> & {
    * @generated from field: uint64 dropouts = 3;
    */
   dropouts: bigint;
+
+  /**
+   * the share of a block's time that the effects take, on average
+   *
+   * @generated from field: float load = 4;
+   */
+  load: number;
+
+  /**
+   * and at most since the last report
+   *
+   * @generated from field: float most_load = 5;
+   */
+  mostLoad: number;
+
+  /**
+   * blocks in which the effects made a number that is not one
+   *
+   * @generated from field: uint64 faults = 6;
+   */
+  faults: bigint;
 };
 
 /**

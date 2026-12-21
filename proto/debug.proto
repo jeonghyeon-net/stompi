@@ -13,4 +13,7 @@ message DebugReport {
   string log = 1; // its end
   double temperature = 2; // °C
   uint64 dropouts = 3; // blocks of audio that were lost
+  float load = 4; // the share of a block's time that the effects take, on average
+  float most_load = 5; // and at most since the last report
+  uint64 faults = 6; // blocks in which the effects made a number that is not one
 }

@@ -72,6 +72,8 @@ npm --prefix ui run dev
 
 The first time, hold the pedal's button until its light blinks.
 
+Without a pedal, `npm --prefix ui run dev` alone and http://localhost:5173/?mock show the screens with made-up data, from `ui/src/mock.ts`.
+
 While it runs, a pedal in the same Wi-Fi gets every new `.github/build/stompi.update`, from `.github/scripts/image.sh`, and starts again with it.
 
 ## Updates

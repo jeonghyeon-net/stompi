@@ -105,3 +105,16 @@ func TestEngineSilencesNaN(t *testing.T) {
 		t.Errorf("%d faults", e.Faults())
 	}
 }
+
+func TestEngineLoad(t *testing.T) {
+	e := NewEngine()
+	e.Use(&Chain{Slots: []*Slot{NewSlot(1, gainKind, gain{}, true, nil)}}, false)
+	var phase float64
+	for range 100 {
+		e.Run(block(64, &phase, 0.1), func([]float32) {})
+	}
+	mean, most := e.Load()
+	if mean <= 0 || most < mean || most > 1 {
+		t.Errorf("load %v on average, %v at most", mean, most)
+	}
+}

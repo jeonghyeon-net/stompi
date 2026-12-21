@@ -11,18 +11,20 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/debug"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/rig"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/sound"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/tuner"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/update"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/wifi"
 )
 
 // services answers the calls of the app, which proto describes.
-func services(s *sound.Sound, r *rig.Rig, w *wifi.Wifi, u *update.Update, d *debug.Debug) http.Handler {
+func services(s *sound.Sound, r *rig.Rig, w *wifi.Wifi, u *update.Update, d *debug.Debug, t *tuner.Tuner) http.Handler {
 	server, mux := connect.NewServer(), http.NewServeMux()
 	proto.RegisterSoundHandler(server, s)
 	proto.RegisterRigHandler(server, r)
 	proto.RegisterWifiHandler(server, w)
 	proto.RegisterUpdateHandler(server, u)
 	proto.RegisterDebugHandler(server, d)
+	proto.RegisterTunerHandler(server, t)
 	connecthttp.Mount(mux, server)
 	return mux
 }
