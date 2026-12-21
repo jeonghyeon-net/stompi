@@ -36,7 +36,7 @@ var fuzzTrims = [3]float32{-15, -23, -20}
 // the wave over, which doubles its pitch, and clips again.
 type fuzz struct {
 	split split
-	over  dsp.Oversampler4
+	over  dsp.Oversampler8
 	swap  swap
 	in    dsp.OnePole // what couples the guitar in, and for octave the low pass first
 	gain  dsp.Smooth
@@ -114,13 +114,13 @@ func (f *fuzz) voice(v int) {
 		f.first.Knees(1, 0.6)
 	case sustain:
 		f.in.Tune(100)
-		f.high.Tune(100.0 / 4)
-		f.low.Tune(4000.0 / 4)
+		f.high.Tune(100.0 / oversampled)
+		f.low.Tune(4000.0 / oversampled)
 		f.first.Knees(1, 1)
 		f.last.Knees(1, 1)
 	case octave:
 		f.in.Tune(3000)
-		f.high.Tune(20.0 / 4)
+		f.high.Tune(20.0 / oversampled)
 		f.first.Knees(1, 1)
 		f.last.Knees(1, 1)
 	}

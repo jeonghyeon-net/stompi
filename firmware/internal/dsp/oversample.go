@@ -86,3 +86,28 @@ func (s *Oversampler4) Process(x float32, f func(float32) float32) float32 {
 	}
 	return s.Down(v)
 }
+
+// Oversampler8 is Oversampler at eight times the rate, for the hardest
+// clipping, whose harmonics would still fold back at four times.
+type Oversampler8 struct {
+	outer   Oversampler4
+	in, out halfband
+}
+
+// Up returns a frame as eight at eight times the rate.
+func (s *Oversampler8) Up(x float32) [8]float32 {
+	var v [8]float32
+	for i, a := range s.outer.Up(x) {
+		v[2*i], v[2*i+1] = s.in.up(narrow[0][:], narrow[1][:], a)
+	}
+	return v
+}
+
+// Down returns eight frames at eight times the rate as one.
+func (s *Oversampler8) Down(v [8]float32) float32 {
+	var w [4]float32
+	for i := range w {
+		w[i] = s.out.down(narrow[0][:], narrow[1][:], v[2*i], v[2*i+1])
+	}
+	return s.outer.Down(w)
+}

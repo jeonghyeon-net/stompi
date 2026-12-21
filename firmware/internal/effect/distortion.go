@@ -40,9 +40,12 @@ const rails = 3.75
 // the lows and leans on the highs; whose bandwidth narrows as its gain rises;
 // and diodes to ground that clip it, or without them its rails. A low pass
 // follows, the filter of such pedals turned the other way.
+// oversampled is how many times the rate distortion and fuzz clip at.
+const oversampled = 8
+
 type distortion struct {
 	split      split
-	over       dsp.Oversampler4
+	over       dsp.Oversampler8
 	leg1, leg2 dsp.OnePole
 	width      dsp.OnePole
 	rail       dsp.HardClip
@@ -62,13 +65,13 @@ func (d *distortion) Process(x, p []float32, _ *Context) {
 	blend, level := d.split.aim(p[4], p[5], p[2]+clips[d.swap.now].trim)
 	if d.at.aim(500 * float32(math.Pow(24, float64(p[1]/100)))) {
 		d.g1.Value, d.g2.Value = g1, g2
-		d.leg1.Tune(60.0 / 4)
-		d.leg2.Tune(1539.0 / 4)
+		d.leg1.Tune(60.0 / oversampled)
+		d.leg2.Tune(1539.0 / oversampled)
 		d.dc.Tune(10)
 		d.tone.Tune(d.at.hz())
 	}
 	// an op-amp of 1 MHz gain-bandwidth
-	d.width.Tune(min(1e6/(1+d.g1.Value+d.g2.Value), 0.45*4*Rate) / 4)
+	d.width.Tune(min(1e6/(1+d.g1.Value+d.g2.Value), 0.45*oversampled*Rate) / oversampled)
 	for i := range x {
 		low, high := d.split.parts(x[i])
 		c, fade, changed := d.swap.next(want)

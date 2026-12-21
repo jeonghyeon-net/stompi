@@ -78,9 +78,9 @@ func TestAliasing(t *testing.T) {
 		{"overdrive", map[string]float32{"drive": 100, "tone": 100}, 60},
 		{"distortion", map[string]float32{"gain": 100, "tone": 100, "clip": 2}, 60},
 		{"distortion", map[string]float32{"gain": 100, "tone": 100, "clip": 3}, 60},
-		{"distortion", map[string]float32{"gain": 100, "tone": 100}, 55},
+		{"distortion", map[string]float32{"gain": 100, "tone": 100}, 60},
 		{"fuzz", map[string]float32{"fuzz": 100, "tone": 100, "voicing": vintage}, 60},
-		{"fuzz", map[string]float32{"fuzz": 100, "tone": 100, "voicing": sustain}, 50},
+		{"fuzz", map[string]float32{"fuzz": 100, "tone": 100, "voicing": sustain}, 60},
 		{"fuzz", map[string]float32{"fuzz": 100, "tone": 100, "voicing": octave}, 60},
 	} {
 		k := Find(c.kind)
