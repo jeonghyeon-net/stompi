@@ -5,7 +5,7 @@
     .ink { fill: #14201c; }
     .muted { fill: #5a6763; }
     .shadow { fill: #14201c; opacity: .13; }
-    .link { fill: none; color: #1a9068; stroke: #1a9068; stroke-width: 4; stroke-linecap: round; }
+    .link { fill: none; color: #1a9068; stroke: #1a9068; stroke-width: 3.5; stroke-linecap: round; }
     @media (prefers-color-scheme: dark) {
       .ink { fill: #f0f4f2; }
       .muted { fill: #9aa8a3; }
@@ -23,13 +23,14 @@
   <text class="ink" x="40" y="200" font-size="104" font-weight="600" letter-spacing="-3">StomPi</text>
   <text class="muted" x="45" y="252" font-size="29">Guitar multi-effects pedal</text>
 
-  <!-- The pedal and the phone talk over Bluetooth. -->
-  <g class="link" transform="translate(-30 0)">
-    <path d="M840 150 Q915 20 988 130" stroke-dasharray="2 12"/>
-    <path d="M832 132 L840 150 L858 144"/>
-    <path d="M970 128 L988 130 L986 112"/>
-    <circle cx="915" cy="72" r="5" fill="currentColor" stroke="none"/>
-    <path d="M901 58 a20 20 0 0 1 28 0M890 47 a35 35 0 0 1 50 0"/>
+  <!-- The pedal and the phone talk without a cable: waves from each toward the other. -->
+  <g class="link">
+    <path d="M847.8 165.7A20 20 0 0 1 847.8 190.3" opacity="1"/>
+    <path d="M858.8 157.1A34 34 0 0 1 858.8 198.9" opacity="0.6"/>
+    <path d="M869.8 148.4A48 48 0 0 1 869.8 207.6" opacity="0.3"/>
+    <path d="M946.2 155.7A20 20 0 0 0 946.2 180.3" opacity="1"/>
+    <path d="M935.2 147.1A34 34 0 0 0 935.2 188.9" opacity="0.6"/>
+    <path d="M924.2 138.4A48 48 0 0 0 924.2 197.6" opacity="0.3"/>
   </g>
 
   <!-- Isometric, in tenths of a millimetre: x = (v - u) * 8.66, y = -(u + v) * 5 - z * 10,
