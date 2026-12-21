@@ -5,15 +5,6 @@ import (
 	"testing"
 )
 
-// sine returns seconds of a sine.
-func sine(hz, amplitude, seconds float64) []float32 {
-	x := make([]float32, int(seconds*Rate))
-	for i := range x {
-		x[i] = float32(amplitude * math.Sin(2*math.Pi*hz*float64(i)/Rate))
-	}
-	return x
-}
-
 // at returns the level in dB of the part of x at hz, which should hold a
 // whole number of its periods.
 func at(x []float32, hz float64) float64 {
@@ -23,14 +14,6 @@ func at(x []float32, hz float64) float64 {
 		im += float64(v) * math.Sin(2*math.Pi*hz*float64(i)/Rate)
 	}
 	return 20 * math.Log10(2*math.Hypot(re, im)/float64(len(x))+1e-15)
-}
-
-func rms(x []float32) float64 {
-	var s float64
-	for _, v := range x {
-		s += float64(v) * float64(v)
-	}
-	return math.Sqrt(s / float64(len(x)))
 }
 
 // with returns the knobs of a kind at their defaults but those named.
@@ -46,7 +29,7 @@ func with(k *Kind, values map[string]float32) func(int, []float32) {
 
 // settled plays a sine through a kind and returns the last half second.
 func settled(k *Kind, hz, amplitude float64, values map[string]float32) []float32 {
-	out := play(k.New(), k, sine(hz, amplitude, 1), with(k, values))
+	out := play(k.New(), k, sine(hz, amplitude, Rate), with(k, values))
 	return out[Rate/2:]
 }
 
@@ -125,7 +108,7 @@ func harmonics(out []float32, hz float64) (second, third float64) {
 func TestOverdrive(t *testing.T) {
 	k := Find("overdrive")
 	// quietly, below the diodes, the lows pass at 1 and the mids rise: the	// hump; the tone takes the highs down
-	g := func(hz float64) float64 { return at(settled(k, hz, 0.001, nil), hz) - at(sine(hz, 0.001, 0.5), hz) }
+	g := func(hz float64) float64 { return at(settled(k, hz, 0.001, nil), hz) - at(sine(hz, 0.001, Rate/2), hz) }
 	low, mid, high := g(100), g(1000), g(8000)
 	if mid-low < 10 || mid-high < 3 {
 		t.Errorf("at 100 Hz, 1 kHz and 8 kHz it gives %.1f, %.1f and %.1f dB", low, mid, high)
@@ -199,7 +182,7 @@ func TestNoClicks(t *testing.T) {
 		k := Find(name)
 		for i, param := range k.Params {
 			for _, ends := range [][2]float32{{param.Min, param.Max}, {param.Max, param.Min}} {
-				in := sine(220, 0.25, 1.5)
+				in := sine(220, 0.25, int(1.5*Rate))
 				out := play(k.New(), k, in, func(n int, p []float32) {
 					p[i] = ends[0]
 					if n >= Rate/2 {

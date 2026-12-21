@@ -7,7 +7,7 @@ import (
 
 // dbSine returns a sine whose level, as the mean of its square, is db.
 func dbSine(db, seconds float64) []float32 {
-	return sine(1000, math.Sqrt2*math.Pow(10, db/20), seconds)
+	return sine(1000, math.Sqrt2*math.Pow(10, db/20), int(seconds*Rate))
 }
 
 func TestGate(t *testing.T) {
