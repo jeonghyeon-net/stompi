@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="StomPi: Pisound를 끼운 라즈베리파이 5와 폰의 StomPi Control" src="../assets/banner.svg" width="800">
+  <img alt="StomPi: Pisound를 끼운 라즈베리파이 5와 폰의 StomPi Control" src="../assets/stompi.svg" width="800">
 </p>
 
 <p align="center">라즈베리파이 5로 만드는 기타 멀티 이펙터</p>

@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="StomPi: a Raspberry Pi 5 with a Pisound, and StomPi Control on a phone" src="assets/banner.svg" width="800">
+  <img alt="StomPi: a Raspberry Pi 5 with a Pisound, and StomPi Control on a phone" src="assets/stompi.svg" width="800">
 </p>
 
 <p align="center">Turn a Raspberry Pi 5 into a guitar multi-effects pedal.</p>
