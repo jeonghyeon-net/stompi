@@ -35,7 +35,7 @@ func (p *pedal) openWifi() error {
 	return nil
 }
 
-func (p *pedal) ScanWifi(ctx context.Context, _ *emptypb.Empty) (*gen.ScanWifiResponse, error) {
+func (p *pedal) Scan(ctx context.Context, _ *emptypb.Empty) (*gen.ScanResponse, error) {
 	if p.radio == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the Wi-Fi chip does not work")
 	}
@@ -43,7 +43,7 @@ func (p *pedal) ScanWifi(ctx context.Context, _ *emptypb.Empty) (*gen.ScanWifiRe
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
-	r := &gen.ScanWifiResponse{}
+	r := &gen.ScanResponse{}
 	for _, n := range found {
 		if n.SSID != "" && !slices.Contains(r.Names, n.SSID) {
 			r.Names = append(r.Names, n.SSID)
@@ -52,15 +52,15 @@ func (p *pedal) ScanWifi(ctx context.Context, _ *emptypb.Empty) (*gen.ScanWifiRe
 	return r, nil
 }
 
-func (p *pedal) JoinWifi(ctx context.Context, r *gen.JoinWifiRequest) (*emptypb.Empty, error) {
+func (p *pedal) Join(ctx context.Context, r *gen.JoinRequest) (*emptypb.Empty, error) {
 	if p.radio == nil {
 		return answer(errors.New("the Wi-Fi chip does not work"))
 	}
-	p.change(func(s *gen.State) { s.Wifi = "" })
+	p.change(func(s *gen.State) { s.Wifi.Name = "" })
 	if err := p.radio.Join(ctx, r.Name, r.Password); err != nil {
 		return answer(err)
 	}
-	p.change(func(s *gen.State) { s.Wifi = r.Name })
+	p.change(func(s *gen.State) { s.Wifi.Name = r.Name })
 	b, err := proto.Marshal(r)
 	if err != nil {
 		return answer(err)
@@ -75,10 +75,10 @@ func (p *pedal) online() error {
 		return err
 	}
 	for ; ; time.Sleep(time.Minute) {
-		if b, err := p.db.Get("wifi"); err == nil && p.now().Wifi == "" {
-			var r gen.JoinWifiRequest
+		if b, err := p.db.Get("wifi"); err == nil && p.now().Wifi.Name == "" {
+			var r gen.JoinRequest
 			if err = proto.Unmarshal(b, &r); err == nil {
-				_, err = p.JoinWifi(context.Background(), &r)
+				_, err = p.Join(context.Background(), &r)
 			}
 			if err != nil {
 				log.Print(err)

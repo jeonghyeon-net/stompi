@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package stompi;
+
+import "google/protobuf/empty.proto";
+
+// What the pedal does to the sound.
+service Sound {
+  rpc SetBypass(SetBypassRequest) returns (google.protobuf.Empty);
+}
+
+message SoundState {
+  bool bypass = 1;
+}
+
+message SetBypassRequest {
+  bool bypass = 1;
+}

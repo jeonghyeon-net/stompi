@@ -39,6 +39,9 @@ func (p *pedal) serve() error {
 	}
 	server, mux := connect.NewServer(), http.NewServeMux()
 	gen.RegisterPedalHandler(server, p)
+	gen.RegisterSoundHandler(server, p)
+	gen.RegisterWifiHandler(server, p)
+	gen.RegisterUpdateHandler(server, p)
 	connecthttp.Mount(mux, server)
 	phones := make(listener)
 	go (&http.Server{

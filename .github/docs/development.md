@@ -11,7 +11,7 @@ app/        the phone app, in Flutter
   ui/         its screens, in SolidJS and TypeScript
 ```
 
-`proto/stompi.proto` is the contract. Go and TypeScript code is generated from it, so a call that one side does not know, or a message that does not fit, does not compile. After a change, run this in `app/ui`:
+`proto` is the contract, a file for each part of the pedal. Go and TypeScript code is generated from it, so a call that one side does not know, or a message that does not fit, does not compile. Pedals and phones are updated apart, so a change must also be understood by the older versions: the generator refuses one that is not. After a change, run this in `app/ui`:
 
 ```sh
 npm install

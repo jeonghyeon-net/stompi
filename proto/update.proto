@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package stompi;
+
+import "google/protobuf/empty.proto";
+
+// New versions of the pedal's program.
+service Update {
+  // Sends the next piece of an update file.
+  rpc Upload(UploadRequest) returns (google.protobuf.Empty);
+  // Gets the newest release from GitHub, if it is another one.
+  rpc Download(google.protobuf.Empty) returns (google.protobuf.Empty);
+}
+
+message UpdateState {
+  string version = 1;
+  bool ready = 2; // runs at the next start
+}
+
+message UploadRequest {
+  uint32 offset = 1;
+  bytes data = 2;
+  bool last = 3;
+}

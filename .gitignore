@@ -1,4 +1,4 @@
-/out/
+out/
 /app/ui/dist/
 /app/ui/node_modules/
 .DS_Store

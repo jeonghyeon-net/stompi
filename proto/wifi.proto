@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package stompi;
+
+import "google/protobuf/empty.proto";
+
+// The network the pedal is in.
+service Wifi {
+  // The names of the networks nearby, the strongest first.
+  rpc Scan(google.protobuf.Empty) returns (ScanResponse);
+  // Answers once the pedal is in the network, and remembers it.
+  rpc Join(JoinRequest) returns (google.protobuf.Empty);
+}
+
+message WifiState {
+  string name = 1; // empty without a network
+}
+
+message ScanResponse {
+  repeated string names = 1;
+}
+
+message JoinRequest {
+  string name = 1;
+  string password = 2;
+}

@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package stompi;
+
+import "google/protobuf/empty.proto";
+import "sound.proto";
+import "update.proto";
+import "wifi.proto";
+
+// The pedal as a whole.
+service Pedal {
+  // The state now, and again after every change.
+  rpc Watch(google.protobuf.Empty) returns (stream State);
+  // Starts the pedal again, with the update if there is one.
+  rpc Restart(google.protobuf.Empty) returns (google.protobuf.Empty);
+  rpc Debug(google.protobuf.Empty) returns (DebugResponse);
+}
+
+message State {
+  SoundState sound = 1;
+  WifiState wifi = 2;
+  UpdateState update = 3;
+}
+
+message DebugResponse {
+  string log = 1; // its end
+  double temperature = 2; // °C
+  uint64 dropouts = 3; // blocks of audio that were lost
+}

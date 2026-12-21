@@ -92,7 +92,7 @@ func (p *pedal) install(r io.Reader) error {
 	if err := p.card.Rename(incoming, ready); err != nil {
 		return err
 	}
-	p.change(func(s *gen.State) { s.UpdateReady = true })
+	p.change(func(s *gen.State) { s.Update.Ready = true })
 	return nil
 }
 
@@ -131,7 +131,7 @@ func (p *pedal) download() error {
 	r.Body.Close()
 	latest := path.Base(r.Request.URL.Path) // it leads to releases/tag/…
 	had, _ := p.db.Get("downloaded")        // perhaps it did not work
-	if latest == p.now().Version || latest == string(had) {
+	if latest == p.now().Update.Version || latest == string(had) {
 		return nil
 	}
 	if r, err = client.Get(releases + "download/" + latest + "/stompi.update"); err != nil {

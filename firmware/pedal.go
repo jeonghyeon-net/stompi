@@ -19,7 +19,7 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-// pedal answers the calls of proto/stompi.proto.
+// pedal answers the calls in proto.
 type pedal struct {
 	card     *disk.FS
 	db       *kv.DB
@@ -37,7 +37,11 @@ type pedal struct {
 }
 
 func newPedal(version string) *pedal {
-	return &pedal{state: &gen.State{Version: version}, changed: make(chan struct{})}
+	return &pedal{state: &gen.State{
+		Sound:  &gen.SoundState{},
+		Wifi:   &gen.WifiState{},
+		Update: &gen.UpdateState{Version: version},
+	}, changed: make(chan struct{})}
 }
 
 func (p *pedal) now() *gen.State {
@@ -56,7 +60,7 @@ func (p *pedal) change(f func(*gen.State)) {
 	p.changed = make(chan struct{})
 }
 
-func (p *pedal) setBypass(on bool) { p.change(func(s *gen.State) { s.Bypass = on }) }
+func (p *pedal) setBypass(on bool) { p.change(func(s *gen.State) { s.Sound.Bypass = on }) }
 
 func (p *pedal) pair() {
 	p.pairing.Store(true)
