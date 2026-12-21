@@ -999,28 +999,6 @@ nav .dot {
   background: var(--warn);
 }
 
-.strings {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: auto;
-}
-
-.strings span {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--dim);
-}
-
-.strings .lit {
-  background: var(--accent);
-  color: #111;
-}
-
 .controls {
   display: grid;
   gap: 10px;

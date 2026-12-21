@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"connectrpc.com/connect/v2"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
@@ -28,7 +29,8 @@ func (w *Wifi) Scan(ctx context.Context, _ *emptypb.Empty) (*proto.ScanResponse,
 	}
 	r := &proto.ScanResponse{}
 	for _, n := range found {
-		if n.SSID != "" && !slices.Contains(r.Names, n.SSID) {
+		// a hidden network sends no name, or one of zero bytes
+		if strings.Trim(n.SSID, "\x00 ") != "" && !slices.Contains(r.Names, n.SSID) {
 			r.Names = append(r.Names, n.SSID)
 		}
 	}

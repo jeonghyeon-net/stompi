@@ -61,7 +61,9 @@ func (r *Rig) Start(db *kv.DB, card Card) error {
 		return err
 	}
 	if b, err := db.Get("preset"); err == nil && len(b) == 1 {
-		return r.load(int(b[0]))
+		if err := r.load(int(b[0])); err != kv.ErrNotFound {
+			return err // a preset that was deleted leaves the chain empty
+		}
 	}
 	return nil
 }

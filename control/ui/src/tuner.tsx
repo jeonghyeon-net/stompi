@@ -1,11 +1,9 @@
-import { createSignal, For, onCleanup } from "solid-js";
+import { createSignal, onCleanup } from "solid-js";
 import type { TunerState } from "./gen/tuner_pb";
-import { Chips, Dial, Icon, setTuning } from "./parts";
+import { Dial, Icon, setTuning } from "./parts";
 import { act, throttle, tuner } from "./state";
 
 const notes = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
-const strings = { Guitar: [40, 45, 50, 55, 59, 64], Bass: [28, 33, 38, 43] };
-const [instrument, setInstrument] = createSignal<keyof typeof strings>("Guitar");
 
 export function Tuner() {
   const [state, setState] = createSignal<TunerState>();
@@ -69,17 +67,7 @@ export function Tuner() {
           ? "Play a string"
           : `${state()?.frequency.toFixed(1)} Hz · ${cents() > 0 ? "+" : ""}${cents().toFixed(0)} cents`}
       </p>
-      <div class="strings">
-        <For each={strings[instrument()]}>
-          {(midi) => <span classList={{ lit: midi === note() }}>{name(midi)}</span>}
-        </For>
-      </div>
       <div class="controls">
-        <Chips
-          choices={Object.keys(strings)}
-          chosen={instrument() === "Guitar" ? 0 : 1}
-          choose={(i) => setInstrument(i ? "Bass" : "Guitar")}
-        />
         <Dial
           look="slider"
           range={{ title: "Reference A4", unit: "Hz", min: 435, max: 445, defaultValue: 440, log: false, choices: [] }}
