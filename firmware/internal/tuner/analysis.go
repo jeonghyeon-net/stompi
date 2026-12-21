@@ -65,6 +65,7 @@ type analyzer struct {
 	heard, fresh bool
 	smooth, age  float64 // cents from 440 Hz; milliseconds on the note
 	pending      int
+	candidate    float64 // cents of the note that may be new
 	median       [3]float64
 	medians      int
 	quiet        int
@@ -373,7 +374,14 @@ func (a *analyzer) track(hz float64, ok bool) {
 	}
 	const ms = 1000.0 * hop / rate
 	if !a.heard || math.Abs(c-a.smooth) > 30 {
-		if a.pending++; !a.heard || a.pending >= 2 {
+		// a new note shows once two readings in a row agree on it, so that
+		// the bite of the pick shows nothing
+		if a.pending > 0 && math.Abs(c-a.candidate) <= 30 {
+			a.pending++
+		} else {
+			a.pending, a.candidate = 1, c
+		}
+		if a.pending >= 2 {
 			a.heard, a.fresh, a.smooth, a.age, a.pending, a.medians = true, true, c, 0, 0, 0
 		}
 	} else {

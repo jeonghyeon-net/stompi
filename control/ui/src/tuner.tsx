@@ -17,11 +17,13 @@ export function Tuner() {
   const wait = setTimeout(() => set(true), 1000);
   (async () => {
     for await (const next of tuner.watch({}, { signal: stop.signal })) {
-      if (next.settings && !state()) {
-        clearTimeout(wait);
-        setReference(next.settings.reference || 440);
+      if (next.settings) {
+        if (!state()) {
+          clearTimeout(wait);
+          setReference(next.settings.reference || 440);
+        }
         setMute(next.settings.mute);
-        if (!next.settings.on) set(true);
+        if (!next.settings.on && !stop.signal.aborted) set(true);
       }
       setState(next);
     }

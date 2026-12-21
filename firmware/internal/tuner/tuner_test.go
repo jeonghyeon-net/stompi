@@ -149,12 +149,13 @@ func listen(x []float32, truth func(float64) float64, reference float64) result 
 func steady(f float64) func(float64) float64 { return func(float64) float64 { return f } }
 
 // check fails unless the note is found within accuracy cents, with no octave
-// error, and in time: 60 ms from 70 Hz up and 110 ms below.
+// error, and in time: 72 ms from 80 Hz up and 122 ms below. A note shows
+// after two readings agree on it, one step of 10.7 ms after the first.
 func check(t *testing.T, name string, f float64, r result, accuracy float64) {
 	t.Helper()
-	late := 60.0
+	late := 72.0
 	if f < 80 {
-		late = 110
+		late = 122
 	}
 	if r.first < 0 || r.first > late || r.worst > accuracy || r.octaves > 0 {
 		t.Errorf("%s %.2f Hz: first %.1f ms, error %.3f cents, %d octave errors", name, f, r.first, r.worst, r.octaves)

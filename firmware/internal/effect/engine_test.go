@@ -118,3 +118,29 @@ func TestEngineLoad(t *testing.T) {
 		t.Errorf("load %v on average, %v at most", mean, most)
 	}
 }
+
+func TestEngineMute(t *testing.T) {
+	e := NewEngine()
+	var phase float64
+	loudest := func(n int) (most int32) {
+		for range n {
+			b := block(64, &phase, 0.5)
+			e.Run(b, func([]float32) {})
+			for _, v := range b {
+				most = max(most, v, -v)
+			}
+		}
+		return most
+	}
+	loudest(10)
+	e.Mute(true)
+	loudest(20) // the fade
+	if m := loudest(10); m != 0 {
+		t.Errorf("muted, the output still reaches %d", m)
+	}
+	e.Mute(false)
+	loudest(20)
+	if m := loudest(10); m < 1<<29 {
+		t.Errorf("unmuted, the output only reaches %d", m)
+	}
+}

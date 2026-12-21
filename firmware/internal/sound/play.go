@@ -2,7 +2,12 @@
 
 package sound
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/pisound"
+import (
+	"log"
+	"time"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/pisound"
+)
 
 // frames is the size of a block: 64 frames, 1.3 ms.
 const frames = 64
@@ -14,6 +19,8 @@ func (s *Sound) Play() error {
 		return err
 	}
 	block := make([]int32, 2*frames)
+	// the converters set the rate, so it is measured once to be sure of it
+	start, counted := time.Now(), 0
 	for {
 		if err := stream.Read(block); err != nil {
 			return err
@@ -23,6 +30,9 @@ func (s *Sound) Play() error {
 			return err
 		}
 		s.dropouts.Store(stream.Overruns() + stream.Underruns())
+		if counted += frames; counted == 5*48000 {
+			log.Printf("audio: %.0f frames a second", float64(counted)/time.Since(start).Seconds())
+		}
 	}
 }
 
