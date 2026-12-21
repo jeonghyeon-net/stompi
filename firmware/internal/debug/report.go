@@ -13,9 +13,13 @@ import (
 func (d *Debug) Get(context.Context, *emptypb.Empty) (*proto.DebugReport, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	mean, most := d.sound.Load()
 	return &proto.DebugReport{
 		Log:         string(d.log),
 		Temperature: float64(board.Temperature()) / 1000,
-		Dropouts:    d.dropouts(),
+		Dropouts:    d.sound.Dropouts(),
+		Load:        mean,
+		MostLoad:    most,
+		Faults:      d.sound.Faults(),
 	}, nil
 }

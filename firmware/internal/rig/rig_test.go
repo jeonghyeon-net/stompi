@@ -144,6 +144,22 @@ func TestTempo(t *testing.T) {
 	if bpm := r.state.Get().Tempo; bpm != 150 {
 		t.Errorf("taps after a pause make %v", bpm)
 	}
+	r.tap(start.Add(10*time.Second + 420*time.Millisecond)) // the switch bounced
+	r.tap(start.Add(10*time.Second + 800*time.Millisecond))
+	r.tap(start.Add(10*time.Second + 1200*time.Millisecond))
+	if bpm := r.state.Get().Tempo; bpm != 150 {
+		t.Errorf("a bounce makes %v", bpm)
+	}
+	r.tap(start.Add(10*time.Second + 1700*time.Millisecond)) // a new tempo
+	if bpm := r.state.Get().Tempo; bpm != 120 {
+		t.Errorf("a beat far from the others makes %v", bpm)
+	}
+	for i := range 3 {
+		r.tap(start.Add(10*time.Second + 1700*time.Millisecond + time.Duration(i+1)*time.Second))
+	}
+	if bpm := r.state.Get().Tempo; bpm != 60 {
+		t.Errorf("slower taps make %v", bpm)
+	}
 	for i := range 30 {
 		r.tick(start.Add(time.Duration(i) * time.Minute / (100 * 24)))
 	}

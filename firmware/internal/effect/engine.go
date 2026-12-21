@@ -3,6 +3,7 @@ package effect
 import (
 	"math"
 	"sync/atomic"
+	"time"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 )
@@ -16,12 +17,15 @@ type Engine struct {
 	mute   atomic.Bool
 	tempo  atomic.Uint32 // float32 bits
 	faults atomic.Uint64
+	load   atomic.Uint64 // the mean and the most, in ten-thousandths of the time a block lasts
+	read   atomic.Bool   // the most was read, so it starts again
 
 	playing     *Chain
 	level       float32 // of the chain, which dips while it is changed
 	wet, volume float32 // follow the bypass and the mute
 	x, dry      [MaxFrames]float32
 	ctx         Context
+	mean, most  float32
 }
 
 type change struct {
@@ -61,6 +65,7 @@ func (e *Engine) Faults() uint64 { return e.faults.Load() }
 // sample in the high bits, and puts the sound back in both channels. listen
 // gets the input first.
 func (e *Engine) Run(frames []int32, listen func([]float32)) {
+	defer e.measure(time.Now(), len(frames)/2)
 	dsp.FlushDenormals()
 	n := min(len(frames)/2, MaxFrames)
 	x, dry := e.x[:n], e.dry[:n]
@@ -105,6 +110,25 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	if fault {
 		e.faults.Add(1)
 	}
+}
+
+// measure keeps how much of the time that a block lasts the engine took.
+func (e *Engine) measure(start time.Time, n int) {
+	share := float32(time.Since(start)) / float32(time.Second) * Rate / float32(n)
+	e.mean += 0.01 * (share - e.mean)
+	if e.read.Swap(false) {
+		e.most = 0
+	}
+	e.most = max(e.most, share)
+	e.load.Store(uint64(e.mean*1e4)<<32 | uint64(e.most*1e4))
+}
+
+// Load returns the share of the time of a block that the engine takes, on
+// average and at most, from 0 to 1. Reading it starts the most again.
+func (e *Engine) Load() (mean, most float32) {
+	v := e.load.Load()
+	e.read.Store(true)
+	return float32(v>>32) / 1e4, float32(uint32(v)) / 1e4
 }
 
 func towards(v, target, step float32) float32 {

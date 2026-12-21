@@ -20,6 +20,7 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/pisound"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/rig"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/sound"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/tuner"
 	_ "golang.org/x/crypto/x509roots/fallback"
 )
 
@@ -32,16 +33,17 @@ func main() {
 	goos.Exit = func(int32) { board.Reboot() }
 	board.Watchdog(panel.Watchdog)
 	engine := effect.NewEngine()
-	s := sound.New(engine, func([]float32) {})
+	t := tuner.New(engine.Mute)
+	s := sound.New(engine, t.Listen)
 	r := rig.New(engine, s.Switch)
-	d := debug.New(s.Dropouts)
+	d := debug.New(s)
 	log.SetOutput(io.MultiWriter(os.Stdout, d))
 	log.Print("stompi ", version)
 	go func() { log.Print("sound: ", s.Play()) }()
 	go cool()
 	go func() { log.Print("pisound: ", midi(r)) }()
 	b := bluetooth_low_energy.New()
-	go func() { log.Print(start(s, r, d, b)) }()
+	go func() { log.Print(start(s, r, d, b, t)) }()
 	log.Fatal(panel.Run(s, b))
 }
 

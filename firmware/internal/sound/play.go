@@ -28,3 +28,9 @@ func (s *Sound) Play() error {
 
 // Dropouts counts the blocks that came or went too late.
 func (s *Sound) Dropouts() uint64 { return s.dropouts.Load() }
+
+// Load is the share of a block's time that the effects take.
+func (s *Sound) Load() (mean, most float32) { return s.engine.Load() }
+
+// Faults counts the blocks in which the effects made a number that is not one.
+func (s *Sound) Faults() uint64 { return s.engine.Faults() }
