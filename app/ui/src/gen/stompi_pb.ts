@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stompi.proto.
  */
 export const file_stompi: GenFile = /*@__PURE__*/
-  fileDesc("CgxzdG9tcGkucHJvdG8SBnN0b21waSJMCgVTdGF0ZRIOCgZieXBhc3MYASABKAgSDwoHdmVyc2lvbhgCIAEoCRIMCgR3aWZpGAMgASgJEhQKDHVwZGF0ZV9yZWFkeRgEIAEoCCIiChBTZXRCeXBhc3NSZXF1ZXN0Eg4KBmJ5cGFzcxgBIAEoCCIxCg9Kb2luV2lmaVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSI7Cg1VcGxvYWRSZXF1ZXN0Eg4KBm9mZnNldBgBIAEoDRIMCgRkYXRhGAIgASgMEgwKBGxhc3QYAyABKAgiQwoNRGVidWdSZXNwb25zZRILCgNsb2cYASABKAkSEwoLdGVtcGVyYXR1cmUYAiABKAESEAoIZHJvcG91dHMYAyABKAQynQMKBVBlZGFsEjAKBVdhdGNoEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Gg0uc3RvbXBpLlN0YXRlMAESPQoJU2V0QnlwYXNzEhguc3RvbXBpLlNldEJ5cGFzc1JlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOwoISm9pbldpZmkSFy5zdG9tcGkuSm9pbldpZmlSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjcKBlVwbG9hZBIVLnN0b21waS5VcGxvYWRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjoKCERvd25sb2FkEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjkKB1Jlc3RhcnQSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSNgoFRGVidWcSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFS5zdG9tcGkuRGVidWdSZXNwb25zZUIzWjFnaXRodWIuY29tL2plb25naHllb24tbmV0L3N0b21waS9maXJtd2FyZS9nZW47Z2VuYgZwcm90bzM", [file_google_protobuf_empty]);
+  fileDesc("CgxzdG9tcGkucHJvdG8SBnN0b21waSJMCgVTdGF0ZRIOCgZieXBhc3MYASABKAgSDwoHdmVyc2lvbhgCIAEoCRIMCgR3aWZpGAMgASgJEhQKDHVwZGF0ZV9yZWFkeRgEIAEoCCIiChBTZXRCeXBhc3NSZXF1ZXN0Eg4KBmJ5cGFzcxgBIAEoCCIhChBTY2FuV2lmaVJlc3BvbnNlEg0KBW5hbWVzGAEgAygJIjEKD0pvaW5XaWZpUmVxdWVzdBIMCgRuYW1lGAEgASgJEhAKCHBhc3N3b3JkGAIgASgJIjsKDVVwbG9hZFJlcXVlc3QSDgoGb2Zmc2V0GAEgASgNEgwKBGRhdGEYAiABKAwSDAoEbGFzdBgDIAEoCCJDCg1EZWJ1Z1Jlc3BvbnNlEgsKA2xvZxgBIAEoCRITCgt0ZW1wZXJhdHVyZRgCIAEoARIQCghkcm9wb3V0cxgDIAEoBDLbAwoFUGVkYWwSMAoFV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaDS5zdG9tcGkuU3RhdGUwARI9CglTZXRCeXBhc3MSGC5zdG9tcGkuU2V0QnlwYXNzUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI8CghTY2FuV2lmaRIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoYLnN0b21waS5TY2FuV2lmaVJlc3BvbnNlEjsKCEpvaW5XaWZpEhcuc3RvbXBpLkpvaW5XaWZpUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI3CgZVcGxvYWQSFS5zdG9tcGkuVXBsb2FkUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI6CghEb3dubG9hZBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI5CgdSZXN0YXJ0EhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjYKBURlYnVnEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhUuc3RvbXBpLkRlYnVnUmVzcG9uc2VCM1oxZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvZ2VuO2dlbmIGcHJvdG8z", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.State
@@ -66,6 +66,23 @@ export const SetBypassRequestSchema: GenMessage<SetBypassRequest> = /*@__PURE__*
   messageDesc(file_stompi, 1);
 
 /**
+ * @generated from message stompi.ScanWifiResponse
+ */
+export type ScanWifiResponse = Message<"stompi.ScanWifiResponse"> & {
+  /**
+   * @generated from field: repeated string names = 1;
+   */
+  names: string[];
+};
+
+/**
+ * Describes the message stompi.ScanWifiResponse.
+ * Use `create(ScanWifiResponseSchema)` to create a new message.
+ */
+export const ScanWifiResponseSchema: GenMessage<ScanWifiResponse> = /*@__PURE__*/
+  messageDesc(file_stompi, 2);
+
+/**
  * @generated from message stompi.JoinWifiRequest
  */
 export type JoinWifiRequest = Message<"stompi.JoinWifiRequest"> & {
@@ -85,7 +102,7 @@ export type JoinWifiRequest = Message<"stompi.JoinWifiRequest"> & {
  * Use `create(JoinWifiRequestSchema)` to create a new message.
  */
 export const JoinWifiRequestSchema: GenMessage<JoinWifiRequest> = /*@__PURE__*/
-  messageDesc(file_stompi, 2);
+  messageDesc(file_stompi, 3);
 
 /**
  * @generated from message stompi.UploadRequest
@@ -112,7 +129,7 @@ export type UploadRequest = Message<"stompi.UploadRequest"> & {
  * Use `create(UploadRequestSchema)` to create a new message.
  */
 export const UploadRequestSchema: GenMessage<UploadRequest> = /*@__PURE__*/
-  messageDesc(file_stompi, 3);
+  messageDesc(file_stompi, 4);
 
 /**
  * @generated from message stompi.DebugResponse
@@ -145,7 +162,7 @@ export type DebugResponse = Message<"stompi.DebugResponse"> & {
  * Use `create(DebugResponseSchema)` to create a new message.
  */
 export const DebugResponseSchema: GenMessage<DebugResponse> = /*@__PURE__*/
-  messageDesc(file_stompi, 4);
+  messageDesc(file_stompi, 5);
 
 /**
  * @generated from service stompi.Pedal
@@ -168,6 +185,16 @@ export const Pedal: GenService<{
     methodKind: "unary";
     input: typeof SetBypassRequestSchema;
     output: typeof EmptySchema;
+  },
+  /**
+   * The names of the networks nearby, the strongest first.
+   *
+   * @generated from rpc stompi.Pedal.ScanWifi
+   */
+  scanWifi: {
+    methodKind: "unary";
+    input: typeof EmptySchema;
+    output: typeof ScanWifiResponseSchema;
   },
   /**
    * Answers once the pedal is in the network, and remembers it.

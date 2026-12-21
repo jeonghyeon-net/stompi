@@ -10,6 +10,8 @@ service Pedal {
   // The state now, and again after every change.
   rpc Watch(google.protobuf.Empty) returns (stream State);
   rpc SetBypass(SetBypassRequest) returns (google.protobuf.Empty);
+  // The names of the networks nearby, the strongest first.
+  rpc ScanWifi(google.protobuf.Empty) returns (ScanWifiResponse);
   // Answers once the pedal is in the network, and remembers it.
   rpc JoinWifi(JoinWifiRequest) returns (google.protobuf.Empty);
   // Sends the next piece of an update file.
@@ -30,6 +32,10 @@ message State {
 
 message SetBypassRequest {
   bool bypass = 1;
+}
+
+message ScanWifiResponse {
+  repeated string names = 1;
 }
 
 message JoinWifiRequest {

@@ -1,6 +1,6 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { createSignal, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { type DebugResponse, Pedal, type State } from "./gen/stompi_pb";
 
@@ -16,6 +16,8 @@ function App() {
   const [busy, setBusy] = createSignal("");
   const [error, setError] = createSignal("");
   const [debug, setDebug] = createSignal<DebugResponse>();
+  const [networks, setNetworks] = createSignal<string[]>([]);
+  const scan = () => pedal.scanWifi({}).then((r) => setNetworks(r.names), () => {});
 
   const watch = async () => {
     for (;;) {
@@ -80,7 +82,10 @@ function App() {
           <p>{busy()}</p>
           <form onSubmit={join}>
             <h2>Wi-Fi {s().wifi}</h2>
-            <input name="name" placeholder="Network" autocapitalize="off" required />
+            <input name="name" list="networks" placeholder="Network" autocapitalize="off" required onFocus={scan} />
+            <datalist id="networks">
+              <For each={networks()}>{(n) => <option value={n} />}</For>
+            </datalist>
             <input name="password" placeholder="Password" type="password" />
             <button disabled={!!busy()}>Join</button>
           </form>

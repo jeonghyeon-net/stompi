@@ -134,6 +134,50 @@ func (x *SetBypassRequest) GetBypass() bool {
 	return false
 }
 
+type ScanWifiResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Names         []string               `protobuf:"bytes,1,rep,name=names,proto3" json:"names,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScanWifiResponse) Reset() {
+	*x = ScanWifiResponse{}
+	mi := &file_stompi_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScanWifiResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScanWifiResponse) ProtoMessage() {}
+
+func (x *ScanWifiResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_stompi_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScanWifiResponse.ProtoReflect.Descriptor instead.
+func (*ScanWifiResponse) Descriptor() ([]byte, []int) {
+	return file_stompi_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ScanWifiResponse) GetNames() []string {
+	if x != nil {
+		return x.Names
+	}
+	return nil
+}
+
 type JoinWifiRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -144,7 +188,7 @@ type JoinWifiRequest struct {
 
 func (x *JoinWifiRequest) Reset() {
 	*x = JoinWifiRequest{}
-	mi := &file_stompi_proto_msgTypes[2]
+	mi := &file_stompi_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -156,7 +200,7 @@ func (x *JoinWifiRequest) String() string {
 func (*JoinWifiRequest) ProtoMessage() {}
 
 func (x *JoinWifiRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stompi_proto_msgTypes[2]
+	mi := &file_stompi_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -169,7 +213,7 @@ func (x *JoinWifiRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinWifiRequest.ProtoReflect.Descriptor instead.
 func (*JoinWifiRequest) Descriptor() ([]byte, []int) {
-	return file_stompi_proto_rawDescGZIP(), []int{2}
+	return file_stompi_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *JoinWifiRequest) GetName() string {
@@ -197,7 +241,7 @@ type UploadRequest struct {
 
 func (x *UploadRequest) Reset() {
 	*x = UploadRequest{}
-	mi := &file_stompi_proto_msgTypes[3]
+	mi := &file_stompi_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -209,7 +253,7 @@ func (x *UploadRequest) String() string {
 func (*UploadRequest) ProtoMessage() {}
 
 func (x *UploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stompi_proto_msgTypes[3]
+	mi := &file_stompi_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -222,7 +266,7 @@ func (x *UploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadRequest.ProtoReflect.Descriptor instead.
 func (*UploadRequest) Descriptor() ([]byte, []int) {
-	return file_stompi_proto_rawDescGZIP(), []int{3}
+	return file_stompi_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *UploadRequest) GetOffset() uint32 {
@@ -257,7 +301,7 @@ type DebugResponse struct {
 
 func (x *DebugResponse) Reset() {
 	*x = DebugResponse{}
-	mi := &file_stompi_proto_msgTypes[4]
+	mi := &file_stompi_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -269,7 +313,7 @@ func (x *DebugResponse) String() string {
 func (*DebugResponse) ProtoMessage() {}
 
 func (x *DebugResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stompi_proto_msgTypes[4]
+	mi := &file_stompi_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -282,7 +326,7 @@ func (x *DebugResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DebugResponse.ProtoReflect.Descriptor instead.
 func (*DebugResponse) Descriptor() ([]byte, []int) {
-	return file_stompi_proto_rawDescGZIP(), []int{4}
+	return file_stompi_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DebugResponse) GetLog() string {
@@ -317,7 +361,9 @@ const file_stompi_proto_rawDesc = "" +
 	"\x04wifi\x18\x03 \x01(\tR\x04wifi\x12!\n" +
 	"\fupdate_ready\x18\x04 \x01(\bR\vupdateReady\"*\n" +
 	"\x10SetBypassRequest\x12\x16\n" +
-	"\x06bypass\x18\x01 \x01(\bR\x06bypass\"A\n" +
+	"\x06bypass\x18\x01 \x01(\bR\x06bypass\"(\n" +
+	"\x10ScanWifiResponse\x12\x14\n" +
+	"\x05names\x18\x01 \x03(\tR\x05names\"A\n" +
 	"\x0fJoinWifiRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\"O\n" +
@@ -328,10 +374,11 @@ const file_stompi_proto_rawDesc = "" +
 	"\rDebugResponse\x12\x10\n" +
 	"\x03log\x18\x01 \x01(\tR\x03log\x12 \n" +
 	"\vtemperature\x18\x02 \x01(\x01R\vtemperature\x12\x1a\n" +
-	"\bdropouts\x18\x03 \x01(\x04R\bdropouts2\x9d\x03\n" +
+	"\bdropouts\x18\x03 \x01(\x04R\bdropouts2\xdb\x03\n" +
 	"\x05Pedal\x120\n" +
 	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\r.stompi.State0\x01\x12=\n" +
-	"\tSetBypass\x12\x18.stompi.SetBypassRequest\x1a\x16.google.protobuf.Empty\x12;\n" +
+	"\tSetBypass\x12\x18.stompi.SetBypassRequest\x1a\x16.google.protobuf.Empty\x12<\n" +
+	"\bScanWifi\x12\x16.google.protobuf.Empty\x1a\x18.stompi.ScanWifiResponse\x12;\n" +
 	"\bJoinWifi\x12\x17.stompi.JoinWifiRequest\x1a\x16.google.protobuf.Empty\x127\n" +
 	"\x06Upload\x12\x15.stompi.UploadRequest\x1a\x16.google.protobuf.Empty\x12:\n" +
 	"\bDownload\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x129\n" +
@@ -350,32 +397,35 @@ func file_stompi_proto_rawDescGZIP() []byte {
 	return file_stompi_proto_rawDescData
 }
 
-var file_stompi_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_stompi_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_stompi_proto_goTypes = []any{
 	(*State)(nil),            // 0: stompi.State
 	(*SetBypassRequest)(nil), // 1: stompi.SetBypassRequest
-	(*JoinWifiRequest)(nil),  // 2: stompi.JoinWifiRequest
-	(*UploadRequest)(nil),    // 3: stompi.UploadRequest
-	(*DebugResponse)(nil),    // 4: stompi.DebugResponse
-	(*emptypb.Empty)(nil),    // 5: google.protobuf.Empty
+	(*ScanWifiResponse)(nil), // 2: stompi.ScanWifiResponse
+	(*JoinWifiRequest)(nil),  // 3: stompi.JoinWifiRequest
+	(*UploadRequest)(nil),    // 4: stompi.UploadRequest
+	(*DebugResponse)(nil),    // 5: stompi.DebugResponse
+	(*emptypb.Empty)(nil),    // 6: google.protobuf.Empty
 }
 var file_stompi_proto_depIdxs = []int32{
-	5, // 0: stompi.Pedal.Watch:input_type -> google.protobuf.Empty
+	6, // 0: stompi.Pedal.Watch:input_type -> google.protobuf.Empty
 	1, // 1: stompi.Pedal.SetBypass:input_type -> stompi.SetBypassRequest
-	2, // 2: stompi.Pedal.JoinWifi:input_type -> stompi.JoinWifiRequest
-	3, // 3: stompi.Pedal.Upload:input_type -> stompi.UploadRequest
-	5, // 4: stompi.Pedal.Download:input_type -> google.protobuf.Empty
-	5, // 5: stompi.Pedal.Restart:input_type -> google.protobuf.Empty
-	5, // 6: stompi.Pedal.Debug:input_type -> google.protobuf.Empty
-	0, // 7: stompi.Pedal.Watch:output_type -> stompi.State
-	5, // 8: stompi.Pedal.SetBypass:output_type -> google.protobuf.Empty
-	5, // 9: stompi.Pedal.JoinWifi:output_type -> google.protobuf.Empty
-	5, // 10: stompi.Pedal.Upload:output_type -> google.protobuf.Empty
-	5, // 11: stompi.Pedal.Download:output_type -> google.protobuf.Empty
-	5, // 12: stompi.Pedal.Restart:output_type -> google.protobuf.Empty
-	4, // 13: stompi.Pedal.Debug:output_type -> stompi.DebugResponse
-	7, // [7:14] is the sub-list for method output_type
-	0, // [0:7] is the sub-list for method input_type
+	6, // 2: stompi.Pedal.ScanWifi:input_type -> google.protobuf.Empty
+	3, // 3: stompi.Pedal.JoinWifi:input_type -> stompi.JoinWifiRequest
+	4, // 4: stompi.Pedal.Upload:input_type -> stompi.UploadRequest
+	6, // 5: stompi.Pedal.Download:input_type -> google.protobuf.Empty
+	6, // 6: stompi.Pedal.Restart:input_type -> google.protobuf.Empty
+	6, // 7: stompi.Pedal.Debug:input_type -> google.protobuf.Empty
+	0, // 8: stompi.Pedal.Watch:output_type -> stompi.State
+	6, // 9: stompi.Pedal.SetBypass:output_type -> google.protobuf.Empty
+	2, // 10: stompi.Pedal.ScanWifi:output_type -> stompi.ScanWifiResponse
+	6, // 11: stompi.Pedal.JoinWifi:output_type -> google.protobuf.Empty
+	6, // 12: stompi.Pedal.Upload:output_type -> google.protobuf.Empty
+	6, // 13: stompi.Pedal.Download:output_type -> google.protobuf.Empty
+	6, // 14: stompi.Pedal.Restart:output_type -> google.protobuf.Empty
+	5, // 15: stompi.Pedal.Debug:output_type -> stompi.DebugResponse
+	8, // [8:16] is the sub-list for method output_type
+	0, // [0:8] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
@@ -392,7 +442,7 @@ func file_stompi_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stompi_proto_rawDesc), len(file_stompi_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

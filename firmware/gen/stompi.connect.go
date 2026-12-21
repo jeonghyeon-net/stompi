@@ -28,6 +28,8 @@ const (
 	PedalWatchProcedure = "/stompi.Pedal/Watch"
 	// PedalSetBypassProcedure is the procedure name of the Pedal's SetBypass RPC.
 	PedalSetBypassProcedure = "/stompi.Pedal/SetBypass"
+	// PedalScanWifiProcedure is the procedure name of the Pedal's ScanWifi RPC.
+	PedalScanWifiProcedure = "/stompi.Pedal/ScanWifi"
 	// PedalJoinWifiProcedure is the procedure name of the Pedal's JoinWifi RPC.
 	PedalJoinWifiProcedure = "/stompi.Pedal/JoinWifi"
 	// PedalUploadProcedure is the procedure name of the Pedal's Upload RPC.
@@ -53,6 +55,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     File_stompi_proto.Services().ByName("Pedal").Methods().ByName("SetBypass"),
 			Procedure:  PedalSetBypassProcedure,
+		}
+	})
+	pedalScanWifiSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     File_stompi_proto.Services().ByName("Pedal").Methods().ByName("ScanWifi"),
+			Procedure:  PedalScanWifiProcedure,
 		}
 	})
 	pedalJoinWifiSpec = sync.OnceValue(func() connect.Spec {
@@ -97,6 +106,8 @@ type PedalClient interface {
 	// The state now, and again after every change.
 	Watch(context.Context, *emptypb.Empty) (PedalWatchClientStream, error)
 	SetBypass(context.Context, *SetBypassRequest) (*emptypb.Empty, error)
+	// The names of the networks nearby, the strongest first.
+	ScanWifi(context.Context, *emptypb.Empty) (*ScanWifiResponse, error)
 	// Answers once the pedal is in the network, and remembers it.
 	JoinWifi(context.Context, *JoinWifiRequest) (*emptypb.Empty, error)
 	// Sends the next piece of an update file.
@@ -139,6 +150,8 @@ type PedalHandler interface {
 	// The state now, and again after every change.
 	Watch(context.Context, *emptypb.Empty, PedalWatchServerStream) error
 	SetBypass(context.Context, *SetBypassRequest) (*emptypb.Empty, error)
+	// The names of the networks nearby, the strongest first.
+	ScanWifi(context.Context, *emptypb.Empty) (*ScanWifiResponse, error)
 	// Answers once the pedal is in the network, and remembers it.
 	JoinWifi(context.Context, *JoinWifiRequest) (*emptypb.Empty, error)
 	// Sends the next piece of an update file.
@@ -156,6 +169,7 @@ func RegisterPedalHandler(server *connect.Server, svc PedalHandler) {
 	server.Register(
 		connect.Method{Spec: pedalWatchSpec(), Handler: adapter.watch},
 		connect.Method{Spec: pedalSetBypassSpec(), Handler: adapter.setBypass},
+		connect.Method{Spec: pedalScanWifiSpec(), Handler: adapter.scanWifi},
 		connect.Method{Spec: pedalJoinWifiSpec(), Handler: adapter.joinWifi},
 		connect.Method{Spec: pedalUploadSpec(), Handler: adapter.upload},
 		connect.Method{Spec: pedalDownloadSpec(), Handler: adapter.download},
@@ -188,6 +202,10 @@ func (UnimplementedPedalHandler) Watch(context.Context, *emptypb.Empty, PedalWat
 
 func (UnimplementedPedalHandler) SetBypass(context.Context, *SetBypassRequest) (*emptypb.Empty, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Pedal.SetBypass is not implemented")
+}
+
+func (UnimplementedPedalHandler) ScanWifi(context.Context, *emptypb.Empty) (*ScanWifiResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Pedal.ScanWifi is not implemented")
 }
 
 func (UnimplementedPedalHandler) JoinWifi(context.Context, *JoinWifiRequest) (*emptypb.Empty, error) {
@@ -225,6 +243,14 @@ func (c *pedalClient) Watch(ctx context.Context, req *emptypb.Empty) (PedalWatch
 func (c *pedalClient) SetBypass(ctx context.Context, req *SetBypassRequest) (*emptypb.Empty, error) {
 	var res emptypb.Empty
 	if err := c.client.CallUnary(ctx, pedalSetBypassSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pedalClient) ScanWifi(ctx context.Context, req *emptypb.Empty) (*ScanWifiResponse, error) {
+	var res ScanWifiResponse
+	if err := c.client.CallUnary(ctx, pedalScanWifiSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -286,6 +312,18 @@ func (h pedalHandler) setBypass(ctx context.Context, _ connect.Spec, stream conn
 		return err
 	}
 	res, err := h.svc.SetBypass(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pedalHandler) scanWifi(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ScanWifi(ctx, &req)
 	if err != nil {
 		return err
 	}

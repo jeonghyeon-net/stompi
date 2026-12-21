@@ -7,8 +7,10 @@ import (
 	"errors"
 	"io/fs"
 	"log"
+	"slices"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/jeonghyeon-net/go-raspi5/network"
 	"github.com/jeonghyeon-net/go-raspi5/wifi"
 	"github.com/jeonghyeon-net/stompi/firmware/gen"
@@ -31,6 +33,23 @@ func (p *pedal) openWifi() error {
 	}
 	p.radio = radio
 	return nil
+}
+
+func (p *pedal) ScanWifi(ctx context.Context, _ *emptypb.Empty) (*gen.ScanWifiResponse, error) {
+	if p.radio == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the Wi-Fi chip does not work")
+	}
+	found, err := p.radio.Scan(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	}
+	r := &gen.ScanWifiResponse{}
+	for _, n := range found {
+		if n.SSID != "" && !slices.Contains(r.Names, n.SSID) {
+			r.Names = append(r.Names, n.SSID)
+		}
+	}
+	return r, nil
 }
 
 func (p *pedal) JoinWifi(ctx context.Context, r *gen.JoinWifiRequest) (*emptypb.Empty, error) {
