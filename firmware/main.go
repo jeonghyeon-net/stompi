@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"io"
 	"log"
@@ -33,8 +34,7 @@ func main() {
 	if f, err := fan.Open(); err != nil {
 		log.Print(err)
 	} else {
-		f.Set(255)
-		time.AfterFunc(3*time.Second, func() { log.Print("fan: ", f.RPM(), " rpm") })
+		go f.Auto(context.Background())
 	}
 	go func() { log.Print("audio: ", p.play()) }()
 	go func() {
