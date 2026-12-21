@@ -1,6 +1,6 @@
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { createSignal } from "solid-js";
+import { createSignal, onCleanup } from "solid-js";
 import { Debug } from "./gen/debug_pb";
 import { type Catalog, type Param, Rig } from "./gen/rig_pb";
 import { Sound } from "./gen/sound_pb";
@@ -27,34 +27,52 @@ export const [progress, setProgress] = createSignal<{ name: string; done: number
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** The state of a service, while the pedal is there. */
-function watch<T>(open: () => AsyncIterable<T>) {
+/**
+ * The state of a service, while the pedal is there. A browser keeps at most six
+ * connections to the pedal open and a stream holds one, so the streams that only
+ * a page needs are open only while it shows: hold() keeps one open until the
+ * component that called it goes.
+ */
+function watch<T>(open: (signal: AbortSignal) => AsyncIterable<T>, always = false) {
   const [state, setState] = createSignal<T>();
-  (async () => {
-    for (;;) {
-      try {
-        for await (const next of open()) {
-          setUnknown(false);
-          setState(() => next);
+  let holders = 0;
+  let stop: AbortController | undefined;
+  const start = () => {
+    const mine = new AbortController();
+    stop = mine;
+    (async () => {
+      while (!mine.signal.aborted) {
+        try {
+          for await (const next of open(mine.signal)) {
+            setUnknown(false);
+            setState(() => next);
+          }
+        } catch (e) {
+          if (!mine.signal.aborted) setUnknown(ConnectError.from(e).code === Code.Unauthenticated);
         }
-      } catch (e) {
-        setUnknown(ConnectError.from(e).code === Code.Unauthenticated);
+        setState(undefined);
+        if (!mine.signal.aborted) await sleep(1000);
       }
-      setState(undefined);
-      await sleep(1000);
-    }
-  })();
-  return state;
+    })();
+  };
+  if (always) start();
+  const hold = () => {
+    if (holders++ === 0 && !always) start();
+    onCleanup(() => {
+      if (--holders === 0 && !always) stop?.abort();
+    });
+  };
+  return Object.assign(state, { hold });
 }
 
-export const rigState = watch(async function* () {
-  setCatalog(await rig.kinds({}));
-  yield* rig.watch({});
-});
-export const library = watch(() => rig.watchLibrary({}));
-export const soundState = watch(() => sound.watch({}));
-export const wifiState = watch(() => wifi.watch({}));
-export const updateState = watch(() => update.watch({}));
+export const rigState = watch(async function* (signal) {
+  setCatalog(await rig.kinds({}, { signal }));
+  yield* rig.watch({}, { signal });
+}, true);
+export const library = watch((signal) => rig.watchLibrary({}, { signal }), true);
+export const soundState = watch((signal) => sound.watch({}, { signal }));
+export const wifiState = watch((signal) => wifi.watch({}, { signal }));
+export const updateState = watch((signal) => update.watch({}, { signal }));
 
 let shown = 0;
 export function say(text: string) {

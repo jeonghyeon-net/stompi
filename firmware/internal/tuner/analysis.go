@@ -356,6 +356,22 @@ func parabola(ym, y0, yp float64) (float64, float64) {
 // track smooths what was heard for the display: a median of three takes
 // single errors, a jump of more than 30 cents counts once it is heard twice,
 // and the smoothing is quick after a jump and calm after a quarter second.
+// needed is how many readings in a row must agree before c replaces the note
+// shown. A string's overtones are where a reading most often goes wrong, so a
+// jump to an octave or another overtone, up or down, must hold for 200 ms.
+func (a *analyzer) needed(c float64) int {
+	if !a.heard {
+		return 2
+	}
+	d := math.Abs(c - a.smooth)
+	for _, n := range [...]float64{2, 3, 4, 5, 6} {
+		if math.Abs(d-1200*math.Log2(n)) <= 40 {
+			return 19 // 200 ms of readings
+		}
+	}
+	return 2
+}
+
 func (a *analyzer) track(hz float64, ok bool) {
 	if !ok {
 		if a.quiet += hop; a.quiet >= hold {
@@ -365,13 +381,6 @@ func (a *analyzer) track(hz float64, ok bool) {
 	}
 	a.quiet = 0
 	c := 1200 * math.Log2(hz/440)
-	a.median[a.medians%3] = c
-	a.medians++
-	m := c
-	if a.medians >= 3 {
-		x, y, z := a.median[0], a.median[1], a.median[2]
-		m = max(min(x, y), min(max(x, y), z))
-	}
 	const ms = 1000.0 * hop / rate
 	if !a.heard || math.Abs(c-a.smooth) > 30 {
 		// a new note shows once two readings in a row agree on it, so that
@@ -381,11 +390,20 @@ func (a *analyzer) track(hz float64, ok bool) {
 		} else {
 			a.pending, a.candidate = 1, c
 		}
-		if a.pending >= 2 {
+		if a.pending >= a.needed(c) {
 			a.heard, a.fresh, a.smooth, a.age, a.pending, a.medians = true, true, c, 0, 0, 0
 		}
 	} else {
 		a.pending = 0
+		// only readings of the note shown go into the median, so that a slip
+		// to an overtone does not pull it
+		a.median[a.medians%3] = c
+		a.medians++
+		m := c
+		if a.medians >= 3 {
+			x, y, z := a.median[0], a.median[1], a.median[2]
+			m = max(min(x, y), min(max(x, y), z))
+		}
 		a.age += ms
 		a.smooth += (1 - math.Exp(-ms/min(250, 30+0.5*a.age))) * (m - a.smooth)
 	}

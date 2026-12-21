@@ -469,3 +469,23 @@ func TestLevels(t *testing.T) {
 		check(t, fmt.Sprintf("at %.0f dBFS", 10*math.Log10(e/float64(len(x)))), 110, r, 0.5)
 	}
 }
+
+// A low string whose reading slips an octave now and then, for less than
+// 200 ms, keeps showing its own note.
+func TestOvertoneSlips(t *testing.T) {
+	a := newAnalyzer(440)
+	shown := map[int]int{}
+	for i := range 400 {
+		hz := 73.42
+		if i%25 >= 20 { // five readings of 10.7 ms in each 25
+			hz *= []float64{2, 0.5, 3}[i/25%3]
+		}
+		a.track(hz, true)
+		if i > 10 && a.now.note >= 0 {
+			shown[a.now.note]++
+		}
+	}
+	if len(shown) != 1 || shown[38] == 0 {
+		t.Errorf("shown %v, only D2 (38) should be", shown)
+	}
+}

@@ -19,6 +19,9 @@ import {
 export const connection = () => (rigState() ? "Connected" : unknown() ? "Not paired" : "Looking for the pedal…");
 
 export function Pedal() {
+  soundState.hold();
+  wifiState.hold();
+  updateState.hold();
   const [busy, setBusy] = createSignal("");
   const [networks, setNetworks] = createSignal<string[]>();
   const [network, setNetwork] = createSignal("");
