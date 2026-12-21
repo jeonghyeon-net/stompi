@@ -10,6 +10,7 @@ java = "temurin-21"
 "aqua:rhysd/actionlint" = "1.7.12"
 "aqua:ast-grep/ast-grep" = "0.51.4"
 "go:github.com/fe3dback/go-arch-lint" = "1.19.3"
+"npm:cspell" = "10.7.0"
 
 [env]
 _.path = ["control/ui/node_modules/.bin"]
@@ -41,6 +42,8 @@ run = [
   "cd firmware && PATH={{config_root}}/.github/build/tamago:$PATH GOOS=tamago GOARCH=arm64 GOOSPKG=github.com/usbarmory/tamago GOFLAGS=-tags=linkcpuinit golangci-lint run ./...",
   "shfmt -d .github/scripts && shellcheck -S warning .github/scripts/*.sh",
   "cd firmware && PATH={{config_root}}/.github/build/tamago:$PATH GOOS=tamago GOARCH=arm64 GOOSPKG=github.com/usbarmory/tamago GOFLAGS=-tags=linkcpuinit go-arch-lint check",
+  "PATH={{config_root}}/.github/build/tamago:$PATH GOOS=tamago GOARCH=arm64 GOOSPKG=github.com/usbarmory/tamago GOFLAGS=-tags=linkcpuinit sh .github/scripts/names.sh",
+  "cspell lint --no-progress -c .github/cspell.json .",
   "ast-grep scan -c .github/ast-grep/sgconfig.yml --error firmware control",
   "actionlint",
   "swift format lint --strict control/dev/bridge.swift",

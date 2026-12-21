@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: wifi.proto
 
-package gen
+package proto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -178,9 +178,9 @@ const file_wifi_proto_rawDesc = "" +
 	"\x04Wifi\x124\n" +
 	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x11.stompi.WifiState0\x01\x124\n" +
 	"\x04Scan\x12\x16.google.protobuf.Empty\x1a\x14.stompi.ScanResponse\x123\n" +
-	"\x04Join\x12\x13.stompi.JoinRequest\x1a\x16.google.protobuf.EmptyB\x87\x01\n" +
+	"\x04Join\x12\x13.stompi.JoinRequest\x1a\x16.google.protobuf.EmptyB\x9e\x01\n" +
 	"\n" +
-	"com.stompiB\tWifiProtoP\x01Z6github.com/jeonghyeon-net/stompi/firmware/internal/gen\xa2\x02\x03SXX\xaa\x02\x06Stompi\xca\x02\x06Stompi\xe2\x02\x12Stompi\\GPBMetadata\xea\x02\x06Stompib\x06proto3"
+	"com.stompiB\tWifiProtoP\x01ZMgithub.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto\xa2\x02\x03SXX\xaa\x02\x06Stompi\xca\x02\x06Stompi\xe2\x02\x12Stompi\\GPBMetadata\xea\x02\x06Stompib\x06proto3"
 
 var (
 	file_wifi_proto_rawDescOnce sync.Once

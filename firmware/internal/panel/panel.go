@@ -1,15 +1,15 @@
 //go:build tamago
 
 // Package panel looks after the button and the light. A short press switches
-// the bypass, a long one lets a new phone in.
+// the bypass, a long one lets a new phone or controller in.
 package panel
 
 import (
 	"time"
 
 	"github.com/jeonghyeon-net/go-raspi5/board"
-	"github.com/jeonghyeon-net/go-raspi5/gpio"
-	"github.com/jeonghyeon-net/stompi/firmware/internal/phone"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/pisound"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/sound"
 )
 
@@ -21,16 +21,15 @@ const (
 	hold = 100 // ticks
 )
 
-func Run(s *sound.Sound, p *phone.Phone) error {
-	button, err := gpio.Open(17)
+func Run(s *sound.Sound, b *bluetooth_low_energy.Bluetooth) error {
+	button, err := pisound.OpenButton()
 	if err != nil {
 		return err
 	}
-	button.Input(gpio.PullUp)
 	for n, held := 0, 0; ; n++ {
-		if !button.Get() {
+		if button.Down() {
 			if held++; held == hold {
-				p.Pair()
+				b.Pair()
 			}
 		} else {
 			if held > 1 && held < hold {
@@ -38,7 +37,7 @@ func Run(s *sound.Sound, p *phone.Phone) error {
 			}
 			held = 0
 		}
-		if p.Pairing() {
+		if b.Pairing() {
 			board.ACTLED(n/10%2 == 0)
 		} else {
 			board.ACTLED(!s.Bypassed())

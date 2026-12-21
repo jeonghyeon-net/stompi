@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: update.proto
 
-package gen
+package proto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -196,9 +196,9 @@ const file_update_proto_rawDesc = "" +
 	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x13.stompi.UpdateState0\x01\x127\n" +
 	"\x06Upload\x12\x15.stompi.UploadRequest\x1a\x16.google.protobuf.Empty\x12;\n" +
 	"\bDownload\x12\x17.stompi.DownloadRequest\x1a\x16.google.protobuf.Empty\x129\n" +
-	"\aRestart\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.EmptyB\x89\x01\n" +
+	"\aRestart\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.EmptyB\xa0\x01\n" +
 	"\n" +
-	"com.stompiB\vUpdateProtoP\x01Z6github.com/jeonghyeon-net/stompi/firmware/internal/gen\xa2\x02\x03SXX\xaa\x02\x06Stompi\xca\x02\x06Stompi\xe2\x02\x12Stompi\\GPBMetadata\xea\x02\x06Stompib\x06proto3"
+	"com.stompiB\vUpdateProtoP\x01ZMgithub.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto\xa2\x02\x03SXX\xaa\x02\x06Stompi\xca\x02\x06Stompi\xe2\x02\x12Stompi\\GPBMetadata\xea\x02\x06Stompib\x06proto3"
 
 var (
 	file_update_proto_rawDescOnce sync.Once

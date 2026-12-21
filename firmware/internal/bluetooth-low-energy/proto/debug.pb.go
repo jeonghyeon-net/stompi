@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: debug.proto
 
-package gen
+package proto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -92,10 +92,10 @@ const file_debug_proto_rawDesc = "" +
 	"\vtemperature\x18\x02 \x01(\x01R\vtemperature\x12\x1a\n" +
 	"\bdropouts\x18\x03 \x01(\x04R\bdropouts2;\n" +
 	"\x05Debug\x122\n" +
-	"\x03Get\x12\x16.google.protobuf.Empty\x1a\x13.stompi.DebugReportB\x88\x01\n" +
+	"\x03Get\x12\x16.google.protobuf.Empty\x1a\x13.stompi.DebugReportB\x9f\x01\n" +
 	"\n" +
 	"com.stompiB\n" +
-	"DebugProtoP\x01Z6github.com/jeonghyeon-net/stompi/firmware/internal/gen\xa2\x02\x03SXX\xaa\x02\x06Stompi\xca\x02\x06Stompi\xe2\x02\x12Stompi\\GPBMetadata\xea\x02\x06Stompib\x06proto3"
+	"DebugProtoP\x01ZMgithub.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto\xa2\x02\x03SXX\xaa\x02\x06Stompi\xca\x02\x06Stompi\xe2\x02\x12Stompi\\GPBMetadata\xea\x02\x06Stompib\x06proto3"
 
 var (
 	file_debug_proto_rawDescOnce sync.Once

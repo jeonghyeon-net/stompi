@@ -2,7 +2,7 @@
 //
 // Source: update.proto
 
-package gen
+package proto
 
 import (
 	connect "connectrpc.com/connect/v2"

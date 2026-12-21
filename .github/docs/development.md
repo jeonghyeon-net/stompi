@@ -7,15 +7,22 @@ StomPi is written in Go and runs without an operating system, on [go-raspi5](htt
 ```
 proto/      what the phone and the pedal say to each other
 firmware/   the program on the pedal, in Go
-  cmd/entrypoint/  starts the parts in internal
-  internal/        a folder for each part: sound, wifi, update, debug, phone, panel
+  cmd/entrypoint/  starts the parts in internal and connects them
+  internal/        a folder for each part:
+    sound/                  passes the guitar through, and the bypass
+    pisound/                the converters, MIDI and button of the Pisound
+    bluetooth-low-energy/   the phones, and MIDI controllers; proto/ is generated
+    wifi/  update/  debug/  panel/
+    midi/  service/         shared by the parts above
 control/    StomPi Control, the phone app, in Flutter
   ui/         its screens, in SolidJS and TypeScript
 ```
 
 `proto` is the contract, a file for each part of the pedal. Go and TypeScript code is generated from it, so a call that one side does not know, or a message that does not fit, does not compile. Pedals and phones are updated apart, so a change must also be understood by the older versions: `mise run generate` refuses one that is not.
 
-The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/internal/phone` is one end, `control/lib/link.dart` the other.
+The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/internal/bluetooth-low-energy` is one end, `control/lib/link.dart` the other.
+
+A part only uses the parts below it in `firmware/.go-arch-lint.yml`, so no two parts need each other. A folder of two words is written with `-` and its package with `_`: `bluetooth-low-energy` is `package bluetooth_low_energy`. `mise run lint` checks both, and [cspell](https://cspell.org) catches words written together.
 
 ## Tools
 

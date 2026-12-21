@@ -1,0 +1,39 @@
+//go:build tamago
+
+// Package bluetooth_low_energy lets the phones the pedal knows call it, and
+// connects to a MIDI controller with footswitches.
+package bluetooth_low_energy
+
+import (
+	"net/http"
+	"sync/atomic"
+
+	"github.com/jeonghyeon-net/go-raspi5/bluetooth"
+	"github.com/jeonghyeon-net/go-raspi5/kv"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/midi"
+)
+
+type Bluetooth struct {
+	adapter *bluetooth.Adapter
+	db      *kv.DB
+	// set by Pair, for a minute or until one is learned
+	newPhone, newController atomic.Bool
+}
+
+func New() *Bluetooth { return &Bluetooth{} }
+
+// Start answers the phones with h and passes what the controller sends to
+// receive. db holds the phones and the controller it knows.
+func (b *Bluetooth) Start(db *kv.DB, h http.Handler, receive func(midi.Message)) error {
+	b.db = db
+	adapter, err := bluetooth.Open(bluetooth.Config{Name: "stompi"})
+	if err != nil {
+		return err
+	}
+	b.adapter = adapter
+	if err := b.phones(h); err != nil {
+		return err
+	}
+	go b.controllers(receive)
+	return nil
+}

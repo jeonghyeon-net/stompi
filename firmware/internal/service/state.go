@@ -1,25 +1,24 @@
 //go:build tamago
 
-// Package state holds what the phone watches of a service.
-package state
+// Package service holds what the services of the pedal share.
+package service
 
 import (
 	"context"
 	"sync"
 
-	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-// State is replaced, not changed, so that nobody sees half of a change.
+// State is what the phone watches of a service. It is replaced, not changed,
+// so that nobody sees half of a change.
 type State[T proto.Message] struct {
 	mu      sync.Mutex
 	now     T
 	changed chan struct{}
 }
 
-func New[T proto.Message](now T) *State[T] {
+func NewState[T proto.Message](now T) *State[T] {
 	return &State[T]{now: now, changed: make(chan struct{})}
 }
 
@@ -58,12 +57,4 @@ func (s *State[T]) Watch(ctx context.Context, send func(T) error) error {
 			return nil
 		}
 	}
-}
-
-// Answer passes the text of an error on to the phone.
-func Answer(err error) (*emptypb.Empty, error) {
-	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
-	}
-	return &emptypb.Empty{}, nil
 }

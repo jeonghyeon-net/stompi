@@ -1,10 +1,17 @@
-# What each part of the pedal may use: a new library or a new way between the
-# parts has to be added here.
+# What each part of the pedal may use. The parts form layers, and a part only
+# uses the layers below it, so no two parts can need each other:
+#
+#   entrypoint
+#   sound, debug, update, panel                    what the pedal does
+#   pisound, wifi, bluetooth-low-energy            the chips it does it with
+#   service, midi, proto                           what the others share
+#
+# A new library or a new way between the parts has to be added here.
 version: 3
 workdir: .
 allow:
   depOnAnyVendor: false
-  deepScan: false # registering the services is not a dependency of gen
+  deepScan: false # registering the services is not a dependency of proto
 vendors:
   tamago: { in: runtime/goos }
   go-raspi5: { in: github.com/jeonghyeon-net/go-raspi5/** }
@@ -13,36 +20,42 @@ vendors:
   roots: { in: golang.org/x/crypto/x509roots/fallback }
 components:
   entrypoint: { in: cmd/entrypoint }
-  gen: { in: internal/gen }
-  state: { in: internal/state }
   sound: { in: internal/sound }
   debug: { in: internal/debug }
-  wifi: { in: internal/wifi }
   update: { in: internal/update }
-  phone: { in: internal/phone }
   panel: { in: internal/panel }
+  pisound: { in: internal/pisound }
+  wifi: { in: internal/wifi }
+  bluetooth-low-energy: { in: internal/bluetooth-low-energy }
+  service: { in: internal/service }
+  midi: { in: internal/midi }
+  proto: { in: internal/bluetooth-low-energy/proto }
 deps:
   entrypoint:
-    mayDependOn: [gen, sound, debug, wifi, update, phone, panel]
+    mayDependOn: [sound, debug, update, panel, pisound, wifi, bluetooth-low-energy, proto]
     canUse: [tamago, go-raspi5, connect, roots]
-  gen:
-    canUse: [connect, protobuf]
-  state:
-    canUse: [connect, protobuf]
   sound:
-    mayDependOn: [gen, state]
+    mayDependOn: [pisound, service, midi, proto]
     canUse: [go-raspi5, protobuf]
   debug:
-    mayDependOn: [gen]
+    mayDependOn: [proto]
     canUse: [go-raspi5, protobuf]
-  wifi:
-    mayDependOn: [gen, state]
-    canUse: [go-raspi5, connect, protobuf]
   update:
-    mayDependOn: [gen, state]
+    mayDependOn: [service, proto]
     canUse: [go-raspi5, protobuf]
-  phone:
-    canUse: [go-raspi5]
   panel:
-    mayDependOn: [sound, phone]
+    mayDependOn: [sound, pisound, bluetooth-low-energy]
     canUse: [go-raspi5]
+  pisound:
+    mayDependOn: [midi]
+    canUse: [go-raspi5]
+  wifi:
+    mayDependOn: [service, proto]
+    canUse: [go-raspi5, connect, protobuf]
+  bluetooth-low-energy:
+    mayDependOn: [midi]
+    canUse: [go-raspi5]
+  service:
+    canUse: [connect, protobuf]
+  proto:
+    canUse: [connect, protobuf]

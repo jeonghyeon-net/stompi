@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: sound.proto
 
-package gen
+package proto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -122,10 +122,10 @@ const file_sound_proto_rawDesc = "" +
 	"\x06bypass\x18\x01 \x01(\bR\x06bypass2}\n" +
 	"\x05Sound\x125\n" +
 	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x12.stompi.SoundState0\x01\x12=\n" +
-	"\tSetBypass\x12\x18.stompi.SetBypassRequest\x1a\x16.google.protobuf.EmptyB\x88\x01\n" +
+	"\tSetBypass\x12\x18.stompi.SetBypassRequest\x1a\x16.google.protobuf.EmptyB\x9f\x01\n" +
 	"\n" +
 	"com.stompiB\n" +
-	"SoundProtoP\x01Z6github.com/jeonghyeon-net/stompi/firmware/internal/gen\xa2\x02\x03SXX\xaa\x02\x06Stompi\xca\x02\x06Stompi\xe2\x02\x12Stompi\\GPBMetadata\xea\x02\x06Stompib\x06proto3"
+	"SoundProtoP\x01ZMgithub.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto\xa2\x02\x03SXX\xaa\x02\x06Stompi\xca\x02\x06Stompi\xe2\x02\x12Stompi\\GPBMetadata\xea\x02\x06Stompib\x06proto3"
 
 var (
 	file_sound_proto_rawDescOnce sync.Once

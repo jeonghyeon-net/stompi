@@ -1,0 +1,36 @@
+//go:build tamago
+
+package main
+
+import (
+	"os"
+
+	"github.com/jeonghyeon-net/go-raspi5/disk"
+	"github.com/jeonghyeon-net/go-raspi5/kv"
+	"github.com/jeonghyeon-net/go-raspi5/sd"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/update"
+)
+
+// storage opens the card, where an update may be waiting, and the database
+// on it, which is kept in two files.
+func storage() (*disk.FS, *kv.DB, error) {
+	card, err := sd.Open()
+	if err != nil {
+		return nil, nil, err
+	}
+	fs, err := disk.Open(card)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := update.Try(fs); err != nil {
+		return nil, nil, err
+	}
+	var files [2]*disk.File
+	for i, name := range []string{"stompi.db", "stompi.db2"} {
+		if files[i], err = fs.OpenFile(name, os.O_RDWR|os.O_CREATE, 0); err != nil {
+			return nil, nil, err
+		}
+	}
+	db, err := kv.Open(files[0], files[1])
+	return fs, db, err
+}

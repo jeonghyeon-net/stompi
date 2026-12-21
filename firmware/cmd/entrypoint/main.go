@@ -1,35 +1,31 @@
 //go:build tamago
 
+// Command entrypoint is the program of the pedal. It starts the parts in
+// internal and connects them.
 package main
 
 import (
 	"context"
 	"io"
 	"log"
-	"net/http"
 	"os"
 	"runtime/goos"
 
-	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/jeonghyeon-net/go-raspi5/board"
-	"github.com/jeonghyeon-net/go-raspi5/disk"
 	"github.com/jeonghyeon-net/go-raspi5/fan"
-	"github.com/jeonghyeon-net/go-raspi5/kv"
-	"github.com/jeonghyeon-net/go-raspi5/sd"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/debug"
-	"github.com/jeonghyeon-net/stompi/firmware/internal/gen"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/panel"
-	"github.com/jeonghyeon-net/stompi/firmware/internal/phone"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/pisound"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/sound"
-	"github.com/jeonghyeon-net/stompi/firmware/internal/update"
-	"github.com/jeonghyeon-net/stompi/firmware/internal/wifi"
 	_ "golang.org/x/crypto/x509roots/fallback"
 )
 
 // version is set by the build: go tool raspi5 build -ldflags "-X main.version=…"
 var version = "development"
 
+// main starts what works without the card first: the sound, the fan, the
+// MIDI of the Pisound and the panel.
 func main() {
 	goos.Exit = func(int32) { board.Reboot() }
 	board.Watchdog(panel.Watchdog)
@@ -37,62 +33,30 @@ func main() {
 	d := debug.New(s.Dropouts)
 	log.SetOutput(io.MultiWriter(os.Stdout, d))
 	log.Print("stompi ", version)
-	if f, err := fan.Open(); err != nil {
-		log.Print(err)
-	} else {
-		go func() { log.Print("fan: ", f.Auto(context.Background())) }()
-	}
-	go func() { log.Print("audio: ", s.Play()) }()
-	p := phone.New()
-	go func() { log.Print(start(s, d, p)) }()
-	log.Fatal(panel.Run(s, p))
+	go func() { log.Print("sound: ", s.Play()) }()
+	go cool()
+	go func() { log.Print("pisound: ", midi(s)) }()
+	b := bluetooth_low_energy.New()
+	go func() { log.Print(start(s, d, b)) }()
+	log.Fatal(panel.Run(s, b))
 }
 
-// start brings up everything but the sound, which works without it.
-func start(s *sound.Sound, d *debug.Debug, p *phone.Phone) error {
-	card, err := sd.Open()
+// cool keeps the chip cool, with the fan of the Pi's case.
+func cool() {
+	f, err := fan.Open()
 	if err != nil {
-		return err
+		log.Print("fan: ", err)
+		return
 	}
-	fs, err := disk.Open(card)
-	if err != nil {
-		return err
-	}
-	if err := update.Try(fs); err != nil {
-		return err
-	}
-	var files [2]*disk.File
-	for i, name := range []string{"stompi.db", "stompi.db2"} {
-		if files[i], err = fs.OpenFile(name, os.O_RDWR|os.O_CREATE, 0); err != nil {
-			return err
-		}
-	}
-	db, err := kv.Open(files[0], files[1])
-	if err != nil {
-		return err
-	}
-	w, u := wifi.New(db), update.New(version, fs, db)
-	offline := w.Open(fs)
+	log.Print("fan: ", f.Auto(context.Background()))
+}
 
-	server, mux := connect.NewServer(), http.NewServeMux()
-	gen.RegisterSoundHandler(server, s)
-	gen.RegisterWifiHandler(server, w)
-	gen.RegisterUpdateHandler(server, u)
-	gen.RegisterDebugHandler(server, d)
-	connecthttp.Mount(mux, server)
-	if err := p.Serve(db, mux); err != nil {
-		return err
-	}
-	if err := u.Keep(); err != nil {
-		return err
-	}
-	log.Print("ready")
-	if offline != nil {
-		return offline
-	}
-	link, err := w.Online()
+// midi passes what comes into the MIDI port of the Pisound to the sound.
+func midi(s *sound.Sound) error {
+	mcu, err := pisound.OpenMCU()
 	if err != nil {
 		return err
 	}
-	return u.Daily(link)
+	log.Printf("pisound: %+v", mcu.Info)
+	return mcu.Run(s.Receive)
 }

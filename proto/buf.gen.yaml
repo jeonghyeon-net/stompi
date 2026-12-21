@@ -3,13 +3,13 @@ managed:
   enabled: true
   override:
     - file_option: go_package
-      value: github.com/jeonghyeon-net/stompi/firmware/internal/gen
+      value: github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto
 plugins:
   - local: [go, -C, ../firmware, tool, protoc-gen-go]
-    out: ../firmware/internal/gen
+    out: ../firmware/internal/bluetooth-low-energy/proto
     opt: paths=source_relative
   - local: [go, -C, ../firmware, tool, protoc-gen-connect-go]
-    out: ../firmware/internal/gen
+    out: ../firmware/internal/bluetooth-low-energy/proto
     opt: [paths=source_relative, package_suffix]
   - local: protoc-gen-es
     out: ../control/ui/src/gen
