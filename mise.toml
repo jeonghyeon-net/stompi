@@ -1,0 +1,35 @@
+[tools]
+go = "1.27.5"
+"go:github.com/usbarmory/tamago/cmd/tamago" = "1.27.5"
+node = "26.15.1"
+flutter = "3.50.1"
+java = "temurin-21"
+
+[env]
+_.path = ["app/ui/node_modules/.bin"]
+
+[tasks.generate]
+description = "Go and TypeScript code from proto, unless older versions would not understand it"
+dir = "proto"
+run = [
+  "rm -rf ../out/main && mkdir -p ../out/main && git -C .. archive main:proto | tar -x -C ../out/main",
+  "buf breaking --against ../out/main",
+  "buf generate",
+]
+
+[tasks.format]
+run = [
+  "gofmt -w firmware",
+  "buf format -w proto",
+  "cd app/ui && biome format --write .",
+  "dart format app/lib app/dev",
+]
+
+[tasks.lint]
+run = [
+  "test -z \"$(gofmt -l firmware)\" || { gofmt -l firmware; exit 1; }",
+  "cd firmware && GOOS=tamago GOARCH=arm64 GOOSPKG=github.com/usbarmory/tamago tamago vet -unsafeptr=false -tags linkcpuinit ./...",
+  "buf format --exit-code -d proto && buf lint proto",
+  "cd app/ui && biome ci && tsc --noEmit",
+  "cd app && dart format --set-exit-if-changed lib dev && flutter analyze",
+]

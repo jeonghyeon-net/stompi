@@ -11,18 +11,24 @@ app/        the phone app, in Flutter
   ui/         its screens, in SolidJS and TypeScript
 ```
 
-`proto` is the contract, a file for each part of the pedal. Go and TypeScript code is generated from it, so a call that one side does not know, or a message that does not fit, does not compile. Pedals and phones are updated apart, so a change must also be understood by the older versions: the generator refuses one that is not. After a change, run this in `app/ui`:
-
-```sh
-npm install
-npm run generate
-```
+`proto` is the contract, a file for each part of the pedal. Go and TypeScript code is generated from it, so a call that one side does not know, or a message that does not fit, does not compile. Pedals and phones are updated apart, so a change must also be understood by the older versions: `mise run generate` refuses one that is not.
 
 The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/phone.go` is one end, `app/lib/link.dart` the other.
 
+## Tools
+
+[mise](https://mise.jdx.dev) installs the versions in `mise.toml`. Once:
+
+```sh
+mise install
+npm --prefix app/ui install
+```
+
+Then `mise run generate` after a change of `proto`, `mise run format`, and `mise run lint` before a push.
+
 ## The pedal
 
-You need [Go](https://go.dev/dl/). Run the commands in `firmware`. In the emulator, [qemu-raspi5](https://github.com/jeonghyeon-net/qemu-raspi5):
+Run the commands in `firmware`. In the emulator, [qemu-raspi5](https://github.com/jeonghyeon-net/qemu-raspi5):
 
 ```sh
 export QEMU=/path/to/qemu-raspi5/qemu-system-aarch64
@@ -41,10 +47,9 @@ This prints what stompi wrote, and the Pi returns to Linux after three minutes a
 
 ## The app
 
-You need [Flutter](https://docs.flutter.dev/get-started/install) and [Node.js](https://nodejs.org). Run this in `app`:
+Run this in `app`:
 
 ```sh
-npm --prefix ui install
 npm --prefix ui run build
 flutter run --release
 ```
@@ -57,6 +62,8 @@ npm --prefix ui run dev
 ```
 
 The first time, hold the pedal's button until its light blinks.
+
+While it runs, a pedal in the same Wi-Fi gets every new `out/stompi.update`, from `.github/scripts/image.sh`, and starts again with it.
 
 ## Updates
 

@@ -2,7 +2,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "generate": "cd ../../proto && rm -rf ../out/main && mkdir -p ../out/main && git -C .. archive main:proto | tar -x -C ../out/main && buf breaking --against ../out/main && buf generate",
     "dev": "vite",
     "build": "tsc && vite build"
   },
@@ -13,14 +12,12 @@
     "solid-js": "^1.9.21"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@bufbuild/buf": "^1.76.0",
     "@bufbuild/protoc-gen-es": "^2.17.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4",
     "vite-plugin-solid": "^2.11.17"
-  },
-  "prettier": {
-    "printWidth": 120
   }
 }

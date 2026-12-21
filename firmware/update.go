@@ -117,19 +117,23 @@ func (p *pedal) Restart(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	return &emptypb.Empty{}, nil
 }
 
-func (p *pedal) Download(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
+func (p *pedal) Download(_ context.Context, r *gen.DownloadRequest) (*emptypb.Empty, error) {
 	p.updating.Lock()
 	defer p.updating.Unlock()
+	if r.GetUrl() != "" {
+		return answer(p.fetch(r.Url))
+	}
 	return answer(p.download())
 }
+
+var web = http.Client{Timeout: 10 * time.Minute}
 
 func (p *pedal) download() error {
 	const releases = "https://github.com/jeonghyeon-net/stompi/releases/"
 	if err := network.SetClock("pool.ntp.org"); err != nil {
 		return err
 	}
-	client := http.Client{Timeout: 10 * time.Minute}
-	r, err := client.Head(releases + "latest")
+	r, err := web.Head(releases + "latest")
 	if err != nil {
 		return err
 	}
@@ -139,15 +143,20 @@ func (p *pedal) download() error {
 	if latest == p.now().update.Version || latest == string(had) {
 		return nil
 	}
-	if r, err = client.Get(releases + "download/" + latest + "/stompi.update"); err != nil {
+	if err := p.fetch(releases + "download/" + latest + "/stompi.update"); err != nil {
+		return err
+	}
+	return p.db.Put("downloaded", []byte(latest))
+}
+
+func (p *pedal) fetch(url string) error {
+	r, err := web.Get(url)
+	if err != nil {
 		return err
 	}
 	defer r.Body.Close()
 	if r.StatusCode != http.StatusOK {
 		return errors.New(r.Status)
 	}
-	if err := p.install(r.Body); err != nil {
-		return err
-	}
-	return p.db.Put("downloaded", []byte(latest))
+	return p.install(r.Body)
 }

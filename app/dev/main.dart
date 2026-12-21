@@ -1,5 +1,6 @@
 // The app's link to the pedal, on a Mac, for working on the screens in a
-// browser: see .github/docs/development.md.
+// browser and trying the firmware: see .github/docs/development.md.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -32,6 +33,22 @@ Future<void> main() async {
     }
   });
 
+  // A new out/stompi.update goes to the pedal over Wi-Fi, which then runs it.
+  final update = File('../out/stompi.update');
+  final files = await HttpServer.bind(InternetAddress.anyIPv4, 8081);
+  files.listen(
+    (request) => request.response.addStream(update.openRead()).whenComplete(request.response.close),
+  );
+  final mac = (await NetworkInterface.list(type: InternetAddressType.IPv4)).first.addresses.first.address;
+  Timer? wait;
+  update.parent
+    ..createSync()
+    ..watch().listen((change) {
+      if (change.path != update.path) return;
+      wait?.cancel();
+      wait = Timer(const Duration(seconds: 2), () => send('http://$mac:8081/stompi.update'));
+    });
+
   while (true) {
     final pedal = await Process.start(bridge, []);
     try {
@@ -48,5 +65,21 @@ Future<void> main() async {
       pedal.kill();
     }
     await Future.delayed(const Duration(seconds: 1));
+  }
+}
+
+Future<void> send(String url) async {
+  final address = utf8.encode(url);
+  // DownloadRequest: field 1, its length, the address.
+  for (final (call, body) in [
+    ('Download', [10, address.length, ...address]),
+    ('Restart', <int>[]),
+  ]) {
+    final request = await HttpClient().post('127.0.0.1', 8080, '/stompi.Update/$call');
+    request.headers.contentType = ContentType('application', 'proto');
+    request.add(body);
+    final response = await request.close();
+    stdout.writeln('$call: ${response.statusCode} ${await utf8.decodeStream(response)}');
+    if (response.statusCode != HttpStatus.ok) return;
   }
 }

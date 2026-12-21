@@ -95,56 +95,62 @@ function App() {
       when={soundState() && wifiState() && updateState()}
       fallback={<p>{unknown() ? "Hold the button on the pedal until its light blinks." : "Looking for the pedal…"}</p>}
     >
-      <>
-        <button
-          class="bypass"
-          classList={{ on: !soundState()?.bypass }}
-          onClick={() => run("", () => sound.setBypass({ bypass: !soundState()?.bypass }))}
-        >
-          {soundState()?.bypass ? "Bypass" : "On"}
+      <button
+        type="button"
+        class="bypass"
+        classList={{ on: !soundState()?.bypass }}
+        onClick={() => run("", () => sound.setBypass({ bypass: !soundState()?.bypass }))}
+      >
+        {soundState()?.bypass ? "Bypass" : "On"}
+      </button>
+      <p class="error">{error()}</p>
+      <p>{busy()}</p>
+      <form onSubmit={join}>
+        <h2>Wi-Fi {wifiState()?.name}</h2>
+        <input name="name" list="networks" placeholder="Network" autocapitalize="off" required onFocus={scan} />
+        <datalist id="networks">
+          <For each={networks()}>{(n) => <option value={n} />}</For>
+        </datalist>
+        <input name="password" placeholder="Password" type="password" />
+        <button type="submit" disabled={!!busy()}>
+          Join
         </button>
-        <p class="error">{error()}</p>
-        <p>{busy()}</p>
-        <form onSubmit={join}>
-          <h2>Wi-Fi {wifiState()?.name}</h2>
-          <input name="name" list="networks" placeholder="Network" autocapitalize="off" required onFocus={scan} />
-          <datalist id="networks">
-            <For each={networks()}>{(n) => <option value={n} />}</For>
-          </datalist>
-          <input name="password" placeholder="Password" type="password" />
-          <button disabled={!!busy()}>Join</button>
-        </form>
-        <section>
-          <h2>Version {updateState()?.version}</h2>
-          <Show when={updateState()?.ready}>
-            <button onClick={() => run("Restarting…", () => update.restart({}))}>Restart to update</button>
-          </Show>
-          <button
-            disabled={!!busy() || !wifiState()?.name}
-            onClick={() => run("Downloading…", () => update.download({}))}
-          >
-            Update over Wi-Fi
+      </form>
+      <section>
+        <h2>Version {updateState()?.version}</h2>
+        <Show when={updateState()?.ready}>
+          <button type="button" onClick={() => run("Restarting…", () => update.restart({}))}>
+            Restart to update
           </button>
-          {app ? (
-            <button disabled={!!busy()} onClick={() => app.postMessage("")}>
-              Send a file
-            </button>
-          ) : (
-            <input type="file" disabled={!!busy()} onChange={(e) => upload(e.currentTarget.files?.[0])} />
+        </Show>
+        <button
+          type="button"
+          disabled={!!busy() || !wifiState()?.name}
+          onClick={() => run("Downloading…", () => update.download({}))}
+        >
+          Update over Wi-Fi
+        </button>
+        {app ? (
+          <button type="button" disabled={!!busy()} onClick={() => app.postMessage("")}>
+            Send a file
+          </button>
+        ) : (
+          <input type="file" disabled={!!busy()} onChange={(e) => upload(e.currentTarget.files?.[0])} />
+        )}
+      </section>
+      <section>
+        <button type="button" onClick={() => run("", async () => setReport(await debug.get({})))}>
+          Debug
+        </button>
+        <Show when={report()}>
+          {(d) => (
+            <pre>
+              {d().temperature.toFixed(1)} °C, {String(d().dropouts)} dropouts{"\n"}
+              {d().log}
+            </pre>
           )}
-        </section>
-        <section>
-          <button onClick={() => run("", async () => setReport(await debug.get({})))}>Debug</button>
-          <Show when={report()}>
-            {(d) => (
-              <pre>
-                {d().temperature.toFixed(1)} °C, {String(d().dropouts)} dropouts{"\n"}
-                {d().log}
-              </pre>
-            )}
-          </Show>
-        </section>
-      </>
+        </Show>
+      </section>
     </Show>
   );
 }

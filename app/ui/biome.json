@@ -1,0 +1,4 @@
+{
+  "files": { "includes": ["**", "!src/gen", "!dist"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 120 }
+}

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file update.proto.
  */
 export const file_update: GenFile = /*@__PURE__*/
-  fileDesc("Cgx1cGRhdGUucHJvdG8SBnN0b21waSItCgtVcGRhdGVTdGF0ZRIPCgd2ZXJzaW9uGAEgASgJEg0KBXJlYWR5GAIgASgIIjsKDVVwbG9hZFJlcXVlc3QSDgoGb2Zmc2V0GAEgASgNEgwKBGRhdGEYAiABKAwSDAoEbGFzdBgDIAEoCDLwAQoGVXBkYXRlEjYKBVdhdGNoEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhMuc3RvbXBpLlVwZGF0ZVN0YXRlMAESNwoGVXBsb2FkEhUuc3RvbXBpLlVwbG9hZFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOgoIRG93bmxvYWQSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOQoHUmVzdGFydBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUKAAQoKY29tLnN0b21waUILVXBkYXRlUHJvdG9QAVotZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvZ2VuogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
+  fileDesc("Cgx1cGRhdGUucHJvdG8SBnN0b21waSItCgtVcGRhdGVTdGF0ZRIPCgd2ZXJzaW9uGAEgASgJEg0KBXJlYWR5GAIgASgIIjsKDVVwbG9hZFJlcXVlc3QSDgoGb2Zmc2V0GAEgASgNEgwKBGRhdGEYAiABKAwSDAoEbGFzdBgDIAEoCCIeCg9Eb3dubG9hZFJlcXVlc3QSCwoDdXJsGAEgASgJMvEBCgZVcGRhdGUSNgoFV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaEy5zdG9tcGkuVXBkYXRlU3RhdGUwARI3CgZVcGxvYWQSFS5zdG9tcGkuVXBsb2FkUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI7CghEb3dubG9hZBIXLnN0b21waS5Eb3dubG9hZFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOQoHUmVzdGFydBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUKAAQoKY29tLnN0b21waUILVXBkYXRlUHJvdG9QAVotZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvZ2VuogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.UpdateState
@@ -66,6 +66,25 @@ export const UploadRequestSchema: GenMessage<UploadRequest> = /*@__PURE__*/
   messageDesc(file_update, 1);
 
 /**
+ * @generated from message stompi.DownloadRequest
+ */
+export type DownloadRequest = Message<"stompi.DownloadRequest"> & {
+  /**
+   * empty for GitHub
+   *
+   * @generated from field: string url = 1;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message stompi.DownloadRequest.
+ * Use `create(DownloadRequestSchema)` to create a new message.
+ */
+export const DownloadRequestSchema: GenMessage<DownloadRequest> = /*@__PURE__*/
+  messageDesc(file_update, 2);
+
+/**
  * New versions of the pedal's program.
  *
  * @generated from service stompi.Update
@@ -92,13 +111,14 @@ export const Update: GenService<{
     output: typeof EmptySchema;
   },
   /**
-   * Gets the newest release from GitHub, if it is another one.
+   * Gets the newest release from GitHub, if it is another one, or the file
+   * at url.
    *
    * @generated from rpc stompi.Update.Download
    */
   download: {
     methodKind: "unary";
-    input: typeof EmptySchema;
+    input: typeof DownloadRequestSchema;
     output: typeof EmptySchema;
   },
   /**

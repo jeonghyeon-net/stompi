@@ -71,8 +71,9 @@ type UpdateClient interface {
 	Watch(context.Context, *emptypb.Empty) (UpdateWatchClientStream, error)
 	// Sends the next piece of an update file.
 	Upload(context.Context, *UploadRequest) (*emptypb.Empty, error)
-	// Gets the newest release from GitHub, if it is another one.
-	Download(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
+	// Gets the newest release from GitHub, if it is another one, or the file
+	// at url.
+	Download(context.Context, *DownloadRequest) (*emptypb.Empty, error)
 	// Starts the pedal again, with the update if there is one.
 	Restart(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 }
@@ -109,8 +110,9 @@ type UpdateHandler interface {
 	Watch(context.Context, *emptypb.Empty, UpdateWatchServerStream) error
 	// Sends the next piece of an update file.
 	Upload(context.Context, *UploadRequest) (*emptypb.Empty, error)
-	// Gets the newest release from GitHub, if it is another one.
-	Download(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
+	// Gets the newest release from GitHub, if it is another one, or the file
+	// at url.
+	Download(context.Context, *DownloadRequest) (*emptypb.Empty, error)
 	// Starts the pedal again, with the update if there is one.
 	Restart(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 }
@@ -152,7 +154,7 @@ func (UnimplementedUpdateHandler) Upload(context.Context, *UploadRequest) (*empt
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Update.Upload is not implemented")
 }
 
-func (UnimplementedUpdateHandler) Download(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
+func (UnimplementedUpdateHandler) Download(context.Context, *DownloadRequest) (*emptypb.Empty, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Update.Download is not implemented")
 }
 
@@ -180,7 +182,7 @@ func (c *updateClient) Upload(ctx context.Context, req *UploadRequest) (*emptypb
 	return &res, nil
 }
 
-func (c *updateClient) Download(ctx context.Context, req *emptypb.Empty) (*emptypb.Empty, error) {
+func (c *updateClient) Download(ctx context.Context, req *DownloadRequest) (*emptypb.Empty, error) {
 	var res emptypb.Empty
 	if err := c.client.CallUnary(ctx, updateDownloadSpec(), req, &res); err != nil {
 		return nil, err
@@ -219,7 +221,7 @@ func (h updateHandler) upload(ctx context.Context, _ connect.Spec, stream connec
 }
 
 func (h updateHandler) download(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req emptypb.Empty
+	var req DownloadRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
