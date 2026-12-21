@@ -16,7 +16,7 @@ const (
 	minHz    = 25
 	maxHz    = 1500
 	span     = 960  // 20 ms, the shortest sum at the full rate
-	clean    = 8192 // samples that must pass after a clipped or broken one
+	clean    = 8192 // samples that must pass after a broken one
 	hold     = rate // how long the last note stays after the sound stops
 )
 
@@ -55,7 +55,7 @@ type analyzer struct {
 	sixTaps            [127]float32
 	threeTaps          [31]float32
 	samples            int
-	clipped, broken    int
+	broken             int
 	open               bool
 	nsdf               [maxLag + 2]float64
 	squares            [window + 1]float64
@@ -126,13 +126,6 @@ func (a *analyzer) step(v float32) bool {
 	if math.IsNaN(x) || math.IsInf(x, 0) {
 		x, a.broken = 0, clean
 	}
-	if math.Abs(x) >= 0.999 {
-		if a.clipped++; a.clipped >= 3 {
-			a.broken = clean
-		}
-	} else {
-		a.clipped = 0
-	}
 	a.broken = max(0, a.broken-1)
 	y := x - a.dcX + 0.9996*a.dcY // takes out what is below 3 Hz
 	a.dcX, a.dcY = x, y
@@ -157,15 +150,16 @@ func (a *analyzer) step(v float32) bool {
 	return true
 }
 
-// gate opens at -45 dBFS and closes at -55, so that a fading string does not
-// flicker.
+// gate opens at -55 dBFS and closes at -65, so that a fading string does not
+// flicker. A guitar with its volume down, or the Pisound's gain low, comes in
+// near -50 dBFS, and hum stays below it.
 func (a *analyzer) gate() bool {
 	e := 0.0
 	for _, v := range a.fine.last(2048) {
 		e += float64(v) * float64(v)
 	}
 	level := 10 * math.Log10(e/2048+1e-20)
-	a.open = level >= -45 || a.open && level >= -55
+	a.open = level >= -55 || a.open && level >= -65
 	return a.open
 }
 

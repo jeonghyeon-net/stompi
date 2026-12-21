@@ -19,6 +19,7 @@ type Engine struct {
 	faults atomic.Uint64
 	load   atomic.Uint64 // the mean and the most, in ten-thousandths of the time a block lasts
 	read   atomic.Bool   // the most was read, so it starts again
+	input  atomic.Uint32 // the loudest input since then, as float32 bits
 
 	playing     *Chain
 	level       float32 // of the chain, which dips while it is changed
@@ -26,6 +27,7 @@ type Engine struct {
 	x, dry      [MaxFrames]float32
 	ctx         Context
 	mean, most  float32
+	loudest     float32
 }
 
 type change struct {
@@ -73,6 +75,9 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 		x[i] = float32(frames[2*i]) * (1.0 / (1 << 31))
 	}
 	listen(x)
+	for _, v := range x {
+		e.loudest = max(e.loudest, v, -v)
+	}
 	copy(dry, x)
 	target := float32(1)
 	if next := e.next.Load(); next != nil && next.chain != e.playing {
@@ -117,9 +122,10 @@ func (e *Engine) measure(start time.Time, n int) {
 	share := float32(time.Since(start)) / float32(time.Second) * Rate / float32(n)
 	e.mean += 0.01 * (share - e.mean)
 	if e.read.Swap(false) {
-		e.most = 0
+		e.most, e.loudest = 0, 0
 	}
 	e.most = max(e.most, share)
+	e.input.Store(math.Float32bits(e.loudest))
 	e.load.Store(uint64(e.mean*1e4)<<32 | uint64(e.most*1e4))
 }
 
@@ -130,6 +136,9 @@ func (e *Engine) Load() (mean, most float32) {
 	e.read.Store(true)
 	return float32(v>>32) / 1e4, float32(uint32(v)) / 1e4
 }
+
+// Input returns the loudest input since Load was last read, from 0 to 1.
+func (e *Engine) Input() float32 { return math.Float32frombits(e.input.Load()) }
 
 func towards(v, target, step float32) float32 {
 	if v < target {

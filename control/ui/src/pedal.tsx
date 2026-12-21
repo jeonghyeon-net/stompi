@@ -193,6 +193,10 @@ export function Pedal() {
                     <b>{String(r().dropouts)}</b>
                     <small>dropouts since start</small>
                   </div>
+                  <div classList={{ warm: r().input > -1 }}>
+                    <b>{r().input.toFixed(0)} dBFS</b>
+                    <small>loudest input</small>
+                  </div>
                   <div classList={{ warm: r().faults > 0n }}>
                     <b>{String(r().faults)}</b>
                     <small>faults since start</small>

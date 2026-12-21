@@ -451,3 +451,20 @@ func BenchmarkAnalysis(b *testing.B) {
 		})
 	}
 }
+
+// A quiet guitar, and one so loud that the converter clips it, still show
+// their note: a clipped string keeps its pitch.
+func TestLevels(t *testing.T) {
+	for _, level := range []float64{0.01, 3} {
+		x := tone(110, 1.5, harmonics(12, 1), 0, 9)
+		for i := range x {
+			x[i] = float32(max(-1, min(1, level*float64(x[i]))))
+		}
+		var e float64
+		for _, v := range x {
+			e += float64(v) * float64(v)
+		}
+		r := listen(x, steady(110), 440)
+		check(t, fmt.Sprintf("at %.0f dBFS", 10*math.Log10(e/float64(len(x)))), 110, r, 0.5)
+	}
+}

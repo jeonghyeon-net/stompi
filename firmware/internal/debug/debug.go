@@ -10,6 +10,7 @@ type Sound interface {
 	Dropouts() uint64
 	Load() (mean, most float32)
 	Faults() uint64
+	Input() float32
 }
 
 type Debug struct {

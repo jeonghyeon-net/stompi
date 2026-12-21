@@ -32,5 +32,8 @@ func (s *Sound) Dropouts() uint64 { return s.dropouts.Load() }
 // Load is the share of a block's time that the effects take.
 func (s *Sound) Load() (mean, most float32) { return s.engine.Load() }
 
+// Input is the loudest input since the last Load, from 0 to 1.
+func (s *Sound) Input() float32 { return s.engine.Input() }
+
 // Faults counts the blocks in which the effects made a number that is not one.
 func (s *Sound) Faults() uint64 { return s.engine.Faults() }

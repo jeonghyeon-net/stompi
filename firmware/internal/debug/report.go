@@ -4,6 +4,7 @@ package debug
 
 import (
 	"context"
+	"math"
 
 	"github.com/jeonghyeon-net/go-raspi5/board"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
@@ -21,5 +22,6 @@ func (d *Debug) Get(context.Context, *emptypb.Empty) (*proto.DebugReport, error)
 		Load:        mean,
 		MostLoad:    most,
 		Faults:      d.sound.Faults(),
+		Input:       float32(20 * math.Log10(max(float64(d.sound.Input()), 1e-6))),
 	}, nil
 }

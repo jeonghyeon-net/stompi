@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file debug.proto.
  */
 export const file_debug: GenFile = /*@__PURE__*/
-  fileDesc("CgtkZWJ1Zy5wcm90bxIGc3RvbXBpInIKC0RlYnVnUmVwb3J0EgsKA2xvZxgBIAEoCRITCgt0ZW1wZXJhdHVyZRgCIAEoARIQCghkcm9wb3V0cxgDIAEoBBIMCgRsb2FkGAQgASgCEhEKCW1vc3RfbG9hZBgFIAEoAhIOCgZmYXVsdHMYBiABKAQyOwoFRGVidWcSMgoDR2V0EhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhMuc3RvbXBpLkRlYnVnUmVwb3J0Qp8BCgpjb20uc3RvbXBpQgpEZWJ1Z1Byb3RvUAFaTWdpdGh1Yi5jb20vamVvbmdoeWVvbi1uZXQvc3RvbXBpL2Zpcm13YXJlL2ludGVybmFsL2JsdWV0b290aC1sb3ctZW5lcmd5L3Byb3RvogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
+  fileDesc("CgtkZWJ1Zy5wcm90bxIGc3RvbXBpIoEBCgtEZWJ1Z1JlcG9ydBILCgNsb2cYASABKAkSEwoLdGVtcGVyYXR1cmUYAiABKAESEAoIZHJvcG91dHMYAyABKAQSDAoEbG9hZBgEIAEoAhIRCgltb3N0X2xvYWQYBSABKAISDgoGZmF1bHRzGAYgASgEEg0KBWlucHV0GAcgASgCMjsKBURlYnVnEjIKA0dldBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoTLnN0b21waS5EZWJ1Z1JlcG9ydEKfAQoKY29tLnN0b21waUIKRGVidWdQcm90b1ABWk1naXRodWIuY29tL2plb25naHllb24tbmV0L3N0b21waS9maXJtd2FyZS9pbnRlcm5hbC9ibHVldG9vdGgtbG93LWVuZXJneS9wcm90b6ICA1NYWKoCBlN0b21wacoCBlN0b21waeICElN0b21waVxHUEJNZXRhZGF0YeoCBlN0b21waWIGcHJvdG8z", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.DebugReport
@@ -59,6 +59,13 @@ export type DebugReport = Message<"stompi.DebugReport"> & {
    * @generated from field: uint64 faults = 6;
    */
   faults: bigint;
+
+  /**
+   * the loudest input since the last report, in dBFS
+   *
+   * @generated from field: float input = 7;
+   */
+  input: number;
 };
 
 /**
