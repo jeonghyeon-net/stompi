@@ -9,7 +9,12 @@ proto/      what the phone and the pedal say to each other
 firmware/   the program on the pedal, in Go
   cmd/entrypoint/  starts the parts in internal and connects them
   internal/        a folder for each part:
-    sound/                  passes the guitar through, and the bypass
+    rig/                    the chain of blocks, presets, tap tempo and files
+    tuner/                  finds the note that is played
+    sound/                  the audio loop, and the bypass
+    effect/                 the engine and every kind of block
+    nam/                    runs amp models of Neural Amp Modeler
+    dsp/                    filters, delays, convolution and the like
     pisound/                the converters, MIDI and button of the Pisound
     bluetooth-low-energy/   the phones, and MIDI controllers; proto/ is generated
     wifi/  update/  debug/  panel/
@@ -21,6 +26,8 @@ control/    StomPi Control, the phone app, in Flutter
 `proto` is the contract, a file for each part of the pedal. Go and TypeScript code is generated from it, so a call that one side does not know, or a message that does not fit, does not compile. Pedals and phones are updated apart, so a change must also be understood by the older versions: `mise run generate` refuses one that is not.
 
 The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/internal/bluetooth-low-energy` is one end, `control/lib/link.dart` the other.
+
+The sound goes through blocks of 64 frames at 48 kHz, 1.3 ms. Each kind of block is plain Go in `effect`, with no plugin layer between it and the audio loop: the chain is swapped whole when it changes, knobs are numbers that the blocks read and smooth, and changes fade over 10 ms so they do not click. The heavy loops of `nam` and the convolution are in NEON assembly. `go test ./internal/effect` puts every kind of block through the same checks, and `-args -render DIR` writes what each makes of a guitar as WAV files.
 
 A part only uses the parts below it in `firmware/.go-arch-lint.yml`, so no two parts need each other. A folder of two words is written with `-` and its package with `_`: `bluetooth-low-energy` is `package bluetooth_low_energy`. `mise run lint` checks both, and [cspell](https://cspell.org) catches words written together.
 
