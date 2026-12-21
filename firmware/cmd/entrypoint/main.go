@@ -34,7 +34,7 @@ func main() {
 	engine := effect.NewEngine()
 	s := sound.New(engine, func([]float32) {})
 	r := rig.New(engine, s.Switch)
-	d := debug.New(s.Dropouts)
+	d := debug.New(s)
 	log.SetOutput(io.MultiWriter(os.Stdout, d))
 	log.Print("stompi ", version)
 	go func() { log.Print("sound: ", s.Play()) }()

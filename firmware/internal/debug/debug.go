@@ -5,10 +5,17 @@ package debug
 
 import "sync"
 
-type Debug struct {
-	mu       sync.Mutex
-	log      []byte
-	dropouts func() uint64
+// Sound is what debug asks of the audio loop.
+type Sound interface {
+	Dropouts() uint64
+	Load() (mean, most float32)
+	Faults() uint64
 }
 
-func New(dropouts func() uint64) *Debug { return &Debug{dropouts: dropouts} }
+type Debug struct {
+	mu    sync.Mutex
+	log   []byte
+	sound Sound
+}
+
+func New(s Sound) *Debug { return &Debug{sound: s} }

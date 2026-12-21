@@ -24,9 +24,12 @@ const (
 
 type DebugReport struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Log           string                 `protobuf:"bytes,1,opt,name=log,proto3" json:"log,omitempty"`                   // its end
-	Temperature   float64                `protobuf:"fixed64,2,opt,name=temperature,proto3" json:"temperature,omitempty"` // °C
-	Dropouts      uint64                 `protobuf:"varint,3,opt,name=dropouts,proto3" json:"dropouts,omitempty"`        // blocks of audio that were lost
+	Log           string                 `protobuf:"bytes,1,opt,name=log,proto3" json:"log,omitempty"`                             // its end
+	Temperature   float64                `protobuf:"fixed64,2,opt,name=temperature,proto3" json:"temperature,omitempty"`           // °C
+	Dropouts      uint64                 `protobuf:"varint,3,opt,name=dropouts,proto3" json:"dropouts,omitempty"`                  // blocks of audio that were lost
+	Load          float32                `protobuf:"fixed32,4,opt,name=load,proto3" json:"load,omitempty"`                         // the share of a block's time that the effects take, on average
+	MostLoad      float32                `protobuf:"fixed32,5,opt,name=most_load,json=mostLoad,proto3" json:"most_load,omitempty"` // and at most since the last report
+	Faults        uint64                 `protobuf:"varint,6,opt,name=faults,proto3" json:"faults,omitempty"`                      // blocks in which the effects made a number that is not one
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -82,15 +85,39 @@ func (x *DebugReport) GetDropouts() uint64 {
 	return 0
 }
 
+func (x *DebugReport) GetLoad() float32 {
+	if x != nil {
+		return x.Load
+	}
+	return 0
+}
+
+func (x *DebugReport) GetMostLoad() float32 {
+	if x != nil {
+		return x.MostLoad
+	}
+	return 0
+}
+
+func (x *DebugReport) GetFaults() uint64 {
+	if x != nil {
+		return x.Faults
+	}
+	return 0
+}
+
 var File_debug_proto protoreflect.FileDescriptor
 
 const file_debug_proto_rawDesc = "" +
 	"\n" +
-	"\vdebug.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"]\n" +
+	"\vdebug.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\xa6\x01\n" +
 	"\vDebugReport\x12\x10\n" +
 	"\x03log\x18\x01 \x01(\tR\x03log\x12 \n" +
 	"\vtemperature\x18\x02 \x01(\x01R\vtemperature\x12\x1a\n" +
-	"\bdropouts\x18\x03 \x01(\x04R\bdropouts2;\n" +
+	"\bdropouts\x18\x03 \x01(\x04R\bdropouts\x12\x12\n" +
+	"\x04load\x18\x04 \x01(\x02R\x04load\x12\x1b\n" +
+	"\tmost_load\x18\x05 \x01(\x02R\bmostLoad\x12\x16\n" +
+	"\x06faults\x18\x06 \x01(\x04R\x06faults2;\n" +
 	"\x05Debug\x122\n" +
 	"\x03Get\x12\x16.google.protobuf.Empty\x1a\x13.stompi.DebugReportB\x9f\x01\n" +
 	"\n" +
