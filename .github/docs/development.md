@@ -7,7 +7,7 @@ stompi is written in Go and runs without an operating system, on [go-raspi5](htt
 ```
 proto/      what the phone and the pedal say to each other
 firmware/   the program on the pedal, in Go
-app/        the phone app, in Flutter
+app/        the app for phones and the Mac, in Flutter
   ui/         its screens, in SolidJS and TypeScript
 ```
 

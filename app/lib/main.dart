@@ -8,7 +8,6 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import 'link.dart';
 
@@ -17,6 +16,7 @@ const toPedal = '5f7a0002-8d4e-4b0f-9c57-73746f6d7069';
 const toPhone = '5f7a0003-8d4e-4b0f-9c57-73746f6d7069';
 
 Link? link;
+List<int>? picked;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,7 +25,9 @@ Future<void> main() async {
 
   Future<void> answer(HttpRequest request) async {
     try {
-      if (request.method == 'GET') {
+      if (request.uri.path == '/file') {
+        request.response.add(picked ?? []);
+      } else if (request.method == 'GET') {
         request.response.headers.contentType = ContentType.html;
         request.response.write(page);
       } else if (link case final link?) {
@@ -57,12 +59,16 @@ Future<void> main() async {
 
   final view = WebViewController();
   await view.setJavaScriptMode(JavaScriptMode.unrestricted);
-  if (view.platform case final AndroidWebViewController android) {
-    await android.setOnShowFileSelector((_) async {
+  // Not every system's web view can open files.
+  await view.addJavaScriptChannel(
+    'pick',
+    onMessageReceived: (_) async {
       final file = await openFile();
-      return [if (file != null) Uri.file(file.path).toString()];
-    });
-  }
+      if (file == null) return;
+      picked = await file.readAsBytes();
+      await view.runJavaScript('picked()');
+    },
+  );
   await view.loadRequest(Uri.parse('http://127.0.0.1:$port'));
   runApp(
     ColoredBox(

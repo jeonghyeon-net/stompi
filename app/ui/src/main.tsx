@@ -9,6 +9,7 @@ const pedal = createClient(
   createConnectTransport({ baseUrl: location.origin, useBinaryFormat: true }),
 );
 const piece = 64 * 1024;
+const app = (window as { pick?: { postMessage(m: string): void } }).pick;
 
 function App() {
   const [state, setState] = createSignal<State>();
@@ -51,7 +52,7 @@ function App() {
     );
   };
 
-  const upload = (file: File | undefined) =>
+  const upload = (file: Blob | undefined) =>
     file &&
     run("Sending…", async () => {
       const data = new Uint8Array(await file.arrayBuffer());
@@ -61,6 +62,8 @@ function App() {
         await pedal.upload({ offset, data: data.subarray(offset, offset + piece), last });
       }
     });
+
+  (window as { picked?: () => void }).picked = async () => upload(await (await fetch("/file")).blob());
 
   return (
     <Show
@@ -97,7 +100,13 @@ function App() {
             <button disabled={!!busy() || !s().wifi} onClick={() => run("Downloading…", () => pedal.download({}))}>
               Update over Wi-Fi
             </button>
-            <input type="file" disabled={!!busy()} onChange={(e) => upload(e.currentTarget.files?.[0])} />
+            {app ? (
+              <button disabled={!!busy()} onClick={() => app.postMessage("")}>
+                Send a file
+              </button>
+            ) : (
+              <input type="file" disabled={!!busy()} onChange={(e) => upload(e.currentTarget.files?.[0])} />
+            )}
           </section>
           <section>
             <button onClick={() => run("", async () => setDebug(await pedal.debug({})))}>Debug</button>

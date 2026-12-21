@@ -1,4 +1,4 @@
-# Builds the phone app.
+# Builds the app for phones and the Mac.
 name: App
 
 on:
@@ -21,8 +21,12 @@ jobs:
         include:
           - os: ubuntu-latest
             build: apk
+            keep: build/app/outputs/flutter-apk/app-release.apk
           - os: macos-latest
             build: ios --no-codesign
+          - os: macos-latest
+            build: macos
+            keep: build/stompi-macos.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -44,8 +48,11 @@ jobs:
         working-directory: app/ui
       - run: flutter build ${{ matrix.build }}
         working-directory: app
+      - run: ditto -c -k --keepParent build/macos/Build/Products/Release/stompi.app build/stompi-macos.zip
+        if: matrix.build == 'macos'
+        working-directory: app
       - uses: actions/upload-artifact@v7
-        if: matrix.build == 'apk'
+        if: matrix.keep
         with:
-          name: stompi.apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          name: stompi-${{ matrix.build }}
+          path: app/${{ matrix.keep }}
