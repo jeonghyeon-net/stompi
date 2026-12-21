@@ -37,6 +37,39 @@ type Block interface {
 	Process(x []float32, p []float32, c *Context)
 }
 
+// Stereo is a block that takes both channels at once, such as a compressor
+// that must not move the image. In mono its Process runs. Any other block gets
+// a second one of its kind for the right channel, once the sound is stereo.
+type Stereo interface {
+	ProcessStereo(l, r []float32, p []float32, c *Context)
+}
+
+// wide makes a block of one that makes stereo out of mono, such as a delay
+// that bounces from side to side: the chain is stereo from it on.
+func wide(s Stereo) Block { return &widened{Stereo: s} }
+
+type widened struct {
+	Stereo
+	right [MaxFrames]float32
+}
+
+// Process is what a mono listener hears: both sides at half their level.
+func (w *widened) Process(x, p []float32, c *Context) {
+	r := w.right[:len(x)]
+	copy(r, x)
+	w.ProcessStereo(x, r, p, c)
+	for i := range x {
+		x[i] = 0.5 * (x[i] + r[i])
+	}
+}
+
+func (w *widened) Load(name string, data []byte) error {
+	if l, ok := w.Stereo.(Loader); ok {
+		return l.Load(name, data)
+	}
+	return nil
+}
+
 // Loader is a block that plays from a file, such as a model of an amp or an
 // impulse response. Load runs before the block joins the chain.
 type Loader interface {

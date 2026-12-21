@@ -20,11 +20,14 @@ type Engine struct {
 	load   atomic.Uint64 // the mean and the most, in ten-thousandths of the time a block lasts
 	read   atomic.Bool   // the most was read, so it starts again
 	input  atomic.Uint32 // the loudest input since then, as float32 bits
+	mono   atomic.Bool
+	gains  [2]atomic.Uint32 // of the input and the output, float32 bits
 
 	playing     *Chain
 	level       float32 // of the chain, which dips while it is changed
 	wet, volume float32 // follow the bypass and the mute
-	x, dry      [MaxFrames]float32
+	l, r, dry   [MaxFrames]float32
+	gain        [2]dsp.Smooth
 	ctx         Context
 	mean, most  float32
 	loudest     float32
@@ -36,8 +39,9 @@ type change struct {
 }
 
 func NewEngine() *Engine {
-	e := &Engine{level: 1, wet: 1, volume: 1}
+	e := &Engine{level: 1, wet: 1, volume: 1, gain: [2]dsp.Smooth{{Value: 1}, {Value: 1}}}
 	e.SetTempo(120)
+	e.SetGains(0, 0)
 	return e
 }
 
@@ -60,25 +64,37 @@ func (e *Engine) Mute(on bool) { e.mute.Store(on) }
 
 func (e *Engine) SetTempo(bpm float32) { e.tempo.Store(math.Float32bits(bpm)) }
 
+// SetMono sends the same sound, both sides added, to both outputs.
+func (e *Engine) SetMono(on bool) { e.mono.Store(on) }
+
+// SetGains sets how much louder the guitar comes in and the sound goes out,
+// in dB.
+func (e *Engine) SetGains(in, out float32) {
+	e.gains[0].Store(math.Float32bits(dsp.DB(in)))
+	e.gains[1].Store(math.Float32bits(dsp.DB(out)))
+}
+
 // Faults counts the blocks in which the chain made a number that is not one.
 func (e *Engine) Faults() uint64 { return e.faults.Load() }
 
 // Run takes a block of frames, left and right after each other with the
-// sample in the high bits, and puts the sound back in both channels. listen
-// gets the input first.
+// sample in the high bits: the guitar is on the left. It puts the sound back
+// in both channels. listen gets the input first.
 func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	defer e.measure(time.Now(), len(frames)/2)
 	dsp.FlushDenormals()
 	n := min(len(frames)/2, MaxFrames)
-	x, dry := e.x[:n], e.dry[:n]
-	for i := range x {
-		x[i] = float32(frames[2*i]) * (1.0 / (1 << 31))
+	l, r, dry := e.l[:n], e.r[:n], e.dry[:n]
+	in, out := math.Float32frombits(e.gains[0].Load()), math.Float32frombits(e.gains[1].Load())
+	for i := range l {
+		l[i] = float32(frames[2*i]) * (1.0 / (1 << 31))
 	}
-	listen(x)
-	for _, v := range x {
+	listen(l)
+	for i, v := range l {
 		e.loudest = max(e.loudest, v, -v)
+		l[i] *= e.gain[0].Next(in)
 	}
-	copy(dry, x)
+	copy(dry, l)
 	target := float32(1)
 	if next := e.next.Load(); next != nil && next.chain != e.playing {
 		if !next.dip || e.level == 0 {
@@ -88,8 +104,14 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 		}
 	}
 	e.ctx.Tempo = math.Float32frombits(e.tempo.Load())
-	if e.playing != nil {
-		e.playing.Process(x, &e.ctx)
+	stereo := e.playing != nil && e.playing.Process(l, r, &e.ctx)
+	if !stereo {
+		copy(r, l)
+	} else if e.mono.Load() {
+		for i := range l {
+			l[i] = 0.5 * (l[i] + r[i])
+		}
+		copy(r, l)
 	}
 	wet, volume := float32(1), float32(1)
 	if e.bypass.Load() {
@@ -100,17 +122,19 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	}
 	const step = 1.0 / fade
 	fault := false
-	for i := range x {
+	for i := range l {
 		e.level = towards(e.level, target, step)
 		e.wet = towards(e.wet, wet, step)
 		e.volume = towards(e.volume, volume, step)
-		y := x[i]
-		if y != y || y > 1e4 || y < -1e4 {
-			y, fault = 0, true
+		chain, effects := curve(e.level), curve(e.wet)
+		master := curve(e.volume) * e.gain[1].Next(out)
+		for side, y := range [2]float32{l[i], r[i]} {
+			if y != y || y > 1e4 || y < -1e4 {
+				y, fault = 0, true
+			}
+			y = master * (dry[i] + effects*(chain*y-dry[i]))
+			frames[2*i+side] = int32(limit(y) * (1 << 31))
 		}
-		y = curve(e.volume) * (dry[i] + curve(e.wet)*(curve(e.level)*y-dry[i]))
-		s := int32(limit(y) * (1 << 31))
-		frames[2*i], frames[2*i+1] = s, s
 	}
 	if fault {
 		e.faults.Add(1)

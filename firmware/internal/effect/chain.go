@@ -18,11 +18,13 @@ type Slot struct {
 	ID    uint32
 	Kind  *Kind
 	Block Block
+	// Twin plays the right channel after a block that makes stereo.
+	Twin Block
 
 	on     atomic.Bool
 	params []atomic.Uint32 // float32 bits
 	values []float32       // for Process
-	dry    []float32
+	dry    [2][MaxFrames]float32
 	level  float32 // of the block against its input, going towards on
 	gone   atomic.Bool
 }
@@ -30,7 +32,7 @@ type Slot struct {
 // NewSlot makes a slot for a block, with values for its knobs.
 func NewSlot(id uint32, k *Kind, b Block, on bool, values []float32) *Slot {
 	s := &Slot{ID: id, Kind: k, Block: b, params: make([]atomic.Uint32, len(k.Params)),
-		values: make([]float32, len(k.Params)), dry: make([]float32, MaxFrames)}
+		values: make([]float32, len(k.Params))}
 	for i := range k.Params {
 		v := k.Params[i].Default
 		if i < len(values) {
@@ -65,14 +67,34 @@ type Chain struct {
 	Slots []*Slot
 }
 
-// Process sends a block of frames through the chain.
-func (c *Chain) Process(x []float32, ctx *Context) {
+// Twins reports which slots play in stereo with a block that knows only mono,
+// so that they need a Twin.
+func (c *Chain) Twins() (all []*Slot) {
+	stereo := false
 	for _, s := range c.Slots {
-		s.process(x, ctx)
+		if _, ok := s.Block.(Stereo); stereo && !ok {
+			all = append(all, s)
+		}
+		_, ok := s.Block.(*widened)
+		stereo = stereo || ok
 	}
+	return all
 }
 
-func (s *Slot) process(x []float32, ctx *Context) {
+// Process sends a block of frames through the chain. The sound is mono, in l,
+// up to the first block that makes stereo; it reports whether r has any.
+func (c *Chain) Process(l, r []float32, ctx *Context) (stereo bool) {
+	for _, s := range c.Slots {
+		if _, ok := s.Block.(*widened); ok && !stereo {
+			copy(r, l)
+			stereo = true
+		}
+		s.process(l, r, stereo, ctx)
+	}
+	return stereo
+}
+
+func (s *Slot) process(l, r []float32, stereo bool, ctx *Context) {
 	target := float32(0)
 	if s.on.Load() {
 		target = 1
@@ -85,20 +107,33 @@ func (s *Slot) process(x []float32, ctx *Context) {
 		s.values[i] = s.Get(i)
 	}
 	if s.level == 1 && target == 1 {
-		s.Block.Process(x, s.values, ctx)
+		s.play(l, r, stereo, ctx)
 		return
 	}
-	dry := s.dry[:len(x)]
-	copy(dry, x)
-	s.Block.Process(x, s.values, ctx)
-	step := float32(1) / fade
-	for i := range x {
-		if s.level < target {
-			s.level = min(s.level+step, 1)
-		} else if s.level > target {
-			s.level = max(s.level-step, 0)
-		}
-		x[i] = dry[i] + curve(s.level)*(x[i]-dry[i])
+	dryL, dryR := s.dry[0][:len(l)], s.dry[1][:len(l)]
+	copy(dryL, l)
+	copy(dryR, r)
+	s.play(l, r, stereo, ctx)
+	for i := range l {
+		s.level = towards(s.level, target, 1.0/fade)
+		g := curve(s.level)
+		l[i] = dryL[i] + g*(l[i]-dryL[i])
+		r[i] = dryR[i] + g*(r[i]-dryR[i])
+	}
+}
+
+func (s *Slot) play(l, r []float32, stereo bool, ctx *Context) {
+	if !stereo {
+		s.Block.Process(l, s.values, ctx)
+		return
+	}
+	if both, ok := s.Block.(Stereo); ok {
+		both.ProcessStereo(l, r, s.values, ctx)
+		return
+	}
+	s.Block.Process(l, s.values, ctx)
+	if s.Twin != nil {
+		s.Twin.Process(r, s.values, ctx)
 	}
 }
 

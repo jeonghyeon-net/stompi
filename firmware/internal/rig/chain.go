@@ -125,6 +125,15 @@ func (r *Rig) play(chain []*proto.Block, dip bool) error {
 		slots[b.Id] = s
 		next.Slots = append(next.Slots, s)
 	}
+	for _, s := range next.Twins() {
+		if s.Twin != nil {
+			continue
+		}
+		var err error
+		if s.Twin, err = r.block(s.Kind, chain[slices.Index(next.Slots, s)].File); err != nil {
+			return err
+		}
+	}
 	r.engine.Use(next, dip)
 	r.slots = slots
 	r.state.Change(func(n *proto.RigState) {
@@ -141,17 +150,25 @@ func (r *Rig) slot(b *proto.Block) (*effect.Slot, error) {
 		return nil, fmt.Errorf("no kind %q", b.Kind)
 	}
 	r.last = max(r.last, b.Id)
+	block, err := r.block(k, b.File)
+	if err != nil {
+		return nil, err
+	}
+	return effect.NewSlot(b.Id, k, block, b.On, b.Values), nil
+}
+
+func (r *Rig) block(k *effect.Kind, file string) (effect.Block, error) {
 	block := k.New()
-	if l, ok := block.(effect.Loader); ok && b.File != "" {
-		data, err := fs.ReadFile(r.card, path.Join(k.Files, b.File))
+	if l, ok := block.(effect.Loader); ok && file != "" && k.Files != "" {
+		data, err := fs.ReadFile(r.card, path.Join(k.Files, file))
 		if err != nil {
 			return nil, err
 		}
-		if err := l.Load(b.File, data); err != nil {
-			return nil, fmt.Errorf("%s: %w", b.File, err)
+		if err := l.Load(file, data); err != nil {
+			return nil, fmt.Errorf("%s: %w", file, err)
 		}
 	}
-	return effect.NewSlot(b.Id, k, block, b.On, b.Values), nil
+	return block, nil
 }
 
 // fadeOut waits until the blocks switched off have faded out.
