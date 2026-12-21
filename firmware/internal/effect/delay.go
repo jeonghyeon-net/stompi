@@ -22,8 +22,8 @@ const (
 	longestDelay = 2.0 // seconds of the time knob, and of a synced time, halved until it fits
 	// ringing is the longest that repeats may take to fall by 60 dB: at full
 	// feedback long times repeat more quietly, so that nothing rings on for ever.
-	ringing   = 20.0
-	crossfade = Rate / 25 // frames for a digital time change
+	ringing  = 20.0
+	headFade = Rate / 25 // frames for a digital time change
 )
 
 // character is what each mode does to the repeats.
@@ -103,7 +103,7 @@ func (d *delay) Process(x, p []float32, c *Context) {
 	exact := float32(math.Round(float64(target)))
 	if mode == 0 && d.fade == 0 && d.head[d.active] != exact {
 		d.head[1-d.active] = exact
-		d.fade = 1.0 / crossfade
+		d.fade = 1.0 / headFade
 	}
 	var loud float32
 	for i, in := range x {
@@ -120,7 +120,7 @@ func (d *delay) Process(x, p []float32, c *Context) {
 		if d.fade > 0 {
 			t := curve(d.fade)
 			y += t * (d.read(d.head[1-d.active]+mod) - y)
-			if d.fade += 1.0 / crossfade; d.fade >= 1 {
+			if d.fade += 1.0 / headFade; d.fade >= 1 {
 				d.active, d.fade = 1-d.active, 0
 			}
 		} else if mode != 0 {
