@@ -1,0 +1,239 @@
+import { createRouterTransport } from "@connectrpc/connect";
+import { Debug } from "./gen/debug_pb";
+import { Rig } from "./gen/rig_pb";
+import { Sound } from "./gen/sound_pb";
+import { Tuner } from "./gen/tuner_pb";
+import { Update } from "./gen/update_pb";
+import { Wifi } from "./gen/wifi_pb";
+
+const knob = (title: string, unit: string, min: number, max: number, defaultValue: number, log = false) => ({
+  name: title.toLowerCase(),
+  title,
+  unit,
+  min,
+  max,
+  defaultValue,
+  log,
+  choices: [] as string[],
+});
+const choice = (title: string, choices: string[]) => ({ ...knob(title, "", 0, choices.length - 1, 0), choices });
+const mix = knob("Mix", "%", 0, 100, 30);
+const kinds = [
+  { name: "gate", title: "Noise gate", group: "dynamics", params: [knob("Threshold", "dB", -90, 0, -60)] },
+  {
+    name: "compressor",
+    title: "Compressor",
+    group: "dynamics",
+    params: [knob("Sustain", "", 0, 10, 5), knob("Level", "dB", -20, 20, 0)],
+  },
+  {
+    name: "overdrive",
+    title: "Overdrive",
+    group: "drive",
+    params: [knob("Drive", "", 0, 10, 4), knob("Tone", "", 0, 10, 5), knob("Level", "dB", -20, 20, 0)],
+  },
+  {
+    name: "amp",
+    title: "Amp model",
+    group: "amp",
+    files: "models",
+    params: [knob("Input", "dB", -20, 20, 0), knob("Output", "dB", -40, 12, 0)],
+  },
+  {
+    name: "cabinet",
+    title: "Cabinet",
+    group: "cabinet",
+    files: "impulses",
+    params: [knob("Low cut", "Hz", 20, 500, 80, true), knob("High cut", "Hz", 2000, 20000, 8000, true)],
+  },
+  {
+    name: "eq",
+    title: "Five bands",
+    group: "eq",
+    params: ["100", "400", "1k", "3k", "8k"].map((b) => knob(b, "dB", -12, 12, 0)),
+  },
+  {
+    name: "chorus",
+    title: "Chorus",
+    group: "modulation",
+    params: [knob("Rate", "Hz", 0.1, 10, 1, true), knob("Depth", "%", 0, 100, 50), mix],
+  },
+  {
+    name: "delay",
+    title: "Echo",
+    group: "delay",
+    params: [
+      knob("Time", "ms", 20, 2000, 380, true),
+      knob("Feedback", "%", 0, 100, 35),
+      mix,
+      choice("Note", ["Free", "1/4", "1/8", "1/8."]),
+    ],
+  },
+  {
+    name: "reverb",
+    title: "Hall",
+    group: "reverb",
+    params: [knob("Decay", "s", 0.2, 10, 2.5, true), mix, choice("Space", ["Room", "Hall", "Plate"])],
+  },
+  { name: "level", title: "Level", group: "utility", params: [knob("Level", "dB", -60, 12, 0)] },
+];
+
+let id = 0;
+const block = (kind: string, file = "", on = true) => ({
+  id: ++id,
+  kind,
+  on,
+  file,
+  values: kinds.find((k) => k.name === kind)?.params.map((p) => p.defaultValue) ?? [],
+});
+const rig = {
+  chain: [
+    block("gate"),
+    block("overdrive", "", false),
+    block("amp", "Bright crunch.nam"),
+    block("cabinet", "4x12 V30.wav"),
+    block("delay"),
+    block("reverb"),
+  ],
+  preset: 2,
+  changed: true,
+  tempo: 120,
+};
+const presets = Array.from(
+  { length: 128 },
+  (_, i) => ["Clean", "Edge of breakup", "Crunch", "", "Lead", "Ambient"][i] ?? "",
+);
+const files = [
+  { folder: "models", name: "Bright crunch.nam" },
+  { folder: "models", name: "Clean twin.nam" },
+  { folder: "models", name: "High gain lead.nam" },
+  { folder: "impulses", name: "4x12 V30.wav" },
+  { folder: "impulses", name: "1x12 open back.wav" },
+];
+const waiting: (() => void)[] = [];
+const wake = () => {
+  for (const next of waiting.splice(0)) next();
+  return {};
+};
+const edit = (change: () => void) => {
+  rig.changed = true;
+  change();
+  return wake();
+};
+async function* stream<T>(get: () => T) {
+  for (;;) {
+    yield get();
+    await new Promise<void>((next) => waiting.push(next));
+  }
+}
+const find = (blockId: number) => rig.chain.findIndex((b) => b.id === blockId);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let tuner = { on: false, reference: 440, mute: true };
+let bypass = false;
+let network = "Home";
+
+export const transport = createRouterTransport((router) => {
+  router.service(Rig, {
+    watch: () => stream(() => ({ ...rig, chain: rig.chain.map((b) => ({ ...b, values: [...b.values] })) })),
+    watchLibrary: () => stream(() => ({ presets, files })),
+    kinds: () => ({ kinds }),
+    add: (q) => edit(() => rig.chain.splice(q.place, 0, block(q.kind))),
+    remove: (q) => edit(() => rig.chain.splice(find(q.id), 1)),
+    move: (q) => edit(() => rig.chain.splice(q.place, 0, ...rig.chain.splice(find(q.id), 1))),
+    switch: (q) =>
+      edit(() => {
+        rig.chain[find(q.id)].on = q.on;
+      }),
+    set: (q) => {
+      rig.chain[find(q.id)].values[q.param] = q.value;
+      rig.changed = true;
+      return {};
+    },
+    choose: (q) =>
+      edit(() => {
+        rig.chain[find(q.id)].file = q.file;
+      }),
+    load: (q) =>
+      edit(() => {
+        rig.preset = q.place;
+        rig.changed = false;
+      }),
+    save: (q) =>
+      edit(() => {
+        presets[q.place] = q.name;
+        rig.preset = q.place;
+        rig.changed = false;
+      }),
+    delete: (q) =>
+      edit(() => {
+        presets[q.place] = "";
+      }),
+    tap: () =>
+      edit(() => {
+        rig.tempo = 60 + Math.round(Math.random() * 100);
+      }),
+    setTempo: (q) =>
+      edit(() => {
+        rig.tempo = q.tempo;
+      }),
+    upload: async (q) => {
+      await sleep(100);
+      if (q.last && q.file) files.push({ folder: q.file.folder, name: q.file.name });
+      return wake();
+    },
+    deleteFile: (q) =>
+      edit(() =>
+        files.splice(
+          files.findIndex((f) => f.name === q.name),
+          1,
+        ),
+      ),
+  });
+  router.service(Tuner, {
+    watch: async function* () {
+      for (let t = 0; ; t++) {
+        yield { settings: tuner, note: tuner.on ? 45 : -1, cents: 6 * Math.sin(t / 10), frequency: 110 };
+        await sleep(50);
+      }
+    },
+    set: (q) => {
+      tuner = { on: q.on, reference: q.reference, mute: q.mute };
+      return {};
+    },
+  });
+  router.service(Sound, {
+    watch: () => stream(() => ({ bypass })),
+    setBypass: (q) => {
+      bypass = q.bypass;
+      return wake();
+    },
+  });
+  router.service(Wifi, {
+    watch: () => stream(() => ({ name: network })),
+    scan: async () => {
+      await sleep(500);
+      return { names: ["Home", "Studio 5G", "Next door"] };
+    },
+    join: async (q) => {
+      await sleep(1000);
+      network = q.name;
+      return wake();
+    },
+  });
+  router.service(Update, {
+    watch: () => stream(() => ({ version: "0.9.0", ready: false })),
+    upload: () => sleep(50).then(() => ({})),
+    download: () => sleep(1000).then(() => ({})),
+    restart: () => ({}),
+  });
+  router.service(Debug, {
+    get: () => ({
+      log: "started\nbluetooth: phone connected\nrig: loaded preset 3\n",
+      temperature: 52.5,
+      dropouts: 0n,
+      load: 0.31,
+      mostLoad: 0.46,
+      faults: 0n,
+    }),
+  });
+});
