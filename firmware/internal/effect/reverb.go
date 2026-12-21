@@ -23,22 +23,34 @@ func init() {
 // of a feedback delay network of eight lines mixed by a Householder matrix,
 // after Signalsmith Audio's "Let's Write A Reverb" (MIT):
 // https://signalsmith-audio.co.uk/writing/2021/lets-write-a-reverb/
-// The modes differ in the lengths: a plate is a dense, bright, small hall.
+//
+// The modes are three spaces. A room is small: its walls are heard first, as
+// separate reflections, and it is smeared less, so it keeps some grain. A hall
+// is large: it builds up slowly, its walls take the highs, and its lows ring
+// on longest. A plate is a sheet of steel: dense at once, with no walls to be
+// heard, bright, and thin in the lows.
 
 type space struct {
 	diffuse        float32 // ms of the longest step of the diffuser
+	stages         int     // steps of the diffuser: fewer leave more grain
 	shortest, most float32 // ms of the lines of the network
 	modulation     float32 // ms of the most that the lines move
-	bright, output float32
+	bright         float32 // times the high cut that the lines damp at
+	lows           float32 // times the decay that the lows below 300 Hz take
+	thin           float32 // Hz below which the space takes nothing in
+	walls          float32 // level of the reflections from the walls
+	output         float32
+	reflections    [8]float32 // ms after the sound
 	steps          [4][8]int
 	flips          [4][8]float32
 	lengths        [8]float32
 }
 
 var spaces = [3]space{
-	{diffuse: 20, shortest: 40, most: 90, modulation: 0.6, bright: 1, output: 0.22},
-	{diffuse: 50, shortest: 90, most: 190, modulation: 1, bright: 1, output: 0.3},
-	{diffuse: 8, shortest: 25, most: 60, modulation: 0.4, bright: 1.6, output: 0.2},
+	{diffuse: 12, stages: 3, shortest: 20, most: 55, modulation: 0.3, bright: 0.8, lows: 1, walls: 0.9, output: 0.2,
+		reflections: [8]float32{3.1, 5.3, 7.9, 10.4, 13.7, 17.2, 22.9, 29.5}},
+	{diffuse: 70, stages: 4, shortest: 110, most: 260, modulation: 1.3, bright: 0.5, lows: 1.5, output: 0.3},
+	{diffuse: 5, stages: 4, shortest: 17, most: 43, modulation: 0.15, bright: 2.5, lows: 0.8, thin: 220, output: 0.2},
 }
 
 func init() {
@@ -83,9 +95,13 @@ type reverb struct {
 	diffuser [4][8]*dsp.Line
 	lines    [8]*dsp.Delay
 	damp     [8]dsp.OnePole
+	split    [8]dsp.OnePole // the lows of each line, which may decay apart
 	lfo      [8]dsp.LFO
 	feedback [8]float32
+	bass     [8]float32 // what the lows get on top of the feedback
 	low      dsp.OnePole
+	tone     dsp.OnePole // what the space takes in is as dark as what it keeps
+	wall     dsp.OnePole
 
 	decay, lowHz, highHz float32 // log2, smoothed
 	depth                dsp.Smooth
@@ -94,7 +110,7 @@ type reverb struct {
 }
 
 func newReverb() Block {
-	r := &reverb{pre: dsp.NewDelay(Rate / 5)}
+	r := &reverb{pre: dsp.NewDelay(Rate/5 + Rate/25)}
 	for i := range r.diffuser {
 		for c := range r.diffuser[i] {
 			most := 0
@@ -131,6 +147,7 @@ func (r *reverb) set(mode int) {
 
 func (r *reverb) clear() {
 	r.pre.Clear()
+	r.tone.Reset()
 	for i := range r.diffuser {
 		for _, l := range r.diffuser[i] {
 			l.Clear()
@@ -139,6 +156,7 @@ func (r *reverb) clear() {
 	for c := range r.lines {
 		r.lines[c].Clear()
 		r.damp[c].Reset()
+		r.split[c].Reset()
 	}
 }
 
@@ -161,12 +179,19 @@ func (r *reverb) Process(x, p []float32, _ *Context) {
 	r.decay += 0.05 * (octaves(p[1]) - r.decay)
 	r.lowHz += 0.1 * (octaves(p[4]) - r.lowHz)
 	r.highHz += 0.1 * (octaves(p[5]) - r.highHz)
-	r.low.Tune(hertz(r.lowHz))
+	r.low.Tune(max(hertz(r.lowHz), s.thin))
+	r.wall.Tune(hertz(r.highHz))
+	r.tone.Tune(min(hertz(r.highHz)*s.bright, 20000))
 	seconds := hertz(r.decay)
 	for c := range r.lines {
 		// each pass through a line loses its share of 60 dB in the time
-		r.feedback[c] = float32(math.Pow(10, -3*float64(s.lengths[c])/(float64(seconds)*Rate)))
-		r.damp[c].Tune(hertz(r.highHz) * s.bright)
+		pass := func(seconds float32) float32 {
+			return float32(math.Pow(10, -3*float64(s.lengths[c])/(float64(seconds)*Rate)))
+		}
+		r.feedback[c] = pass(seconds)
+		r.bass[c] = pass(seconds*s.lows) - r.feedback[c]
+		r.damp[c].Tune(min(hertz(r.highHz)*s.bright, 20000))
+		r.split[c].Tune(300)
 	}
 	depth := p[6] / 100 * s.modulation * Rate / 1000
 	preDelay := p[2] * Rate / 1000
@@ -181,12 +206,23 @@ func (r *reverb) Process(x, p []float32, _ *Context) {
 		r.preDelay += min(max(0.0005*(preDelay-r.preDelay), -0.5), 0.5)
 		r.pre.Write(in)
 		_, v := r.low.Process(r.pre.Read(max(r.preDelay, 1)))
+		v, _ = r.tone.Process(v)
+		var walls float32
+		if s.walls > 0 {
+			for j, ms := range s.reflections {
+				// each farther wall is fainter, and they alternate in sign
+				w := s.walls / float32(j+1) * float32(1-2*(j&1))
+				walls += w * r.pre.Read(max(r.preDelay, 1)+ms*Rate/1000)
+			}
+			walls, _ = r.wall.Process(walls)
+			_, walls = r.low.Process(walls)
+		}
 
 		var ch [8]float32
 		for c := range ch {
 			ch[c] = v
 		}
-		for step := range r.diffuser {
+		for step := range s.stages {
 			for c, l := range r.diffuser[step] {
 				ch[c] = s.flips[step][c] * l.Process(ch[c])
 			}
@@ -201,7 +237,8 @@ func (r *reverb) Process(x, p []float32, _ *Context) {
 		dsp.Householder(&y)
 		var out float32
 		for c, l := range r.lines {
-			v, _ := r.damp[c].Process(r.feedback[c] * y[c])
+			lows, _ := r.split[c].Process(y[c])
+			v, _ := r.damp[c].Process(r.feedback[c]*y[c] + r.bass[c]*lows)
 			v += ch[c]
 			l.Write(v)
 			if c&1 == 0 {
@@ -210,7 +247,7 @@ func (r *reverb) Process(x, p []float32, _ *Context) {
 				out -= v
 			}
 		}
-		out *= s.output * r.gain
+		out = (out*s.output + walls) * r.gain
 		loud = max(loud, out, -out)
 		x[i] = r.dry.Next(dry)*in + r.wet.Next(wet)*out
 
