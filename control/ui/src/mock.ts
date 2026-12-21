@@ -129,6 +129,7 @@ async function* stream<T>(get: () => T) {
 const find = (blockId: number) => rig.chain.findIndex((b) => b.id === blockId);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let tuner = { on: false, reference: 440, mute: true };
+let watchers = 0;
 let bypass = false;
 let network = "Home";
 
@@ -191,13 +192,18 @@ export const transport = createRouterTransport((router) => {
   });
   router.service(Tuner, {
     watch: async function* () {
-      for (let t = 0; ; t++) {
-        yield { settings: tuner, note: tuner.on ? 45 : -1, cents: 6 * Math.sin(t / 10), frequency: 110 };
-        await sleep(50);
+      tuner.on = ++watchers > 0;
+      try {
+        for (let t = 0; ; t++) {
+          yield { settings: tuner, note: 45, cents: 6 * Math.sin(t / 10), frequency: 110 };
+          await sleep(50);
+        }
+      } finally {
+        tuner.on = --watchers > 0;
       }
     },
     set: (q) => {
-      tuner = { on: q.on, reference: q.reference, mute: q.mute };
+      tuner = { ...tuner, reference: q.reference, mute: q.mute };
       return {};
     },
   });

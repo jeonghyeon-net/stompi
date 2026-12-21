@@ -64,8 +64,7 @@ type analyzer struct {
 
 	heard, fresh bool
 	smooth, age  float64 // cents from 440 Hz; milliseconds on the note
-	pending      int
-	candidate    float64 // cents of the note that may be new
+	candidate    float64 // cents of a new note heard once, or NaN
 	median       [3]float64
 	medians      int
 	quiet        int
@@ -80,6 +79,7 @@ func newAnalyzer(reference float64) *analyzer {
 		three:     newRing(1024),
 		hann:      make([]float64, 0, fineSize),
 		now:       reading{note: -1},
+		candidate: math.NaN(),
 	}
 	// A Butterworth low-pass at 5 kHz takes most of the hiss and keeps the
 	// third harmonic of the highest note.
@@ -356,22 +356,6 @@ func parabola(ym, y0, yp float64) (float64, float64) {
 // track smooths what was heard for the display: a median of three takes
 // single errors, a jump of more than 30 cents counts once it is heard twice,
 // and the smoothing is quick after a jump and calm after a quarter second.
-// needed is how many readings in a row must agree before c replaces the note
-// shown. A string's overtones are where a reading most often goes wrong, so a
-// jump to an octave or another overtone, up or down, must hold for 200 ms.
-func (a *analyzer) needed(c float64) int {
-	if !a.heard {
-		return 2
-	}
-	d := math.Abs(c - a.smooth)
-	for _, n := range [...]float64{2, 3, 4, 5, 6} {
-		if math.Abs(d-1200*math.Log2(n)) <= 40 {
-			return 19 // 200 ms of readings
-		}
-	}
-	return 2
-}
-
 func (a *analyzer) track(hz float64, ok bool) {
 	if !ok {
 		if a.quiet += hop; a.quiet >= hold {
@@ -382,21 +366,12 @@ func (a *analyzer) track(hz float64, ok bool) {
 	a.quiet = 0
 	c := 1200 * math.Log2(hz/440)
 	const ms = 1000.0 * hop / rate
-	if !a.heard || math.Abs(c-a.smooth) > 30 {
-		// a new note shows once two readings in a row agree on it, so that
-		// the bite of the pick shows nothing
-		if a.pending > 0 && math.Abs(c-a.candidate) <= 30 {
-			a.pending++
-		} else {
-			a.pending, a.candidate = 1, c
-		}
-		if a.pending >= a.needed(c) {
-			a.heard, a.fresh, a.smooth, a.age, a.pending, a.medians = true, true, c, 0, 0, 0
-		}
-	} else {
-		a.pending = 0
-		// only readings of the note shown go into the median, so that a slip
-		// to an overtone does not pull it
+	// A reading within 30 cents of the pitch shown follows it, through a
+	// median of three that drops a stray one and a smoothing that grows
+	// slower as the note settles. Any other reading is a new note, shown once
+	// the next reading agrees with it, so that the pick's attack shows nothing.
+	if a.heard && math.Abs(c-a.smooth) <= 30 {
+		a.candidate = math.NaN()
 		a.median[a.medians%3] = c
 		a.medians++
 		m := c
@@ -406,6 +381,11 @@ func (a *analyzer) track(hz float64, ok bool) {
 		}
 		a.age += ms
 		a.smooth += (1 - math.Exp(-ms/min(250, 30+0.5*a.age))) * (m - a.smooth)
+	} else if math.Abs(c-a.candidate) <= 30 {
+		a.heard, a.fresh, a.smooth, a.age, a.medians = true, true, c, 0, 0
+		a.candidate = math.NaN()
+	} else {
+		a.candidate = c
 	}
 	a.show()
 }

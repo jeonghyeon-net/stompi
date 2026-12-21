@@ -19,6 +19,8 @@ export const file_tuner: GenFile = /*@__PURE__*/
  */
 export type TunerSettings = Message<"stompi.TunerSettings"> & {
   /**
+   * while a phone watches the tuner
+   *
    * @generated from field: bool on = 1;
    */
   on: boolean;
@@ -88,7 +90,8 @@ export const TunerStateSchema: GenMessage<TunerState> = /*@__PURE__*/
  */
 export const Tuner: GenService<{
   /**
-   * The note now, about 20 times a second while the tuner is on.
+   * The note now, about 20 times a second. The tuner runs while a phone
+   * watches it, and stops when the last one goes.
    *
    * @generated from rpc stompi.Tuner.Watch
    */
@@ -98,6 +101,8 @@ export const Tuner: GenService<{
     output: typeof TunerStateSchema;
   },
   /**
+   * Sets the reference and the mute; on is the pedal's to say.
+   *
    * @generated from rpc stompi.Tuner.Set
    */
   set: {

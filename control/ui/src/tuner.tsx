@@ -9,28 +9,18 @@ export function Tuner() {
   const [state, setState] = createSignal<TunerState>();
   const [reference, setReference] = createSignal(440);
   const [mute, setMute] = createSignal(true);
+  // The tuner runs while this stream is open, and stops when it closes.
   const stop = new AbortController();
-  const set = (on: boolean) => act(() => tuner.set({ on, reference: reference(), mute: mute() }));
-  const sendReference = throttle(() => set(true));
-  const wait = setTimeout(() => set(true), 1000);
+  const set = () => act(() => tuner.set({ reference: reference(), mute: mute() }));
+  const sendReference = throttle(set);
   (async () => {
     for await (const next of tuner.watch({}, { signal: stop.signal })) {
-      if (next.settings) {
-        if (!state()) {
-          clearTimeout(wait);
-          setReference(next.settings.reference || 440);
-        }
-        setMute(next.settings.mute);
-        if (!next.settings.on && !stop.signal.aborted) set(true);
-      }
+      if (next.settings && !state()) setReference(next.settings.reference || 440);
+      if (next.settings) setMute(next.settings.mute);
       setState(next);
     }
   })().catch(() => {});
-  onCleanup(() => {
-    clearTimeout(wait);
-    stop.abort();
-    set(false);
-  });
+  onCleanup(() => stop.abort());
   const note = () => state()?.note ?? -1;
   const cents = () => state()?.cents ?? 0;
   const tune = () => (note() < 0 ? "" : Math.abs(cents()) <= 1 ? "ok" : Math.abs(cents()) <= 10 ? "near" : "far");
@@ -83,7 +73,7 @@ export function Tuner() {
           aria-pressed={mute()}
           onClick={() => {
             setMute(!mute());
-            set(true);
+            set();
           }}
         >
           {mute() ? "Muted" : "Mute"}

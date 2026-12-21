@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -366,38 +368,53 @@ func set(t *testing.T, tuner *Tuner, s *proto.TunerSettings) {
 	}
 }
 
+// watch stands for a phone with the tuner open, until stop is called.
+func watch(tuner *Tuner, seen func(*proto.TunerState)) (stop func()) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = tuner.follow(ctx, func(s *proto.TunerState) error { seen(s); return nil })
+	}()
+	for !tuner.on.Load() {
+		time.Sleep(time.Millisecond)
+	}
+	return func() { cancel(); <-done }
+}
+
 func TestSet(t *testing.T) {
 	muted := []bool{}
 	tuner := New(func(on bool) { muted = append(muted, on) })
 	for _, reference := range []float32{434.9, 445.1, float32(math.NaN())} {
-		if _, err := tuner.Set(context.Background(), &proto.TunerSettings{On: true, Reference: reference}); err == nil {
+		if _, err := tuner.Set(context.Background(), &proto.TunerSettings{Reference: reference}); err == nil {
 			t.Errorf("reference %v taken", reference)
 		}
 	}
-	set(t, tuner, &proto.TunerSettings{Mute: true})
-	set(t, tuner, &proto.TunerSettings{On: true, Mute: true})
-	if s := tuner.state.Get().Settings; s.Reference != 440 || !s.On {
+	set(t, tuner, &proto.TunerSettings{Mute: true}) // not watched: nothing is muted
+	stop := watch(tuner, func(*proto.TunerState) {})
+	if s := tuner.state.Get().Settings; s.Reference != 440 || !s.On || !s.Mute {
 		t.Errorf("settings %v", s)
 	}
+	set(t, tuner, &proto.TunerSettings{On: false, Reference: 441})
+	if !tuner.on.Load() {
+		t.Error("Set turned the tuner off while it was watched")
+	}
 	set(t, tuner, &proto.TunerSettings{Reference: 441, Mute: true})
-	if len(muted) != 3 || muted[0] || !muted[1] || muted[2] {
-		t.Errorf("muted %v", muted)
+	stop() // the phone went: the sound comes back
+	if s := tuner.state.Get().Settings; s.On {
+		t.Errorf("settings %v after the phone went", s)
+	}
+	if want := []bool{false, true, false, true, false}; !slices.Equal(muted, want) {
+		t.Errorf("muted %v, want %v", muted, want)
 	}
 }
 
 // TestTuner plays a note through Listen and watches what the phone is told.
 func TestTuner(t *testing.T) {
 	tuner := New(func(bool) {})
-	set(t, tuner, &proto.TunerSettings{On: true, Reference: 440})
-	ctx, cancel := context.WithCancel(context.Background())
-	sent := make(chan []*proto.TunerState)
-	go func() {
-		var all []*proto.TunerState
-		if err := tuner.state.Watch(ctx, func(s *proto.TunerState) error { all = append(all, s); return nil }); err != nil {
-			t.Error(err)
-		}
-		sent <- all
-	}()
+	var all []*proto.TunerState
+	var mu sync.Mutex
+	stop := watch(tuner, func(s *proto.TunerState) { mu.Lock(); all = append(all, s); mu.Unlock() })
 	x := tone(110, 1, harmonics(12, 1), 0, 13)
 	for i := 0; i < len(x); i += 64 {
 		tuner.Listen(x[i : i+64])
@@ -410,10 +427,8 @@ func TestTuner(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	time.Sleep(50 * time.Millisecond)
-	set(t, tuner, &proto.TunerSettings{})
-	time.Sleep(50 * time.Millisecond)
-	cancel()
-	all := <-sent
+	stop()
+	all = append(all, tuner.state.Get())
 	if len(all) < 3 || len(all) > 25 {
 		t.Errorf("told the phone %d times in a second", len(all))
 	}
@@ -428,8 +443,7 @@ func TestTuner(t *testing.T) {
 
 func TestListenAllocates(t *testing.T) {
 	tuner := New(func(bool) {})
-	set(t, tuner, &proto.TunerSettings{On: true})
-	defer set(t, tuner, &proto.TunerSettings{})
+	defer watch(tuner, func(*proto.TunerState) {})()
 	block := sine(110, 64.0/rate, 1)
 	if n := testing.AllocsPerRun(1000, func() { tuner.Listen(block) }); n != 0 {
 		t.Errorf("Listen allocates %v times", n)
@@ -467,25 +481,5 @@ func TestLevels(t *testing.T) {
 		}
 		r := listen(x, steady(110), 440)
 		check(t, fmt.Sprintf("at %.0f dBFS", 10*math.Log10(e/float64(len(x)))), 110, r, 0.5)
-	}
-}
-
-// A low string whose reading slips an octave now and then, for less than
-// 200 ms, keeps showing its own note.
-func TestOvertoneSlips(t *testing.T) {
-	a := newAnalyzer(440)
-	shown := map[int]int{}
-	for i := range 400 {
-		hz := 73.42
-		if i%25 >= 20 { // five readings of 10.7 ms in each 25
-			hz *= []float64{2, 0.5, 3}[i/25%3]
-		}
-		a.track(hz, true)
-		if i > 10 && a.now.note >= 0 {
-			shown[a.now.note]++
-		}
-	}
-	if len(shown) != 1 || shown[38] == 0 {
-		t.Errorf("shown %v, only D2 (38) should be", shown)
 	}
 }

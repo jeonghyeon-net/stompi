@@ -49,8 +49,10 @@ var (
 
 // TunerClient is a client for the stompi.Tuner service.
 type TunerClient interface {
-	// The note now, about 20 times a second while the tuner is on.
+	// The note now, about 20 times a second. The tuner runs while a phone
+	// watches it, and stops when the last one goes.
 	Watch(context.Context, *emptypb.Empty) (TunerWatchClientStream, error)
+	// Sets the reference and the mute; on is the pedal's to say.
 	Set(context.Context, *TunerSettings) (*emptypb.Empty, error)
 }
 
@@ -82,8 +84,10 @@ func (s TunerWatchClientStream) Close() error {
 
 // TunerHandler is an implementation of the stompi.Tuner service.
 type TunerHandler interface {
-	// The note now, about 20 times a second while the tuner is on.
+	// The note now, about 20 times a second. The tuner runs while a phone
+	// watches it, and stops when the last one goes.
 	Watch(context.Context, *emptypb.Empty, TunerWatchServerStream) error
+	// Sets the reference and the mute; on is the pedal's to say.
 	Set(context.Context, *TunerSettings) (*emptypb.Empty, error)
 }
 
