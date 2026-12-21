@@ -7,7 +7,7 @@ stompi is written in Go and runs without an operating system, on [go-raspi5](htt
 ```
 proto/      what the phone and the pedal say to each other
 firmware/   the program on the pedal, in Go
-app/        the app for phones and the Mac, in Flutter
+app/        the phone app, in Flutter
   ui/         its screens, in SolidJS and TypeScript
 ```
 
@@ -48,6 +48,15 @@ npm --prefix ui install
 npm --prefix ui run build
 flutter run --release
 ```
+
+The screens can also be worked on in a browser on a Mac, with the Mac's Bluetooth in place of the phone's. Run these in `app`, each in its own terminal, then open http://localhost:5173:
+
+```sh
+dart dev/main.dart
+npm --prefix ui run dev
+```
+
+The first time, hold the pedal's button until its light blinks.
 
 ## Updates
 
