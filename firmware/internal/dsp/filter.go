@@ -135,6 +135,9 @@ func (f *OnePole) Reset() { f.s = 0 }
 // DCBlocker takes away what does not move, below about 5 Hz.
 type DCBlocker struct{ x1, y1 float32 }
 
+// Settle takes x as what does not move, as if it had always come in.
+func (d *DCBlocker) Settle(x float32) { d.x1, d.y1 = x, 0 }
+
 func (d *DCBlocker) Process(x float32) float32 {
 	y := x - d.x1 + 0.99935*d.y1
 	d.x1, d.y1 = x, y
