@@ -56,11 +56,11 @@ func (p *pedal) Join(ctx context.Context, r *gen.JoinRequest) (*emptypb.Empty, e
 	if p.radio == nil {
 		return answer(errors.New("the Wi-Fi chip does not work"))
 	}
-	p.change(func(s *gen.State) { s.Wifi.Name = "" })
+	p.change(func(s *state) { s.wifi.Name = "" })
 	if err := p.radio.Join(ctx, r.Name, r.Password); err != nil {
 		return answer(err)
 	}
-	p.change(func(s *gen.State) { s.Wifi.Name = r.Name })
+	p.change(func(s *state) { s.wifi.Name = r.Name })
 	b, err := proto.Marshal(r)
 	if err != nil {
 		return answer(err)
@@ -75,7 +75,7 @@ func (p *pedal) online() error {
 		return err
 	}
 	for ; ; time.Sleep(time.Minute) {
-		if b, err := p.db.Get("wifi"); err == nil && p.now().Wifi.Name == "" {
+		if b, err := p.db.Get("wifi"); err == nil && p.now().wifi.Name == "" {
 			var r gen.JoinRequest
 			if err = proto.Unmarshal(b, &r); err == nil {
 				_, err = p.Join(context.Background(), &r)

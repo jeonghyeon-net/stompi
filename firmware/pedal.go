@@ -31,36 +31,45 @@ type pedal struct {
 	upload   bytes.Buffer
 
 	mu      sync.Mutex
-	state   *gen.State
+	state   state
 	changed chan struct{}
 	log     []byte
 }
 
 func newPedal(version string) *pedal {
-	return &pedal{state: &gen.State{
-		Sound:  &gen.SoundState{},
-		Wifi:   &gen.WifiState{},
-		Update: &gen.UpdateState{Version: version},
+	return &pedal{state: state{
+		sound:  &gen.SoundState{},
+		wifi:   &gen.WifiState{},
+		update: &gen.UpdateState{Version: version},
 	}, changed: make(chan struct{})}
 }
 
-func (p *pedal) now() *gen.State {
+// state is what the phone watches, a part for each service.
+type state struct {
+	sound  *gen.SoundState
+	wifi   *gen.WifiState
+	update *gen.UpdateState
+}
+
+func (p *pedal) now() state {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.state
 }
 
 // change replaces the state, so that nobody sees half of a change.
-func (p *pedal) change(f func(*gen.State)) {
+func (p *pedal) change(f func(*state)) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.state = proto.CloneOf(p.state)
-	f(p.state)
+	s := p.state
+	s.sound, s.wifi, s.update = proto.CloneOf(s.sound), proto.CloneOf(s.wifi), proto.CloneOf(s.update)
+	f(&s)
+	p.state = s
 	close(p.changed)
 	p.changed = make(chan struct{})
 }
 
-func (p *pedal) setBypass(on bool) { p.change(func(s *gen.State) { s.Sound.Bypass = on }) }
+func (p *pedal) setBypass(on bool) { p.change(func(s *state) { s.sound.Bypass = on }) }
 
 func (p *pedal) pair() {
 	p.pairing.Store(true)
@@ -76,13 +85,18 @@ func (p *pedal) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-func (p *pedal) Watch(ctx context.Context, _ *emptypb.Empty, s gen.PedalWatchServerStream) error {
+// watch sends a part of the state now and after each change of it.
+func watch[T proto.Message](ctx context.Context, p *pedal, part func(state) T, send func(T) error) error {
+	var last T
 	for {
 		p.mu.Lock()
-		state, changed := p.state, p.changed
+		now, changed := part(p.state), p.changed
 		p.mu.Unlock()
-		if err := s.Send(state); err != nil {
-			return err
+		if !proto.Equal(now, last) {
+			if err := send(now); err != nil {
+				return err
+			}
+			last = now
 		}
 		select {
 		case <-changed:
@@ -92,24 +106,38 @@ func (p *pedal) Watch(ctx context.Context, _ *emptypb.Empty, s gen.PedalWatchSer
 	}
 }
 
+// The services each watch their own part.
+type (
+	soundRPC  struct{ *pedal }
+	wifiRPC   struct{ *pedal }
+	updateRPC struct{ *pedal }
+)
+
+func (r soundRPC) Watch(ctx context.Context, _ *emptypb.Empty, s gen.SoundWatchServerStream) error {
+	return watch(ctx, r.pedal, func(s state) *gen.SoundState { return s.sound }, s.Send)
+}
+
+func (r wifiRPC) Watch(ctx context.Context, _ *emptypb.Empty, s gen.WifiWatchServerStream) error {
+	return watch(ctx, r.pedal, func(s state) *gen.WifiState { return s.wifi }, s.Send)
+}
+
+func (r updateRPC) Watch(ctx context.Context, _ *emptypb.Empty, s gen.UpdateWatchServerStream) error {
+	return watch(ctx, r.pedal, func(s state) *gen.UpdateState { return s.update }, s.Send)
+}
+
 func (p *pedal) SetBypass(_ context.Context, r *gen.SetBypassRequest) (*emptypb.Empty, error) {
 	p.setBypass(r.Bypass)
 	return &emptypb.Empty{}, nil
 }
 
-func (p *pedal) Debug(context.Context, *emptypb.Empty) (*gen.DebugResponse, error) {
+func (p *pedal) Get(context.Context, *emptypb.Empty) (*gen.DebugReport, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return &gen.DebugResponse{
+	return &gen.DebugReport{
 		Log:         string(p.log),
 		Temperature: float64(board.Temperature()) / 1000,
 		Dropouts:    p.dropouts.Load(),
 	}, nil
-}
-
-func (p *pedal) Restart(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
-	time.AfterFunc(time.Second, board.Reboot)
-	return &emptypb.Empty{}, nil
 }
 
 // answer passes the text of an error on to the phone.

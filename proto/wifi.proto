@@ -6,6 +6,8 @@ import "google/protobuf/empty.proto";
 
 // The network the pedal is in.
 service Wifi {
+  // The state now, and again after every change.
+  rpc Watch(google.protobuf.Empty) returns (stream WifiState);
   // The names of the networks nearby, the strongest first.
   rpc Scan(google.protobuf.Empty) returns (ScanResponse);
   // Answers once the pedal is in the network, and remembers it.

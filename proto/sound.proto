@@ -6,6 +6,8 @@ import "google/protobuf/empty.proto";
 
 // What the pedal does to the sound.
 service Sound {
+  // The state now, and again after every change.
+  rpc Watch(google.protobuf.Empty) returns (stream SoundState);
   rpc SetBypass(SetBypassRequest) returns (google.protobuf.Empty);
 }
 

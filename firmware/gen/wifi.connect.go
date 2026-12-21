@@ -24,6 +24,8 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// WifiWatchProcedure is the procedure name of the Wifi's Watch RPC.
+	WifiWatchProcedure = "/stompi.Wifi/Watch"
 	// WifiScanProcedure is the procedure name of the Wifi's Scan RPC.
 	WifiScanProcedure = "/stompi.Wifi/Scan"
 	// WifiJoinProcedure is the procedure name of the Wifi's Join RPC.
@@ -31,6 +33,13 @@ const (
 )
 
 var (
+	wifiWatchSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     File_wifi_proto.Services().ByName("Wifi").Methods().ByName("Watch"),
+			Procedure:  WifiWatchProcedure,
+		}
+	})
 	wifiScanSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -49,6 +58,8 @@ var (
 
 // WifiClient is a client for the stompi.Wifi service.
 type WifiClient interface {
+	// The state now, and again after every change.
+	Watch(context.Context, *emptypb.Empty) (WifiWatchClientStream, error)
 	// The names of the networks nearby, the strongest first.
 	Scan(context.Context, *emptypb.Empty) (*ScanResponse, error)
 	// Answers once the pedal is in the network, and remembers it.
@@ -61,8 +72,30 @@ func NewWifiClient(client *connect.Client) WifiClient {
 	return &wifiClient{client: client}
 }
 
+// WifiWatchClientStream is the client stream for the Wifi's Watch RPC.
+type WifiWatchClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s WifiWatchClientStream) Receive() (*WifiState, error) {
+	var res WifiState
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s WifiWatchClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // WifiHandler is an implementation of the stompi.Wifi service.
 type WifiHandler interface {
+	// The state now, and again after every change.
+	Watch(context.Context, *emptypb.Empty, WifiWatchServerStream) error
 	// The names of the networks nearby, the strongest first.
 	Scan(context.Context, *emptypb.Empty) (*ScanResponse, error)
 	// Answers once the pedal is in the network, and remembers it.
@@ -73,13 +106,33 @@ type WifiHandler interface {
 func RegisterWifiHandler(server *connect.Server, svc WifiHandler) {
 	adapter := wifiHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: wifiWatchSpec(), Handler: adapter.watch},
 		connect.Method{Spec: wifiScanSpec(), Handler: adapter.scan},
 		connect.Method{Spec: wifiJoinSpec(), Handler: adapter.join},
 	)
 }
 
+// WifiWatchServerStream is the server stream for the Wifi's Watch RPC.
+type WifiWatchServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s WifiWatchServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s WifiWatchServerStream) Send(res *WifiState) error {
+	return s.stream.Send(res)
+}
+
 // UnimplementedWifiHandler returns CodeUnimplemented from all methods.
 type UnimplementedWifiHandler struct{}
+
+func (UnimplementedWifiHandler) Watch(context.Context, *emptypb.Empty, WifiWatchServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "stompi.Wifi.Watch is not implemented")
+}
 
 func (UnimplementedWifiHandler) Scan(context.Context, *emptypb.Empty) (*ScanResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Wifi.Scan is not implemented")
@@ -91,6 +144,14 @@ func (UnimplementedWifiHandler) Join(context.Context, *JoinRequest) (*emptypb.Em
 
 type wifiClient struct {
 	client *connect.Client
+}
+
+func (c *wifiClient) Watch(ctx context.Context, req *emptypb.Empty) (WifiWatchClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, wifiWatchSpec(), req)
+	if err != nil {
+		return WifiWatchClientStream{}, err
+	}
+	return WifiWatchClientStream{stream: stream}, nil
 }
 
 func (c *wifiClient) Scan(ctx context.Context, req *emptypb.Empty) (*ScanResponse, error) {
@@ -110,6 +171,14 @@ func (c *wifiClient) Join(ctx context.Context, req *JoinRequest) (*emptypb.Empty
 }
 
 type wifiHandler struct{ svc WifiHandler }
+
+func (h wifiHandler) watch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.Watch(ctx, &req, WifiWatchServerStream{stream: stream})
+}
 
 func (h wifiHandler) scan(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req emptypb.Empty

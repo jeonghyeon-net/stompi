@@ -174,8 +174,9 @@ const file_wifi_proto_rawDesc = "" +
 	"\x05names\x18\x01 \x03(\tR\x05names\"=\n" +
 	"\vJoinRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
-	"\bpassword\x18\x02 \x01(\tR\bpassword2q\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword2\xa7\x01\n" +
 	"\x04Wifi\x124\n" +
+	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x11.stompi.WifiState0\x01\x124\n" +
 	"\x04Scan\x12\x16.google.protobuf.Empty\x1a\x14.stompi.ScanResponse\x123\n" +
 	"\x04Join\x12\x13.stompi.JoinRequest\x1a\x16.google.protobuf.EmptyB~\n" +
 	"\n" +
@@ -201,12 +202,14 @@ var file_wifi_proto_goTypes = []any{
 	(*emptypb.Empty)(nil), // 3: google.protobuf.Empty
 }
 var file_wifi_proto_depIdxs = []int32{
-	3, // 0: stompi.Wifi.Scan:input_type -> google.protobuf.Empty
-	2, // 1: stompi.Wifi.Join:input_type -> stompi.JoinRequest
-	1, // 2: stompi.Wifi.Scan:output_type -> stompi.ScanResponse
-	3, // 3: stompi.Wifi.Join:output_type -> google.protobuf.Empty
-	2, // [2:4] is the sub-list for method output_type
-	0, // [0:2] is the sub-list for method input_type
+	3, // 0: stompi.Wifi.Watch:input_type -> google.protobuf.Empty
+	3, // 1: stompi.Wifi.Scan:input_type -> google.protobuf.Empty
+	2, // 2: stompi.Wifi.Join:input_type -> stompi.JoinRequest
+	0, // 3: stompi.Wifi.Watch:output_type -> stompi.WifiState
+	1, // 4: stompi.Wifi.Scan:output_type -> stompi.ScanResponse
+	3, // 5: stompi.Wifi.Join:output_type -> google.protobuf.Empty
+	3, // [3:6] is the sub-list for method output_type
+	0, // [0:3] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sound.proto.
  */
 export const file_sound: GenFile = /*@__PURE__*/
-  fileDesc("Cgtzb3VuZC5wcm90bxIGc3RvbXBpIhwKClNvdW5kU3RhdGUSDgoGYnlwYXNzGAEgASgIIiIKEFNldEJ5cGFzc1JlcXVlc3QSDgoGYnlwYXNzGAEgASgIMkYKBVNvdW5kEj0KCVNldEJ5cGFzcxIYLnN0b21waS5TZXRCeXBhc3NSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Qn8KCmNvbS5zdG9tcGlCClNvdW5kUHJvdG9QAVotZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvZ2VuogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
+  fileDesc("Cgtzb3VuZC5wcm90bxIGc3RvbXBpIhwKClNvdW5kU3RhdGUSDgoGYnlwYXNzGAEgASgIIiIKEFNldEJ5cGFzc1JlcXVlc3QSDgoGYnlwYXNzGAEgASgIMn0KBVNvdW5kEjUKBVdhdGNoEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhIuc3RvbXBpLlNvdW5kU3RhdGUwARI9CglTZXRCeXBhc3MSGC5zdG9tcGkuU2V0QnlwYXNzUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUJ/Cgpjb20uc3RvbXBpQgpTb3VuZFByb3RvUAFaLWdpdGh1Yi5jb20vamVvbmdoeWVvbi1uZXQvc3RvbXBpL2Zpcm13YXJlL2dlbqICA1NYWKoCBlN0b21wacoCBlN0b21waeICElN0b21waVxHUEJNZXRhZGF0YeoCBlN0b21waWIGcHJvdG8z", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.SoundState
@@ -54,6 +54,16 @@ export const SetBypassRequestSchema: GenMessage<SetBypassRequest> = /*@__PURE__*
  * @generated from service stompi.Sound
  */
 export const Sound: GenService<{
+  /**
+   * The state now, and again after every change.
+   *
+   * @generated from rpc stompi.Sound.Watch
+   */
+  watch: {
+    methodKind: "server_streaming";
+    input: typeof EmptySchema;
+    output: typeof SoundStateSchema;
+  },
   /**
    * @generated from rpc stompi.Sound.SetBypass
    */

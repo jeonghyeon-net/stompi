@@ -6,10 +6,14 @@ import "google/protobuf/empty.proto";
 
 // New versions of the pedal's program.
 service Update {
+  // The state now, and again after every change.
+  rpc Watch(google.protobuf.Empty) returns (stream UpdateState);
   // Sends the next piece of an update file.
   rpc Upload(UploadRequest) returns (google.protobuf.Empty);
   // Gets the newest release from GitHub, if it is another one.
   rpc Download(google.protobuf.Empty) returns (google.protobuf.Empty);
+  // Starts the pedal again, with the update if there is one.
+  rpc Restart(google.protobuf.Empty) returns (google.protobuf.Empty);
 }
 
 message UpdateState {

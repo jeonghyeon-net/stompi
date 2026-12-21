@@ -24,11 +24,20 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// SoundWatchProcedure is the procedure name of the Sound's Watch RPC.
+	SoundWatchProcedure = "/stompi.Sound/Watch"
 	// SoundSetBypassProcedure is the procedure name of the Sound's SetBypass RPC.
 	SoundSetBypassProcedure = "/stompi.Sound/SetBypass"
 )
 
 var (
+	soundWatchSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     File_sound_proto.Services().ByName("Sound").Methods().ByName("Watch"),
+			Procedure:  SoundWatchProcedure,
+		}
+	})
 	soundSetBypassSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -40,6 +49,8 @@ var (
 
 // SoundClient is a client for the stompi.Sound service.
 type SoundClient interface {
+	// The state now, and again after every change.
+	Watch(context.Context, *emptypb.Empty) (SoundWatchClientStream, error)
 	SetBypass(context.Context, *SetBypassRequest) (*emptypb.Empty, error)
 }
 
@@ -49,8 +60,30 @@ func NewSoundClient(client *connect.Client) SoundClient {
 	return &soundClient{client: client}
 }
 
+// SoundWatchClientStream is the client stream for the Sound's Watch RPC.
+type SoundWatchClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s SoundWatchClientStream) Receive() (*SoundState, error) {
+	var res SoundState
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s SoundWatchClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // SoundHandler is an implementation of the stompi.Sound service.
 type SoundHandler interface {
+	// The state now, and again after every change.
+	Watch(context.Context, *emptypb.Empty, SoundWatchServerStream) error
 	SetBypass(context.Context, *SetBypassRequest) (*emptypb.Empty, error)
 }
 
@@ -58,12 +91,32 @@ type SoundHandler interface {
 func RegisterSoundHandler(server *connect.Server, svc SoundHandler) {
 	adapter := soundHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: soundWatchSpec(), Handler: adapter.watch},
 		connect.Method{Spec: soundSetBypassSpec(), Handler: adapter.setBypass},
 	)
 }
 
+// SoundWatchServerStream is the server stream for the Sound's Watch RPC.
+type SoundWatchServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s SoundWatchServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s SoundWatchServerStream) Send(res *SoundState) error {
+	return s.stream.Send(res)
+}
+
 // UnimplementedSoundHandler returns CodeUnimplemented from all methods.
 type UnimplementedSoundHandler struct{}
+
+func (UnimplementedSoundHandler) Watch(context.Context, *emptypb.Empty, SoundWatchServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "stompi.Sound.Watch is not implemented")
+}
 
 func (UnimplementedSoundHandler) SetBypass(context.Context, *SetBypassRequest) (*emptypb.Empty, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Sound.SetBypass is not implemented")
@@ -71,6 +124,14 @@ func (UnimplementedSoundHandler) SetBypass(context.Context, *SetBypassRequest) (
 
 type soundClient struct {
 	client *connect.Client
+}
+
+func (c *soundClient) Watch(ctx context.Context, req *emptypb.Empty) (SoundWatchClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, soundWatchSpec(), req)
+	if err != nil {
+		return SoundWatchClientStream{}, err
+	}
+	return SoundWatchClientStream{stream: stream}, nil
 }
 
 func (c *soundClient) SetBypass(ctx context.Context, req *SetBypassRequest) (*emptypb.Empty, error) {
@@ -82,6 +143,14 @@ func (c *soundClient) SetBypass(ctx context.Context, req *SetBypassRequest) (*em
 }
 
 type soundHandler struct{ svc SoundHandler }
+
+func (h soundHandler) watch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.Watch(ctx, &req, SoundWatchServerStream{stream: stream})
+}
 
 func (h soundHandler) setBypass(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req SetBypassRequest

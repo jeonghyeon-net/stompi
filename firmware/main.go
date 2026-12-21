@@ -101,14 +101,14 @@ func (p *pedal) panel() error {
 			}
 		} else {
 			if held > 1 && held < hold {
-				p.setBypass(!p.now().Sound.Bypass)
+				p.setBypass(!p.now().sound.Bypass)
 			}
 			held = 0
 		}
 		if p.pairing.Load() {
 			board.ACTLED(n/10%2 == 0)
 		} else {
-			board.ACTLED(!p.now().Sound.Bypass)
+			board.ACTLED(!p.now().sound.Bypass)
 		}
 		board.Watchdog(watchdog)
 		time.Sleep(tick)

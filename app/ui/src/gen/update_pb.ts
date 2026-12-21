@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file update.proto.
  */
 export const file_update: GenFile = /*@__PURE__*/
-  fileDesc("Cgx1cGRhdGUucHJvdG8SBnN0b21waSItCgtVcGRhdGVTdGF0ZRIPCgd2ZXJzaW9uGAEgASgJEg0KBXJlYWR5GAIgASgIIjsKDVVwbG9hZFJlcXVlc3QSDgoGb2Zmc2V0GAEgASgNEgwKBGRhdGEYAiABKAwSDAoEbGFzdBgDIAEoCDJ9CgZVcGRhdGUSNwoGVXBsb2FkEhUuc3RvbXBpLlVwbG9hZFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOgoIRG93bmxvYWQSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdHlCgAEKCmNvbS5zdG9tcGlCC1VwZGF0ZVByb3RvUAFaLWdpdGh1Yi5jb20vamVvbmdoeWVvbi1uZXQvc3RvbXBpL2Zpcm13YXJlL2dlbqICA1NYWKoCBlN0b21wacoCBlN0b21waeICElN0b21waVxHUEJNZXRhZGF0YeoCBlN0b21waWIGcHJvdG8z", [file_google_protobuf_empty]);
+  fileDesc("Cgx1cGRhdGUucHJvdG8SBnN0b21waSItCgtVcGRhdGVTdGF0ZRIPCgd2ZXJzaW9uGAEgASgJEg0KBXJlYWR5GAIgASgIIjsKDVVwbG9hZFJlcXVlc3QSDgoGb2Zmc2V0GAEgASgNEgwKBGRhdGEYAiABKAwSDAoEbGFzdBgDIAEoCDLwAQoGVXBkYXRlEjYKBVdhdGNoEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhMuc3RvbXBpLlVwZGF0ZVN0YXRlMAESNwoGVXBsb2FkEhUuc3RvbXBpLlVwbG9hZFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOgoIRG93bmxvYWQSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOQoHUmVzdGFydBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUKAAQoKY29tLnN0b21waUILVXBkYXRlUHJvdG9QAVotZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvZ2VuogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.UpdateState
@@ -72,6 +72,16 @@ export const UploadRequestSchema: GenMessage<UploadRequest> = /*@__PURE__*/
  */
 export const Update: GenService<{
   /**
+   * The state now, and again after every change.
+   *
+   * @generated from rpc stompi.Update.Watch
+   */
+  watch: {
+    methodKind: "server_streaming";
+    input: typeof EmptySchema;
+    output: typeof UpdateStateSchema;
+  },
+  /**
    * Sends the next piece of an update file.
    *
    * @generated from rpc stompi.Update.Upload
@@ -87,6 +97,16 @@ export const Update: GenService<{
    * @generated from rpc stompi.Update.Download
    */
   download: {
+    methodKind: "unary";
+    input: typeof EmptySchema;
+    output: typeof EmptySchema;
+  },
+  /**
+   * Starts the pedal again, with the update if there is one.
+   *
+   * @generated from rpc stompi.Update.Restart
+   */
+  restart: {
     methodKind: "unary";
     input: typeof EmptySchema;
     output: typeof EmptySchema;

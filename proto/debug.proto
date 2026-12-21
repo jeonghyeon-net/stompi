@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package stompi;
+
+import "google/protobuf/empty.proto";
+
+// What happens inside the pedal.
+service Debug {
+  rpc Get(google.protobuf.Empty) returns (DebugReport);
+}
+
+message DebugReport {
+  string log = 1; // its end
+  double temperature = 2; // °C
+  uint64 dropouts = 3; // blocks of audio that were lost
+}

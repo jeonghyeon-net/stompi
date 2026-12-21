@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file wifi.proto.
  */
 export const file_wifi: GenFile = /*@__PURE__*/
-  fileDesc("Cgp3aWZpLnByb3RvEgZzdG9tcGkiGQoJV2lmaVN0YXRlEgwKBG5hbWUYASABKAkiHQoMU2NhblJlc3BvbnNlEg0KBW5hbWVzGAEgAygJIi0KC0pvaW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSEAoIcGFzc3dvcmQYAiABKAkycQoEV2lmaRI0CgRTY2FuEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhQuc3RvbXBpLlNjYW5SZXNwb25zZRIzCgRKb2luEhMuc3RvbXBpLkpvaW5SZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Qn4KCmNvbS5zdG9tcGlCCVdpZmlQcm90b1ABWi1naXRodWIuY29tL2plb25naHllb24tbmV0L3N0b21waS9maXJtd2FyZS9nZW6iAgNTWFiqAgZTdG9tcGnKAgZTdG9tcGniAhJTdG9tcGlcR1BCTWV0YWRhdGHqAgZTdG9tcGliBnByb3RvMw", [file_google_protobuf_empty]);
+  fileDesc("Cgp3aWZpLnByb3RvEgZzdG9tcGkiGQoJV2lmaVN0YXRlEgwKBG5hbWUYASABKAkiHQoMU2NhblJlc3BvbnNlEg0KBW5hbWVzGAEgAygJIi0KC0pvaW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSEAoIcGFzc3dvcmQYAiABKAkypwEKBFdpZmkSNAoFV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaES5zdG9tcGkuV2lmaVN0YXRlMAESNAoEU2NhbhIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoULnN0b21waS5TY2FuUmVzcG9uc2USMwoESm9pbhITLnN0b21waS5Kb2luUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUJ+Cgpjb20uc3RvbXBpQglXaWZpUHJvdG9QAVotZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvZ2VuogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.WifiState
@@ -78,6 +78,16 @@ export const JoinRequestSchema: GenMessage<JoinRequest> = /*@__PURE__*/
  * @generated from service stompi.Wifi
  */
 export const Wifi: GenService<{
+  /**
+   * The state now, and again after every change.
+   *
+   * @generated from rpc stompi.Wifi.Watch
+   */
+  watch: {
+    methodKind: "server_streaming";
+    input: typeof EmptySchema;
+    output: typeof WifiStateSchema;
+  },
   /**
    * The names of the networks nearby, the strongest first.
    *

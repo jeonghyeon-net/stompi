@@ -119,8 +119,9 @@ const file_sound_proto_rawDesc = "" +
 	"SoundState\x12\x16\n" +
 	"\x06bypass\x18\x01 \x01(\bR\x06bypass\"*\n" +
 	"\x10SetBypassRequest\x12\x16\n" +
-	"\x06bypass\x18\x01 \x01(\bR\x06bypass2F\n" +
-	"\x05Sound\x12=\n" +
+	"\x06bypass\x18\x01 \x01(\bR\x06bypass2}\n" +
+	"\x05Sound\x125\n" +
+	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x12.stompi.SoundState0\x01\x12=\n" +
 	"\tSetBypass\x12\x18.stompi.SetBypassRequest\x1a\x16.google.protobuf.EmptyB\x7f\n" +
 	"\n" +
 	"com.stompiB\n" +
@@ -145,10 +146,12 @@ var file_sound_proto_goTypes = []any{
 	(*emptypb.Empty)(nil),    // 2: google.protobuf.Empty
 }
 var file_sound_proto_depIdxs = []int32{
-	1, // 0: stompi.Sound.SetBypass:input_type -> stompi.SetBypassRequest
-	2, // 1: stompi.Sound.SetBypass:output_type -> google.protobuf.Empty
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
+	2, // 0: stompi.Sound.Watch:input_type -> google.protobuf.Empty
+	1, // 1: stompi.Sound.SetBypass:input_type -> stompi.SetBypassRequest
+	0, // 2: stompi.Sound.Watch:output_type -> stompi.SoundState
+	2, // 3: stompi.Sound.SetBypass:output_type -> google.protobuf.Empty
+	2, // [2:4] is the sub-list for method output_type
+	0, // [0:2] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name

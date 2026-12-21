@@ -24,13 +24,24 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// UpdateWatchProcedure is the procedure name of the Update's Watch RPC.
+	UpdateWatchProcedure = "/stompi.Update/Watch"
 	// UpdateUploadProcedure is the procedure name of the Update's Upload RPC.
 	UpdateUploadProcedure = "/stompi.Update/Upload"
 	// UpdateDownloadProcedure is the procedure name of the Update's Download RPC.
 	UpdateDownloadProcedure = "/stompi.Update/Download"
+	// UpdateRestartProcedure is the procedure name of the Update's Restart RPC.
+	UpdateRestartProcedure = "/stompi.Update/Restart"
 )
 
 var (
+	updateWatchSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     File_update_proto.Services().ByName("Update").Methods().ByName("Watch"),
+			Procedure:  UpdateWatchProcedure,
+		}
+	})
 	updateUploadSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -45,14 +56,25 @@ var (
 			Procedure:  UpdateDownloadProcedure,
 		}
 	})
+	updateRestartSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     File_update_proto.Services().ByName("Update").Methods().ByName("Restart"),
+			Procedure:  UpdateRestartProcedure,
+		}
+	})
 )
 
 // UpdateClient is a client for the stompi.Update service.
 type UpdateClient interface {
+	// The state now, and again after every change.
+	Watch(context.Context, *emptypb.Empty) (UpdateWatchClientStream, error)
 	// Sends the next piece of an update file.
 	Upload(context.Context, *UploadRequest) (*emptypb.Empty, error)
 	// Gets the newest release from GitHub, if it is another one.
 	Download(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
+	// Starts the pedal again, with the update if there is one.
+	Restart(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 }
 
 // NewUpdateClient constructs a client for the stompi.Update service. Multiple service clients may
@@ -61,25 +83,70 @@ func NewUpdateClient(client *connect.Client) UpdateClient {
 	return &updateClient{client: client}
 }
 
+// UpdateWatchClientStream is the client stream for the Update's Watch RPC.
+type UpdateWatchClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s UpdateWatchClientStream) Receive() (*UpdateState, error) {
+	var res UpdateState
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s UpdateWatchClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // UpdateHandler is an implementation of the stompi.Update service.
 type UpdateHandler interface {
+	// The state now, and again after every change.
+	Watch(context.Context, *emptypb.Empty, UpdateWatchServerStream) error
 	// Sends the next piece of an update file.
 	Upload(context.Context, *UploadRequest) (*emptypb.Empty, error)
 	// Gets the newest release from GitHub, if it is another one.
 	Download(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
+	// Starts the pedal again, with the update if there is one.
+	Restart(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 }
 
 // RegisterUpdateHandler registers svc as the stompi.Update implementation on server.
 func RegisterUpdateHandler(server *connect.Server, svc UpdateHandler) {
 	adapter := updateHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: updateWatchSpec(), Handler: adapter.watch},
 		connect.Method{Spec: updateUploadSpec(), Handler: adapter.upload},
 		connect.Method{Spec: updateDownloadSpec(), Handler: adapter.download},
+		connect.Method{Spec: updateRestartSpec(), Handler: adapter.restart},
 	)
+}
+
+// UpdateWatchServerStream is the server stream for the Update's Watch RPC.
+type UpdateWatchServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s UpdateWatchServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s UpdateWatchServerStream) Send(res *UpdateState) error {
+	return s.stream.Send(res)
 }
 
 // UnimplementedUpdateHandler returns CodeUnimplemented from all methods.
 type UnimplementedUpdateHandler struct{}
+
+func (UnimplementedUpdateHandler) Watch(context.Context, *emptypb.Empty, UpdateWatchServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "stompi.Update.Watch is not implemented")
+}
 
 func (UnimplementedUpdateHandler) Upload(context.Context, *UploadRequest) (*emptypb.Empty, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Update.Upload is not implemented")
@@ -89,8 +156,20 @@ func (UnimplementedUpdateHandler) Download(context.Context, *emptypb.Empty) (*em
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Update.Download is not implemented")
 }
 
+func (UnimplementedUpdateHandler) Restart(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Update.Restart is not implemented")
+}
+
 type updateClient struct {
 	client *connect.Client
+}
+
+func (c *updateClient) Watch(ctx context.Context, req *emptypb.Empty) (UpdateWatchClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, updateWatchSpec(), req)
+	if err != nil {
+		return UpdateWatchClientStream{}, err
+	}
+	return UpdateWatchClientStream{stream: stream}, nil
 }
 
 func (c *updateClient) Upload(ctx context.Context, req *UploadRequest) (*emptypb.Empty, error) {
@@ -109,7 +188,23 @@ func (c *updateClient) Download(ctx context.Context, req *emptypb.Empty) (*empty
 	return &res, nil
 }
 
+func (c *updateClient) Restart(ctx context.Context, req *emptypb.Empty) (*emptypb.Empty, error) {
+	var res emptypb.Empty
+	if err := c.client.CallUnary(ctx, updateRestartSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type updateHandler struct{ svc UpdateHandler }
+
+func (h updateHandler) watch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.Watch(ctx, &req, UpdateWatchServerStream{stream: stream})
+}
 
 func (h updateHandler) upload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req UploadRequest
@@ -129,6 +224,18 @@ func (h updateHandler) download(ctx context.Context, _ connect.Spec, stream conn
 		return err
 	}
 	res, err := h.svc.Download(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h updateHandler) restart(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Restart(ctx, &req)
 	if err != nil {
 		return err
 	}

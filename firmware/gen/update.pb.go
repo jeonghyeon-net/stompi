@@ -145,10 +145,12 @@ const file_update_proto_rawDesc = "" +
 	"\rUploadRequest\x12\x16\n" +
 	"\x06offset\x18\x01 \x01(\rR\x06offset\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\x12\x12\n" +
-	"\x04last\x18\x03 \x01(\bR\x04last2}\n" +
-	"\x06Update\x127\n" +
+	"\x04last\x18\x03 \x01(\bR\x04last2\xf0\x01\n" +
+	"\x06Update\x126\n" +
+	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x13.stompi.UpdateState0\x01\x127\n" +
 	"\x06Upload\x12\x15.stompi.UploadRequest\x1a\x16.google.protobuf.Empty\x12:\n" +
-	"\bDownload\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.EmptyB\x80\x01\n" +
+	"\bDownload\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x129\n" +
+	"\aRestart\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.EmptyB\x80\x01\n" +
 	"\n" +
 	"com.stompiB\vUpdateProtoP\x01Z-github.com/jeonghyeon-net/stompi/firmware/gen\xa2\x02\x03SXX\xaa\x02\x06Stompi\xca\x02\x06Stompi\xe2\x02\x12Stompi\\GPBMetadata\xea\x02\x06Stompib\x06proto3"
 
@@ -171,12 +173,16 @@ var file_update_proto_goTypes = []any{
 	(*emptypb.Empty)(nil), // 2: google.protobuf.Empty
 }
 var file_update_proto_depIdxs = []int32{
-	1, // 0: stompi.Update.Upload:input_type -> stompi.UploadRequest
-	2, // 1: stompi.Update.Download:input_type -> google.protobuf.Empty
-	2, // 2: stompi.Update.Upload:output_type -> google.protobuf.Empty
-	2, // 3: stompi.Update.Download:output_type -> google.protobuf.Empty
-	2, // [2:4] is the sub-list for method output_type
-	0, // [0:2] is the sub-list for method input_type
+	2, // 0: stompi.Update.Watch:input_type -> google.protobuf.Empty
+	1, // 1: stompi.Update.Upload:input_type -> stompi.UploadRequest
+	2, // 2: stompi.Update.Download:input_type -> google.protobuf.Empty
+	2, // 3: stompi.Update.Restart:input_type -> google.protobuf.Empty
+	0, // 4: stompi.Update.Watch:output_type -> stompi.UpdateState
+	2, // 5: stompi.Update.Upload:output_type -> google.protobuf.Empty
+	2, // 6: stompi.Update.Download:output_type -> google.protobuf.Empty
+	2, // 7: stompi.Update.Restart:output_type -> google.protobuf.Empty
+	4, // [4:8] is the sub-list for method output_type
+	0, // [0:4] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
