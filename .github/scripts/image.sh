@@ -13,8 +13,7 @@ mkdir -p "$card/licenses"
 cp LICENSE "$card/licenses/stompi.txt"
 cd firmware
 
-[ -z "${VERSION:-}" ] || echo "$VERSION" >version.txt
-go tool raspi5 build -o "$card" .
+go tool raspi5 build -ldflags "-X main.version=${VERSION:-development}" -o "$card" ./cmd/entrypoint
 gzip -9nc "$card/kernel_2712.img" >"$build/stompi.update"
 # Updates need the names that update.go describes.
 sed -i.old /^kernel=/d "$card/config.txt" && rm "$card/config.txt.old"
@@ -22,7 +21,7 @@ sed -i.old /^kernel=/d "$card/config.txt" && rm "$card/config.txt.old"
 go tool raspi5 firmware -o "$card" boot >/dev/null
 go tool raspi5 firmware -o "$card/wifi" wifi >/dev/null
 
-go list -e -deps -tags tamago -f '{{with .Module}}{{.Path}} {{.Dir}}{{end}}' . | sort -u |
+go list -e -deps -tags tamago -f '{{with .Module}}{{.Path}} {{.Dir}}{{end}}' ./cmd/entrypoint | sort -u |
 	while read -r path dir; do
 		[ "$path" = github.com/jeonghyeon-net/stompi/firmware ] || cp "$dir"/LICENSE* "$card/licenses/$(echo "$path" | tr / -).txt"
 	done

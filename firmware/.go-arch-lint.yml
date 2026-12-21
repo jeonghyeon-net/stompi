@@ -1,4 +1,5 @@
-# What the code of the pedal may use: a new library has to be added here.
+# What each part of the pedal may use: a new library or a new way between the
+# parts has to be added here.
 version: 3
 workdir: .
 allow:
@@ -11,11 +12,37 @@ vendors:
   protobuf: { in: google.golang.org/protobuf/** }
   roots: { in: golang.org/x/crypto/x509roots/fallback }
 components:
-  pedal: { in: . }
-  gen: { in: gen }
+  entrypoint: { in: cmd/entrypoint }
+  gen: { in: internal/gen }
+  state: { in: internal/state }
+  sound: { in: internal/sound }
+  debug: { in: internal/debug }
+  wifi: { in: internal/wifi }
+  update: { in: internal/update }
+  phone: { in: internal/phone }
+  panel: { in: internal/panel }
 deps:
-  pedal:
-    mayDependOn: [gen]
-    canUse: [tamago, go-raspi5, connect, protobuf, roots]
+  entrypoint:
+    mayDependOn: [gen, sound, debug, wifi, update, phone, panel]
+    canUse: [tamago, go-raspi5, connect, roots]
   gen:
     canUse: [connect, protobuf]
+  state:
+    canUse: [connect, protobuf]
+  sound:
+    mayDependOn: [gen, state]
+    canUse: [go-raspi5, protobuf]
+  debug:
+    mayDependOn: [gen]
+    canUse: [go-raspi5, protobuf]
+  wifi:
+    mayDependOn: [gen, state]
+    canUse: [go-raspi5, connect, protobuf]
+  update:
+    mayDependOn: [gen, state]
+    canUse: [go-raspi5, protobuf]
+  phone:
+    canUse: [go-raspi5]
+  panel:
+    mayDependOn: [sound, phone]
+    canUse: [go-raspi5]

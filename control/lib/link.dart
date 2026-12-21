@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:http2/http2.dart';
 
 /// A connection to the pedal: HTTP/2 and TLS over two streams of bytes.
-/// firmware/phone.go is the other end.
+/// firmware/internal/phone is the other end.
 class Link {
   Link._(this._http, this.id);
 

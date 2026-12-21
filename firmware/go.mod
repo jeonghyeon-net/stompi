@@ -10,7 +10,7 @@ tool (
 
 require (
 	connectrpc.com/connect/v2 v2.2.0
-	github.com/jeonghyeon-net/go-raspi5 v0.0.0-20261220172312-a046917f0aba
+	github.com/jeonghyeon-net/go-raspi5 v0.0.0-20261221165755-d349664c30bb
 	golang.org/x/crypto/x509roots/fallback v0.0.0-20261216131220-24b868333c62
 	google.golang.org/protobuf v1.36.12
 )

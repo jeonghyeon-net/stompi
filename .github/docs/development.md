@@ -7,13 +7,15 @@ StomPi is written in Go and runs without an operating system, on [go-raspi5](htt
 ```
 proto/      what the phone and the pedal say to each other
 firmware/   the program on the pedal, in Go
+  cmd/entrypoint/  starts the parts in internal
+  internal/        a folder for each part: sound, wifi, update, debug, phone, panel
 control/    StomPi Control, the phone app, in Flutter
   ui/         its screens, in SolidJS and TypeScript
 ```
 
 `proto` is the contract, a file for each part of the pedal. Go and TypeScript code is generated from it, so a call that one side does not know, or a message that does not fit, does not compile. Pedals and phones are updated apart, so a change must also be understood by the older versions: `mise run generate` refuses one that is not.
 
-The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/phone.go` is one end, `control/lib/link.dart` the other.
+The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/internal/phone` is one end, `control/lib/link.dart` the other.
 
 ## Tools
 

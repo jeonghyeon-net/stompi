@@ -1,6 +1,7 @@
 //go:build tamago
 
-package main
+// Package phone lets the phones the pedal knows call it over Bluetooth LE.
+package phone
 
 import (
 	"crypto/ecdsa"
@@ -13,13 +14,11 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"time"
 
-	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/jeonghyeon-net/go-raspi5/bluetooth"
 	"github.com/jeonghyeon-net/go-raspi5/kv"
-	"github.com/jeonghyeon-net/stompi/firmware/gen"
 )
 
 // The phone and the pedal speak HTTP/2 and TLS over two characteristics that
@@ -33,21 +32,32 @@ var (
 // packet fits into the notifications of every phone.
 const packet = 182
 
-func (p *pedal) serve() error {
+type Phone struct {
+	db      *kv.DB
+	pairing atomic.Bool
+}
+
+func New() *Phone { return &Phone{} }
+
+// Pair lets a new phone in for a minute.
+func (p *Phone) Pair() {
+	p.pairing.Store(true)
+	time.AfterFunc(time.Minute, func() { p.pairing.Store(false) })
+}
+
+func (p *Phone) Pairing() bool { return p.pairing.Load() }
+
+// Serve answers the phones with h. The phones it knows are in db.
+func (p *Phone) Serve(db *kv.DB, h http.Handler) error {
+	p.db = db
 	certificate, err := p.certificate()
 	if err != nil {
 		return err
 	}
-	server, mux := connect.NewServer(), http.NewServeMux()
-	gen.RegisterSoundHandler(server, soundRPC{p})
-	gen.RegisterWifiHandler(server, wifiRPC{p})
-	gen.RegisterUpdateHandler(server, updateRPC{p})
-	gen.RegisterDebugHandler(server, p)
-	connecthttp.Mount(mux, server)
 	phones := make(listener)
 	go func() {
 		log.Print("phones: ", (&http.Server{
-			Handler:   p.known(mux),
+			Handler:   p.known(h),
 			TLSConfig: &tls.Config{Certificates: []tls.Certificate{certificate}},
 		}).ServeTLS(phones, "", ""))
 	}()
@@ -102,7 +112,7 @@ func (p *pedal) serve() error {
 
 // known lets a phone in by the secret it made for this pedal. A new one is
 // learned while pairing.
-func (p *pedal) known(next http.Handler) http.Handler {
+func (p *Phone) known(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		secret := r.Header.Get("Authorization")
 		_, err := p.db.Get("phone/" + secret)
@@ -119,7 +129,7 @@ func (p *pedal) known(next http.Handler) http.Handler {
 
 // certificate returns the same one after every start, so that phones recognize
 // the pedal. Only its key is stored.
-func (p *pedal) certificate() (c tls.Certificate, err error) {
+func (p *Phone) certificate() (c tls.Certificate, err error) {
 	b, err := p.db.Get("key")
 	if err == kv.ErrNotFound {
 		var key *ecdsa.PrivateKey

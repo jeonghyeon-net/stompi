@@ -3,13 +3,13 @@ managed:
   enabled: true
   override:
     - file_option: go_package
-      value: github.com/jeonghyeon-net/stompi/firmware/gen
+      value: github.com/jeonghyeon-net/stompi/firmware/internal/gen
 plugins:
   - local: [go, -C, ../firmware, tool, protoc-gen-go]
-    out: ../firmware/gen
+    out: ../firmware/internal/gen
     opt: paths=source_relative
   - local: [go, -C, ../firmware, tool, protoc-gen-connect-go]
-    out: ../firmware/gen
+    out: ../firmware/internal/gen
     opt: [paths=source_relative, package_suffix]
   - local: protoc-gen-es
     out: ../control/ui/src/gen
