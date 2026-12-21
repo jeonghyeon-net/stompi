@@ -34,14 +34,10 @@ func main() {
 	if f, err := fan.Open(); err != nil {
 		log.Print(err)
 	} else {
-		go f.Auto(context.Background())
+		go func() { log.Print("fan: ", f.Auto(context.Background())) }()
 	}
 	go func() { log.Print("audio: ", p.play()) }()
-	go func() {
-		if err := p.start(); err != nil {
-			log.Print(err)
-		}
-	}()
+	go func() { log.Print(p.start()) }()
 	log.Fatal(p.panel())
 }
 

@@ -1,0 +1,24 @@
+# The repository is public: addresses of a home network stay out of it.
+id: no-local-address-go
+language: go
+message: "An address of a local network does not belong in the code."
+severity: error
+rule:
+  kind: interpreted_string_literal
+  regex: '192\.168\.|(^|[^0-9A-Za-z.])10\.[0-9]+\.[0-9]+\.[0-9]+|172\.(1[6-9]|2[0-9]|3[01])\.'
+---
+id: no-local-address-ts
+language: tsx
+message: "An address of a local network does not belong in the code."
+severity: error
+rule:
+  kind: string
+  regex: '192\.168\.|(^|[^0-9A-Za-z.])10\.[0-9]+\.[0-9]+\.[0-9]+|172\.(1[6-9]|2[0-9]|3[01])\.'
+---
+id: no-local-address-swift
+language: swift
+message: "An address of a local network does not belong in the code."
+severity: error
+rule:
+  kind: line_string_literal
+  regex: '192\.168\.|(^|[^0-9A-Za-z.])10\.[0-9]+\.[0-9]+\.[0-9]+|172\.(1[6-9]|2[0-9]|3[01])\.'

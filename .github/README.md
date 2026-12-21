@@ -1,19 +1,16 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <img alt="A Raspberry Pi 5 with a Pisound on top" src="assets/banner-light.svg" width="800">
-  </picture>
+  <img alt="StomPi: a Raspberry Pi 5 with a Pisound, and StomPi Control on a phone" src="assets/banner.svg" width="800">
 </p>
 
 <p align="center">Turn a Raspberry Pi 5 into a guitar multi-effects pedal.</p>
 
 <p align="center"><b>English</b> · <a href="translations/README.ko.md">한국어</a> · <a href="translations/README.ja.md">日本語</a> · <a href="translations/README.zh-CN.md">简体中文</a> · <a href="translations/README.zh-TW.md">繁體中文</a></p>
 
-stompi is a guitar pedal you put together from two small boards. The Raspberry Pi 5 creates the effects, and your guitar and amp plug into the Pisound on top of it.
+StomPi is a guitar pedal you put together from two small boards. The Raspberry Pi 5 creates the effects, and your guitar and amp plug into the Pisound on top of it.
 
 ## Status
 
-stompi is in development and not ready to play yet.
+StomPi is in development and not ready to play yet.
 
 ## What you need
 
@@ -21,7 +18,7 @@ stompi is in development and not ready to play yet.
 |---|---|
 | [Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/) | Creates the effects |
 | [Pisound](https://blokas.io/pisound/) | Connects your guitar and amp |
-| microSD card | Holds stompi |
+| microSD card | Holds StomPi |
 | Power supply for the Raspberry Pi 5 | Powers both boards |
 | Two guitar cables (6.35 mm, ¼″) | Guitar to Pisound, Pisound to amp |
 
@@ -45,14 +42,14 @@ The Pisound has two knobs: **GAIN** sets how loud your guitar goes in, and **VOL
 
 ## Found a problem?
 
-Write to [kim@jeonghyeon.net](mailto:kim@jeonghyeon.net). stompi is a personal project: reports are welcome, but code contributions are not accepted.
+Write to [kim@jeonghyeon.net](mailto:kim@jeonghyeon.net). StomPi is a personal project: reports are welcome, but code contributions are not accepted.
 
 Want to look inside? See the [development notes](docs/development.md).
 
 ## License
 
-stompi is free to use, also on stage, under the [GPL-3.0](../LICENSE). If you pass on a changed version, you have to publish its source code under the same license. stompi comes without any warranty: you use it at your own risk.
+StomPi is free to use, also on stage, under the [GPL-3.0](../LICENSE). If you pass on a changed version, you have to publish its source code under the same license. StomPi comes without any warranty: you use it at your own risk.
 
 ---
 
-<sub>Raspberry Pi is a trademark of Raspberry Pi Ltd, and Pisound is a product of Blokas. stompi is not affiliated with either company.</sub>
+<sub>Raspberry Pi is a trademark of Raspberry Pi Ltd, and Pisound is a product of Blokas. StomPi is not affiliated with either company.</sub>

@@ -1,0 +1,2 @@
+# Rules of this project that no other linter knows: mise run lint
+ruleDirs: [rules]

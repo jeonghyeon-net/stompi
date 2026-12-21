@@ -1,0 +1,9 @@
+id: log-not-print
+language: go
+message: "Write with log, which the app shows under Debug."
+severity: error
+rule:
+  kind: call_expression
+  has:
+    field: function
+    regex: '^(fmt\.Print(f|ln)?|print|println)$'

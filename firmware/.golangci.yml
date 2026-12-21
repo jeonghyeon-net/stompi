@@ -1,0 +1,7 @@
+version: "2"
+linters:
+  exclusions:
+    presets: [std-error-handling]
+  settings:
+    govet:
+      disable: [unsafeptr] # update.go reads the loaded program

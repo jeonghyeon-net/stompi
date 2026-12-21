@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:networkSecurityConfig="@xml/network"
-        android:label="stompi"
+        android:label="StomPi Control"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"log"
 	"math/big"
 	"net"
 	"net/http"
@@ -22,7 +23,7 @@ import (
 )
 
 // The phone and the pedal speak HTTP/2 and TLS over two characteristics that
-// carry the bytes of either direction. app/lib/link.dart is the other end.
+// carry the bytes of either direction. control/lib/link.dart is the other end.
 var (
 	service = bluetooth.MustUUID("5f7a0001-8d4e-4b0f-9c57-73746f6d7069")
 	toPedal = bluetooth.MustUUID("5f7a0002-8d4e-4b0f-9c57-73746f6d7069")
@@ -44,10 +45,12 @@ func (p *pedal) serve() error {
 	gen.RegisterDebugHandler(server, p)
 	connecthttp.Mount(mux, server)
 	phones := make(listener)
-	go (&http.Server{
-		Handler:   p.known(mux),
-		TLSConfig: &tls.Config{Certificates: []tls.Certificate{certificate}},
-	}).ServeTLS(phones, "", "")
+	go func() {
+		log.Print("phones: ", (&http.Server{
+			Handler:   p.known(mux),
+			TLSConfig: &tls.Config{Certificates: []tls.Certificate{certificate}},
+		}).ServeTLS(phones, "", ""))
+	}()
 
 	adapter, err := bluetooth.Open(bluetooth.Config{Name: "stompi"})
 	if err != nil {
@@ -86,7 +89,9 @@ func (p *pedal) serve() error {
 		for {
 			select {
 			case b := <-received:
-				conn.Write(b)
+				if _, err := conn.Write(b); err != nil {
+					return
+				}
 			case <-phone.Done():
 				return
 			}

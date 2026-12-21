@@ -1,0 +1,21 @@
+# What the code of the pedal may use: a new library has to be added here.
+version: 3
+workdir: .
+allow:
+  depOnAnyVendor: false
+  deepScan: false # registering the services is not a dependency of gen
+vendors:
+  tamago: { in: runtime/goos }
+  go-raspi5: { in: github.com/jeonghyeon-net/go-raspi5/** }
+  connect: { in: [connectrpc.com/connect/v2, connectrpc.com/connect/v2/**] }
+  protobuf: { in: google.golang.org/protobuf/** }
+  roots: { in: golang.org/x/crypto/x509roots/fallback }
+components:
+  pedal: { in: . }
+  gen: { in: gen }
+deps:
+  pedal:
+    mayDependOn: [gen]
+    canUse: [tamago, go-raspi5, connect, protobuf, roots]
+  gen:
+    canUse: [connect, protobuf]

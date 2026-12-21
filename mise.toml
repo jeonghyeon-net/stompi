@@ -4,9 +4,15 @@ go = "1.27.5"
 node = "26.15.1"
 flutter = "3.50.1"
 java = "temurin-21"
+"aqua:golangci/golangci-lint" = "2.16.0"
+"aqua:koalaman/shellcheck" = "0.12.0"
+"aqua:mvdan/sh" = "3.15.0"
+"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:ast-grep/ast-grep" = "0.51.4"
+"go:github.com/fe3dback/go-arch-lint" = "1.19.3"
 
 [env]
-_.path = ["app/ui/node_modules/.bin"]
+_.path = ["control/ui/node_modules/.bin"]
 
 [tasks.generate]
 description = "Go and TypeScript code from proto, unless older versions would not understand it"
@@ -20,16 +26,25 @@ run = [
 [tasks.format]
 run = [
   "gofmt -w firmware",
+  "shfmt -w .github/scripts",
+  "swift format -i control/dev/bridge.swift",
   "buf format -w proto",
-  "cd app/ui && biome format --write .",
-  "dart format app/lib app/dev",
+  "cd control/ui && biome format --write .",
+  "dart format control/lib control/dev",
 ]
 
 [tasks.lint]
 run = [
   "test -z \"$(gofmt -l firmware)\" || { gofmt -l firmware; exit 1; }",
-  "cd firmware && GOOS=tamago GOARCH=arm64 GOOSPKG=github.com/usbarmory/tamago tamago vet -unsafeptr=false -tags linkcpuinit ./...",
+  # golangci-lint runs go, which must be TamaGo's for the pedal
+  "mkdir -p out/tamago && ln -sf \"$(mise which tamago)\" out/tamago/go",
+  "cd firmware && PATH={{config_root}}/out/tamago:$PATH GOOS=tamago GOARCH=arm64 GOOSPKG=github.com/usbarmory/tamago GOFLAGS=-tags=linkcpuinit golangci-lint run ./...",
+  "shfmt -d .github/scripts && shellcheck -S warning .github/scripts/*.sh",
+  "cd firmware && PATH={{config_root}}/out/tamago:$PATH GOOS=tamago GOARCH=arm64 GOOSPKG=github.com/usbarmory/tamago GOFLAGS=-tags=linkcpuinit go-arch-lint check",
+  "ast-grep scan -c .github/ast-grep/sgconfig.yml --error firmware control",
+  "actionlint",
+  "swift format lint --strict control/dev/bridge.swift",
   "buf format --exit-code -d proto && buf lint proto",
-  "cd app/ui && biome ci && tsc --noEmit",
-  "cd app && dart format --set-exit-if-changed lib dev && flutter analyze",
+  "cd control/ui && biome ci && tsc --noEmit && depcruise src",
+  "cd control && dart format --set-exit-if-changed lib dev && flutter analyze",
 ]

@@ -1,19 +1,19 @@
 # Development notes
 
-stompi is written in Go and runs without an operating system, on [go-raspi5](https://github.com/jeonghyeon-net/go-raspi5).
+StomPi is written in Go and runs without an operating system, on [go-raspi5](https://github.com/jeonghyeon-net/go-raspi5).
 
 ## Folders
 
 ```
 proto/      what the phone and the pedal say to each other
 firmware/   the program on the pedal, in Go
-app/        the phone app, in Flutter
+control/    StomPi Control, the phone app, in Flutter
   ui/         its screens, in SolidJS and TypeScript
 ```
 
 `proto` is the contract, a file for each part of the pedal. Go and TypeScript code is generated from it, so a call that one side does not know, or a message that does not fit, does not compile. Pedals and phones are updated apart, so a change must also be understood by the older versions: `mise run generate` refuses one that is not.
 
-The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/phone.go` is one end, `app/lib/link.dart` the other.
+The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/phone.go` is one end, `control/lib/link.dart` the other.
 
 ## Tools
 
@@ -21,7 +21,7 @@ The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these o
 
 ```sh
 mise install
-npm --prefix app/ui install
+npm --prefix control/ui install
 ```
 
 Then `mise run generate` after a change of `proto`, `mise run format`, and `mise run lint` before a push.
@@ -41,20 +41,20 @@ Once on a Raspberry Pi 5 that runs Linux, whose SD card it then uses:
 go tool raspi5 try root@raspberrypi.local .
 ```
 
-This prints what stompi wrote, and the Pi returns to Linux after three minutes at most. Messages also appear on the debug UART, between the two HDMI ports, at 115200 baud, and in the app under Debug.
+This prints what StomPi wrote, and the Pi returns to Linux after three minutes at most. Messages also appear on the debug UART, between the two HDMI ports, at 115200 baud, and in the app under Debug.
 
 `.github/scripts/image.sh` makes `out/stompi.img` for SD cards and `out/stompi.update` for the app. It needs [mtools](https://www.gnu.org/software/mtools/).
 
 ## The app
 
-Run this in `app`:
+Run this in `control`:
 
 ```sh
 npm --prefix ui run build
 flutter run --release
 ```
 
-The screens can also be worked on in a browser on a Mac, with the Mac's Bluetooth in place of the phone's. Run these in `app`, each in its own terminal, then open http://localhost:5173:
+The screens can also be worked on in a browser on a Mac, with the Mac's Bluetooth in place of the phone's. Run these in `control`, each in its own terminal, then open http://localhost:5173:
 
 ```sh
 dart dev/main.dart

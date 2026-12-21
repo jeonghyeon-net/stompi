@@ -1,0 +1,6 @@
+id: no-console
+language: tsx
+message: "Nobody reads the console of the app: show it on the page."
+severity: error
+rule:
+  pattern: console.$M($$$)

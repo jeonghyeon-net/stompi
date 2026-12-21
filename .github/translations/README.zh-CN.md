@@ -1,15 +1,12 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../assets/banner-dark.svg">
-    <img alt="装有 Pisound 的树莓派 5" src="../assets/banner-light.svg" width="800">
-  </picture>
+  <img alt="StomPi：装有 Pisound 的树莓派 5，以及手机上的 StomPi Control" src="../assets/banner.svg" width="800">
 </p>
 
 <p align="center">用树莓派 5 打造的吉他综合效果器</p>
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a> · <b>简体中文</b> · <a href="README.zh-TW.md">繁體中文</a></p>
 
-stompi 是一款由两块小电路板组成的吉他效果器。树莓派 5 负责生成效果，吉他和音箱则接到装在它上面的 Pisound。
+StomPi 是一款由两块小电路板组成的吉他效果器。树莓派 5 负责生成效果，吉他和音箱则接到装在它上面的 Pisound。
 
 ## 项目进度
 
@@ -21,7 +18,7 @@ stompi 是一款由两块小电路板组成的吉他效果器。树莓派 5 负�
 |---|---|
 | [树莓派 5](https://www.raspberrypi.com/products/raspberry-pi-5/) | 生成效果 |
 | [Pisound](https://blokas.io/pisound/) | 连接吉他和音箱 |
-| microSD 卡 | 存放 stompi |
+| microSD 卡 | 存放 StomPi |
 | 树莓派 5 电源适配器 | 为两块电路板供电 |
 | 两根吉他线（6.35 mm） | 连接吉他与 Pisound、Pisound 与音箱 |
 
@@ -45,14 +42,14 @@ Pisound 上有两个旋钮：**GAIN** 调节吉他的输入大小，**VOLUME** �
 
 ## 发现问题？
 
-请发送邮件至 [kim@jeonghyeon.net](mailto:kim@jeonghyeon.net)。stompi 是个人项目，欢迎反馈问题，但不接受代码贡献。
+请发送邮件至 [kim@jeonghyeon.net](mailto:kim@jeonghyeon.net)。StomPi 是个人项目，欢迎反馈问题，但不接受代码贡献。
 
 想了解内部实现，请看[开发文档](../docs/development.md)（英文）。
 
 ## 许可证
 
-stompi 采用 [GPL-3.0](../../LICENSE) 许可证，任何人都可以免费使用，包括用于演出。如果分发修改后的版本，必须以相同的许可证公开其源代码。stompi 不提供任何担保，使用风险由您自行承担。
+StomPi 采用 [GPL-3.0](../../LICENSE) 许可证，任何人都可以免费使用，包括用于演出。如果分发修改后的版本，必须以相同的许可证公开其源代码。StomPi 不提供任何担保，使用风险由您自行承担。
 
 ---
 
-<sub>Raspberry Pi 是 Raspberry Pi Ltd 的商标，Pisound 是 Blokas 的产品。stompi 与这两家公司无关。</sub>
+<sub>Raspberry Pi 是 Raspberry Pi Ltd 的商标，Pisound 是 Blokas 的产品。StomPi 与这两家公司无关。</sub>

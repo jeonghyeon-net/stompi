@@ -12,5 +12,5 @@ plugins:
     out: ../firmware/gen
     opt: [paths=source_relative, package_suffix]
   - local: protoc-gen-es
-    out: ../app/ui/src/gen
+    out: ../control/ui/src/gen
     opt: target=ts

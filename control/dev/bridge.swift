@@ -36,26 +36,38 @@ class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     if c.state == .poweredOn { c.scanForPeripherals(withServices: [service]) }
   }
 
-  func centralManager(_ c: CBCentralManager, didDiscover p: CBPeripheral, advertisementData _: [String: Any], rssi _: NSNumber) {
+  func centralManager(
+    _ c: CBCentralManager, didDiscover p: CBPeripheral, advertisementData _: [String: Any],
+    rssi _: NSNumber
+  ) {
     c.stopScan()
     pedal = p
     p.delegate = self
     c.connect(p)
   }
 
-  func centralManager(_: CBCentralManager, didConnect p: CBPeripheral) { p.discoverServices([service]) }
-  func centralManager(_: CBCentralManager, didFailToConnect _: CBPeripheral, error _: Error?) { exit(1) }
-  func centralManager(_: CBCentralManager, didDisconnectPeripheral _: CBPeripheral, error _: Error?) { exit(1) }
+  func centralManager(_: CBCentralManager, didConnect p: CBPeripheral) {
+    p.discoverServices([service])
+  }
+  func centralManager(_: CBCentralManager, didFailToConnect _: CBPeripheral, error _: Error?) {
+    exit(1)
+  }
+  func centralManager(_: CBCentralManager, didDisconnectPeripheral _: CBPeripheral, error _: Error?)
+  { exit(1) }
 
   func peripheral(_ p: CBPeripheral, didDiscoverServices _: Error?) {
     if let s = p.services?.first { p.discoverCharacteristics([toPedal, toPhone], for: s) }
   }
 
   func peripheral(_ p: CBPeripheral, didDiscoverCharacteristicsFor s: CBService, error _: Error?) {
-    if let c = s.characteristics?.first(where: { $0.uuid == toPhone }) { p.setNotifyValue(true, for: c) }
+    if let c = s.characteristics?.first(where: { $0.uuid == toPhone }) {
+      p.setNotifyValue(true, for: c)
+    }
   }
 
-  func peripheral(_ p: CBPeripheral, didUpdateNotificationStateFor c: CBCharacteristic, error _: Error?) {
+  func peripheral(
+    _ p: CBPeripheral, didUpdateNotificationStateFor c: CBCharacteristic, error _: Error?
+  ) {
     writer = c.service?.characteristics?.first(where: { $0.uuid == toPedal })
     flush()
   }

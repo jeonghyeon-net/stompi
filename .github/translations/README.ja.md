@@ -1,15 +1,12 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../assets/banner-dark.svg">
-    <img alt="Pisound を載せた Raspberry Pi 5" src="../assets/banner-light.svg" width="800">
-  </picture>
+  <img alt="StomPi: Pisound を載せた Raspberry Pi 5 と、スマートフォンの StomPi Control" src="../assets/banner.svg" width="800">
 </p>
 
 <p align="center">Raspberry Pi 5 で作るギター用マルチエフェクター</p>
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.ko.md">한국어</a> · <b>日本語</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a></p>
 
-stompi は、2 枚の小さな基板で作るギターペダルです。Raspberry Pi 5 がエフェクトの音を作り、その上に載せた Pisound にギターとアンプをつなぎます。
+StomPi は、2 枚の小さな基板で作るギターペダルです。Raspberry Pi 5 がエフェクトの音を作り、その上に載せた Pisound にギターとアンプをつなぎます。
 
 ## 開発状況
 
@@ -21,7 +18,7 @@ stompi は、2 枚の小さな基板で作るギターペダルです。Raspberr
 |---|---|
 | [Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/) | エフェクトの音を作ります |
 | [Pisound](https://blokas.io/pisound/) | ギターとアンプをつなぎます |
-| microSD カード | stompi を入れます |
+| microSD カード | StomPi を入れます |
 | Raspberry Pi 5 用の電源アダプター | 2 枚の基板に給電します |
 | ギターケーブル 2 本（6.35 mm） | ギターと Pisound、Pisound とアンプをつなぎます |
 
@@ -45,14 +42,14 @@ Pisound にはノブが 2 つあります。**GAIN** はギターの入力の大
 
 ## 問題を見つけたら
 
-[kim@jeonghyeon.net](mailto:kim@jeonghyeon.net) までお知らせください。stompi は個人プロジェクトのため、報告は歓迎しますが、コードの提供は受け付けていません。
+[kim@jeonghyeon.net](mailto:kim@jeonghyeon.net) までお知らせください。StomPi は個人プロジェクトのため、報告は歓迎しますが、コードの提供は受け付けていません。
 
 中身に興味がある方は[開発ドキュメント](../docs/development.md)（英語）をご覧ください。
 
 ## ライセンス
 
-stompi は [GPL-3.0](../../LICENSE) で公開しており、ステージでの演奏も含めて誰でも無料で使えます。改変したものを配布する場合は、そのソースコードも同じライセンスで公開する必要があります。いかなる保証もなく、使用は自己責任でお願いします。
+StomPi は [GPL-3.0](../../LICENSE) で公開しており、ステージでの演奏も含めて誰でも無料で使えます。改変したものを配布する場合は、そのソースコードも同じライセンスで公開する必要があります。いかなる保証もなく、使用は自己責任でお願いします。
 
 ---
 
-<sub>Raspberry Pi は Raspberry Pi Ltd の商標、Pisound は Blokas の製品です。stompi は両社とは関係ありません。</sub>
+<sub>Raspberry Pi は Raspberry Pi Ltd の商標、Pisound は Blokas の製品です。StomPi は両社とは関係ありません。</sub>

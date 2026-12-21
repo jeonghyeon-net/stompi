@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-label="StomPi: a guitar pedal made from a Raspberry Pi 5 and a Pisound, controlled from a phone">
+  <title>StomPi: a guitar pedal made from a Raspberry Pi 5 and a Pisound, controlled from a phone</title>
+  <style>
+    text { font-family: Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .ink { fill: #14201c; }
+    .muted { fill: #5a6763; }
+    .shadow { fill: #14201c; opacity: .12; }
+    .wave { fill: none; stroke: #9aa8a3; stroke-width: 4; stroke-linecap: round; }
+    @media (prefers-color-scheme: dark) {
+      .ink { fill: #f0f4f2; }
+      .muted { fill: #9aa8a3; }
+      .shadow { fill: #000; opacity: .45; }
+      .wave { stroke: #52605b; }
+    }
+  </style>
+
+  <text class="ink" x="40" y="200" font-size="104" font-weight="600" letter-spacing="-3">StomPi</text>
+  <text class="muted" x="45" y="252" font-size="29">Guitar multi-effects pedal</text>
+
+  <!-- The pedal from above: the Pisound on the Raspberry Pi 5, its jacks to the front. -->
+  <g id="pedal">
+    <rect class="shadow" x="652" y="116" width="324" height="190" rx="14"/>
+    <rect x="648" y="110" width="272" height="179" rx="10" fill="#0f5e47"/>
+    <!-- jacks -->
+    <rect x="777" y="270" width="36" height="44" rx="4" fill="#39433f"/>
+    <rect x="785" y="300" width="20" height="16" rx="3" fill="#aab4b1"/>
+    <rect x="840" y="270" width="36" height="44" rx="4" fill="#39433f"/>
+    <rect x="848" y="300" width="20" height="16" rx="3" fill="#aab4b1"/>
+    <!-- Pisound -->
+    <rect x="640" y="100" width="320" height="179" rx="10" fill="#1a9068"/>
+    <circle cx="715" cy="111" r="8" fill="#dfe5e3"/>
+    <circle cx="901" cy="111" r="8" fill="#dfe5e3"/>
+    <circle cx="715" cy="268" r="8" fill="#dfe5e3"/>
+    <circle cx="901" cy="268" r="8" fill="#dfe5e3"/>
+    <line x1="730" y1="119" x2="888" y2="119" stroke="#cfd6d3" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 8.2"/>
+    <line x1="730" y1="127" x2="888" y2="127" stroke="#cfd6d3" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 8.2"/>
+    <rect x="680" y="196" width="22" height="30" rx="2" fill="#1c2321"/>
+    <rect x="783" y="232" width="36" height="16" rx="2" fill="#1c2321"/>
+    <rect x="680" y="135" width="22" height="34" rx="2" fill="#1c2321"/>
+    <!-- knobs -->
+    <circle cx="738" cy="160" r="22" fill="#39433f"/>
+    <circle cx="738" cy="160" r="18" fill="#2f3835"/>
+    <line x1="738" y1="160" x2="726" y2="149" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="739" cy="226" r="22" fill="#39433f"/>
+    <circle cx="739" cy="226" r="18" fill="#2f3835"/>
+    <line x1="739" y1="226" x2="739" y2="211" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <!-- the button: a short press turns bypass on and off, a long one pairs a phone -->
+    <rect x="860" y="146" width="24" height="24" rx="3" fill="#dfe5e3"/>
+    <circle cx="872" cy="158" r="7" fill="#a43fa0"/>
+  </g>
+
+  <!-- Bluetooth between them -->
+  <g id="link">
+    <path class="wave" d="M982 186 a16 16 0 0 1 0 28"/>
+    <path class="wave" d="M992 176 a28 28 0 0 1 0 48"/>
+  </g>
+
+  <!-- StomPi Control on a phone -->
+  <g id="phone">
+    <rect class="shadow" x="1020" y="66" width="150" height="284" rx="26"/>
+    <rect x="1014" y="58" width="150" height="284" rx="26" fill="#1c2321"/>
+    <rect x="1022" y="66" width="134" height="268" rx="19" fill="#111111"/>
+    <rect x="1071" y="74" width="36" height="8" rx="4" fill="#1c2321"/>
+    <text x="1089" y="108" font-size="13" font-weight="600" fill="#f0f4f2" text-anchor="middle">StomPi Control</text>
+    <circle cx="1089" cy="182" r="46" fill="#1a9068"/>
+    <text x="1089" y="190" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">ON</text>
+    <rect x="1034" y="252" width="110" height="28" rx="8" fill="#232b29"/>
+    <text x="1046" y="271" font-size="12" fill="#cfd6d3">Wi-Fi</text>
+    <rect x="1034" y="288" width="110" height="28" rx="8" fill="#232b29"/>
+    <text x="1046" y="307" font-size="12" fill="#cfd6d3">Update</text>
+  </g>
+</svg>
