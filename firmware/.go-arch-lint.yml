@@ -5,7 +5,7 @@
 #   rig, debug, update, panel                      what the app and MIDI change
 #   sound                                          the audio loop
 #   effect, pisound, wifi, bluetooth-low-energy    blocks and chips
-#   dsp, nam, service, midi, proto                 what the others share
+#   dsp, nam, service, storage, midi, proto        what the others share
 #
 # A new library or a new way between the parts has to be added here.
 version: 3
@@ -34,11 +34,12 @@ components:
   wifi: { in: internal/wifi }
   bluetooth-low-energy: { in: internal/bluetooth-low-energy }
   service: { in: internal/service }
+  storage: { in: internal/storage }
   midi: { in: internal/midi }
   proto: { in: internal/bluetooth-low-energy/proto }
 deps:
   entrypoint:
-    mayDependOn: [rig, tuner, sound, effect, debug, update, panel, pisound, wifi, bluetooth-low-energy, proto]
+    mayDependOn: [rig, tuner, sound, effect, debug, update, panel, pisound, storage, wifi, bluetooth-low-energy, proto]
     canUse: [tamago, go-raspi5, connect, roots]
   rig:
     mayDependOn: [effect, service, midi, proto]
@@ -73,5 +74,7 @@ deps:
     canUse: [go-raspi5]
   service:
     canUse: [go-raspi5, connect, protobuf]
+  storage:
+    canUse: [go-raspi5]
   proto:
     canUse: [connect, protobuf]
