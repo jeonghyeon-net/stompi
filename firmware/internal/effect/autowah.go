@@ -45,7 +45,7 @@ func (a *autowah) play(sides [][]float32, p []float32) {
 	kind, sensitivity, base, drive := choice(p[0], 3), 3*dsp.DB(p[2]), dsp.Log2(p[3]), dsp.DB(p[8])
 	level := makeup(drive)
 	for i := range sides[0] {
-		t := dsp.Tanh(a.sensitivity.Next(sensitivity) * a.follower.next(center(sides, i)))
+		t := dsp.Tanh(a.sensitivity.Next(sensitivity) * a.next(center(sides, i)))
 		t += a.direction.Next(p[1]) * (1 - 2*t)
 		hz := dsp.Exp2(a.base.Next(base) + t*a.span.Next(p[4]))
 		// at twice the rate, half the frequency

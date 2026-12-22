@@ -56,7 +56,7 @@ func (w *wah) play(sides [][]float32, p []float32, c *Context) {
 	hz := sweepTarget(p[7], p[8], c)
 	sensitivity, low, high := dsp.DB(p[1]), dsp.Log2(p[2]), dsp.Log2(p[3])
 	for i := range sides[0] {
-		level := w.follower.next(center(sides, i) * w.sensitivity.Next(sensitivity))
+		level := w.next(center(sides, i) * w.sensitivity.Next(sensitivity))
 		phase := w.lfo.next(hz)
 		pedal := w.pedal.Next(p[9] / 100)
 		var at [2]float32

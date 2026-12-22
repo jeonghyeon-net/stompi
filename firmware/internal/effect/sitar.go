@@ -75,7 +75,7 @@ func (s *sitar) ProcessStereo(l, r, p []float32, _ *Context) {
 			s.aim(p)
 		}
 		x := 0.5 * (l[i] + r[i])
-		level := s.follower.next(x)
+		level := s.next(x)
 		y, _ := s.soft.Process(x)
 		y = level * bridge(2*y/(level+0.002))
 		// two octaves down for each 48 dB

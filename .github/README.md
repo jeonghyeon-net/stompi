@@ -42,16 +42,17 @@ The Pisound has two knobs: **GAIN** sets how loud your guitar goes in, and **VOL
 
 ## What it does
 
-- Effect blocks: noise gate, compressor, boost, overdrive, distortion, fuzz, EQ, chorus, flanger, phaser, tremolo, vibrato, wah, octaver, delay and reverb.
-- Amp models in the `.nam` format of Neural Amp Modeler (A1 and A2), and cabinets from impulse responses in `.wav` files.
+- 108 effects of its own: 17 drives and fuzzes, 8 amps and a speaker cabinet with a microphone to place, 13 delays, 14 reverbs, 17 modulations, 10 pitch effects and synths, 10 filters, 9 for dynamics, 4 equalizers, a looper and more.
+- Models of real amps and pedals from [TONE3000](https://www.tone3000.com), in every format of Neural Amp Modeler (A1 and A2), and impulse responses of cabinets and rooms, up to 30 seconds long.
 - Up to 16 blocks in any order, and 128 presets.
-- A tuner for guitar and bass.
+- 1.3 ms from the converter to the converter, 0.7 ms more for each further core that a big rig takes.
+- A tuner that finds any string by itself.
 - Tap tempo: delays and modulation can follow it.
 
 ## Controls
 
 - **Button**: press it to switch the effects on or off. Hold it for a second to pair a phone or a Bluetooth MIDI controller.
-- **StomPi Control** on your phone: build the chain, turn the knobs, keep presets, upload models and cabinets, and tune.
+- **StomPi Control** on your phone: build the chain, turn the knobs, keep presets, find tones on TONE3000, and tune.
 - **MIDI**, from the Pisound's MIDI input or a Bluetooth controller: Program Change loads a preset, Control Change 64 taps the tempo, MIDI clock sets it, and other presses switch the effects on or off.
 
 ## Found a problem?

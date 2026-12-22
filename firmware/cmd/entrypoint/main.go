@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"os"
+	gc "runtime/debug"
 	"runtime/goos"
 
 	"github.com/jeonghyeon-net/go-raspi5/board"
@@ -32,6 +33,10 @@ var version = "development"
 func main() {
 	goos.Exit = func(int32) { board.Reboot() }
 	board.Watchdog(panel.Watchdog)
+	// Go cleans up its memory only when a good part of it is used: it stops the
+	// sound's cores for a moment each time.
+	gc.SetGCPercent(-1)
+	gc.SetMemoryLimit(int64(board.Memory() / 2))
 	engine := effect.NewEngine()
 	t := tuner.New(engine.Mute)
 	s := sound.New(engine, t.Listen)

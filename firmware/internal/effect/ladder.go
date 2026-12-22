@@ -37,7 +37,7 @@ func (f *ladderFilter) play(sides [][]float32, p []float32, c *Context) {
 	cutoff, feedback, drive := dsp.Log2(p[0]), 3.9*p[1]/100, dsp.DB(p[2])
 	level := makeup(drive)
 	for i := range sides[0] {
-		at := f.cutoff.Next(cutoff) + 4*f.motion.next(center(sides, i), p[4:], rate)
+		at := f.cutoff.Next(cutoff) + 4*f.next(center(sides, i), p[4:], rate)
 		tuned := tuneLadder(dsp.Exp2(at), f.feedback.Next(feedback))
 		in, out, wet := f.drive.Next(drive), f.out.Next(level), f.wet.Next(p[3]/100)
 		for s, x := range sides {

@@ -86,7 +86,7 @@ func (b *wavesynth) play(sides [][]float32, p []float32) {
 		t := b.mode.next()
 		heard := center(sides, i)
 		// a slower follower catches up with the first, which shuts the ladder again
-		contour := opened(4*b.follower.next(heard)) - (1-b.hold.Next(p[7]/100))*opened(4*b.fall.Next(heard))
+		contour := opened(4*b.next(heard)) - (1-b.hold.Next(p[7]/100))*opened(4*b.fall.Next(heard))
 		at := b.cutoff.Next(cutoff) + b.amount.Next(p[4])*contour
 		tuned := tuneLadder(dsp.Exp2(at), b.feedback.Next(feedback))
 		sub, wet := b.sub.Next(p[1]/100), b.wet.Next(p[8]/100)

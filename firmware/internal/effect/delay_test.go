@@ -80,14 +80,6 @@ func TestDelayTimes(t *testing.T) {
 	}
 }
 
-// largestStep returns the largest step between frames.
-func largestStep(x []float32) (most float64) {
-	for i := 1; i < len(x); i++ {
-		most = max(most, math.Abs(float64(x[i]-x[i-1])))
-	}
-	return most
-}
-
 // echoes are the kinds that repeat what is played.
 var echoes = []string{"delay", "tape", "analog", "pingpong", "reverse", "multitap", "dual", "ducking", "dream", "filterdelay", "crystals", "lofi"}
 
