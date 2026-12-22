@@ -6,7 +6,7 @@ import (
 )
 
 // filters are the kinds of this group.
-var filters = []string{"wah", "autowah", "ladder", "sequencer", "talkbox", "radio", "comb", "sitar", "acoustic", "bassynth"}
+var filters = []string{"wah", "autowah", "ladder", "sequencer", "talkbox", "radio", "comb", "sitar", "acoustic", "wavesynth"}
 
 func init() {
 	setup("wah", "rate", map[string]float32{"mode": 1})

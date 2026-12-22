@@ -9,7 +9,7 @@ import (
 // gains are the knobs that drive each built-in amp.
 var gains = map[string][]string{
 	"clean": {"gain"}, "tweed": {"gain"}, "chime": {"gain"}, "crunch": {"gain", "normal"}, "lead": {"gain"},
-	"modern": {"gain"}, "bassamp": {"gain"}, "solid": {"distortion", "gain"},
+	"modern": {"gain"}, "deep": {"gain"}, "solid": {"distortion", "gain"},
 }
 
 func driven(name string, v float32) map[string]float32 {

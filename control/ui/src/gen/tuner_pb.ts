@@ -84,7 +84,7 @@ export const TunerStateSchema: GenMessage<TunerState> = /*@__PURE__*/
   messageDesc(file_tuner, 1);
 
 /**
- * A tuner for guitar and bass.
+ * A tuner that finds any string by itself.
  *
  * @generated from service stompi.Tuner
  */

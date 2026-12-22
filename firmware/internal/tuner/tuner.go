@@ -1,4 +1,4 @@
-// Package tuner tells the phone which note the guitar or bass plays, and how
+// Package tuner tells the phone which note is played, and how
 // far it is from it.
 package tuner
 

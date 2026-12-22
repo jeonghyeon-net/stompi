@@ -3,8 +3,8 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "bassynth", Title: "Bass Synth", Group: "filter",
-		New: func() Block { return newBassynth() },
+	register(&Kind{Name: "wavesynth", Title: "Wave Synth", Group: "filter",
+		New: func() Block { return newWavesynth() },
 		Params: []Param{
 			switchKnob("wave", "Wave", 0, "square", "pulse", "fold"),
 			percentKnob("sub", "Sub octave", 0, 50),
@@ -18,19 +18,19 @@ func init() {
 		}})
 }
 
-// bassynth bends the string itself into the wave of an oscillator, so that
+// wavesynth bends the string itself into the wave of an oscillator, so that
 // it bends, slides and plays chords as the string does, and never misses a
 // note. A sub octave turns over at every other period, as in the old analog
 // dividers. Both go through a ladder that the playing opens.
-type bassynth struct {
+type wavesynth struct {
 	follower
 	fall                                     dsp.Envelope
-	sides                                    [2]bassynthSide
+	sides                                    [2]wavesynthSide
 	mode                                     crossfade
 	sub, cutoff, feedback, amount, hold, wet dsp.Smooth
 }
 
-type bassynthSide struct {
+type wavesynthSide struct {
 	first, second    dsp.OnePole
 	dc               dsp.OnePole
 	over             dsp.Oversampler
@@ -40,8 +40,8 @@ type bassynthSide struct {
 	flip, edge, last float32
 }
 
-func newBassynth() *bassynth {
-	b := &bassynth{mode: newCrossfade(0), follower: newFollower(), cutoff: dsp.Smooth{Value: dsp.Log2(200)}, sub: dsp.Smooth{Value: 0.5},
+func newWavesynth() *wavesynth {
+	b := &wavesynth{mode: newCrossfade(0), follower: newFollower(), cutoff: dsp.Smooth{Value: dsp.Log2(200)}, sub: dsp.Smooth{Value: 0.5},
 		feedback: dsp.Smooth{Value: 2.3}, amount: dsp.Smooth{Value: 4}, hold: dsp.Smooth{Value: 0.4}, wet: dsp.Smooth{Value: 1}}
 	for i := range b.sides {
 		s := &b.sides[i]
@@ -54,8 +54,8 @@ func newBassynth() *bassynth {
 	return b
 }
 
-func (b *bassynth) Process(x, p []float32, c *Context)          { b.play([][]float32{x}, p) }
-func (b *bassynth) ProcessStereo(l, r, p []float32, c *Context) { b.play([][]float32{l, r}, p) }
+func (b *wavesynth) Process(x, p []float32, c *Context)          { b.play([][]float32{x}, p) }
+func (b *wavesynth) ProcessStereo(l, r, p []float32, c *Context) { b.play([][]float32{l, r}, p) }
 
 // wave bends a string whose top is near 1.
 func wave(kind int, x float32) float32 {
@@ -68,7 +68,7 @@ func wave(kind int, x float32) float32 {
 	return dsp.Sine(1.5 * x)
 }
 
-func (b *bassynth) wave(x, t float32) float32 {
+func (b *wavesynth) wave(x, t float32) float32 {
 	y := wave(b.mode.to, x)
 	if t < 1 {
 		y = blend(wave(b.mode.from, x), y, t)
@@ -76,7 +76,7 @@ func (b *bassynth) wave(x, t float32) float32 {
 	return y
 }
 
-func (b *bassynth) play(sides [][]float32, p []float32) {
+func (b *wavesynth) play(sides [][]float32, p []float32) {
 	b.times(p[5], 150)
 	b.fall.Times(p[6]/1000, 0.1)
 	b.mode.set(p[0])

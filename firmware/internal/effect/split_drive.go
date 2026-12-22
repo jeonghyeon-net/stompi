@@ -8,14 +8,14 @@ func init() {
 	}
 	params := driveParams(percentKnob("drive", "Drive", 0, 60), eq("bass", "Bass", 4), eq("treble", "Treble", 2), eq("presence", "Presence", 6))
 	params[len(params)-2].Default = 200
-	register(&Kind{Name: "bass", Title: "Bass Drive", Group: "drive", Params: params, New: newBass})
+	register(&Kind{Name: "split", Title: "Split Drive", Group: "drive", Params: params, New: newSplitDrive})
 }
 
-// bass keeps the lows of a bass whole beside the drive: below the crossover
+// splitDrive keeps the lows whole beside the drive: below the crossover
 // they pass clean, and the grit of two tube-like stages sits on the highs with
 // its low mids scooped. Presence goes in before the clipping, for the clank of
 // the strings, and the bass and the treble shape both together.
-type bass struct {
+type splitDrive struct {
 	drive
 	presence, scoop, low, high, speaker section
 	between, dull                       dsp.OnePole
@@ -23,9 +23,9 @@ type bass struct {
 	first, last                         uneven
 }
 
-func newBass() Block { return &bass{between: pole(150, 4), dull: pole(6000, 4)} }
+func newSplitDrive() Block { return &splitDrive{between: pole(150, 4), dull: pole(6000, 4)} }
 
-func (b *bass) Process(x, p []float32, _ *Context) {
+func (b *splitDrive) Process(x, p []float32, _ *Context) {
 	b.presence.aim(bell, 3000, 0.7, p[3])
 	b.scoop.aim(bell, 600, 0.7, -10)
 	b.speaker.aim(lowPass, 5500, 0.8, 0)

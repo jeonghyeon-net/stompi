@@ -6,7 +6,7 @@ import (
 )
 
 var drives = []string{"boost", "overdrive", "distortion", "fuzz", "gold", "blues", "rodent", "metal", "chainsaw", "treble", "face",
-	"octafuzz", "gated", "bass", "tube", "crusher", "folder"}
+	"octafuzz", "gated", "split", "tube", "crusher", "folder"}
 
 func init() {
 	setup("gated", "pitch", map[string]float32{"squeal": 70})
