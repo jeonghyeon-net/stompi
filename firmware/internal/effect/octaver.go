@@ -112,7 +112,7 @@ func (o *octaver) Process(samples, knobs []float32, _ *Context) {
 		// half a wave has the fundamental of the note even when the note
 		// itself has little of it, as low strings often do
 		_, half := o.rectified.Process(max(value, 0))
-		one := o.single*o.one.next(half, value, level) + (1-o.single)*0.8*even*signal.Tanh(1.5*signal.Sine(o.hum.Next(frequency/2)))
+		one := o.single*o.one.next(half, value, level) + (1-o.single)*0.7*even*square(o.hum.Next(frequency/2), 0.5*frequency/Rate)
 		two := o.two.next(one, 0.4*one, level)
 		_, octave := o.up.Process(2 * o.fold.Process(value))
 		sub, _, _ := o.tone[0].Process(o.down.Next(down)*one + 1.5*o.down2.Next(down2)*two)
