@@ -101,14 +101,6 @@ func newPreamp(bias float32) preamp {
 
 func root(x float32) float32 { return float32(math.Sqrt(float64(1 + x*x))) }
 
-func (a *preamp) bend(x float32) float32 {
-	x += a.bias
-	r := root(x)
-	y := (x + a.was) / (r + a.root)
-	a.was, a.root = x, r
-	return y - a.bias/root(a.bias)
-}
-
 // drive returns a block, driven.
 func (a *preamp) drive(x []float32, gain float32) []float32 {
 	driven, doubled := a.driven[:len(x)], a.doubled[:2*len(x)]
@@ -118,9 +110,14 @@ func (a *preamp) drive(x []float32, gain float32) []float32 {
 		driven[i], levels[i] = g*v, 0.4+0.6/g
 	}
 	a.twice.Up(doubled, driven)
+	was, last, rest := a.was, a.root, a.bias/root(a.bias)
 	for i, v := range doubled {
-		doubled[i] = a.bend(v)
+		v += a.bias
+		r := root(v)
+		doubled[i] = (v+was)/(r+last) - rest
+		was, last = v, r
 	}
+	a.was, a.root = was, last
 	a.twice.Down(driven, doubled)
 	for i := range driven {
 		driven[i] *= levels[i]
