@@ -1,62 +1,101 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
-import { at, box, type Face } from "./gear";
+import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import type { Block } from "./gen/rig_pb";
-import { isAbsent, Rendered, reels, Sprite } from "./hardware";
 import { bands, parameters } from "./names";
-import { Icon } from "./parts";
-import { act, library, rig, rigState } from "./state";
+import { Icon, Picture } from "./parts";
+import { act, library, rig, rigState, valueAt } from "./state";
 import { bare, find } from "./store";
-import { dial, grip, type Hold, knock, limit, move, portion, release, said, setTyping, spoken } from "./turn";
+import { describe, type Hold, knock, limit, move, portion } from "./turn";
 import "./machines.css";
 
 type Holds = (name: string) => Hold;
-type Touch = PointerEvent & { currentTarget: Element };
+type Touch = PointerEvent & { currentTarget: HTMLElement };
 
-/** The screen of a unit that plays a file. */
-export function Screen(properties: { block: Block; folder: string; box: number[] }) {
+/** The tone that a block plays, and the ones beside it on the pedal. */
+export function Tone(properties: { block: Block; folder: string }) {
   const files = () => library()?.files.filter((file) => file.folder === properties.folder) ?? [];
   const place = () => files().findIndex((file) => file.name === properties.block.file);
   const source = () => files()[place()]?.source;
   const lost = () => !!library() && !!properties.block.file && place() < 0;
-  const [broken, setBroken] = createSignal("");
   const step = (by: number) => {
     const all = files();
     const next = all[place() < 0 ? 0 : (place() + by + all.length) % all.length];
     if (next) act(() => rig.choose({ id: properties.block.id, file: next.name }));
   };
   const words = () => {
-    if (lost()) return ["Not on the pedal", bare(properties.block.file), "Find another tone"];
+    if (lost()) return ["Not on the pedal", bare(properties.block.file)];
     if (!properties.block.file)
       return properties.folder === "models"
-        ? ["Choose a tone", "Find a captured amp or pedal"]
-        : ["Choose a file", "Find an impulse response"];
+        ? ["Choose a tone", "A captured amp or pedal"]
+        : ["Choose a file", "An impulse response"];
     const from = source();
-    return [from?.title || bare(properties.block.file), from?.name, from?.creator && `by ${from.creator}`];
+    return [from?.title || bare(properties.block.file), [from?.name, from?.creator].filter(Boolean).join(" · ")];
   };
   return (
-    <div class="screen" classList={{ lost: lost() }} style={box(properties.box)}>
-      <button type="button" class="tone-name" onClick={() => find(properties.block.id, properties.folder)}>
-        <span class="tone-photo">
-          <Show
-            when={source()?.image !== broken() && source()?.image}
-            fallback={<Icon name={lost() ? "search" : !properties.block.file ? "plus" : "wave"} />}
-          >
-            {(image) => <img src={image()} alt="" draggable={false} onError={() => setBroken(image())} />}
-          </Show>
+    <div class="tone" classList={{ lost: lost() }}>
+      <button type="button" class="open" onClick={() => find(properties.block.id, properties.folder)}>
+        <Picture class="photo" of={source()?.image} icon={properties.block.file ? "wave" : "plus"} />
+        <span>
+          <b>{words()[0]}</b>
+          <small>{words()[1]}</small>
         </span>
-        <b>{words()[0]}</b>
-        <For each={words().slice(1).filter(Boolean)}>{(line) => <small>{line}</small>}</For>
       </button>
       <Show when={files().length > (place() < 0 ? 0 : 1)}>
-        <div class="step">
-          <button type="button" aria-label="Previous tone" onClick={() => step(-1)}>
-            <Icon name="back" />
-          </button>
-          <button type="button" aria-label="Next tone" onClick={() => step(1)}>
-            <Icon name="next" />
-          </button>
-        </div>
+        <button type="button" class="tool" aria-label="Previous tone" onClick={() => step(-1)}>
+          <Icon name="back" />
+        </button>
+        <button type="button" class="tool" aria-label="Next tone" onClick={() => step(1)}>
+          <Icon name="next" />
+        </button>
       </Show>
+    </div>
+  );
+}
+
+/** The sliders of a graphic equalizer: draw the curve with a finger. */
+export function Faders(properties: { holds: Hold[] }) {
+  let area!: HTMLDivElement;
+  const draw = (event: PointerEvent) => {
+    const box = area.getBoundingClientRect();
+    const index = limit(Math.floor(((event.clientX - box.left) / box.width) * properties.holds.length), 0, 99);
+    const hold = properties.holds[Math.min(index, properties.holds.length - 1)];
+    const to = Math.round(valueAt(hold.range, 1 - (event.clientY - box.top - 16) / (box.height - 32)) * 2) / 2;
+    if (to === hold.value()) return;
+    if (to === 0) knock(10);
+    hold.set(to);
+  };
+  return (
+    <div class="faders">
+      <div
+        class="field"
+        ref={area}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          draw(event);
+        }}
+        onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && draw(event)}
+      >
+        <For each={properties.holds}>
+          {(hold) => (
+            <i>
+              <i
+                style={{
+                  top: `${50 - Math.max(0, portion(hold) - 0.5) * 100}%`,
+                  bottom: `${Math.min(50, portion(hold) * 100)}%`,
+                }}
+              />
+              <i class="cap" style={{ bottom: `${portion(hold) * 100}%` }} />
+            </i>
+          )}
+        </For>
+      </div>
+      <For each={properties.holds}>
+        {(hold) => (
+          <span>
+            <b>{describe(hold.range, hold.value())[0]}</b>
+            <small>{hold.range.title}</small>
+          </span>
+        )}
+      </For>
     </div>
   );
 }
@@ -74,9 +113,10 @@ function response(shape: string, ratio: number, gain: number, width: number) {
   return decibels(top, power(1 - root * ratio * ratio, slope));
 }
 
-/** The curve of the parametric equalizer, and its points to drag. */
-export function Curve(properties: { box: number[]; hold: Holds }) {
-  const [, , width, height] = properties.box;
+const [width, height] = [360, 210]; // of the curve and of the cabinet, in their own points
+
+/** The curve of the parametric equalizer, with a point to drag for each band. */
+export function Curve(properties: { hold: Holds; band: number; choose: (band: number) => void }) {
   const across = (frequency: number) => (Math.log(frequency / 20) / Math.log(1000)) * width;
   const down = (gain: number) => height / 2 - (limit(gain, -20, 20) * height) / 36;
   const points = bands.map((band) => ({
@@ -87,7 +127,7 @@ export function Curve(properties: { box: number[]; hold: Holds }) {
   }));
   const spots = () =>
     points.map((point) => ({
-      x: limit(across(point.frequency.value()), 7, width - 7),
+      x: limit(across(point.frequency.value()), 12, width - 12),
       y: down(point.gain?.value() ?? 0),
     }));
   const line = createMemo(() => {
@@ -109,144 +149,55 @@ export function Curve(properties: { box: number[]; hold: Holds }) {
     }
     return `M${path.join("L")}`;
   });
-  const [taken, setTaken] = createSignal(-1);
   let last = { x: 0, y: 0 };
-  let tapped = 0;
   const take = (event: Touch) => {
     const area = event.currentTarget.getBoundingClientRect();
     const zoom = area.width / width;
-    const x = (event.clientX - area.left) / zoom;
-    const y = (event.clientY - area.top) / zoom;
+    const [x, y] = [(event.clientX - area.left) / zoom, (event.clientY - area.top) / zoom];
     const far = spots().map((spot) => Math.hypot(spot.x - x, (spot.y - y) * 0.6));
     const nearest = far.indexOf(Math.min(...far));
-    if (far[nearest] > 40) return;
+    if (far[nearest] > 60) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     last = { x: event.clientX, y: event.clientY };
-    if (nearest === taken() && event.timeStamp - tapped < 350) points[nearest].gain?.set(0);
-    tapped = event.timeStamp;
-    setTaken(nearest);
+    properties.choose(nearest);
   };
   const drag = (event: Touch) => {
-    const point = points[taken()];
-    if (!point || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const { frequency, gain } = points[properties.band];
     const zoom = event.currentTarget.getBoundingClientRect().width / width;
-    const right = (event.clientX - last.x) / zoom;
-    const up = (last.y - event.clientY) / zoom;
-    if (!right && !up) return;
+    const [right, up] = [(event.clientX - last.x) / zoom, (last.y - event.clientY) / zoom];
     last = { x: event.clientX, y: event.clientY };
-    const { frequency, gain } = point;
-    grip({ ...frequency, also: gain });
-    frequency.set(limit(frequency.value() * 1000 ** (right / width), frequency.range.min, frequency.range.max));
-    gain?.set(limit(gain.value() + (up * 36) / height, gain.range.min, gain.range.max));
+    if (right)
+      frequency.set(limit(frequency.value() * 1000 ** (right / width), frequency.range.min, frequency.range.max));
+    if (up) gain?.set(limit(gain.value() + (up * 36) / height, gain.range.min, gain.range.max));
   };
   return (
-    <div
-      class="curve"
-      style={box(properties.box)}
-      aria-hidden="true"
-      onPointerDown={take}
-      onPointerMove={drag}
-      onPointerUp={release}
-      onPointerCancel={release}
-    >
+    <div class="field curve" aria-hidden="true" onPointerDown={take} onPointerMove={drag}>
       <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
         <For each={[100, 1000, 10000]}>
-          {(frequency) => <path class="grid-line" d={`M${across(frequency)} 0V${height}`} />}
+          {(frequency) => (
+            <>
+              <path class="grid-line" d={`M${across(frequency)} 0V${height}`} />
+              <text x={across(frequency) + 4} y={height - 6}>
+                {frequency < 1000 ? frequency : `${frequency / 1000}k`}
+              </text>
+            </>
+          )}
         </For>
         <path class="grid-line" d={`M0 ${height / 2}H${width}`} />
         <path class="area" d={`${line()}V${height / 2}H0Z`} />
         <path class="line" d={line()} />
         <For each={points}>
-          {(point, index) => (
+          {(_, index) => (
             <circle
-              r={point.gain ? 7 : 5}
-              classList={{ taken: taken() === index(), cut: !point.gain }}
+              r="10"
+              classList={{ taken: properties.band === index() }}
               style={{ transform: `translate(${spots()[index()].x}px, ${spots()[index()].y}px)` }}
             />
           )}
         </For>
       </svg>
     </div>
-  );
-}
-
-/** A pedal to rock with a finger. */
-export const Treadle = (properties: { place: { x: number; y: number; width: number; height: number }; hold: Hold }) => (
-  <span
-    class="treadle anchor"
-    style={{
-      left: `${properties.place.x}px`,
-      top: `${properties.place.y}px`,
-      width: `${properties.place.width}px`,
-      height: `${properties.place.height}px`,
-    }}
-    {...dial({ hold: properties.hold, travel: properties.place.height * 0.8, direct: true })}
-    {...spoken(properties.hold)}
-  >
-    <Show
-      when={isAbsent("parts/treadle")}
-      fallback={
-        <span class="middle">
-          <Sprite of="treadle" frame={Math.round(portion(properties.hold) * 8)} />
-        </span>
-      }
-    >
-      <span
-        class="plate"
-        style={{ transform: `perspective(500px) rotateX(${(portion(properties.hold) - 0.5) * 22}deg)` }}
-      >
-        <i class="shade" style={{ opacity: portion(properties.hold) }} />
-      </span>
-    </Show>
-  </span>
-);
-
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
-
-/** What turns behind a window: reels of tape, the horn of a rotary speaker, or a tube. */
-export function Window(properties: { face: Face; box: number[]; on: boolean }) {
-  const [x, y, width, height] = properties.box;
-  const [frame, setFrame] = createSignal(0);
-  const horn = properties.face.shape === "rotor";
-  createEffect(() => {
-    if (!horn || !properties.on || calm.matches) return;
-    const turning = setInterval(() => setFrame((frame() + 1) % 12), 60);
-    onCleanup(() => clearInterval(turning));
-  });
-  const middle = at(x + width / 2, y + height / 2);
-  return (
-    <Show
-      when={horn}
-      fallback={
-        <Show
-          when={reels[properties.face.kind]}
-          fallback={
-            <span class="anchor" style={middle}>
-              <Sprite of={`${properties.face.kind}-window`} />
-            </span>
-          }
-        >
-          {(reel) => (
-            <>
-              <For each={reel().at}>
-                {([left, top]) => (
-                  <span class="anchor" style={at(left, top)}>
-                    <Sprite of={reel().sprite} class={properties.on ? "turning" : ""} />
-                  </span>
-                )}
-              </For>
-              <span class="anchor" style={middle}>
-                <Sprite of="window-glass" />
-              </span>
-            </>
-          )}
-        </Show>
-      }
-    >
-      <span class="anchor" style={middle}>
-        <Sprite of="horn" frame={frame()} />
-      </span>
-    </Show>
   );
 }
 
@@ -260,138 +211,52 @@ const cabinets = [
   [4, 2, 37.5],
 ];
 
-/** The microphone before the speakers: drag it along the cone and away from it, and its tail to turn it. */
-export function Microphone(properties: { box: number[]; hold: Holds }) {
-  const [, , width, height] = properties.box;
+/** The microphone before the speakers: drag it along the cone, and away from it. */
+export function Microphone(properties: { hold: Holds }) {
+  const [across, down] = [324, 252]; // the size of the picture
   const speakers = properties.hold(parameters.speakers);
   const kind = properties.hold(parameters.microphone);
   const position = properties.hold(parameters.position);
   const distance = properties.hold(parameters.distance);
   const angle = properties.hold(parameters.angle);
   const cabinet = () => Math.round(speakers.value() - speakers.range.min);
-  const cones = createMemo(() => {
-    const [across, rows, radius] = cabinets[cabinet()] ?? cabinets[1];
-    const [wide, high] = [across === 1 ? 0 : across === 2 ? (rows === 1 ? 160 : 144) : 79, 120];
-    return Array.from({ length: across * rows }, (_, index) => ({
-      x: width / 2 + ((index % across) - (across - 1) / 2) * wide,
-      y: height / 2 + (Math.floor(index / across) - (rows - 1) / 2) * high,
-      radius,
-    }));
-  });
-  const x = () => cones()[0].x + cones()[0].radius * portion(position);
-  const y = () => cones()[0].y;
+  const cone = () => {
+    const [inRow, rows, radius] = cabinets[cabinet()] ?? cabinets[1];
+    const wide = inRow === 1 ? 0 : inRow === 4 ? 79 : rows === 1 ? 160 : 144;
+    return { x: across / 2 - ((inRow - 1) / 2) * wide, y: down / 2 - ((rows - 1) / 2) * 120, radius };
+  };
   const away = () => portion(distance);
-  const model = () => `microphone-${Math.round(kind.value() - kind.range.min)}`;
+  const percent = (part: number, of: number) => `${(100 * part) / of}%`;
   let last = { x: 0, y: 0 };
-  let tail = false;
-  const take = (event: Touch) => {
-    tail = !!(event.target as Element).closest(".tail");
-    event.currentTarget.setPointerCapture(event.pointerId);
-    last = { x: event.clientX, y: event.clientY };
-  };
-  const drag = (event: Touch) => {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const [right, down] = [event.clientX - last.x, event.clientY - last.y];
-    if (!right && !down) return;
-    last = { x: event.clientX, y: event.clientY };
-    if (tail) {
-      grip(angle);
-      move(angle, (right + down) / 130);
-    } else {
-      grip({ ...position, also: distance });
-      move(position, right / cones()[0].radius);
-      move(distance, down / 170);
-    }
-  };
   return (
-    <div class="grille" style={box(properties.box)}>
-      <Show when={`speaker-cabinet-${cabinet()}`} keyed>
-        {(file) => (
-          <Rendered
-            file={`gear/${file}`}
-            class="speakers"
-            fallback={
-              <For each={cones()}>
-                {(cone) => (
-                  <i
-                    class="cone"
-                    style={{
-                      left: `${cone.x}px`,
-                      top: `${cone.y}px`,
-                      width: `${cone.radius * 2}px`,
-                      height: `${cone.radius * 2}px`,
-                    }}
-                  />
-                )}
-              </For>
-            }
-          />
-        )}
-      </Show>
-      <i
-        class="aim"
+    <div
+      class="field cabinet"
+      aria-hidden="true"
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        last = { x: event.clientX, y: event.clientY };
+      }}
+      onPointerMove={(event) => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        const zoom = event.currentTarget.clientWidth / across;
+        const [right, low] = [(event.clientX - last.x) / zoom, (event.clientY - last.y) / zoom];
+        last = { x: event.clientX, y: event.clientY };
+        if (right) move(position, right / cone().radius);
+        if (low) move(distance, low / 170);
+      }}
+    >
+      <img src={`gear/speaker-cabinet-${cabinet()}.webp`} alt="" draggable={false} />
+      <img
+        class="microphone"
+        src={`parts/microphone-${Math.round(kind.value() - kind.range.min)}.webp`}
+        alt=""
+        draggable={false}
         style={{
-          transform: `translate(${x()}px, ${y()}px) scale(${1 + away() * 1.4})`,
-          opacity: 1 - away() * 0.5,
+          left: percent(cone().x + cone().radius * portion(position) + away() * 10 - 42, across),
+          top: percent(cone().y + away() * 26 - 30, down),
+          transform: `scale(${0.86 + away() * 0.5}) rotate(${angle.value() * -0.4}deg)`,
         }}
       />
-      <span
-        class="microphone"
-        style={{
-          transform: `translate(${x() + away() * 10}px, ${y() + away() * 26}px) scale(${0.86 + away() * 0.5}) rotate(${angle.value() * -0.4}deg)`,
-        }}
-        onPointerDown={take}
-        onPointerMove={drag}
-        onPointerUp={release}
-        onPointerCancel={release}
-      >
-        <span class="shadow" style={{ transform: `translate(${5 + away() * 14}px, ${10 + away() * 30}px)` }}>
-          <Sprite of={`${model()}-shadow`} />
-        </span>
-        <Sprite
-          of={model()}
-          fallback={
-            <svg class={`drawing ${model()}`} viewBox="-30 -30 150 150" aria-hidden="true">
-              <defs>
-                <linearGradient id="microphone-body" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stop-color="var(--light)" />
-                  <stop offset="0.35" stop-color="var(--middle)" />
-                  <stop offset="1" stop-color="var(--dark)" />
-                </linearGradient>
-                <pattern
-                  id="microphone-mesh"
-                  width="3"
-                  height="3"
-                  patternUnits="userSpaceOnUse"
-                  patternTransform="rotate(45)"
-                >
-                  <path d="M0 0H3M0 0V3" stroke="#0008" stroke-width="1" />
-                </pattern>
-              </defs>
-              <g transform="rotate(48)">
-                <path class="cord" d={`M${78} 0q22 0 40 -14`} />
-                <rect x={70} y="-6" width="14" height="12" rx="2" fill="#17181a" />
-                <rect x="6" y="-11" width={70} height="22" rx="7" fill="url(#microphone-body)" />
-                <rect class="ring" x="13" y="-13" width="4" height="26" rx="2" />
-                <rect x="-14" y="-15" width="29" height="30" rx="14" fill="url(#microphone-body)" />
-                <rect x="-14" y="-15" width="29" height="30" rx="14" fill="url(#microphone-mesh)" />
-              </g>
-            </svg>
-          }
-        />
-        <i class="head" />
-        <i class="tail" />
-      </span>
-      <div class="places">
-        <For each={[position, distance, angle]}>
-          {(hold) => (
-            <span {...dial({ hold, tap: () => setTyping(hold) })} {...spoken(hold)}>
-              <small>{hold.range.title}</small>
-              {said(hold.range, hold.value())}
-            </span>
-          )}
-        </For>
-      </div>
     </div>
   );
 }
@@ -402,12 +267,7 @@ type Tape = { since: number; length: number };
 const tapes = new Map<number, Tape>();
 
 /** The button of the looper: record, play, overdub. */
-export function Loop(properties: {
-  place: { x: number; y: number; radius: number };
-  hold: Hold;
-  block: number;
-  slow: boolean;
-}) {
+export function Loop(properties: { hold: Hold; block: number; slow: boolean }) {
   const now = () => Math.round(properties.hold.value());
   const [tape, setTape] = createSignal(tapes.get(properties.block));
   const keep = (next?: Tape) => {
@@ -432,53 +292,27 @@ export function Loop(properties: {
     knock(15);
     properties.hold.set(to);
   };
-  const [down, setDown] = createSignal(false);
   return (
-    <>
+    <div class="looper">
+      <button type="button" class="side" disabled={!tape()} onClick={() => press(resting() ? play : stop)}>
+        {resting() ? "Play" : "Stop"}
+      </button>
       <button
         type="button"
-        class={`loop state-${now()} ${isAbsent("parts/loop-button") ? "" : "metal"}`}
-        style={{
-          ...at(properties.place.x, properties.place.y),
-          width: `${properties.place.radius * 2}px`,
-          height: `${properties.place.radius * 2}px`,
-        }}
+        class={`loop state-${now()}`}
         aria-label={`${verb()}. ${state()}`}
-        onPointerDown={() => {
-          setDown(true);
-          press(next());
-        }}
-        onPointerUp={() => setDown(false)}
-        onPointerLeave={() => setDown(false)}
+        onPointerDown={() => press(next())}
         onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && press(next())}
       >
-        <span class="middle">
-          <Sprite of="loop-button" frame={down() ? 1 : 0} />
-        </span>
         <Show when={!resting()}>
           <i class="hand" style={{ "animation-duration": `${turnTime()}s` }} />
         </Show>
         <b>{verb()}</b>
         <small>{state()}</small>
       </button>
-      <button
-        type="button"
-        class="loop-side"
-        style={at(properties.place.x - properties.place.radius - 56, properties.place.y)}
-        disabled={!tape()}
-        onClick={() => press(resting() ? play : stop)}
-      >
-        {resting() ? "Play" : "Stop"}
-      </button>
-      <button
-        type="button"
-        class="loop-side"
-        style={at(properties.place.x + properties.place.radius + 56, properties.place.y)}
-        disabled={!tape()}
-        onClick={() => press(clear)}
-      >
+      <button type="button" class="side" disabled={!tape()} onClick={() => press(clear)}>
         Clear
       </button>
-    </>
+    </div>
   );
 }

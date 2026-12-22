@@ -1,45 +1,3 @@
-.strip {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 68px;
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-}
-
-/* The cable behind the gear. */
-.strip::before {
-  content: "";
-  position: absolute;
-  inset: calc(50% - 1.5px) 0 auto;
-  height: 3px;
-  border-radius: 2px;
-  background: #30353b;
-}
-
-.strip.lit::before {
-  background: var(--accent);
-  box-shadow: 0 0 10px 1px rgb(255 181 71 / 0.55);
-}
-
-.strip > span {
-  position: relative;
-  flex: none;
-  height: var(--size);
-  margin-left: -2px;
-}
-
-.strip > span:first-child {
-  margin-left: 6px;
-}
-
-.strip img,
-.strip svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
 .presets {
   display: grid;
   gap: 12px;
@@ -47,12 +5,12 @@
 
 .preset {
   position: relative;
-  height: 124px;
+  height: 104px;
   border-radius: var(--radius);
   background: linear-gradient(#1a1d20, #131518);
   box-shadow: inset 0 1px rgb(255 255 255 / 0.05);
   content-visibility: auto;
-  contain-intrinsic-height: 124px;
+  contain-intrinsic-height: 104px;
 }
 
 .preset.playing {
@@ -176,7 +134,7 @@
 }
 
 .stage .strip {
-  height: 84px;
+  height: 64px;
   margin-top: 12px;
 }
 

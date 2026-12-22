@@ -1,15 +1,21 @@
 /** Names of the pedal's program that the app gives a look, or a hand, of its own. */
 
 export const parametricEqualizer = "parametric-equalizer";
+export const graphicEqualizer = "graphic-equalizer";
+export const speakerCabinet = "speaker-cabinet";
+export const looper = "looper";
+
+/** What a foot would move, by kind. */
+export const foot: Record<string, string> = { wah: "pedal", bend: "position" };
 
 export const parameters = {
-  sync: "sync", // all that begin so hold notes
   speakers: "type",
   microphone: "microphone",
   position: "position",
   distance: "distance",
   angle: "angle",
   speed: "speed",
+  loop: "loop",
 };
 
 export const bands = [
@@ -20,21 +26,6 @@ export const bands = [
   { shape: "shelf", frequency: "frequency4", gain: "gain4", above: false },
   { shape: "cut", frequency: "cut2", above: true },
 ];
-
-/** The gear that stands for each group. */
-export const emblems: Record<string, string> = {
-  dynamics: "compressor",
-  drive: "overdrive",
-  amplifier: "tweed",
-  cabinet: "speaker-cabinet",
-  equalizer: "graphic-equalizer",
-  filter: "auto-wah",
-  modulation: "chorus",
-  pitch: "octaver",
-  delay: "analog",
-  reverb: "spring",
-  utility: "looper",
-};
 
 /** Boards to begin with. */
 export const starters = [

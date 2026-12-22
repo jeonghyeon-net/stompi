@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { Strip } from "./gear";
 import { type Action, Away, ask, Icon, Missing, name, Search, Sheet, setTab } from "./parts";
 import { act, library, presetName, rig, rigState } from "./state";
-import { Strip } from "./strip";
 import "./presets.css";
 
 const names = () => library()?.presets ?? [];

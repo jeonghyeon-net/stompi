@@ -1,7 +1,7 @@
-import { createEffect, createRoot, createSignal, on, onCleanup } from "solid-js";
+import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import type { Block, Param } from "./gen/rig_pb";
-import { format, position, rig, rigState, throttle, valueAt } from "./state";
+import type { Block } from "./gen/rig_pb";
+import { format, position, type Range, rig, rigState, throttle, valueAt } from "./state";
 
 /** The blocks now. A block stays the same object while it is in the chain, so only what changed is drawn again. */
 export const [chain, setChain] = createStore<Block[]>([]);
@@ -43,23 +43,11 @@ export function turn(block: Block, parameter: number, to: number) {
   senders.get(key)?.(to);
 }
 
-/** Something that a hand can turn, and what may turn with it. */
-export type Hold = { range: Param; value: () => number; set: (to: number) => void; also?: Hold };
+/** Something that a hand can turn. */
+export type Hold = { range: Range; value: () => number; set: (to: number) => void };
 
-/** What the hand is on, for the large read-out. */
-export const [held, setHeld] = createSignal<Hold>();
-export const [typing, setTyping] = createSignal<Hold>();
-export const [choosing, setChoosing] = createSignal<Hold>();
-
-let letGo = 0;
-export function grip(what: Hold) {
-  clearTimeout(letGo);
-  if (held()?.range !== what.range) setHeld(what);
-}
-export function release() {
-  clearTimeout(letGo);
-  letGo = setTimeout(() => setHeld(), 700);
-}
+/** What is open to be set precisely, or chosen from a list. */
+export const [asked, setAsked] = createSignal<Hold>();
 
 export const limit = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -67,13 +55,20 @@ export const limit = (value: number, low: number, high: number) => Math.min(high
 export const portion = (hold: Hold) => limit(position(hold.range, hold.value()), 0, 1);
 
 /** Turns something by a part of its travel. */
-export const move = (hold: Hold, by: number) => hold.set(valueAt(hold.range, position(hold.range, hold.value()) + by));
+export const move = (hold: Hold, by: number) => hold.set(valueAt(hold.range, portion(hold) + by));
+
+/** Turns something by the smallest step that people hear and read. */
+export function nudge({ range, value, set }: Hold, by: 1 | -1) {
+  const span = range.log ? value() * 2 : range.max - range.min;
+  const step = 10 ** Math.floor(Math.log10(span / 50));
+  set(limit((Math.round(value() / step) + by) * step, range.min, range.max));
+}
 
 const notes: Record<string, string> = { ".": " dotted", t: " triplet" };
 export const noteName = (choice: string) => choice.replace(/(\/\d+)([.t])$/, (_, note, ending) => note + notes[ending]);
 
 /** A value as people read it, and its unit. */
-export function describe(range: Param, value: number): [string, string] {
+export function describe(range: Range, value: number): [string, string] {
   if (range.choices.length) return [noteName(format(range, value)), ""];
   const size = Math.abs(value);
   const text = (digits: number, unit = range.unit, over = 1): [string, string] => {
@@ -100,7 +95,7 @@ export function describe(range: Param, value: number): [string, string] {
 }
 
 /** The same in one piece. */
-export function said(range: Param, value: number) {
+export function said(range: Range, value: number) {
   const [text, unit] = describe(range, value);
   return unit && !"%°".includes(unit) ? `${text} ${unit}` : text + unit;
 }
@@ -116,96 +111,68 @@ export const spoken = (hold: Hold) => ({
 /** A short knock in the hand, on the phones that can. */
 export const knock = (length: number) => navigator.vibrate?.(length);
 
-type Touch = PointerEvent & { currentTarget: Element };
+type Touch = PointerEvent & { currentTarget: HTMLElement };
 
 /**
- * Makes an element a knob: drag up, or right, to turn it, slowly for fine steps. Nothing moves
- * until the finger has gone a little way, nor after it has rested, so a touch or a release does not turn it.
+ * Makes an element a slider: drag it sideways from anywhere on it, slowly for fine steps, or tap it to set it
+ * precisely. A drag up or down scrolls the page, and a touch alone changes nothing.
  */
-export function dial(options: { hold: Hold; travel?: number; direct?: boolean; tap?: () => void }) {
-  const { hold, travel = 210, direct } = options;
+export function slide(hold: Hold) {
   const range = hold.range;
-  const steps = range.choices.length - 1;
   let last = { x: 0, y: 0, time: 0 };
   let place = 0;
   let speed = 0;
-  let free = false; // of the first few points
-  let turning = false;
-  let tapped = 0;
-
+  let state: "" | "touched" | "turning" = "";
   const go = (to: number) => {
     place = limit(to, 0, 1);
     const before = hold.value();
-    const next = steps > 0 ? range.min + Math.round(place * steps) : valueAt(range, place);
+    const next = valueAt(range, place);
     if (next === before) return;
-    if (steps > 0) knock(6);
-    else if ((before - range.defaultValue) * (next - range.defaultValue) < 0) knock(10);
+    if ((before - range.defaultValue) * (next - range.defaultValue) < 0) knock(10);
     hold.set(next);
   };
-  const once = (to: number) => {
-    grip(hold);
-    go(to);
-    release();
-  };
-  const reset = () => once(position(range, range.defaultValue));
   const down = (event: Touch) => {
-    if (turning) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
     last = { x: event.clientX, y: event.clientY, time: event.timeStamp };
-    place = portion(hold);
-    speed = 0;
-    free = false;
+    state = "touched";
   };
   const drag = (event: Touch) => {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    if (!state) return;
     const across = event.clientX - last.x;
-    const up = last.y - event.clientY;
-    const time = Math.max(1, event.timeStamp - last.time);
-    const length = Math.hypot(across, up);
-    if (time > 160) free = false;
-    if (!free) {
-      if (length < (turning ? 2 : 4)) return;
-      free = turning = true;
-      grip(hold);
+    if (state === "touched") {
+      if (Math.abs(event.clientY - last.y) > 10) state = "";
+      if (!state || Math.abs(across) < 6) return;
+      state = "turning";
+      event.currentTarget.setPointerCapture(event.pointerId);
+      event.currentTarget.classList.add("held");
+      place = portion(hold);
+      speed = 0;
     } else {
-      speed += (length / time - speed) * 0.4;
-      const pace = direct ? 1 : Math.min(1.3, 0.2 + speed * 2.6);
-      go(place + ((up + (direct ? 0 : across)) * pace) / travel);
+      speed += (Math.abs(across) / Math.max(1, event.timeStamp - last.time) - speed) * 0.4;
+      go(place + (across * Math.min(1, 0.2 + speed * 4)) / event.currentTarget.clientWidth);
     }
     last = { x: event.clientX, y: event.clientY, time: event.timeStamp };
   };
-  const end = (event: Touch) => {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    if (turning) {
-      turning = false;
-      tapped = 0;
-      return release();
-    }
-    if (options.tap) return options.tap();
-    if (event.timeStamp - tapped < 350) reset();
-    tapped = event.timeStamp;
+  const leave = (event: Touch) => {
+    event.currentTarget.classList.remove("held");
+    state = "";
   };
-  const cancel = () => {
-    if (turning) release();
-    turning = false;
+  const up = (event: Touch) => {
+    if (state === "touched") setAsked(hold);
+    leave(event);
   };
-  onCleanup(cancel); // the block may go while a finger is on it
   const key = (event: KeyboardEvent) => {
-    const step = steps > 0 ? 1 / steps : 0.01;
-    const large = Math.max(step, 0.1);
     const by: Record<string, number> = {
-      ArrowUp: step,
-      ArrowRight: step,
-      ArrowDown: -step,
-      ArrowLeft: -step,
-      PageUp: large,
-      PageDown: -large,
+      ArrowUp: 0.01,
+      ArrowRight: 0.01,
+      ArrowDown: -0.01,
+      ArrowLeft: -0.01,
+      PageUp: 0.1,
+      PageDown: -0.1,
       Home: -1,
       End: 1,
     };
-    if (event.key === "Enter") options.tap ? options.tap() : setTyping(hold);
-    else if (event.key === "Backspace") reset();
-    else if (by[event.key]) once(portion(hold) + by[event.key]);
+    if (event.key === "Enter") setAsked(hold);
+    else if (by[event.key]) go(portion(hold) + by[event.key]);
     else return;
     event.preventDefault();
   };
@@ -214,8 +181,8 @@ export function dial(options: { hold: Hold; travel?: number; direct?: boolean; t
     tabindex: 0,
     onPointerDown: down,
     onPointerMove: drag,
-    onPointerUp: end,
-    onPointerCancel: cancel,
+    onPointerUp: up,
+    onPointerCancel: leave,
     onKeyDown: key,
   };
 }

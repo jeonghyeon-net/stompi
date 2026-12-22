@@ -1,8 +1,9 @@
-.sheet:has(.gear-picker) {
+.sheet:has(.picker) {
   overflow: hidden;
+  padding-bottom: 0;
 }
 
-.sheet > .gear-picker {
+.sheet > .picker {
   min-height: 0;
   flex: 1 1 0;
   display: flex;
@@ -10,95 +11,67 @@
   gap: 12px;
 }
 
-.groups {
-  flex: none;
-  display: flex;
-  gap: 6px;
-  margin: 0 -16px;
-  padding: 0 16px;
-  overflow: auto hidden;
-  scrollbar-width: none;
-}
-
-.groups button {
-  flex: none;
-  min-width: 74px;
-  height: 72px;
-  padding: 6px 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  border-radius: 14px;
-  color: #8d949c;
-  font-size: 12px;
-  font-weight: 500;
-  text-transform: capitalize;
-}
-
-.groups button[aria-pressed="true"] {
-  background: rgb(255 255 255 / 0.1);
-  color: #f2f3f4;
-}
-
-.cards {
+.shelves {
   flex: 1;
   min-height: 0;
   margin: 0 -16px;
-  padding: 0 16px 24px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-auto-rows: max-content;
-  gap: 10px;
+  grid-template-columns: 104px 1fr;
+}
+
+.groups,
+.kinds {
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-bottom: calc(16px + var(--bottom));
 }
 
-.gear-card {
-  height: 214px;
-  padding: 14px 10px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  border-radius: 14px;
-  background: radial-gradient(80% 60% at 50% 35%, #2b2f34, #17191c);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 214px;
+.groups {
+  background: #131518;
 }
 
-.gear-card:active {
-  background: #2b2f34;
-}
-
-.gear-card b {
-  max-width: 100%;
-  margin-top: auto;
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.1;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.gear-card small {
-  height: 32px;
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  color: #8d949c;
-  font-size: 12px;
-  line-height: 16px;
-  text-wrap: balance;
-}
-
-.tone-photo {
+.groups button {
   width: 100%;
-  height: 112px;
+  height: 50px;
+  padding: 0 6px 0 14px;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  text-transform: capitalize;
+}
+
+.groups [aria-pressed="true"] {
+  background: #1a1d20;
+  box-shadow: inset 3px 0 var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.kinds > button {
+  width: 100%;
+  min-height: 76px;
+  padding: 6px 14px 6px 8px;
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+
+.kinds > button:active {
+  background: #26292e;
+}
+
+.kinds .gear {
+  height: 64px;
+}
+
+.kinds .photo {
+  height: 56px;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -106,14 +79,27 @@
   background: #0b0c0e;
 }
 
-.tone-photo img {
+.kinds .photo img {
+  object-fit: cover;
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 
-.none {
-  grid-column: 1 / -1;
-  color: #8d949c;
-  text-align: center;
+.kinds b,
+.kinds small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.kinds b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.kinds small {
+  color: var(--dim);
+  line-height: 1.3;
 }

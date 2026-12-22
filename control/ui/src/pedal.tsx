@@ -1,4 +1,5 @@
 import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { Bar } from "./controls";
 import type { DebugReport } from "./gen/debug_pb";
 import { ask, Icon, Link, Sheet, Switch, setTuning } from "./parts";
 import {
@@ -17,84 +18,16 @@ import {
 } from "./state";
 import "./pedal.css";
 
-const most = 24; // dB, both ways
-
-const written = (decibels: number) => `${decibels > 0 ? "+" : decibels < 0 ? "−" : ""}${Math.abs(decibels).toFixed(1)}`;
-
-/** A level: drag up or right for more, tap twice for none. */
-function Knob(properties: { title: string; value: number; set: (decibels: number) => void }) {
-  let last = { x: 0, y: 0 };
-  let raw = 0;
-  let tapped = 0;
-  let turned = false;
-  const set = (decibels: number) => {
-    raw = Math.min(most, Math.max(-most, decibels));
-    const next = Math.round(raw * 2) / 2;
-    if (next === properties.value) return;
-    if (next === 0) navigator.vibrate?.(10);
-    properties.set(next);
-  };
-  const down = (event: PointerEvent & { currentTarget: HTMLElement }) => {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    last = { x: event.clientX, y: event.clientY };
-    raw = properties.value;
-    turned = false;
-  };
-  const move = (event: PointerEvent & { currentTarget: HTMLElement }) => {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const by = event.clientX - last.x + last.y - event.clientY;
-    if (!turned && Math.abs(by) < 4) return;
-    turned = true;
-    last = { x: event.clientX, y: event.clientY };
-    set(raw + by / 5);
-  };
-  const up = (event: PointerEvent) => {
-    if (!turned && event.timeStamp - tapped < 350) set(0);
-    tapped = turned ? 0 : event.timeStamp;
-  };
-  const key = (event: KeyboardEvent) => {
-    const by = { ArrowUp: 0.5, ArrowRight: 0.5, ArrowDown: -0.5, ArrowLeft: -0.5 }[event.key];
-    if (!by) return;
-    event.preventDefault();
-    set(properties.value + by);
-  };
-  const angle = () => (properties.value / most) * 135;
-  const arc = (from: number, to: number) => {
-    const point = (angle: number) => {
-      const radians = ((angle - 90) * Math.PI) / 180;
-      return `${(60 + 56 * Math.cos(radians)).toFixed(2)} ${(60 + 56 * Math.sin(radians)).toFixed(2)}`;
-    };
-    return `M${point(Math.min(from, to))}A56 56 0 ${Math.abs(to - from) > 180 ? 1 : 0} 1 ${point(Math.max(from, to))}`;
-  };
-  return (
-    <div class="level">
-      <div
-        class="knob"
-        role="slider"
-        tabindex="0"
-        aria-label={`${properties.title} level`}
-        aria-valuemin={-most}
-        aria-valuemax={most}
-        aria-valuenow={properties.value}
-        aria-valuetext={`${written(properties.value)} dB`}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onKeyDown={key}
-      >
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <path d={arc(-135, 135)} />
-          <path class="light" d={arc(0, angle())} />
-          <circle class="zero" cx="60" cy="4" r="2" />
-        </svg>
-        <i class="cap" />
-        <i class="mark" style={{ transform: `rotate(${angle()}deg)` }} />
-      </div>
-      <b>{written(properties.value)} dB</b>
-      <small class="dim">{properties.title}</small>
-    </div>
-  );
-}
+const decibels = (title: string) => ({
+  title,
+  unit: "dB",
+  min: -24,
+  max: 24,
+  defaultValue: 0,
+  log: false,
+  choices: [],
+});
+const half = (value: number) => Math.round(value * 10) / 10;
 
 /** The levels of the pedal, the same for all presets. */
 export function Levels() {
@@ -111,9 +44,17 @@ export function Levels() {
   };
   return (
     <>
-      <div class="levels">
-        <Knob title="Input" value={now().input} set={(input) => set({ input })} />
-        <Knob title="Output" value={now().output} set={(output) => set({ output })} />
+      <div class="controls">
+        <Bar
+          hold={{ range: decibels("Input"), value: () => now().input, set: (input) => set({ input: half(input) }) }}
+        />
+        <Bar
+          hold={{
+            range: decibels("Output"),
+            value: () => now().output,
+            set: (output) => set({ output: half(output) }),
+          }}
+        />
       </div>
       <div class="box">
         <div class="item">
@@ -239,48 +180,11 @@ const Vital = (properties: { title: string; value?: string; bad?: boolean }) => 
   </span>
 );
 
-/** The pedal itself, or a drawing until its picture is there. */
-function Device() {
-  const [drawn, setDrawn] = createSignal(false);
-  return (
-    <div class="device" classList={{ away: !rigState() }}>
-      <Show
-        when={drawn()}
-        fallback={<img src="/parts/stompi.webp" alt="" draggable={false} onError={() => setDrawn(true)} />}
-      >
-        <svg viewBox="0 0 320 200" aria-hidden="true">
-          <defs>
-            <linearGradient id="shell" x2="0" y2="1">
-              <stop offset="0" stop-color="#3b4046" />
-              <stop offset="0.06" stop-color="#262a2e" />
-              <stop offset="1" stop-color="#16181b" />
-            </linearGradient>
-            <radialGradient id="metal" cy="0.3">
-              <stop offset="0" stop-color="#f4f5f6" />
-              <stop offset="1" stop-color="#7d848b" />
-            </radialGradient>
-          </defs>
-          <ellipse cx="160" cy="180" rx="130" ry="12" fill="#000" opacity="0.5" />
-          <For each={[70, 232]}>{(x) => <rect x={x} y="16" width="26" height="18" rx="3" fill="url(#metal)" />}</For>
-          <rect x="40" y="30" width="240" height="146" rx="16" fill="url(#shell)" />
-          <rect x="41" y="31" width="238" height="144" rx="15" fill="none" stroke="#fff" stroke-opacity="0.08" />
-          <For each={[88, 232]}>
-            {(x) => (
-              <>
-                <circle cx={x} cy="84" r="25" fill="#0c0d0f" />
-                <circle cx={x} cy="82" r="21" fill="url(#metal)" />
-                <path d={`M${x} 64v13`} stroke="#15171a" stroke-width="3" stroke-linecap="round" />
-              </>
-            )}
-          </For>
-          <circle class="led" cx="160" cy="66" r="4.5" />
-          <circle cx="160" cy="132" r="19" fill="#0c0d0f" />
-          <circle cx="160" cy="130" r="15" fill="url(#metal)" />
-        </svg>
-      </Show>
-    </div>
-  );
-}
+const Device = () => (
+  <div class="device" classList={{ away: !rigState() }}>
+    <img src="parts/stompi.webp" alt="" draggable={false} />
+  </div>
+);
 
 function Network() {
   const [busy, setBusy] = createSignal("");

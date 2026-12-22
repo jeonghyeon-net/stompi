@@ -15,7 +15,7 @@ const block = (name: string, values: Values = {}, on = true, file = "") => ({
   kind: name,
   on,
   file,
-  idle: name === "neural-amp-modeler" ? [3, 13, 14] : [],
+  idle: [] as number[],
   values:
     kinds
       .find((kind) => kind.name === name)
@@ -36,6 +36,10 @@ const named: [string, string][] = [
   [
     "Everything at once",
     "noise-gate wah compressor overdrive fuzz neural-amp-modeler impulse-response graphic-equalizer chorus phaser delay tape spring plate widener level",
+  ],
+  [
+    "Forty-eight",
+    `${"noise-gate compressor overdrive neural-amp-modeler impulse-response phaser tape plate ".repeat(6)}`,
   ],
   ["Captured", "wah neural-amp-modeler impulse-response parametric-equalizer looper"],
   ["Empty board", ""],
@@ -119,10 +123,19 @@ async function* stream<State>(get: () => State) {
     await new Promise<void>((next) => waiting.push(next));
   }
 }
+/** The knobs that change nothing, as the pedal tells them: some of them. */
+function rest(block: (typeof rig.chain)[number]) {
+  const all = kinds.find((kind) => kind.name === block.kind)?.params ?? [];
+  const index = (name: string) => all.findIndex((parameter) => parameter.name === name);
+  const synced = all.flatMap(({ name }, index) => (name.startsWith("sync") && block.values[index] ? [index - 1] : []));
+  if (block.kind !== "neural-amp-modeler") return synced;
+  const level = block.values[index("calibrate")] ? [] : ["full-scale"];
+  return [...synced, ...["size", "drive", "tone", ...level].map(index)];
+}
 const rigNow = () => ({
   ...rig,
-  full: rig.chain.length * 0.065,
-  chain: rig.chain.map((block) => ({ ...block, values: [...block.values] })),
+  full: Math.min(1, rig.chain.length * 0.02),
+  chain: rig.chain.map((block) => ({ ...block, values: [...block.values], idle: rest(block) })),
 });
 const find = (blockId: number) => rig.chain.findIndex((block) => block.id === blockId);
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -161,9 +174,11 @@ export const transport = createRouterTransport((router) => {
         rig.chain[find(request.id)].on = request.on;
       }),
     set: (request) => {
-      rig.chain[find(request.id)].values[request.param] = request.value;
+      const block = rig.chain[find(request.id)];
+      const before = `${rest(block)}`;
+      block.values[request.param] = request.value;
       rig.changed = true;
-      return {};
+      return before === `${rest(block)}` ? {} : wake();
     },
     choose: (request) =>
       edit(() => {

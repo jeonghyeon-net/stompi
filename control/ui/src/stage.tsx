@@ -1,8 +1,8 @@
 import { createEffect, createSignal, For, on, Show } from "solid-js";
+import { Strip } from "./gear";
 import { Icon, layer, setTuning, stayAwake } from "./parts";
 import { gear, near, setStage } from "./presets";
 import { presetName, rig, rigState, throttle } from "./state";
-import { Strip } from "./strip";
 
 /** One preset, to read from afar, and two buttons that cannot be missed. */
 export function Stage() {
@@ -38,7 +38,7 @@ export function Stage() {
         <b>{place() < 0 ? "–" : place() + 1}</b>
         <h2 classList={{ long: presetName(place()).length > 14 }}>{presetName(place())}</h2>
         <Show when={place() >= 0}>
-          <Strip kinds={gear(place())} lit size={84} />
+          <Strip kinds={gear(place())} lit />
         </Show>
       </div>
       <div class="steps">

@@ -14,6 +14,8 @@ const paths: Record<string, string> = {
   power: "M12 3v8M7 6.5a7 7 0 1 0 10 0",
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
+  copy: "M8 8h11v11H8zM5 15V5h10",
+  foot: `${circle(12, 13, 7)}${circle(12, 13, 3.5)}M12 2v1`,
   back: "M15 5l-7 7 7 7",
   next: "M9 5l7 7-7 7",
   up: "M12 19V5M6 11l6-6 6 6",

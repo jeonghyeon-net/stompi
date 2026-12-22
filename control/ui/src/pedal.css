@@ -1,7 +1,7 @@
 .device {
   aspect-ratio: 16 / 10;
-  max-height: 240px;
-  margin: -8px 0;
+  max-height: 170px;
+  margin: -8px auto;
   display: grid;
   place-items: center;
   transition: opacity 400ms;
@@ -15,16 +15,6 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-
-.device .led {
-  fill: var(--on);
-  filter: drop-shadow(0 0 5px var(--on));
-}
-
-.device.away .led {
-  fill: #33383e;
-  filter: none;
 }
 
 .state {
@@ -69,75 +59,6 @@
 
 .vitals small {
   color: var(--dim);
-}
-
-.levels {
-  display: flex;
-  justify-content: space-evenly;
-  padding: 24px 8px 18px;
-  border-radius: var(--radius);
-  background: linear-gradient(#1d2023, #131518);
-  box-shadow: inset 0 1px rgb(255 255 255 / 0.05);
-}
-
-.level {
-  display: grid;
-  justify-items: center;
-}
-
-.level b {
-  font-size: 17px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.level .knob {
-  position: relative;
-  width: 128px;
-  height: 118px;
-  touch-action: none;
-  cursor: grab;
-}
-
-.level .knob svg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 128px;
-  height: 128px;
-  fill: none;
-  stroke: #33383e;
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-.level .light {
-  stroke: var(--accent);
-  filter: drop-shadow(0 0 4px rgb(255 181 71 / 0.6));
-}
-
-.level .zero {
-  stroke: none;
-  fill: #8d949c;
-}
-
-/* The light on the cap stays where it is while the mark turns. */
-.level .knob i {
-  position: absolute;
-  top: -4px;
-  left: -4px;
-  width: 136px;
-  height: 136px;
-}
-
-.level .cap {
-  background:
-    url("/parts/matte.webp") 0 0 / 200% 100%,
-    radial-gradient(#6f757b 27%, #1d1f22 28% 47%, transparent 48%);
-}
-
-.level .mark {
-  background: url("/parts/matte-mark.webp") 0 0 / 100% 100%;
 }
 
 .end {

@@ -1,243 +1,61 @@
-/* A piece of gear */
-
 .gear {
-  flex: none;
-}
-
-.gear > div {
   position: relative;
-  transform-origin: 0 0;
-}
-
-.lamp > * {
-  grid-area: 1 / 1;
-}
-
-.gear > div > * {
-  transition: opacity 0.22s;
-}
-
-.gear .body {
-  position: absolute;
-  left: -24px;
-  top: -24px;
-  width: calc(100% + 48px);
-  height: calc(100% + 48px);
-  max-width: none;
-  pointer-events: none;
-}
-
-.gear::after {
-  content: none;
-}
-
-.shell {
-  position: relative;
-}
-
-.drawer {
-  position: absolute;
-  border-radius: 0 0 14px 14px;
-  background: linear-gradient(#000b 20px, #0000 44px), var(--body);
-  box-shadow:
-    inset 0 -3px 5px #0007,
-    inset 0 0 0 1px rgb(255 255 255 / 0.12),
-    0 14px 22px #000a;
-}
-
-.level-meter {
-  position: absolute;
-}
-
-.rendering {
-  position: relative;
-  flex: none;
-  display: block;
-  pointer-events: none;
-}
-
-.lamp {
   display: grid;
   place-items: center;
+  transition:
+    filter var(--quick),
+    opacity var(--quick);
 }
 
-.anchor > .rendering,
-.anchor > .lamp,
-.anchor > .level-meter {
+/* The pictures have a shadow around the gear. */
+.gear > img {
   position: absolute;
-  left: 0;
-  top: 0;
-  translate: -50% -50%;
-}
-
-.drawn {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: 20px;
-  background:
-    radial-gradient(90% 55% at 50% 0, rgb(255 255 255 / 0.28), transparent),
-    linear-gradient(transparent 60%, rgb(0 0 0 / 0.32)), var(--body);
-  box-shadow:
-    inset 0 2px 2px rgb(255 255 255 / 0.4),
-    inset 0 0 0 1px rgb(0 0 0 / 0.3),
-    inset 0 -5px 8px rgb(0 0 0 / 0.4),
-    0 16px 26px #000b;
-}
-
-.gear.off .body,
-.gear.off .drawn,
-.gear.off .drawer,
-.gear.off .rendering {
-  filter: brightness(0.6) saturate(0.8);
-}
-
-.rendering i {
-  position: absolute;
-  inset: 0;
-}
-
-.level-meter i:nth-child(2) {
-  transform: rotate(-47deg);
-  transform-origin: 50% 91.9%;
-}
-
-.anchor {
-  position: absolute;
-}
-
-.rendering .tint {
-  margin: auto;
-  border-radius: 50%;
-}
-
-.lamp::before {
-  content: "";
-  grid-area: 1 / 1;
-  width: calc(var(--across) * 4);
-  height: calc(var(--across) * 4);
-  margin: calc(var(--across) * -1.5);
-  border-radius: 50%;
-  background: radial-gradient(var(--glow), transparent 66%);
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-
-.lamp.lit::before {
-  opacity: 0.55;
-}
-
-.lamp .rendering + .rendering {
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-
-.lamp.lit .rendering + .rendering {
-  opacity: 1;
-}
-
-/* Gear without a picture */
-
-.drawn.is-head,
-.drawn.is-cabinet,
-.drawn.is-unit,
-.drawn.is-rack,
-.drawn.is-desk {
-  border-radius: 10px;
-}
-
-.drawn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: 0.35;
-  mix-blend-mode: overlay;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-.drawn.is-brushed::after,
-.drawn.is-bare::after {
-  background: repeating-linear-gradient(#fff3 0 1px, #0003 1px 2px, transparent 2px 3px);
-}
-
-.drawn.is-gloss::after,
-.drawn.is-satin::after {
-  opacity: 0.5;
-  mix-blend-mode: normal;
-  background: linear-gradient(160deg, rgb(255 255 255 / 0.25), transparent 30%);
-}
-
-.drawn.is-wood::after {
-  opacity: 0.6;
-  background: repeating-linear-gradient(93deg, #0004 0 1px, transparent 2px 5px, #fff2 6px 7px);
-}
-
-.drawn .panel,
-.drawn .cloth,
-.drawn .rubber {
-  position: absolute;
-  border-radius: 8px;
-}
-
-.drawn .panel {
-  background: linear-gradient(rgb(255 255 255 / 0.1), rgb(0 0 0 / 0.14)) var(--panel);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.22),
-    0 0 0 1px #0006;
-}
-
-.drawn .window {
-  position: absolute;
-  border-radius: 8px;
-  background: linear-gradient(160deg, rgb(255 255 255 / 0.14), transparent 40%) #0c0d0e;
-  box-shadow:
-    inset 0 5px 10px #000,
-    0 0 0 2px #0008;
-}
-
-.drawn .cloth {
-  background:
-    repeating-linear-gradient(45deg, #0005 0 1.5px, transparent 1.5px 4px),
-    repeating-linear-gradient(-45deg, #0005 0 1.5px, transparent 1.5px 4px), linear-gradient(#5d594f, #38352f);
-  box-shadow: inset 0 6px 14px #000c;
-}
-
-.drawn .rubber {
-  background: repeating-linear-gradient(#121314 0 6px, #2b2d30 7px 9px);
-  box-shadow:
-    inset 0 2px 1px rgb(255 255 255 / 0.2),
-    0 3px 6px #0008;
-}
-
-.drawn b {
-  position: absolute;
-  z-index: 1;
-  transform: translate(-50%, -50%);
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-/* A part that moves */
-
-.sprite {
-  position: absolute;
-  display: block;
-  overflow: hidden;
+  inset: -5%;
+  width: 110%;
+  height: 110%;
+  object-fit: contain;
   pointer-events: none;
 }
 
-.middle {
+.gear.shot > img {
+  inset: 6% 7%;
+  width: 86%;
+  height: 88%;
+  border-radius: 10%;
+  object-fit: cover;
+}
+
+.gear > i {
+  width: 70%;
+  height: 86%;
+  border-radius: 14%;
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.25);
+}
+
+.gear.off {
+  filter: grayscale(0.8) brightness(0.5);
+}
+
+.strip {
+  position: relative;
+  display: flex;
+  height: 44px;
+}
+
+/* The cable behind the gear. */
+.strip::before {
+  content: "";
   position: absolute;
-  left: 50%;
-  top: 50%;
+  inset: calc(50% - 1px) 0 auto;
+  height: 2px;
+  background: #30353b;
 }
 
-.sprite img {
-  max-width: none;
+.strip.lit::before {
+  background: var(--accent);
 }
 
-.turning img {
-  animation: spin 5s linear infinite;
+.strip .gear {
+  width: min(44px, 100% / var(--count));
+  height: 100%;
 }
