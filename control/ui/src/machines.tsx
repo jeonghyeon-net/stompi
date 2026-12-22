@@ -102,7 +102,7 @@ export function Faders(properties: { holds: Hold[] }) {
             }}
             onClick={() => drew || setAsked(hold)}
           >
-            <b>{describe(hold.range, hold.value())[0]}</b>
+            <b>{describe(hold.range, hold.value())[0].replace(".0", "")}</b>
             <i ref={rail}>
               <i
                 style={{

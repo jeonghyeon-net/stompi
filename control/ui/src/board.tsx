@@ -134,7 +134,7 @@ function Head() {
     if (rigState()?.late) return tooMuch;
     const place = playing();
     const saved = place < 0 ? "Not saved yet" : `Preset ${place + 1}`;
-    if (power() > 0.7) return `${saved}, ${Math.round(100 * power())}% of the power`;
+    if (power() > 0.7) return `${saved}, power ${Math.round(100 * power())}%`;
     return place >= 0 && rigState()?.changed ? `${saved}, edited` : saved;
   };
   return (
@@ -143,7 +143,9 @@ function Head() {
         <h1 class="short" classList={{ long: presetName(playing()).length > 20 }}>
           {presetName(playing())}
         </h1>
-        <small classList={{ late: rigState()?.late }}>{state()}</small>
+        <small class="short" classList={{ late: rigState()?.late }}>
+          {state()}
+        </small>
       </button>
       <button type="button" class="save" classList={{ lit: rigState()?.changed }} onClick={() => save()}>
         Save

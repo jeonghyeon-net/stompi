@@ -37,7 +37,7 @@ function arrange(count: number, { width, height, line }: Room) {
       .reduce((best, next) => (next.size > best.size + 1 ? next : best));
   };
   const named = tries(16, (live() ? 6 : 5.1) * line, true);
-  const best = named.size < 44 ? tries(width < 360 ? 6 : 16, touch, false) : named;
+  const best = named.size < (count > 12 ? 44 : 32) ? tries(width < 360 ? 6 : 16, touch, false) : named;
   return { ...best, high: best.tall + best.label + best.gap };
 }
 

@@ -31,6 +31,7 @@
 }
 
 .control b small {
+  display: inline-block;
   margin-left: 3px;
   color: var(--dim);
 }
@@ -153,6 +154,7 @@
 
 .beside > div {
   flex: 1 0 68%;
+  min-width: min-content;
 }
 
 /* A knob, a switch or a list: the values and the knobs of a row are as high, however long the names. */
@@ -171,7 +173,9 @@
   font-size: var(--small);
   line-height: 1.2;
   text-wrap: balance;
+  -webkit-hyphens: auto;
   hyphens: auto;
+  overflow-wrap: anywhere;
 }
 
 .cell > :last-child:not(span) {
@@ -274,6 +278,10 @@
 }
 
 @media (width < 360px) {
+  .cell {
+    padding-inline: 2px;
+  }
+
   .cell b small {
     margin-left: 2px;
     font-size: var(--tiny);

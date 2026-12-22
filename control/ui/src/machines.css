@@ -334,7 +334,7 @@
 }
 
 @media (width < 360px) {
-  .faders b {
+  .faders :is(b, small) {
     letter-spacing: -0.05em;
   }
 
@@ -360,5 +360,6 @@
   .looper .side {
     width: 60px;
     height: 60px;
+    font-size: var(--small);
   }
 }

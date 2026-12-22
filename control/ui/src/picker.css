@@ -78,7 +78,7 @@
 }
 
 .kinds small {
-  --lines: 3;
+  --lines: 4;
 }
 
 .kinds .row > .tool {

@@ -17,6 +17,7 @@
 }
 
 .preset-name small {
+  --lines: 1;
   color: var(--dim);
 }
 
@@ -206,7 +207,7 @@
   min-height: 116px;
   align-content: center;
   gap: 6px;
-  padding: 0 12px;
+  padding: 8px 12px;
   border-radius: var(--bend);
   background: var(--raised);
 }
@@ -224,7 +225,10 @@
 
 .live .tempo {
   grid-column: auto;
-  gap: min(1.2vw, 8px);
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0 min(1.2vw, 8px);
+  line-height: 1.2;
 }
 
 .live .tempo small {
