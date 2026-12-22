@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { firstBox } from "./boxes";
 import { Stepper } from "./controls";
 import { Editor } from "./editor";
@@ -94,8 +94,8 @@ export function Board() {
               }}
             />
           </Show>
-          <Show when={!live() && chain.length > 0 && chain.length < 25}>
-            <p class="hint">{!known() && chain.length > 1 && "Hold a block to move it"}</p>
+          <Show when={live() || (chain.length > 0 && chain.length < 25)}>
+            <p class="hint">{!live() && !known() && chain.length > 1 && "Hold a block to move it"}</p>
           </Show>
           <Dock />
         </Show>
@@ -183,19 +183,41 @@ function Playing() {
 
 /** The preset, to read from afar while the feet play. */
 function Live() {
+  const tooLate = () => rigState()?.late && chain.length > 0;
+  const warned = () => soundState()?.bypass || tooLate();
   return (
     // always as high, so that nothing moves under the foot
-    <header class="live" classList={{ long: presetName(playing()).length > 14 }} aria-live="polite">
-      <Show when={playing() >= 0}>
-        <b>{playing() + 1}</b>
-      </Show>
-      <h1 class="short">{presetName(playing())}</h1>
-      <Show when={playing() >= 0 && rigState()?.changed}>
-        <small class="edited">Edited</small>
-      </Show>
+    <header
+      class="live"
+      classList={{ long: playing() < 0 || presetName(playing()).length > (warned() ? 8 : 14) }}
+      aria-live="polite"
+    >
+      <div class="playing">
+        <Show
+          when={playing() >= 0}
+          fallback={
+            <div>
+              <h1 class="short">{presetName(-1)}</h1>
+              <small>{chain.length ? "Not saved yet" : ""}</small>
+            </div>
+          }
+        >
+          <div>
+            <b>{playing() + 1}</b>
+            <small classList={{ saved: !rigState()?.changed }}>Edited</small>
+          </div>
+          <h1 class="short">{presetName(playing())}</h1>
+        </Show>
+      </div>
       <Show
         when={soundState()?.bypass}
-        fallback={rigState()?.late && <small class="late">Too much for the pedal: turn something off</small>}
+        fallback={
+          <Show when={tooLate()}>
+            <p class="pill late">
+              <span>Too much.</span> <span>Turn one off</span>
+            </p>
+          </Show>
+        }
       >
         <Bypassed />
       </Show>
@@ -259,8 +281,17 @@ function Dock() {
           onKeyDown: (event: KeyboardEvent) => event.key === "Enter" && act(() => rig.tap({})),
         }
       : { onClick: () => setOpen("tempo") };
+  let dock!: HTMLDivElement;
+  // a message lies right above it
+  onMount(() => {
+    const watch = new ResizeObserver(() =>
+      document.body.style.setProperty("--dock", `${innerHeight - dock.getBoundingClientRect().top}px`),
+    );
+    watch.observe(dock);
+    onCleanup(() => watch.disconnect());
+  });
   return (
-    <div class="dock" classList={{ live: live() }}>
+    <div class="dock" classList={{ live: live() }} ref={dock}>
       <Show when={live() && near(1) !== undefined}>
         <Steps />
       </Show>

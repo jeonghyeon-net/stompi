@@ -5,13 +5,13 @@ import { live } from "./layers";
 import { appearance, called, face, Look } from "./look";
 import { createSorting, news } from "./sorting";
 import { act, rig, rigState } from "./state";
-import { coming, fresh } from "./store";
+import { coming, fresh, going } from "./store";
 import { chain, limit } from "./turn";
 import "./grid.css";
 
 const touch = 44;
 const usual = 1.2; // times as high as wide is most of the gear
-const lamp = 8; // points under the gear while the feet play
+const chrome = 290; // points that the bars above and below the gear take, more or less
 
 type Room = { width: number; height: number; line: number };
 /** How wide the names need to be: for the longest word, and for all of them on two lines, and on one. */
@@ -19,10 +19,13 @@ type Words = { word: number; half: number; whole: number };
 
 /**
  * The rows that make the gear largest while all of it is in sight: as full as each other. Names stand below on up to
- * three lines, or are left out where a word has no room, or where they would cost much of the gear.
+ * three lines, from one block to as many as leave the gear large enough, and the same while the feet play. The lamps
+ * for them take a little room under the gear.
  */
-function arrange(count: number, { width, height, line }: Room, { word, half, whole }: Words) {
-  const tries = (side: number, narrow: number, name: boolean) => {
+function arrange(blocks: number, { width, height: room, line }: Room, { word, half, whole }: Words) {
+  const tries = (count: number, height: number, name: boolean, lamp: number) => {
+    const side = width < 360 ? 6 : 16;
+    const narrow = name ? limit(word, 4 * line, 7.5 * line) + 6 : touch;
     const inner = width - 2 * side;
     const most = limit(Math.floor(inner / narrow), 1, count || 1);
     return Array.from({ length: most }, (_, index) => index + 1)
@@ -33,7 +36,7 @@ function arrange(count: number, { width, height, line }: Room, { word, half, who
         const big = wide > 150;
         const size = big ? 1.25 : 1;
         const lines = [whole, half].findIndex((long) => long * size < wide - 5) + 1 || 3;
-        const label = (name ? lines * line * size + 8 : 0) + (live() ? lamp : 0);
+        const label = (name ? lines * line * size + 8 : 0) + lamp;
         const gap = Math.min(name ? 16 : 10, height / rows / 10);
         const tall = Math.min(height / rows - label - gap, inner * 0.8, height * 0.6);
         const high = Math.min(tall, (wide - 8) * usual);
@@ -41,10 +44,12 @@ function arrange(count: number, { width, height, line }: Room, { word, half, who
       })
       .reduce((best, next) => (next.high > best.high + 1 ? next : best));
   };
-  const side = width < 360 ? 6 : 16;
-  const named = tries(side, limit(word, 4 * line, 7.5 * line) + 6, true);
-  const bare = tries(side, touch, false);
-  const best = named.high < Math.max(32, (live() ? 0.8 : 0.6) * bare.high) ? bare : named;
+  const legible = (count: number) => {
+    const [named, bare] = [true, false].map((name) => tries(count, innerHeight - chrome, name, 0).high);
+    return named >= Math.max(32, 0.6 * bare);
+  };
+  const name = Array.from({ length: blocks }, (_, index) => index + 1).every(legible);
+  const best = tries(blocks, room, name, live() ? (name ? 3 : 8) : 0);
   return { ...best, high: best.tall + best.label + best.gap };
 }
 
@@ -195,7 +200,7 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
                 off: !block.on,
                 loose: sorting.lifted()?.item === block.id && sorting.lifted()?.loose,
                 fresh: fresh() === block.id,
-                coming: coming()?.replace === block.id,
+                coming: coming()?.replace === block.id || going().includes(block.id),
               }}
               style={place(block.id)}
               aria-label={called(block)}
