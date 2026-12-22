@@ -3,7 +3,7 @@ import { gears } from "./filters";
 import type { File } from "./gen/rig_pb";
 import { type Action, Away, ask, Icon, Missing, name, Picture, Search } from "./parts";
 import { act, library, presetName, rig, rigState } from "./state";
-import { again, bare, open, sort, use, waiting } from "./store";
+import { again, bare, formats, open, sort, use, waiting } from "./store";
 
 const folders: Record<string, string> = { "": "All", models: "Models", impulses: "Impulse responses" };
 const size = (bytes: number) => (bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} kB` : `${(bytes / 1e6).toFixed(1)} MB`);
@@ -88,7 +88,11 @@ export function Saved() {
           {(file) => (
             <div class="row">
               <button type="button" class="open" onClick={() => use(file)}>
-                <Picture class="photo" of={file.source?.image} icon={file.folder === "impulses" ? "cabinet" : "amp"} />
+                <Picture
+                  class="photo"
+                  of={file.source?.image}
+                  icon={file.folder === "impulses" ? "cabinet" : "amplifier"}
+                />
                 <span class="text">
                   <b>{bare(file.name)}</b>
                   <small>
@@ -97,7 +101,7 @@ export function Saved() {
                   </small>
                   <small>
                     {[
-                      file.folder === "impulses" ? "IR" : sort(file.source?.architecture ?? ""),
+                      file.folder === "impulses" ? formats.ir.title : sort(file.source?.architecture ?? ""),
                       size(file.size),
                       file.presets.length && `in ${file.presets.length} preset${file.presets.length > 1 ? "s" : ""}`,
                     ]

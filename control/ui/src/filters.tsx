@@ -120,7 +120,7 @@ export function Filters(properties: { close: () => void }) {
         <One title="Kind of file" key="format" />
       </Show>
       <Many title="Gear" key="gears" of={Object.entries(gears)} />
-      <One title="NAM architecture" key="architecture" />
+      <One title="Neural Amp Modeler architecture" key="architecture" />
       <Many title="Size of A1 models" key="sizes" of={Object.entries(sizes)} />
       <div class="box">
         <div class="item">

@@ -171,16 +171,16 @@ export function Curve(properties: { box: number[]; hold: Holds }) {
 }
 
 /** A pedal to rock with a finger. */
-export const Treadle = (properties: { place: { x: number; y: number; w: number; h: number }; hold: Hold }) => (
+export const Treadle = (properties: { place: { x: number; y: number; width: number; height: number }; hold: Hold }) => (
   <span
     class="treadle anchor"
     style={{
       left: `${properties.place.x}px`,
       top: `${properties.place.y}px`,
-      width: `${properties.place.w}px`,
-      height: `${properties.place.h}px`,
+      width: `${properties.place.width}px`,
+      height: `${properties.place.height}px`,
     }}
-    {...dial({ hold: properties.hold, travel: properties.place.h * 0.8, direct: true })}
+    {...dial({ hold: properties.hold, travel: properties.place.height * 0.8, direct: true })}
     {...spoken(properties.hold)}
   >
     <Show
@@ -305,7 +305,7 @@ export function Microphone(properties: { box: number[]; hold: Holds }) {
   };
   return (
     <div class="grille" style={box(properties.box)}>
-      <Show when={`speaker-${cabinet()}`} keyed>
+      <Show when={`speaker-cabinet-${cabinet()}`} keyed>
         {(file) => (
           <Rendered
             file={`gear/${file}`}
@@ -403,7 +403,7 @@ const tapes = new Map<number, Tape>();
 
 /** The button of the looper: record, play, overdub. */
 export function Loop(properties: {
-  place: { x: number; y: number; r: number };
+  place: { x: number; y: number; radius: number };
   hold: Hold;
   block: number;
   slow: boolean;
@@ -440,8 +440,8 @@ export function Loop(properties: {
         class={`loop state-${now()} ${isAbsent("parts/loop-button") ? "" : "metal"}`}
         style={{
           ...at(properties.place.x, properties.place.y),
-          width: `${properties.place.r * 2}px`,
-          height: `${properties.place.r * 2}px`,
+          width: `${properties.place.radius * 2}px`,
+          height: `${properties.place.radius * 2}px`,
         }}
         aria-label={`${verb()}. ${state()}`}
         onPointerDown={() => {
@@ -464,7 +464,7 @@ export function Loop(properties: {
       <button
         type="button"
         class="loop-side"
-        style={at(properties.place.x - properties.place.r - 56, properties.place.y)}
+        style={at(properties.place.x - properties.place.radius - 56, properties.place.y)}
         disabled={!tape()}
         onClick={() => press(resting() ? play : stop)}
       >
@@ -473,7 +473,7 @@ export function Loop(properties: {
       <button
         type="button"
         class="loop-side"
-        style={at(properties.place.x + properties.place.r + 56, properties.place.y)}
+        style={at(properties.place.x + properties.place.radius + 56, properties.place.y)}
         disabled={!tape()}
         onClick={() => press(clear)}
       >

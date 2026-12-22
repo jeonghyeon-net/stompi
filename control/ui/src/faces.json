@@ -12,50 +12,50 @@
   "motif": "diamond grille cloth in brown and gold",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 66.7,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "bass",
+    "parameter": "bass",
     "type": "knob",
     "x": 176.0,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "treble",
+    "parameter": "treble",
     "type": "knob",
     "x": 285.3,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "cut",
+    "parameter": "cut",
     "type": "knob",
     "x": 66.7,
     "y": 183.0,
     "size": 62
    },
    {
-    "param": "master",
+    "parameter": "master",
     "type": "knob",
     "x": 176.0,
     "y": 183.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 285.3,
     "y": 183.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 428,
+  "width": 352,
+  "height": 428,
   "area": [
    34,
    238
@@ -86,57 +86,57 @@
   "motif": "silver sparkle grille cloth",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 53.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "bright",
+    "parameter": "bright",
     "type": "toggle",
     "x": 135.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "bass",
+    "parameter": "bass",
     "type": "knob",
     "x": 217.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "mid",
+    "parameter": "middle",
     "type": "knob",
     "x": 299.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "treble",
+    "parameter": "treble",
     "type": "knob",
     "x": 66.7,
     "y": 171.0,
     "size": 54
    },
    {
-    "param": "presence",
+    "parameter": "presence",
     "type": "knob",
     "x": 176.0,
     "y": 171.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 285.3,
     "y": 171.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 412,
+  "width": 352,
+  "height": 412,
   "area": [
    34,
    222
@@ -167,64 +167,64 @@
   "motif": "black basket weave grille cloth, gold piping",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 53.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "normal",
+    "parameter": "normal",
     "type": "knob",
     "x": 135.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "bass",
+    "parameter": "bass",
     "type": "knob",
     "x": 217.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "mid",
+    "parameter": "middle",
     "type": "knob",
     "x": 299.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "treble",
+    "parameter": "treble",
     "type": "knob",
     "x": 53.0,
     "y": 171.0,
     "size": 54
    },
    {
-    "param": "presence",
+    "parameter": "presence",
     "type": "knob",
     "x": 135.0,
     "y": 171.0,
     "size": 54
    },
    {
-    "param": "master",
+    "parameter": "master",
     "type": "knob",
     "x": 217.0,
     "y": 171.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 299.0,
     "y": 171.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 412,
+  "width": 352,
+  "height": 412,
   "area": [
    34,
    222
@@ -249,77 +249,77 @@
   "body": "#22303c",
   "panel": "#1a1b1d",
   "ink": "#dfe5ea",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "white",
   "font": "Oswald",
   "motif": "blue line grille cloth, metal corners",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 66.7,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "toggle",
     "x": 176.0,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "toggle",
     "x": 285.3,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "bass",
+    "parameter": "bass",
     "type": "knob",
     "x": 66.7,
     "y": 183.0,
     "size": 62
    },
    {
-    "param": "mid",
+    "parameter": "middle",
     "type": "knob",
     "x": 176.0,
     "y": 183.0,
     "size": 62
    },
    {
-    "param": "frequency",
+    "parameter": "frequency",
     "type": "select",
     "x": 285.3,
     "y": 183.0,
     "size": 62
    },
    {
-    "param": "treble",
+    "parameter": "treble",
     "type": "knob",
     "x": 66.7,
     "y": 285.0,
     "size": 62
    },
    {
-    "param": "master",
+    "parameter": "master",
     "type": "knob",
     "x": 176.0,
     "y": 285.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 285.3,
     "y": 285.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 530,
+  "width": 352,
+  "height": 530,
   "area": [
    34,
    340
@@ -350,64 +350,64 @@
   "motif": "wicker grille",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 53.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "bright",
+    "parameter": "bright",
     "type": "toggle",
     "x": 135.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "bass",
+    "parameter": "bass",
     "type": "knob",
     "x": 217.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "mid",
+    "parameter": "middle",
     "type": "knob",
     "x": 299.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "treble",
+    "parameter": "treble",
     "type": "knob",
     "x": 53.0,
     "y": 171.0,
     "size": 54
    },
    {
-    "param": "presence",
+    "parameter": "presence",
     "type": "knob",
     "x": 135.0,
     "y": 171.0,
     "size": 54
    },
    {
-    "param": "master",
+    "parameter": "master",
     "type": "knob",
     "x": 217.0,
     "y": 171.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 299.0,
     "y": 171.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 412,
+  "width": 352,
+  "height": 412,
   "area": [
    34,
    222
@@ -438,71 +438,71 @@
   "motif": "steel mesh with tubes glowing behind it",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 66.7,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "tight",
+    "parameter": "tight",
     "type": "knob",
     "x": 176.0,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "bass",
+    "parameter": "bass",
     "type": "knob",
     "x": 285.3,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "mid",
+    "parameter": "middle",
     "type": "knob",
     "x": 66.7,
     "y": 183.0,
     "size": 62
    },
    {
-    "param": "treble",
+    "parameter": "treble",
     "type": "knob",
     "x": 176.0,
     "y": 183.0,
     "size": 62
    },
    {
-    "param": "presence",
+    "parameter": "presence",
     "type": "knob",
     "x": 285.3,
     "y": 183.0,
     "size": 62
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 66.7,
     "y": 285.0,
     "size": 62
    },
    {
-    "param": "master",
+    "parameter": "master",
     "type": "knob",
     "x": 176.0,
     "y": 285.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 285.3,
     "y": 285.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 530,
+  "width": 352,
+  "height": 530,
   "area": [
    34,
    340
@@ -533,57 +533,57 @@
   "motif": "plain grey grille cloth, thin blue line",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 53.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "bright",
+    "parameter": "bright",
     "type": "toggle",
     "x": 135.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "bass",
+    "parameter": "bass",
     "type": "knob",
     "x": 217.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "mid",
+    "parameter": "middle",
     "type": "knob",
     "x": 299.0,
     "y": 77.0,
     "size": 54
    },
    {
-    "param": "treble",
+    "parameter": "treble",
     "type": "knob",
     "x": 66.7,
     "y": 171.0,
     "size": 54
    },
    {
-    "param": "distortion",
+    "parameter": "distortion",
     "type": "knob",
     "x": 176.0,
     "y": 171.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 285.3,
     "y": 171.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 412,
+  "width": 352,
+  "height": 412,
   "area": [
    34,
    222
@@ -614,43 +614,43 @@
   "motif": "oxblood grille cloth",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 66.7,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 176.0,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "sag",
+    "parameter": "sag",
     "type": "knob",
     "x": 285.3,
     "y": 81.0,
     "size": 62
    },
    {
-    "param": "bias",
+    "parameter": "bias",
     "type": "knob",
     "x": 120.0,
     "y": 183.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 232.0,
     "y": 183.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 428,
+  "width": 352,
+  "height": 428,
   "area": [
    34,
    238
@@ -668,126 +668,126 @@
    402
   ]
  },
- "amp": {
-  "title": "NAM",
+ "neural-amp-modeler": {
+  "title": "Neural Amp Modeler",
   "shape": "unit",
   "finish": "anodized",
   "body": "#202327",
   "panel": "#0a0b0c",
   "ink": "#e9ecef",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "green",
   "font": "Jost",
   "motif": "fine horizontal grooves",
   "controls": [
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 44.8,
     "y": 185.0,
     "size": 46
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 110.4,
     "y": 185.0,
     "size": 46
    },
    {
-    "param": "input",
+    "parameter": "input",
     "type": "knob",
     "x": 176.0,
     "y": 185.0,
     "size": 46
    },
    {
-    "param": "gate",
+    "parameter": "gate",
     "type": "knob",
     "x": 241.6,
     "y": 185.0,
     "size": 46
    },
    {
-    "param": "tight",
+    "parameter": "tight",
     "type": "knob",
     "x": 307.2,
     "y": 185.0,
     "size": 46
    },
    {
-    "param": "bass",
+    "parameter": "bass",
     "type": "knob",
     "x": 44.8,
     "y": 271.0,
     "size": 46
    },
    {
-    "param": "middle",
+    "parameter": "middle",
     "type": "knob",
     "x": 110.4,
     "y": 271.0,
     "size": 46
    },
    {
-    "param": "treble",
+    "parameter": "treble",
     "type": "knob",
     "x": 176.0,
     "y": 271.0,
     "size": 46
    },
    {
-    "param": "presence",
+    "parameter": "presence",
     "type": "knob",
     "x": 241.6,
     "y": 271.0,
     "size": 46
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 307.2,
     "y": 271.0,
     "size": 46
    },
    {
-    "param": "size",
+    "parameter": "size",
     "type": "select",
     "x": 44.8,
     "y": 357.0,
     "size": 46
    },
    {
-    "param": "normalize",
+    "parameter": "normalize",
     "type": "toggle",
     "x": 110.4,
     "y": 357.0,
     "size": 46
    },
    {
-    "param": "calibrate",
+    "parameter": "calibrate",
     "type": "toggle",
     "x": 176.0,
     "y": 357.0,
     "size": 46
    },
    {
-    "param": "dbu",
+    "parameter": "full-scale",
     "type": "knob",
     "x": 241.6,
     "y": 357.0,
     "size": 46
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 307.2,
     "y": 357.0,
     "size": 46
    }
   ],
-  "w": 352,
-  "h": 500,
+  "width": 352,
+  "height": 500,
   "area": [
    146,
    404
@@ -811,9 +811,9 @@
    114
   ]
  },
- "speaker": {
+ "speaker-cabinet": {
   "title": "Speaker Cabinet",
-  "shape": "cab",
+  "shape": "cabinet",
   "finish": "tolex",
   "body": "#1a1a1c",
   "panel": "#2a2b2e",
@@ -824,57 +824,57 @@
   "motif": "salt and pepper grille cloth",
   "controls": [
    {
-    "param": "type",
+    "parameter": "type",
     "type": "select",
     "x": 53.0,
     "y": 365.0,
     "size": 54
    },
    {
-    "param": "microphone",
+    "parameter": "microphone",
     "type": "toggle",
     "x": 135.0,
     "y": 365.0,
     "size": 54
    },
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 217.0,
     "y": 365.0,
     "size": 54
    },
    {
-    "param": "room",
+    "parameter": "room",
     "type": "knob",
     "x": 299.0,
     "y": 365.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 66.7,
     "y": 459.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 176.0,
     "y": 459.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 285.3,
     "y": 459.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 526,
+  "width": 352,
+  "height": 526,
   "area": [
    322,
    510
@@ -903,98 +903,98 @@
    "angle": "angle"
   }
  },
- "cabinet": {
-  "title": "IR",
+ "impulse-response": {
+  "title": "Impulse Response",
   "shape": "unit",
   "finish": "anodized",
   "body": "#3b2f26",
   "panel": "#0a0b0c",
   "ink": "#f0e6d8",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "amber",
   "font": "Jost",
   "motif": "fine horizontal grooves",
   "controls": [
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 53.0,
     "y": 189.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 135.0,
     "y": 189.0,
     "size": 54
    },
    {
-    "param": "resonance",
+    "parameter": "resonance",
     "type": "knob",
     "x": 217.0,
     "y": 189.0,
     "size": 54
    },
    {
-    "param": "presence",
+    "parameter": "presence",
     "type": "knob",
     "x": 299.0,
     "y": 189.0,
     "size": 54
    },
    {
-    "param": "distance",
+    "parameter": "distance",
     "type": "knob",
     "x": 53.0,
     "y": 283.0,
     "size": 54
    },
    {
-    "param": "delay",
+    "parameter": "delay",
     "type": "knob",
     "x": 135.0,
     "y": 283.0,
     "size": 54
    },
    {
-    "param": "length",
+    "parameter": "length",
     "type": "knob",
     "x": 217.0,
     "y": 283.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 299.0,
     "y": 283.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 66.7,
     "y": 377.0,
     "size": 54
    },
    {
-    "param": "phase",
+    "parameter": "phase",
     "type": "toggle",
     "x": 176.0,
     "y": 377.0,
     "size": 54
    },
    {
-    "param": "polarity",
+    "parameter": "polarity",
     "type": "toggle",
     "x": 285.3,
     "y": 377.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 524,
+  "width": 352,
+  "height": 524,
   "area": [
    146,
    428
@@ -1031,71 +1031,71 @@
   "motif": "three fading circles",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 59.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 153.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 247.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 462,
+  "width": 306,
+  "height": 462,
   "area": [
    22,
    328
@@ -1126,71 +1126,71 @@
   "motif": "crystal of thin lines",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "pitch",
+    "parameter": "pitch",
     "type": "select",
     "x": 59.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "direction",
+    "parameter": "direction",
     "type": "toggle",
     "x": 153.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "grain",
+    "parameter": "grain",
     "type": "knob",
     "x": 247.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 462,
+  "width": 306,
+  "height": 462,
   "area": [
    22,
    328
@@ -1221,50 +1221,50 @@
   "motif": "four bars, each shorter",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 59.0,
     "y": 67.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 153.0,
     "y": 67.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 247.0,
     "y": 67.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 59.0,
     "y": 169.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 153.0,
     "y": 169.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 247.0,
     "y": 169.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 400,
+  "width": 306,
+  "height": 400,
   "area": [
    20,
    224
@@ -1295,71 +1295,71 @@
   "motif": "soft clouds and a moon",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "diffusion",
+    "parameter": "diffusion",
     "type": "knob",
     "x": 59.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 153.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 247.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 462,
+  "width": 306,
+  "height": 462,
   "area": [
    22,
    328
@@ -1384,77 +1384,77 @@
   "body": "#20343a",
   "panel": "#142428",
   "ink": "#d9f1ec",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "green",
   "font": "Michroma",
   "motif": "two mirrored arrows",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 72.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 176.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 280.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 72.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 176.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 280.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "right",
+    "parameter": "right",
     "type": "knob",
     "x": 72.0,
     "y": 275.0,
     "size": 62
    },
    {
-    "param": "syncright",
+    "parameter": "sync-right",
     "type": "sync",
     "x": 176.0,
     "y": 275.0,
     "size": 62
    },
    {
-    "param": "cross",
+    "parameter": "cross",
     "type": "knob",
     "x": 280.0,
     "y": 275.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 430,
+  "width": 352,
+  "height": 430,
   "area": [
    24,
    330
@@ -1485,71 +1485,71 @@
   "motif": "a wave dipping under another",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "duck",
+    "parameter": "duck",
     "type": "knob",
     "x": 59.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "threshold",
+    "parameter": "threshold",
     "type": "knob",
     "x": 153.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "release",
+    "parameter": "release",
     "type": "knob",
     "x": 247.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 462,
+  "width": 306,
+  "height": 462,
   "area": [
    22,
    328
@@ -1567,7 +1567,7 @@
    420
   ]
  },
- "filterdelay": {
+ "filter-delay": {
   "title": "Filter Delay",
   "shape": "desk",
   "finish": "brushed",
@@ -1580,71 +1580,71 @@
   "motif": "a resonant curve",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 72.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 176.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 280.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 72.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "filter",
+    "parameter": "filter",
     "type": "toggle",
     "x": 176.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "frequency",
+    "parameter": "frequency",
     "type": "knob",
     "x": 280.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "resonance",
+    "parameter": "resonance",
     "type": "knob",
     "x": 72.0,
     "y": 275.0,
     "size": 62
    },
    {
-    "param": "sweep",
+    "parameter": "sweep",
     "type": "knob",
     "x": 176.0,
     "y": 275.0,
     "size": 62
    },
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 280.0,
     "y": 275.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 430,
+  "width": 352,
+  "height": 430,
   "area": [
    24,
    330
@@ -1662,8 +1662,8 @@
    380
   ]
  },
- "lofi": {
-  "title": "Lo-Fi Delay",
+ "low-fidelity-delay": {
+  "title": "Low-Fidelity Delay",
   "shape": "box",
   "finish": "plastic",
   "body": "#c9c3ae",
@@ -1675,71 +1675,71 @@
   "motif": "pixels",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "bits",
+    "parameter": "bits",
     "type": "knob",
     "x": 59.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 153.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "wow",
+    "parameter": "wow",
     "type": "knob",
     "x": 247.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 462,
+  "width": 306,
+  "height": 462,
   "area": [
    22,
    328
@@ -1757,77 +1757,77 @@
    420
   ]
  },
- "multitap": {
+ "multi-tap": {
   "title": "Multi-Tap Delay",
   "shape": "box",
   "finish": "anodized",
   "body": "#15605a",
   "panel": null,
   "ink": "#eafff8",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "green",
   "font": "Syncopate",
   "motif": "seven dots of falling size",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "pattern",
+    "parameter": "pattern",
     "type": "select",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "shape",
+    "parameter": "shape",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -1845,7 +1845,7 @@
    302
   ]
  },
- "pingpong": {
+ "ping-pong": {
   "title": "Ping-Pong Delay",
   "shape": "box",
   "finish": "gloss",
@@ -1858,57 +1858,57 @@
   "motif": "a bouncing dotted line",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 66.7,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 176.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "width",
+    "parameter": "width",
     "type": "knob",
     "x": 285.3,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -1939,57 +1939,57 @@
   "motif": "an arrow turning back",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 66.7,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 176.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "swell",
+    "parameter": "swell",
     "type": "knob",
     "x": 285.3,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -2020,57 +2020,57 @@
   "motif": "sliced letters",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 59.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 137.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "mode",
+    "parameter": "mode",
     "type": "select",
     "x": 215.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "repeats",
+    "parameter": "repeats",
     "type": "select",
     "x": 293.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "gate",
+    "parameter": "gate",
     "type": "knob",
     "x": 72.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "fade",
+    "parameter": "fade",
     "type": "knob",
     "x": 176.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 280.0,
     "y": 161.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 312,
+  "width": 352,
+  "height": 312,
   "area": [
    24,
    212
@@ -2101,85 +2101,85 @@
   "motif": "two reels seen through a window",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 59.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 137.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 215.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 293.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 59.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 137.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "heads",
+    "parameter": "heads",
     "type": "select",
     "x": 215.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "wow",
+    "parameter": "wow",
     "type": "knob",
     "x": 293.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "flutter",
+    "parameter": "flutter",
     "type": "knob",
     "x": 72.0,
     "y": 373.0,
     "size": 54
    },
    {
-    "param": "age",
+    "parameter": "age",
     "type": "knob",
     "x": 176.0,
     "y": 373.0,
     "size": 54
    },
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 280.0,
     "y": 373.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 520,
+  "width": 352,
+  "height": 520,
   "area": [
    142,
    424
@@ -2216,50 +2216,50 @@
   "motif": "a staircase wave",
   "controls": [
    {
-    "param": "bits",
+    "parameter": "bits",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "jitter",
+    "parameter": "jitter",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "filter",
+    "parameter": "filter",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -2290,57 +2290,57 @@
   "motif": "a crescent",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "touch",
+    "parameter": "touch",
     "type": "knob",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "body",
+    "parameter": "body",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 66.7,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 176.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 285.3,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 360,
+  "width": 352,
+  "height": 360,
   "area": [
    22,
    210
@@ -2365,35 +2365,35 @@
   "body": "#c8202c",
   "panel": null,
   "ink": "#fff6ea",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "red",
   "font": "Righteous",
   "motif": "one upward arrow",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 58.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "voicing",
+    "parameter": "voicing",
     "type": "toggle",
     "x": 151.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "tight",
+    "parameter": "tight",
     "type": "knob",
     "x": 105.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 210,
-  "h": 360,
+  "width": 210,
+  "height": 360,
   "area": [
    22,
    226
@@ -2424,57 +2424,57 @@
   "motif": "saw teeth along both sides",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "buzz",
+    "parameter": "buzz",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 66.7,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 176.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 285.3,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -2505,36 +2505,36 @@
   "motif": "a rising sun of fine lines",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 65.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "treble",
+    "parameter": "treble",
     "type": "knob",
     "x": 165.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "clean",
+    "parameter": "clean",
     "type": "knob",
     "x": 65.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 165.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 230,
-  "h": 360,
+  "width": 230,
+  "height": 360,
   "area": [
    22,
    226
@@ -2565,50 +2565,50 @@
   "motif": "two thick stripes",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "clip",
+    "parameter": "clip",
     "type": "select",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 376,
+  "width": 306,
+  "height": 376,
   "area": [
    22,
    226
@@ -2639,64 +2639,64 @@
   "motif": "torn stripes",
   "controls": [
    {
-    "param": "fuzz",
+    "parameter": "fuzz",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "starve",
+    "parameter": "starve",
     "type": "knob",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "gate",
+    "parameter": "gate",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "squeal",
+    "parameter": "squeal",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "pitch",
+    "parameter": "pitch",
     "type": "knob",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -2727,50 +2727,50 @@
   "motif": "a scratched frame",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "filter",
+    "parameter": "filter",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "slew",
+    "parameter": "slew",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -2801,71 +2801,71 @@
   "motif": "angular chevrons",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "tight",
+    "parameter": "tight",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "mid",
+    "parameter": "middle",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "midfreq",
+    "parameter": "middle-frequency",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 59.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 153.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 247.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 478,
+  "width": 306,
+  "height": 478,
   "area": [
    22,
    328
@@ -2883,7 +2883,7 @@
    420
   ]
  },
- "octafuzz": {
+ "octave-fuzz": {
   "title": "Octave Fuzz",
   "shape": "box",
   "finish": "hammered",
@@ -2896,50 +2896,50 @@
   "motif": "two circles, one half the other",
   "controls": [
    {
-    "param": "fuzz",
+    "parameter": "fuzz",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "octave",
+    "parameter": "octave",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -2970,43 +2970,43 @@
   "motif": "a thin double frame",
   "controls": [
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 59.0,
     "y": 67.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 153.0,
     "y": 67.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 247.0,
     "y": 67.0,
     "size": 62
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 97.0,
     "y": 169.0,
     "size": 62
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 209.0,
     "y": 169.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 400,
+  "width": 306,
+  "height": 400,
   "area": [
    20,
    224
@@ -3037,57 +3037,57 @@
   "motif": "a spiral",
   "controls": [
    {
-    "param": "fuzz",
+    "parameter": "fuzz",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "input",
+    "parameter": "input",
     "type": "knob",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "bias",
+    "parameter": "bias",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 66.7,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 176.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 285.3,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -3112,63 +3112,63 @@
   "body": "#33363a",
   "panel": "#0f1113",
   "ink": "#78d6e8",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "blue",
   "font": "Michroma",
   "motif": "a line splitting in two",
   "controls": [
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 59.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "bass",
+    "parameter": "bass",
     "type": "knob",
     "x": 137.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "treble",
+    "parameter": "treble",
     "type": "knob",
     "x": 215.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "presence",
+    "parameter": "presence",
     "type": "knob",
     "x": 293.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 72.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 176.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 280.0,
     "y": 161.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 312,
+  "width": 352,
+  "height": 312,
   "area": [
    24,
    212
@@ -3199,50 +3199,50 @@
   "motif": "thick rounded bands",
   "controls": [
    {
-    "param": "fuzz",
+    "parameter": "fuzz",
     "type": "knob",
     "x": 66.7,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 176.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "mids",
+    "parameter": "middles",
     "type": "knob",
     "x": 285.3,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 66.7,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 176.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 285.3,
     "y": 173.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 356,
+  "width": 352,
+  "height": 356,
   "area": [
    24,
    228
@@ -3273,36 +3273,36 @@
   "motif": "a small crown of rays",
   "controls": [
    {
-    "param": "boost",
+    "parameter": "boost",
     "type": "knob",
     "x": 58.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "range",
+    "parameter": "range",
     "type": "toggle",
     "x": 151.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "bias",
+    "parameter": "bias",
     "type": "knob",
     "x": 58.5,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 151.5,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 210,
-  "h": 360,
+  "width": 210,
+  "height": 360,
   "area": [
    22,
    226
@@ -3333,57 +3333,57 @@
   "motif": "a tube glowing behind a round window",
   "controls": [
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 59.0,
     "y": 141.0,
     "size": 54
    },
    {
-    "param": "bias",
+    "parameter": "bias",
     "type": "knob",
     "x": 137.0,
     "y": 141.0,
     "size": 54
    },
    {
-    "param": "sag",
+    "parameter": "sag",
     "type": "knob",
     "x": 215.0,
     "y": 141.0,
     "size": 54
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 293.0,
     "y": 141.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 72.0,
     "y": 235.0,
     "size": 54
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 176.0,
     "y": 235.0,
     "size": 54
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 280.0,
     "y": 235.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 386,
+  "width": 352,
+  "height": 386,
   "area": [
    98,
    286
@@ -3408,7 +3408,7 @@
   ]
  },
  "folder": {
-  "title": "Wavefolder",
+  "title": "Wave Folder",
   "shape": "box",
   "finish": "anodized",
   "body": "#6b2fa0",
@@ -3420,57 +3420,57 @@
   "motif": "a folded sine",
   "controls": [
    {
-    "param": "fold",
+    "parameter": "fold",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "symmetry",
+    "parameter": "symmetry",
     "type": "knob",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "stages",
+    "parameter": "stages",
     "type": "toggle",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 66.7,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 176.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 285.3,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -3495,42 +3495,42 @@
   "body": "#5d7f9c",
   "panel": null,
   "ink": "#f5fbff",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "blue",
   "font": "Poiret One",
   "motif": "a line that rises softly",
   "controls": [
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 58.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sensitivity",
+    "parameter": "sensitivity",
     "type": "knob",
     "x": 151.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "curve",
+    "parameter": "curve",
     "type": "knob",
     "x": 58.5,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 151.5,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 210,
-  "h": 360,
+  "width": 210,
+  "height": 360,
   "area": [
    22,
    226
@@ -3548,70 +3548,70 @@
    318
   ]
  },
- "fet": {
+ "transistor-compressor": {
   "title": "Fast Compressor",
   "shape": "rack",
   "finish": "brushed",
   "body": "#1b1c1e",
   "panel": "#101112",
   "ink": "#e8eaec",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "red",
   "font": "Jost",
   "motif": "a level meter",
   "controls": [
    {
-    "param": "input",
+    "parameter": "input",
     "type": "knob",
     "x": 59.0,
     "y": 219.0,
     "size": 54
    },
    {
-    "param": "ratio",
+    "parameter": "ratio",
     "type": "toggle",
     "x": 137.0,
     "y": 219.0,
     "size": 54
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 215.0,
     "y": 219.0,
     "size": 54
    },
    {
-    "param": "release",
+    "parameter": "release",
     "type": "knob",
     "x": 293.0,
     "y": 219.0,
     "size": 54
    },
    {
-    "param": "grit",
+    "parameter": "grit",
     "type": "knob",
     "x": 72.0,
     "y": 313.0,
     "size": 54
    },
    {
-    "param": "output",
+    "parameter": "output",
     "type": "knob",
     "x": 176.0,
     "y": 313.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 280.0,
     "y": 313.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 386,
+  "width": 352,
+  "height": 386,
   "area": [
    176,
    364
@@ -3648,29 +3648,29 @@
   "motif": "a line that hits a ceiling",
   "controls": [
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 58.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "ceiling",
+    "parameter": "ceiling",
     "type": "knob",
     "x": 151.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "release",
+    "parameter": "release",
     "type": "knob",
     "x": 105.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 210,
-  "h": 360,
+  "width": 210,
+  "height": 360,
   "area": [
    22,
    226
@@ -3688,8 +3688,8 @@
    318
   ]
  },
- "multiband": {
-  "title": "Multiband Compressor",
+ "multi-band-compressor": {
+  "title": "Multi-Band Compressor",
   "shape": "rack",
   "finish": "anodized",
   "body": "#1e3148",
@@ -3701,92 +3701,92 @@
   "motif": "three bands in three blues",
   "controls": [
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 59.0,
     "y": 105.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 137.0,
     "y": 105.0,
     "size": 54
    },
    {
-    "param": "threshold1",
+    "parameter": "threshold1",
     "type": "knob",
     "x": 215.0,
     "y": 105.0,
     "size": 54
    },
    {
-    "param": "gain1",
+    "parameter": "gain1",
     "type": "knob",
     "x": 293.0,
     "y": 105.0,
     "size": 54
    },
    {
-    "param": "threshold2",
+    "parameter": "threshold2",
     "type": "knob",
     "x": 59.0,
     "y": 199.0,
     "size": 54
    },
    {
-    "param": "gain2",
+    "parameter": "gain2",
     "type": "knob",
     "x": 137.0,
     "y": 199.0,
     "size": 54
    },
    {
-    "param": "threshold3",
+    "parameter": "threshold3",
     "type": "knob",
     "x": 215.0,
     "y": 199.0,
     "size": 54
    },
    {
-    "param": "gain3",
+    "parameter": "gain3",
     "type": "knob",
     "x": 293.0,
     "y": 199.0,
     "size": 54
    },
    {
-    "param": "ratio",
+    "parameter": "ratio",
     "type": "knob",
     "x": 59.0,
     "y": 293.0,
     "size": 54
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 137.0,
     "y": 293.0,
     "size": 54
    },
    {
-    "param": "release",
+    "parameter": "release",
     "type": "knob",
     "x": 215.0,
     "y": 293.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 293.0,
     "y": 293.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 366,
+  "width": 352,
+  "height": 366,
   "area": [
    62,
    344
@@ -3804,7 +3804,7 @@
    32
   ]
  },
- "gate": {
+ "noise-gate": {
   "title": "Noise Gate",
   "shape": "mini",
   "finish": "powder",
@@ -3817,50 +3817,50 @@
   "motif": "two closing brackets",
   "controls": [
    {
-    "param": "threshold",
+    "parameter": "threshold",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "hysteresis",
+    "parameter": "hysteresis",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "hold",
+    "parameter": "hold",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "release",
+    "parameter": "release",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "range",
+    "parameter": "range",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -3878,7 +3878,7 @@
    318
   ]
  },
- "opto": {
+ "optical-compressor": {
   "title": "Optical Compressor",
   "shape": "rack",
   "finish": "powder",
@@ -3891,50 +3891,50 @@
   "motif": "a big level meter",
   "controls": [
    {
-    "param": "reduction",
+    "parameter": "reduction",
     "type": "knob",
     "x": 72.0,
     "y": 223.0,
     "size": 62
    },
    {
-    "param": "mode",
+    "parameter": "mode",
     "type": "toggle",
     "x": 176.0,
     "y": 223.0,
     "size": 62
    },
    {
-    "param": "emphasis",
+    "parameter": "emphasis",
     "type": "knob",
     "x": 280.0,
     "y": 223.0,
     "size": 62
    },
    {
-    "param": "warmth",
+    "parameter": "warmth",
     "type": "knob",
     "x": 72.0,
     "y": 325.0,
     "size": 62
    },
    {
-    "param": "gain",
+    "parameter": "gain",
     "type": "knob",
     "x": 176.0,
     "y": 325.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 280.0,
     "y": 325.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 402,
+  "width": 352,
+  "height": 402,
   "area": [
    176,
    380
@@ -3965,70 +3965,70 @@
   "body": "#2c7fb8",
   "panel": null,
   "ink": "#f6fbff",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "blue",
   "font": "Jost",
   "motif": "a bent line",
   "controls": [
    {
-    "param": "threshold",
+    "parameter": "threshold",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "ratio",
+    "parameter": "ratio",
     "type": "knob",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "knee",
+    "parameter": "knee",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "release",
+    "parameter": "release",
     "type": "knob",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "lowcut",
+    "parameter": "low-cut",
     "type": "knob",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "makeup",
+    "parameter": "makeup",
     "type": "knob",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 360,
+  "width": 352,
+  "height": 360,
   "area": [
    22,
    210
@@ -4059,50 +4059,50 @@
   "motif": "one long tapered line",
   "controls": [
    {
-    "param": "sustain",
+    "parameter": "sustain",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "release",
+    "parameter": "release",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "blend",
+    "parameter": "blend",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -4133,36 +4133,36 @@
   "motif": "a spike",
   "controls": [
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 58.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "length",
+    "parameter": "length",
     "type": "knob",
     "x": 151.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sustain",
+    "parameter": "sustain",
     "type": "knob",
     "x": 58.5,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 151.5,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 210,
-  "h": 360,
+  "width": 210,
+  "height": 360,
   "area": [
    22,
    226
@@ -4193,43 +4193,43 @@
   "motif": "little stars",
   "controls": [
    {
-    "param": "highs",
+    "parameter": "highs",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "frequency",
+    "parameter": "frequency",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "bass",
+    "parameter": "bass",
     "type": "knob",
     "x": 97.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 209.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -4247,8 +4247,8 @@
    318
   ]
  },
- "eq": {
-  "title": "Graphic EQ",
+ "graphic-equalizer": {
+  "title": "Graphic Equalizer",
   "shape": "wide",
   "finish": "powder",
   "body": "#dfe3e6",
@@ -4260,71 +4260,71 @@
   "motif": "lines of a scale beside the sliders",
   "controls": [
    {
-    "param": "band1",
+    "parameter": "band1",
     "type": "fader",
     "x": 36,
     "y": 158,
     "size": 210
    },
    {
-    "param": "band2",
+    "parameter": "band2",
     "type": "fader",
     "x": 71,
     "y": 158,
     "size": 210
    },
    {
-    "param": "band3",
+    "parameter": "band3",
     "type": "fader",
     "x": 106,
     "y": 158,
     "size": 210
    },
    {
-    "param": "band4",
+    "parameter": "band4",
     "type": "fader",
     "x": 141,
     "y": 158,
     "size": 210
    },
    {
-    "param": "band5",
+    "parameter": "band5",
     "type": "fader",
     "x": 176,
     "y": 158,
     "size": 210
    },
    {
-    "param": "band6",
+    "parameter": "band6",
     "type": "fader",
     "x": 211,
     "y": 158,
     "size": 210
    },
    {
-    "param": "band7",
+    "parameter": "band7",
     "type": "fader",
     "x": 246,
     "y": 158,
     "size": 210
    },
    {
-    "param": "band8",
+    "parameter": "band8",
     "type": "fader",
     "x": 281,
     "y": 158,
     "size": 210
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "fader",
     "x": 316,
     "y": 158,
     "size": 210
    }
   ],
-  "w": 352,
-  "h": 430,
+  "width": 352,
+  "height": 430,
   "area": [
    24,
    300
@@ -4342,8 +4342,8 @@
    392
   ]
  },
- "parametric": {
-  "title": "Parametric EQ",
+ "parametric-equalizer": {
+  "title": "Parametric Equalizer",
   "shape": "rack",
   "finish": "brushed",
   "body": "#2a2d30",
@@ -4355,99 +4355,99 @@
   "motif": "a window with a curve",
   "controls": [
    {
-    "param": "cut1",
+    "parameter": "cut1",
     "type": "knob",
     "x": 72.0,
     "y": 196.0,
     "size": 48
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 176.0,
     "y": 196.0,
     "size": 48
    },
    {
-    "param": "cut2",
+    "parameter": "cut2",
     "type": "knob",
     "x": 280.0,
     "y": 196.0,
     "size": 48
    },
    {
-    "param": "frequency1",
+    "parameter": "frequency1",
     "type": "knob",
     "x": 59.0,
     "y": 276.0,
     "size": 48
    },
    {
-    "param": "frequency2",
+    "parameter": "frequency2",
     "type": "knob",
     "x": 137.0,
     "y": 276.0,
     "size": 48
    },
    {
-    "param": "frequency3",
+    "parameter": "frequency3",
     "type": "knob",
     "x": 215.0,
     "y": 276.0,
     "size": 48
    },
    {
-    "param": "frequency4",
+    "parameter": "frequency4",
     "type": "knob",
     "x": 293.0,
     "y": 276.0,
     "size": 48
    },
    {
-    "param": "gain1",
+    "parameter": "gain1",
     "type": "knob",
     "x": 59.0,
     "y": 356.0,
     "size": 48
    },
    {
-    "param": "gain2",
+    "parameter": "gain2",
     "type": "knob",
     "x": 137.0,
     "y": 356.0,
     "size": 48
    },
    {
-    "param": "gain3",
+    "parameter": "gain3",
     "type": "knob",
     "x": 215.0,
     "y": 356.0,
     "size": 48
    },
    {
-    "param": "gain4",
+    "parameter": "gain4",
     "type": "knob",
     "x": 293.0,
     "y": 356.0,
     "size": 48
    },
    {
-    "param": "q2",
+    "parameter": "quality2",
     "type": "knob",
     "x": 120.0,
     "y": 436.0,
     "size": 48
    },
    {
-    "param": "q3",
+    "parameter": "quality3",
     "type": "knob",
     "x": 232.0,
     "y": 436.0,
     "size": 48
    }
   ],
-  "w": 352,
-  "h": 498,
+  "width": 352,
+  "height": 498,
   "area": [
    156,
    476
@@ -4472,7 +4472,7 @@
   ]
  },
  "tilt": {
-  "title": "Tilt EQ",
+  "title": "Tilt Equalizer",
   "shape": "mini",
   "finish": "bare",
   "body": "#b9bcbf",
@@ -4484,50 +4484,50 @@
   "motif": "a line on a pivot",
   "controls": [
    {
-    "param": "tilt",
+    "parameter": "tilt",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "pivot",
+    "parameter": "pivot",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "air",
+    "parameter": "air",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -4558,50 +4558,50 @@
   "motif": "a round sound hole with a rosette",
   "controls": [
    {
-    "param": "body",
+    "parameter": "body",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "size",
+    "parameter": "size",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "scoop",
+    "parameter": "scoop",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "top",
+    "parameter": "top",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "enhance",
+    "parameter": "enhance",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -4632,57 +4632,57 @@
   "motif": "parallel strings",
   "controls": [
    {
-    "param": "note",
+    "parameter": "note",
     "type": "select",
     "x": 59.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "octave",
+    "parameter": "octave",
     "type": "toggle",
     "x": 137.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "chord",
+    "parameter": "chord",
     "type": "select",
     "x": 215.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "shape",
+    "parameter": "shape",
     "type": "toggle",
     "x": 293.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 72.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "damping",
+    "parameter": "damping",
     "type": "knob",
     "x": 176.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 280.0,
     "y": 161.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 312,
+  "width": 352,
+  "height": 312,
   "area": [
    24,
    212
@@ -4700,7 +4700,7 @@
    262
   ]
  },
- "autowah": {
+ "auto-wah": {
   "title": "Envelope Filter",
   "shape": "fold",
   "finish": "gloss",
@@ -4713,78 +4713,78 @@
   "motif": "a wide open mouth of curves",
   "controls": [
    {
-    "param": "type",
+    "parameter": "type",
     "type": "toggle",
     "x": 66.7,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "direction",
+    "parameter": "direction",
     "type": "toggle",
     "x": 176.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "sensitivity",
+    "parameter": "sensitivity",
     "type": "knob",
     "x": 285.3,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "frequency",
+    "parameter": "frequency",
     "type": "knob",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "range",
+    "parameter": "range",
     "type": "knob",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "peak",
+    "parameter": "peak",
     "type": "knob",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 66.7,
     "y": 253.0,
     "size": 54
    },
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 176.0,
     "y": 253.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 285.3,
     "y": 253.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 454,
+  "width": 352,
+  "height": 454,
   "area": [
    22,
    304
@@ -4815,78 +4815,78 @@
   "motif": "four rungs",
   "controls": [
    {
-    "param": "cutoff",
+    "parameter": "cutoff",
     "type": "knob",
     "x": 72.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "resonance",
+    "parameter": "resonance",
     "type": "knob",
     "x": 176.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 280.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 59.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "envelope",
+    "parameter": "envelope",
     "type": "knob",
     "x": 137.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 215.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 293.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "lfo",
+    "parameter": "oscillator",
     "type": "knob",
     "x": 72.0,
     "y": 255.0,
     "size": 54
    },
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 176.0,
     "y": 255.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 280.0,
     "y": 255.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 406,
+  "width": 352,
+  "height": 406,
   "area": [
    24,
    306
@@ -4917,50 +4917,50 @@
   "motif": "a tuning scale and a round speaker grille",
   "controls": [
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "honk",
+    "parameter": "honk",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "grit",
+    "parameter": "grit",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "fading",
+    "parameter": "fading",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -4991,57 +4991,57 @@
   "motif": "a lotus of fine gold lines",
   "controls": [
    {
-    "param": "buzz",
+    "parameter": "buzz",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "bridge",
+    "parameter": "bridge",
     "type": "knob",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "note",
+    "parameter": "note",
     "type": "select",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "scale",
+    "parameter": "scale",
     "type": "toggle",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "strings",
+    "parameter": "strings",
     "type": "knob",
     "x": 66.7,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 176.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 285.3,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -5072,85 +5072,85 @@
   "motif": "eight steps",
   "controls": [
    {
-    "param": "pattern",
+    "parameter": "pattern",
     "type": "select",
     "x": 59.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "steps",
+    "parameter": "steps",
     "type": "knob",
     "x": 137.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 215.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 293.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "type",
+    "parameter": "type",
     "type": "toggle",
     "x": 59.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 137.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 215.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "resonance",
+    "parameter": "resonance",
     "type": "knob",
     "x": 293.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "smooth",
+    "parameter": "smooth",
     "type": "knob",
     "x": 72.0,
     "y": 255.0,
     "size": 54
    },
    {
-    "param": "gate",
+    "parameter": "gate",
     "type": "knob",
     "x": 176.0,
     "y": 255.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 280.0,
     "y": 255.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 406,
+  "width": 352,
+  "height": 406,
   "area": [
    24,
    306
@@ -5168,7 +5168,7 @@
    356
   ]
  },
- "talkbox": {
+ "talk-box": {
   "title": "Talking Filter",
   "shape": "box",
   "finish": "satin",
@@ -5181,99 +5181,99 @@
   "motif": "lips of three lines",
   "controls": [
    {
-    "param": "from",
+    "parameter": "from",
     "type": "select",
     "x": 53.0,
     "y": 62.0,
     "size": 48
    },
    {
-    "param": "to",
+    "parameter": "to",
     "type": "select",
     "x": 135.0,
     "y": 62.0,
     "size": 48
    },
    {
-    "param": "morph",
+    "parameter": "morph",
     "type": "knob",
     "x": 217.0,
     "y": 62.0,
     "size": 48
    },
    {
-    "param": "size",
+    "parameter": "size",
     "type": "knob",
     "x": 299.0,
     "y": 62.0,
     "size": 48
    },
    {
-    "param": "focus",
+    "parameter": "focus",
     "type": "knob",
     "x": 66.7,
     "y": 142.0,
     "size": 48
    },
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 176.0,
     "y": 142.0,
     "size": 48
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 285.3,
     "y": 142.0,
     "size": 48
    },
    {
-    "param": "envelope",
+    "parameter": "envelope",
     "type": "knob",
     "x": 66.7,
     "y": 222.0,
     "size": 48
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 176.0,
     "y": 222.0,
     "size": 48
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 285.3,
     "y": 222.0,
     "size": 48
    },
    {
-    "param": "lfo",
+    "parameter": "oscillator",
     "type": "knob",
     "x": 66.7,
     "y": 302.0,
     "size": 48
    },
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 176.0,
     "y": 302.0,
     "size": 48
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 285.3,
     "y": 302.0,
     "size": 48
    }
   ],
-  "w": 352,
-  "h": 476,
+  "width": 352,
+  "height": 476,
   "area": [
    22,
    342
@@ -5298,84 +5298,84 @@
   "body": "#17181a",
   "panel": null,
   "ink": "#e9ecef",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "red",
   "font": "Oswald",
   "motif": "ribbed rubber",
   "controls": [
    {
-    "param": "mode",
+    "parameter": "mode",
     "type": "toggle",
     "x": 66.7,
     "y": 61.0,
     "size": 54
    },
    {
-    "param": "sensitivity",
+    "parameter": "sensitivity",
     "type": "knob",
     "x": 176.0,
     "y": 61.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 285.3,
     "y": 61.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 53.0,
     "y": 155.0,
     "size": 54
    },
    {
-    "param": "resonance",
+    "parameter": "resonance",
     "type": "knob",
     "x": 135.0,
     "y": 155.0,
     "size": 54
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 217.0,
     "y": 155.0,
     "size": 54
    },
    {
-    "param": "release",
+    "parameter": "release",
     "type": "knob",
     "x": 299.0,
     "y": 155.0,
     "size": 54
    },
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 66.7,
     "y": 249.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 176.0,
     "y": 249.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 285.3,
     "y": 249.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 550,
+  "width": 352,
+  "height": 550,
   "area": [
    18,
    300
@@ -5393,15 +5393,15 @@
    314
   ],
   "treadle": {
-   "param": "pedal",
+   "parameter": "pedal",
    "x": 176.0,
    "y": 438,
-   "w": 190,
-   "h": 206
+   "width": 190,
+   "height": 206
   }
  },
- "wavesynth": {
-  "title": "Wave Synth",
+ "wave-synthesizer": {
+  "title": "Wave Synthesizer",
   "shape": "desk",
   "finish": "satin",
   "body": "#39315f",
@@ -5413,71 +5413,71 @@
   "motif": "square, pulse and folded wave",
   "controls": [
    {
-    "param": "wave",
+    "parameter": "wave",
     "type": "toggle",
     "x": 72.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "sub",
+    "parameter": "sub-octave",
     "type": "knob",
     "x": 176.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "cutoff",
+    "parameter": "cutoff",
     "type": "knob",
     "x": 280.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "resonance",
+    "parameter": "resonance",
     "type": "knob",
     "x": 72.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "envelope",
+    "parameter": "envelope",
     "type": "knob",
     "x": 176.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 280.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 72.0,
     "y": 275.0,
     "size": 62
    },
    {
-    "param": "sustain",
+    "parameter": "sustain",
     "type": "knob",
     "x": 176.0,
     "y": 275.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 280.0,
     "y": 275.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 430,
+  "width": 352,
+  "height": 430,
   "area": [
    24,
    330
@@ -5502,56 +5502,56 @@
   "body": "#2aa7a0",
   "panel": null,
   "ink": "#f1fffd",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "green",
   "font": "Syncopate",
   "motif": "a dot swinging on an arc",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "shape",
+    "parameter": "shape",
     "type": "select",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "orbit",
+    "parameter": "orbit",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "shade",
+    "parameter": "shade",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -5582,71 +5582,71 @@
   "motif": "three offset waves",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "delay",
+    "parameter": "delay",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "cut",
+    "parameter": "cut",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 59.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 153.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 247.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 478,
+  "width": 306,
+  "height": 478,
   "area": [
    22,
    328
@@ -5677,57 +5677,57 @@
   "motif": "slanted red and blue stripes",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "direction",
+    "parameter": "direction",
     "type": "toggle",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "resonance",
+    "parameter": "resonance",
     "type": "knob",
     "x": 66.7,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "width",
+    "parameter": "width",
     "type": "knob",
     "x": 176.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 285.3,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -5758,71 +5758,71 @@
   "motif": "lines bunching up",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "delay",
+    "parameter": "delay",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "cut",
+    "parameter": "cut",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "polarity",
+    "parameter": "polarity",
     "type": "toggle",
     "x": 59.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 153.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 247.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 478,
+  "width": 306,
+  "height": 478,
   "area": [
    22,
    328
@@ -5853,57 +5853,57 @@
   "motif": "a round dial",
   "controls": [
    {
-    "param": "shift",
+    "parameter": "shift",
     "type": "knob",
     "x": 59.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "direction",
+    "parameter": "direction",
     "type": "toggle",
     "x": 137.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 215.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 293.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 72.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 176.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 280.0,
     "y": 161.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 312,
+  "width": 352,
+  "height": 312,
   "area": [
    24,
    212
@@ -5934,57 +5934,57 @@
   "motif": "two waves in opposite phase",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "split",
+    "parameter": "split",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "width",
+    "parameter": "width",
     "type": "knob",
     "x": 66.7,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "balance",
+    "parameter": "balance",
     "type": "knob",
     "x": 176.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 285.3,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -6015,64 +6015,64 @@
   "motif": "nested swirls",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "center",
+    "parameter": "center",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "stages",
+    "parameter": "stages",
     "type": "select",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -6103,57 +6103,57 @@
   "motif": "a lamp with four eyes",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 53.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 135.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 217.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "mode",
+    "parameter": "mode",
     "type": "toggle",
     "x": 299.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "center",
+    "parameter": "center",
     "type": "knob",
     "x": 66.7,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "throb",
+    "parameter": "throb",
     "type": "knob",
     "x": 176.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 285.3,
     "y": 161.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 340,
+  "width": 352,
+  "height": 340,
   "area": [
    24,
    212
@@ -6184,71 +6184,71 @@
   "motif": "two crossed rings",
   "controls": [
    {
-    "param": "carrier",
+    "parameter": "carrier",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "fine",
+    "parameter": "fine",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "wave",
+    "parameter": "wave",
     "type": "toggle",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 59.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 153.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 247.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 462,
+  "width": 306,
+  "height": 462,
   "area": [
    22,
    328
@@ -6279,64 +6279,64 @@
   "motif": "slots with a horn turning behind them",
   "controls": [
    {
-    "param": "speed",
+    "parameter": "speed",
     "type": "toggle",
     "x": 59.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "slow",
+    "parameter": "slow",
     "type": "knob",
     "x": 137.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "fast",
+    "parameter": "fast",
     "type": "knob",
     "x": 215.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "ramp",
+    "parameter": "ramp",
     "type": "knob",
     "x": 293.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "balance",
+    "parameter": "balance",
     "type": "knob",
     "x": 59.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "distance",
+    "parameter": "distance",
     "type": "knob",
     "x": 137.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 215.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 293.0,
     "y": 279.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 414,
+  "width": 352,
+  "height": 414,
   "area": [
    142,
    330
@@ -6373,64 +6373,64 @@
   "motif": "a bar cut in eight",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "pattern",
+    "parameter": "pattern",
     "type": "select",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "length",
+    "parameter": "length",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "swing",
+    "parameter": "swing",
     "type": "knob",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "smooth",
+    "parameter": "smooth",
     "type": "knob",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -6461,64 +6461,64 @@
   "motif": "many thin waves",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 59.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 137.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 215.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "fast",
+    "parameter": "fast",
     "type": "knob",
     "x": 293.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "shimmer",
+    "parameter": "shimmer",
     "type": "knob",
     "x": 59.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 137.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 215.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 293.0,
     "y": 161.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 312,
+  "width": 352,
+  "height": 312,
   "area": [
    24,
    212
@@ -6543,70 +6543,70 @@
   "body": "#73797f",
   "panel": "#22262a",
   "ink": "#f5b83d",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "amber",
   "font": "Racing Sans One",
   "motif": "two reels, one behind the other",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 59.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 137.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 215.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "offset",
+    "parameter": "offset",
     "type": "knob",
     "x": 293.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "polarity",
+    "parameter": "polarity",
     "type": "toggle",
     "x": 59.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 137.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 215.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 293.0,
     "y": 279.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 426,
+  "width": 352,
+  "height": 426,
   "area": [
    142,
    330
@@ -6643,50 +6643,50 @@
   "motif": "a wave that swells and fades",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "mode",
+    "parameter": "mode",
     "type": "select",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "width",
+    "parameter": "width",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -6717,57 +6717,57 @@
   "motif": "a bent string",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "throb",
+    "parameter": "throb",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 66.7,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 176.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 285.3,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -6798,43 +6798,43 @@
   "motif": "four push buttons",
   "controls": [
    {
-    "param": "mode",
+    "parameter": "mode",
     "type": "select",
     "x": 72.0,
     "y": 109.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 176.0,
     "y": 109.0,
     "size": 62
    },
    {
-    "param": "cut",
+    "parameter": "cut",
     "type": "knob",
     "x": 280.0,
     "y": 109.0,
     "size": 62
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 120.0,
     "y": 211.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 232.0,
     "y": 211.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 288,
+  "width": 352,
+  "height": 288,
   "area": [
    62,
    266
@@ -6865,57 +6865,57 @@
   "motif": "a cassette window",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 59.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 137.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "wow",
+    "parameter": "wow",
     "type": "knob",
     "x": 215.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "flutter",
+    "parameter": "flutter",
     "type": "knob",
     "x": 293.0,
     "y": 185.0,
     "size": 54
    },
    {
-    "param": "drops",
+    "parameter": "drops",
     "type": "knob",
     "x": 72.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "age",
+    "parameter": "age",
     "type": "knob",
     "x": 176.0,
     "y": 279.0,
     "size": 54
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 280.0,
     "y": 279.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 426,
+  "width": 352,
+  "height": 426,
   "area": [
    142,
    330
@@ -6952,64 +6952,64 @@
   "motif": "notes as steps",
   "controls": [
    {
-    "param": "chord",
+    "parameter": "chord",
     "type": "select",
     "x": 59.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "pattern",
+    "parameter": "pattern",
     "type": "select",
     "x": 137.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "range",
+    "parameter": "range",
     "type": "toggle",
     "x": 215.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 293.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 59.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "gate",
+    "parameter": "gate",
     "type": "knob",
     "x": 137.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "glide",
+    "parameter": "glide",
     "type": "knob",
     "x": 215.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 293.0,
     "y": 161.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 312,
+  "width": 352,
+  "height": 312,
   "area": [
    24,
    212
@@ -7040,43 +7040,43 @@
   "motif": "two lines side by side",
   "controls": [
    {
-    "param": "left",
+    "parameter": "left",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "right",
+    "parameter": "right",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "late",
+    "parameter": "late",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "later",
+    "parameter": "later",
     "type": "knob",
     "x": 97.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 209.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -7101,70 +7101,70 @@
   "body": "#a9d8ee",
   "panel": null,
   "ink": "#123a5c",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "blue",
   "font": "Orbitron",
   "motif": "a snow crystal",
   "controls": [
    {
-    "param": "hold",
+    "parameter": "hold",
     "type": "toggle",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "release",
+    "parameter": "release",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "motion",
+    "parameter": "motion",
     "type": "knob",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "pad",
+    "parameter": "pad",
     "type": "knob",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "dry",
+    "parameter": "dry",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -7189,63 +7189,63 @@
   "body": "#c9a0dc",
   "panel": "#3a2352",
   "ink": "#fbeeff",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "purple",
   "font": "Righteous",
   "motif": "three stacked lines",
   "controls": [
    {
-    "param": "key",
+    "parameter": "key",
     "type": "select",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "scale",
+    "parameter": "scale",
     "type": "select",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "dry",
+    "parameter": "dry",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "voice1",
+    "parameter": "voice1",
     "type": "select",
     "x": 97.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "voice2",
+    "parameter": "voice2",
     "type": "select",
     "x": 209.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "level1",
+    "parameter": "level1",
     "type": "knob",
     "x": 97.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "level2",
+    "parameter": "level2",
     "type": "knob",
     "x": 209.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 478,
+  "width": 306,
+  "height": 478,
   "area": [
    22,
    328
@@ -7263,8 +7263,8 @@
    420
   ]
  },
- "synth": {
-  "title": "Lead Synth",
+ "synthesizer": {
+  "title": "Lead Synthesizer",
   "shape": "desk",
   "finish": "powder",
   "body": "#e9e4d6",
@@ -7276,85 +7276,85 @@
   "motif": "a sawtooth",
   "controls": [
    {
-    "param": "wave",
+    "parameter": "wave",
     "type": "select",
     "x": 59.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "octave",
+    "parameter": "octave",
     "type": "toggle",
     "x": 137.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "sub",
+    "parameter": "sub-octave",
     "type": "knob",
     "x": 215.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "detune",
+    "parameter": "detune",
     "type": "knob",
     "x": 293.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "cutoff",
+    "parameter": "cutoff",
     "type": "knob",
     "x": 59.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "resonance",
+    "parameter": "resonance",
     "type": "knob",
     "x": 137.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "sweep",
+    "parameter": "sweep",
     "type": "knob",
     "x": 215.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 293.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 72.0,
     "y": 255.0,
     "size": 54
    },
    {
-    "param": "glide",
+    "parameter": "glide",
     "type": "knob",
     "x": 176.0,
     "y": 255.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 280.0,
     "y": 255.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 406,
+  "width": 352,
+  "height": 406,
   "area": [
    24,
    306
@@ -7372,7 +7372,7 @@
    356
   ]
  },
- "polyoctave": {
+ "polyphonic-octave": {
   "title": "Octave Organ",
   "shape": "box",
   "finish": "satin",
@@ -7385,50 +7385,50 @@
   "motif": "organ pipes",
   "controls": [
    {
-    "param": "dry",
+    "parameter": "dry",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "sub",
+    "parameter": "sub-octave",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "up",
+    "parameter": "up",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "up2",
+    "parameter": "up2",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -7459,43 +7459,43 @@
   "motif": "a circle and two bigger ones",
   "controls": [
    {
-    "param": "dry",
+    "parameter": "dry",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "down",
+    "parameter": "down",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "down2",
+    "parameter": "down2",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "up",
+    "parameter": "up",
     "type": "knob",
     "x": 97.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 209.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 376,
+  "width": 306,
+  "height": 376,
   "area": [
    22,
    226
@@ -7526,43 +7526,43 @@
   "motif": "ribbed rubber",
   "controls": [
    {
-    "param": "heel",
+    "parameter": "heel",
     "type": "knob",
     "x": 66.7,
     "y": 65.0,
     "size": 62
    },
    {
-    "param": "toe",
+    "parameter": "toe",
     "type": "knob",
     "x": 176.0,
     "y": 65.0,
     "size": 62
    },
    {
-    "param": "auto",
+    "parameter": "auto",
     "type": "select",
     "x": 285.3,
     "y": 65.0,
     "size": 62
    },
    {
-    "param": "glide",
+    "parameter": "glide",
     "type": "knob",
     "x": 120.0,
     "y": 167.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 232.0,
     "y": 167.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 472,
+  "width": 352,
+  "height": 472,
   "area": [
    18,
    222
@@ -7580,11 +7580,11 @@
    236
   ],
   "treadle": {
-   "param": "position",
+   "parameter": "position",
    "x": 176.0,
    "y": 360,
-   "w": 190,
-   "h": 206
+   "width": 190,
+   "height": 206
   }
  },
  "shifter": {
@@ -7594,56 +7594,56 @@
   "body": "#0f7f9c",
   "panel": null,
   "ink": "#f0fdff",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "blue",
   "font": "Michroma",
   "motif": "two arrows, up and down",
   "controls": [
    {
-    "param": "shift",
+    "parameter": "shift",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "fine",
+    "parameter": "fine",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "tone",
+    "parameter": "tone",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "delay",
+    "parameter": "delay",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -7674,43 +7674,43 @@
   "motif": "twelve thin lines in pairs",
   "controls": [
    {
-    "param": "octave",
+    "parameter": "octave",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "unison",
+    "parameter": "unison",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "detune",
+    "parameter": "detune",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 97.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "bright",
+    "parameter": "bright",
     "type": "knob",
     "x": 209.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -7741,64 +7741,64 @@
   "motif": "an opening flower of thin lines",
   "controls": [
    {
-    "param": "rise",
+    "parameter": "rise",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "damping",
+    "parameter": "damping",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "modulation",
+    "parameter": "modulation",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "pre",
+    "parameter": "pre-delay",
     "type": "knob",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -7829,71 +7829,71 @@
   "motif": "a rose window",
   "controls": [
    {
-    "param": "size",
+    "parameter": "size",
     "type": "knob",
     "x": 66.7,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 176.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "flutter",
+    "parameter": "flutter",
     "type": "knob",
     "x": 285.3,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "distance",
+    "parameter": "distance",
     "type": "knob",
     "x": 66.7,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "damping",
+    "parameter": "damping",
     "type": "knob",
     "x": 176.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "pre",
+    "parameter": "pre-delay",
     "type": "knob",
     "x": 285.3,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 66.7,
     "y": 275.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 176.0,
     "y": 275.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 285.3,
     "y": 275.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 458,
+  "width": 352,
+  "height": 458,
   "area": [
    24,
    330
@@ -7924,71 +7924,71 @@
   "motif": "a cloud of dots",
   "controls": [
    {
-    "param": "size",
+    "parameter": "size",
     "type": "knob",
     "x": 72.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "density",
+    "parameter": "density",
     "type": "knob",
     "x": 176.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "scatter",
+    "parameter": "scatter",
     "type": "knob",
     "x": 280.0,
     "y": 71.0,
     "size": 62
    },
    {
-    "param": "octaves",
+    "parameter": "octaves",
     "type": "knob",
     "x": 72.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 176.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "freeze",
+    "parameter": "freeze",
     "type": "toggle",
     "x": 280.0,
     "y": 173.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 72.0,
     "y": 275.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 176.0,
     "y": 275.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 280.0,
     "y": 275.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 430,
+  "width": 352,
+  "height": 430,
   "area": [
    24,
    330
@@ -8019,78 +8019,78 @@
   "motif": "ripples under a line",
   "controls": [
    {
-    "param": "amount",
+    "parameter": "amount",
     "type": "knob",
     "x": 66.7,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "threshold",
+    "parameter": "threshold",
     "type": "knob",
     "x": 176.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "release",
+    "parameter": "release",
     "type": "knob",
     "x": 285.3,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "damping",
+    "parameter": "damping",
     "type": "knob",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "modulation",
+    "parameter": "modulation",
     "type": "knob",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "pre",
+    "parameter": "pre-delay",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 66.7,
     "y": 253.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 176.0,
     "y": 253.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 285.3,
     "y": 253.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 438,
+  "width": 352,
+  "height": 438,
   "area": [
    22,
    304
@@ -8121,71 +8121,71 @@
   "motif": "a bar that ends at once",
   "controls": [
    {
-    "param": "hold",
+    "parameter": "hold",
     "type": "knob",
     "x": 72.0,
     "y": 109.0,
     "size": 62
    },
    {
-    "param": "release",
+    "parameter": "release",
     "type": "knob",
     "x": 176.0,
     "y": 109.0,
     "size": 62
    },
    {
-    "param": "threshold",
+    "parameter": "threshold",
     "type": "knob",
     "x": 280.0,
     "y": 109.0,
     "size": 62
    },
    {
-    "param": "shape",
+    "parameter": "shape",
     "type": "knob",
     "x": 72.0,
     "y": 211.0,
     "size": 62
    },
    {
-    "param": "damping",
+    "parameter": "damping",
     "type": "knob",
     "x": 176.0,
     "y": 211.0,
     "size": 62
    },
    {
-    "param": "pre",
+    "parameter": "pre-delay",
     "type": "knob",
     "x": 280.0,
     "y": 211.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 72.0,
     "y": 313.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 176.0,
     "y": 313.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 280.0,
     "y": 313.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 390,
+  "width": 352,
+  "height": 390,
   "area": [
    62,
    368
@@ -8216,78 +8216,78 @@
   "motif": "rows of arches",
   "controls": [
    {
-    "param": "size",
+    "parameter": "size",
     "type": "knob",
     "x": 66.7,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 176.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "bass",
+    "parameter": "bass",
     "type": "knob",
     "x": 285.3,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "damping",
+    "parameter": "damping",
     "type": "knob",
     "x": 53.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "diffusion",
+    "parameter": "diffusion",
     "type": "knob",
     "x": 135.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "modulation",
+    "parameter": "modulation",
     "type": "knob",
     "x": 217.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "pre",
+    "parameter": "pre-delay",
     "type": "knob",
     "x": 299.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 66.7,
     "y": 255.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 176.0,
     "y": 255.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 285.3,
     "y": 255.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 434,
+  "width": 352,
+  "height": 434,
   "area": [
    24,
    306
@@ -8305,8 +8305,8 @@
    398
   ]
  },
- "lofi-reverb": {
-  "title": "Lo-Fi Reverb",
+ "low-fidelity-reverb": {
+  "title": "Low-Fidelity Reverb",
   "shape": "box",
   "finish": "plastic",
   "body": "#55606a",
@@ -8318,64 +8318,64 @@
   "motif": "dithered dots",
   "controls": [
    {
-    "param": "clock",
+    "parameter": "clock",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "crush",
+    "parameter": "crush",
     "type": "knob",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "warble",
+    "parameter": "warble",
     "type": "knob",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -8406,64 +8406,64 @@
   "motif": "a hanging sheet of steel",
   "controls": [
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 59.0,
     "y": 105.0,
     "size": 54
    },
    {
-    "param": "damping",
+    "parameter": "damping",
     "type": "knob",
     "x": 137.0,
     "y": 105.0,
     "size": 54
    },
    {
-    "param": "diffusion",
+    "parameter": "diffusion",
     "type": "knob",
     "x": 215.0,
     "y": 105.0,
     "size": 54
    },
    {
-    "param": "modulation",
+    "parameter": "modulation",
     "type": "knob",
     "x": 293.0,
     "y": 105.0,
     "size": 54
    },
    {
-    "param": "pre",
+    "parameter": "pre-delay",
     "type": "knob",
     "x": 59.0,
     "y": 199.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 137.0,
     "y": 199.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 215.0,
     "y": 199.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 293.0,
     "y": 199.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 272,
+  "width": 352,
+  "height": 272,
   "area": [
    62,
    250
@@ -8494,78 +8494,78 @@
   "motif": "a heartbeat",
   "controls": [
    {
-    "param": "rate",
+    "parameter": "rate",
     "type": "knob",
     "x": 66.7,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 176.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 285.3,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "shape",
+    "parameter": "shape",
     "type": "select",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "damping",
+    "parameter": "damping",
     "type": "knob",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "pre",
+    "parameter": "pre-delay",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 66.7,
     "y": 253.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 176.0,
     "y": 253.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 285.3,
     "y": 253.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 438,
+  "width": 352,
+  "height": 438,
   "area": [
    22,
    304
@@ -8596,64 +8596,64 @@
   "motif": "a tail before its note",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 53.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 135.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "rise",
+    "parameter": "rise",
     "type": "knob",
     "x": 217.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "diffusion",
+    "parameter": "diffusion",
     "type": "knob",
     "x": 299.0,
     "y": 65.0,
     "size": 54
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 53.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 135.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 217.0,
     "y": 159.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 299.0,
     "y": 159.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 344,
+  "width": 352,
+  "height": 344,
   "area": [
    22,
    210
@@ -8684,71 +8684,71 @@
   "motif": "the corner of a room in three lines",
   "controls": [
    {
-    "param": "size",
+    "parameter": "size",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "walls",
+    "parameter": "walls",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "balance",
+    "parameter": "balance",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "diffusion",
+    "parameter": "diffusion",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "pre",
+    "parameter": "pre-delay",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 59.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 153.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 247.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 462,
+  "width": 306,
+  "height": 462,
   "area": [
    22,
    328
@@ -8779,71 +8779,71 @@
   "motif": "rays rising from a horizon",
   "controls": [
    {
-    "param": "shimmer",
+    "parameter": "shimmer",
     "type": "knob",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "interval",
+    "parameter": "interval",
     "type": "select",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "damping",
+    "parameter": "damping",
     "type": "knob",
     "x": 59.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "modulation",
+    "parameter": "modulation",
     "type": "knob",
     "x": 153.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "pre",
+    "parameter": "pre-delay",
     "type": "knob",
     "x": 247.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 59.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 153.0,
     "y": 273.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 247.0,
     "y": 273.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 462,
+  "width": 306,
+  "height": 462,
   "area": [
    22,
    328
@@ -8874,64 +8874,64 @@
   "motif": "coiled springs",
   "controls": [
    {
-    "param": "tension",
+    "parameter": "tension",
     "type": "knob",
     "x": 53.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 135.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "drip",
+    "parameter": "drip",
     "type": "knob",
     "x": 217.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "springs",
+    "parameter": "springs",
     "type": "toggle",
     "x": 299.0,
     "y": 67.0,
     "size": 54
    },
    {
-    "param": "drive",
+    "parameter": "drive",
     "type": "knob",
     "x": 53.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 135.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 217.0,
     "y": 161.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 299.0,
     "y": 161.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 340,
+  "width": 352,
+  "height": 340,
   "area": [
    24,
    212
@@ -8962,71 +8962,71 @@
   "motif": "four heads on a drum",
   "controls": [
    {
-    "param": "time",
+    "parameter": "time",
     "type": "knob",
     "x": 72.0,
     "y": 189.0,
     "size": 62
    },
    {
-    "param": "sync",
+    "parameter": "sync",
     "type": "sync",
     "x": 176.0,
     "y": 189.0,
     "size": 62
    },
    {
-    "param": "heads",
+    "parameter": "heads",
     "type": "select",
     "x": 280.0,
     "y": 189.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 72.0,
     "y": 291.0,
     "size": 62
    },
    {
-    "param": "smear",
+    "parameter": "smear",
     "type": "knob",
     "x": 176.0,
     "y": 291.0,
     "size": 62
    },
    {
-    "param": "wobble",
+    "parameter": "wobble",
     "type": "knob",
     "x": 280.0,
     "y": 291.0,
     "size": 62
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 72.0,
     "y": 393.0,
     "size": 62
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 176.0,
     "y": 393.0,
     "size": 62
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 280.0,
     "y": 393.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 544,
+  "width": 352,
+  "height": 544,
   "area": [
    142,
    448
@@ -9050,98 +9050,98 @@
    112
   ]
  },
- "space": {
-  "title": "IR Reverb",
+ "impulse-response-reverb": {
+  "title": "Impulse Response Reverb",
   "shape": "unit",
   "finish": "anodized",
   "body": "#26364a",
   "panel": "#0a0b0c",
   "ink": "#e4eef8",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "blue",
   "font": "Jost",
   "motif": "fine horizontal grooves",
   "controls": [
    {
-    "param": "size",
+    "parameter": "size",
     "type": "knob",
     "x": 53.0,
     "y": 189.0,
     "size": 54
    },
    {
-    "param": "decay",
+    "parameter": "decay",
     "type": "knob",
     "x": 135.0,
     "y": 189.0,
     "size": 54
    },
    {
-    "param": "pre",
+    "parameter": "pre-delay",
     "type": "knob",
     "x": 217.0,
     "y": 189.0,
     "size": 54
    },
    {
-    "param": "mix",
+    "parameter": "mix",
     "type": "knob",
     "x": 299.0,
     "y": 189.0,
     "size": 54
    },
    {
-    "param": "low",
+    "parameter": "low",
     "type": "knob",
     "x": 53.0,
     "y": 283.0,
     "size": 54
    },
    {
-    "param": "high",
+    "parameter": "high",
     "type": "knob",
     "x": 135.0,
     "y": 283.0,
     "size": 54
    },
    {
-    "param": "width",
+    "parameter": "width",
     "type": "knob",
     "x": 217.0,
     "y": 283.0,
     "size": 54
    },
    {
-    "param": "duck",
+    "parameter": "duck",
     "type": "knob",
     "x": 299.0,
     "y": 283.0,
     "size": 54
    },
    {
-    "param": "attack",
+    "parameter": "attack",
     "type": "knob",
     "x": 66.7,
     "y": 377.0,
     "size": 54
    },
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 176.0,
     "y": 377.0,
     "size": 54
    },
    {
-    "param": "direction",
+    "parameter": "direction",
     "type": "toggle",
     "x": 285.3,
     "y": 377.0,
     "size": 54
    }
   ],
-  "w": 352,
-  "h": 524,
+  "width": 352,
+  "height": 524,
   "area": [
    146,
    428
@@ -9178,43 +9178,43 @@
   "motif": "a flat line through a wave",
   "controls": [
    {
-    "param": "mains",
+    "parameter": "mains",
     "type": "toggle",
     "x": 59.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "harmonics",
+    "parameter": "harmonics",
     "type": "knob",
     "x": 153.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "depth",
+    "parameter": "depth",
     "type": "knob",
     "x": 247.0,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "width",
+    "parameter": "width",
     "type": "knob",
     "x": 97.0,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "hiss",
+    "parameter": "hiss",
     "type": "knob",
     "x": 209.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 306,
-  "h": 360,
+  "width": 306,
+  "height": 360,
   "area": [
    22,
    226
@@ -9245,22 +9245,22 @@
   "motif": "a plain ring of ticks",
   "controls": [
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 58.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "phase",
+    "parameter": "phase",
     "type": "toggle",
     "x": 151.5,
     "y": 69.0,
     "size": 62
    }
   ],
-  "w": 210,
-  "h": 258,
+  "width": 210,
+  "height": 258,
   "area": [
    22,
    124
@@ -9285,49 +9285,49 @@
   "body": "#c92a2a",
   "panel": null,
   "ink": "#ffffff",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "red",
   "font": "Righteous",
   "motif": "a loop",
   "controls": [
    {
-    "param": "level",
+    "parameter": "level",
     "type": "knob",
     "x": 66.7,
     "y": 67.0,
     "size": 62
    },
    {
-    "param": "feedback",
+    "parameter": "feedback",
     "type": "knob",
     "x": 176.0,
     "y": 67.0,
     "size": 62
    },
    {
-    "param": "speed",
+    "parameter": "speed",
     "type": "toggle",
     "x": 285.3,
     "y": 67.0,
     "size": 62
    },
    {
-    "param": "direction",
+    "parameter": "direction",
     "type": "toggle",
     "x": 120.0,
     "y": 169.0,
     "size": 62
    },
    {
-    "param": "quantize",
+    "parameter": "quantize",
     "type": "toggle",
     "x": 232.0,
     "y": 169.0,
     "size": 62
    }
   ],
-  "w": 352,
-  "h": 454,
+  "width": 352,
+  "height": 454,
   "area": [
    20,
    224
@@ -9345,10 +9345,10 @@
    238
   ],
   "loop": {
-   "param": "loop",
+   "parameter": "loop",
    "x": 176.0,
    "y": 352,
-   "r": 64
+   "radius": 64
   }
  },
  "stereo": {
@@ -9358,42 +9358,42 @@
   "body": "#2f6d8f",
   "panel": null,
   "ink": "#f2fbff",
-  "knob": "alu",
+  "knob": "aluminum",
   "led": "blue",
   "font": "Syncopate",
   "motif": "two overlapping circles",
   "controls": [
    {
-    "param": "balance",
+    "parameter": "balance",
     "type": "knob",
     "x": 58.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "width",
+    "parameter": "width",
     "type": "knob",
     "x": 151.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "source",
+    "parameter": "source",
     "type": "select",
     "x": 58.5,
     "y": 171.0,
     "size": 62
    },
    {
-    "param": "flip",
+    "parameter": "flip",
     "type": "toggle",
     "x": 151.5,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 210,
-  "h": 360,
+  "width": 210,
+  "height": 360,
   "area": [
    22,
    226
@@ -9424,29 +9424,29 @@
   "motif": "two brackets moving apart",
   "controls": [
    {
-    "param": "width",
+    "parameter": "width",
     "type": "knob",
     "x": 58.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "spread",
+    "parameter": "spread",
     "type": "knob",
     "x": 151.5,
     "y": 69.0,
     "size": 62
    },
    {
-    "param": "lows",
+    "parameter": "lows",
     "type": "knob",
     "x": 105.0,
     "y": 171.0,
     "size": 62
    }
   ],
-  "w": 210,
-  "h": 360,
+  "width": 210,
+  "height": 360,
   "area": [
    22,
    226

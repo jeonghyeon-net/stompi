@@ -203,9 +203,9 @@ export function format(range: Range, value: number) {
 export const groups = [
   "dynamics",
   "drive",
-  "amp",
+  "amplifier",
   "cabinet",
-  "eq",
+  "equalizer",
   "filter",
   "modulation",
   "pitch",

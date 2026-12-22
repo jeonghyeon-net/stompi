@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { Capacity } from "./capacity";
 import { Mini } from "./gear";
 import type { File, Kind } from "./gen/rig_pb";
-import { emblems, groupTitles } from "./names";
+import { emblems } from "./names";
 import { Picture, Search, Sheet } from "./parts";
 import { catalog, group, groups, kind, library } from "./state";
 import { bare } from "./store";
@@ -80,7 +80,7 @@ export function Picker(properties: {
                 <Show when={kind(name === "recent" ? recent()[0] : emblems[name])} keyed>
                   {(kind) => <Mini kind={kind} width={46} height={40} />}
                 </Show>
-                {groupTitles[name] ?? name}
+                {name}
               </button>
             )}
           </For>
