@@ -87,7 +87,7 @@ func (a *arpeggio) Process(samples, knobs []float32, context *Context) {
 			a.target = a.semitones(knobs)
 		}
 		// at most the glide lasts for about a step
-		a.now += min(1/(0.003*Rate+knobs[6]/100*0.6*Rate/a.frequency.Value), 1) * (a.target - a.now)
+		a.now += min(1/(0.0003*Rate+knobs[6]/100*0.6*Rate/a.frequency.Value), 1) * (a.target - a.now)
 		open := float32(0)
 		if phase < gate || gate > 0.99 {
 			open = 1
