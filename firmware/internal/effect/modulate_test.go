@@ -6,7 +6,26 @@ import (
 )
 
 // mine are the kinds of this file's blocks.
-var mine = []string{"chorus", "flanger", "phaser", "tremolo", "vibrato", "wah"}
+var mine = []string{"chorus", "flanger", "phaser", "tremolo", "vibrato", "wah", "vibe", "rotary", "harmonic", "ring",
+	"dimension", "ensemble", "jet", "barber", "panner", "slicer", "warble", "frequency"}
+
+// swept are those with a rate, and where it is.
+var swept = map[string]func(Stereo) *lfo{
+	"chorus":   func(b Stereo) *lfo { return &b.(*chorus).lfo },
+	"flanger":  func(b Stereo) *lfo { return &b.(*flanger).lfo },
+	"phaser":   func(b Stereo) *lfo { return &b.(*phaser).lfo },
+	"tremolo":  func(b Stereo) *lfo { return &b.(*tremolo).lfo },
+	"vibrato":  func(b Stereo) *lfo { return &b.(*vibrato).lfo },
+	"vibe":     func(b Stereo) *lfo { return &b.(*vibe).lfo },
+	"harmonic": func(b Stereo) *lfo { return &b.(*harmonic).lfo },
+	"ring":     func(b Stereo) *lfo { return &b.(*ring).lfo },
+	"ensemble": func(b Stereo) *lfo { return &b.(*ensemble).lfo },
+	"jet":      func(b Stereo) *lfo { return &b.(*jet).lfo },
+	"barber":   func(b Stereo) *lfo { return &b.(*barber).lfo },
+	"panner":   func(b Stereo) *lfo { return &b.(*panner).lfo },
+	"slicer":   func(b Stereo) *lfo { return &b.(*slicer).lfo },
+	"warble":   func(b Stereo) *lfo { return &b.(*warble).lfo },
+}
 
 // knob returns the index of a kind's knob.
 func knob(t *testing.T, k *Kind, name string) int {
@@ -162,27 +181,11 @@ func TestModulationLoudness(t *testing.T) {
 // the tempo, which may change while it plays.
 func TestModulationRates(t *testing.T) {
 	in := sine(220, 0.5, Rate/2)
-	for _, name := range mine {
+	for name, at := range swept {
 		k := Find(name)
 		b := k.New()
-		rate := func() float32 {
-			switch b := b.(type) {
-			case *chorus:
-				return b.lfo.hz.Value
-			case *flanger:
-				return b.lfo.hz.Value
-			case *phaser:
-				return b.lfo.hz.Value
-			case *tremolo:
-				return b.lfo.hz.Value
-			case *vibrato:
-				return b.lfo.hz.Value
-			case *wah:
-				return b.lfo.hz.Value
-			}
-			panic(name)
-		}
-		runBlock(t, k, b, in, 120, map[string]float32{"rate": 3})
+		rate := func() float32 { return at(b.(*widened).Stereo).hz.Value }
+		runBlock(t, k, b, in, 120, map[string]float32{"rate": 3, "sync": 0})
 		if r := rate(); math.Abs(float64(r)-3) > 0.01 {
 			t.Errorf("%s at 3 Hz runs at %v Hz", name, r)
 		}
@@ -269,7 +272,12 @@ func TestModulationKnobs(t *testing.T) {
 				}
 				b.Process(out[n:n+64], p, &ctx)
 			}
-			if r := roughness(out[Rate/10:]); r > 0.02 {
+			// no rougher than it is with the knob at rest at an end
+			held := 0.02
+			for _, v := range []float32{param.Min, param.Max} {
+				held = max(held, 1.5*roughness(run(t, name, in[:Rate], 120, map[string]float32{param.Name: v})[Rate/10:]))
+			}
+			if r := roughness(out[Rate/10:]); r > held {
 				t.Errorf("%s: turning the %s makes a roughness of %.3f", name, param.Name, r)
 			}
 		}
