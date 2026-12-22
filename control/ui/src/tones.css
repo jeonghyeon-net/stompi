@@ -361,6 +361,10 @@
   text-wrap: balance;
 }
 
+.detail .end {
+  max-width: 66%;
+}
+
 .detail .numbers {
   grid-auto-columns: auto;
 }
