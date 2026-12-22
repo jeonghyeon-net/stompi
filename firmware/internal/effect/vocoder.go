@@ -44,6 +44,7 @@ type vocoder struct {
 	loud         [voices]float32 // squared
 	attack       [voices]float32
 	even         [voices]float32 // what it sings at
+	sung         [voices]float32 // how loud the saws are there, squared
 	waiting      float32         // every other frame of what it hears
 	voice        glide
 	low, high    signal.OnePole
@@ -73,14 +74,14 @@ func voiceFrequency(index int) float32 { return 110 * signal.Exp2(6*float32(inde
 
 func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 	note, first := choice(knobs[0], 13), v.voice.aim(signal.Exp2(knobs[3]/12))
-	octave, chord := float32(choice(knobs[1], 3)-1), &chords[choice(knobs[2], len(chords))]
-	release, quick := pace(knobs[4]/2), pace(6)
+	octave, chord := float32(choice(knobs[1], 3)-1), &voiceChords[choice(knobs[2], len(chords))]
+	release, quick, beat := pace(knobs[4]/2), pace(8), pace(60)
 	pick := knobs[6] / 100 * (7 - knobs[6]/50)
 	// what rings on longer is louder
 	long := float32(math.Pow(float64(60/knobs[4]), 0.14))
 	root := octave + c2 + 2 + float32(note)/12
 	if note < 12 { // whose overtones miss those of the guitar
-		long *= 1.7
+		long *= 1.2
 	}
 	for i, sample := range samples {
 		if note == 12 {
@@ -111,14 +112,13 @@ func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 				v.chord[j] += quick * away
 				v.steps[j] = signal.Exp2(v.root+v.chord[j]/12) / Rate
 			}
-			step := 0.998 * v.steps[j]
 			for k := range 2 { // two a few cents apart
 				phase := &v.phases[2*j+k]
-				step *= 1 + 0.004*float32(k)
+				step := v.steps[j] * (1 + float32(k)*(0.003-0.006*float32(j%2)))
 				if *phase += step; *phase >= 1 {
 					*phase--
 				}
-				carrier += saw(*phase, step)
+				carrier += voiceSizes[j] * (1 - 0.7*float32(k)) * saw(*phase, step)
 			}
 		}
 		breath := v.breath.next(knobs[5] / 100)
@@ -139,13 +139,15 @@ func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 		}
 		if i%16 == 0 {
 			for b := range v.even {
-				v.even[b] = voiceLevels[b] * float32(math.Sqrt(float64(v.loud[b])))
+				airy := 1 - 0.25*breath + breath*float32(b)/voices // breath is brighter than a voice
+				v.even[b] = airy * voiceLevels[b] * float32(math.Sqrt(float64(v.loud[b]/max(v.sung[b], voiceFloors[b]))))
 			}
 		}
 		var sum float32
 		for b := range v.even {
 			_, band, _ := v.sing[0][b].Process(carrier)
 			_, band, _ = v.sing[1][b].Process(band)
+			v.sung[b] += beat * (band*band - v.sung[b])
 			sum += band * v.even[b]
 		}
 		_, high := v.high.Process(sample)
@@ -176,10 +178,25 @@ func (v *vocoder) semitone() float32 {
 	return v.held
 }
 
-// voiceLevels make up for the saws, whose highs are weak.
-var voiceLevels = func() (levels [voices]float32) {
+// voiceChords are the chords, but a unison so narrow that it stays in tune.
+var voiceChords = func() [6][4]float32 {
+	narrow := chords
+	narrow[0] = [4]float32{0, 0.04, -0.04, 0}
+	return narrow
+}()
+
+// voiceSizes are of the strings of the chord. No two are alike, so that saws which beat
+// against each other never cancel.
+var voiceSizes = [4]float32{1.8, 0.8, 1.1, 1.4}
+
+// voiceLevels make each band as loud as that of the guitar, the highs a little softer.
+// The saws beat against each other and miss some bands, so what they leave there is made
+// up for, down to voiceFloors.
+var voiceLevels, voiceFloors = func() (levels, floors [voices]float32) {
 	for i := range levels {
-		levels[i] = 0.18 * float32(math.Pow(float64(voiceFrequency(i)/110), 0.35))
+		octaves := float64(i) * 6 / (voices - 1)
+		levels[i] = 0.41 * float32(math.Exp2(-0.15*octaves))
+		floors[i] = 0.25 * float32(math.Exp2(-octaves))
 	}
-	return levels
+	return levels, floors
 }()

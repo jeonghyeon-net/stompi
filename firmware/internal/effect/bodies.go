@@ -198,7 +198,7 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 	s.convolve(woods[:len(sides)]...)
 	down, up := pace(5), pace(0.3)
 	// about as loud with any size and body and with short notes
-	loud := signal.Gain(s.loud - 4*signal.Log2(size) + 0.09*(knobs[4]-40) + 0.08*(75-knobs[0]))
+	loud := signal.Gain(s.loud - 2*signal.Log2(size) + 0.09*(knobs[4]-40) + 0.08*(75-knobs[0]))
 	for i := range count {
 		heard := center(sides, i)
 		// up to 60 dB a second
@@ -221,7 +221,7 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 		side.low.aim(signal.HighPass, s.low/size, s.corner, 0)
 		side.first.aim(signal.Bell, s.bells[0].frequency/size, s.bells[0].quality, s.bells[0].decibels*knobs[0]/75)
 		side.second.aim(signal.Bell, s.bells[1].frequency/size, s.bells[1].quality, s.bells[1].decibels*knobs[0]/75)
-		side.twang.aim(signal.Bell, s.body.twang.frequency/size, s.body.twang.quality, s.body.twang.decibels*knobs[2]/100)
+		side.twang.aim(signal.Bell, s.twang.frequency/size, s.twang.quality, s.twang.decibels*knobs[2]/100)
 		side.high.aim(signal.HighShelf, s.high.frequency, s.high.quality, s.high.decibels)
 		filtered(woods[j], &side.low, &side.first, &side.second, &side.twang, &side.high)
 		for i := range samples {

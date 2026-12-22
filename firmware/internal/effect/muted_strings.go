@@ -47,6 +47,7 @@ type mutedStrings struct {
 	struck                       struck
 	open                         float32 // from 1, just struck, to 0
 	mute, tone, thump, rest, wet ease
+	loud                         ease
 	sides                        [2]struct {
 		filter signal.StateVariable
 		body   signal.StateVariable
@@ -64,6 +65,8 @@ func (m *mutedStrings) ProcessStereo(left, right, knobs []float32, _ *Context) {
 func (m *mutedStrings) process(knobs []float32, sides ...[]float32) {
 	fall, rise := pace(knobs[0]/3), pace(1)
 	tone := signal.Log2(knobs[2])
+	// as loud however short they are, and no louder than the guitar if they ring
+	loud := signal.Exp2(1.5*(1-knobs[4]/100) - 0.2*signal.Log2(knobs[0]/220))
 	for i := range sides[0] {
 		if m.struck.next(center(sides, i)) < Rate/100 {
 			m.open += rise * (1 - m.open)
@@ -75,6 +78,7 @@ func (m *mutedStrings) process(knobs []float32, sides ...[]float32) {
 		level := rest + (1-rest)*m.open
 		frequency := signal.Exp2(m.tone.next(tone) + mute*1.3*signal.Log2(level+0.002))
 		thump := m.thump.next(knobs[3] / 100)
+		gain := m.loud.next(loud) / (1 + 2.2*thump)
 		wet, dry := even(m.wet.next(knobs[5]))
 		for s, samples := range sides {
 			side := &m.sides[s]
@@ -82,7 +86,7 @@ func (m *mutedStrings) process(knobs []float32, sides ...[]float32) {
 			side.body.Tune(130, 1.2)
 			low, _, _ := side.filter.Process(samples[i])
 			_, band, _ := side.body.Process(low)
-			samples[i] = dry*samples[i] + wet*soft(level*(low+7*thump*level*band)*2.7/(1+1.5*thump))
+			samples[i] = dry*samples[i] + wet*soft(level*(low+7*thump*level*band)*gain)
 		}
 	}
 }

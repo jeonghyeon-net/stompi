@@ -272,6 +272,32 @@ func TestBowedStart(t *testing.T) {
 	}
 }
 
+// Quick notes follow each other without a hole, and none sounds on into the next.
+func TestBowedNotes(t *testing.T) {
+	kind := Find("bowed-strings")
+	const length = Rate / 4
+	notes := []float64{110, 196, 277.2, 196, 293.7, 440, 392, 523.3}
+	in := make([]float32, len(notes)*length)
+	for i, note := range notes {
+		copy(in[i*length:], struckString(note, length))
+	}
+	out := play(kind.New(), kind, in, with(kind, map[string]float32{"vibrato": 0}))
+	for i, note := range notes {
+		now := out[i*length : (i+1)*length]
+		end := now[length*2/3:]
+		for from := Rate / 25; from < length-Rate/50; from += Rate / 50 {
+			if hole := 20 * math.Log10(rootMeanSquare(end)/rootMeanSquare(now[from:from+Rate/50])); hole > 10 {
+				t.Errorf("%.0f Hz has a hole of %.1f dB after %d ms", note, hole, from*1000/Rate)
+			}
+		}
+		if i > 0 {
+			if less := at(end, note) - at(end, notes[i-1]); less < 10 {
+				t.Errorf("%.0f Hz sounds on, only %.1f dB softer than %.0f Hz", notes[i-1], less, note)
+			}
+		}
+	}
+}
+
 // The vocoder stays on a note that wavers, and sings high ones no louder than low ones.
 func TestVocoderNotes(t *testing.T) {
 	kind := Find("vocoder")
@@ -296,6 +322,28 @@ func TestVocoderNotes(t *testing.T) {
 	}
 	if most-least > 6 {
 		t.Errorf("sings some notes %.1f dB louder than others", most-least)
+	}
+}
+
+// The saws of the vocoder beat, but it does not come and go.
+func TestVocoderHolds(t *testing.T) {
+	kind := Find("vocoder")
+	for _, note := range []float64{110, 196, 330} {
+		in := sine(note, 0.1, 3*Rate)
+		for harmonic := 2.0; harmonic < 12; harmonic++ {
+			for i, v := range sine(note*harmonic, 0.1/harmonic, 3*Rate) {
+				in[i] += v
+			}
+		}
+		out := play(newVocoder(), kind, in, with(kind, map[string]float32{"chord": 2}))
+		least, most := math.Inf(1), 0.0
+		for from := Rate / 2; from < len(out)-Rate/20; from += Rate / 20 {
+			level := rootMeanSquare(out[from : from+Rate/20])
+			least, most = min(least, level), max(most, level)
+		}
+		if ripple := 20 * math.Log10(most/least); ripple > 7 {
+			t.Errorf("%.0f Hz comes and goes by %.1f dB", note, ripple)
+		}
 	}
 }
 
