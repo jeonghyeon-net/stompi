@@ -19,7 +19,7 @@ type fuzz struct {
 }
 
 func newFuzz() Block {
-	return &fuzz{coupling: onePole(60, 1), between: onePole(80, 4), round: onePole(3500, 4), lows: onePole(230, 1), highs: onePole(2300, 1)}
+	return &fuzz{coupling: pole(60, 1), between: pole(80, 4), round: pole(3500, 4), lows: pole(230, 1), highs: pole(2300, 1)}
 }
 
 func (f *fuzz) Process(x, p []float32, _ *Context) {

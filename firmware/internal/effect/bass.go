@@ -23,7 +23,7 @@ type bass struct {
 	first, last                         uneven
 }
 
-func newBass() Block { return &bass{between: onePole(150, 4), dull: onePole(6000, 4)} }
+func newBass() Block { return &bass{between: pole(150, 4), dull: pole(6000, 4)} }
 
 func (b *bass) Process(x, p []float32, _ *Context) {
 	b.presence.aim(bell, 3000, 0.7, p[3])

@@ -39,7 +39,7 @@ type distortion struct {
 }
 
 func newDistortion() Block {
-	return &distortion{coupling: onePole(320, 1), lows: onePole(700, 1), highs: onePole(900, 1)}
+	return &distortion{coupling: pole(320, 1), lows: pole(700, 1), highs: pole(900, 1)}
 }
 
 func (d *distortion) Process(x, p []float32, _ *Context) {

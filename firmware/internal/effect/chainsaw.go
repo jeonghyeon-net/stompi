@@ -22,7 +22,7 @@ type chainsaw struct {
 }
 
 func newChainsaw() Block {
-	return &chainsaw{coupling: onePole(150, 1), between: onePole(100, 4), dull: onePole(5000, 4)}
+	return &chainsaw{coupling: pole(150, 1), between: pole(100, 4), dull: pole(5000, 4)}
 }
 
 func (c *chainsaw) Process(x, p []float32, _ *Context) {

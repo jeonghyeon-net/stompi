@@ -21,7 +21,7 @@ type gold struct {
 	mids        [4 * MaxFrames]float32
 }
 
-func newGold() Block { return &gold{low: onePole(350, 4), high: onePole(2200, 4)} }
+func newGold() Block { return &gold{low: pole(350, 4), high: pole(2200, 4)} }
 
 func (g *gold) Process(x, p []float32, _ *Context) {
 	g.treble.aim(highShelf, 1800, 0.7071, p[1])

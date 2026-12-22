@@ -22,7 +22,7 @@ type rodent struct {
 }
 
 func newRodent() Block {
-	return &rodent{leg1: onePole(60, 1), leg2: onePole(1539, 1), dull: onePole(8000, 4)}
+	return &rodent{leg1: pole(60, 1), leg2: pole(1539, 1), dull: pole(8000, 4)}
 }
 
 func (r *rodent) Process(x, p []float32, _ *Context) {

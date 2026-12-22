@@ -20,7 +20,7 @@ type octafuzz struct {
 }
 
 func newOctafuzz() Block {
-	return &octafuzz{coupling: onePole(150, 1), smooth: onePole(1800, 1), between: onePole(150, 4), dull: onePole(3000, 4)}
+	return &octafuzz{coupling: pole(150, 1), smooth: pole(1800, 1), between: pole(150, 4), dull: pole(3000, 4)}
 }
 
 func (o *octafuzz) Process(x, p []float32, _ *Context) {

@@ -109,20 +109,20 @@ func (s *split) parts(x float32) (float32, float32) {
 	return l, h
 }
 
-// follower follows how loud the playing is without the ripple of its waves,
+// touch follows how loud the playing is without the ripple of its waves,
 // which would fold back when it turns a gain.
-type follower struct {
+type touch struct {
 	dsp.Envelope
 	calm dsp.OnePole
 }
 
-func newFollower(attack, release float32) follower {
-	f := follower{calm: onePole(25, 1)}
+func newTouch(attack, release float32) touch {
+	f := touch{calm: pole(25, 1)}
 	f.Times(attack, release)
 	return f
 }
 
-func (f *follower) next(x float32) float32 {
+func (f *touch) next(x float32) float32 {
 	y, _ := f.calm.Process(f.Next(x))
 	return y
 }
@@ -135,8 +135,8 @@ func filtered(x []float32, sections ...*section) {
 	}
 }
 
-// onePole returns a filter at a frequency, for a sound at times the rate.
-func onePole(hz, times float32) (f dsp.OnePole) {
+// pole returns a filter at a frequency, for a sound at times the rate.
+func pole(hz, times float32) (f dsp.OnePole) {
 	f.Tune(hz / times)
 	return f
 }

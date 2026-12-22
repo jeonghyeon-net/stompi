@@ -16,13 +16,13 @@ type face struct {
 	drive
 	coupling, between, dull dsp.OnePole
 	tone, round             section
-	env                     follower
+	env                     touch
 	input, gain, off        dsp.Smooth
 	first, last             uneven
 }
 
 func newFace() Block {
-	return &face{coupling: onePole(50, 1), between: onePole(30, 4), dull: onePole(5000, 4), env: newFollower(0.002, 0.1)}
+	return &face{coupling: pole(50, 1), between: pole(30, 4), dull: pole(5000, 4), env: newTouch(0.002, 0.1)}
 }
 
 func (f *face) Process(x, p []float32, _ *Context) {

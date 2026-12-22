@@ -26,7 +26,7 @@ type metal struct {
 	last                                                    dsp.Clip
 }
 
-func newMetal() Block { return &metal{round: onePole(5000, 4)} }
+func newMetal() Block { return &metal{round: pole(5000, 4)} }
 
 func (m *metal) Process(x, p []float32, _ *Context) {
 	m.tight.aim(highPass, p[1], 1.2, 0)

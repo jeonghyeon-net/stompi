@@ -26,7 +26,7 @@ type tube struct {
 }
 
 func newTube() Block {
-	t := &tube{between: onePole(40, 4), miller: onePole(9000, 4)}
+	t := &tube{between: pole(40, 4), miller: pole(9000, 4)}
 	t.load.Times(0.01, 0.15)
 	return t
 }

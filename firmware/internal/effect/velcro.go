@@ -3,20 +3,20 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "gated", Title: "Gated Fuzz", Group: "drive", New: newGated,
+	register(&Kind{Name: "gated", Title: "Gated Fuzz", Group: "drive", New: newVelcro,
 		Params: driveParams(percentKnob("fuzz", "Fuzz", 0, 60), percentKnob("starve", "Starve", 0, 55),
 			Param{Name: "gate", Title: "Gate", Unit: "dB", Min: -42, Max: -8, Default: -32},
 			percentKnob("squeal", "Squeal", 0, 0),
 			Param{Name: "pitch", Title: "Squeal pitch", Unit: "Hz", Min: 80, Max: 3000, Default: 500, Log: true})})
 }
 
-// gated is a fuzz on a dying battery. Starve lifts the bias with the loudness
+// velcro is a fuzz on a dying battery. Starve lifts the bias with the loudness
 // of what was just played, so that only the tops of the waves come through:
 // the tone thins to a rip, and the end of a note tears like velcro. Then the
 // gate shuts, and nothing is left. Squeal lets the circuit sing by itself while
 // the gate is open, higher the louder the guitar: it fights the note, and takes
 // over as it dies.
-type gated struct {
+type velcro struct {
 	drive
 	coupling            dsp.OnePole
 	fast, slow          dsp.Envelope
@@ -29,14 +29,14 @@ type gated struct {
 	half                dsp.Half
 }
 
-func newGated() Block {
-	g := &gated{coupling: onePole(80, 1), pitch: newLFO(500), shut: true}
+func newVelcro() Block {
+	g := &velcro{coupling: pole(80, 1), pitch: newLFO(500), shut: true}
 	g.fast.Times(0.001, 0.03)
 	g.slow.Times(0.02, 0.4)
 	return g
 }
 
-func (g *gated) Process(x, p []float32, _ *Context) {
+func (g *velcro) Process(x, p []float32, _ *Context) {
 	g.tone.aim(lowPass, 5000, 0.7071, 0)
 	g.part(x, p)
 	g.coupling.HighPass(x)

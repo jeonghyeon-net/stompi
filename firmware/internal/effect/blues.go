@@ -15,13 +15,13 @@ type blues struct {
 	drive
 	between, dull     dsp.OnePole
 	body, scoop, tone section
-	env               follower
+	env               touch
 	gain, touch       dsp.Smooth
 	first, last       uneven
 }
 
 func newBlues() Block {
-	return &blues{between: onePole(60, 4), dull: onePole(9000, 4), env: newFollower(0.002, 0.12)}
+	return &blues{between: pole(60, 4), dull: pole(9000, 4), env: newTouch(0.002, 0.12)}
 }
 
 func (b *blues) Process(x, p []float32, _ *Context) {

@@ -178,7 +178,7 @@ func TestOctafuzz(t *testing.T) {
 
 // The squeal sings with a note and never without one, not even over the hiss of
 // a guitar at rest.
-func TestGated(t *testing.T) {
+func TestVelcro(t *testing.T) {
 	k := Find("gated")
 	in := append(sine(110, 0.25, Rate), make([]float32, Rate)...)
 	for i := range in {
