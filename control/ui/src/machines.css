@@ -99,7 +99,7 @@
 
 .faders {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(var(--count), 1fr);
   gap: 10px 0;
   padding: 10px 0;
 }

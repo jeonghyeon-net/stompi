@@ -236,7 +236,8 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     return { ...all, set };
   };
   const curve = kind.name === parametricEqualizer && has(...bands.map((band) => band.frequency));
-  const faders = kind.name === graphicEqualizer ? kind.params.filter(({ name }) => name.startsWith("band")) : [];
+  const faders = kind.params.filter(({ name }) => /^band\d$/.test(name));
+  const Sliders = () => <Faders holds={faders.map(({ name }) => hold(name))} />;
   const loop = kind.name === looper && has(parameters.loop, parameters.speed);
   const placed = [parameters.speakers, parameters.microphone, parameters.position, parameters.distance];
   const pair = has(parameters.second, parameters.balance, ofSecond(parameters.position), ofSecond(parameters.distance));
@@ -356,8 +357,8 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
       <Show when={loop}>
         <Loop hold={hold(parameters.loop)} block={id} slow={value(properties.block, index(parameters.speed)) > 0.5} />
       </Show>
-      <Show when={faders.length}>
-        <Faders holds={faders.map(({ name }) => hold(name))} />
+      <Show when={kind.name === graphicEqualizer}>
+        <Sliders />
       </Show>
       <Show when={curve}>
         <Curve hold={hold} band={band()} choose={setBand} />
@@ -389,6 +390,9 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
           </div>
         )}
       </For>
+      <Show when={faders.length && kind.name !== graphicEqualizer}>
+        <Sliders />
+      </Show>
     </div>
   );
 }

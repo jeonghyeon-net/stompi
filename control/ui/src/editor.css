@@ -38,8 +38,9 @@
   align-self: stretch;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 4px 0 12px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 10px 0 12px; /* as far from the one beside it as those are from each other */
   text-align: left;
 }
 
@@ -49,7 +50,10 @@
   line-height: 1.15;
 }
 
-.name .icon,
+.name .icon {
+  color: var(--dim);
+}
+
 .named .headline {
   --lines: 3; /* with large text */
 }

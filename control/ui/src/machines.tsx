@@ -71,6 +71,12 @@ export function Tone(properties: { block: Block; list: () => void }) {
   );
 }
 
+/** A band is called by its frequency, in short: "2.2k". */
+const inHertz = (hold: Hold): Hold => ({
+  ...hold,
+  range: { ...hold.range, title: hold.range.title.replace(/k?$/, (kilo) => ` ${kilo}Hz`) },
+});
+
 /** The sliders of a graphic equalizer: draw the curve with a finger, or tap one to set it precisely. */
 export function Faders(properties: { holds: Hold[] }) {
   let field!: HTMLDivElement;
@@ -88,7 +94,12 @@ export function Faders(properties: { holds: Hold[] }) {
     hold.set(to);
   };
   return (
-    <div class="field faders" ref={field} {...draw(() => properties.holds, go)}>
+    <div
+      class="field faders"
+      style={{ "--count": properties.holds.length }}
+      ref={field}
+      {...draw(() => properties.holds, go)}
+    >
       <p>
         <small>Gain in {properties.holds[0].range.unit}</small>
         <small>Bands in Hz</small>
@@ -96,15 +107,15 @@ export function Faders(properties: { holds: Hold[] }) {
       <For each={properties.holds}>
         {(hold) => (
           <div
-            {...spoken(hold)}
+            {...spoken(inHertz(hold))}
             role="slider"
             aria-valuenow={hold.value()}
             tabindex="0"
-            onKeyDown={keys(hold)}
+            onKeyDown={keys(inHertz(hold))}
             onPointerDown={() => {
               drew = false;
             }}
-            onClick={() => drew || setAsked(hold)}
+            onClick={() => drew || setAsked(inHertz(hold))}
           >
             <b>{describe(hold.range, hold.value())[0]}</b>
             <i ref={rail}>
