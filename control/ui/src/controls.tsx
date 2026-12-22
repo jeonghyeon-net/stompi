@@ -72,7 +72,12 @@ export function Knob(properties: { hold: Hold }) {
   const middle = range.min < 0 && range.max > 0 ? -range.min / (range.max - range.min) : 0;
   const now = () => portion(hold);
   return (
-    <div class="control cell knob" {...slide(hold, true)} {...spoken(hold)}>
+    <div
+      class="control cell knob"
+      classList={{ long: range.title.length > 13 }}
+      {...slide(hold, true)}
+      {...spoken(hold)}
+    >
       <span>{range.title}</span>
       <Value hold={hold} />
       <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -131,7 +136,12 @@ export function Choice(properties: { hold: Hold }) {
       </div>
     );
   return (
-    <button type="button" class="control cell many" onClick={() => setAsked(hold)}>
+    <button
+      type="button"
+      class="control cell many"
+      classList={{ long: title.length > 13 }}
+      onClick={() => setAsked(hold)}
+    >
       <span>{title}</span>
       <Value hold={hold} />
       <Icon name="list" />

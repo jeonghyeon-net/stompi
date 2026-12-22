@@ -143,12 +143,18 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   background: #0d0f11;
+  touch-action: auto;
 }
 
 .cabinet svg {
-  position: relative;
   grid-column: 1 / -1;
   width: 100%;
+}
+
+.reach {
+  position: absolute;
+  top: 0;
+  right: 0;
   touch-action: none;
 }
 
@@ -183,14 +189,15 @@
   stroke-width: 2;
 }
 
-.cabinet .reach {
+.cabinet .away {
   stroke: var(--accent);
   stroke-dasharray: none;
   opacity: 0.5;
 }
 
 .reading {
-  height: 56px;
+  height: 48px;
+  line-height: 1.25;
   border-top: 1px solid #202327;
 }
 
@@ -218,20 +225,20 @@
 }
 
 .microphones button {
-  height: 100px;
-  padding: 6px 0 10px;
+  height: 88px;
+  padding: 4px 0 8px;
   display: grid;
   grid-template-rows: 1fr auto;
   place-items: center;
   border-radius: var(--radius);
   color: var(--dim);
-  font-size: clamp(11px, 3.1vw, 13px);
+  font-size: clamp(10px, 3.2vw, 13px);
   font-weight: 600;
   text-transform: capitalize;
 }
 
 .microphones img {
-  height: 64px;
+  height: 56px;
   max-width: 100%;
   object-fit: contain;
 }
@@ -240,6 +247,17 @@
   background: var(--raised);
   box-shadow: inset 0 0 0 1.5px var(--light);
   color: var(--text);
+}
+
+/* All of a cabinet is on one page. */
+.cabinet ~ .slot > .cell {
+  height: 104px;
+  padding: 8px 4px 6px;
+}
+
+.cabinet ~ .slot .knob svg {
+  width: 48px;
+  height: 48px;
 }
 
 /* The looper */

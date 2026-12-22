@@ -218,12 +218,13 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
 
 const heights = ["Cap", "Cap edge", "Cone", "Cone edge"];
 /** Where they are on the picture of the speaker, in the points of the drawing. */
-const spots = ["62 114", "52 87", "63 61", "78 34"];
+const spots = ["62 112", "52 85", "63 59", "78 32"];
 const centimeters = [1, 3, 10, 30, 100]; // as far apart for the ear
 
 /** The microphone before a speaker: a finger moves it from the cap to the edge of the cone, and away from it. */
 export function Microphone(properties: { hold: Holds; dome: boolean }) {
-  const [wide, high, left, right, top, bottom] = [358, 236, 210, 340, 30, 194];
+  const [wide, high, left, right, top, bottom] = [358, 230, 210, 340, 26, 190];
+  const free = 192; // left of it the page scrolls
   const distance = properties.hold(parameters.distance);
   const place = properties.hold(parameters.position);
   const model = properties.hold(parameters.microphone);
@@ -233,26 +234,16 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
   const nearest = () => Math.round(portion(place) * last);
   const go = (event: Touch) => {
     const area = event.currentTarget.getBoundingClientRect();
-    const zoom = area.width / wide;
-    const [x, y] = [(event.clientX - area.left) / zoom, (event.clientY - area.top) / zoom];
+    const zoom = area.width / (wide - free);
+    const [x, y] = [free + (event.clientX - area.left) / zoom, (event.clientY - area.top) / zoom];
     distance.set(valueAt(distance.range, (x - left) / (right - left)));
     place.set(valueAt(place.range, (bottom - y) / (bottom - top)));
   };
   return (
     <>
       <div class="field cabinet">
-        <svg
-          viewBox={`0 0 ${wide} ${high}`}
-          role="presentation"
-          onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId);
-            go(event as unknown as Touch);
-          }}
-          onPointerMove={(event) =>
-            event.currentTarget.hasPointerCapture(event.pointerId) && go(event as unknown as Touch)
-          }
-        >
-          <image href={`parts/speaker${properties.dome ? "-dome" : ""}.webp`} x="4" y="4" height="220" width="126" />
+        <svg viewBox={`0 0 ${wide} ${high}`} aria-hidden="true">
+          <image href={`parts/speaker${properties.dome ? "-dome" : ""}.webp`} x="4" y="2" height="220" width="126" />
           <For each={heights}>
             {(name, index) => {
               const y = up(index() / last);
@@ -279,9 +270,18 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
           <text x="142" y={bottom + 30}>
             cm away
           </text>
-          <path class="reach" d={`M${left} ${up(portion(place))}H${across(portion(distance))}`} />
+          <path class="away" d={`M${left} ${up(portion(place))}H${across(portion(distance))}`} />
           <circle class="here" cx={across(portion(distance))} cy={up(portion(place))} r="13" />
         </svg>
+        <div
+          class="reach"
+          style={{ left: `${(free / wide) * 100}%`, "aspect-ratio": `${wide - free} / ${high}` }}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            go(event);
+          }}
+          onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && go(event)}
+        />
         <button type="button" class="reading" onClick={() => setAsked(place)}>
           <small>{heights[nearest()]}</small>
           <b>{said(place.range, place.value())}</b>

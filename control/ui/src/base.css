@@ -401,6 +401,11 @@ nav .dot {
 }
 
 /* The finger may miss by a little. */
+.chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .chip::after {
   content: "";
   position: absolute;

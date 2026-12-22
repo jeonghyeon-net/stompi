@@ -32,12 +32,18 @@ const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(reso
  * The state of a service, while the pedal is there. A browser keeps at most six
  * connections to the pedal open and a stream holds one, so the streams that only
  * a page needs are open only while it shows: hold() keeps one open until the
- * component that called it goes.
+ * component that called it goes. The others keep their state through a short break
+ * in the connection.
  */
 function watch<State>(open: (signal: AbortSignal) => AsyncIterable<State>, always = false) {
   const [state, setState] = createSignal<State>();
   let holders = 0;
   let stop: AbortController | undefined;
+  let breaking: ReturnType<typeof setTimeout> | undefined;
+  const clear = () => {
+    breaking = undefined;
+    setState(undefined);
+  };
   const start = () => {
     const mine = new AbortController();
     stop = mine;
@@ -45,13 +51,16 @@ function watch<State>(open: (signal: AbortSignal) => AsyncIterable<State>, alway
       while (!mine.signal.aborted) {
         try {
           for await (const next of open(mine.signal)) {
+            clearTimeout(breaking);
+            breaking = undefined;
             setUnknown(false);
             setState(() => next);
           }
         } catch (problem) {
           if (!mine.signal.aborted) setUnknown(ConnectError.from(problem).code === Code.Unauthenticated);
         }
-        setState(undefined);
+        if (always && state() && !unknown()) breaking ??= setTimeout(clear, 4000);
+        else clear();
         if (!mine.signal.aborted) await sleep(1000);
       }
     })();

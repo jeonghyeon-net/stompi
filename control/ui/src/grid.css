@@ -49,7 +49,6 @@
 
 .tile > span:last-child {
   max-width: calc(100% - 2px);
-  padding-top: 1px;
   overflow-wrap: anywhere;
   display: -webkit-box;
   overflow: hidden;
@@ -57,18 +56,25 @@
   -webkit-line-clamp: 2;
   font-size: 12px;
   font-weight: 500;
-  line-height: 13px;
+  line-height: 1.08;
   text-align: center;
   text-wrap: balance;
 }
 
 .tile .small.small {
   font-size: 10.5px;
-  line-height: 12px;
   text-wrap: wrap;
 }
 
+.sample {
+  position: absolute;
+  visibility: hidden;
+  font-size: 12px;
+  line-height: 1.08;
+}
+
 .tile .line.line {
+  -webkit-line-clamp: 1;
   font-size: 10px;
 }
 

@@ -16,8 +16,8 @@ import {
   speakerCabinet,
 } from "./names";
 import { Files } from "./pack";
-import { type Action, ask, farewell, Icon, layer } from "./parts";
-import { act, kind, rig } from "./state";
+import { type Action, Away, ask, farewell, Icon, layer } from "./parts";
+import { act, kind, rig, rigState } from "./state";
 import { chain, flip, type Hold, turn, value } from "./turn";
 import "./editor.css";
 
@@ -104,15 +104,17 @@ export function Editor(properties: {
         </button>
       </header>
       <main ref={page}>
-        <div class="portrait" classList={{ low: properties.block.kind === speakerCabinet }}>
-          <Look block={properties.block} />
-        </div>
-        <Show when={about()} keyed>
-          {(kind) => (
-            <Show when={properties.block.id} keyed>
-              <Controls block={properties.block} kind={kind} list={() => setListing(true)} />
-            </Show>
-          )}
+        <Show when={rigState()} fallback={<Away />}>
+          <div class="portrait" classList={{ low: properties.block.kind === speakerCabinet }}>
+            <Look block={properties.block} />
+          </div>
+          <Show when={about()} keyed>
+            {(kind) => (
+              <Show when={properties.block.id} keyed>
+                <Controls block={properties.block} kind={kind} list={() => setListing(true)} />
+              </Show>
+            )}
+          </Show>
         </Show>
       </main>
       <footer>
@@ -135,6 +137,7 @@ export function Editor(properties: {
           class="stomp"
           aria-label="On"
           aria-pressed={properties.block.on}
+          disabled={!rigState()}
           onClick={() => flip(properties.block)}
         >
           <Icon name="power" />

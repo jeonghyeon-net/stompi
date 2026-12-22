@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, on, Show } from "solid-js";
 import { boxPlace } from "./boxes";
 import { tooMuch } from "./capacity";
 import { Editor } from "./editor";
@@ -74,13 +74,6 @@ export function Board() {
     ),
   );
 
-  // A short break in the connection leaves the board where it is.
-  const [there, setThere] = createSignal(!!rigState());
-  createEffect(() => {
-    if (rigState()) return setThere(true);
-    const gone = setTimeout(() => setThere(false), 4000);
-    onCleanup(() => clearTimeout(gone));
-  });
   const choose = (block: Block) => {
     if (!feet()) {
       setChosen(block.id);
@@ -90,8 +83,8 @@ export function Board() {
   };
   return (
     <>
-      <section class="page board" classList={{ unlinked: !rigState(), crowded: chain.length > 24 }}>
-        <Show when={there()} fallback={<Away />}>
+      <section class="page board" classList={{ crowded: chain.length > 24 }}>
+        <Show when={rigState()} fallback={<Away />}>
           <Show when={feet()} fallback={<Head />}>
             <Live />
           </Show>

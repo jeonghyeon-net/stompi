@@ -132,6 +132,7 @@ export function slide(hold: Hold, round = false) {
   const range = hold.range;
   let last = { x: 0, y: 0, time: 0 };
   let place = 0;
+  let first = 0;
   let speed = 0;
   let state: "" | "touched" | "turning" = "";
   const go = (to: number) => {
@@ -156,6 +157,7 @@ export function slide(hold: Hold, round = false) {
       event.currentTarget.setPointerCapture(event.pointerId);
       event.currentTarget.classList.add("held");
       place = portion(hold);
+      first = hold.value();
       speed = 0;
     } else {
       speed += (Math.abs(across) / Math.max(1, event.timeStamp - last.time) - speed) * 0.4;
@@ -169,6 +171,11 @@ export function slide(hold: Hold, round = false) {
   };
   const up = (event: Touch) => {
     if (state === "touched") setAsked(hold);
+    leave(event);
+  };
+  // the page took the touch, to scroll
+  const cancel = (event: Touch) => {
+    if (state === "turning") hold.set(first);
     leave(event);
   };
   const key = (event: KeyboardEvent) => {
@@ -193,7 +200,7 @@ export function slide(hold: Hold, round = false) {
     onPointerDown: down,
     onPointerMove: drag,
     onPointerUp: up,
-    onPointerCancel: leave,
+    onPointerCancel: cancel,
     onKeyDown: key,
   };
 }

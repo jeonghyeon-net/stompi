@@ -302,7 +302,7 @@ function Log(properties: { read: () => void }) {
                   act(() => navigator.clipboard.writeText(report().log)).then((done) => done && say("Copied."))
                 }
               >
-                Copy the log
+                Copy
               </button>
             </div>
           </>

@@ -271,7 +271,7 @@
 
 .tempo-sheet .beats {
   background: none;
-  font-size: 64px;
+  font-size: min(64px, 17vw);
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -308,13 +308,4 @@
 
 .dock .add:active {
   background: #e09a35;
-}
-
-.board.unlinked > * {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-.board.unlinked > .missing {
-  opacity: 1;
 }

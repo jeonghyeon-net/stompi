@@ -41,7 +41,7 @@ export const remove = (id: number) =>
   });
 
 /** As many in a row as makes the gear largest while all of it is in sight. */
-function arrange(count: number, width: number, height: number) {
+function arrange(count: number, width: number, height: number, line: number) {
   const tries = (most: number, label: number, gap: number) =>
     Array.from({ length: most }, (_, index) => index + 1)
       .filter((across) => across >= Math.min(3, count))
@@ -51,8 +51,8 @@ function arrange(count: number, width: number, height: number) {
         return { across, rows, label, gap, tall };
       })
       .reduce((best, next) => (next.tall > best.tall + 1 ? next : best));
-  const roomy = tries(Math.max(6, Math.floor(width / 90)), 26, 12);
-  const best = roomy.tall < 29 ? tries(8, 13, 10) : roomy; // a small phone and a long chain
+  const roomy = tries(Math.max(6, Math.floor(width / 90)), 2 * line, 12);
+  const best = roomy.tall < 29 ? tries(8, line, 10) : roomy; // a small phone and a long chain
   const tall = Math.max(20, best.tall);
   return { ...best, tall, wide: width / best.across, high: tall + best.label + best.gap };
 }
@@ -60,9 +60,12 @@ function arrange(count: number, width: number, height: number) {
 /** The whole chain at once, in rows as people read. Tap a block, or hold it to move it. */
 export function Grid(properties: { choose: (block: Block) => void; feet: boolean; fresh?: number }) {
   const [size, setSize] = createSignal({ width: 0, height: 0 });
+  const [line, setLine] = createSignal(13); // more when the phone is set to large text
   const [lifted, setLifted] = createSignal<{ id: number; to: number; x: number; y: number; loose: boolean }>();
   let area!: HTMLDivElement;
+  let sample!: HTMLSpanElement;
   onMount(() => {
+    setLine(sample.offsetHeight);
     setSize({ width: area.clientWidth, height: area.clientHeight });
     const watch = new ResizeObserver(
       ([
@@ -74,7 +77,7 @@ export function Grid(properties: { choose: (block: Block) => void; feet: boolean
     watch.observe(area);
     onCleanup(() => watch.disconnect());
   });
-  const layout = createMemo(() => arrange(chain.length, size().width, size().height));
+  const layout = createMemo(() => arrange(chain.length, size().width, size().height, line()));
   const at = (index: number) => ({
     x: (index % layout().across) * layout().wide,
     y: Math.floor(index / layout().across) * layout().high,
@@ -175,6 +178,9 @@ export function Grid(properties: { choose: (block: Block) => void; feet: boolean
         });
       }}
     >
+      <span class="sample" ref={sample} aria-hidden="true">
+        A
+      </span>
       <div class="run" style={{ height: `${layout().rows * layout().high - layout().gap}px` }}>
         <svg aria-hidden="true">
           <path d={cable()} />
@@ -203,7 +209,7 @@ export function Grid(properties: { choose: (block: Block) => void; feet: boolean
                 {...hand(block)}
               >
                 <Look block={block} />
-                <span classList={{ small: layout().wide < 80, line: layout().label < 26 }}>{called(block)}</span>
+                <span classList={{ small: layout().wide < 80, line: layout().label === line() }}>{called(block)}</span>
               </button>
             );
           }}

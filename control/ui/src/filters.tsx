@@ -54,7 +54,7 @@ export const chosen = (): { title: string; drop: Partial<Query> }[] => {
 
 const Choice = (properties: { title: string; pressed: boolean; choose: () => void }) => (
   <button type="button" class="chip" aria-pressed={properties.pressed} onClick={properties.choose}>
-    {properties.title}
+    <span>{properties.title}</span>
   </button>
 );
 const Part = (properties: { title: string; children: JSX.Element }) => (
