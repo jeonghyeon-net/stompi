@@ -50,12 +50,13 @@
 }
 
 .name .icon,
-.named .tool {
-  color: var(--dim);
+.named .headline {
+  --lines: 3; /* with large text */
 }
 
 .named .tool {
   margin-right: -10px;
+  color: var(--dim);
 }
 
 .stomp {
