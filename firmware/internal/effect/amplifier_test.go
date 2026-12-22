@@ -10,10 +10,15 @@ import (
 var gains = map[string][]string{
 	"clean": {"gain"}, "tweed": {"gain"}, "chime": {"gain"}, "crunch": {"gain", "normal"}, "lead": {"gain"},
 	"modern": {"gain"}, "deep": {"gain"}, "solid": {"distortion", "gain"},
+	"black-panel": {"gain"}, "bold": {"gain", "normal"}, "direct": {"gain"}, "doom": {"gain", "normal"},
+	"dry": {"gain"}, "fuzzy": {"gain"}, "garage": {"gain"}, "graphic-lead": {"gain"}, "hard-rock": {"gain"}, "jazz": {"gain"},
+	"pentode": {"gain"}, "razor": {"gain"}, "scooped": {"gain"}, "small": {"gain"}, "smooth-lead": {"gain"},
+	"vintage": {"gain"},
 }
 
 func init() {
 	setup("deep", "frequency", map[string]float32{"middle": 100})
+	setup("direct", "frequency", map[string]float32{"middle": 100})
 }
 
 func driven(name string, value float32) map[string]float32 {
@@ -71,7 +76,9 @@ func (z *stackParts) solve(treble, middle, bass, frequency float64) complex128 {
 
 // The tone stacks answer as their circuits do.
 func TestToneStack(t *testing.T) {
-	for _, circuit := range []*amplifierCircuit{&cleanAmplifier, &chimeAmplifier, &crunchAmplifier, &leadAmplifier, &modernAmplifier, &solidAmplifier} {
+	for _, circuit := range []*amplifierCircuit{&cleanAmplifier, &chimeAmplifier, &crunchAmplifier, &leadAmplifier, &modernAmplifier, &solidAmplifier,
+		&blackPanelAmplifier, &boldAmplifier, &doomAmplifier, &dryAmplifier, &graphicLeadAmplifier, &hardRockAmplifier,
+		&scoopedAmplifier, &smoothLeadAmplifier} {
 		for _, pots := range [][3]float32{{0.5, 0.5, 0.5}, {0, 0, 0.1}, {1, 1, 1}, {1, 0.1, 0.03}, {0.2, 0.9, 0.6}} {
 			toneStack := toneStack{parts: circuit.stack}
 			samples := make([]float32, 4*Rate)
