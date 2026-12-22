@@ -84,9 +84,9 @@ func (a *amp) settle() {
 	}
 }
 
-func (a *amp) memory(knob func(int) float32) int {
+func (a *amp) memory(knob func(int) float32) [][]float32 {
 	if a.model == nil {
-		return 0
+		return nil
 	}
 	return a.model.Memory(sizes[choice(knob(3), len(sizes))])
 }

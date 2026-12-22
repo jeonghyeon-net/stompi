@@ -17,7 +17,7 @@ func (d *Debug) Get(context.Context, *emptypb.Empty) (*proto.DebugReport, error)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	mean, most := d.sound.Load()
-	alone, held := d.sound.Crew()
+	alone, held, fetches := d.sound.Crew()
 	memory := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/gc/cycles/total:gc-cycles"},
 		{Name: "/sched/pauses/total/gc:seconds"}}
 	metrics.Read(memory)
@@ -33,6 +33,7 @@ func (d *Debug) Get(context.Context, *emptypb.Empty) (*proto.DebugReport, error)
 		Held:        held,
 		Memory:      memory[0].Value.Uint64(),
 		Collections: memory[1].Value.Uint64(),
+		Fetches:     fetches,
 		Pause:       longest(memory[2].Value.Float64Histogram()) * 1000,
 	}, nil
 }

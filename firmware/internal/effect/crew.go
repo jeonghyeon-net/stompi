@@ -63,12 +63,12 @@ func (c *Chain) slowest(p plan) (longest time.Duration) {
 	return longest
 }
 
-// What the pedal has. The cores wait for each other's memory once the blocks go
-// through more than the caches hold, 3.5 MB for three cores: measured with 12 to
-// 21 models, the slowest stage takes 37.5 % of a block's time for each MB over
-// 1.76. So 4 MB is 84 %.
+// What the pedal has. The cores wait for the memory once the blocks go through
+// more than the caches hold, 3.5 MB for three cores: measured with 12 to 21
+// models, the slowest stage takes 37.5 % of a block's time for each MB over 1.76.
+// 13 models of 286 KB play, and 14 have blocks that take longer than they last.
 const (
-	caches  = 4 << 20
+	caches  = 15 << 18
 	allowed = 3 * Frames * time.Second / Rate / 4
 )
 
@@ -82,7 +82,9 @@ func (c *Chain) Full() float32 {
 		all += quick
 		longest = max(longest, quick)
 		if b, ok := s.Block.(large); ok {
-			memory += blocks * b.memory(s.Get)
+			for _, part := range b.memory(s.Get) {
+				memory += 4 * len(part) * blocks
+			}
 		}
 	}
 	return max(float32(max(all/most, longest))/float32(allowed), float32(memory)/caches)
@@ -91,7 +93,32 @@ func (c *Chain) Full() float32 {
 // large is a block that goes through so much memory all the time that the caches
 // matter. It depends on its knobs.
 type large interface {
-	memory(knob func(int) float32) int
+	memory(knob func(int) float32) [][]float32
+}
+
+// remember notes the memory of the slots, for rehearse.
+func (c *Chain) remember() {
+	c.memory = nil
+	for s, blocks := range c.blocks {
+		var all [][]float32
+		for _, block := range []Block{s.Block, s.Twin}[:blocks] {
+			if b, ok := block.(large); ok {
+				all = append(all, b.memory(s.Get)...)
+			}
+		}
+		c.memory = append(c.memory, all)
+	}
+}
+
+// heavy reports whether a slot that never played would take long to do so, as
+// all its memory is far away.
+func (c *Chain) heavy() bool {
+	for i, s := range c.Slots {
+		if s.home == 0 && s.on.Load() && len(c.memory[i]) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // crew is the cores that work on a chain.
@@ -103,6 +130,11 @@ type crew struct {
 	n      int // frames of a block
 	sound  [most]cargo
 	posts  [most]post
+
+	cold     bool // the cores fetch the chain into their caches, and it is silent
+	patience int  // blocks for the helpers to come and do that
+
+	fetches atomic.Uint64 // blocks that were cold
 
 	alone atomic.Uint64 // stages that the audio loop did for a helper
 	held  atomic.Int64  // the longest that it waited for one
@@ -138,7 +170,7 @@ func (c *crew) take(chain *Chain, p plan) {
 	if c.stages > 1 || p.stages > 1 {
 		c.sound = [most]cargo{}
 	}
-	c.chain, c.plan = chain, p
+	c.chain, c.plan, c.patience = chain, p, fade/Frames
 	for s := 1; s < most; s++ {
 		p := &c.posts[s]
 		if p.manned.Store(s < c.stages); s >= c.stages {
@@ -159,16 +191,42 @@ func (c *crew) take(chain *Chain, p plan) {
 // has any sound.
 func (c *crew) process(l, r []float32, ctx *Context) (stereo bool) {
 	c.n, c.ctx = len(l), ctx
+	if c.cold {
+		c.fetches.Add(1)
+		c.work()
+		c.cold = false
+		for s := range c.stages {
+			c.cold = c.cold || c.next(s) >= 0
+		}
+		clear(l)
+		return false
+	}
 	c.blocks++
 	copy(c.at(0).l[:], l)
+	c.work()
+	out := c.at(c.stages - 1)
+	copy(l, out.l[:])
+	copy(r, out.r[:])
+	return c.chain.stereo(len(c.chain.Slots))
+}
+
+// work has all the stages done.
+func (c *crew) work() {
 	for s := 1; s < c.stages; s++ {
 		c.posts[s].state.Store(given)
 	}
 	c.stage(0)
+	missing := false
 	for s := 1; s < c.stages; s++ {
-		if c.try(s) {
+		// what the audio loop fetched for a helper would be in the wrong cache
+		if c.cold && c.patience > 0 && c.posts[s].state.CompareAndSwap(given, idle) {
+			missing = true
+		} else if c.try(s) {
 			c.alone.Add(1)
 		}
+	}
+	if missing {
+		c.patience--
 	}
 	if c.stages > 1 {
 		start := time.Now()
@@ -179,10 +237,6 @@ func (c *crew) process(l, r []float32, ctx *Context) (stereo bool) {
 		}
 		c.held.Store(max(c.held.Load(), int64(time.Since(start))))
 	}
-	out := c.at(c.stages - 1)
-	copy(l, out.l[:])
-	copy(r, out.r[:])
-	return c.chain.stereo(len(c.chain.Slots))
 }
 
 // at returns the block that a stage works on: the one that the stage before
@@ -220,6 +274,66 @@ func (c *crew) try(s int) bool {
 
 func (c *crew) stage(s int) {
 	dsp.FlushDenormals()
+	if c.cold {
+		c.rehearse(s)
+		return
+	}
 	b := c.at(s)
 	c.chain.process(c.from[s], c.from[s+1], b.l[:c.n], b.r[:c.n], c.ctx, c.blocks%timed == 0)
+	for _, slot := range c.chain.Slots[c.from[s]:c.from[s+1]] {
+		if !slot.gone.Load() {
+			slot.home = s + 1
+		}
+	}
+}
+
+// next returns a slot of a stage that its core does not have in its cache, or -1.
+func (c *crew) next(s int) int {
+	for i := c.from[s]; i < c.from[s+1]; i++ {
+		if slot := c.chain.Slots[i]; slot.home != s+1 && slot.on.Load() {
+			return i
+		}
+	}
+	return -1
+}
+
+// rehearse fetches the slots of a stage into the caches of its core, as many as
+// there is time for in a part of a block.
+func (c *crew) rehearse(s int) {
+	start, part := time.Now(), time.Duration(c.n)*time.Second/Rate*2/5
+	for i := c.next(s); i >= 0 && time.Since(start) < part; i = c.next(s) {
+		slot := c.chain.Slots[i]
+		if slot.fetch(c.chain.memory[i]) {
+			continue
+		}
+		if slot.home == 0 {
+			slot.hush(c.n, c.chain.stereo(i), c.ctx)
+		}
+		slot.home, slot.touched = s+1, 0
+	}
+}
+
+// fetch reads the next piece of a slot's memory, if there is more.
+func (s *Slot) fetch(memory [][]float32) bool {
+	const piece = 16 << 10
+	at := s.touched
+	for _, part := range memory {
+		if at < len(part) {
+			part = part[at:min(at+piece, len(part))]
+			s.sum += dsp.Touch(part)
+			s.touched += len(part)
+			return true
+		}
+		at -= len(part)
+	}
+	return false
+}
+
+// hush plays a block of silence that nobody hears.
+func (s *Slot) hush(frames int, stereo bool, ctx *Context) {
+	var l, r [MaxFrames]float32
+	for i := range s.values {
+		s.values[i] = s.Get(i)
+	}
+	s.play(l[:frames], r[:frames], stereo, ctx)
 }

@@ -34,6 +34,10 @@ type Slot struct {
 
 	cost  time.Duration // that a block for one side takes while it is on
 	quick time.Duration // the same, before it joined a chain
+
+	home    int     // the core that has it in its cache, from 1, or 0 before it plays
+	touched int     // numbers of its memory on the way to another core
+	sum     float32 // of them
 }
 
 // NewSlot makes a slot for a block, with values for its knobs.
@@ -54,16 +58,12 @@ func NewSlot(id uint32, k *Kind, b Block, on bool, values []float32) *Slot {
 // Warm plays a moment of silence before the slot joins a chain, and learns
 // from it how long the block takes.
 func (s *Slot) Warm() {
-	var l, r [MaxFrames]float32
 	ctx := &Context{Tempo: 120}
-	for i := range s.values {
-		s.values[i] = s.Get(i)
-	}
 	s.cost = time.Second
 	for range 5 {
 		runtime.Gosched()
 		start := time.Now()
-		s.play(l[:Frames], r[:Frames], false, ctx)
+		s.hush(Frames, false, ctx)
 		s.cost = min(s.cost, time.Since(start))
 	}
 	s.quick = s.cost
@@ -89,7 +89,8 @@ func (s *Slot) On() bool { return s.on.Load() }
 // changed once it plays: a changed one takes its place, with the same slots
 // where they stay.
 type Chain struct {
-	Slots []*Slot
+	Slots  []*Slot
+	memory [][][]float32 // that the blocks of each slot go through all the time
 }
 
 // Slot returns the slot with an ID, or nil.

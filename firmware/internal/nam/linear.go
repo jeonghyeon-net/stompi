@@ -88,8 +88,8 @@ func (l *linear) run(x []float32, xs int, y []float32, ys, n int) {
 	}
 }
 
-func (l *linear) memory() int     { return 16 * l.taps * len(l.paths) }
-func (l *linear) follow(net) bool { return false }
+func (l *linear) memory() [][]float32 { return nil }
+func (l *linear) follow(net) bool     { return false }
 
 func (l *linear) inputs() int  { return l.in }
 func (l *linear) outputs() int { return l.out }
@@ -166,11 +166,11 @@ func (s *sequence) run(x []float32, xs int, y []float32, ys, n int) {
 	}
 }
 
-func (s *sequence) memory() (bytes int) {
+func (s *sequence) memory() (all [][]float32) {
 	for _, n := range s.nets {
-		bytes += n.memory()
+		all = append(all, n.memory()...)
 	}
-	return bytes
+	return all
 }
 
 func (s *sequence) follow(from net) bool {

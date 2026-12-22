@@ -53,9 +53,10 @@ func (s *Sound) Load() (mean, most float32) { return s.engine.Load() }
 // Input is the loudest input since the last Load, from 0 to 1.
 func (s *Sound) Input() float32 { return s.engine.Input() }
 
-// Crew returns how many stages the audio loop had to do for its helpers, and
-// the longest that it waited for one, in blocks.
-func (s *Sound) Crew() (alone uint64, held float32) { return s.engine.Crew() }
+// Crew returns how many stages the audio loop had to do for its helpers, the
+// longest that it waited for one, in blocks, and how many blocks were silent
+// while the cores fetched a chain.
+func (s *Sound) Crew() (alone uint64, held float32, fetches uint64) { return s.engine.Crew() }
 
 // Silence is for how long the guitar has not been played, and nothing has rung on.
 func (s *Sound) Silence() time.Duration { return s.engine.Silence() }

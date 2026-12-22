@@ -129,11 +129,11 @@ func (l *layerLSTM) exactCells() {
 	}
 }
 
-func (l *lstm) memory() (bytes int) {
+func (l *lstm) memory() (all [][]float32) {
 	for _, c := range l.layers {
-		bytes += 4 * len(c.w)
+		all = append(all, c.w)
 	}
-	return bytes
+	return all
 }
 
 func (l *lstm) follow(from net) bool {

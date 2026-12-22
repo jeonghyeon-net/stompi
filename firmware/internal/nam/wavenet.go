@@ -749,12 +749,12 @@ func (n *graph) run(x []float32, xs int, y []float32, ys, frames int) {
 	m.advance(frames)
 }
 
-func (n *graph) memory() int {
-	bytes := 4 * (len(n.m.f) + len(n.m.w))
+func (n *graph) memory() [][]float32 {
+	all := [][]float32{n.m.f, n.m.w}
 	if n.inner != nil {
-		bytes += n.inner.memory()
+		all = append(all, n.inner.memory()...)
 	}
-	return bytes
+	return all
 }
 
 func (n *graph) follow(from net) bool {

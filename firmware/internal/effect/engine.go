@@ -50,7 +50,10 @@ func NewEngine() *Engine {
 // Use plays a chain from the next block on. With dip the sound fades out
 // and in again on the way, as when another preset is loaded; without it the
 // slots that the chains share carry on.
-func (e *Engine) Use(c *Chain, dip bool) { e.next.Store(&change{c, dip}) }
+func (e *Engine) Use(c *Chain, dip bool) {
+	c.remember()
+	e.next.Store(&change{c, dip})
+}
 
 // Quiet reports whether every block switched off in the chain to play has
 // faded out.
@@ -108,10 +111,24 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 		p := next.chain.plan(block)
 		switch {
 		case !changed && next.chain.slowest(e.crew.plan)-next.chain.slowest(p) < block/5:
-		case e.level == 0 || changed && !next.dip && p.stages == 1 && e.crew.stages <= 1:
+		case e.level == 0:
+			e.crew.take(next.chain, p)
+			e.crew.cold = true
+		case changed && !next.dip && p.stages == 1 && e.crew.stages <= 1 && !next.chain.heavy():
 			e.crew.take(next.chain, p)
 		default:
 			target = 0
+		}
+	}
+	if e.crew.cold {
+		target = 0
+	}
+	const step = 1.0 / fade
+	if level := e.level; level < 1 || target < 1 {
+		// what stands still meanwhile must not hear a jump
+		for i := range l {
+			level = towards(level, target, step)
+			l[i] *= curve(level)
 		}
 	}
 	e.ctx.Tempo = math.Float32frombits(e.tempo.Load())
@@ -131,7 +148,6 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	if e.mute.Load() {
 		volume = 0
 	}
-	const step = 1.0 / fade
 	fault := false
 	for i := range l {
 		e.level = towards(e.level, target, step)
@@ -181,10 +197,11 @@ func (e *Engine) Load() (mean, most float32) {
 // Late counts the blocks that took longer than they last.
 func (e *Engine) Late() uint64 { return e.late.Load() }
 
-// Crew returns how many stages the audio loop had to do for its helpers, and the
-// longest that it waited for one since the last call, in blocks.
-func (e *Engine) Crew() (alone uint64, held float32) {
-	return e.crew.alone.Load(), float32(e.crew.held.Swap(0)) * Rate / Frames / 1e9
+// Crew returns how many stages the audio loop had to do for its helpers, the
+// longest that it waited for one since the last call, in blocks, and how many
+// blocks were silent while the cores fetched a chain.
+func (e *Engine) Crew() (alone uint64, held float32, fetches uint64) {
+	return e.crew.alone.Load(), float32(e.crew.held.Swap(0)) * Rate / Frames / 1e9, e.crew.fetches.Load()
 }
 
 // played is the level of a guitar that is played, however softly: -50 dBFS.

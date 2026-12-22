@@ -141,7 +141,7 @@ func (g *gatedRecurrentUnit) run(x []float32, xs int, y []float32, ys, frames in
 	}
 }
 
-func (g *gatedRecurrentUnit) memory() int { return 4 * len(g.weights) }
+func (g *gatedRecurrentUnit) memory() [][]float32 { return [][]float32{g.weights} }
 
 func (g *gatedRecurrentUnit) follow(from net) bool {
 	if other, ok := from.(*gatedRecurrentUnit); ok {

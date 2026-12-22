@@ -36,6 +36,7 @@ type DebugReport struct {
 	Memory        uint64                 `protobuf:"varint,10,opt,name=memory,proto3" json:"memory,omitempty"`                     // bytes in use, with those that are garbage
 	Collections   uint64                 `protobuf:"varint,11,opt,name=collections,proto3" json:"collections,omitempty"`           // of garbage, since the start
 	Pause         float32                `protobuf:"fixed32,12,opt,name=pause,proto3" json:"pause,omitempty"`                      // the longest that it stopped every core since the start, in ms
+	Fetches       uint64                 `protobuf:"varint,13,opt,name=fetches,proto3" json:"fetches,omitempty"`                   // blocks that were silent while the cores fetched a new chain
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -154,11 +155,18 @@ func (x *DebugReport) GetPause() float32 {
 	return 0
 }
 
+func (x *DebugReport) GetFetches() uint64 {
+	if x != nil {
+		return x.Fetches
+	}
+	return 0
+}
+
 var File_debug_proto protoreflect.FileDescriptor
 
 const file_debug_proto_rawDesc = "" +
 	"\n" +
-	"\vdebug.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\xb6\x02\n" +
+	"\vdebug.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\xd0\x02\n" +
 	"\vDebugReport\x12\x10\n" +
 	"\x03log\x18\x01 \x01(\tR\x03log\x12 \n" +
 	"\vtemperature\x18\x02 \x01(\x01R\vtemperature\x12\x1a\n" +
@@ -172,7 +180,8 @@ const file_debug_proto_rawDesc = "" +
 	"\x06memory\x18\n" +
 	" \x01(\x04R\x06memory\x12 \n" +
 	"\vcollections\x18\v \x01(\x04R\vcollections\x12\x14\n" +
-	"\x05pause\x18\f \x01(\x02R\x05pause2;\n" +
+	"\x05pause\x18\f \x01(\x02R\x05pause\x12\x18\n" +
+	"\afetches\x18\r \x01(\x04R\afetches2;\n" +
 	"\x05Debug\x122\n" +
 	"\x03Get\x12\x16.google.protobuf.Empty\x1a\x13.stompi.DebugReportB\x9f\x01\n" +
 	"\n" +

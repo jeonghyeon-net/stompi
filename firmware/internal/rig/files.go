@@ -25,7 +25,7 @@ const biggest = 64 << 20
 // web takes no more at a time than the rig has read, so that gently can slow it.
 var web = http.Client{Timeout: 5 * time.Minute, Transport: &http.Transport{
 	ForceAttemptHTTP2: true, IdleConnTimeout: time.Minute, TLSHandshakeTimeout: 10 * time.Second,
-	HTTP2:             &http.HTTP2Config{MaxReceiveBufferPerConnection: 64 << 10, MaxReceiveBufferPerStream: 64 << 10},
+	HTTP2: &http.HTTP2Config{MaxReceiveBufferPerConnection: 64 << 10, MaxReceiveBufferPerStream: 64 << 10},
 }}
 
 // gently reads slower the fuller the pedal is, as the sound needs the memory
