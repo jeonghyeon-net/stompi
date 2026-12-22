@@ -120,13 +120,13 @@ const files: Saved[] = mode("empty")
         folder: "impulses",
         name: "4x12 V30.wav",
         size: 144000,
-        source: source("4x12 V30", "North Light", "#2b5a72", "#141a20"),
+        source: { ...source("4x12 V30", "North Light", "#2b5a72", "#141a20"), name: "Edge of the cone", gear: "cab" },
         presets: [2],
       },
       { folder: "impulses", name: "1x12 open back.wav", size: 96000, presets: [] },
       ...Array.from({ length: 240 }, (_, index) => {
         const title = "Bass preamp with every knob in every position, all channels";
-        const name = `Gain ${1 + (index % 10)} Blend ${(Math.floor(index / 10) % 6) * 2} Treble ${index < 120 ? 3 : 7} ${index % 2 ? "STD" : "ESR low"}`;
+        const name = `Gain ${1 + (index % 10)} Blend ${(Math.floor(index / 10) % 6) * 2} Treble ${index < 120 ? 3 : 7} ${index % 120 < 60 ? "STD" : "ESR low"}`;
         return {
           folder: "models",
           name: `${title} - ${name}.nam`,
@@ -152,6 +152,13 @@ const edit = (change: () => void) => {
   change();
   return wake();
 };
+Object.assign(states, {
+  kinds: kinds.map(({ name }) => name),
+  board: (...names: string[]) =>
+    edit(() => {
+      rig.chain = names.map((name) => block(name));
+    }),
+});
 async function* stream<State>(get: () => State) {
   for (;;) {
     yield get();
@@ -187,7 +194,7 @@ const trouble: Interceptor = (next) => async (request) => {
   if (states.has("new")) throw new ConnectError("Who is this?", Code.Unauthenticated);
   if (states.has("offline")) throw down();
   if (states.has("slow")) await sleep(3000);
-  if (!request.stream && states.has("failing")) {
+  if (!request.stream && states.has("failing") && !/^(Kinds|Get)$/.test(request.method.name)) {
     await sleep(300);
     throw new ConnectError("The pedal could not do that.", Code.Internal);
   }

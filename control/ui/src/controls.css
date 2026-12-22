@@ -9,11 +9,11 @@
 }
 
 .editor .controls > *,
-.place > :not(.cell) {
+.slot > :not(.cell) {
   grid-column: 1 / -1;
 }
 
-.controls > .place {
+.controls > .slot {
   display: contents;
 }
 
@@ -252,7 +252,7 @@
 
 .choices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   gap: 8px;
 }
 
@@ -264,8 +264,8 @@
 }
 
 .choices button[aria-pressed="true"] {
-  background: var(--accent);
-  color: #15120a;
+  background: var(--text);
+  color: var(--background);
 }
 
 .exact {
@@ -303,8 +303,19 @@
 }
 
 @media (width < 360px) {
+  .cell b small {
+    margin-left: 2px;
+    font-size: 11px;
+  }
+
   .words button {
     padding: 4px 2px;
     font-size: 13px;
+  }
+}
+
+@media (width >= 600px) {
+  .editor .controls {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }

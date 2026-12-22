@@ -271,10 +271,12 @@ export const Search = (properties: {
   </div>
 );
 
-export const Missing = (properties: { icon: string; title: string; text?: string; children?: JSX.Element }) => (
+export const Missing = (properties: { icon: string; title?: string; text?: string; children?: JSX.Element }) => (
   <div class="missing">
     <Icon name={properties.icon} />
-    <h2>{properties.title}</h2>
+    <Show when={properties.title}>
+      <h2>{properties.title}</h2>
+    </Show>
     <Show when={properties.text}>
       <p class="dim">{properties.text}</p>
     </Show>

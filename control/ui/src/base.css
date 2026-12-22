@@ -41,7 +41,7 @@
 body {
   position: relative;
   margin: 0 auto;
-  max-width: 512px;
+  max-width: 900px;
   height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -559,6 +559,12 @@ label.item:active {
   text-wrap: balance;
 }
 
+/* What is missing stands in the middle of the page. */
+main > :has(> .missing) {
+  flex: 1;
+  display: grid;
+}
+
 /* A panel from below. */
 .scrim {
   position: absolute;
@@ -737,4 +743,12 @@ body:has(.scrim) .toast {
 
 .space {
   flex: 1;
+}
+
+/* A tablet */
+@media (width >= 600px) {
+  .sheet {
+    max-width: 600px;
+    margin: 0 auto;
+  }
 }

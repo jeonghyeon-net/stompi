@@ -232,6 +232,8 @@
 
 .microphones img {
   height: 64px;
+  max-width: 100%;
+  object-fit: contain;
 }
 
 .microphones [aria-checked="true"] {
@@ -332,5 +334,15 @@
   .looper .side {
     width: 60px;
     height: 60px;
+  }
+}
+
+@media (width >= 600px) {
+  .field,
+  .faders,
+  .microphones {
+    width: 100%;
+    max-width: 600px;
+    justify-self: center;
   }
 }

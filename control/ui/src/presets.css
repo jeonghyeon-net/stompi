@@ -69,6 +69,11 @@
   color: var(--accent);
 }
 
+.preset .line small,
+.preset .line b {
+  flex: none;
+}
+
 .preset .tool {
   position: absolute;
   top: 4px;

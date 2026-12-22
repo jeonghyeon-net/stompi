@@ -90,8 +90,12 @@
 
 @media (width < 360px) {
   .dock {
-    grid-template-columns: 76px minmax(0, 1fr) repeat(3, 44px);
+    grid-template-columns: 88px minmax(0, 1fr) repeat(3, 44px);
     gap: 6px;
+  }
+
+  .dock:not(.feet) .tempo i {
+    display: none;
   }
 }
 
@@ -115,6 +119,29 @@
   height: 116px;
   border-radius: 0;
   background: none;
+}
+
+/* What the feet need least gives way to a long chain. */
+.crowded .live {
+  height: calc(72px + var(--top));
+}
+
+.crowded .live h1 {
+  -webkit-line-clamp: 1;
+  font-size: 32px;
+}
+
+.crowded .feet .steps-pair {
+  height: 72px;
+}
+
+.crowded .feet .steps-pair .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.crowded p.facts-line {
+  display: none;
 }
 
 .feet .steps-pair button {
@@ -180,10 +207,9 @@
   }
 }
 
-/* Without blocks, or without the pedal */
+/* Without blocks */
 
-.empty,
-.no-pedal {
+.empty {
   flex: 1;
   min-height: 0;
   padding: 0 16px;
@@ -196,18 +222,9 @@
   text-align: center;
 }
 
-.empty > p,
-.no-pedal > p {
+.empty > p {
   max-width: 20rem;
   color: var(--dim);
-}
-
-.no-pedal .icon {
-  width: 64px;
-  height: 64px;
-  stroke-width: 1;
-  color: var(--accent);
-  animation: wait 1.2s ease-in-out infinite alternate;
 }
 
 .starters {
@@ -298,6 +315,6 @@
   pointer-events: none;
 }
 
-.board.unlinked > .no-pedal {
+.board.unlinked > .missing {
   opacity: 1;
 }

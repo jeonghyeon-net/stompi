@@ -1,6 +1,7 @@
 /**
  * The states of the stand-ins for the pedal and for TONE3000, for looking at every page in all of them. Several at
- * once: ?mock=failing,48. While the page runs, stand.set("offline") and stand.clear("offline") change them.
+ * once: ?mock=failing,48. While the page runs, stand.set("offline") and stand.clear("offline") change them,
+ * and stand.board("fuzz", "crunch") puts any of stand.kinds on the board.
  *
  * A number: as many blocks on the board. empty: nothing saved. full: all 128 presets. long: long names.
  * offline: no pedal. new: the pedal does not know the phone. slow: three seconds for each answer. failing: every

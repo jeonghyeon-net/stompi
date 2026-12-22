@@ -252,8 +252,8 @@ const nothingIn: Record<string, string> = {
 const Closed = () => (
   <Missing
     icon="lock"
-    title="Sign in to see all tones"
-    text="With a free TONE3000 account you can search every tone and get it for the pedal."
+    title="Sign in to TONE3000"
+    text="With a free account you can search every tone, keep favorites, and get tones for the pedal."
   >
     <button type="button" class="wide strong" onClick={() => setSigning(true)}>
       Sign in

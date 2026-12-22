@@ -240,7 +240,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
       </Show>
       <For each={shown()}>
         {(name) => (
-          <div class="place" classList={{ idle: !works().includes(name) }}>
+          <div class="slot" classList={{ idle: !works().includes(name) }}>
             <Control name={name} />
           </div>
         )}

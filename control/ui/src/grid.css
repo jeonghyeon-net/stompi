@@ -63,14 +63,13 @@
 }
 
 .tile .small.small {
-  font-size: 11px;
+  font-size: 10.5px;
   line-height: 12px;
+  text-wrap: wrap;
 }
 
-.tile .line {
-  display: block;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.tile .line.line {
+  font-size: 10px;
 }
 
 .blocks.moving {
@@ -112,18 +111,19 @@
   content: "";
   position: absolute;
   z-index: 1;
-  top: calc(var(--tall) - 12px);
+  top: calc(var(--tall) - var(--lamp));
   right: 12%;
-  width: 12px;
-  height: 12px;
+  --lamp: min(12px, var(--tall) / 4);
+  width: var(--lamp);
+  height: var(--lamp);
   border-radius: 50%;
   background: var(--on);
   box-shadow:
-    0 0 0 3px var(--background),
-    0 0 12px 3px rgb(123 226 123 / 0.6);
+    0 0 0 2px var(--background),
+    0 0 10px 2px rgb(123 226 123 / 0.6);
 }
 
 .feet .tile.off::before {
   background: #4a5057;
-  box-shadow: 0 0 0 3px var(--background);
+  box-shadow: 0 0 0 2px var(--background);
 }

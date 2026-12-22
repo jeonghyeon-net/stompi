@@ -398,6 +398,7 @@
 }
 
 button.link,
+.item .link,
 .links .link {
   min-height: 44px;
   display: inline-flex;
@@ -693,5 +694,20 @@ button.link,
   .shelf {
     scrollbar-width: thin;
     scrollbar-color: #6b737b transparent;
+  }
+}
+
+@media (width >= 600px) {
+  .grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .spot .card:first-child {
+    grid-area: span 2 / span 2;
+  }
+
+  .spot .card:first-child .shot {
+    flex: 1;
+    aspect-ratio: auto;
   }
 }

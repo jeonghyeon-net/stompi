@@ -101,6 +101,10 @@
   background: #0b0c0e;
 }
 
+.kinds .missing {
+  padding: 48px 20px;
+}
+
 .explore {
   padding-right: 14px;
 }

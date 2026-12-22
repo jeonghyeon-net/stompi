@@ -6,7 +6,7 @@ import type { Kind } from "./gen/rig_pb";
 import { speakerCabinet } from "./names";
 import { about, Files } from "./pack";
 import { type Pack, packs, player } from "./packs";
-import { Icon, Picture, Search, Sheet } from "./parts";
+import { Icon, Missing, Picture, Search, Sheet } from "./parts";
 import { toggle } from "./search";
 import { catalog, group, groups } from "./state";
 import "./picker.css";
@@ -177,11 +177,19 @@ export function Picker(properties: {
                 </Line>
               )}
             </For>
-            <Show when={text() && !kinds().length && !matching().length}>
-              <p class="dim center">Nothing here has that name.</p>
-            </Show>
-            <Show when={!text() && chosen() === "favorites" && !kinds().length && !matching().length}>
-              <p class="dim center">Tap the star of a pedal, an amp or a tone to find it here.</p>
+            <Show when={!kinds().length && !matching().length}>
+              <Show
+                when={text()}
+                fallback={
+                  <Missing
+                    icon="star"
+                    title="No favorites yet"
+                    text="Tap the star of a pedal, an amp or a tone, and it waits here."
+                  />
+                }
+              >
+                <Missing icon="search" title="Nothing here has that name" />
+              </Show>
             </Show>
             <Show when={text() || captured[chosen()]}>
               <button

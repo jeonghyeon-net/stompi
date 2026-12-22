@@ -47,12 +47,12 @@ function arrange(count: number, width: number, height: number) {
       .filter((across) => across >= Math.min(3, count))
       .map((across) => {
         const rows = Math.ceil(count / across);
-        const tall = Math.min((width / across) * 1.05, height / rows - label - gap, 124);
+        const tall = Math.min((width / across) * 1.05, height / rows - label - gap, Math.max(124, width / 4.5));
         return { across, rows, label, gap, tall };
       })
       .reduce((best, next) => (next.tall > best.tall + 1 ? next : best));
-  const roomy = tries(6, 26, 14);
-  const best = roomy.tall < 34 ? tries(8, 13, 10) : roomy; // a small phone and a long chain
+  const roomy = tries(Math.max(6, Math.floor(width / 90)), 26, 12);
+  const best = roomy.tall < 29 ? tries(8, 13, 10) : roomy; // a small phone and a long chain
   const tall = Math.max(20, best.tall);
   return { ...best, tall, wide: width / best.across, high: tall + best.label + best.gap };
 }
@@ -203,7 +203,7 @@ export function Grid(properties: { choose: (block: Block) => void; feet: boolean
                 {...hand(block)}
               >
                 <Look block={block} />
-                <span classList={{ small: layout().across > 4 }}>{called(block)}</span>
+                <span classList={{ small: layout().wide < 80, line: layout().label < 26 }}>{called(block)}</span>
               </button>
             );
           }}

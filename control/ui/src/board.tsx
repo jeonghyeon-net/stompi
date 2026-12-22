@@ -6,7 +6,7 @@ import { Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Grid, plays } from "./grid";
 import { starters } from "./names";
-import { away, Icon, Sheet, setTab, setTuning, stayAwake } from "./parts";
+import { Away, Icon, Sheet, setTab, setTuning, stayAwake } from "./parts";
 import { Levels, levels } from "./pedal";
 import { Picker } from "./picker";
 import { arrived, near, playing, save, step } from "./presets";
@@ -90,8 +90,8 @@ export function Board() {
   };
   return (
     <>
-      <section class="page board" classList={{ unlinked: !rigState() }}>
-        <Show when={there()} fallback={<NoPedal />}>
+      <section class="page board" classList={{ unlinked: !rigState(), crowded: chain.length > 24 }}>
+        <Show when={there()} fallback={<Away />}>
           <Show when={feet()} fallback={<Head />}>
             <Live />
           </Show>
@@ -306,11 +306,3 @@ function Empty() {
     </div>
   );
 }
-
-const NoPedal = () => (
-  <div class="no-pedal">
-    <Icon name="pedal" />
-    <h2>{away().title}</h2>
-    <p>{away().text}</p>
-  </div>
-);

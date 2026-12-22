@@ -1,4 +1,5 @@
 import { createEffect, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
+import { Missing } from "./parts";
 import type { Page } from "./tone3000";
 
 /** A list that gets its next page before its end comes into sight. */
@@ -57,15 +58,14 @@ export function Pages<Item>(properties: {
         </Show>
       </div>
       <Show when={state() === "end" && !items().length}>
-        <p class="missing dim">{properties.empty}</p>
+        <Missing icon="search" text={properties.empty} />
       </Show>
       <Show when={state() === "failed"}>
-        <div class="missing">
-          <p class="dim">{problem()}</p>
-          <button type="button" class="chip" onClick={load}>
+        <Missing icon="tones" text={problem()}>
+          <button type="button" class="wide" onClick={load}>
             Try again
           </button>
-        </div>
+        </Missing>
       </Show>
       <Show when={state() === "more"}>
         <div ref={(end) => seen.observe(end)} />

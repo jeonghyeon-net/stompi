@@ -105,7 +105,7 @@ export function Choice(properties: { hold: Hold }) {
         classList={{ short: `${title}${choices.join("")}`.length < 28 && choices.length < 4 }}
         style={{
           "--across":
-            choices.length === 4 && choices.join().length > 28
+            choices.length === 4 && (choices.join().length > 28 || choices.some((choice) => choice.length > 8))
               ? 2
               : Math.min(choices.length, choices.length > 4 ? 3 : 4),
         }}

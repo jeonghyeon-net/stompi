@@ -1,6 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { gears } from "./filters";
-import { about, amount, Files, menu, packMenu } from "./pack";
+import { amount, Files, menu, packMenu, things, type } from "./pack";
 import { packs } from "./packs";
 import { Away, Icon, Missing, Picture, Search } from "./parts";
 import { library } from "./state";
@@ -67,7 +67,7 @@ export function Saved() {
                     </small>
                     <small>
                       {[
-                        about(pack),
+                        only ? type(only) : things(pack),
                         amount(pack.files.reduce((sum, file) => sum + file.size, 0)),
                         presets && `in ${presets} preset${presets > 1 ? "s" : ""}`,
                       ]
