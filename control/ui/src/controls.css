@@ -251,8 +251,18 @@
 
 .choices {
   display: grid;
-  grid-template-columns: repeat(var(--across), 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+}
+
+/* One that is left over takes the whole row. */
+.choices.pairs {
+  grid-template-columns: 1fr 1fr;
+}
+
+.choices:not(.pairs) :last-child:nth-child(3n + 1),
+.choices.pairs :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .choices button {

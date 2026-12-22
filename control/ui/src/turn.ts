@@ -109,7 +109,9 @@ export function nudge({ range, value, set, step }: Hold, by: 1 | -1) {
 
 const notes: Record<string, string> = { ".": " dotted", t: " triplet" };
 export const noteName = (choice: string) =>
-  choice === "led" ? "LED" : choice.replace(/(\/\d+)([.t])$/, (_, note, ending) => note + notes[ending]);
+  choice === "led"
+    ? "LED"
+    : choice.replace(/^([A-G])#$/, "$1♯").replace(/(\/\d+)([.t])$/, (_, note, ending) => note + notes[ending]);
 
 /** How long a note of the tempo is, in seconds: "1/8." has the dot of a dotted one. */
 function lasting(note: string, tempo: number) {

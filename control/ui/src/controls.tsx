@@ -165,9 +165,8 @@ export function Choice(properties: { hold: Hold }) {
   return <Knob hold={{ ...hold, set: place, next: (by) => place(hold.value() + Math.sign(by)), exact: hold }} list />;
 }
 
-/** Two or three beside each other: as many as the longest leaves room for, and none left alone in the last row. */
-const columns = (choices: string[]) =>
-  choices.length % 3 === 1 || choices.some((choice) => noteName(choice).length > 13) ? 2 : 3;
+/** Two beside each other instead of three */
+const pairs = (choices: string[]) => choices.length === 4 || choices.some((choice) => noteName(choice).length > 13);
 
 /** The sheet for a precise value, or for a long list. */
 export const Asked = () => (
@@ -175,7 +174,7 @@ export const Asked = () => (
     {(hold) => (
       <PedalSheet title={hold.range.title} close={() => setAsked()} here={hold.here}>
         <Show when={hold.range.choices.length} fallback={<Exact hold={hold} />}>
-          <div class="choices" style={{ "--across": columns(hold.range.choices) }}>
+          <div class="choices" classList={{ pairs: pairs(hold.range.choices) }}>
             <For each={hold.range.choices}>
               {(choice, index) => (
                 <button
