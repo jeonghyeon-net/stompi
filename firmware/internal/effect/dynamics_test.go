@@ -9,25 +9,25 @@ import (
 func init() {
 	deep := map[string]float32{"threshold": -55, "ratio": 20, "release": 60, "makeup": 25}
 	setup("compressor", "attack", deep)
-	setup("compressor", "lowcut", map[string]float32{"threshold": -50, "ratio": 20, "release": 60, "makeup": 25})
+	setup("compressor", "low-cut", map[string]float32{"threshold": -50, "ratio": 20, "release": 60, "makeup": 25})
 	setup("compressor", "release", map[string]float32{"threshold": -55, "ratio": 20, "makeup": 25})
 	setup("compressor", "knee", map[string]float32{"threshold": -25, "ratio": 20, "release": 60})
-	setup("fet", "attack", map[string]float32{"input": 40, "release": 60, "ratio": 2, "grit": 0})
-	setup("fet", "release", map[string]float32{"input": 40})
+	setup("transistor-compressor", "attack", map[string]float32{"input": 40, "release": 60, "ratio": 2, "grit": 0})
+	setup("transistor-compressor", "release", map[string]float32{"input": 40})
 	setup("sustainer", "attack", map[string]float32{"sustain": 100, "release": 60})
 	setup("sustainer", "release", map[string]float32{"sustain": 100})
-	setup("gate", "hysteresis", map[string]float32{"threshold": -28, "release": 10})
-	setup("gate", "attack", map[string]float32{"threshold": -28, "hysteresis": 0, "hold": 0})
-	setup("gate", "hold", map[string]float32{"threshold": -20, "hysteresis": 0, "release": 10})
-	setup("gate", "release", map[string]float32{"threshold": -20, "hysteresis": 0, "hold": 0})
-	setup("gate", "range", map[string]float32{"threshold": -20})
-	setup("parametric", "frequency1", map[string]float32{"gain1": 15})
-	setup("parametric", "frequency2", map[string]float32{"gain2": 15})
-	setup("parametric", "q2", map[string]float32{"gain2": 15})
-	setup("parametric", "frequency3", map[string]float32{"gain3": 15})
-	setup("parametric", "q3", map[string]float32{"gain3": 15, "frequency3": 700})
-	setup("parametric", "frequency4", map[string]float32{"gain4": 15})
-	setup("multiband", "high", map[string]float32{"gain2": -6, "gain3": 24})
+	setup("noise-gate", "hysteresis", map[string]float32{"threshold": -28, "release": 10})
+	setup("noise-gate", "attack", map[string]float32{"threshold": -28, "hysteresis": 0, "hold": 0})
+	setup("noise-gate", "hold", map[string]float32{"threshold": -20, "hysteresis": 0, "release": 10})
+	setup("noise-gate", "release", map[string]float32{"threshold": -20, "hysteresis": 0, "hold": 0})
+	setup("noise-gate", "range", map[string]float32{"threshold": -20})
+	setup("parametric-equalizer", "frequency1", map[string]float32{"gain1": 15})
+	setup("parametric-equalizer", "frequency2", map[string]float32{"gain2": 15})
+	setup("parametric-equalizer", "quality2", map[string]float32{"gain2": 15})
+	setup("parametric-equalizer", "frequency3", map[string]float32{"gain3": 15})
+	setup("parametric-equalizer", "quality3", map[string]float32{"gain3": 15, "frequency3": 700})
+	setup("parametric-equalizer", "frequency4", map[string]float32{"gain4": 15})
+	setup("multi-band-compressor", "high", map[string]float32{"gain2": -6, "gain3": 24})
 	hum := map[string]float32{"harmonics": notches, "width": 60}
 	setup("hum", "mains", hum)
 	setup("hum", "harmonics", hum)
@@ -141,7 +141,7 @@ func TestLinked(t *testing.T) {
 	for i, v := range testSound {
 		quiet[i] = 0.01 * v
 	}
-	for _, name := range []string{"gate", "compressor", "opto", "fet", "sustainer", "multiband", "limiter", "swell", "transient"} {
+	for _, name := range []string{"noise-gate", "compressor", "optical-compressor", "transistor-compressor", "sustainer", "multi-band-compressor", "limiter", "swell", "transient"} {
 		k := Find(name)
 		if k == nil {
 			t.Fatal(name)
@@ -185,7 +185,7 @@ func TestLimiterCeiling(t *testing.T) {
 
 // With the crossovers anywhere and no cut, the three bands add up flat.
 func TestMultibandFlat(t *testing.T) {
-	k := Find("multiband")
+	k := Find("multi-band-compressor")
 	for _, hz := range []float64{50, 100, 220, 700, 1800, 3000, 9000} {
 		got := eqGain(k, hz, map[string]float32{"ratio": 1, "gain1": 0, "gain2": 0, "gain3": 0})
 		if math.Abs(got) > 0.1 {
@@ -197,7 +197,7 @@ func TestMultibandFlat(t *testing.T) {
 // The optical cell lets go of its first half soon and of the rest slowly, the
 // slower the longer it was lit.
 func TestOptoRelease(t *testing.T) {
-	k := Find("opto")
+	k := Find("optical-compressor")
 	left := func(lit float64) (soon, later float64) {
 		in := sine(1000, 0.5, int((lit+1)*Rate))
 		for i := int(lit * Rate); i < len(in); i++ {
@@ -289,7 +289,7 @@ func TestHum(t *testing.T) {
 func TestDynamicsAliasing(t *testing.T) {
 	const hz = 4500
 	for name, values := range map[string]map[string]float32{
-		"opto": {"warmth": 100}, "fet": {"grit": 100, "release": 500}, "sustainer": {"release": 1000}, "exciter": {"highs": 100, "lows": 100},
+		"optical-compressor": {"warmth": 100}, "transistor-compressor": {"grit": 100, "release": 500}, "sustainer": {"release": 1000}, "exciter": {"highs": 100, "lows": 100},
 	} {
 		out := settled(Find(name), hz, 0.3, values)
 		loud := at(out, hz)
@@ -309,7 +309,7 @@ func TestDynamicsAliasing(t *testing.T) {
 // click, except where a fast attack is what was asked for.
 func TestDynamicsKnobs(t *testing.T) {
 	in := sine(220, 0.2, 2*Rate)
-	for _, name := range []string{"compressor", "opto", "fet", "sustainer", "multiband", "limiter", "swell", "transient", "tilt", "exciter", "hum", "widener", "stereo", "level", "eq", "parametric"} {
+	for _, name := range []string{"compressor", "optical-compressor", "transistor-compressor", "sustainer", "multi-band-compressor", "limiter", "swell", "transient", "tilt", "exciter", "hum", "widener", "stereo", "level", "graphic-equalizer", "parametric-equalizer"} {
 		k := Find(name)
 		for i, param := range k.Params {
 			var steady float64
@@ -332,7 +332,7 @@ func TestDynamicsKnobs(t *testing.T) {
 
 func TestDynamicsAllocs(t *testing.T) {
 	ctx := Context{Tempo: 120}
-	for _, name := range []string{"gate", "compressor", "opto", "fet", "sustainer", "multiband", "limiter", "swell", "transient", "tilt", "exciter", "hum", "widener", "stereo"} {
+	for _, name := range []string{"noise-gate", "compressor", "optical-compressor", "transistor-compressor", "sustainer", "multi-band-compressor", "limiter", "swell", "transient", "tilt", "exciter", "hum", "widener", "stereo"} {
 		k := Find(name)
 		b, p, l, r := k.New(), k.Defaults(), sine(220, 0.5, Frames), sine(220, 0.5, Frames)
 		if n := testing.AllocsPerRun(100, func() {

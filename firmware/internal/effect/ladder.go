@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "ladder", Title: "Ladder Filter", Group: "filter",
-		About: "The fat, resonant low pass of analog synths",
+		About: "The fat, resonant low pass of analog synthesizers",
 		New:   func() Block { return newLadderFilter() },
 		Params: append([]Param{
 			hzKnob("cutoff", "Cutoff", 60, 8000, 500),

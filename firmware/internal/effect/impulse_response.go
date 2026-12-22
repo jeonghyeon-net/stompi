@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "cabinet", Title: "IR", Group: "cabinet",
+	register(&Kind{Name: "impulse-response", Title: "Impulse Response", Group: "cabinet",
 		About: "A real cabinet captured as an impulse response, from TONE3000",
 		Files: "impulses",
 		New:   func() Block { return &cabinet{} },

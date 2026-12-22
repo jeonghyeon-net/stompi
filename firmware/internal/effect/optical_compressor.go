@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	register(&Kind{Name: "opto", Title: "Optical Compressor", Group: "dynamics",
+	register(&Kind{Name: "optical-compressor", Title: "Optical Compressor", Group: "dynamics",
 		About: "Slow and smooth, levels without being heard",
 		New:   func() Block { return linked(&opto{}) },
 		Params: []Param{

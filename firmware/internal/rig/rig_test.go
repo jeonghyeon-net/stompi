@@ -1,6 +1,7 @@
 package rig
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -181,6 +182,32 @@ func TestMovePreset(t *testing.T) {
 	}
 }
 
+// TestRenamedKinds reads a preset that was saved when kinds had other names.
+func TestRenamedKinds(t *testing.T) {
+	dir := t.TempDir()
+	r, _, _ := open(t, dir)
+	preset := &proto.Preset{Name: "old"}
+	for old, kind := range renamed {
+		if effect.Find(kind) == nil || effect.Find(old) != nil {
+			t.Errorf("%q became %q", old, kind)
+		}
+		preset.Chain = append(preset.Chain, &proto.Block{Id: uint32(len(preset.Chain) + 1), Kind: old})
+	}
+	preset.Chain = append(preset.Chain, &proto.Block{Id: 99, Kind: "chorus"})
+	if err := r.put(map[int]*proto.Preset{3: preset}); err != nil {
+		t.Fatal(err)
+	}
+	r, _, _ = open(t, dir)
+	for i, kind := range r.library.Get().Gear[3].Kinds {
+		if old := preset.Chain[i].Kind; kind != cmp.Or(renamed[old], old) {
+			t.Errorf("%q came out as %q", old, kind)
+		}
+	}
+	if _, err := r.prepare(r.presets[3], func() {}); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestTempo(t *testing.T) {
 	r, _, bypassed := open(t, t.TempDir())
 	start := time.Now()
@@ -252,7 +279,7 @@ func TestFiles(t *testing.T) {
 	}
 	ok(r.Fetch(ctx, &proto.FetchRequest{File: f, Url: server.URL, Token: "secret"}))
 	ok(r.Add(ctx, &proto.AddRequest{Kind: "level"}))
-	ok(r.Add(ctx, &proto.AddRequest{Kind: "cabinet"}))
+	ok(r.Add(ctx, &proto.AddRequest{Kind: "impulse-response"}))
 	ok(r.Choose(ctx, &proto.ChooseRequest{Id: r.state.Get().Chain[0].Id, File: "a.wav"}))
 	ok(r.Save(ctx, &proto.SaveRequest{Place: 3, Name: "Mine"}))
 	ok(r.RenameFile(ctx, &proto.RenameFileRequest{File: f, Name: "b.wav"}))
@@ -307,11 +334,11 @@ func TestGently(t *testing.T) {
 // A preset may be from before a kind got more knobs.
 func TestOldPreset(t *testing.T) {
 	r := New(effect.NewEngine(), func() {})
-	b := &proto.Block{Id: 1, Kind: "amp", Values: []float32{3}}
+	b := &proto.Block{Id: 1, Kind: "neural-amp-modeler", Values: []float32{3}}
 	if _, err := r.slot(b); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(effect.Find("amp").Params); len(b.Values) != n || b.Values[0] != 3 {
+	if n := len(effect.Find("neural-amp-modeler").Params); len(b.Values) != n || b.Values[0] != 3 {
 		t.Errorf("values %v of %d knobs", b.Values, n)
 	}
 }
@@ -374,9 +401,9 @@ func TestDifference(t *testing.T) {
 		&proto.File{Folder: "models", Name: "a"}, &proto.File{Folder: "models", Name: "b", Size: 1}, &proto.File{Folder: "models", Name: "c"})
 	now := library(map[int]string{0: "One", 2: "Three", 3: "Four"},
 		&proto.File{Folder: "models", Name: "a"}, &proto.File{Folder: "models", Name: "b", Size: 2}, &proto.File{Folder: "models", Name: "d"})
-	now.Gear[3].Kinds = []string{"eq"}
+	now.Gear[3].Kinds = []string{"graphic-equalizer"}
 	change := difference(before, now)
-	if len(change.Presets) != 3 || change.Presets[1].Name != "" || change.Presets[2].Name != "Three" || change.Presets[3].Gear.Kinds[0] != "eq" ||
+	if len(change.Presets) != 3 || change.Presets[1].Name != "" || change.Presets[2].Name != "Three" || change.Presets[3].Gear.Kinds[0] != "graphic-equalizer" ||
 		len(change.Files) != 2 || change.Files[0].Name != "b" || change.Files[1].Name != "d" ||
 		len(change.Gone) != 1 || change.Gone[0].Name != "c" {
 		t.Errorf("changes %v", change)
@@ -401,7 +428,7 @@ func TestFull(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _, _ := open(t, dir)
-	amp := &proto.AddRequest{Kind: "amp", File: "a.nam", Place: 99}
+	amp := &proto.AddRequest{Kind: "neural-amp-modeler", File: "a.nam", Place: 99}
 	refused := func(_ *emptypb.Empty, err error) {
 		t.Helper()
 		if err == nil {
@@ -424,7 +451,7 @@ func TestFull(t *testing.T) {
 		ok(r.Remove(ctx, &proto.BlockRequest{Id: block.Id}))
 	}
 	half := r.state.Get().Full
-	ok(r.Add(ctx, &proto.AddRequest{Kind: "pingpong", Place: 99}))
+	ok(r.Add(ctx, &proto.AddRequest{Kind: "ping-pong", Place: 99}))
 	stereo := r.state.Get().Chain[amps/2].Id
 	ok(r.Add(ctx, amp)) // the twin of which leaves no room for those of the others
 	refused(r.Move(ctx, &proto.MoveRequest{Id: stereo, Place: 0}))
@@ -472,7 +499,7 @@ func BenchmarkLoad(b *testing.B) {
 		b.Fatal(err)
 	}
 	r, _, _ := open(b, dir)
-	for _, request := range []*proto.AddRequest{{Kind: "overdrive"}, {Kind: "amp", File: "a.nam"}, {Kind: "delay"}, {Kind: "reverb"}} {
+	for _, request := range []*proto.AddRequest{{Kind: "overdrive"}, {Kind: "neural-amp-modeler", File: "a.nam"}, {Kind: "delay"}, {Kind: "reverb"}} {
 		request.Place = most
 		if _, err := r.Add(background, request); err != nil {
 			b.Fatal(err)

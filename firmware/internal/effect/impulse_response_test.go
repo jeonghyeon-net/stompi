@@ -109,7 +109,7 @@ func roomIR(rate int, seconds float64, seed uint64) []float64 {
 
 func loaded(t testing.TB, file []byte) *cabinet {
 	t.Helper()
-	c := Find("cabinet").New().(*cabinet)
+	c := Find("impulse-response").New().(*cabinet)
 	if err := c.Load("test.wav", file); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestTrueStereo(t *testing.T) {
 	data := encode(file, 48000, 3, 32, 1, false)
 	data[22] = 4
 	binary.LittleEndian.PutUint16(data[32:], 16)
-	for _, kind := range []string{"cabinet", "space"} {
+	for _, kind := range []string{"impulse-response", "impulse-response-reverb"} {
 		for side := range 2 {
 			b, p := load(t, kind, data).(Stereo), Find(kind).Defaults()
 			p[Find(kind).index("mix")] = 100
@@ -180,7 +180,7 @@ func rms(x []float32) float64 {
 }
 
 func TestCabinetFormats(t *testing.T) {
-	k := Find("cabinet")
+	k := Find("impulse-response")
 	in := guitar(2, 82.4, 196, 329.6)
 	// before a file it leaves the sound alone
 	if out := play(k.New(), k, in, nil); peak(out) != peak(in) || rms(out) != rms(in) {
@@ -235,7 +235,7 @@ func TestCabinetConvolves(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := all[0]
-	k := Find("cabinet")
+	k := Find("impulse-response")
 	in := guitar(1, 110, 220)
 	got := play(loaded(t, file), k, in, nil)
 	var worst, most float64
@@ -255,7 +255,7 @@ func TestCabinetConvolves(t *testing.T) {
 // TestCabinetLoudness loads very different cabinets: each must play a
 // guitar within 1 dB of the others.
 func TestCabinetLoudness(t *testing.T) {
-	k := Find("cabinet")
+	k := Find("impulse-response")
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
 	var levels []float64
 	for _, ir := range [][]float64{
@@ -282,7 +282,7 @@ func TestCabinetLoudness(t *testing.T) {
 }
 
 func TestCabinetAllocs(t *testing.T) {
-	k := Find("cabinet")
+	k := Find("impulse-response")
 	c, p := loaded(t, encode(cabinetIR(48000, 5000, 0.3), 48000, 1, 24, 2, false)), k.Defaults()
 	x := make([]float32, Frames)
 	var ctx Context

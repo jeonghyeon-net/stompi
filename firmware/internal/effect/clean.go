@@ -1,12 +1,12 @@
 package effect
 
 func init() {
-	register(&Kind{Name: "clean", Title: "Clean Amp", Group: "amp",
+	register(&Kind{Name: "clean", Title: "Clean Amp", Group: "amplifier",
 		About: "Wide, glassy cleans with a bright switch",
 		New:   func() Block { return newAmplifier(&cleanAmp) },
 		Params: []Param{
 			percentKnob("gain", "Gain", 0, 40), brightSwitch(1),
-			percentKnob("bass", "Bass", 0, 45), percentKnob("mid", "Mid", 0, 50), percentKnob("treble", "Treble", 0, 55),
+			percentKnob("bass", "Bass", 0, 45), percentKnob("middle", "Middle", 0, 50), percentKnob("treble", "Treble", 0, 55),
 			percentKnob("presence", "Presence", 0, 40), levelParam,
 		}})
 }

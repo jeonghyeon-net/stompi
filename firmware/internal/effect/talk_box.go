@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	register(&Kind{Name: "talkbox", Title: "Talking Filter", Group: "filter",
+	register(&Kind{Name: "talk-box", Title: "Talking Filter", Group: "filter",
 		About: "Says vowels as you play",
 		New:   func() Block { return newTalkbox() },
 		Params: append([]Param{

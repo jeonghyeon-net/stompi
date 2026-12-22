@@ -263,7 +263,7 @@ func TestEveryKindHasItsOwnSound(t *testing.T) {
 }
 
 // neutral are the kinds that do nothing until a knob is turned, as they should.
-var neutral = map[string]bool{"level": true, "eq": true, "parametric": true}
+var neutral = map[string]bool{"level": true, "graphic-equalizer": true, "parametric-equalizer": true}
 
 func (k *Kind) index(name string) int {
 	for i, p := range k.Params {

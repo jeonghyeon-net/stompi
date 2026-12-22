@@ -101,7 +101,7 @@ func harmonicsOf(k *Kind, hz, amplitude float64, values map[string]float32) floa
 // clean with its gain down and breaks up with it all the way up.
 func TestAmps(t *testing.T) {
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
-	cabinet := Find("speaker")
+	cabinet := Find("speaker-cabinet")
 	for name := range gains {
 		k := Find(name)
 		out := play(k.New(), k, in, nil)
@@ -120,7 +120,7 @@ func TestAmps(t *testing.T) {
 
 // No two amps sound alike, not even into the same cabinet.
 func TestAmpsApart(t *testing.T) {
-	cabinet := Find("speaker")
+	cabinet := Find("speaker-cabinet")
 	for _, into := range []bool{false, true} {
 		all := map[string]picture{}
 		for name := range gains {
@@ -163,7 +163,7 @@ func TestAmpAliasing(t *testing.T) {
 
 // Turning a knob makes no step larger than the sound has by itself.
 func TestAmpClicks(t *testing.T) {
-	names := []string{"speaker"}
+	names := []string{"speaker-cabinet"}
 	for name := range gains {
 		names = append(names, name)
 	}

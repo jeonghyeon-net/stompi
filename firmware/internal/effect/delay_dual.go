@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	right := sweepSync
-	right.Name, right.Title = "syncright", "Sync right"
+	right.Name, right.Title = "sync-right", "Sync right"
 	p := echoKnobs(375, 60, 50, cutKnobs(80, 8000,
 		Param{Name: "right", Title: "Time right", Unit: "ms", Min: 20, Max: 2000, Default: 560, Log: true},
 		right,

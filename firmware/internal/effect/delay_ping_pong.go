@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	register(&Kind{Name: "pingpong", Title: "Ping-Pong Delay", Group: "delay",
+	register(&Kind{Name: "ping-pong", Title: "Ping-Pong Delay", Group: "delay",
 		About:  "Repeats that jump from side to side",
 		New:    func() Block { return wide(newPingpong()) },
 		Params: echoKnobs(260, 70, 60, cutKnobs(100, 6000, percentKnob("width", "Width", 0, 100))...)})

@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "exciter", Title: "Exciter", Group: "eq",
+	register(&Kind{Name: "exciter", Title: "Exciter", Group: "equalizer",
 		About: "New sparkle on top and weight below",
 		New:   func() Block { return &exciter{} },
 		Params: []Param{

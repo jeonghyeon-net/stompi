@@ -7,7 +7,7 @@ import (
 )
 
 func TestSpeaker(t *testing.T) {
-	k := Find("speaker")
+	k := Find("speaker-cabinet")
 	level := func(hz float64, values map[string]float32) float64 { return at(settled(k, hz, 0.01, values), hz) }
 	for _, c := range []struct {
 		what        string
@@ -42,7 +42,7 @@ func TestSpeaker(t *testing.T) {
 // The amps and the cabinet sound the same in blocks of any size, and turning
 // their knobs allocates nothing.
 func TestAmpBlocks(t *testing.T) {
-	names := []string{"speaker"}
+	names := []string{"speaker-cabinet"}
 	for name := range gains {
 		names = append(names, name)
 	}

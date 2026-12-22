@@ -24,7 +24,7 @@ func secondsKnob(name, title string, least, most, normal float32) Param {
 }
 
 func preKnob(normal float32) Param {
-	return Param{Name: "pre", Title: "Pre-delay", Unit: "ms", Max: 250, Default: normal}
+	return Param{Name: "pre-delay", Title: "Pre-delay", Unit: "ms", Max: 250, Default: normal}
 }
 
 func lowKnob(normal float32) Param {
@@ -60,7 +60,7 @@ func newReverb(s space, params []Param) *reverb {
 		return slices.IndexFunc(params, func(p Param) bool { return p.Name == name })
 	}
 	r := &reverb{space: s, params: params, knobs: make([]float32, len(params)),
-		pre: index("pre"), low: index("low"), high: index("high"), mix: index("mix")}
+		pre: index("pre-delay"), low: index("low"), high: index("high"), mix: index("mix")}
 	if r.pre >= 0 {
 		for i := range r.line {
 			r.line[i] = signal.NewRing(Rate / 4)

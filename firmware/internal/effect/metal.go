@@ -7,12 +7,12 @@ func init() {
 		return Param{Name: name, Title: title, Unit: "dB", Min: -15, Max: 15, Default: normal}
 	}
 	register(&Kind{Name: "metal", Title: "Metal", Group: "drive",
-		About: "Scooped, tight high gain with a sweepable mid",
+		About: "Scooped, tight high gain with a middle to sweep",
 		New:   newMetal,
 		Params: driveParams(percentKnob("gain", "Gain", 0, 65),
 			Param{Name: "tight", Title: "Tight", Unit: "Hz", Min: 40, Max: 1500, Default: 150, Log: true},
-			eq("low", "Low", 3), eq("mid", "Mid", -9),
-			Param{Name: "midfreq", Title: "Mid frequency", Unit: "Hz", Min: 150, Max: 6000, Default: 700, Log: true},
+			eq("low", "Low", 3), eq("middle", "Middle", -9),
+			Param{Name: "middle-frequency", Title: "Middle frequency", Unit: "Hz", Min: 150, Max: 6000, Default: 700, Log: true},
 			eq("high", "High", 0))})
 }
 

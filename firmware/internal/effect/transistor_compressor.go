@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	register(&Kind{Name: "fet", Title: "Fast Compressor", Group: "dynamics",
+	register(&Kind{Name: "transistor-compressor", Title: "Fast Compressor", Group: "dynamics",
 		About: "Fast and gritty: it grabs the pick and pumps",
 		New:   func() Block { return linked(&fet{}) },
 		Params: []Param{

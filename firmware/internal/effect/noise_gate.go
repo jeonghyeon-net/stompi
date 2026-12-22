@@ -1,7 +1,7 @@
 package effect
 
 func init() {
-	register(&Kind{Name: "gate", Title: "Noise Gate", Group: "dynamics",
+	register(&Kind{Name: "noise-gate", Title: "Noise Gate", Group: "dynamics",
 		About: "Silence between the notes",
 		New:   func() Block { return linked(&gate{}) },
 		Params: []Param{

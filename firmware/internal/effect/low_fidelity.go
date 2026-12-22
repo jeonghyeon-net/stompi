@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	registerSpace("lofi-reverb", "Lo-Fi Reverb", "Grainy and dark, as from an old chip", newLofiReverb,
+	registerSpace("low-fidelity-reverb", "Low-Fidelity Reverb", "Grainy and dark, as from an old chip", newLofiReverb,
 		Param{Name: "clock", Title: "Clock", Unit: "Hz", Min: 2500, Max: 24000, Default: 9000, Log: true},
 		percentKnob("crush", "Crush", 0, 40),
 		secondsKnob("decay", "Decay", 0.3, 8, 2.5),

@@ -1,12 +1,12 @@
 package effect
 
 func init() {
-	register(&Kind{Name: "solid", Title: "Solid-State Amp", Group: "amp",
+	register(&Kind{Name: "solid", Title: "Solid-State Amp", Group: "amplifier",
 		About: "Fast, dry cleans and a distortion of its own",
 		New:   func() Block { return newAmplifier(&solidAmp) },
 		Params: []Param{
 			percentKnob("gain", "Gain", 0, 30), brightSwitch(0),
-			percentKnob("bass", "Bass", 0, 60), percentKnob("mid", "Mid", 0, 60), percentKnob("treble", "Treble", 0, 45),
+			percentKnob("bass", "Bass", 0, 60), percentKnob("middle", "Middle", 0, 60), percentKnob("treble", "Treble", 0, 45),
 			percentKnob("distortion", "Distortion", 0, 0), levelParam,
 		}})
 }

@@ -11,7 +11,7 @@ func eqGain(k *Kind, hz float64, values map[string]float32) float64 {
 }
 
 func TestGraphicEQ(t *testing.T) {
-	k := Find("eq")
+	k := Find("graphic-equalizer")
 	for band, hz := range centres {
 		if band == 0 {
 			hz = 15 // well into the shelf
@@ -29,7 +29,7 @@ func TestGraphicEQ(t *testing.T) {
 }
 
 func TestParametricEQ(t *testing.T) {
-	k := Find("parametric")
+	k := Find("parametric-equalizer")
 	for _, c := range []struct {
 		hz     float64
 		values map[string]float32
@@ -40,8 +40,8 @@ func TestParametricEQ(t *testing.T) {
 		{5000, map[string]float32{"cut2": 5000}, -3},
 		{60, map[string]float32{"frequency1": 600, "gain1": 12}, 12},
 		{200, map[string]float32{"frequency1": 200, "gain1": 12}, 6},
-		{1000, map[string]float32{"frequency2": 1000, "gain2": 9, "q2": 2}, 9},
-		{3000, map[string]float32{"frequency3": 3000, "gain3": -15, "q3": 4}, -15},
+		{1000, map[string]float32{"frequency2": 1000, "gain2": 9, "quality2": 2}, 9},
+		{3000, map[string]float32{"frequency3": 3000, "gain3": -15, "quality3": 4}, -15},
 		{16000, map[string]float32{"frequency4": 2000, "gain4": -9}, -9},
 		{2000, map[string]float32{"frequency4": 2000, "gain4": -9}, -4.5},
 	} {

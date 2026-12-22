@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "lofi", Title: "Lo-Fi Delay", Group: "delay",
+	register(&Kind{Name: "low-fidelity-delay", Title: "Low-Fidelity Delay", Group: "delay",
 		About: "Crushed, wobbling repeats of an old sampler",
 		New:   newLofi, Params: echoKnobs(280, 70, 65, cutKnobs(150, 12000,
 			Param{Name: "bits", Title: "Bits", Min: 1, Max: 6, Default: 3},

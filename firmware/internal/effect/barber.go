@@ -12,7 +12,7 @@ func init() {
 			switchKnob("direction", "Direction", 0, "up", "down", "apart"),
 			percentKnob("depth", "Depth", 0, 100),
 			percentKnob("resonance", "Resonance", 0, 75),
-			{Name: "width", Title: "Width", Unit: "oct", Min: 0.2, Max: 2, Default: 0.8, Log: true},
+			{Name: "width", Title: "Width", Unit: "octaves", Min: 0.2, Max: 2, Default: 0.8, Log: true},
 			spreadKnob(30),
 		}})
 }

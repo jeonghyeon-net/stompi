@@ -10,7 +10,7 @@ import (
 func TestCrew(t *testing.T) {
 	chain := func() *Chain {
 		c := &Chain{}
-		for i, name := range []string{"compressor", "overdrive", "eq", "chorus", "phaser", "delay", "reverb", "level"} {
+		for i, name := range []string{"compressor", "overdrive", "graphic-equalizer", "chorus", "phaser", "delay", "reverb", "level"} {
 			k := Find(name)
 			c.Slots = append(c.Slots, NewSlot(uint32(i+1), k, k.New(), true, nil))
 		}

@@ -3,15 +3,15 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	register(&Kind{Name: "wavesynth", Title: "Wave Synth", Group: "filter",
-		About: "Bends the strings into synth waves",
+	register(&Kind{Name: "wave-synthesizer", Title: "Wave Synthesizer", Group: "filter",
+		About: "Bends the strings into synthesizer waves",
 		New:   func() Block { return newWavesynth() },
 		Params: []Param{
 			switchKnob("wave", "Wave", 0, "square", "pulse", "fold"),
-			percentKnob("sub", "Sub octave", 0, 50),
+			percentKnob("sub-octave", "Sub octave", 0, 50),
 			hzKnob("cutoff", "Cutoff", 60, 4000, 200),
 			percentKnob("resonance", "Resonance", 0, 60),
-			{Name: "envelope", Title: "Envelope", Unit: "oct", Min: -4, Max: 6, Default: 4},
+			{Name: "envelope", Title: "Envelope", Unit: "octaves", Min: -4, Max: 6, Default: 4},
 			msKnob("attack", "Attack", 1, 300, 5),
 			msKnob("decay", "Decay", 30, 2000, 250),
 			{Name: "sustain", Title: "Sustain", Unit: "%", Max: 100, Default: 40},

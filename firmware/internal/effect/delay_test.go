@@ -81,7 +81,7 @@ func TestDelayTimes(t *testing.T) {
 }
 
 // echoes are the kinds that repeat what is played.
-var echoes = []string{"delay", "tape", "analog", "pingpong", "reverse", "multitap", "dual", "ducking", "dream", "filterdelay", "crystals", "lofi"}
+var echoes = []string{"delay", "tape", "analog", "ping-pong", "reverse", "multi-tap", "dual", "ducking", "dream", "filter-delay", "crystals", "low-fidelity-delay"}
 
 // Every knob goes from end to end, and the tempo changes, while a low sine
 // plays: the repeats may bend and fade but not click.
@@ -184,11 +184,11 @@ func TestDelayPatterns(t *testing.T) {
 		set         map[string]float32
 		left, right []int
 	}{
-		{"pingpong", map[string]float32{"time": 200, "width": 100}, []int{200, 600}, []int{400, 800}},
-		{"pingpong", map[string]float32{"time": 200, "width": 0}, []int{200, 600}, []int{200, 600}},
+		{"ping-pong", map[string]float32{"time": 200, "width": 100}, []int{200, 600}, []int{400, 800}},
+		{"ping-pong", map[string]float32{"time": 200, "width": 0}, []int{200, 600}, []int{200, 600}},
 		{"dual", map[string]float32{"time": 300, "right": 500, "feedback": 0}, []int{300}, []int{500}},
-		{"dual", map[string]float32{"time": 300, "syncright": noteIndex("1/8"), "feedback": 80, "cross": 100}, []int{300, 550}, []int{250, 550}},
-		{"multitap", map[string]float32{"time": 600, "pattern": 0, "shape": 0, "feedback": 0}, []int{100, 300, 500}, []int{200, 400, 600}},
+		{"dual", map[string]float32{"time": 300, "sync-right": noteIndex("1/8"), "feedback": 80, "cross": 100}, []int{300, 550}, []int{250, 550}},
+		{"multi-tap", map[string]float32{"time": 600, "pattern": 0, "shape": 0, "feedback": 0}, []int{100, 300, 500}, []int{200, 400, 600}},
 	} {
 		c.set["mix"] = 100
 		if i := knobIndex(Find(c.name), "high"); i >= 0 {

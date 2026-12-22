@@ -17,7 +17,7 @@ func init() {
 	setup("detune", "left", map[string]float32{"mix": 100, "right": 0, "late": 0, "later": 0})
 	setup("detune", "right", map[string]float32{"mix": 100, "left": 0, "late": 0, "later": 0})
 	setup("arpeggio", "chord", map[string]float32{"mix": 100, "sync": 0})
-	setup("synth", "detune", map[string]float32{"sub": 0, "wave": 3, "sweep": 0})
+	setup("synthesizer", "detune", map[string]float32{"sub-octave": 0, "wave": 3, "sweep": 0})
 	setup("twelve", "detune", map[string]float32{"unison": 50, "octave": 0, "spread": 1})
 	setup("arpeggio", "pattern", map[string]float32{"mix": 100, "sync": 0, "rate": 14})
 	setup("harmony", "voice1", map[string]float32{"dry": 0, "level2": 0})
@@ -194,11 +194,11 @@ func TestShifterLatency(t *testing.T) {
 }
 
 func TestPolyoctave(t *testing.T) {
-	k := Find("polyoctave")
+	k := Find("polyphonic-octave")
 	for _, notes := range [][]float64{{110}, {82.4, 123.5, 164.8}, {110, 164.8, 220, 277.2}} {
 		x := strum(2, notes...)
-		for name, ratio := range map[string]float64{"sub": 0.5, "up": 2, "up2": 4} {
-			p := map[string]float32{"dry": 0, "sub": 0, "up": 0, "up2": 0}
+		for name, ratio := range map[string]float64{"sub-octave": 0.5, "up": 2, "up2": 4} {
+			p := map[string]float32{"dry": 0, "sub-octave": 0, "up": 0, "up2": 0}
 			p[name] = 50
 			stray, cents, wobble := judge(playWith(k, k.New(), x, 120, p), ratio, notes...)
 			t.Logf("%s of %v: %.1f dB astray, %.1f cents off, wobbles %.2f dB", name, notes, stray, cents, wobble)
@@ -265,7 +265,7 @@ func TestHarmonyPlaysInKey(t *testing.T) {
 }
 
 func TestSynth(t *testing.T) {
-	k := Find("synth")
+	k := Find("synthesizer")
 	hiss := guitar(1, 110)
 	for i := range hiss {
 		hiss[i] *= 0.002
@@ -274,7 +274,7 @@ func TestSynth(t *testing.T) {
 		t.Errorf("it plays at %.0f dB when nobody does", 20*math.Log10(p))
 	}
 	for _, hz := range []float64{82.4, 220, 659.3} {
-		y := playWith(k, k.New(), strum(2, hz), 120, map[string]float32{"wave": 3, "sub": 0, "detune": 0})
+		y := playWith(k, k.New(), strum(2, hz), 120, map[string]float32{"wave": 3, "sub-octave": 0, "detune": 0})
 		if cents, _ := followPartial(y[Rate/3:], hz); math.Abs(cents) > 6 {
 			t.Errorf("at %.1f Hz it is %.1f cents off", hz, cents)
 		}
@@ -312,8 +312,8 @@ func TestPicksDoNotClick(t *testing.T) {
 		x[Rate*7/10-1000+i] *= 1 - float32(i)/1000
 	}
 	for kind, p := range map[string]map[string]float32{
-		"synth":  {"wave": 3, "sub": 0, "sweep": 0, "cutoff": 8000},
-		"freeze": {"dry": 0, "pad": 50, "attack": 50, "release": 20, "tone": 1000},
+		"synthesizer": {"wave": 3, "sub-octave": 0, "sweep": 0, "cutoff": 8000},
+		"freeze":      {"dry": 0, "pad": 50, "attack": 50, "release": 20, "tone": 1000},
 	} {
 		y := playWith(Find(kind), Find(kind).New(), x, 120, p)
 		if s := step(y, Rate*6/10) + step(y, Rate*7/10) + step(y, Rate*8/10); s/3 > 1.6*step(y, Rate*4/10) {

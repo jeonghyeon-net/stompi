@@ -23,16 +23,16 @@ func TestImpulseKnobs(t *testing.T) {
 	l, r := roomIR(48000, 1.5, 1), roomIR(48000, 1.5, 2)
 	stereo := interleave(l, r, 48000)
 	small := encode(cabinetIR(48000, 5000, 0.1), 48000, 3, 32, 1, false)
-	t.Run("cabinet", func(t *testing.T) {
+	t.Run("impulse-response", func(t *testing.T) {
 		// its phases differ only with the dry sound beside them
-		knobs(t, Find("cabinet"), func(knob string) Block { return load(t, "cabinet", small) }, map[string]map[string]float32{
+		knobs(t, Find("impulse-response"), func(knob string) Block { return load(t, "impulse-response", small) }, map[string]map[string]float32{
 			"polarity": {"mix": 50}, "phase": {"mix": 50}, "delay": {"mix": 65},
 		})
 	})
-	t.Run("space", func(t *testing.T) {
+	t.Run("impulse-response-reverb", func(t *testing.T) {
 		wet := map[string]float32{"mix": 100}
-		knobs(t, Find("space"), func(string) Block { return load(t, "space", stereo) }, map[string]map[string]float32{
-			"width": wet, "duck": wet, "attack": wet, "low": wet, "high": wet, "pre": wet,
+		knobs(t, Find("impulse-response-reverb"), func(string) Block { return load(t, "impulse-response-reverb", stereo) }, map[string]map[string]float32{
+			"width": wet, "duck": wet, "attack": wet, "low": wet, "high": wet, "pre-delay": wet,
 		})
 	})
 }
@@ -45,8 +45,8 @@ func TestImpulseSides(t *testing.T) {
 		if stereo {
 			file = interleave(l, r, 48000)
 		}
-		k := Find("cabinet")
-		c := &Chain{Slots: []*Slot{NewSlot(1, k, load(t, "cabinet", file), true, nil), NewSlot(2, gainKind, gain{}, true, []float32{1})}}
+		k := Find("impulse-response")
+		c := &Chain{Slots: []*Slot{NewSlot(1, k, load(t, "impulse-response", file), true, nil), NewSlot(2, gainKind, gain{}, true, []float32{1})}}
 		if twins := c.Twins(); (len(twins) == 1) != stereo {
 			t.Errorf("stereo %v: %d twins", stereo, len(twins))
 		}
@@ -60,7 +60,7 @@ func TestImpulseSides(t *testing.T) {
 // sine stays as smooth as it was. Nor may they allocate.
 func TestImpulseTurns(t *testing.T) {
 	l, r := roomIR(48000, 0.5, 1), roomIR(48000, 0.5, 2)
-	for _, kind := range []string{"cabinet", "space"} {
+	for _, kind := range []string{"impulse-response", "impulse-response-reverb"} {
 		k, b := Find(kind), load(t, kind, interleave(l, r, 48000))
 		p, rnd := k.Defaults(), rand.New(rand.NewPCG(3, 4))
 		var last, most, loud float64
@@ -106,10 +106,10 @@ func TestLongImpulse(t *testing.T) {
 	l, r := roomIR(96000, 10, 1), roomIR(96000, 10, 2)
 	file := interleave(l, r, 96000)
 	start := time.Now()
-	k := Find("space")
+	k := Find("impulse-response-reverb")
 	var want []float32
 	for _, frames := range []int{32, 16, 64, 5} {
-		b := load(t, "space", file)
+		b := load(t, "impulse-response-reverb", file)
 		if want == nil {
 			t.Logf("%d MB load in %v", len(file)>>20, time.Since(start))
 		}
@@ -140,7 +140,7 @@ func TestLongImpulse(t *testing.T) {
 
 // Silence stays silent, and what rings on ends.
 func TestImpulseQuiet(t *testing.T) {
-	for _, kind := range []string{"cabinet", "space"} {
+	for _, kind := range []string{"impulse-response", "impulse-response-reverb"} {
 		k, b := Find(kind), load(t, kind, encode(roomIR(48000, 0.5, 1), 48000, 3, 32, 1, false))
 		out := play(b, k, append(guitar(1, 110), make([]float32, 3*Rate)...), nil)
 		if p := peak(out[3*Rate:]); p > 1e-6 {
@@ -156,7 +156,7 @@ func TestImpulseQuiet(t *testing.T) {
 func BenchmarkImpulse(b *testing.B) {
 	for _, seconds := range []float64{0.04, 0.3, 1, 3, 10} {
 		file := interleave(roomIR(48000, seconds, 1), roomIR(48000, seconds, 2), 48000)
-		for _, kind := range []string{"cabinet", "space"} {
+		for _, kind := range []string{"impulse-response", "impulse-response-reverb"} {
 			for _, frames := range []int{16, 32, 64} {
 				b.Run(fmt.Sprintf("%s/%gs/%d", kind, seconds, frames), func(b *testing.B) {
 					var before, after runtime.MemStats

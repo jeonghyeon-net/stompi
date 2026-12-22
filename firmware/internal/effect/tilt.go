@@ -6,7 +6,7 @@ func init() {
 	db := func(name, title string, least, most, normal float32) Param {
 		return Param{Name: name, Title: title, Unit: "dB", Min: least, Max: most, Default: normal}
 	}
-	register(&Kind{Name: "tilt", Title: "Tilt EQ", Group: "eq",
+	register(&Kind{Name: "tilt", Title: "Tilt Equalizer", Group: "equalizer",
 		About: "One knob from dark to bright",
 		New:   func() Block { return &tilt{} },
 		Params: []Param{

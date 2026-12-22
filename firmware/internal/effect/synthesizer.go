@@ -3,12 +3,12 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	register(&Kind{Name: "synth", Title: "Lead Synth", Group: "pitch",
-		About: "A synth that follows your notes",
+	register(&Kind{Name: "synthesizer", Title: "Lead Synthesizer", Group: "pitch",
+		About: "A synthesizer that follows your notes",
 		New:   newSynth, Params: []Param{
 			switchKnob("wave", "Wave", 0, "saw", "square", "triangle", "sine"),
 			switchKnob("octave", "Octave", 1, "down", "as played", "up"),
-			percentKnob("sub", "Sub", 0, 40),
+			percentKnob("sub-octave", "Sub octave", 0, 40),
 			{Name: "detune", Title: "Detune", Unit: "cents", Max: 100, Default: 14},
 			{Name: "cutoff", Title: "Cutoff", Unit: "Hz", Min: 80, Max: 8000, Default: 500, Log: true},
 			percentKnob("resonance", "Resonance", 0, 45),

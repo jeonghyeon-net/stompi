@@ -11,7 +11,7 @@ func dbSine(db, seconds float64) []float32 {
 }
 
 func TestGate(t *testing.T) {
-	k := Find("gate")
+	k := Find("noise-gate")
 	values := map[string]float32{"threshold": -60, "hysteresis": 6, "hold": 20, "release": 150, "range": -60}
 	set := with(k, values)
 	gain := func(x, y []float32) float64 { return 20 * math.Log10(rms(y)/rms(x)) }

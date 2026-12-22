@@ -13,14 +13,14 @@ func init() {
 	gain := func(name, title string, normal float32) Param {
 		return Param{Name: name, Title: title, Unit: "dB", Min: -18, Max: 24, Default: normal}
 	}
-	register(&Kind{Name: "multiband", Title: "Multiband Compressor", Group: "dynamics",
-		About: "Compresses lows, mids and highs each on their own",
+	register(&Kind{Name: "multi-band-compressor", Title: "Multi-Band Compressor", Group: "dynamics",
+		About: "Compresses lows, middles and highs each on their own",
 		New:   func() Block { return &multiband{} },
 		Params: []Param{
 			{Name: "low", Title: "Low crossover", Unit: "Hz", Min: 60, Max: 600, Default: 220, Log: true},
 			{Name: "high", Title: "High crossover", Unit: "Hz", Min: 600, Max: 10000, Default: 1800, Log: true},
 			threshold("threshold1", "Low threshold", -42), gain("gain1", "Low gain", 14),
-			threshold("threshold2", "Mid threshold", -42), gain("gain2", "Mid gain", 4),
+			threshold("threshold2", "Middle threshold", -42), gain("gain2", "Middle gain", 4),
 			threshold("threshold3", "High threshold", -58), gain("gain3", "High gain", 18),
 			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 5, Log: true},
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.5, Max: 200, Default: 8, Log: true},

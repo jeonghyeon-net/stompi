@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	register(&Kind{Name: "multitap", Title: "Multi-Tap Delay", Group: "delay",
+	register(&Kind{Name: "multi-tap", Title: "Multi-Tap Delay", Group: "delay",
 		About: "A rhythm of taps instead of one repeat",
 		New:   func() Block { return wide(newMultitap()) },
 		Params: echoKnobs(1000, 35, 50, cutKnobs(80, 9000,

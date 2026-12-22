@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	register(&Kind{Name: "autowah", Title: "Envelope Filter", Group: "filter",
+	register(&Kind{Name: "auto-wah", Title: "Envelope Filter", Group: "filter",
 		About: "A filter that opens as you pick",
 		New:   func() Block { return newAutowah() },
 		Params: []Param{
@@ -11,7 +11,7 @@ func init() {
 			switchKnob("direction", "Direction", 0, "up", "down"),
 			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 6},
 			hzKnob("frequency", "Frequency", 60, 1000, 160),
-			{Name: "range", Title: "Range", Unit: "oct", Min: 0.5, Max: 6, Default: 4.5},
+			{Name: "range", Title: "Range", Unit: "octaves", Min: 0.5, Max: 6, Default: 4.5},
 			resonanceKnob("peak", "Peak", 16, 7),
 			msKnob("attack", "Attack", 1, 200, 3),
 			msKnob("decay", "Decay", 20, 1500, 120),

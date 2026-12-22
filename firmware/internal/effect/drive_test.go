@@ -6,7 +6,7 @@ import (
 )
 
 var drives = []string{"boost", "overdrive", "distortion", "fuzz", "gold", "blues", "rodent", "metal", "chainsaw", "treble", "face",
-	"octafuzz", "gated", "split", "tube", "crusher", "folder"}
+	"octave-fuzz", "gated", "split", "tube", "crusher", "folder"}
 
 func init() {
 	setup("gated", "pitch", map[string]float32{"squeal": 70})
@@ -44,7 +44,7 @@ func settled(k *Kind, hz, amplitude float64, values map[string]float32) []float3
 // guitar.
 func TestLoudness(t *testing.T) {
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
-	for _, name := range append([]string{"gate", "compressor", "eq", "parametric"}, drives...) {
+	for _, name := range append([]string{"noise-gate", "compressor", "graphic-equalizer", "parametric-equalizer"}, drives...) {
 		k := Find(name)
 		count := 1
 		for _, p := range k.Params {
@@ -82,7 +82,7 @@ func TestAliasing(t *testing.T) {
 		k := Find(name)
 		most := map[string]float32{"lows": 30, "blend": 0, "level": 0, "slew": 0, "filter": 0, "input": 0, "starve": 0, "squeal": 0, "gate": -48,
 			// with what the EQ after the clipping lifts at its middle
-			"low": 44, "high": 29, "bass": 0, "treble": 0, "mid": 0, "tone": 50}
+			"low": 44, "high": 29, "bass": 0, "treble": 0, "middle": 0, "tone": 50}
 		for _, p := range k.Params {
 			if _, ok := most[p.Name]; !ok {
 				most[p.Name] = p.Max
@@ -170,7 +170,7 @@ func TestFace(t *testing.T) {
 }
 
 func TestOctafuzz(t *testing.T) {
-	out := settled(Find("octafuzz"), 200, 0.25, nil)
+	out := settled(Find("octave-fuzz"), 200, 0.25, nil)
 	if d := at(out, 400) - at(out, 200); d < 20 {
 		t.Errorf("the octave is only %.1f dB over the note", d)
 	}
@@ -215,7 +215,7 @@ func TestCleanLows(t *testing.T) {
 
 // Turning any knob from one end to the other makes no step larger than the// sound makes at either end.
 func TestNoClicks(t *testing.T) {
-	for _, name := range append([]string{"gate", "compressor", "eq", "parametric"}, drives...) {
+	for _, name := range append([]string{"noise-gate", "compressor", "graphic-equalizer", "parametric-equalizer"}, drives...) {
 		k := Find(name)
 		for i, param := range k.Params {
 			for _, ends := range [][2]float32{{param.Min, param.Max}, {param.Max, param.Min}} {

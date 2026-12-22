@@ -11,7 +11,7 @@ func init() {
 		About: "By a pedal, by your picking or by itself",
 		New:   func() Block { return newWah() },
 		Params: []Param{
-			switchKnob("mode", "Mode", 0, "envelope", "lfo", "pedal"),
+			switchKnob("mode", "Mode", 0, "envelope", "oscillator", "pedal"),
 			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 6},
 			{Name: "low", Title: "Low", Unit: "Hz", Min: 80, Max: 1000, Default: 350, Log: true},
 			{Name: "high", Title: "High", Unit: "Hz", Min: 500, Max: 5000, Default: 2200, Log: true},

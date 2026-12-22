@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "space", Title: "IR Reverb", Group: "reverb",
+	register(&Kind{Name: "impulse-response-reverb", Title: "Impulse Response Reverb", Group: "reverb",
 		About: "A real room, plate or spring captured as an impulse response",
 		Files: "impulses",
 		New:   func() Block { return wide(&place{}) },

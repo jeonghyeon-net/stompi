@@ -10,7 +10,7 @@ func init() {
 			sweepRate(0.2, 20, 5),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 85),
-			switchKnob("mode", "Mode", 0, "classic", "harmonic", "opto", "square", "rise", "fall"),
+			switchKnob("mode", "Mode", 0, "classic", "harmonic", "optical", "square", "rise", "fall"),
 			halfKnob,
 			spreadKnob(0),
 		}})

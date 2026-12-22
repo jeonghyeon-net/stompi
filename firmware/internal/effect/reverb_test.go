@@ -144,7 +144,7 @@ func TestReverbIsWide(t *testing.T) {
 // as a metallic ring.
 func TestReverbIsDense(t *testing.T) {
 	for _, name := range []string{"reverb", "room", "plate", "shimmer", "bloom", "pulse-reverb", "ducked-reverb"} {
-		x, _ := tailOf(name, click(3), knobsOf(Find(name), map[string]float32{"decay": 3, "depth": 0, "rise": 0.1, "balance": 100, "pre": 0}))
+		x, _ := tailOf(name, click(3), knobsOf(Find(name), map[string]float32{"decay": 3, "depth": 0, "rise": 0.1, "balance": 100, "pre-delay": 0}))
 		// normalized echo density of Abel and Huang: the share of frames
 		// further than a deviation from 0 in a window, against a Gaussian's
 		const window = Rate / 50
@@ -180,7 +180,7 @@ func TestReverbIsDense(t *testing.T) {
 // What makes each reverb a place of its own.
 func TestReverbCharacters(t *testing.T) {
 	early := func(name string) float64 {
-		l, _ := tailOf(name, click(3), map[string]float32{"pre": 0})
+		l, _ := tailOf(name, click(3), map[string]float32{"pre-delay": 0})
 		return energy(l, 0, 0.05) / energy(l, 0.05, 3)
 	}
 	room, plate, hall, church := early("room"), early("plate"), early("reverb"), early("church")
@@ -304,7 +304,7 @@ func TestReverbKnobsDoNotClick(t *testing.T) {
 		in[i] = 0.3 * float32(math.Sin(2*math.Pi*200*float64(i)/Rate)*min(1, float64(i)/5000))
 	}
 	for _, k := range Kinds() {
-		if k.Group != "reverb" || k.Files != "" || k.Name == "shimmer" || k.Name == "lofi-reverb" {
+		if k.Group != "reverb" || k.Files != "" || k.Name == "shimmer" || k.Name == "low-fidelity-reverb" {
 			continue
 		}
 		t.Run(k.Name, func(t *testing.T) {

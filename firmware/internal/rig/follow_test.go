@@ -19,7 +19,7 @@ func TestFollow(t *testing.T) {
 	background, ok := context.Background(), check(t)
 	r, _, _ := open(t, t.TempDir())
 	for range most {
-		ok(r.Add(background, &proto.AddRequest{Kind: "eq"}))
+		ok(r.Add(background, &proto.AddRequest{Kind: "graphic-equalizer"}))
 	}
 	for place := range uint32(places) {
 		ok(r.Save(background, &proto.SaveRequest{Place: place, Name: "Some name"}))

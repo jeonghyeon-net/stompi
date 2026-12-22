@@ -1,6 +1,7 @@
 package rig
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -229,6 +230,31 @@ func (r *Rig) put(changed map[int]*proto.Preset) error {
 	return nil
 }
 
+// renamed are the names of kinds that presets were saved with, and what they are now.
+var renamed = map[string]string{
+	"amp":         "neural-amp-modeler",
+	"cabinet":     "impulse-response",
+	"space":       "impulse-response-reverb",
+	"speaker":     "speaker-cabinet",
+	"eq":          "graphic-equalizer",
+	"parametric":  "parametric-equalizer",
+	"filterdelay": "filter-delay",
+	"lofi":        "low-fidelity-delay",
+	"lofi-reverb": "low-fidelity-reverb",
+	"multitap":    "multi-tap",
+	"pingpong":    "ping-pong",
+	"octafuzz":    "octave-fuzz",
+	"fet":         "transistor-compressor",
+	"opto":        "optical-compressor",
+	"multiband":   "multi-band-compressor",
+	"gate":        "noise-gate",
+	"autowah":     "auto-wah",
+	"talkbox":     "talk-box",
+	"wavesynth":   "wave-synthesizer",
+	"synth":       "synthesizer",
+	"polyoctave":  "polyphonic-octave",
+}
+
 func (r *Rig) readPresets() error {
 	for k := range r.db.Keys("preset/") {
 		var place int
@@ -242,6 +268,9 @@ func (r *Rig) readPresets() error {
 		preset := &proto.Preset{}
 		if err := protobuf.Unmarshal(b, preset); err != nil {
 			return err
+		}
+		for _, block := range preset.Chain {
+			block.Kind = cmp.Or(renamed[block.Kind], block.Kind)
 		}
 		r.presets[place] = preset
 	}

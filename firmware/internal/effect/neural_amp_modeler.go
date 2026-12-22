@@ -10,7 +10,7 @@ import (
 
 func init() {
 	tone := func(name, title string) Param { return Param{Name: name, Title: title, Max: 10, Default: 5} }
-	register(&Kind{Name: "amp", Title: "NAM", Group: "amp",
+	register(&Kind{Name: "neural-amp-modeler", Title: "Neural Amp Modeler", Group: "amplifier",
 		About: "A model of a real amp, from TONE3000",
 		Files: "models", New: func() Block { return &amp{} },
 		// presets keep the knobs by their order: new ones go to the end
@@ -27,7 +27,7 @@ func init() {
 			{Name: "tight", Title: "Tight", Unit: "Hz", Min: 20, Max: 800, Default: 20, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
 			switchKnob("calibrate", "Input calibration", 0, "off", "on"),
-			{Name: "dbu", Title: "Full scale", Unit: "dBu", Min: -40, Max: 24, Default: 1},
+			{Name: "full-scale", Title: "Full scale", Unit: "dBu", Min: -40, Max: 24, Default: 1},
 			tone("drive", "Captured gain"),
 			tone("tone", "Captured tone"),
 		}})

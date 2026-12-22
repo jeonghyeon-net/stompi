@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	register(&Kind{Name: "modern", Title: "Modern Amp", Group: "amp",
+	register(&Kind{Name: "modern", Title: "Modern Amp", Group: "amplifier",
 		About: "Tight and heavy, with depth and presence",
 		New:   func() Block { return newAmplifier(&modernAmp) },
 		Params: []Param{
 			percentKnob("gain", "Gain", 0, 50),
 			{Name: "tight", Title: "Tight", Unit: "Hz", Min: 30, Max: 1200, Default: 150, Log: true},
-			percentKnob("bass", "Bass", 0, 55), percentKnob("mid", "Mid", 0, 25), percentKnob("treble", "Treble", 0, 65),
+			percentKnob("bass", "Bass", 0, 55), percentKnob("middle", "Middle", 0, 25), percentKnob("treble", "Treble", 0, 65),
 			percentKnob("presence", "Presence", 0, 55), percentKnob("depth", "Depth", 0, 60),
 			percentKnob("master", "Master", 0, 35), levelParam,
 		}})

@@ -75,7 +75,7 @@ func motionKnobs(envelope, decay, depth, rate float32) []Param {
 		{Name: "envelope", Title: "Envelope", Unit: "%", Min: -100, Max: 100, Default: envelope},
 		msKnob("attack", "Attack", 1, 400, 4),
 		msKnob("decay", "Decay", 20, 2000, decay),
-		percentKnob("lfo", "LFO", 0, depth),
+		percentKnob("oscillator", "Oscillator", 0, depth),
 		sweepRate(0.05, 12, rate),
 		sweepSync,
 	}

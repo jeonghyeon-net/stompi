@@ -15,7 +15,7 @@ func a2(t *testing.T) (*Kind, Block) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := Find("amp")
+	k := Find("neural-amp-modeler")
 	b := k.New()
 	if err := b.(Loader).Load("A2.nam", data); err != nil {
 		t.Fatal(err)
@@ -24,7 +24,7 @@ func a2(t *testing.T) (*Kind, Block) {
 }
 
 func TestAmpWithoutModel(t *testing.T) {
-	k := Find("amp")
+	k := Find("neural-amp-modeler")
 	in := guitar(0.5, 110)
 	out := play(k.New(), k, in, nil)
 	for i := range in {
@@ -68,7 +68,7 @@ func withLevel(t *testing.T, more string) Block {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := Find("amp").New()
+	b := Find("neural-amp-modeler").New()
 	if err := b.(Loader).Load("A2.nam", bytes.Replace(data, []byte(`"input_level_dbu"`), []byte(more+`"input_level_dbu"`), 1)); err != nil {
 		t.Fatal(err)
 	}
@@ -82,26 +82,26 @@ const captured = `{"in_shape":[null,null,3],"layers":[{"type":"conv1d","activati
 	{"type":"dense","activation":"","shape":[null,null,1],"weights":[[[1],[-1],[1],[-1]],[0]]}]}`
 
 func TestNAMKnobs(t *testing.T) {
-	knobs(t, Find("amp"), func(knob string) Block {
+	knobs(t, Find("neural-amp-modeler"), func(knob string) Block {
 		if knob == "drive" || knob == "tone" {
-			return load(t, "amp", []byte(captured))
+			return load(t, "neural-amp-modeler", []byte(captured))
 		}
 		return withLevel(t, `"output_level_dbu": 12.3, `)
 	}, map[string]map[string]float32{
-		"dbu": {"calibrate": 1, "normalize": 0},
+		"full-scale": {"calibrate": 1, "normalize": 0},
 	}, "size")
 }
 
 // Models of other programs play in the block like any other, and what it
 // refuses leaves the sound as it is.
 func TestForeignFiles(t *testing.T) {
-	k, in := Find("amp"), guitar(0.5, 110, 220)
+	k, in := Find("neural-amp-modeler"), guitar(0.5, 110, 220)
 	for _, name := range []string{"aida_x_lstm.json", "aida_x_gru.json", "proteus_lstm.json", "older_wavenet.json"} {
 		data, err := os.ReadFile("../neural-amp-modeler/testdata/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if out := play(load(t, "amp", data), k, in, nil); rms(out) < 1e-4 {
+		if out := play(load(t, "neural-amp-modeler", data), k, in, nil); rms(out) < 1e-4 {
 			t.Errorf("%s is silent", name)
 		}
 	}

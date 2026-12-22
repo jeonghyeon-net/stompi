@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	register(&Kind{Name: "deep", Title: "Deep Amp", Group: "amp",
+	register(&Kind{Name: "deep", Title: "Deep Amp", Group: "amplifier",
 		About: "Huge lows that growl when pushed",
 		New:   func() Block { return newAmplifier(&deepAmp) },
 		Params: []Param{
 			percentKnob("gain", "Gain", 0, 60), switchKnob("low", "Ultra low", 0, "off", "on"), switchKnob("high", "Ultra high", 0, "off", "on"),
-			percentKnob("bass", "Bass", 0, 60), percentKnob("mid", "Mid", 0, 75),
-			switchKnob("frequency", "Mid frequency", 2, "220 Hz", "450 Hz", "800 Hz", "1600 Hz", "3000 Hz"),
+			percentKnob("bass", "Bass", 0, 60), percentKnob("middle", "Middle", 0, 75),
+			switchKnob("frequency", "Middle frequency", 2, "220 Hz", "450 Hz", "800 Hz", "1600 Hz", "3000 Hz"),
 			percentKnob("treble", "Treble", 0, 40), percentKnob("master", "Master", 0, 50), levelParam,
 		}})
 }

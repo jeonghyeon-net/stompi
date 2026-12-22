@@ -7,11 +7,11 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "polyoctave", Title: "Octave Organ", Group: "pitch",
+	register(&Kind{Name: "polyphonic-octave", Title: "Octave Organ", Group: "pitch",
 		About: "Octaves of whole chords, like an organ",
 		New:   newPolyoctave, Params: []Param{
 			percentKnob("dry", "Dry", 0, 40),
-			percentKnob("sub", "One down", 0, 70),
+			percentKnob("sub-octave", "One down", 0, 70),
 			percentKnob("up", "One up", 0, 80),
 			percentKnob("up2", "Two up", 0, 50),
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 2000, Default: 15, Log: true},

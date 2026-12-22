@@ -1,7 +1,7 @@
 package effect
 
 func init() {
-	register(&Kind{Name: "chime", Title: "Chime Amp", Group: "amp",
+	register(&Kind{Name: "chime", Title: "Chime Amp", Group: "amplifier",
 		About: "Chiming cleans that break up early, with a cut for the top",
 		New:   func() Block { return newAmplifier(&chimeAmp) },
 		Params: []Param{

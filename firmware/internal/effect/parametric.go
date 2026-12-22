@@ -10,14 +10,14 @@ func init() {
 	q := func(name, title string) Param {
 		return Param{Name: name, Title: title, Min: 0.3, Max: 8, Default: 1, Log: true}
 	}
-	register(&Kind{Name: "parametric", Title: "Parametric EQ", Group: "eq",
+	register(&Kind{Name: "parametric-equalizer", Title: "Parametric Equalizer", Group: "equalizer",
 		About: "Cuts, shelves and two peaks to place anywhere",
 		New:   func() Block { return &parametric{level: signal.Smooth{Value: 1}} },
 		Params: []Param{
 			hz("cut1", "Low cut", 20, 1000, 20),
 			hz("frequency1", "Low shelf", 40, 800, 120), db("gain1", "Low shelf gain"),
-			hz("frequency2", "Peak 1", 60, 8000, 500), db("gain2", "Peak 1 gain"), q("q2", "Peak 1 Q"),
-			hz("frequency3", "Peak 2", 200, 16000, 2000), db("gain3", "Peak 2 gain"), q("q3", "Peak 2 Q"),
+			hz("frequency2", "Peak 1", 60, 8000, 500), db("gain2", "Peak 1 gain"), q("quality2", "Peak 1 quality"),
+			hz("frequency3", "Peak 2", 200, 16000, 2000), db("gain3", "Peak 2 gain"), q("quality3", "Peak 2 quality"),
 			hz("frequency4", "High shelf", 1000, 16000, 5000), db("gain4", "High shelf gain"),
 			hz("cut2", "High cut", 1000, 20000, 20000),
 			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12},

@@ -6,16 +6,16 @@ import (
 )
 
 // filters are the kinds of this group.
-var filters = []string{"wah", "autowah", "ladder", "sequencer", "talkbox", "radio", "comb", "sitar", "acoustic", "wavesynth"}
+var filters = []string{"wah", "auto-wah", "ladder", "sequencer", "talk-box", "radio", "comb", "sitar", "acoustic", "wave-synthesizer"}
 
 func init() {
 	setup("wah", "rate", map[string]float32{"mode": 1})
 	setup("wah", "sync", map[string]float32{"mode": 1})
 	setup("wah", "pedal", map[string]float32{"mode": 2})
 	setup("sequencer", "rate", map[string]float32{"sync": 0})
-	for _, kind := range []string{"ladder", "talkbox"} {
-		setup(kind, "rate", map[string]float32{"lfo": 100})
-		setup(kind, "sync", map[string]float32{"lfo": 100})
+	for _, kind := range []string{"ladder", "talk-box"} {
+		setup(kind, "rate", map[string]float32{"oscillator": 100})
+		setup(kind, "sync", map[string]float32{"oscillator": 100})
 	}
 }
 
@@ -92,10 +92,10 @@ func TestFilterSides(t *testing.T) {
 // Driven hard and wide open, a high note keeps what folds back far below it.
 func TestFilterAliasing(t *testing.T) {
 	for name, values := range map[string]map[string]float32{
-		"ladder":  {"drive": 36, "cutoff": 8000, "envelope": 0, "lfo": 0},
-		"autowah": {"drive": 36, "frequency": 1000, "range": 4},
-		"radio":   {"grit": 40, "high": 9000, "fading": 0},
-		"talkbox": {"drive": 40, "size": 170}, "acoustic": {"enhance": 100, "body": 0},
+		"ladder":   {"drive": 36, "cutoff": 8000, "envelope": 0, "oscillator": 0},
+		"auto-wah": {"drive": 36, "frequency": 1000, "range": 4},
+		"radio":    {"grit": 40, "high": 9000, "fading": 0},
+		"talk-box": {"drive": 40, "size": 170}, "acoustic": {"enhance": 100, "body": 0},
 	} {
 		out := settled(Find(name), 3000, 0.25, values)
 		worst, where := -200.0, 0
@@ -126,7 +126,7 @@ func peakAt(hz, db []float64) float64 {
 // The ladder falls by 24 dB an octave, peaks at its cutoff, and does not
 // sing by itself at its most resonance.
 func TestLadder(t *testing.T) {
-	still := map[string]float32{"cutoff": 1000, "resonance": 0, "envelope": 0, "lfo": 0, "drive": 0}
+	still := map[string]float32{"cutoff": 1000, "resonance": 0, "envelope": 0, "oscillator": 0, "drive": 0}
 	db := response(t, "ladder", still, []float64{4000, 8000})
 	if d := db[0] - db[1]; d < 21 || d > 27 {
 		t.Errorf("it falls by %.1f dB from 4 to 8 kHz", d)
@@ -145,7 +145,7 @@ func TestLadder(t *testing.T) {
 func TestTalkboxVowels(t *testing.T) {
 	hz := spread(600)
 	for v, formants := range vowels {
-		db := response(t, "talkbox", map[string]float32{"from": float32(v), "morph": 0, "envelope": 0, "focus": 15}, hz)
+		db := response(t, "talk-box", map[string]float32{"from": float32(v), "morph": 0, "envelope": 0, "focus": 15}, hz)
 		for _, f := range formants {
 			var near, sides float64 = -200, -200
 			for i := range hz {
