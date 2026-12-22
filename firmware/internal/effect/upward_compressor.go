@@ -1,0 +1,61 @@
+package effect
+
+func init() {
+	gain := func(name, title string) Parameter {
+		return Parameter{Name: name, Title: title, Unit: "dB", Min: -18, Max: 12, Default: 0}
+	}
+	register(&Kind{Name: "upward-compressor", Title: "Upward Compressor", Group: "dynamics",
+		About: "Pulls the quiet ends and overtones of every note to the front",
+		New:   func() Block { return wide(&upward{}) },
+		Parameters: []Parameter{
+			percentKnob("lift", "Lift", 0, 70),
+			percentKnob("squeeze", "Squeeze", 0, 50),
+			timeKnob("speed", "Speed", 10, 1000, 90),
+			gain("low", "Low"), gain("middle", "Middle"), gain("high", "High"),
+			percentKnob("mix", "Mix", 0, 100),
+		}})
+}
+
+// upward turns up what is quiet instead of what is loud down, in three bands, so that a
+// note stands as a block until it is gone. What is loud it holds down too.
+type upward struct {
+	sides              [2]threeBand
+	ready              bool
+	peaks              [3]float32 // dB
+	whole              float32    // of all bands
+	turned             [3]float32 // dB
+	gains              [3]ease
+	lift, squeeze, wet ease
+}
+
+// upwardLevels are where the bands of a guitar stand while it plays, in dB.
+var upwardLevels = [3]float32{-28, -28, -34}
+
+func (u *upward) ProcessStereo(left, right, knobs []float32, _ *Context) {
+	if !u.ready {
+		u.sides[0].tune(180, 2000)
+		u.sides[1].tune(180, 2000)
+		u.ready = true
+	}
+	release, slow, smooth := pace(knobs[2]), pace(150), pace(4)
+	for i := range left {
+		parts := [2][3]float32{u.sides[0].parts(left[i]), u.sides[1].parts(right[i])}
+		up, down := u.lift.next(0.9*knobs[0]/100), u.squeeze.next(0.9*knobs[1]/100)
+		whole, wet := awake(ride(&u.whole, louder(left[i], right[i]), slow)), u.wet.next(knobs[6]/100)
+		var out [2]float32
+		for b := range u.peaks {
+			away := upwardLevels[b] - ride(&u.peaks[b], louder(parts[0][b], parts[1][b]), release)
+			if away > 0 {
+				away = up * whole * min(away, 30)
+			} else {
+				away *= down
+			}
+			u.turned[b] += smooth * (away - u.turned[b])
+			gain := fromDecibels(u.turned[b] + u.gains[b].next(knobs[3+b]))
+			out[0] += gain * parts[0][b]
+			out[1] += gain * parts[1][b]
+		}
+		left[i] = blend(parts[0][0]+parts[0][1]+parts[0][2], soft(out[0]), wet)
+		right[i] = blend(parts[1][0]+parts[1][1]+parts[1][2], soft(out[1]), wet)
+	}
+}
