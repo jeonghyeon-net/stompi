@@ -145,14 +145,6 @@
   background: #0d0f11;
 }
 
-.cabinet img {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  height: calc(100% - 60px);
-  pointer-events: none;
-}
-
 .cabinet svg {
   position: relative;
   grid-column: 1 / -1;
@@ -162,7 +154,7 @@
 
 .cabinet path {
   fill: none;
-  stroke: #5a626a;
+  stroke: rgb(255 255 255 / 0.55);
   stroke-dasharray: 1 3;
 }
 
@@ -170,6 +162,15 @@
   fill: var(--dim);
   font-size: 11px;
   font-weight: 500;
+}
+
+.cabinet path.near {
+  stroke: var(--accent);
+  stroke-dasharray: none;
+}
+
+.cabinet text.near {
+  fill: var(--text);
 }
 
 .cabinet circle {
@@ -182,16 +183,27 @@
   stroke-width: 2;
 }
 
+.cabinet .reach {
+  stroke: var(--accent);
+  stroke-dasharray: none;
+  opacity: 0.5;
+}
+
 .reading {
-  height: 44px;
+  height: 56px;
+  border-top: 1px solid #202327;
+}
+
+.reading + .reading {
+  border-left: 1px solid #202327;
+}
+
+.reading small {
+  display: block;
   color: var(--dim);
-  font-size: 13px;
-  font-weight: 500;
 }
 
 .reading b {
-  margin-left: 4px;
-  color: var(--text);
   font-size: 17px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -201,19 +213,19 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .microphones button {
-  height: 104px;
-  padding: 8px 4px;
+  height: 100px;
+  padding: 6px 0 10px;
   display: grid;
   grid-template-rows: 1fr auto;
   place-items: center;
   border-radius: var(--radius);
-  background: var(--surface);
   color: var(--dim);
-  font-size: 13px;
+  font-size: clamp(11px, 3.1vw, 13px);
   font-weight: 600;
   text-transform: capitalize;
 }
@@ -223,6 +235,7 @@
 }
 
 .microphones [aria-checked="true"] {
+  background: var(--raised);
   box-shadow: inset 0 0 0 1.5px var(--light);
   color: var(--text);
 }

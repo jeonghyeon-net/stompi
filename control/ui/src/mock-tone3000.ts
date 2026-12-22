@@ -1,43 +1,69 @@
+import { mode, sleep, states } from "./mock-states";
+
 type Name = { id: number; name: string };
 type Tone = {
   id: number;
   title: string;
   format: string;
+  gear: string;
+  images: string[] | null;
+  sizes: string[] | null;
+  makes: Name[] | null;
+  tags: Name[] | null;
+  models_count: number;
   a1_models_count: number;
+  a2_models_count: number;
   custom_models_count: number;
-  user: { username: string };
-  makes?: Name[];
-  tags?: Name[];
+  downloads_count: number;
+  published_at: string | null;
+  updated_at: string;
+  is_favorite: boolean;
+  user: { username: string; is_verified: boolean };
 };
 
-// Stands for TONE3000 without an account: its trending tones are real, the
-// rest is made of them.
+// Stands for TONE3000 without an account: its trending tones are real, the rest is made of them.
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const page = (data: unknown[]) => answer({ data, page: 1, page_size: 25, total: data.length, total_pages: 1 });
 
 const none = { a1_models_count: 0, a2_models_count: 0, custom_models_count: 0, irs_count: 0 };
 const others: Record<number, object> = {
+  1: { a2_models_count: 240, models_count: 240 },
   2: { a1_models_count: 4, custom_models_count: 4 },
-  3: { ...none, format: "ir", gear: "cab", irs_count: 4 },
+  3: { images: null },
   4: { ...none, format: "aida-x" },
   6: { ...none, format: "proteus" },
   7: { ...none, format: "aa-snapshot" },
 };
+/** Whether the app begins signed in. */
+export const session = mode("in")
+  ? JSON.stringify({ access: "x", refresh: "y", until: Date.now() + 3.6e6 })
+  : undefined;
+const many = "Everything that this amplifier can do, with every knob in every position and both channels";
 
+const trending = async (gear: string): Promise<Tone[]> => {
+  const answered = await fetch(`https://www.tone3000.com/api/v1/tones/trending${gear && `?gear=${gear}`}`);
+  return (await answered.json()).data;
+};
 let tones: Promise<Tone[]> | undefined;
 const all = () => {
-  tones ??= fetch("https://www.tone3000.com/api/v1/tones/trending")
-    .then((resolve) => resolve.json())
-    .then((answered) => answered.data.map((tone: Tone, index: number) => ({ ...tone, ...others[index] })));
+  tones ??= Promise.all(["", "pedal", "cab", "amp", "outboard", "space"].map(trending)).then((lists) => {
+    const list = lists.flat().filter((tone, index, all) => all.findIndex(({ id }) => id === tone.id) === index);
+    return list.map((tone, index) => {
+      const next = { ...tone, ...others[index] };
+      if (mode("plain")) next.images = null;
+      if (mode("lost")) next.images = ["https://localhost:1/lost.webp"];
+      if (mode("long")) next.title = `${tone.title}: ${many}`;
+      return next;
+    });
+  });
   return tones;
 };
 const models = (tone: Tone, architecture: string | null) =>
-  ["Clean", "Edge", "Crunch", "Lead"].map((name, index) => ({
-    id: tone.id * 10 + index,
-    name: `${tone.title} ${name}`,
+  Array.from({ length: tone.models_count === 240 ? 240 : 4 }, (_, index) => ({
+    id: tone.id * 1000 + index,
+    name: `${tone.title} ${["Clean", "Edge", "Crunch", "Lead"][index % 4]}${index > 3 ? ` Gain ${index >> 2}` : ""}`,
     size: "standard",
     tone_id: tone.id,
-    model_url: `https://www.tone3000.com/api/v1/models/${tone.id * 10 + index}/file.nam`,
+    model_url: `https://www.tone3000.com/api/v1/models/${tone.id * 1000 + index}/file.nam`,
     architecture_version: architecture,
     content_hash: null,
   }));
@@ -45,8 +71,20 @@ const models = (tone: Tone, architecture: string | null) =>
 export const web: typeof fetch = async (request, options) => {
   const url = new URL(String(request));
   const [, , , what, id, more] = url.pathname.split("/");
-  const query = (url.searchParams.get("query") ?? "").toLowerCase();
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  const of = (name: string) => url.searchParams.get(name) ?? "";
+  const words = of("query").toLowerCase();
+  const page = <Item>(data: Item[]) => {
+    const [at, size] = [+(of("page") || 1), +(of("page_size") || 10)];
+    const found = mode("nothing") ? [] : data;
+    return answer({
+      data: found.slice((at - 1) * size, at * size),
+      page: at,
+      total: found.length,
+      total_pages: Math.ceil(found.length / size),
+    });
+  };
+  await sleep(states.has("crowded") ? 4000 : 300);
+  if (states.has("unreachable")) return answer({ message: "TONE3000 is resting. Try again later." }, 503);
   if (what === "oauth" && id === "device_authorization")
     return answer({
       device_code: "x",
@@ -58,30 +96,81 @@ export const web: typeof fetch = async (request, options) => {
   if (what === "oauth") return answer({ access_token: "x", refresh_token: "y", expires_in: 3600 });
   if (id !== "trending" && !new Headers(options?.headers).has("Authorization")) return answer({}, 401);
   const list = await all();
-  const creators = list.map((tone) => ({ ...tone.user, tones_count: 12, models_count: 40, downloads_count: 51234 }));
+  if (id === "trending")
+    return answer({
+      data: mode("nothing") ? [] : list.filter(({ gear }) => [gear, ""].includes(of("gear"))).slice(0, 10),
+    });
+  const creators = [...new Map(list.map(({ user }) => [user.username, user])).values()].map((user) => ({
+    ...user,
+    tones_count: 12,
+    models_count: 40,
+    downloads_count: 51234,
+    favorites_count: 1200,
+  }));
   if (what === "user") return answer(creators[0]);
-  if (what === "users") return page(creators.filter((creator) => creator.username.includes(query)));
+  if (what === "users") return page(creators.filter((creator) => creator.username.toLowerCase().includes(words)));
   if (what === "makes" || what === "tags")
-    return page([...new Map(list.flatMap((tone) => tone[what] ?? []).map((name) => [name.id, name])).values()]);
+    return page([
+      ...new Map(
+        list
+          .flatMap((tone) => tone[what] ?? [])
+          .filter(({ name }) => name.toLowerCase().includes(words))
+          .map((name) => [name.id, name]),
+      ).values(),
+    ]);
   if (what === "models" && id === "similar")
     return answer({
-      data: list.map((tone, index) => ({ similarity: 0.95 - index / 20, model: models(tone, "2")[0], tone: tone })),
+      data: list
+        .slice(0, 8)
+        .map((tone, index) => ({ similarity: 0.95 - index / 20, model: models(tone, "2")[0], tone: tone })),
     });
   if (what === "models" && !id) {
-    const tone = list.find((tone) => String(tone.id) === url.searchParams.get("tone_id"));
-    return page(tone ? models(tone, tone.format === "nam" ? (url.searchParams.get("architecture") ?? "2") : null) : []);
+    const tone = list.find((tone) => String(tone.id) === of("tone_id"));
+    return page(tone ? models(tone, tone.format === "nam" ? of("architecture") || "2" : null) : []);
   }
-  if (more === "favorite") return options?.method === "DELETE" ? new Response(null, { status: 204 }) : answer({});
+  if (more === "favorite") {
+    const tone = list.find((tone) => String(tone.id) === id);
+    if (tone) tone.is_favorite = options?.method === "PUT";
+    return options?.method === "DELETE" ? new Response(null, { status: 204 }) : answer({});
+  }
   if (id && /^\d+$/.test(id)) return answer(list.find((tone) => String(tone.id) === id));
-  const format = url.searchParams.get("format");
-  const architecture = url.searchParams.get("architecture");
-  const counts = { "1": "a1_models_count", custom: "custom_models_count" } as const;
+  const titled = list.filter((tone) => tone.title.toLowerCase().includes(words));
+  if (["favorited", "downloaded", "created"].includes(id)) {
+    const mine = titled.filter(({ gear }) => [gear, ""].includes(of("gear")));
+    if (id === "created") return page([]);
+    return page(mine.filter((tone, index) => (id === "favorited" ? tone.is_favorite : index % 3 === 0)));
+  }
+  const any = (name: string, has: string[]) =>
+    !of(name) ||
+    of(name)
+      .split("_")
+      .some((one) => has.includes(one));
+  const counts = { "1": "a1_models_count", "2": "a2_models_count", custom: "custom_models_count" } as const;
+  const sorted: Record<string, (tone: Tone) => number> = {
+    "downloads-all-time": (tone) => -tone.downloads_count,
+    newest: (tone) => -Date.parse(tone.published_at ?? tone.updated_at),
+    oldest: (tone) => Date.parse(tone.published_at ?? tone.updated_at),
+  };
+  const by = sorted[of("sort")] ?? (() => 0);
   return page(
-    list.filter(
-      (tone) =>
-        tone.title.toLowerCase().includes(query) &&
-        (!format || tone.format === format) &&
-        (tone.format !== "nam" || !architecture || architecture === "2" || tone[counts[architecture as "1"]]),
-    ),
+    titled
+      .filter(
+        (tone) =>
+          any("gears", [tone.gear]) &&
+          any("sizes", tone.sizes ?? []) &&
+          any(
+            "makes",
+            (tone.makes ?? []).map(({ name }) => name),
+          ) &&
+          any(
+            "tags",
+            (tone.tags ?? []).map(({ name }) => name),
+          ) &&
+          (!of("creators") || of("creators").split(",").includes(tone.user.username)) &&
+          (!of("format") || tone.format === of("format")) &&
+          (!of("verified") || tone.user.is_verified) &&
+          (tone.format !== "nam" || tone[counts[(of("architecture") || "2") as "1"]] > 0),
+      )
+      .sort((one, other) => by(one) - by(other)),
   );
 };

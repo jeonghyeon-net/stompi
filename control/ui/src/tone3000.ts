@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { mocked } from "./state";
 
 export type Creator = {
   username: string;
@@ -70,10 +71,10 @@ type Session = { access: string; refresh: string; until: number };
 
 const client = "t3k_pub_ytZr5Hi1XmVhsSD49Xd-F3pYsOdwhOri"; // public, says which app asks
 const api = "https://www.tone3000.com/api/v1";
-const mock = import.meta.env.DEV && location.search === "?mock" ? await import("./mock-tone3000") : undefined;
+const mock = import.meta.env.DEV && mocked ? await import("./mock-tone3000") : undefined;
 const web: typeof fetch = mock ? mock.web : (...request) => fetch(...request);
 
-const kept = localStorage.getItem("tone3000");
+const kept = mock?.session ?? localStorage.getItem("tone3000");
 const [session, setSession] = createSignal<Session | undefined>(kept ? JSON.parse(kept) : undefined);
 const keep = (next?: Session) => {
   if (next) localStorage.setItem("tone3000", JSON.stringify(next));
@@ -174,15 +175,17 @@ const found = (wanted: Search, page: number) =>
     page_size: 25,
   });
 
-/** Searches all architectures, unless one is asked for: TONE3000 takes none to mean A2. */
-export async function search(wanted: Search, page: number): Promise<Page<Tone>> {
-  const of = (architecture: string) => ({ ...wanted, architecture });
-  if (wanted.format && wanted.format !== "nam") return found(of(""), page);
-  if (wanted.architecture) return found(wanted, page);
+/** A page of several lists at once, in the order that is wanted, or the best of each first. */
+async function together(
+  of: string[],
+  page: number,
+  ask: (one: string, page: number) => Promise<Page<Tone>>,
+  sort = "",
+) {
   const pages = await Promise.all(
-    ["2", "1", "custom"].map(async (architecture) => {
-      const first = await found(of(architecture), 1);
-      return page === 1 ? first : page > first.total_pages ? { ...first, data: [] } : found(of(architecture), page);
+    of.map(async (one) => {
+      const first = await ask(one, 1);
+      return page === 1 ? first : page > first.total_pages ? { ...first, data: [] } : ask(one, page);
     }),
   );
   const order: Record<string, (tone: Tone) => number> = {
@@ -190,17 +193,63 @@ export async function search(wanted: Search, page: number): Promise<Page<Tone>> 
     newest: (tone) => -Date.parse(tone.published_at ?? tone.updated_at),
     oldest: (tone) => Date.parse(tone.published_at ?? tone.updated_at),
   };
-  // in the order that was asked for, or the best of each first
   const data = pages
-    .flatMap((page) => page.data.map((tone, index) => ({ tone, at: order[wanted.sort]?.(tone) ?? index })))
+    .flatMap((page) => page.data.map((tone, index) => ({ tone, at: order[sort]?.(tone) ?? index })))
     .sort((one, other) => one.at - other.at)
     .map(({ tone }) => tone);
   return { ...pages[0], data, total_pages: Math.max(...pages.map((page) => page.total_pages)) };
 }
-export const trending = (gear: string) => get<{ data: Tone[] }>("/tones/trending", { gear });
-export const latest = () => get<{ data: Tone[] }>("/tones/latest");
-export const mine = (list: "favorited" | "downloaded" | "created", gear: string, query: string, page: number) =>
-  get<Page<Tone>>(`/tones/${list}`, { gear, query, page, page_size: 25 });
+
+/** Searches all architectures, unless one is asked for: TONE3000 takes none to mean A2. */
+export function search(wanted: Search, page: number): Promise<Page<Tone>> {
+  if (wanted.format && wanted.format !== "nam") return found({ ...wanted, architecture: "" }, page);
+  if (wanted.architecture) return found(wanted, page);
+  return together(
+    ["2", "1", "custom"],
+    page,
+    (architecture, page) => found({ ...wanted, architecture }, page),
+    wanted.sort,
+  );
+}
+
+/** Whether a tone is what is wanted, for the lists that TONE3000 does not narrow as far as its search. */
+export function fits(tone: Tone, wanted: Search) {
+  const some = (of: string[], has: string[] | null) => !of.length || of.some((one) => has?.includes(one));
+  const named = (names: Name[] | null) => names?.map(({ name }) => name) ?? [];
+  const counts = { "1": tone.a1_models_count, "2": tone.a2_models_count, custom: tone.custom_models_count };
+  const words = [tone.title, tone.user.username, tone.user.display_name, ...named(tone.makes)].join(" ").toLowerCase();
+  return (
+    some(wanted.gears, [tone.gear]) &&
+    some(wanted.sizes, tone.sizes) &&
+    some(wanted.makes, named(tone.makes)) &&
+    some(wanted.tags, named(tone.tags)) &&
+    (!wanted.format || tone.format === wanted.format) &&
+    (!wanted.architecture || counts[wanted.architecture as "1"] > 0) &&
+    (!wanted.verified || tone.user.is_verified) &&
+    wanted.query
+      .toLowerCase()
+      .split(/\s+/)
+      .every((word) => words.includes(word))
+  );
+}
+
+/** Lists that take one kind of gear at a time. */
+const byGear = async (wanted: Search, page: number, ask: (gear: string, page: number) => Promise<Page<Tone>>) => {
+  const all = await together(wanted.gears.length ? wanted.gears : [""], page, ask);
+  return { ...all, data: all.data.filter((tone) => fits(tone, wanted)) };
+};
+/** What everybody plays now, which needs no account. */
+export const trending = (wanted: Search) =>
+  byGear(wanted, 1, async (gear) => ({
+    ...(await get<{ data: Tone[] }>("/tones/trending", { gear })),
+    page: 1,
+    total: 10,
+    total_pages: 1,
+  }));
+export const mine = (list: string, wanted: Search, page: number) =>
+  byGear(wanted, page, (gear, page) =>
+    get<Page<Tone>>(`/tones/${list}`, { gear, query: wanted.query, page, page_size: 25 }),
+  );
 export const getTone = (id: number) => get<Tone>(`/tones/${id}`);
 export const getModel = (id: number) => get<Model>(`/models/${id}`);
 export const me = () => get<Creator>("/user");

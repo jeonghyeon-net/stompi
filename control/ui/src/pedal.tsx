@@ -5,16 +5,8 @@ import { ask, away, Icon, Link, Sheet, Switch } from "./parts";
 import { act, debug, rigState, say, sound, soundState, throttle, update, updateState, wifi, wifiState } from "./state";
 import "./pedal.css";
 
-const decibels = (title: string) => ({
-  title,
-  unit: "dB",
-  min: -24,
-  max: 24,
-  defaultValue: 0,
-  log: false,
-  choices: [],
-});
-const half = (value: number) => Math.round(value * 10) / 10;
+const decibels = { unit: "dB", min: -24, max: 24, defaultValue: 0, log: false, choices: [] };
+export const levels = { input: { ...decibels, title: "Input" }, output: { ...decibels, title: "Output" } };
 
 /** The levels of the pedal, the same for all presets. */
 export function Levels() {
@@ -32,16 +24,17 @@ export function Levels() {
   return (
     <>
       <div class="controls">
-        <Bar
-          hold={{ range: decibels("Input"), value: () => now().input, set: (input) => set({ input: half(input) }) }}
-        />
-        <Bar
-          hold={{
-            range: decibels("Output"),
-            value: () => now().output,
-            set: (output) => set({ output: half(output) }),
-          }}
-        />
+        <For each={["input", "output"] as const}>
+          {(name) => (
+            <Bar
+              hold={{
+                range: levels[name],
+                value: () => now()[name],
+                set: (to) => set({ [name]: Math.round(to * 10) / 10 }),
+              }}
+            />
+          )}
+        </For>
       </div>
       <div class="box">
         <div class="item">
@@ -117,15 +110,17 @@ export function Pedal() {
           </div>
           <div class="box">
             <Entry icon="wifi" title="Wi-Fi" value={wifiState()?.name || "Off"} open={() => setSheet("wifi")} />
-            <Entry
-              icon="update"
-              title="Updates"
-              value={updateState()?.ready ? <span class="new">Ready</span> : updateState()?.version}
-              open={() => setSheet("update")}
-            />
+            <Show when={!updateState()?.ready}>
+              <Entry icon="update" title="Updates" value={updateState()?.version} open={() => setSheet("update")} />
+            </Show>
             <Entry icon="wave" title="Measure the latency" open={measure} />
             <Entry icon="chart" title="Log" open={() => setSheet("log")} />
-            <Entry icon="power" title="Restart" open={restart} />
+            <Entry
+              icon="power"
+              title={updateState()?.ready ? "Restart to update" : "Restart"}
+              value={updateState()?.ready && <span class="new">New version</span>}
+              open={restart}
+            />
           </div>
         </Show>
         <p class="dim center credit">
@@ -254,31 +249,20 @@ function Updates() {
     // the news that it is ready may come just after the answer
     setTimeout(() => {
       setBusy(false);
-      if (done && !updateState()?.ready) say("The pedal has the newest version.");
+      if (updateState()?.ready) setSheet();
+      if (done) say(updateState()?.ready ? "A new version is there: restart the pedal." : "The pedal is up to date.");
     }, 500);
   };
   return (
     <Sheet title="Updates" close={() => setSheet()}>
-      <Show
-        when={updateState()?.ready}
-        fallback={
-          <>
-            <p class="dim">
-              {wifiState()?.name
-                ? "The pedal looks for a new version every day. You can also look now."
-                : "The pedal needs Wi-Fi to look for a new version."}
-            </p>
-            <button type="button" class="wide strong" disabled={busy() || !wifiState()?.name} onClick={look}>
-              {busy() ? "Looking…" : "Look for an update"}
-            </button>
-          </>
-        }
-      >
-        <p class="dim">A new version is on the pedal. It starts with the next restart.</p>
-        <button type="button" class="wide strong" onClick={restart}>
-          Restart to update
-        </button>
-      </Show>
+      <p class="dim">
+        {wifiState()?.name
+          ? "The pedal looks for a new version every day. You can also look now."
+          : "The pedal needs Wi-Fi to look for a new version."}
+      </p>
+      <button type="button" class="wide strong" disabled={busy() || !wifiState()?.name} onClick={look}>
+        {busy() ? "Looking…" : "Look for an update"}
+      </button>
     </Sheet>
   );
 }

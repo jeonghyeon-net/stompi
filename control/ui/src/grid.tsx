@@ -1,9 +1,9 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onMount, untrack } from "solid-js";
 import { box, boxes } from "./boxes";
 import { Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
+import { speakerCabinet } from "./names";
 import { bare, lookUp } from "./packs";
-import { Icon } from "./parts";
 import { act, kind, rig, say } from "./state";
 import { chain, knock, limit } from "./turn";
 import "./grid.css";
@@ -25,23 +25,13 @@ export function called(block?: Block) {
   );
 }
 
-const [broken, setBroken] = createSignal<string[]>([]); // pictures that do not come
-const shown = (image = "") => (broken().includes(image) ? "" : image);
-
-const looks = (block: Block) => (box(block) === undefined ? block.kind : `${block.kind}-${box(block)}`);
-
 /** What a block looks like: its tone, or its gear. */
 export const Look = (properties: { block: Block }) => (
-  <Show
-    when={shown(plays(properties.block)?.pack.source?.image)}
-    fallback={<Gear kind={looks(properties.block)} on={properties.block.on} />}
-  >
-    {(image) => (
-      <span class="gear shot" classList={{ off: !properties.block.on }}>
-        <img src={image()} alt="" draggable={false} onError={() => setBroken([...broken(), image()])} />
-      </span>
-    )}
-  </Show>
+  <Gear
+    kind={box(properties.block) === undefined ? properties.block.kind : `${speakerCabinet}-${box(properties.block)}`}
+    on={properties.block.on}
+    photo={plays(properties.block)?.pack.source?.image}
+  />
 );
 
 export const remove = (id: number) =>
@@ -112,7 +102,7 @@ export function Grid(properties: { choose: (block: Block) => void; feet: boolean
   let holding = 0;
   let start = { x: 0, y: 0, left: 0, top: 0 };
   let moved = false;
-  const [out, setOut] = createSignal(false);
+  let touched = false;
   const follow = (event: PointerEvent) => {
     const now = lifted();
     if (!now?.loose) return;
@@ -120,9 +110,7 @@ export function Grid(properties: { choose: (block: Block) => void; feet: boolean
     const { across, wide, high } = layout();
     const row = limit(Math.round(y / high), 0, layout().rows - 1);
     const to = Math.min(chain.length - 1, row * across + limit(Math.round(x / wide), 0, across - 1));
-    const over = event.clientY > area.getBoundingClientRect().bottom;
-    if (to !== now.to || over !== out()) knock(5);
-    setOut(over);
+    if (to !== now.to) knock(5);
     setLifted({ ...now, x, y, to });
   };
   const drop = async () => {
@@ -130,18 +118,16 @@ export function Grid(properties: { choose: (block: Block) => void; feet: boolean
     if (!now) return;
     const { id, to } = now;
     setLifted({ ...now, loose: false }); // it stays there until the pedal says so
-    if (out()) {
-      await remove(id);
-    } else if (chain[to]?.id !== id) {
+    if (chain[to]?.id !== id) {
       await act(() => rig.move({ id, place: to }));
       await new Promise((done) => setTimeout(done, 150));
     }
-    setOut(false);
     setLifted();
   };
   const hand = (block: Block) => ({
     onPointerDown: (event: Touch) => {
       if (lifted()) return;
+      touched = true;
       const { currentTarget, pointerId, clientX: x, clientY: y } = event;
       const { x: left, y: top } = at(chain.indexOf(block));
       start = { x, y, left, top };
@@ -170,64 +156,59 @@ export function Grid(properties: { choose: (block: Block) => void; feet: boolean
       clearTimeout(holding);
       moved = true;
       if (lifted()?.loose) setLifted();
-      setOut(false);
     },
     onContextMenu: (event: Event) => event.preventDefault(),
-    onKeyDown: (event: KeyboardEvent) => event.key === "Enter" && properties.choose(block),
+    // from a keyboard or a screen reader
+    onClick: () => {
+      if (!touched) properties.choose(block);
+      touched = false;
+    },
   });
   return (
-    <>
-      <div
-        class="blocks"
-        classList={{ feet: properties.feet, moving: !!lifted() }}
-        ref={(element) => {
-          area = element;
-          element.addEventListener("touchmove", (event) => lifted()?.loose && event.preventDefault(), {
-            passive: false,
-          });
-        }}
-      >
-        <div class="run" style={{ height: `${layout().rows * layout().high - layout().gap}px` }}>
-          <svg aria-hidden="true">
-            <path d={cable()} />
-          </svg>
-          <For each={size().width ? chain : []}>
-            {(block) => {
-              const mine = () => (lifted()?.id === block.id ? lifted() : undefined);
-              const place = () => (mine()?.loose && mine()) || at(order().indexOf(block.id));
-              return (
-                <button
-                  type="button"
-                  class="tile"
-                  classList={{
-                    off: !block.on,
-                    loose: mine()?.loose,
-                    gone: !!mine() && out(),
-                    fresh: properties.fresh === block.id,
-                  }}
-                  style={{
-                    width: `${layout().wide}px`,
-                    transform: `translate(${place().x}px, ${place().y}px)`,
-                    "--tall": `${layout().tall}px`,
-                    "--label": `${layout().label}px`,
-                  }}
-                  aria-label={called(block)}
-                  aria-pressed={properties.feet ? block.on : undefined}
-                  {...hand(block)}
-                >
-                  <Look block={block} />
-                  <span classList={{ small: layout().across > 4, line: layout().label < 26 }}>{called(block)}</span>
-                </button>
-              );
-            }}
-          </For>
-        </div>
+    <div
+      class="blocks"
+      classList={{ feet: properties.feet, moving: !!lifted() }}
+      ref={(element) => {
+        area = element;
+        element.addEventListener("touchmove", (event) => lifted()?.loose && event.preventDefault(), {
+          passive: false,
+        });
+      }}
+    >
+      <div class="run" style={{ height: `${layout().rows * layout().high - layout().gap}px` }}>
+        <svg aria-hidden="true">
+          <path d={cable()} />
+        </svg>
+        <For each={size().width ? chain : []}>
+          {(block) => {
+            const mine = () => (lifted()?.id === block.id ? lifted() : undefined);
+            const place = () => (mine()?.loose && mine()) || at(order().indexOf(block.id));
+            return (
+              <button
+                type="button"
+                class="tile"
+                classList={{
+                  off: !block.on,
+                  loose: mine()?.loose,
+                  fresh: properties.fresh === block.id,
+                }}
+                style={{
+                  width: `${layout().wide}px`,
+                  transform: `translate(${place().x}px, ${place().y}px)`,
+                  "--tall": `${layout().tall}px`,
+                  "--label": `${layout().label}px`,
+                }}
+                aria-label={called(block)}
+                aria-pressed={properties.feet ? block.on : undefined}
+                {...hand(block)}
+              >
+                <Look block={block} />
+                <span classList={{ small: layout().across > 4 }}>{called(block)}</span>
+              </button>
+            );
+          }}
+        </For>
       </div>
-      <Show when={lifted()}>
-        <div class="bin" classList={{ over: out() }}>
-          <Icon name="trash" /> Drop here to remove
-        </div>
-      </Show>
-    </>
+    </div>
   );
 }

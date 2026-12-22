@@ -1,11 +1,12 @@
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { there } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { plays } from "./grid";
 import { bands, parameters } from "./names";
 import { type } from "./pack";
 import { bare, own } from "./packs";
 import { Icon } from "./parts";
-import { act, library, rig, rigState, valueAt } from "./state";
+import { act, library, position, rig, rigState, valueAt } from "./state";
 import { describe, type Hold, knock, limit, portion, said, setAsked } from "./turn";
 import "./machines.css";
 
@@ -21,20 +22,22 @@ export function Tone(properties: { block: Block; list: () => void }) {
     const next = files()[(place() + by + files().length) % files().length];
     act(() => rig.choose({ id: properties.block.id, file: next.name }));
   };
-  const title = () => {
-    const file = now()?.file;
-    return file ? own(file) : bare(properties.block.file) || "No tone yet";
+  const about = (): string[] => {
+    const known = now();
+    if (!known) return [bare(properties.block.file) || "No tone yet", "Not on the pedal. Replace it with another"];
+    const { file, pack } = known;
+    const more = [files().length > 1 && `${place() + 1} of ${files().length}`, type(file), file.source?.creator];
+    const all = [own(file) !== pack.title && own(file), ...more].filter(Boolean) as string[];
+    return [all[0], all.slice(1).join(" · ")];
   };
-  const about = () => {
-    const file = now()?.file;
-    if (!file)
-      return properties.block.file
-        ? "Not on the pedal any more. Tap the name above to choose another"
-        : "Tap the name above to choose one";
-    return [files().length > 1 && `${place() + 1} of ${files().length}`, type(file), file.source?.creator]
-      .filter(Boolean)
-      .join(" · ");
-  };
+  const Name = () => (
+    <>
+      <b>{about()[0]}</b>
+      <Show when={about()[1]}>
+        <small>{about()[1]}</small>
+      </Show>
+    </>
+  );
   return (
     <div class="tone" classList={{ lost: !now() && !!library() }}>
       <Show when={files().length > 1}>
@@ -42,10 +45,18 @@ export function Tone(properties: { block: Block; list: () => void }) {
           <Icon name="back" />
         </button>
       </Show>
-      <button type="button" class="open" disabled={files().length < 2} onClick={() => properties.list()}>
-        <b>{title()}</b>
-        <small>{about()}</small>
-      </button>
+      <Show
+        when={files().length > 1}
+        fallback={
+          <div class="open">
+            <Name />
+          </div>
+        }
+      >
+        <button type="button" class="open" onClick={() => properties.list()}>
+          <Name />
+        </button>
+      </Show>
       <Show when={files().length > 1}>
         <button type="button" class="tool" aria-label="Next model" onClick={() => step(1)}>
           <Icon name="next" />
@@ -206,27 +217,30 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
 }
 
 const heights = ["Cap", "Cap edge", "Cone", "Cone edge"];
-const centimeters = [1, 2.5, 6.3, 16, 40, 100]; // as far apart for the ear
-const microphones = [0, 1, 2, 3, 4]; // those with a picture
+/** Where they are on the picture of the speaker, in the points of the drawing. */
+const spots = ["62 114", "52 87", "63 61", "78 34"];
+const centimeters = [1, 3, 10, 30, 100]; // as far apart for the ear
 
 /** The microphone before a speaker: a finger moves it from the cap to the edge of the cone, and away from it. */
 export function Microphone(properties: { hold: Holds; dome: boolean }) {
-  const [wide, high, left, right, top, bottom] = [358, 236, 196, 336, 34, 196];
+  const [wide, high, left, right, top, bottom] = [358, 236, 210, 340, 30, 194];
   const distance = properties.hold(parameters.distance);
-  const position = properties.hold(parameters.position);
+  const place = properties.hold(parameters.position);
   const model = properties.hold(parameters.microphone);
   const across = (part: number) => left + (right - left) * part;
   const up = (part: number) => bottom - (bottom - top) * part;
+  const last = heights.length - 1;
+  const nearest = () => Math.round(portion(place) * last);
   const go = (event: Touch) => {
     const area = event.currentTarget.getBoundingClientRect();
     const zoom = area.width / wide;
-    distance.set(valueAt(distance.range, limit(((event.clientX - area.left) / zoom - left) / (right - left), 0, 1)));
-    position.set(valueAt(position.range, limit((bottom - (event.clientY - area.top) / zoom) / (bottom - top), 0, 1)));
+    const [x, y] = [(event.clientX - area.left) / zoom, (event.clientY - area.top) / zoom];
+    distance.set(valueAt(distance.range, (x - left) / (right - left)));
+    place.set(valueAt(place.range, (bottom - y) / (bottom - top)));
   };
   return (
     <>
       <div class="field cabinet">
-        <img src={properties.dome ? "parts/speaker-dome.webp" : "parts/speaker.webp"} alt="" draggable={false} />
         <svg
           viewBox={`0 0 ${wide} ${high}`}
           role="presentation"
@@ -238,36 +252,43 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
             event.currentTarget.hasPointerCapture(event.pointerId) && go(event as unknown as Touch)
           }
         >
+          <image href={`parts/speaker${properties.dome ? "-dome" : ""}.webp`} x="4" y="4" height="220" width="126" />
           <For each={heights}>
             {(name, index) => {
-              const y = up(index() / (heights.length - 1));
+              const y = up(index() / last);
               return (
                 <>
-                  <path d={`M${spots[index()].x} ${spots[index()].y}L122 ${y}H128`} />
-                  <text x="132" y={y + 4}>
+                  <path classList={{ near: index() === nearest() }} d={`M${spots[index()]}L132 ${y}H138`} />
+                  <text x="142" y={y + 4} classList={{ near: index() === nearest() }}>
                     {name}
                   </text>
                   <For each={centimeters}>
-                    {(_, column) => <circle cx={across(column() / (centimeters.length - 1))} cy={y} r="1.5" />}
+                    {(away) => <circle cx={across(position(distance.range, away))} cy={y} r="1.5" />}
                   </For>
                 </>
               );
             }}
           </For>
           <For each={centimeters}>
-            {(away, column) => (
-              <text x={across(column() / (centimeters.length - 1))} y={bottom + 26} text-anchor="middle">
+            {(away) => (
+              <text x={across(position(distance.range, away))} y={bottom + 30} text-anchor="middle">
                 {away}
               </text>
             )}
           </For>
-          <circle class="here" cx={across(portion(distance))} cy={up(portion(position))} r="13" />
+          <text x="142" y={bottom + 30}>
+            cm away
+          </text>
+          <path class="reach" d={`M${left} ${up(portion(place))}H${across(portion(distance))}`} />
+          <circle class="here" cx={across(portion(distance))} cy={up(portion(place))} r="13" />
         </svg>
-        <button type="button" class="reading" onClick={() => setAsked(position)}>
-          Position <b>{said(position.range, position.value())}</b>
+        <button type="button" class="reading" onClick={() => setAsked(place)}>
+          <small>{heights[nearest()]}</small>
+          <b>{said(place.range, place.value())}</b>
         </button>
         <button type="button" class="reading" onClick={() => setAsked(distance)}>
-          Distance <b>{said(distance.range, distance.value())}</b>
+          <small>{distance.range.title}</small>
+          <b>{said(distance.range, distance.value())}</b>
         </button>
       </div>
       <div class="microphones" role="radiogroup" aria-label={model.range.title}>
@@ -280,7 +301,7 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
               aria-checked={index() === Math.round(model.value())}
               onClick={() => model.set(index())}
             >
-              <Show when={microphones.includes(index())} fallback={<Icon name="microphone" />}>
+              <Show when={there(`parts/microphone-${index()}.webp`)} fallback={<Icon name="microphone" />}>
                 <img src={`parts/microphone-${index()}.webp`} alt="" draggable={false} />
               </Show>
               {name}
@@ -291,14 +312,6 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
     </>
   );
 }
-
-/** Where the lines to the heights begin on the picture of the speaker. */
-const spots = [
-  { x: 62, y: 118 },
-  { x: 66, y: 96 },
-  { x: 80, y: 66 },
-  { x: 92, y: 26 },
-];
 
 const [stop, record, play, overdub, clear] = [0, 1, 2, 3, 4];
 type Tape = { since: number; length: number };

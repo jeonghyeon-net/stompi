@@ -47,12 +47,8 @@
   object-position: 50% 100%;
 }
 
-.tile .gear.shot > img {
-  object-position: 50%;
-}
-
 .tile > span:last-child {
-  max-width: calc(100% - 10px);
+  max-width: calc(100% - 2px);
   padding-top: 1px;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -100,10 +96,6 @@
   filter: drop-shadow(0 14px 14px #000a);
 }
 
-.tile.gone {
-  opacity: 0.4;
-}
-
 .tile.fresh .gear {
   animation: land 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
@@ -134,25 +126,4 @@
 .feet .tile.off::before {
   background: #4a5057;
   box-shadow: 0 0 0 3px var(--background);
-}
-
-.bin {
-  position: absolute;
-  z-index: 4;
-  inset: auto 0 0;
-  height: calc(140px + var(--bottom));
-  padding-bottom: calc(24px + var(--bottom));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: linear-gradient(transparent, #2a1210 30%);
-  color: #ff8b82;
-  font-weight: 600;
-  pointer-events: none;
-}
-
-.bin.over {
-  background: linear-gradient(transparent, #7a1f18 30%);
-  color: #fff;
 }

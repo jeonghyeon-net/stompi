@@ -9,10 +9,11 @@ import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
 
-const transport: Transport =
-  import.meta.env.DEV && location.search === "?mock"
-    ? (await import("./mock")).transport
-    : createConnectTransport({ baseUrl: location.origin, useBinaryFormat: true });
+/** Whether a pedal and a TONE3000 of the app's own answer, and in which state: see mock.ts. */
+export const mocked = import.meta.env.DEV && new URLSearchParams(location.search).has("mock");
+const transport: Transport = mocked
+  ? (await import("./mock")).transport
+  : createConnectTransport({ baseUrl: location.origin, useBinaryFormat: true });
 
 export const rig = createClient(Rig, transport);
 export const tuner = createClient(Tuner, transport);

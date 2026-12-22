@@ -342,16 +342,41 @@
   border-radius: var(--radius);
 }
 
-.by {
-  height: 32px;
-  background: none;
-  color: var(--dim);
-  padding: 0 10px;
+.feeds {
+  gap: 4px;
 }
 
-.by[aria-pressed="true"] {
-  background: var(--raised);
-  color: var(--text);
+.feeds .chip {
+  min-width: 44px;
+  justify-content: center;
+  padding: 0 11px;
+}
+
+.sorted {
+  align-items: center;
+  min-height: 44px;
+}
+
+.sorted:empty {
+  display: none;
+}
+
+.sorted h2 {
+  margin-right: 8px;
+}
+
+.order {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  margin-right: 8px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.order .icon {
+  color: var(--dim);
 }
 
 .return {
@@ -664,10 +689,6 @@ button.link,
 
 /* A mouse cannot push a row aside. */
 @media (hover: hover) {
-  .tones main > .chips.row {
-    flex-wrap: wrap;
-  }
-
   .photos,
   .shelf {
     scrollbar-width: thin;

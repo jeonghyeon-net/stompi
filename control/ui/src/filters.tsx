@@ -1,6 +1,6 @@
 import { createResource, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { Search, Sheet, Switch } from "./parts";
-import { change, creator, filter, nothing, setFilter, toggle } from "./search";
+import { change, feed, filter, nothing, setFilter, toggle } from "./search";
 import { formats } from "./store";
 import { names, type Search as Query, signedIn } from "./tone3000";
 
@@ -13,14 +13,7 @@ export const gears: Record<string, string> = {
   space: "Space",
   experimental: "Experimental",
 };
-const one: Record<"sort" | "format" | "architecture", [string, string][]> = {
-  sort: [
-    ["", "Best match"],
-    ["trending", "Trending"],
-    ["downloads-all-time", "Most downloads"],
-    ["newest", "Newest"],
-    ["oldest", "Oldest"],
-  ],
+const one: Record<"format" | "architecture", [string, string][]> = {
   format: [["", "All"], ...Object.entries(formats).map(([name, now]): [string, string] => [name, now.title])],
   architecture: [
     ["", "All"],
@@ -41,17 +34,20 @@ type One = keyof typeof one;
 type Many = "gears" | "sizes" | "makes" | "tags";
 const titles: Record<string, Record<string, string>> = { gears, sizes };
 
+/** Only the search tells which models are calibrated. */
+const searching = () => signedIn() && feed() === "search";
+
 /** What narrows the search now, and how to take each away. */
 export const chosen = (): { title: string; drop: Partial<Query> }[] => {
   const now = filter();
   return [
     ...(Object.keys(one) as One[])
-      .filter((key) => now[key] && !(key === "sort" && creator()))
+      .filter((key) => now[key])
       .map((key) => ({ title: one[key].find(([name]) => name === now[key])?.[1] ?? "", drop: { [key]: "" } })),
     ...(["gears", "sizes", "makes", "tags"] as Many[]).flatMap((key) =>
       now[key].map((item) => ({ title: titles[key]?.[item] ?? item, drop: { [key]: toggle(now[key], item) } })),
     ),
-    ...(now.calibrated ? [{ title: "Calibrated", drop: { calibrated: false } }] : []),
+    ...(now.calibrated && searching() ? [{ title: "Calibrated", drop: { calibrated: false } }] : []),
     ...(now.verified ? [{ title: "Verified", drop: { verified: false } }] : []),
   ];
 };
@@ -115,16 +111,17 @@ export function Filters(properties: { close: () => void }) {
   };
   return (
     <Sheet title="Filters" close={properties.close} full>
-      <One title="Sort by" key="sort" />
       <One title="Kind of file" key="format" />
       <Many title="Gear" key="gears" of={Object.entries(gears)} />
       <One title="Neural Amp Modeler architecture" key="architecture" />
       <Many title="Size of A1 models" key="sizes" of={Object.entries(sizes)} />
       <div class="box">
-        <div class="item">
-          <span>Calibrated models only</span>
-          <Switch on={filter().calibrated} title="Calibrated only" set={(calibrated) => change({ calibrated })} />
-        </div>
+        <Show when={searching()}>
+          <div class="item">
+            <span>Calibrated models only</span>
+            <Switch on={filter().calibrated} title="Calibrated only" set={(calibrated) => change({ calibrated })} />
+          </div>
+        </Show>
         <div class="item">
           <span>Verified creators only</span>
           <Switch on={filter().verified} title="Verified only" set={(verified) => change({ verified })} />
@@ -146,7 +143,9 @@ export function Filters(properties: { close: () => void }) {
           type="button"
           class="wide"
           disabled={!chosen().length}
-          onClick={() => setFilter({ ...nothing, query: filter().query, creators: filter().creators })}
+          onClick={() =>
+            setFilter({ ...nothing, query: filter().query, creators: filter().creators, sort: filter().sort })
+          }
         >
           Clear
         </button>

@@ -5,17 +5,61 @@ import { Saved } from "./library";
 import { Match } from "./match";
 import { Pages } from "./pages";
 import { Icon, Link, Missing, Picture, Search, tab } from "./parts";
-import { change, creator, feed, feeds, filter, setFilter, show, showCreator } from "./search";
+import { change, creator, feed, feeds, filter, show, showCreator } from "./search";
 import { wifiState } from "./state";
 import { open, setStore, setWaiting, store, trail, waiting } from "./store";
 import { Bone, Card, Detail } from "./tone";
-import { type Creator, creators, latest, mine, search, signedIn, type Tone, trending } from "./tone3000";
+import { type Creator, creators, mine, search, signedIn, type Tone, trending } from "./tone3000";
+import { setAsked } from "./turn";
 import "./tones.css";
 
 const [filtering, setFiltering] = createSignal(false);
 const [matching, setMatching] = createSignal(false);
 const [creatorSort, setCreatorSort] = createSignal("downloads");
-const creatorSorts = ["downloads", "favorites", "tones", "models"];
+const creatorSorts = {
+  downloads: "Most downloads",
+  favorites: "Most favorites",
+  tones: "Most tones",
+  models: "Most models",
+};
+const sorts = {
+  "": "Best match",
+  trending: "Trending",
+  "downloads-all-time": "Most downloads",
+  newest: "Newest",
+  oldest: "Oldest",
+};
+/** Without a wish, what was typed counts, and else what others play. */
+const sort = () => filter().sort || (filter().query ? "" : "trending");
+
+/** In which order a list is, and the way to another. */
+function Order(properties: { of: Record<string, string>; now: string; set: (name: string) => void }) {
+  const keys = Object.keys(properties.of);
+  const range = {
+    title: "Sort by",
+    unit: "",
+    min: 0,
+    max: keys.length - 1,
+    defaultValue: 0,
+    log: false,
+    choices: Object.values(properties.of),
+  };
+  return (
+    <button
+      type="button"
+      class="order"
+      onClick={() =>
+        setAsked({
+          range,
+          value: () => keys.indexOf(properties.now),
+          set: (index) => properties.set(keys[index]),
+        })
+      }
+    >
+      {properties.of[properties.now]} <Icon name="list" />
+    </button>
+  );
+}
 
 export function Tones() {
   return (
@@ -98,22 +142,18 @@ function Browse() {
   onCleanup(() => clearTimeout(timer));
   const type = (query: string) => {
     clearTimeout(timer);
-    timer = setTimeout(() => (feed() === "creators" ? setFilter({ ...filter(), query }) : change({ query })), 500);
+    timer = setTimeout(() => change({ query }), 500);
   };
   let seen = new Set<number>(); // a tone with A1 and A2 models is found twice
   const load = async (page: number) => {
-    const query = filter();
+    const wanted = { ...filter(), sort: sort() };
     if (page === 1) seen = new Set();
-    const found = await (feed() === "trending"
-      ? trending(query.gears[0] ?? "")
-      : feed() === "latest"
-        ? latest()
-        : feed() === "search"
-          ? search(query, page)
-          : mine(feed() as "created", query.gears[0] ?? "", query.query, page));
-    const fits = (tone: Tone) =>
-      !seen.has(tone.id) && (!query.format || tone.format === query.format) && seen.add(tone.id);
-    return { ...found, data: found.data.filter(fits) };
+    const found = await (!signedIn()
+      ? trending(wanted)
+      : feed() === "search"
+        ? search(wanted, page)
+        : mine(feed(), wanted, page));
+    return { ...found, data: found.data.filter(({ id }) => !seen.has(id) && seen.add(id)) };
   };
   return (
     <>
@@ -138,7 +178,7 @@ function Browse() {
                 </button>
               </Show>
             </Search>
-            <div class="chips row" ref={feedsRow}>
+            <div class="chips row feeds" ref={feedsRow}>
               <For each={Object.entries(feeds)}>
                 {([name, title]) => (
                   <button type="button" class="chip" aria-pressed={feed() === name} onClick={() => show(name)}>
@@ -159,28 +199,40 @@ function Browse() {
           </>
         )}
       </Show>
-      <Show when={feed() !== "creators" && chosen().length}>
-        <div class="chips">
-          <For each={chosen()}>
-            {(one) => (
-              <button type="button" class="chip" aria-label={`Without ${one.title}`} onClick={() => change(one.drop)}>
-                {one.title} <Icon name="close" />
-              </button>
-            )}
-          </For>
-        </div>
-      </Show>
-      <Show when={signedIn() || feed() === "trending"} fallback={<Closed />}>
+      <Show when={signedIn() || feed() === "search"} fallback={<Closed />}>
         <Show when={feed() !== "creators"} fallback={<Creators />}>
+          <div class="chips sorted">
+            <Show when={signedIn()} fallback={<h2>Trending</h2>}>
+              <Show when={feed() === "search"}>
+                <Order of={sorts} now={sort()} set={(sort) => change({ sort })} />
+              </Show>
+            </Show>
+            <For each={chosen()}>
+              {(one) => (
+                <button type="button" class="chip" aria-label={`Without ${one.title}`} onClick={() => change(one.drop)}>
+                  {one.title} <Icon name="close" />
+                </button>
+              )}
+            </For>
+          </div>
           <Pages
             key={JSON.stringify([feed(), filter(), signedIn()])}
             load={load}
             class="grid spot"
             bone={<Bone />}
-            empty="Nothing found. Try other words or fewer filters."
+            empty={
+              !signedIn()
+                ? "None of the trending tones is like that."
+                : chosen().length || filter().query
+                  ? nothingIn.search
+                  : nothingIn[feed()]
+            }
           >
             {(tone: Tone) => <Card tone={tone} open={() => open(tone.id)} />}
           </Pages>
+          <Show when={!signedIn()}>
+            <Closed />
+          </Show>
         </Show>
       </Show>
       <p class="dim center credit" ref={top}>
@@ -190,11 +242,18 @@ function Browse() {
   );
 }
 
+const nothingIn: Record<string, string> = {
+  search: "Nothing found. Try other words or fewer filters.",
+  favorited: "Tones that you give a heart on TONE3000 are here.",
+  downloaded: "Tones that you got from TONE3000 are here.",
+  created: "Tones that you share on TONE3000 are here.",
+};
+
 const Closed = () => (
   <Missing
     icon="lock"
-    title="Sign in to see more"
-    text="A free TONE3000 account lets you search all tones, keep favorites and get models and impulse responses for the pedal."
+    title="Sign in to see all tones"
+    text="With a free TONE3000 account you can search every tone and get it for the pedal."
   >
     <button type="button" class="wide strong" onClick={() => setSigning(true)}>
       Sign in
@@ -213,19 +272,8 @@ const BoneRow = () => (
 
 const Creators = () => (
   <>
-    <div class="chips row">
-      <For each={creatorSorts}>
-        {(sort) => (
-          <button
-            type="button"
-            class="chip by"
-            aria-pressed={sort === creatorSort()}
-            onClick={() => setCreatorSort(sort)}
-          >
-            Most {sort}
-          </button>
-        )}
-      </For>
+    <div class="chips sorted">
+      <Order of={creatorSorts} now={creatorSort()} set={setCreatorSort} />
     </div>
     <Pages
       key={`${filter().query} ${creatorSort()}`}

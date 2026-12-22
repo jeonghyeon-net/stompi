@@ -1,7 +1,7 @@
 import { batch, createSignal } from "solid-js";
 import { setTab } from "./parts";
 import { setStore, setTrail, setWaiting, type Where } from "./store";
-import { type Creator, type Search, signedIn } from "./tone3000";
+import type { Creator, Search } from "./tone3000";
 
 export const nothing: Search = {
   query: "",
@@ -17,8 +17,6 @@ export const nothing: Search = {
   verified: false,
 };
 export const feeds: Record<string, string> = {
-  trending: "Trending",
-  latest: "New",
   search: "All",
   creators: "Creators",
   favorited: "Favorites",
@@ -26,16 +24,11 @@ export const feeds: Record<string, string> = {
   created: "Mine",
 };
 
-export const [feed, setFeed] = createSignal("trending");
+export const [feed, setFeed] = createSignal("search");
 export const [filter, setFilter] = createSignal(nothing);
 export const [creator, setCreator] = createSignal<Creator>();
 
-/** Narrows the search, in a feed that can be searched. */
-export const change = (next: Partial<Search>) =>
-  batch(() => {
-    setFilter({ ...filter(), ...next });
-    if (["trending", "latest", "creators"].includes(feed())) setFeed("search");
-  });
+export const change = (next: Partial<Search>) => setFilter({ ...filter(), ...next });
 
 export const show = (name: string) =>
   batch(() => {
@@ -58,8 +51,7 @@ export const showNamed = (what: "makes" | "tags", name: string) => start({ [what
 /** Looks for a tone for a place on the board. */
 export const find = (where: Where, gears: string[], query: string) =>
   batch(() => {
-    start({ gears, query, sort: query ? "" : "trending" });
-    if (!query && !signedIn()) setFeed("trending"); // which needs no account
+    start({ gears, query });
     setWaiting(where);
     setTab("tones");
   });

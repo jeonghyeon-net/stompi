@@ -1,14 +1,13 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { boxPlace } from "./boxes";
 import { tooMuch } from "./capacity";
-import { Asked } from "./controls";
 import { Editor } from "./editor";
 import { Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Grid, plays } from "./grid";
 import { starters } from "./names";
 import { away, Icon, Sheet, setTab, setTuning, stayAwake } from "./parts";
-import { Levels } from "./pedal";
+import { Levels, levels } from "./pedal";
 import { Picker } from "./picker";
 import { arrived, near, playing, save, step } from "./presets";
 import { find } from "./search";
@@ -23,7 +22,7 @@ const [editing, setEditing] = createSignal(false);
 const [feet, setFeet] = createSignal(false); // the blocks are foot switches
 const [picking, setPicking] = createSignal<{ place: number; replace?: Block }>();
 const [tempo, setTempo] = createSignal(false);
-const [levels, setLevels] = createSignal(false);
+const [leveling, setLeveling] = createSignal(false);
 const target = ({ place, replace }: { place: number; replace?: Block }): Where =>
   replace ? { replace: replace.id } : { place };
 const place = () => chain.findIndex((block) => block.id === chosen());
@@ -140,12 +139,11 @@ export function Board() {
       <Show when={tempo()}>
         <Tempo />
       </Show>
-      <Show when={levels()}>
-        <Sheet title="Levels" close={() => setLevels(false)}>
+      <Show when={leveling()}>
+        <Sheet title="Levels" close={() => setLeveling(false)}>
           <Levels />
         </Sheet>
       </Show>
-      <Asked />
     </>
   );
 }
@@ -179,17 +177,15 @@ function Live() {
   );
 }
 
-const decibels = { unit: "dB", min: -24, max: 24, choices: [], title: "", defaultValue: 0, log: false };
-
 /** What there is to know at a glance, and the way to the levels. */
 function Facts() {
   soundState.hold();
   const percent = () => Math.round(100 * (rigState()?.full ?? 0));
   return (
     <Show when={!feet()} fallback={<p class="facts-line">Tap a block to turn it on or off</p>}>
-      <button type="button" class="facts-line" onClick={() => setLevels(true)}>
-        <span>In {said(decibels, soundState()?.settings?.input ?? 0)}</span>
-        <span>Out {said(decibels, soundState()?.settings?.output ?? 0)}</span>
+      <button type="button" class="facts-line" onClick={() => setLeveling(true)}>
+        <span>In {said(levels.input, soundState()?.settings?.input ?? 0)}</span>
+        <span>Out {said(levels.output, soundState()?.settings?.output ?? 0)}</span>
         <Show when={soundState()?.bypass}>
           <span class="danger">Bypassed</span>
         </Show>

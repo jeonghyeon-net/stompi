@@ -308,11 +308,17 @@
         "firmware/internal/rig/**",
         "proto/rig.proto",
         "control/ui/src/{board,editor,state}.tsx",
-        "control/ui/src/{mock,state,turn}.ts",
+        "control/ui/src/{boxes,mock,state,turn}.ts",
         "control/ui/src/mock-kinds.json"
       ],
       "ignoreRegExpList": [
         "/\\b(Param|Params|param|params)\\b/g"
+      ]
+    },
+    {
+      "filename": "control/ui/src/gear.tsx",
+      "ignoreRegExpList": [
+        "/\\bimage\\.src\\b/g"
       ]
     },
     {

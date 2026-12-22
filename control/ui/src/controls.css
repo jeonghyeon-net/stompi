@@ -8,8 +8,17 @@
   grid-auto-flow: dense;
 }
 
-.editor .controls > :not(.cell) {
+.editor .controls > *,
+.place > :not(.cell) {
   grid-column: 1 / -1;
+}
+
+.controls > .place {
+  display: contents;
+}
+
+.idle > * {
+  visibility: hidden;
 }
 
 .control {

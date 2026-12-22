@@ -18,14 +18,16 @@
   pointer-events: none;
 }
 
-/* A photograph, whole. */
+/* A photograph: all are as large as each other. */
 .gear.shot > img {
-  position: static;
+  inset: auto 0 2%;
   width: auto;
-  height: auto;
-  max-width: 92%;
-  max-height: 96%;
+  max-width: 90%;
+  height: 94%;
+  margin: 0 auto;
+  aspect-ratio: 1;
   border-radius: 8px;
+  object-fit: cover;
 }
 
 .gear > i {

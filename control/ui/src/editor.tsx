@@ -104,11 +104,9 @@ export function Editor(properties: {
         </button>
       </header>
       <main ref={page}>
-        <Show when={properties.block.kind !== speakerCabinet}>
-          <div class="portrait">
-            <Look block={properties.block} />
-          </div>
-        </Show>
+        <div class="portrait" classList={{ low: properties.block.kind === speakerCabinet }}>
+          <Look block={properties.block} />
+        </div>
         <Show when={about()} keyed>
           {(kind) => (
             <Show when={properties.block.id} keyed>
@@ -165,12 +163,20 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const { kind } = properties;
   const index = (name: string) => kind.params.findIndex((parameter) => parameter.name === name);
   const has = (...names: string[]) => names.every((name) => index(name) >= 0);
+  let last = ""; // what was turned
   const hold = (name: string): Hold => ({
     range: kind.params[index(name)],
     value: () => value(properties.block, index(name)),
-    set: (to) => turn(properties.block, index(name), to),
+    set: (to) => {
+      last = name;
+      turn(properties.block, index(name), to);
+    },
   });
   const [band, setBand] = createSignal(1);
+  const choose = (band: number) => {
+    last = "";
+    setBand(band);
+  };
   const curve = kind.name === parametricEqualizer && has(...bands.map((band) => band.frequency));
   const faders = kind.name === graphicEqualizer ? kind.params.filter(({ name }) => name.startsWith("band")) : [];
   const loop = kind.name === looper && has(parameters.loop, parameters.speed);
@@ -179,7 +185,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     has(parameters.speakers, parameters.microphone, parameters.position, parameters.distance);
   const apart = [...faders.map(({ name }) => name), ...(loop ? [parameters.loop] : []), ...(microphone ? placed : [])];
   const inBand = (name: string) => bands.findIndex((band) => [band.frequency, band.gain, band.width].includes(name));
-  const shown = createMemo(
+  const works = createMemo(
     () =>
       kind.params
         .filter(({ name }, index) => !properties.block.idle.includes(index) && !apart.includes(name))
@@ -189,6 +195,19 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     [],
     { equals: (before, after) => before.join() === after.join() },
   );
+  // Nothing moves under the finger: what stops to work leaves its place empty, and what begins to comes after what
+  // was turned.
+  const shown = createMemo<string[]>((before) => {
+    const here = before.filter((name) => !curve || inBand(name) < 0 || inBand(name) === band());
+    const fresh = works().filter((name) => !here.includes(name));
+    const at = here.indexOf(last) + 1;
+    if (!at) return fresh.length ? works() : here;
+    return [...here.slice(0, at), ...fresh, ...here.slice(at)];
+  }, []);
+  const Control = ({ name }: { name: string }) => {
+    if (hold(name).range.choices.length) return <Choice hold={hold(name)} />;
+    return name === foot[kind.name] ? <Bar hold={hold(name)} tall /> : <Knob hold={hold(name)} />;
+  };
   return (
     <div class="controls">
       <Show when={kind.files}>
@@ -208,11 +227,11 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
         <Faders holds={faders.map(({ name }) => hold(name))} />
       </Show>
       <Show when={curve}>
-        <Curve hold={hold} band={band()} choose={setBand} />
+        <Curve hold={hold} band={band()} choose={choose} />
         <div class="bands">
           <For each={bands}>
             {({ frequency }, index) => (
-              <button type="button" aria-pressed={band() === index()} onClick={() => setBand(index())}>
+              <button type="button" aria-pressed={band() === index()} onClick={() => choose(index())}>
                 {hold(frequency).range.title}
               </button>
             )}
@@ -220,15 +239,11 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
         </div>
       </Show>
       <For each={shown()}>
-        {(name) =>
-          hold(name).range.choices.length ? (
-            <Choice hold={hold(name)} />
-          ) : name === foot[kind.name] ? (
-            <Bar hold={hold(name)} tall />
-          ) : (
-            <Knob hold={hold(name)} />
-          )
-        }
+        {(name) => (
+          <div class="place" classList={{ idle: !works().includes(name) }}>
+            <Control name={name} />
+          </div>
+        )}
       </For>
     </div>
   );

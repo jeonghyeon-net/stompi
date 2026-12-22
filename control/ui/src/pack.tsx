@@ -20,6 +20,12 @@ export const type = (file: File) =>
 export const things = ({ folder, files }: Pack) =>
   `${files.length} ${folder === "impulses" ? "impulse responses" : "models"}`;
 
+/** What a tone is in a few words: never its name again. */
+export const about = (pack: Pack) => {
+  const [file, more] = pack.files;
+  return more ? things(pack) : own(file) === pack.title ? type(file) : own(file);
+};
+
 function remove(title: string, files: File[]) {
   const places = [...new Set(files.flatMap((file) => file.presets))];
   const playing = rigState()?.chain.some((block) => files.some((file) => file.name === block.file));

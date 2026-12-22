@@ -4,8 +4,8 @@ import { Capacity } from "./capacity";
 import { Gear } from "./gear";
 import type { Kind } from "./gen/rig_pb";
 import { speakerCabinet } from "./names";
-import { Files, things } from "./pack";
-import { own, type Pack, packs, player } from "./packs";
+import { about, Files } from "./pack";
+import { type Pack, packs, player } from "./packs";
 import { Icon, Picture, Search, Sheet } from "./parts";
 import { toggle } from "./search";
 import { catalog, group, groups } from "./state";
@@ -154,7 +154,7 @@ export function Picker(properties: {
                 <Line
                   of={pack.key}
                   title={pack.title}
-                  about={pack.files.length > 1 ? things(pack) : own(pack.files[0])}
+                  about={about(pack)}
                   choose={() => {
                     const [file, more] = pack.files;
                     if (more) return setOpened(pack);

@@ -1,7 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { gears } from "./filters";
-import { amount, Files, menu, packMenu, things, type } from "./pack";
-import { bare, packs } from "./packs";
+import { about, amount, Files, menu, packMenu } from "./pack";
+import { packs } from "./packs";
 import { Away, Icon, Missing, Picture, Search } from "./parts";
 import { library } from "./state";
 import { use } from "./store";
@@ -60,14 +60,14 @@ export function Saved() {
                     icon={pack.folder === "impulses" ? "cabinet" : "amplifier"}
                   />
                   <span class="text">
-                    <b>{only ? bare(only.name) : pack.title}</b>
+                    <b>{pack.title}</b>
                     <small>
                       {[pack.source?.creator, gears[pack.source?.gear ?? ""]].filter(Boolean).join(" · ") ||
                         "Your own file"}
                     </small>
                     <small>
                       {[
-                        only ? type(only) : things(pack),
+                        about(pack),
                         amount(pack.files.reduce((sum, file) => sum + file.size, 0)),
                         presets && `in ${presets} preset${presets > 1 ? "s" : ""}`,
                       ]
