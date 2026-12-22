@@ -1,11 +1,11 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { front } from "./gear";
+import { front, Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { live } from "./layers";
-import { called, face, Look } from "./look";
+import { appearance, called, face, Look } from "./look";
 import { createSorting, news } from "./sorting";
 import { act, rig, rigState } from "./state";
-import { fresh } from "./store";
+import { coming, fresh } from "./store";
 import { chain, limit } from "./turn";
 import "./grid.css";
 
@@ -54,11 +54,19 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
     watch.observe(sample);
     onCleanup(() => watch.disconnect());
   });
-  const layout = createMemo(() => arrange(chain.length, room()));
+  const ghost = -1; // stands for the block that comes
+  /** The blocks, and a place for the one that the pedal puts among them. */
+  const items = createMemo(() => {
+    const all = chain.map((block) => block.id);
+    const place = coming()?.place;
+    if (place !== undefined) all.splice(place, 0, ghost);
+    return all;
+  });
+  const layout = createMemo(() => arrange(items().length, room()));
   /** The first rows have one more, when they cannot all be as full. */
   const spots = createMemo(() => {
     const { rows, wide, high } = layout();
-    const [least, more] = [Math.floor(chain.length / rows), chain.length % rows];
+    const [least, more] = [Math.floor(items().length / rows), items().length % rows];
     return Array.from({ length: rows }, (_, row) =>
       Array.from({ length: least + +(row < more) }, (_, column) => ({
         x: room().width / 2 + (column - (least + +(row < more)) / 2) * wide,
@@ -67,7 +75,7 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
     );
   });
   const sorting = createSorting({
-    items: () => chain.map((block) => block.id),
+    items,
     at: (place) => spots().flat()[place] ?? { x: 0, y: 0 },
     nearest: ({ x, y }) => {
       const row = limit(Math.round(y / layout().high), 0, layout().rows - 1);
@@ -76,7 +84,7 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
       return before + limit(Math.round((x - inside[0].x) / layout().wide), 0, inside.length - 1);
     },
     drop: async (from, to) => {
-      if (!(await act(() => rig.move({ id: chain[from].id, place: to })))) return;
+      if (!(await act(() => rig.move({ id: items()[from], place: to })))) return;
       properties.moved();
       if (chain[to]) await news(rigState);
     },
@@ -85,8 +93,9 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
   const cable = () => {
     const { rows, high, wide, tall, gap } = layout();
     const { width } = room();
-    const plugs = chain.map((block) => {
-      const seen = front(face(block));
+    const plugs = items().map((id) => {
+      const block = chain.find((block) => block.id === id);
+      const seen = front(block ? face(block) : arriving());
       const drawn = Math.min(tall, ((wide - 8) * seen.height) / seen.width);
       return {
         half: Math.min(wide - 8, (tall * seen.width) / seen.height) / 2 - 4,
@@ -116,6 +125,16 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
     }
     return `${path}H${width}`;
   };
+  const arriving = () => {
+    const { kind = "", file = "", box } = coming() ?? {};
+    return appearance({ kind, file, box });
+  };
+  const place = (item: number) => ({
+    width: `${layout().wide}px`,
+    height: `${layout().high}px`,
+    transform: `translate(${sorting.spot(item).x}px, ${sorting.spot(item).y}px)`,
+    "--tall": `${layout().tall}px`,
+  });
   let touched = false;
   const tile = (block: Block) => {
     if (!live()) return { ...sorting.hand(block.id), onClick: () => sorting.tapped() && properties.choose(block) };
@@ -155,13 +174,9 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
                 off: !block.on,
                 loose: sorting.lifted()?.item === block.id && sorting.lifted()?.loose,
                 fresh: fresh() === block.id,
+                coming: coming()?.replace === block.id,
               }}
-              style={{
-                width: `${layout().wide}px`,
-                height: `${layout().high}px`,
-                transform: `translate(${sorting.spot(block.id).x}px, ${sorting.spot(block.id).y}px)`,
-                "--tall": `${layout().tall}px`,
-              }}
+              style={place(block.id)}
               aria-label={called(block)}
               aria-pressed={live() ? block.on : undefined}
               on:touchmove={{ passive: false, handleEvent: sorting.guard }}
@@ -182,6 +197,11 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
             </button>
           )}
         </For>
+        <Show when={items().includes(ghost)}>
+          <div class="tile coming" style={place(ghost)} role="status" aria-label="Adding">
+            <Gear {...arriving()} />
+          </div>
+        </Show>
       </div>
     </div>
   );

@@ -26,6 +26,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.cell b {
+  white-space: nowrap;
+}
+
 .control b::first-letter {
   text-transform: uppercase;
 }
@@ -138,8 +142,8 @@
 }
 
 .words [aria-checked="true"] {
-  background: var(--light, var(--accent));
-  color: var(--ink);
+  background: var(--text);
+  color: var(--background);
 }
 
 /* Large text gives the words their own line. */
@@ -159,12 +163,27 @@
 
 /* A knob, a switch or a list: the values and the knobs of a row are as high, however long the names. */
 .cell {
+  container-type: inline-size;
   min-height: calc(var(--knob, 60px) + 64px);
   padding: 10px 4px;
   flex-direction: column;
   justify-content: flex-end;
   gap: 2px;
   text-align: center;
+}
+
+.control .brief {
+  display: none;
+}
+
+@container (width < 6.2em) {
+  .control .whole {
+    display: none;
+  }
+
+  .control .brief {
+    display: inline-block;
+  }
 }
 
 .cell > span {
@@ -212,13 +231,12 @@
   stroke-width: 3.5;
 }
 
-/* As high as a knob */
-.cell > .icon:last-child {
-  height: 24px;
-  margin: calc(var(--knob, 60px) / 2 - 6px) 0 calc(var(--knob, 60px) / 2 - 12px);
-  color: var(--dim);
+.knob .arrow {
+  stroke: var(--soft);
+  stroke-width: 2.5;
 }
 
+/* As high as a knob */
 .cell > .switch:last-child {
   margin: calc(var(--knob, 60px) / 2 - 16px) 0 calc(var(--knob, 60px) / 2 - 22px);
 }

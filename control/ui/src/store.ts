@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { boxPlace } from "./boxes";
 import type { Block, File } from "./gen/rig_pb";
 import { setTab } from "./layers";
 import { called } from "./look";
@@ -47,21 +48,33 @@ function fitting(name: string) {
 /** The block that a hand just put on the board. */
 export const [fresh, setFresh] = createSignal<number>();
 
-/** Puts something on the board, and returns its block. One that only plays another file keeps its settings. */
-export async function add(kind: string, where: Where, file = "") {
+/** What is on its way to the board, when the pedal takes its time. */
+export const [coming, setComing] = createSignal<Where & { kind: string; file: string; box?: number }>();
+
+/**
+ * Puts something on the board, and returns its block. One that only plays another file keeps its settings, and
+ * another cabinet its microphone.
+ */
+export async function add(kind: string, where: Where, file = "", box?: number) {
   const known = new Set(chain.map(({ id }) => id));
   const before = chain.find(({ id }) => id === where.replace);
-  const place = () => where.place ?? fitting(kind);
+  if (before?.kind === kind && box !== undefined) {
+    turn(before, boxPlace(), box);
+    return before;
+  }
+  const to = before ? { replace: before.id } : { place: where.place ?? fitting(kind) };
+  const late = setTimeout(() => setComing({ kind, file, box, ...to }), 300);
   const done = await act(() =>
-    before?.kind === kind && file
-      ? rig.choose({ id: before.id, file })
-      : rig.add({ kind, file, ...(before ? { replace: before.id } : { place: place() }) }),
+    before?.kind === kind && file ? rig.choose({ id: before.id, file }) : rig.add({ kind, file, ...to }),
   );
-  if (!done) return;
   const arrived = () => chain.find(({ id }) => !known.has(id));
-  if (!arrived()) await news(rigState); // which may come after the answer
+  if (done && !arrived()) await news(rigState); // which may come after the answer
+  clearTimeout(late);
+  setComing();
+  if (!done) return;
   const block = arrived() ?? chain.find(({ id }) => id === before?.id);
   setFresh(block?.id);
+  if (block && box !== undefined) turn(block, boxPlace(), box);
   return block;
 }
 

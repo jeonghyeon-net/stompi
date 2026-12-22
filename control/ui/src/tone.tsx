@@ -3,7 +3,8 @@ import { Name as Person, SignIn, short, Who } from "./account";
 import { gears } from "./filters";
 import { Icon } from "./icons";
 import { farewell, layer } from "./layers";
-import { neuralAmpModeler, response } from "./names";
+import { standing } from "./look";
+import { neuralAmpModeler, response, responseReverb } from "./names";
 import { Narrow } from "./narrow";
 import { without } from "./packs";
 import { Chip, Failed, Link, Photo, Row } from "./parts";
@@ -44,7 +45,10 @@ const terms = (license: string) =>
 
 const day = (date: string | null) => (date ? new Date(date).toLocaleDateString("en", { dateStyle: "medium" }) : "–");
 /** What plays a tone, for those without a picture. */
-const player = (tone: Tone) => (tone.format === "ir" ? response : neuralAmpModeler);
+const stand = ({ format, gear, title }: Tone) => ({
+  kind: format === "ir" ? (gear === "space" ? responseReverb : response) : neuralAmpModeler,
+  look: standing(gear, title),
+});
 /** An A2 file holds both of its sizes, one of A1 has one of many. */
 const size = (tone: Tone, model: Model) =>
   model.architecture_version === "2"
@@ -57,7 +61,7 @@ export function Card(properties: { tone: Tone; open: () => void; note?: string }
   return (
     <button type="button" class="card" onClick={properties.open}>
       <span class="shot">
-        <Photo of={tone().images?.[0]} kind={player(tone())} />
+        <Photo photo={tone().images?.[0]} {...stand(tone())} />
         <i class="badge">{gears[tone().gear] ?? tone().gear}</i>
       </span>
       <span class="text">
@@ -166,8 +170,8 @@ function Gallery(properties: { tone: Tone }) {
         class="photos"
         onScroll={(event) => setAt(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
       >
-        <For each={images()} fallback={<Photo kind={player(properties.tone)} />}>
-          {(image) => <Photo of={image} kind={player(properties.tone)} />}
+        <For each={images()} fallback={<Photo {...stand(properties.tone)} />}>
+          {(image) => <Photo photo={image} {...stand(properties.tone)} />}
         </For>
       </div>
       <Show when={images().length > 1}>

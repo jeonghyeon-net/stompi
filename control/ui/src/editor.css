@@ -37,31 +37,31 @@
   overflow-x: hidden;
 }
 
+/* As high for every block, so that nothing moves from one to the next. */
 .portrait {
-  flex: 1 1 340px;
-  min-height: 200px;
-  max-height: 420px;
+  --high: clamp(150px, 28vh, 320px);
+  flex: none;
   display: flex;
   flex-direction: column;
 }
 
-/* The speaker below shows more of a cabinet. */
-.portrait.low {
-  min-height: 164px;
+.portrait > .gear {
+  flex: 0 0 var(--high);
 }
 
-.swap {
-  flex: 1;
+/* The speaker below shows more of a cabinet, and gets room from this. */
+main:not(.scrolls) > .low {
+  flex: 1 1 0;
+  min-height: 156px;
+}
+
+main:not(.scrolls) > .low > .gear {
+  flex: 0 1 var(--high);
   min-height: 0;
 }
 
-.swap .gear {
-  width: 100%;
-  height: 100%;
-}
-
 /* As large as fits between the buttons, or under them. */
-.swap .front {
+.portrait .front {
   width: max(
     min(100cqw - 88px, calc(100cqh * var(--ratio))),
     min(100cqw, calc((100cqh - var(--touch)) * var(--ratio)))
@@ -115,6 +115,24 @@
   font-weight: 600;
 }
 
+.bypassed {
+  min-height: var(--touch);
+  padding: 4px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--round);
+  background: rgb(255 107 97 / 0.16);
+  color: var(--danger);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.portrait .bypassed {
+  margin-bottom: 8px;
+}
+
 .stomp[aria-pressed="false"] {
   background: #3a2d17;
   color: var(--accent);
@@ -140,19 +158,8 @@
   visibility: hidden;
 }
 
-/* The tempo sets it. */
-.synced {
-  display: grid;
-  opacity: 0.55;
-}
-
 .editor.off .controls {
   opacity: 0.75;
-}
-
-/* All of a cabinet is on one page. */
-.cabinet ~ .slot {
-  --knob: 48px;
 }
 
 .bands {
@@ -173,8 +180,8 @@
 }
 
 .bands [aria-pressed="true"] {
-  background: var(--light);
-  color: var(--ink);
+  background: var(--text);
+  color: var(--background);
 }
 
 /* The rest of the chain */
@@ -231,22 +238,18 @@
     grid-column: 1 / -1;
   }
 
-  .editor .portrait,
-  .editor .portrait.low {
+  .editor main > .portrait {
     position: sticky;
     top: 0;
     min-height: 0;
-    max-height: none;
   }
 
-  .swap,
-  .swap .gear {
+  .editor main > .portrait > .gear {
     flex: none;
     container-type: normal;
-    height: auto;
   }
 
-  .swap .front {
+  .portrait .front {
     width: min(100%, calc(50vh * var(--ratio)));
   }
 }

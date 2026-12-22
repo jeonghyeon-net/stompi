@@ -44,6 +44,20 @@ export const boxes = () =>
     })
     .sort((one, other) => one.rank - other.rank);
 
+/** The picture of the cabinet that a name tells of, "1x12 open back", or of any. */
+export function boxNamed(name: string) {
+  const [, count, size] = name.match(/(\d)\s*x\s*(\d+)/i) ?? [];
+  const fitting = boxes().filter(({ title }) => title.startsWith(`${count}x${size} `));
+  const words = name.toLowerCase().split(/\W+/);
+  const alike = (title: string) =>
+    title
+      .toLowerCase()
+      .split(" ")
+      .filter((word) => words.includes(word)).length;
+  const [best] = fitting.sort((one, other) => alike(other.title) - alike(one.title));
+  return best ? `${speakerCabinet}-${best.box}` : speakerCabinet;
+}
+
 /** Which cabinet a block is. */
 export const box = (block?: Block) =>
   block?.kind === speakerCabinet && type() ? Math.round(value(block, boxPlace())) : undefined;

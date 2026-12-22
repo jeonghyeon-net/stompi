@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
-import { boxPlace, firstBox } from "./boxes";
+import { firstBox } from "./boxes";
 import { Stepper } from "./controls";
 import { Editor } from "./editor";
 import { Strip } from "./gear";
@@ -8,17 +8,17 @@ import { type Block, BlockSchema } from "./gen/rig_pb";
 import { Grid } from "./grid";
 import { Icon } from "./icons";
 import { layer, live, Sheet, setLive, setTab, setTuning, stayAwake } from "./layers";
-import { cased, plays } from "./look";
+import { cased } from "./look";
 import { starters } from "./names";
 import { Away } from "./parts";
-import { Levels, levels } from "./pedal";
+import { Bypassed, Levels, levels } from "./pedal";
 import { Picker } from "./picker";
 import { power, tooMuch } from "./power";
 import { arrived, near, playing, save, step } from "./presets";
 import { find } from "./search";
-import { act, kind, presetName, rig, rigState, soundState, throttle } from "./state";
-import { add, kept, put } from "./store";
-import { chain, describe, flip, type Hold, limit, turn } from "./turn";
+import { act, presetName, rig, rigState, soundState, throttle } from "./state";
+import { add, coming, kept, put } from "./store";
+import { chain, describe, flip, type Hold, limit } from "./turn";
 import "./board.css";
 
 const [chosen, setChosen] = createSignal<number>();
@@ -32,6 +32,7 @@ export function clearBoard() {
   setEditing(false);
   setPicking();
   setOpen();
+  setLive(false);
 }
 
 async function copy(block: Block) {
@@ -68,11 +69,24 @@ export function Board() {
   return (
     <>
       <section class="page board" classList={{ crowded: chain.length > 24 }}>
-        <Show when={rigState()} fallback={<Away />}>
+        <Show when={live()}>
+          <Playing />
+        </Show>
+        <Show
+          when={rigState()}
+          fallback={
+            <>
+              <Away />
+              <Show when={live()}>
+                <Dock />
+              </Show>
+            </>
+          }
+        >
           <Show when={live()} fallback={<Head />}>
             <Live />
           </Show>
-          <Show when={chain.length} fallback={<Empty />}>
+          <Show when={chain.length || coming()} fallback={<Empty />}>
             <Grid
               choose={choose}
               moved={() => {
@@ -100,15 +114,11 @@ export function Board() {
       <Show when={picking()} keyed>
         {({ replace }) => (
           <Picker
-            title={replace ? "Replace" : "Add"}
-            start={plays(replace)?.pack.group ?? kind(replace?.kind ?? "")?.group}
+            replace={replace}
             close={() => setPicking()}
-            choose={async (kind, file, box) => {
+            choose={(kind, file, box) => {
               setPicking();
-              // another cabinet keeps its microphone
-              const stays = box !== undefined && replace?.kind === kind;
-              const block = stays ? replace : await add(kind, { replace: replace?.id }, file);
-              if (block && box !== undefined) turn(block, boxPlace(), box);
+              add(kind, { replace: replace?.id }, file, box);
             }}
             explore={(gears, query) => {
               setPicking();
@@ -134,8 +144,13 @@ function Head() {
     if (rigState()?.late) return tooMuch;
     const place = playing();
     const saved = place < 0 ? "Not saved yet" : `Preset ${place + 1}`;
-    if (power() > 0.7) return `${saved}, power ${Math.round(100 * power())}%`;
-    return place >= 0 && rigState()?.changed ? `${saved}, edited` : saved;
+    return [
+      saved,
+      place >= 0 && rigState()?.changed && "edited",
+      power() > 0.7 && `power ${Math.round(100 * power())}%`,
+    ]
+      .filter(Boolean)
+      .join(", ");
   };
   return (
     <header>
@@ -154,10 +169,15 @@ function Head() {
   );
 }
 
-/** The preset, to read from afar while the feet play. */
-function Live() {
+/** What holds while the feet play, also when the pedal is away. */
+function Playing() {
   stayAwake();
   layer(() => setLive(false));
+  return null;
+}
+
+/** The preset, to read from afar while the feet play. */
+function Live() {
   return (
     <header class="live" classList={{ long: presetName(playing()).length > 24 }} aria-live="polite">
       <Show when={playing() >= 0}>
@@ -166,6 +186,9 @@ function Live() {
       <h1 class="short">{presetName(playing())}</h1>
       <Show when={rigState()?.late}>
         <small class="late">{tooMuch}</small>
+      </Show>
+      <Show when={soundState()?.bypass}>
+        <Bypassed />
       </Show>
     </header>
   );
@@ -200,13 +223,33 @@ const beat = (tempo: number) => ({ "animation-duration": `${60 / tempo}s` });
 function Dock() {
   soundState.hold();
   const level = (of: "input" | "output") => describe(levels[of], soundState()?.settings?.[of] ?? 0)[0];
-  const Word = (properties: { icon: string; title: string; class?: string; press: () => void }) => (
-    <button type="button" class={`word ${properties.class ?? ""}`} onClick={() => properties.press()}>
+  const Word = (properties: { icon: string; title: string; class?: string; off?: boolean; press: () => void }) => (
+    <button
+      type="button"
+      class={`word ${properties.class ?? ""}`}
+      disabled={properties.off}
+      onClick={() => properties.press()}
+    >
       <Icon name={properties.icon} />
       <small>{properties.title}</small>
     </button>
   );
-  const Tune = () => <Word icon="tuner" title="Tuner" press={() => setTuning(true)} />;
+  const Tune = () => <Word icon="tuner" title="Tuner" off={!rigState()} press={() => setTuning(true)} />;
+  /** While the feet play a finger taps the tempo at once, and holds it for the number. */
+  let held = 0;
+  const hand = () =>
+    live()
+      ? {
+          onPointerDown: () => {
+            act(() => rig.tap({}));
+            held = setTimeout(() => setOpen("tempo"), 500);
+          },
+          onPointerUp: () => clearTimeout(held),
+          onPointerCancel: () => clearTimeout(held),
+          onContextMenu: (event: Event) => event.preventDefault(),
+          onKeyDown: (event: KeyboardEvent) => event.key === "Enter" && act(() => rig.tap({})),
+        }
+      : { onClick: () => setOpen("tempo") };
   return (
     <div class="dock" classList={{ live: live() }}>
       <Show when={live() && near(1) !== undefined}>
@@ -227,10 +270,16 @@ function Dock() {
           </Show>
         </button>
       </Show>
-      <button type="button" class="tempo" aria-label="Tempo" onClick={() => setOpen("tempo")}>
+      <button
+        type="button"
+        class="tempo"
+        aria-label={live() ? "Tap the tempo" : "Tempo"}
+        disabled={!rigState()}
+        {...hand()}
+      >
         <i style={beat(rigState()?.tempo || 120)} />
         {(rigState()?.tempo ?? 120).toFixed(0)}
-        <small>BPM</small>
+        <small>{live() ? "Tap" : "BPM"}</small>
       </button>
       <Show
         when={!live()}
@@ -297,17 +346,19 @@ function Empty() {
   return (
     <div class="empty">
       <h2>Nothing on the board</h2>
-      <p>The guitar goes straight through. Add something, or start with one of these.</p>
-      <div class="starters">
-        <For each={starters}>
-          {({ title, kinds }) => (
-            <button type="button" disabled={busy()} onClick={() => start(kinds)}>
-              <b>{title}</b>
-              <Strip gear={kinds.map((kind) => ({ kind: cased(kind, firstBox()) }))} />
-            </button>
-          )}
-        </For>
-      </div>
+      <p>The guitar goes straight through.{live() ? "" : " Add something, or start with one of these."}</p>
+      <Show when={!live()}>
+        <div class="starters">
+          <For each={starters}>
+            {({ title, kinds }) => (
+              <button type="button" disabled={busy()} onClick={() => start(kinds)}>
+                <b>{title}</b>
+                <Strip gear={kinds.map((kind) => ({ kind, look: cased(kind, firstBox()) }))} />
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
     </div>
   );
 }

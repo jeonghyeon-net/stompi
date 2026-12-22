@@ -24,7 +24,7 @@ export function Tone(properties: { block: Block; list: () => void }) {
   };
   const about = (): string[] => {
     const known = now();
-    if (!known) return ["This tone is not on the pedal"];
+    if (!known) return ["This tone is not on the pedal.", "Tap its name to choose another."];
     const { file, pack } = known;
     const more = [files().length > 1 && `${place() + 1} of ${files().length}`, type(file), file.source?.creator];
     const all = [own(file) !== pack.title && own(file), ...more].filter(Boolean) as string[];
@@ -88,7 +88,10 @@ export function Faders(properties: { holds: Hold[] }) {
   };
   return (
     <div class="field faders" {...draw(() => properties.holds, go)}>
-      <small>{properties.holds[0].range.unit}</small>
+      <p>
+        <small>Gain in {properties.holds[0].range.unit}</small>
+        <small>Bands in Hz</small>
+      </p>
       <For each={properties.holds}>
         {(hold) => (
           <div
@@ -102,7 +105,7 @@ export function Faders(properties: { holds: Hold[] }) {
             }}
             onClick={() => drew || setAsked(hold)}
           >
-            <b>{describe(hold.range, hold.value())[0].replace(".0", "")}</b>
+            <b>{describe(hold.range, hold.value())[0]}</b>
             <i ref={rail}>
               <i
                 style={{
@@ -116,7 +119,6 @@ export function Faders(properties: { holds: Hold[] }) {
           </div>
         )}
       </For>
-      <small>Hz</small>
     </div>
   );
 }
@@ -240,30 +242,37 @@ const centimeters = [1, 3, 10, 30, 100]; // as far apart for the ear
 /** The microphone before a speaker: a finger moves it from the cap to the edge of the cone, and away from it. */
 export function Microphone(properties: { hold: Holds; dome: boolean }) {
   const [wide, setWide] = createSignal(358);
+  const [word, setWord] = createSignal(54); // the widest of the names, more with large text
   let area!: HTMLDivElement;
+  let names!: SVGGElement;
   onMount(() => {
-    const watch = new ResizeObserver(() => requestAnimationFrame(() => setWide(area.clientWidth)));
+    const measure = () => {
+      setWide(area.clientWidth);
+      setWord(Math.max(...[...names.querySelectorAll("text")].map((name) => name.getComputedTextLength())));
+    };
+    const watch = new ResizeObserver(() => requestAnimationFrame(measure));
     watch.observe(area);
     onCleanup(() => watch.disconnect());
   });
   // all lengths are of a phone that shows it 358 wide
   const zoom = () => limit(wide() / 358, 0.8, 1.4);
-  const speaker = () => ({
-    width: 178 * zoom(),
-    height: 312 * zoom(),
-    left: Math.min(-18 * zoom(), left() - 70 - 178 * zoom()),
-    top: -8 * zoom(),
-  });
-  const [left, right] = [() => wide() - 126 * zoom(), () => wide() - 18];
+  const [left, right] = [() => wide() - 118 * zoom(), () => wide() - 18];
+  const beside = () => left() - 14 - word(); // where the names begin, clear of the speaker
+  const speaker = () => {
+    const width = beside() - 12;
+    return { width, height: 1.75 * width, top: -0.03 * width };
+  };
   const free = () => left() - 22; // left of it the page scrolls
   const last = heights.length - 1;
   const at = createMemo(() =>
     spots[properties.dome ? "speaker-dome" : "speaker"].map((spot) => {
       const [x, y] = spot.split(" ").map(Number);
-      return { x: speaker().left + x * speaker().width, y: speaker().top + y * speaker().height };
+      return { x: x * speaker().width, y: speaker().top + y * speaker().height };
     }),
   );
-  const high = () => at()[0].y + 42;
+  const scale = () => at()[0].y + 30; // of the distances
+  /** A phone shows it as far as there is something to say, and a tablet to its other end. */
+  const high = () => (innerWidth < 700 ? scale() + 10 : speaker().top + speaker().height);
   const distance = properties.hold(parameters.distance);
   const place = { ...properties.hold(parameters.position), ends: ["cap", "cone edge"] as [string, string] };
   const model = properties.hold(parameters.microphone);
@@ -295,37 +304,45 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
         <svg style={{ height: `${high()}px` }} aria-hidden="true">
           <image
             href={`parts/speaker${properties.dome ? "-dome" : ""}.webp`}
-            x={speaker().left}
             y={speaker().top}
             height={speaker().height}
             width={speaker().width}
           />
-          <For each={heights}>
-            {(name, index) => {
-              const spot = () => at()[index()];
-              const near = () => index() === nearest();
-              return (
-                <>
-                  <path classList={{ near: near() }} d={`M${spot().x} ${spot().y}H${left() - 82}`} />
-                  <circle classList={{ near: near() }} cx={spot().x} cy={spot().y} r="3" />
-                  <text x={left() - 76} y={spot().y + 4} classList={{ near: near() }}>
-                    {name}
-                  </text>
-                  <For each={centimeters}>
-                    {(away) => <circle cx={across(position(distance.range, away))} cy={spot().y} r="1.5" />}
-                  </For>
-                </>
-              );
-            }}
-          </For>
+          <linearGradient id="fade" x2="0" y2="1">
+            <stop offset="0" stop-color="#0d0f11" stop-opacity="0" />
+            <stop offset="1" stop-color="#0d0f11" />
+          </linearGradient>
+          <Show when={high() < speaker().height * 0.9}>
+            <rect y={high() - 48} width={beside()} height="49" fill="url(#fade)" />
+          </Show>
+          <g ref={names}>
+            <For each={heights}>
+              {(name, index) => {
+                const spot = () => at()[index()];
+                const near = () => index() === nearest();
+                return (
+                  <>
+                    <path classList={{ near: near() }} d={`M${spot().x} ${spot().y}H${beside() - 5}`} />
+                    <circle classList={{ near: near() }} cx={spot().x} cy={spot().y} r="3" />
+                    <text x={beside()} y={spot().y + 4} classList={{ near: near() }}>
+                      {name}
+                    </text>
+                    <For each={centimeters}>
+                      {(away) => <circle cx={across(position(distance.range, away))} cy={spot().y} r="1.5" />}
+                    </For>
+                  </>
+                );
+              }}
+            </For>
+          </g>
           <For each={centimeters}>
             {(away) => (
-              <text x={across(position(distance.range, away))} y={high() - 10} text-anchor="middle">
+              <text x={across(position(distance.range, away))} y={scale()} text-anchor="middle">
                 {away}
               </text>
             )}
           </For>
-          <text x={left() - 20} y={high() - 10} text-anchor="end">
+          <text x={left() - 14} y={scale()} text-anchor="end">
             cm
           </text>
           <path class="away" d={`M${left()} ${up(portion(place))}H${across(portion(distance))}`} />
@@ -334,7 +351,7 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
         {/* Up and down the speaker, and to the sides away from it */}
         <div
           class="reach"
-          style={{ left: `${free()}px`, height: `${high()}px` }}
+          style={{ left: `${free()}px`, height: `${scale() + 10}px` }}
           {...draw(() => [distance, place], go, true)}
           {...spoken(place)}
           role="slider"

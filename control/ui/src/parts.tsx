@@ -227,9 +227,9 @@ export function Picture(properties: { of?: string | null; class: string; childre
 }
 
 /** The picture of a tone, or the gear that plays it. */
-export const Photo = (properties: { of?: string | null; kind: string }) => (
-  <Picture class="photo" of={properties.of}>
-    <Gear kind={properties.kind} />
+export const Photo = (properties: { kind: string; look?: string; photo?: string | null }) => (
+  <Picture class="photo" of={properties.photo}>
+    <Gear kind={properties.kind} look={properties.look} />
   </Picture>
 );
 

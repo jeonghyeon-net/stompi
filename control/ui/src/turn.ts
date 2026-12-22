@@ -1,6 +1,6 @@
 import { createEffect, createRoot, createSignal, on, untrack } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import type { Block } from "./gen/rig_pb";
+import type { Block, Param } from "./gen/rig_pb";
 import { act, format, position, type Range, rig, rigState, throttle, valueAt } from "./state";
 
 /** The blocks now. A block stays the same object while it is in the chain, so only what changed is drawn again. */
@@ -54,6 +54,8 @@ export type Hold = {
   block?: number;
   ends?: [string, string]; // what its smallest and its largest value mean
   step?: number;
+  next?: (by: number) => void; // instead of a small part of its travel
+  exact?: Hold; // what a tap opens, if that is another
 };
 
 /** A knob of a block, by the number of the block: it may be in a sheet when the block goes. */
@@ -94,7 +96,8 @@ export const limit = (value: number, low: number, high: number) => Math.min(high
 export const portion = (hold: Hold) => limit(position(hold.range, hold.value()), 0, 1);
 
 /** Turns something by a part of its travel. */
-export const move = (hold: Hold, by: number) => hold.set(valueAt(hold.range, portion(hold) + by));
+export const move = (hold: Hold, by: number) =>
+  hold.next ? hold.next(by) : hold.set(valueAt(hold.range, portion(hold) + by));
 
 /** Turns something by the smallest step that people hear and read. */
 export function nudge({ range, value, set, step }: Hold, by: 1 | -1) {
@@ -111,6 +114,53 @@ export const noteName = (choice: string) =>
 export function lasting(note: string, tempo: number) {
   const [, above, below, ending] = note.match(/^(\d+)\/(\d+)([.t]?)$/) ?? [];
   return (240 / tempo) * (+above / +below) * (ending === "." ? 1.5 : ending === "t" ? 2 / 3 : 1);
+}
+
+/** What a time or a speed is when the tempo sets it by a note. */
+function timed({ unit }: Range, note: string) {
+  const time = lasting(note, rigState()?.tempo || 120);
+  return unit === "ms" ? 1000 * time : unit === "s" ? time : 1 / time;
+}
+
+/** The parameter that sets this one by the tempo, right after it in the pedal, when it does so now. */
+export function syncing({ idle }: Block, all: Param[], index: number) {
+  const sync = index + 1;
+  return idle.includes(index) && !idle.includes(sync) && all[sync]?.name.startsWith("sync") ? sync : undefined;
+}
+
+/** What a parameter is now, also when the tempo sets it. */
+export function actual(block: Block, all: Param[], index: number) {
+  const sync = syncing(block, all, index);
+  return sync === undefined ? value(block, index) : timed(all[index], format(all[sync], value(block, sync)));
+}
+
+/** A time that the tempo sets: a hand turns it from note to note. */
+export function stepping(hold: Hold, sync: Hold): Hold {
+  const { range } = hold;
+  const value = () => timed(range, format(sync.range, sync.value()));
+  const notes = () =>
+    sync.range.choices.flatMap((note, index) => {
+      const to = timed(range, note);
+      return to > 0 ? [{ at: position(range, to), index: sync.range.min + index }] : [];
+    });
+  const nearest = (to: number, among = notes()) => {
+    if (!among.length) return;
+    const best = among.reduce((best, next) => (Math.abs(next.at - to) < Math.abs(best.at - to) ? next : best));
+    if (best.index !== Math.round(sync.value())) sync.set(best.index);
+  };
+  return {
+    ...hold,
+    value,
+    set: (to) => nearest(position(range, to)),
+    next: (by) => {
+      const now = position(range, value());
+      nearest(
+        now,
+        notes().filter(({ at }) => (at - now) * by > 1e-6),
+      );
+    },
+    exact: sync,
+  };
 }
 
 /** A value as people read it, and its unit. */
@@ -177,7 +227,7 @@ export const keys =
   (hold: Hold, across = hold) =>
   (event: KeyboardEvent) => {
     const by = steps[event.key];
-    if (event.key === "Enter") setAsked(hold);
+    if (event.key === "Enter") setAsked(hold.exact ?? hold);
     else if (by) move(/Left|Right/.test(event.key) ? across : hold, by);
     else return;
     event.preventDefault();
@@ -269,7 +319,7 @@ export function slide(hold: Hold, round = false) {
     state = "";
   };
   const up = (event: Touch) => {
-    if (state === "touched" && !event.currentTarget.closest("[inert]")) setAsked(hold);
+    if (state === "touched") setAsked(hold.exact ?? hold);
     leave(event);
   };
   // the page took the touch, to scroll

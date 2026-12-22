@@ -1,7 +1,9 @@
 import { createMemo, For, type JSX, Show } from "solid-js";
 import { createStore } from "solid-js/store";
 import sheet from "./gear.json";
-import { kind } from "./state";
+import type { Param } from "./gen/rig_pb";
+import { kind, position } from "./state";
+import { limit } from "./turn";
 import "./gear.css";
 
 /** How a control is drawn on a picture: how (see Pointer), where, from how far to how far, and its turn if not 135. */
@@ -24,11 +26,11 @@ const paints: Record<string, string> = {
   reverb: "#3a6f70",
 };
 const paint = (name: string) => drawn[name]?.color ?? paints[kind(name)?.group ?? ""] ?? "#565d64";
+const channels = (color: string) => [1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16));
 
 /** The color of a piece of gear, as bright as a light on it. */
 export function light(kind: string) {
-  const color = paint(kind);
-  const parts = [1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16));
+  const parts = channels(paint(kind));
   const [most, least] = [Math.max(...parts), Math.min(...parts)];
   if (most - least < 24) return "#aeb9c6"; // gray says nothing
   const [low, high] = [134, 236];
@@ -58,11 +60,12 @@ addEventListener("online", () => {
     }
 });
 
-export type Face = { kind: string; on?: boolean; photo?: string };
+/** A piece of gear: its kind, the name of its picture if that is another, and its photograph. */
+export type Face = { kind: string; look?: string; on?: boolean; photo?: string };
 
 function source(face: Face) {
   if (face.photo && there(face.photo)) return face.photo;
-  const own = `gear/${face.kind}.webp`;
+  const own = `gear/${face.look ?? face.kind}.webp`;
   // a cabinet that nobody knows looks like any cabinet
   return there(own) === false ? own.replace(/-\d+\.webp$/, ".webp") : own;
 }
@@ -91,7 +94,7 @@ export function front(face: Face): Front {
   const size = there(from);
   if (size === false) return plain(face.kind);
   if (from === face.photo) return size ?? { width: 1, height: 1 };
-  const { jack, lamp, knobs } = drawn[face.kind] ?? {};
+  const { jack, lamp, knobs } = drawn[face.look ?? face.kind] ?? {};
   return {
     width: (size?.width ?? 600) - 2 * edge,
     height: (size?.height ?? 648) - 2 * edge,
@@ -101,13 +104,12 @@ export function front(face: Face): Front {
   };
 }
 
-export type Turned = (name: string) => number | undefined;
-const [bright, dark, lever] = [0, 1, 2]; // or a slider
+const [bright, dark, lever, slider] = [0, 1, 2, 3]; // or a window with a word
 
 /** Where a knob, a switch or a slider stands. The pictures leave that to the app, so that they are never wrong. */
-function Pointer(properties: { of: Control; at?: number }) {
+function Pointer(properties: { of: Control; range: Param; value: number }) {
   const [how, x, y, from, to, turn = 135] = properties.of;
-  const at = () => properties.at ?? 0;
+  const at = () => limit(position(properties.range, properties.value), 0, 1);
   if (how === bright || how === dark)
     return (
       <path
@@ -119,19 +121,28 @@ function Pointer(properties: { of: Control; at?: number }) {
     );
   if (how === lever)
     return <path d={`M${x} ${y}V${y + to * (1 - 2 * at())}`} stroke="#e4e6e8" stroke-width={to * 0.42} />;
-  return <rect x={x - 15} y={y + to - 2 * to * at() - 9} width="30" height="18" rx="4" fill="#f2f3f4" />;
+  if (how === slider)
+    return <rect x={x - 15} y={y + to - 2 * to * at() - 9} width="30" height="18" rx="4" fill="#f2f3f4" />;
+  const word = () => properties.range.choices[Math.round(properties.value - properties.range.min)] ?? "";
+  return (
+    <text class="word" x={x} y={y} font-size={`${to * 0.6}`}>
+      {word().replace("free", "–")}
+    </text>
+  );
 }
 
 function Plain(properties: { kind: string; of: Front }) {
   const title = () => kind(properties.kind)?.title ?? properties.kind.replaceAll("-", " ");
   const height = () => properties.of.height;
   const amplifier = () => kind(properties.kind)?.group === "amplifier";
+  // black gear would not be seen on a black page
+  const body = () => (Math.max(...channels(paint(properties.kind))) < 70 ? "#434950" : paint(properties.kind));
   return (
     <svg viewBox={`0 0 300 ${height()}`} aria-hidden="true">
       <Show when={amplifier()}>
         <path class="handle" d="M100 4q4-14 18-14h64q14 0 18 14" />
       </Show>
-      <rect class="body" width="300" height={height()} rx={amplifier() ? 8 : 18} fill={paint(properties.kind)} />
+      <rect class="body" width="300" height={height()} rx={amplifier() ? 8 : 18} fill={body()} />
       <Show when={amplifier()}>
         <rect class="grille" x="16" y={height() - 160} width="268" height="144" rx="6" />
       </Show>
@@ -148,10 +159,10 @@ function Plain(properties: { kind: string; of: Front }) {
 }
 
 /**
- * A piece of gear, or the photograph of a tone, whole and as large as the element around it lets it be. With turned,
- * its knobs stand as they are set.
+ * A piece of gear, or the photograph of a tone, whole and as large as the element around it lets it be. Its knobs
+ * stand as value tells, or as they do on a new one.
  */
-export function Gear(properties: Face & { turned?: Turned }) {
+export function Gear(properties: Face & { value?: (name: string) => number | undefined }) {
   const from = createMemo(() => source(properties));
   const size = createMemo(() => front(properties));
   const photo = () => from() === properties.photo;
@@ -171,13 +182,15 @@ export function Gear(properties: Face & { turned?: Turned }) {
         </Show>
         <Show when={there(from()) !== undefined && !photo()}>
           <svg viewBox={`0 0 ${size().width} ${size().height}`} aria-hidden="true">
-            <Show when={properties.turned}>
-              {(turned) => (
-                <For each={Object.entries(size().controls ?? {})}>
-                  {([name, control]) => <Pointer of={control} at={turned()(name)} />}
-                </For>
+            <For each={Object.entries(size().controls ?? {})}>
+              {([name, control]) => (
+                <Show when={kind(properties.kind)?.params.find((parameter) => parameter.name === name)}>
+                  {(range) => (
+                    <Pointer of={control} range={range()} value={properties.value?.(name) ?? range().defaultValue} />
+                  )}
+                </Show>
               )}
-            </Show>
+            </For>
             <Show when={properties.on === false && size().lamp}>
               {(lamp) => <circle cx={lamp()[0]} cy={lamp()[1]} r={lamp()[2]} fill="#0e1012" />}
             </Show>

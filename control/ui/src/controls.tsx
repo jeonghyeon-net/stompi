@@ -25,10 +25,23 @@ const choose = (hold: Hold, index: number) => {
   hold.set(hold.range.min + ((index + count) % count));
 };
 
+const brief: Record<string, string> = { semitones: "st", semitone: "st", octaves: "oct", octave: "oct" };
+/** A unit, or its short form where there is no room beside the number. */
+const Unit = (properties: { of: string }) => (
+  <Show when={brief[properties.of]} fallback={<small>{properties.of}</small>}>
+    {(short) => (
+      <>
+        <small class="whole">{properties.of}</small>
+        <small class="brief">{short()}</small>
+      </>
+    )}
+  </Show>
+);
+
 const Value = (properties: { hold: Hold }) => (
   <b classList={{ tight: "%°".includes(describe(properties.hold.range, properties.hold.value())[1]) }}>
     {describe(properties.hold.range, properties.hold.value())[0]}
-    <Show when={describe(properties.hold.range, properties.hold.value())[1]}>{(unit) => <small>{unit()}</small>}</Show>
+    <Show when={describe(properties.hold.range, properties.hold.value())[1]}>{(unit) => <Unit of={unit()} />}</Show>
   </b>
 );
 
@@ -67,8 +80,8 @@ const spot = (part: number, radius: number) => {
 const arc = (start: number, end: number) =>
   `M${spot(start, 28)}A28 28 0 ${(end - start) * sweep > 180 ? 1 : 0} 1 ${spot(end, 28)}`;
 
-/** A knob, with its value above it where no finger covers it. */
-export function Knob(properties: { hold: Hold; title?: string }) {
+/** A knob, with its value above it where no finger covers it. With an arrow, a tap opens the list of what it has. */
+export function Knob(properties: { hold: Hold; title?: string; list?: boolean }) {
   const { hold } = properties;
   const { range } = hold;
   const middle = range.min < 0 && range.max > 0 ? -range.min / (range.max - range.min) : 0;
@@ -79,7 +92,10 @@ export function Knob(properties: { hold: Hold; title?: string }) {
       <Value hold={hold} />
       <svg viewBox="0 0 64 64" aria-hidden="true">
         <path d={arc(0, 1)} />
-        <Show when={Math.abs(now() - middle) > 0.002}>
+        <Show when={properties.list}>
+          <path class="arrow" d="M27 54l5 5 5-5" />
+        </Show>
+        <Show when={!properties.list && Math.abs(now() - middle) > 0.002}>
           <path class="lit" d={arc(Math.min(now(), middle), Math.max(now(), middle))} />
         </Show>
         <circle cx="32" cy="32" r="20" />
@@ -136,13 +152,13 @@ export function Choice(properties: { hold: Hold }) {
         </div>
       </div>
     );
-  return (
-    <button type="button" class="control cell many" onClick={() => setAsked(hold)}>
-      <span>{title}</span>
-      <Value hold={hold} />
-      <Icon name="list" />
-    </button>
-  );
+  const place = (to: number) => {
+    const next = limit(Math.round(to), hold.range.min, hold.range.max);
+    if (next === Math.round(hold.value())) return;
+    knock(8);
+    hold.set(next);
+  };
+  return <Knob hold={{ ...hold, set: place, next: (by) => place(hold.value() + Math.sign(by)), exact: hold }} list />;
 }
 
 /** The sheet for a precise value, or for a long list. */

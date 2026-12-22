@@ -1,16 +1,17 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
-import { boxes } from "./boxes";
+import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { box, boxes } from "./boxes";
 import { favorites, Star } from "./favorites";
 import { Gear } from "./gear";
+import type { Block } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { Sheet } from "./layers";
-import { cased } from "./look";
+import { cased, pictured, plays } from "./look";
 import { captured, speakerCabinet } from "./names";
 import { about, Files } from "./pack";
 import { type Pack, packs, player } from "./packs";
 import { Missing, Photo, Row, Search } from "./parts";
 import { Power } from "./power";
-import { catalog, group, groups } from "./state";
+import { catalog, group, groups, kind } from "./state";
 import "./picker.css";
 
 const recentKinds = "recent kinds";
@@ -50,14 +51,16 @@ type Thing = { key: string; title: string; about: string; group: string; names: 
 
 /** Chooses gear or a tone on the pedal: groups at the left, what they have beside them. */
 export function Picker(properties: {
-  title: string;
-  start?: string;
+  replace?: Block;
   close: () => void;
   choose: (kind: string, file?: string, box?: number) => void;
   explore: (gears: string[], query: string) => void;
 }) {
   const [words, setWords] = createSignal("");
-  const [chosen, setChosen] = createSignal(properties.start ?? last());
+  const { replace } = properties;
+  const now = plays(replace)?.pack;
+  const present = now?.key ?? (replace && cased(replace.kind, box(replace)));
+  const [chosen, setChosen] = createSignal(now?.group ?? kind(replace?.kind ?? "")?.group ?? last());
   const [opened, setOpened] = createSignal<Pack>();
   // what plays a file is not there without one: the tones are
   const all = createMemo((): Thing[] => [
@@ -119,19 +122,25 @@ export function Picker(properties: {
     ...groups.filter((name) => all().some((thing) => thing.group === name)),
   ];
   let list!: HTMLDivElement;
+  onMount(() => {
+    const mine = list.querySelector(".now")?.getBoundingClientRect();
+    if (mine) list.scrollTop = mine.top - list.getBoundingClientRect().top - (list.clientHeight - mine.height) / 2;
+  });
   const Things = (properties: { of: Thing[] }) => (
     <For each={properties.of}>
       {(thing) => (
         <Row
           picture={
             thing.pack ? (
-              <Photo of={thing.pack.source?.image} kind={player(thing.pack.files[0])} />
+              <Photo kind={player(thing.pack.files[0])} {...pictured(thing.pack)} />
             ) : (
-              <Gear kind={thing.key} />
+              <Gear kind={thing.kind} look={thing.key} />
             )
           }
           title={thing.title}
           lines={[thing.about]}
+          current={thing.key === present}
+          end={thing.key === present && <Icon name="sound" />}
           open={() => pick(thing)}
         >
           <Star of={thing.key} title={thing.title} />
@@ -140,7 +149,7 @@ export function Picker(properties: {
     </For>
   );
   return (
-    <Sheet title={properties.title} close={properties.close} full>
+    <Sheet title={replace ? "Replace" : "Add"} close={properties.close} full>
       <div class="picker">
         <Search
           title={`Search ${all().length} sounds`}
@@ -221,6 +230,7 @@ export function Picker(properties: {
         {(pack) => (
           <Files
             pack={pack}
+            playing={replace?.file}
             close={() => setOpened()}
             choose={(file) => {
               setLast(pack.group);

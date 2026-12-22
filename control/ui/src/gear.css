@@ -2,6 +2,7 @@
 .gear {
   container-type: size;
   display: grid;
+  grid-template: 100% / 100%;
   place-items: end center;
   transition:
     transform var(--quick),
@@ -53,8 +54,8 @@
 }
 
 .front .cap {
-  fill: #16181b;
-  stroke: rgb(255 255 255 / 0.2);
+  fill: #1b1d20;
+  stroke: rgb(255 255 255 / 0.45);
   stroke-width: 3;
 }
 
@@ -72,6 +73,11 @@
   fill: var(--text);
   font-weight: 600;
   text-anchor: middle;
+}
+
+.front .word {
+  fill: var(--accent);
+  dominant-baseline: central;
 }
 
 /* What stands for a photograph is as large as one. */

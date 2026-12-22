@@ -20,12 +20,14 @@ import {
 } from "./names";
 import { Files } from "./pack";
 import { type Action, Away, ask, forget } from "./parts";
-import { act, format, kind, rig, rigState } from "./state";
-import { remove } from "./store";
-import { chain, flip, type Hold, knob, lasting, turn, value } from "./turn";
+import { Bypassed } from "./pedal";
+import { act, kind, rig, rigState, soundState } from "./state";
+import { coming, remove } from "./store";
+import { chain, flip, type Hold, knob, stepping, syncing, turn, value } from "./turn";
 import "./editor.css";
 
-const sizes = [112, 96, 80, 60]; // of knobs
+/** The sizes of knobs, the largest that fit are taken: all of a cabinet is on one page. */
+const sizes = { usual: [96, 80, 72, 60], cabinet: [80, 64, 56, 48], wide: [112, 96, 80, 72] };
 
 /** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
 export function Editor(properties: {
@@ -38,7 +40,6 @@ export function Editor(properties: {
 }) {
   const [listing, setListing] = createSignal(false);
   const [past, setPast] = createSignal(false); // the name
-  const [tall, setTall] = createSignal<number>();
   layer(
     () => properties.close(),
     () => whole,
@@ -52,23 +53,19 @@ export function Editor(properties: {
   let page!: HTMLElement;
   let strip!: HTMLDivElement;
   let portrait: HTMLDivElement | undefined;
-  /** Knobs as large as there is room for. The gear takes the rest, and keeps it when they get more or fewer. */
-  const fit = () => {
-    setTall();
+  const cabinet = () => properties.block.kind === speakerCabinet;
+  /** Knobs as large as there is room for. What scrolls anyway does not have to save any. */
+  const fit = () =>
     requestAnimationFrame(() => {
-      const beside = innerWidth >= 700;
-      portrait?.style.removeProperty("min-height");
-      for (const size of sizes) {
+      const fits = (size: number) => {
         page.style.setProperty("--knob", `${size}px`);
-        const large = beside || (portrait?.offsetHeight ?? 0) > page.clientHeight * 0.4;
-        if (large && page.scrollHeight <= page.clientHeight) break;
-      }
-      if (beside) return;
-      // what scrolls anyway does not have to save room
-      if (page.scrollHeight > page.clientHeight) portrait?.style.setProperty("min-height", "32vh");
-      setTall(portrait?.offsetHeight);
+        return page.scrollHeight <= page.clientHeight;
+      };
+      page.classList.remove("scrolls");
+      if (sizes[innerWidth >= 700 ? "wide" : cabinet() ? "cabinet" : "usual"].some(fits)) return;
+      page.classList.add("scrolls");
+      fits(72);
     });
-  };
   onMount(() => {
     const watch = new ResizeObserver(fit);
     watch.observe(page);
@@ -132,12 +129,9 @@ export function Editor(properties: {
           <div
             ref={portrait}
             class="portrait"
-            classList={{ low: properties.block.kind === speakerCabinet }}
-            style={tall() ? { flex: "none", height: `${tall()}px` } : {}}
+            classList={{ low: cabinet(), coming: coming()?.replace === properties.block.id }}
           >
-            <button type="button" class="swap" tabindex="-1" aria-hidden="true" onClick={() => properties.swap()}>
-              <Look block={properties.block} />
-            </button>
+            <Look block={properties.block} />
             <div class="named">
               <button
                 type="button"
@@ -170,6 +164,9 @@ export function Editor(properties: {
                 <Icon name="trash" />
               </button>
             </div>
+            <Show when={soundState()?.bypass}>
+              <Bypassed />
+            </Show>
           </div>
           <Show when={about()} keyed>
             {(kind) => (
@@ -248,16 +245,8 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const order = [...first, foot[kind.name], ...(orders[kind.name] ?? [])];
   const rank = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
 
-  /** The control that sets this one by the tempo, right after it in the pedal. */
-  const partner = (name: string) => {
-    const next = kind.params[index(name) + 1]?.name ?? "";
-    return next.startsWith("sync") ? next : undefined;
-  };
   const idle = (name: string) => properties.block.idle.includes(index(name));
-  const synced = (name: string) => {
-    const by = partner(name);
-    return by && idle(name) && !idle(by) ? hold(by) : undefined;
-  };
+  const synced = (name: string) => syncing(properties.block, kind.params, index(name));
   const works = createMemo(
     () =>
       kind.params
@@ -286,17 +275,10 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     const mine = hold(name);
     if (mine.range.choices.length) return <Choice hold={mine} />;
     if (alone || wide(name)) return <Bar hold={mine} tall={wide(name)} />;
+    const by = createMemo(() => synced(name));
     return (
-      <Show when={synced(name)} keyed fallback={<Knob hold={mine} />}>
-        {(sync) => {
-          const time = () => lasting(format(sync.range, sync.value()), rigState()?.tempo || 120);
-          const value = () => (mine.range.unit === "ms" ? 1000 * time() : 1 / time());
-          return (
-            <div class="synced" inert>
-              <Knob hold={{ ...mine, value }} />
-            </div>
-          );
-        }}
+      <Show when={by()} keyed fallback={<Knob hold={mine} />}>
+        {(sync) => <Knob hold={stepping(mine, hold(kind.params[sync].name))} />}
       </Show>
     );
   };

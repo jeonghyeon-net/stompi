@@ -225,7 +225,7 @@ main {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 4px var(--edge) 32px;
+  padding: 4px var(--edge) 72px; /* the end comes free of a message */
 }
 
 main > *,
@@ -383,8 +383,8 @@ nav .dot {
 }
 
 .wide.strong {
-  background: var(--text);
-  color: var(--background);
+  background: var(--accent);
+  color: var(--ink);
 }
 
 .wide.strong.danger {
@@ -702,7 +702,7 @@ nav .dot {
 
 @keyframes wait {
   to {
-    opacity: 0.45;
+    opacity: 0.6;
   }
 }
 
@@ -859,7 +859,7 @@ main > :has(> .missing) {
 .toast {
   position: absolute;
   z-index: 20;
-  bottom: calc(76px + var(--bottom));
+  bottom: calc(72px + var(--bottom));
   left: 16px;
   right: 16px;
   width: fit-content;
@@ -883,11 +883,12 @@ main > :has(> .missing) {
   text-underline-offset: 3px;
 }
 
+/* Over the levels, and where the hint was */
 body:has(.dock) .toast {
-  bottom: calc(200px + var(--bottom));
+  bottom: calc(137px + var(--bottom));
 }
 
-body:has(.scrim:not(.leaving), .editor:not(.leaving)) .toast {
+body:has(.scrim:not(.leaving), .editor:not(.leaving), .dock.live) .toast {
   top: calc(8px + var(--top));
   bottom: auto;
 }

@@ -112,6 +112,12 @@
     pulse 280ms ease-in-out 280ms 4 alternate;
 }
 
+/* On its way, while the pedal takes its time. */
+.coming .gear {
+  opacity: 0.3;
+  animation: wait 0.6s ease-in-out infinite alternate;
+}
+
 @keyframes land {
   from {
     transform: scale(0.4);

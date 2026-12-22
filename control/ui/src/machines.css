@@ -1,9 +1,10 @@
 /* The tone that plays */
 
+/* As high for every model, so that the arrows stay under the finger. */
 .tone {
   display: flex;
   align-items: center;
-  min-height: 60px;
+  height: calc(3.8em + 26px);
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -12,7 +13,7 @@
   position: relative;
   flex: 1;
   align-self: stretch;
-  padding: 10px 28px;
+  padding: 0 28px;
 }
 
 .tone .open .icon {
@@ -24,12 +25,18 @@
   color: var(--dim);
 }
 
+.tone small {
+  --lines: 1;
+}
+
+/* More of the name above it */
 .tone.alone {
-  min-height: 0;
-  padding-bottom: 8px;
+  height: auto;
+  margin: -8px 0 4px;
+  padding-left: 88px;
   flex-direction: column;
+  align-items: flex-start;
   background: none;
-  text-align: center;
 }
 
 .tone b {
@@ -39,6 +46,10 @@
 
 .tone small {
   color: var(--dim);
+}
+
+.lost {
+  margin-block: 0 8px;
 }
 
 .lost b {
@@ -95,20 +106,24 @@
 
 .faders {
   display: grid;
-  grid-auto-columns: 1fr;
-  padding: 6px 0;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 10px 0;
+  padding: 10px 0;
 }
 
-/* The units are beside the first of them. */
+.faders > p {
+  grid-column: 1 / -1;
+  padding: 0 12px;
+  display: flex;
+  justify-content: space-between;
+}
+
 .faders small {
-  grid-column: 1;
   color: var(--dim);
   font-size: var(--tiny);
-  text-align: center;
 }
 
 .faders > div {
-  grid-row: 2;
   display: grid;
   justify-items: center;
   gap: 14px;
@@ -131,10 +146,10 @@
 }
 
 .faders .cap {
-  left: -12px;
-  right: -12px;
-  height: 16px;
-  margin-bottom: -8px;
+  left: -9px;
+  right: -9px;
+  height: 12px;
+  margin-bottom: -6px;
   background: #fff;
   box-shadow: 0 0 0 3px var(--surface);
 }
@@ -333,14 +348,23 @@
   font-weight: 600;
 }
 
+/* A finger needs all of the page. */
+@media (width < 390px) {
+  .controls > .faders {
+    margin-inline: calc(-1 * var(--edge));
+  }
+}
+
+@media (width >= 700px) {
+  .microphones img {
+    width: 100%;
+    height: 80px;
+  }
+}
+
 @media (width < 360px) {
   .faders :is(b, small) {
     letter-spacing: -0.05em;
-  }
-
-  .faders .cap {
-    left: -8px;
-    right: -8px;
   }
 
   .microphones button {

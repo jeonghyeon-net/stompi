@@ -23,8 +23,14 @@ export const save = () => setSaving(true);
 
 const keep = (place: number, text: string) => act(() => rig.save({ place, name: text }));
 
+const [loading, setLoading] = createSignal<number>(); // when the pedal takes its time
 export function load(place: number) {
-  const go = () => act(() => rig.load({ place }));
+  const go = async () => {
+    const late = setTimeout(() => setLoading(place), 300);
+    await act(() => rig.load({ place }));
+    clearTimeout(late);
+    setLoading();
+  };
   if (!rigState()?.changed) return go();
   const actions: Action[] = [{ label: "Load without saving", danger: true, run: go }];
   if (current() >= 0)
@@ -149,7 +155,7 @@ export function Saving() {
 }
 
 let seenTo = 0; // how far the list was scrolled
-const gap = 12;
+const gap = 8;
 
 export function Presets() {
   const [words, setWords] = createSignal("");
@@ -201,6 +207,7 @@ export function Presets() {
                 class="preset"
                 classList={{
                   playing: place === current(),
+                  loading: place === loading(),
                   loose: sorting.lifted()?.item === place && sorting.lifted()?.loose,
                 }}
                 style={{ transform: shift(place, index()) }}
@@ -222,6 +229,9 @@ export function Presets() {
                     <span class="short">{names()[place]}</span>
                     <Show when={place === current() && rigState()?.changed}>
                       <small>Edited</small>
+                    </Show>
+                    <Show when={place === loading()}>
+                      <small role="status">Loading…</small>
                     </Show>
                   </span>
                   <Strip gear={faces(library()?.gear[place])} lit={place === current()} />

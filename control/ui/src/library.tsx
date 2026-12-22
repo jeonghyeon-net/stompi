@@ -2,6 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import { Star } from "./favorites";
 import { gears } from "./filters";
 import { Icon } from "./icons";
+import { pictured } from "./look";
 import { captured } from "./names";
 import { amount, Files, things, type, used } from "./pack";
 import { type Pack, packs, player } from "./packs";
@@ -85,7 +86,7 @@ export function Saved() {
         >
           {(pack) => (
             <Row
-              picture={<Photo of={pack.source?.image} kind={player(pack.files[0])} />}
+              picture={<Photo kind={player(pack.files[0])} {...pictured(pack)} />}
               title={pack.title}
               lines={[
                 [pack.source?.creator, gears[pack.source?.gear ?? ""]].filter(Boolean).join(" · ") || "Your own file",
