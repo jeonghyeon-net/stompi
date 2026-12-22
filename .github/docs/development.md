@@ -13,7 +13,7 @@ firmware/   the program on the pedal, in Go
     tuner/                  finds the note that is played
     sound/                  the audio loop, and the bypass
     effect/                 the engine and every kind of block
-    neural-amp-modeler/     runs amp models of Neural Amp Modeler
+    neural-amp-modeler/     runs the models of Neural Amp Modeler, AIDA-X and Proteus
     signal/                 filters, delays, convolution and the like
     pisound/                the converters, MIDI and button of the Pisound
     bluetooth-low-energy/   the phones, and MIDI controllers; proto/ is generated
@@ -28,9 +28,16 @@ control/    StomPi Control, the phone app, in Flutter
 
 The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/internal/bluetooth-low-energy` is one end, `control/lib/link.dart` the other.
 
-The sound goes through blocks of 32 frames at 48 kHz, 0.7 ms, and comes out two blocks after it went in. A chain that is too much for one core is cut into stages for up to three, each a block later than the one before (`effect/crew.go`). Each kind of block is plain Go in `effect`, with no plugin layer between it and the audio loop: the chain is swapped whole when it changes, knobs are numbers that the blocks read and smooth, and changes fade over 10 ms so they do not click. The heavy loops of `neural-amp-modeler` and the convolution are in NEON assembly. `go test ./internal/effect` puts every kind of block through the same checks, and `-args -render DIR` writes what each makes of a guitar as WAV files.
+The sound goes through blocks of 32 frames at 48 kHz, 0.7 ms, and comes out two blocks after it went in. A chain that is too much for one core is cut into stages for up to three, each a block later than the one before (`effect/crew.go`). Each kind of block is plain Go in `effect`, with no plugin layer between it and the audio loop: the chain is swapped whole when it changes, knobs are numbers that the blocks read and smooth, and changes fade over 10 ms so they do not click. The heavy loops of `neural-amp-modeler` and `signal` are in NEON assembly, each with a test against the same in Go. `go test ./internal/effect` puts every kind of block through the same checks, and `-args -render DIR` writes what each makes of a guitar as WAV files.
 
-A part only uses the parts below it in `firmware/.go-arch-lint.yml`, so no two parts need each other. A folder of two words is written with `-` and its package with `_`: `bluetooth-low-energy` is `package bluetooth_low_energy`. `mise run lint` checks both, and [cspell](https://cspell.org) catches words written together.
+What keeps the sound even:
+
+- The audio loop and its helpers have cores of their own (`board.Reserve`). The garbage collector is off while somebody plays: `tidy` in `cmd/entrypoint/main.go` collects in the pauses, and what plays allocates nothing.
+- The models that play have to stay in the caches, so nothing else goes through much memory at once: `gentle` does it in pieces of 64 KB with rests. A new chain is fetched into the caches during the short silence between two chains.
+- `Chain.Full` in `effect/crew.go` tells how much of the time, the caches and the memory a chain takes, and one that takes too much is refused. Its limits come from measurements on the pedal.
+- `mise run profile` writes `cmd/entrypoint/default.pgo`, which tells the compiler what plays most. Run it after larger changes of the effects.
+
+A part only uses the parts below it in `firmware/.go-arch-lint.yml`, so no two parts need each other. A folder of two words is written with `-` and its package with `_`: `bluetooth-low-energy` is `package bluetooth_low_energy`. `mise run lint` checks both, and [cspell](https://cspell.org) refuses abbreviations and words written together: every name is made of whole words. Presets that were saved with older names are translated when they are read.
 
 ## Tools
 

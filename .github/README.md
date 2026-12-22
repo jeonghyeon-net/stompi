@@ -30,7 +30,7 @@ StomPi is in development: the effects work, but have not been played on stage ye
 4. Choose your microSD card and write it. If Imager offers to customise the settings, skip that.
 5. Put the card in the Raspberry Pi 5 and turn on the power.
 
-To update, download the newest file and write the card again.
+StomPi updates itself: on your Wi-Fi it downloads new versions, and uses them the next time you turn it on.
 
 ## How it connects
 
@@ -48,6 +48,38 @@ The Pisound has two knobs: **GAIN** sets how loud your guitar goes in, and **VOL
 - 1.3 ms from the converter to the converter, 0.7 ms more for each further core that a big rig takes.
 - A tuner that finds any string by itself.
 - Tap tempo: delays and modulation can follow it.
+
+## How much it can take
+
+Measured on a Raspberry Pi 5 with 1 GB of memory, the smallest one. The percentages say how much of its time the pedal needs: at 100 % the sound would break up. The pedal refuses a block that would be too much, and the app shows how much is in use.
+
+| One block | Needs | Most at once |
+|---|---|---|
+| Neural Amp Modeler A2 Full | 4.8 % | 13 |
+| Neural Amp Modeler A2 Lite | 1.9 % | 16 |
+| Neural Amp Modeler A1 Standard | 6.7 % | 12 |
+| Neural Amp Modeler A1 Nano | 1.9 % | 16 |
+| Neural Amp Modeler LSTM | 1.7 % | 16 |
+| AIDA-X, Proteus | 1.4 % | 16 |
+| Cabinet response of 0.3 seconds | 1.0 % | 16 |
+| Reverb response of 3 seconds, stereo | 2.4 % | 14 |
+| Reverb response of 10 seconds, stereo | 3.0 % | 12 |
+| Reverb response of 30 seconds, stereo | 3.5 % | 6 |
+| Built-in effect, on average | 0.7 % | 16 |
+
+- A chain has room for 16 blocks. The numbers are for different models, the hardest case.
+- A model behind a stereo effect plays twice, once for each side, and counts twice. Put models before chorus, delay and reverb.
+- Long reverb responses also need memory: 6 blocks of 30 seconds fit when they play the same file, 3 when each plays another one. With 2 GB of memory it should be 8 and 6 (calculated, not measured).
+
+A usual rig of 8 blocks (gate, compressor, overdrive, A2 Full, cabinet, chorus, delay, reverb) needs 7.7 %. A big one of 12 blocks with four A2 Full needs 23.4 %.
+
+No dropouts in any of these, not even with 12 A2 Full in the chain:
+
+- changing presets, slowly or as fast as it goes (42 ms each)
+- turning knobs, switching, moving, adding and removing blocks
+- downloading models and updates while playing
+- searching for Wi-Fi networks, opening the tuner, tapping the tempo
+- 12 minutes of turning knobs without a break; the chip stayed at 60 °C or below
 
 ## Controls
 

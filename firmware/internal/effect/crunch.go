@@ -2,7 +2,7 @@ package effect
 
 func init() {
 	register(&Kind{Name: "crunch", Title: "Crunch Amp", Group: "amplifier",
-		About: "Two volumes to mix, from classic rock crunch to a roar",
+		About: "Two volumes to mix, from rock crunch to a roar",
 		New:   func() Block { return newAmplifier(&crunchAmplifier) },
 		Parameters: []Parameter{
 			percentKnob("gain", "Bright volume", 0, 60), percentKnob("normal", "Normal volume", 0, 45),

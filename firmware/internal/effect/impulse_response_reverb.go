@@ -9,7 +9,7 @@ import (
 
 func init() {
 	register(&Kind{Name: "impulse-response-reverb", Title: "Impulse Response Reverb", Group: "reverb",
-		About: "A real room, plate or spring captured as an impulse response",
+		About: "Real rooms and plates as impulse responses",
 		Files: "impulses",
 		New:   func() Block { return wide(&impulseResponseReverb{}) },
 		Parameters: []Parameter{

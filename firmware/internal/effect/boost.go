@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "boost", Title: "Boost", Group: "drive",
-		About: "More level, flat or with a push in the middles or the top",
+		About: "More level, flat or with more middle or top",
 		New:   func() Block { return &boost{} },
 		Parameters: []Parameter{
 			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 24, Default: 6},

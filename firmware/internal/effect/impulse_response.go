@@ -9,7 +9,7 @@ import (
 
 func init() {
 	register(&Kind{Name: "impulse-response", Title: "Impulse Response", Group: "cabinet",
-		About: "A real cabinet captured as an impulse response, from TONE3000",
+		About: "Real cabinets as impulse responses, from TONE3000",
 		Files: "impulses",
 		New:   func() Block { return &impulseResponse{} },
 		// presets keep the knobs by their order: new ones go to the end

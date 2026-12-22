@@ -13,7 +13,7 @@ var (
 
 func init() {
 	register(&Kind{Name: "speaker-cabinet", Title: "Speaker Cabinet", Group: "cabinet",
-		About: "Speakers, a microphone and a room, to place as you like",
+		About: "Speakers, a microphone and a room to place freely",
 		New:   func() Block { return newSpeaker() },
 		Parameters: []Parameter{
 			switchKnob("type", "Speakers", 3, boxNames...),

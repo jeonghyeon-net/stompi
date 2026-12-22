@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "gold", Title: "Clear Drive", Group: "drive",
-		About: "Adds grit to the clean sound and keeps every note clear",
+		About: "Adds some grit and keeps every note clear",
 		New:   newGold,
 		Parameters: []Parameter{percentKnob("gain", "Gain", 0, 55), {Name: "treble", Title: "Treble", Unit: "dB", Min: -12, Max: 12, Default: 7},
 			percentKnob("clean", "Clean", 0, 60), levelParameter}})
