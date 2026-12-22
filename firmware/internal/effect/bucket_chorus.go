@@ -9,9 +9,9 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.1, 8, 0.7),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 55),
+			percentKnob("depth", "Depth", 0, 60),
 			switchKnob("mode", "Mode", 0, "chorus", "vibrato"),
-			{Name: "drive", Title: "Preamp", Unit: "dB", Max: 30, Default: 6},
+			{Name: "drive", Title: "Preamp", Unit: "dB", Max: 30},
 			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 800, Max: 12000, Default: 5000, Log: true},
 			spreadKnob(40).with("mode", 0),
 		}})
@@ -22,7 +22,8 @@ func init() {
 // nothing left out, so that the lows sway too. The slower its clock, the later
 // and the darker the voice: "Practical Modeling of Bucket-Brigade
 // Device Circuits", DAFx-10. The more they spread, the less of the
-// voice is on the right, down to none and then upside down.
+// voice is on the right, down to none and then upside down. As a chorus it leaves
+// the lowest notes to the guitar, which would come and go with it.
 type bucketChorus struct {
 	oscillator oscillator
 	knobs      eased
@@ -30,8 +31,12 @@ type bucketChorus struct {
 	swing      creep
 	sides      [2]struct {
 		line    *signal.Delay
+		over    signal.Twice
 		clip    signal.SoftClip
 		at      slide
+		dark    signal.OnePole
+		cut     signal.OnePole
+		lows    slide // of the voice that are cut
 		in, out signal.StateVariable
 		preamp  mixer
 		mix     mixer
@@ -45,6 +50,7 @@ func newBucketChorus() *bucketChorus {
 	for s := range chorus.sides {
 		chorus.sides[s].line = signal.NewDelay(Rate / 50)
 		chorus.sides[s].clip = signal.SoftClip{Up: 1, Down: 0.7}
+		chorus.sides[s].cut.Tune(170)
 	}
 	return chorus
 }
@@ -61,7 +67,7 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 		wave *= 1.2 - 0.2*wave*wave // a little round at the top
 		delay := bucketDelay + swing*wave
 		tone := smoothed[5] * bucketDelay / delay
-		drive := 2 * signal.Exp2(smoothed[4]/6.0206)
+		drive := 1.35 * signal.Exp2(smoothed[4]/6.0206)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &c.sides[s]
 			spread := smoothed[6] / 100 * (1 - smoothed[3])
@@ -70,13 +76,26 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 			side.out.Tune(1.3*tone, 0.8)
 			side.preamp.to(drive, makeup(drive), count)
 			voice := 1 + spread*(0.4-2.4*float32(s))
-			side.mix.to(0.92*(1-smoothed[3])*(1+0.2*spread*float32(s)), (0.68+0.32*smoothed[3])*voice, count)
+			side.mix.to(0.88*(1-smoothed[3])*(1+0.2*spread*float32(s)), (0.76+0.24*smoothed[3])*voice, count)
+			side.lows.to(1-smoothed[3], count)
+			side.dark.Tune(min(4*smoothed[5], 20000))
+			var doubled [2 * span]float32
 			for i, v := range samples {
-				v = side.clip.Process(v*side.preamp.dry.next()) * side.preamp.wet.next()
+				samples[i] = v * side.preamp.dry.next()
+			}
+			side.over.Up(doubled[:], samples)
+			for i, v := range doubled[:2*count] {
+				doubled[i] = side.clip.Process(v)
+			}
+			side.over.Down(samples, doubled[:])
+			for i, v := range samples {
+				v *= side.preamp.wet.next()
 				low, _, _ := side.in.Process(v)
 				side.line.Write(low)
 				low, _, _ = side.out.Process(side.line.Read(side.at.next()))
-				samples[i] = side.mix.next(v, low)
+				lows, _ := side.cut.Process(low)
+				v, _ = side.dark.Process(v)
+				samples[i] = side.mix.next(v, low-side.lows.next()*lows)
 			}
 		}
 		c.distance.process(left[:count], right[:count], 1.5*beyond(smoothed[6]/100, 0.4)*(1-smoothed[3]))

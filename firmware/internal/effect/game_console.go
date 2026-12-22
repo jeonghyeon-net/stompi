@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "game-console", Title: "Game Console", Group: "pitch",
@@ -26,6 +30,7 @@ var trills = [...][]float32{{0}, {0, 12}, {0, 4, 7, 12}, {0, 3, 7, 10}, {0, 7, 1
 // noise from a shift register for the drums.
 type gameConsole struct {
 	melody melody
+	heard  steadyNote
 	picks  picks
 	onsets int
 	level  signal.Envelope
@@ -33,7 +38,7 @@ type gameConsole struct {
 	struck bool    // a string was just picked
 	fall   float32 // of the volume, from 1
 	most   float32 // how loud the note was struck
-	note   float32 // in semitones above 1 Hz, sliding
+	note   float32 // in semitones from A at 440 Hz, sliding
 	step   signal.Oscillator
 	index  int
 	phase  float32
@@ -49,7 +54,7 @@ type gameConsole struct {
 }
 
 func newGameConsole() Block {
-	console := &gameConsole{melody: newMelody(), shift: 1}
+	console := &gameConsole{melody: newMelody(), heard: newSteadyNote(), shift: 1}
 	console.level.Times(0.002, 0.1)
 	console.soft.Tune(9000)
 	return console
@@ -72,6 +77,7 @@ func chipWave(kind int, phase, step float32) float32 {
 func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 	trill, octave := trills[choice(knobs[1], len(trills))], float32(choice(knobs[3], 3)-1)
 	fall := 1000 / (knobs[4] * Rate)
+	ring := 0.0004 * signal.Exp2(-knobs[6]/100) // of the noise, longer when it is louder
 	slide := 1 / (1 + raised(knobs[5]/100)*0.25*Rate)
 	for i, in := range samples {
 		g.picks.next(in)
@@ -81,7 +87,8 @@ func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 		}
 		g.melody.next(in, g.picks.onsets)
 		level := g.level.Next(in)
-		if g.struck && !g.melody.fresh && level > 0.004 {
+		g.heard.next(in, &g.melody)
+		if g.struck && !g.melody.fresh && level > 0.0015 {
 			g.struck, g.open, g.fall, g.most, g.index, g.step.Phase = false, true, 1, 0, 0, 0
 		} else if level < 0.0015 {
 			g.open = false
@@ -91,20 +98,20 @@ func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 			g.index++
 		}
 		if g.open {
-			note := float32(int(12*signal.Log2(g.melody.note)+0.5)) + trill[g.index%len(trill)]
+			note := float32(math.Round(float64(12*signal.Log2(g.heard.note/440)))) + trill[g.index%len(trill)]
 			g.note += slide * (note - g.note)
 			g.most = max(g.most, level)
 			g.fall -= fall * g.fall
 			// the volume of the string, too, but in steps
 			volume := (0.45 + 0.55*g.fall) * raised(1-raised(1-min(level/g.most, 1)))
-			g.volume = float32(int(15*volume+0.6)) / 15 * signal.Exp2(0.7*signal.Log2(g.most/0.05))
+			g.volume = max(float32(int(15*volume+0.6)), 1) / 15 * signal.Exp2(0.7*signal.Log2(g.most/0.05))
 		} else {
 			g.volume = 0
 		}
 		g.gain += 0.02 * (g.volume - g.gain) // the steps do not click
 		var output float32
 		if g.gain > 1e-6 {
-			step := signal.Exp2(g.note/12+octave) / Rate
+			step := 440 * signal.Exp2(g.note/12+octave) / Rate
 			if g.phase += step; g.phase >= 1 {
 				g.phase--
 			}
@@ -117,8 +124,8 @@ func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 				g.shift = g.shift>>1 | (g.shift^g.shift>>1)&1<<14
 				g.noise = 1 - 2*float32(g.shift&1)
 			}
-			g.hit -= 0.0004 * g.hit
-			output += 1.6 * raised(knobs[6]/100) * g.hit * g.noise
+			g.hit -= ring * g.hit
+			output += 0.8 * raised(knobs[6]/100) * g.hit * g.noise
 		}
 		output, _ = g.soft.Process(output)
 		samples[i] = g.dry.Next(knobs[7]/100)*in + output

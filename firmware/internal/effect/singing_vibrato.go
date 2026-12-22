@@ -8,7 +8,7 @@ func init() {
 		New:   func() Block { return wide(newSingingVibrato()) },
 		Parameters: []Parameter{
 			{Name: "rate", Title: "Rate", Unit: "Hz", Min: 2, Max: 10, Default: 5.6, Log: true},
-			percentKnob("depth", "Depth", 0, 50),
+			percentKnob("depth", "Depth", 0, 58),
 			timeKnob("wait", "Wait", 10, 2000, 120),
 			timeKnob("rise", "Rise", 20, 3000, 300),
 			percentKnob("breath", "Breath", 0, 40),
@@ -65,9 +65,9 @@ func (v *singingVibrato) ProcessStereo(left, right, knobs []float32, _ *Context)
 		pace := settle(1.0/(0.06*Rate), count)
 		v.depth[0] += pace * (curve(grown) - v.depth[0])
 		v.depth[1] += pace * (v.depth[0] - v.depth[1])
-		rate := smoothed[0] * (0.88 + 0.12*v.depth[1]) * (1 + 12*human*v.loose[0][1])
+		rate := smoothed[0] * (0.88 + 0.12*v.depth[1]) * (1 + 14*human*v.loose[0][1])
 		phase := v.oscillator.Next(rate * float32(count))
-		depth := v.depth[1] * (1 + 16*human*v.loose[1][1])
+		depth := v.depth[1] * (1 + 24*human*v.loose[1][1])
 		part := smoothed[1] / 100
 		// the pitch moves by 2π f A of the delay's swing A in seconds
 		swing := max(depth*part*(0.5+part)*semitone/(6.2831853*rate)*Rate, 0)
@@ -76,8 +76,8 @@ func (v *singingVibrato) ProcessStereo(left, right, knobs []float32, _ *Context)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &v.sides[s]
 			side.at.to(1+swing*(1-signal.Sine(phase)), count)
-			side.level.to(1+0.8*breath*sharp, count)
-			side.tone.to(signal.AllpassGain(14000*signal.Exp2(2.5*breath*(sharp-1))), count)
+			side.level.to(1+0.26*breath*sharp, count)
+			side.tone.to(signal.AllpassGain(14000*signal.Exp2(3*breath*(sharp-1))), count)
 			for i, dry := range samples {
 				side.line.Write(dry)
 				y := side.line.Read(side.at.next())

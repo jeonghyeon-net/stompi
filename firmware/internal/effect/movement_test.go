@@ -2,19 +2,19 @@ package effect
 
 import (
 	"math"
+	"slices"
 	"testing"
 )
 
 func init() {
 	swaying = append(swaying, "bucket-chorus", "studio-chorus", "singing-vibrato")
-	setup("studio-chorus", "circle", map[string]float32{"dry": 0, "rate": 1.5})
+	setup("studio-chorus", "circle", map[string]float32{"dry": 0, "center": 0, "sides": 100, "rate": 1.5})
 	setup("singing-vibrato", "breath", map[string]float32{"depth": 100, "wait": 10, "rise": 20})
 	setup("singing-vibrato", "human", map[string]float32{"depth": 100, "wait": 10, "rise": 20})
 	setup("tube-tremolo", "rate", map[string]float32{"depth": 100})
 	setup("singing-vibrato", "rate", map[string]float32{"depth": 100, "wait": 10, "rise": 20})
 	setup("bucket-chorus", "spread", map[string]float32{"depth": 100})
 	setup("bucket-chorus", "sync", map[string]float32{"mode": 1, "depth": 100})
-	setup("bucket-chorus", "tone", map[string]float32{"mode": 1})
 	setup("tube-tremolo", "lag", map[string]float32{"depth": 100})
 	setup("random-phaser", "rate", map[string]float32{"sync": 0})
 	setup("random-phaser", "spread", map[string]float32{"range": 100})
@@ -25,6 +25,8 @@ func init() {
 	setup("organ", "percussion", map[string]float32{"twelfth": 0})
 	setup("choir", "attack", map[string]float32{"dry": 0})
 	setup("choir", "vowel", map[string]float32{"dry": 0})
+	setup("choir", "low", map[string]float32{"dry": 0})
+	setup("choir", "crowd", map[string]float32{"dry": 0})
 	setup("choir", "high", map[string]float32{"dry": 0})
 	setup("chord-synthesizer", "attack", map[string]float32{"dry": 0})
 	setup("bells", "rate", map[string]float32{"sway": 100})
@@ -130,6 +132,81 @@ func TestChordVoices(t *testing.T) {
 		t.Logf("%v: the quietest is %.1f dB below the loudest, and others %.1f dB", test.notes, 20*math.Log10(most/least), 20*math.Log10(most/stray))
 		if least < 0.12*most || stray > 0.05*most {
 			t.Errorf("%v: at %.4f to %.4f, and others at %.4f", test.notes, least, most, stray)
+		}
+	}
+}
+
+// Strings that ring on and beat against each other do not strike a bell again, and one
+// that a finger hammers on without a pick does.
+func TestBellsAreStruckOnce(t *testing.T) {
+	kind := Find("bells")
+	strikes := func(in []float32, from float64) (count int, rest float64) {
+		bells, knobs := newBells(), kind.Defaults()
+		knobs[knob(t, kind, "decay")], knobs[knob(t, kind, "sway")] = 300, 0
+		var before [chordBands]float32
+		var most float64
+		for at := 0; at+span <= len(in); at += span {
+			left := slices.Clone(in[at : at+span])
+			bells.ProcessStereo(left, slices.Clone(left), knobs, &Context{})
+			for k := range bells.bars {
+				now := bells.bars[k].brisk
+				if at > int(from*Rate) && now > before[k]+0.1 && now > 0.97 && bells.chord.voices[k].gain > 0.0005 {
+					count++
+				}
+				before[k] = now
+			}
+			for _, v := range left {
+				most = max(most, math.Abs(float64(v)))
+				if at > Rate {
+					rest = max(rest, math.Abs(float64(v)))
+				}
+			}
+		}
+		return count, 20 * math.Log10(rest/most+1e-9)
+	}
+	for _, chord := range [][]float64{{82.4, 123.5, 164.8, 207.7, 246.9, 329.6}, {98, 123.5, 146.8, 196, 246.9, 392}, {110, 116.5, 220, 233.1}} {
+		if count, rest := strikes(strum(3, chord...), 0.2); count > 0 || rest > -30 {
+			t.Errorf("%v: struck %d times while it rings, at %.1f dB after a second", chord, count, rest)
+		}
+	}
+	in, hammered := strum(1.5, 220), sine(293.7, 0.1, Rate*3/2)
+	for i := range in {
+		on := min(max(float32(i-Rate/2)/(0.03*Rate), 0), 1)
+		in[i] = (1-on)*in[i] + on*hammered[i]
+	}
+	if count, _ := strikes(in, 0.4); count == 0 {
+		t.Error("a note without a pick is not struck")
+	}
+}
+
+// The console plays the notes of a guitar in tune.
+func TestGameConsoleIsInTune(t *testing.T) {
+	set := map[string]float32{"trill": 0, "hit": 0, "wave": 2, "decay": 4000}
+	for note := 40; note <= 84; note += 4 {
+		frequency := 440 * math.Exp2(float64(note-69)/12)
+		output := playWith(Find("game-console"), Find("game-console").New(), strum(1.5, frequency), 120, set)
+		if cents, _ := followPartial(output[Rate/4:], frequency); math.Abs(cents) > 3 {
+			t.Errorf("%.1f Hz is %.1f cents off", frequency, cents)
+		}
+	}
+}
+
+// A sound that breaks off leaves the last note where it was.
+func TestNotesDoNotJumpAtTheEnd(t *testing.T) {
+	for at := range Rate / 50 {
+		if at%97 != 0 {
+			continue
+		}
+		in := append(strum(1, 146.8)[:Rate*9/10+at], make([]float32, Rate/2)...)
+		theremin, console := newTheremin().(*theremin), newGameConsole().(*gameConsole)
+		for from := 0; from+Frames <= len(in); from += Frames {
+			theremin.Process(slices.Clone(in[from:from+Frames]), Find("theremin").Defaults(), &Context{})
+			console.Process(slices.Clone(in[from:from+Frames]), Find("game-console").Defaults(), &Context{})
+			for _, note := range []float32{theremin.heard.note, console.heard.note} {
+				if cents := 1200 * math.Log2(float64(note)/146.8); from > Rate/2 && math.Abs(cents) > 30 {
+					t.Fatalf("%.0f cents off %.3f s after the start", cents, float64(from)/Rate)
+				}
+			}
 		}
 	}
 }

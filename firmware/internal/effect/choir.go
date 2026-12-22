@@ -30,6 +30,7 @@ type choir struct {
 	low, high float32
 	bright    float32
 	mouth     [4]signal.StateVariable
+	chest     signal.StateVariable
 	at        [4]signal.Smooth // log2 of the resonances
 	lines     *signal.Delay
 	singers   [6]struct {
@@ -41,6 +42,7 @@ type choir struct {
 	}
 	dice  dice
 	dry   slide
+	level slide // of the crowd
 	knobs eased
 }
 
@@ -52,6 +54,7 @@ func newChoir() *choir {
 		side := float64(i) / 5 * math.Pi / 2
 		singer.place = [2]float32{float32(math.Cos(side)), float32(math.Sin(side))}
 	}
+	choir.chest.Tune(2*220, 0.6)
 	for i := range choir.at {
 		choir.at[i].Value = mouths[0][i]
 	}
@@ -85,11 +88,13 @@ func (c *choir) sing(chord *chordVoices) (left, right float32) {
 	for i := range c.mouth {
 		low, band, _ := c.mouth[i].Process(throats)
 		sum += band * [4]float32{0.03, 0.09, 0.07, 0.07}[i]
-		if i == 0 { // the chest sounds below the mouth
+		if i == 0 {
 			sum += 0.17 * low
 		}
 	}
-	return sum, 0
+	// the chest sounds below the mouth, and from the middle, or a crowd would cancel it
+	low, _, _ := c.chest.Process(throats)
+	return sum, 0.5 * low
 }
 
 func (c *choir) ProcessStereo(left, right, knobs []float32, _ *Context) {
@@ -99,13 +104,14 @@ func (c *choir) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		count := min(len(left), span)
 		smoothed := c.knobs.span(knobs)
 		c.low, c.high = 1.5*smoothed[1]/100, 2.5*smoothed[2]/100
-		c.bright = turned(smoothed[6], 700, 8000)
+		crowd := smoothed[5] / 100
+		// one throat is near, a crowd farther away and rounder
+		c.bright = turned(smoothed[6], 700, 8000) * signal.Exp2(0.55-crowd)
 		for i := range c.mouth {
 			c.at[i].Value += easing * (vowel[i] - c.at[i].Value)
 			// at half the rate, twice the frequency
 			c.mouth[i].Tune(2*signal.Exp2(c.at[i].Value), 8)
 		}
-		crowd := smoothed[5] / 100
 		for i := range c.singers {
 			singer := &c.singers[i]
 			// each has a sway of its own, and is a little early or late
@@ -113,16 +119,22 @@ func (c *choir) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			singer.late[1] += 0.003 * (singer.late[0] - singer.late[1])
 			phase := singer.sway.Next((4.9 + 0.23*float32(i)) * float32(count))
 			slow := singer.slow.Next((0.31 + 0.07*float32(i)) * float32(count))
-			singer.at.to(2+crowd*Rate*(0.004*float32(i)+0.0007*(1+signal.Sine(phase))+0.002*(1+signal.Sine(slow))), count)
+			late := (0.003+0.004*crowd)*float32(i) + 0.0007*(1+signal.Sine(phase)) + 0.002*(1+signal.Sine(slow)) + 0.15*singer.late[1]
+			singer.at.to(2+crowd*Rate*max(late, 0), count)
 		}
+		// all in one place they are far louder
+		alone := 1 - min(crowd*crowd/0.0036, 1)
+		// and more voices, or brighter ones, are not to be louder
+		even := signal.Exp2(1.08*(0.45-smoothed[6]/100)+0.35*(crowd-0.55)) / (0.86 + 0.09*c.high + 0.1*c.low)
+		c.level.to(0.69*even*(1-0.57*alone), count)
 		c.dry.to(smoothed[7]/100, count)
 		output := right[:count]
 		for i, a := range left[:count] {
 			b := output[i]
-			y, _ := c.chord.next(0.5*(a+b), &touch, c)
-			c.lines.Write(y)
+			y, chest := c.chord.next(0.5*(a+b), &touch, c)
+			c.lines.Write(c.level.next() * y)
 			dry := c.dry.next()
-			a, b = dry*a, dry*b
+			a, b = dry*a+chest, dry*b+chest
 			for j := range c.singers {
 				singer := &c.singers[j]
 				y := c.lines.Read(singer.at.next())
