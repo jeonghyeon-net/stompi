@@ -3,7 +3,7 @@ import { Icon } from "./icons";
 import { Sheet } from "./layers";
 import { ask, Face, Failed, Link, Row } from "./parts";
 import { showCreator } from "./search";
-import { act, say } from "./state";
+import { act } from "./state";
 import { type Code, type Creator, me, signedIn, signIn, signOut } from "./tone3000";
 
 export const [signing, setSigning] = createSignal(false);
@@ -103,19 +103,24 @@ export const Accounts = () => (
 
 function Signing() {
   const [code, setCode] = createSignal<Code>();
+  const [problem, setProblem] = createSignal("");
   const stop = new AbortController();
   onCleanup(() => stop.abort());
-  signIn(setCode, stop.signal).then(
-    () => !stop.signal.aborted && setSigning(false),
-    (problem: Error) => {
-      if (stop.signal.aborted) return;
-      say(problem.message);
-      setSigning(false);
-    },
-  );
+  const ask = () => {
+    setCode();
+    setProblem("");
+    signIn(setCode, stop.signal).then(
+      () => !stop.signal.aborted && setSigning(false),
+      (thrown: Error) => setProblem(thrown.message),
+    );
+  };
+  ask();
   return (
     <Sheet title="Sign in to TONE3000" close={() => setSigning(false)}>
-      <Show when={code()} fallback={<div class="spinner" />}>
+      <Show when={problem()}>
+        <Failed text={problem()} again={ask} />
+      </Show>
+      <Show when={!problem() && code()} fallback={!problem() && <div class="spinner" />}>
         {(code) => (
           <>
             <p class="dim">Open TONE3000 in the browser and check that it shows this code. Then come back here.</p>

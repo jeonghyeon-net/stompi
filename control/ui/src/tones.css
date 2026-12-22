@@ -6,6 +6,7 @@
 
 .ways button {
   min-height: var(--touch);
+  white-space: nowrap;
   color: var(--dim);
   text-align: left;
   transition: color var(--quick);
@@ -126,6 +127,7 @@
 }
 
 .card b {
+  --lines: 3;
   font-weight: 500;
   line-height: 1.25;
 }
@@ -202,15 +204,26 @@
 }
 
 .sorted {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
 }
 
-.sorted:not(:has(*)) {
+.matching {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--soft);
+  font-weight: 600;
+}
+
+.matching i {
+  font-style: normal;
+}
+
+.chosen:empty {
   display: none;
-}
-
-.sorted h2 {
-  margin-right: 8px;
 }
 
 .order {
@@ -465,6 +478,17 @@
   .shelf {
     scrollbar-width: thin;
     scrollbar-color: var(--dim) transparent;
+  }
+}
+
+@media (width < 360px) {
+  .ways {
+    gap: 14px;
+    font-size: var(--strong);
+  }
+
+  .matching i {
+    display: none;
   }
 }
 

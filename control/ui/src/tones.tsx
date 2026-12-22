@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
-import { About, Accounts, Me, SignIn, setSigning, short, Who } from "./account";
+import { About, Accounts, Me, SignIn, short, Who } from "./account";
 import { chosen, Filters } from "./filters";
 import { Icon } from "./icons";
 import { setTab, tab } from "./layers";
@@ -207,17 +207,22 @@ function Browse() {
       </Show>
       <Show when={signedIn() || feed() === "search"} fallback={<Closed />}>
         <Show when={feed() !== "creators"} fallback={<Creators />}>
-          <div class="chips sorted">
-            <Show when={signedIn()} fallback={<h2>Trending</h2>}>
-              <Show when={feed() === "search"}>
+          <Show when={feed() === "search"}>
+            <div class="sorted">
+              <Show when={signedIn()} fallback={<h2>Trending</h2>}>
                 <Order of={sorts} now={sort()} set={(sort) => change({ sort })} />
               </Show>
-            </Show>
-            <Show when={feed() === "search" && !creator()}>
-              <Chip choose={() => (signedIn() ? setMatching(true) : setSigning(true))}>
-                <Icon name="wave" /> Match a recording
-              </Chip>
-            </Show>
+              <Show when={!creator()}>
+                <button type="button" class="matching" aria-label="Match a recording" onClick={() => setMatching(true)}>
+                  <Icon name="wave" />
+                  <span>
+                    Match<i> a recording</i>
+                  </span>
+                </button>
+              </Show>
+            </div>
+          </Show>
+          <div class="chips chosen">
             <For each={chosen()}>
               {(one) => (
                 <Chip label={`Without ${one.title}`} choose={() => change(one.drop)}>
@@ -279,7 +284,7 @@ const BoneRow = () => (
 
 const Creators = () => (
   <>
-    <div class="chips sorted">
+    <div class="sorted">
       <Order of={creatorSorts} now={creatorSort()} set={setCreatorSort} />
     </div>
     <Pages

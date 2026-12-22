@@ -1,4 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
+import { SignIn } from "./account";
 import type { File as Saved } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { Sheet } from "./layers";
@@ -7,7 +8,7 @@ import { Row } from "./parts";
 import { library, say } from "./state";
 import { open } from "./store";
 import { Card } from "./tone";
-import { embed, embedding, type Similar, similar } from "./tone3000";
+import { embed, embedding, type Similar, signedIn, similar } from "./tone3000";
 
 /** A sound file as TONE3000 wants it: mono, 48 kHz, 24 bits, up to a minute. */
 async function recording(file: Blob) {
@@ -103,9 +104,11 @@ export function Match(properties: { close: () => void }) {
         <Pick title="Recording" file={sound()} set={setSound} />
         <Pick title="The same, without effects (optional)" file={direct()} set={setDirect} />
       </div>
-      <button type="button" class="wide strong" disabled={!sound() || busy()} onClick={look}>
-        {busy() ? "Listening…" : "Find tones"}
-      </button>
+      <Show when={signedIn()} fallback={<SignIn title="Sign in to match" />}>
+        <button type="button" class="wide strong" disabled={!sound() || busy()} onClick={look}>
+          {busy() ? "Listening…" : "Find tones"}
+        </button>
+      </Show>
       <Show when={busy()}>
         <div class="spinner" />
       </Show>

@@ -72,7 +72,11 @@ type Session = { access: string; refresh: string; until: number };
 const client = "t3k_pub_ytZr5Hi1XmVhsSD49Xd-F3pYsOdwhOri"; // public, says which app asks
 const api = "https://www.tone3000.com/api/v1";
 const mock = import.meta.env.DEV && mocked ? await import("./mock-tone3000") : undefined;
-const web: typeof fetch = mock ? mock.web : (...request) => fetch(...request);
+/** Asks a server, and says it in words when none can be reached. */
+const web: typeof fetch = (...request) =>
+  (mock ? mock.web(...request) : fetch(...request)).catch(() => {
+    throw new Error("No internet. Tones on the pedal still work.");
+  });
 
 const kept = mock?.session ?? localStorage.getItem("tone3000");
 const [session, setSession] = createSignal<Session | undefined>(kept ? JSON.parse(kept) : undefined);
@@ -136,9 +140,7 @@ async function call<Answer>(path: string, method = "GET", body?: unknown): Promi
   const headers: Record<string, string> = {};
   if (session()) headers.Authorization = `Bearer ${await token()}`;
   if (body) headers["Content-Type"] = "application/json";
-  const answer = await web(api + path, { method, headers, body: body ? JSON.stringify(body) : undefined }).catch(() => {
-    throw new Error("No internet. Tones on the pedal still work.");
-  });
+  const answer = await web(api + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   if (answer.status === 401) {
     keep();
     throw new Error("Sign in to TONE3000 first.");
