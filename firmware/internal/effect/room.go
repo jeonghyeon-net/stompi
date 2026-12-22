@@ -1,7 +1,7 @@
 package effect
 
 func init() {
-	registerSpace("room", "Room", newRoom,
+	registerSpace("room", "Room", "Real walls around your amp", newRoom,
 		percentKnob("size", "Size", 0, 40),
 		secondsKnob("decay", "Decay", 0.1, 3, 0.6),
 		percentKnob("walls", "Hard walls", 0, 60),

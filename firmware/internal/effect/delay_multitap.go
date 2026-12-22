@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "multitap", Title: "Multi-tap delay", Group: "delay", New: func() Block { return wide(newMultitap()) },
+	register(&Kind{Name: "multitap", Title: "Multi-Tap Delay", Group: "delay",
+		About: "A rhythm of taps instead of one repeat",
+		New:   func() Block { return wide(newMultitap()) },
 		Params: echoKnobs(1000, 35, 50, cutKnobs(80, 9000,
 			switchKnob("pattern", "Pattern", 1, "even", "clave", "gallop", "triplets", "bounce", "rush"),
 			Param{Name: "shape", Title: "Shape", Unit: "%", Min: -100, Max: 100, Default: -30},

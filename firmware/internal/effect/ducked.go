@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	registerSpace("ducked-reverb", "Ducked reverb", newDucked,
+	registerSpace("ducked-reverb", "Ducked Reverb", "A big reverb that waits until you stop", newDucked,
 		Param{Name: "amount", Title: "Duck", Unit: "dB", Max: 40, Default: 16},
 		Param{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -50, Max: -6, Default: -32},
 		Param{Name: "release", Title: "Return", Unit: "ms", Min: 60, Max: 3000, Default: 400, Log: true},

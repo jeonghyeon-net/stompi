@@ -14,7 +14,9 @@ func init() {
 	)...)
 	p[2].Max = 120 // past 100 it sings on its own
 	p[5].Min, p[5].Max = 800, 8000
-	register(&Kind{Name: "analog", Title: "Analog delay", Group: "delay", New: newAnalog, Params: p})
+	register(&Kind{Name: "analog", Title: "Analog Delay", Group: "delay",
+		About: "Dark, warm repeats that melt together",
+		New:   newAnalog, Params: p})
 }
 
 // analog is a bucket brigade: a compander squeezes the sound into a chain of

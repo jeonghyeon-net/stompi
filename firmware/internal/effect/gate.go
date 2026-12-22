@@ -1,7 +1,9 @@
 package effect
 
 func init() {
-	register(&Kind{Name: "gate", Title: "Noise Gate", Group: "dynamics", New: func() Block { return linked(&gate{}) },
+	register(&Kind{Name: "gate", Title: "Noise Gate", Group: "dynamics",
+		About: "Silence between the notes",
+		New:   func() Block { return linked(&gate{}) },
 		Params: []Param{
 			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -70, Max: 0, Default: -34},
 			{Name: "hysteresis", Title: "Hysteresis", Unit: "dB", Min: 0, Max: 24, Default: 4},

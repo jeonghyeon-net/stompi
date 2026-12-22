@@ -3,8 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "vibe", Title: "Photocell vibe", Group: "modulation",
-		New: func() Block { return wide(&vibe{lfo: newLFO(1.4)}) },
+	register(&Kind{Name: "vibe", Title: "Photo Vibe", Group: "modulation",
+		About: "A lamp and four photocells: throbbing and deep",
+		New:   func() Block { return wide(&vibe{lfo: newLFO(1.4)}) },
 		Params: []Param{
 			sweepRate(0.1, 12, 1.4),
 			sweepSync,

@@ -10,8 +10,10 @@ import (
 const taps = 16384
 
 func init() {
-	register(&Kind{Name: "cabinet", Title: "Cabinet", Group: "cabinet", Files: "impulses",
-		New: func() Block { return &cabinet{} },
+	register(&Kind{Name: "cabinet", Title: "IR", Group: "cabinet",
+		About: "A real cabinet captured as an impulse response, from TONE3000",
+		Files: "impulses",
+		New:   func() Block { return &cabinet{} },
 		Params: []Param{
 			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12, Default: 0},
 			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 500, Default: 20, Log: true},

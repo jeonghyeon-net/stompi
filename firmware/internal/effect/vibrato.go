@@ -4,7 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "vibrato", Title: "Vibrato", Group: "modulation",
-		New: func() Block { return wide(newVibrato()) },
+		About: "Pitch that bends up and down",
+		New:   func() Block { return wide(newVibrato()) },
 		Params: []Param{
 			sweepRate(0.1, 12, 5.5),
 			sweepSync,

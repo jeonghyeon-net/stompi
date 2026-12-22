@@ -4,7 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "talkbox", Title: "Talking Filter", Group: "filter",
-		New: func() Block { return newTalkbox() },
+		About: "Says vowels as you play",
+		New:   func() Block { return newTalkbox() },
 		Params: append([]Param{
 			switchKnob("from", "From", 4, "A", "E", "I", "O", "U"),
 			switchKnob("to", "To", 1, "A", "E", "I", "O", "U"),

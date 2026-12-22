@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "gated", Title: "Gated Fuzz", Group: "drive", New: newVelcro,
+	register(&Kind{Name: "gated", Title: "Gated Fuzz", Group: "drive",
+		About: "Torn, spitting fuzz that shuts between notes",
+		New:   newVelcro,
 		Params: driveParams(percentKnob("fuzz", "Fuzz", 0, 60), percentKnob("starve", "Starve", 0, 55),
 			Param{Name: "gate", Title: "Gate", Unit: "dB", Min: -42, Max: -8, Default: -32},
 			percentKnob("squeal", "Squeal", 0, 0),

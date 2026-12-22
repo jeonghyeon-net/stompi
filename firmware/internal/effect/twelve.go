@@ -3,13 +3,15 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "twelve", Title: "Twelve strings", Group: "pitch", New: newTwelve, Params: []Param{
-		percentKnob("octave", "Octave strings", 0, 70),
-		percentKnob("unison", "Unison strings", 0, 60),
-		{Name: "detune", Title: "Detune", Unit: "cents", Max: 60, Default: 10},
-		{Name: "spread", Title: "Spread", Unit: "ms", Min: 1, Max: 50, Default: 9, Log: true},
-		percentKnob("bright", "Bright", 0, 50),
-	}})
+	register(&Kind{Name: "twelve", Title: "Twelve Strings", Group: "pitch",
+		About: "Turns six strings into twelve",
+		New:   newTwelve, Params: []Param{
+			percentKnob("octave", "Octave strings", 0, 70),
+			percentKnob("unison", "Unison strings", 0, 60),
+			{Name: "detune", Title: "Detune", Unit: "cents", Max: 60, Default: 10},
+			{Name: "spread", Title: "Spread", Unit: "ms", Min: 1, Max: 50, Default: 9, Log: true},
+			percentKnob("bright", "Bright", 0, 50),
+		}})
 }
 
 // twelve adds the second string of each course of a guitar with twelve: an

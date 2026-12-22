@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "distortion", Title: "Distortion", Group: "drive", New: newDistortion,
+	register(&Kind{Name: "distortion", Title: "Distortion", Group: "drive",
+		About: "Tight clipping with a choice of diodes",
+		New:   newDistortion,
 		Params: driveParams(percentKnob("gain", "Gain", 0, 60), percentKnob("tone", "Tone", 0, 50),
 			switchKnob("clip", "Clip", 0, "silicon", "germanium", "led", "none"))})
 }

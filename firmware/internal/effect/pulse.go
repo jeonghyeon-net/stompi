@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	registerSpace("pulse-reverb", "Pulse reverb", newPulse,
+	registerSpace("pulse-reverb", "Pulse Reverb", "A tail that pulses in time", newPulse,
 		sweepRate(0.3, 16, 4),
 		Param{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 8},
 		percentKnob("depth", "Depth", 0, 100),

@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	registerSpace("gated-reverb", "Gated reverb", newGated,
+	registerSpace("gated-reverb", "Gated Reverb", "Big and then suddenly gone", newGated,
 		Param{Name: "hold", Title: "Gate", Unit: "ms", Min: 60, Max: 1000, Default: 300, Log: true},
 		Param{Name: "release", Title: "Release", Unit: "ms", Min: 25, Max: 1500, Default: 25, Log: true},
 		Param{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -45, Max: -6, Default: -36},

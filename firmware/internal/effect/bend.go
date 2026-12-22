@@ -6,14 +6,16 @@ func init() {
 	semitones := func(name, title string, normal float32) Param {
 		return Param{Name: name, Title: title, Unit: "semitones", Min: -24, Max: 24, Default: normal}
 	}
-	register(&Kind{Name: "bend", Title: "Pitch bend", Group: "pitch", New: newBend, Params: []Param{
-		semitones("heel", "Heel", 0),
-		semitones("toe", "Toe", 12),
-		percentKnob("position", "Position", 0, 0),
-		switchKnob("auto", "On each pick", 3, "stay", "heel to toe", "toe to heel", "there and back"),
-		{Name: "glide", Title: "Glide", Unit: "ms", Min: 20, Max: 1500, Default: 350, Log: true},
-		percentKnob("mix", "Mix", 0, 100),
-	}})
+	register(&Kind{Name: "bend", Title: "Pitch Bend", Group: "pitch",
+		About: "Bends whole chords from heel to toe",
+		New:   newBend, Params: []Param{
+			semitones("heel", "Heel", 0),
+			semitones("toe", "Toe", 12),
+			percentKnob("position", "Position", 0, 0),
+			switchKnob("auto", "On each pick", 3, "stay", "heel to toe", "toe to heel", "there and back"),
+			{Name: "glide", Title: "Glide", Unit: "ms", Min: 20, Max: 1500, Default: 350, Log: true},
+			percentKnob("mix", "Mix", 0, 100),
+		}})
 }
 
 // treadle glides between two pitches, chords and all: as a foot on a treadle

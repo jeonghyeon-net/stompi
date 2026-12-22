@@ -7,7 +7,9 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "crusher", Title: "Bit Crusher", Group: "drive", New: func() Block { return &crusher{seed: 1, jitter: 1} },
+	register(&Kind{Name: "crusher", Title: "Bit Crusher", Group: "drive",
+		About: "Fewer bits and a slower clock, from grain to ruin",
+		New:   func() Block { return &crusher{seed: 1, jitter: 1} },
 		Params: []Param{
 			{Name: "bits", Title: "Bits", Min: 1, Max: 8, Default: 4},
 			{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 300, Max: 24000, Default: 5000, Log: true},

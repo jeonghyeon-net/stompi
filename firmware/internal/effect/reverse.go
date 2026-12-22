@@ -3,7 +3,7 @@ package effect
 import "math"
 
 func init() {
-	registerSpace("reverse-reverb", "Reverse reverb", newReverseReverb,
+	registerSpace("reverse-reverb", "Reverse Reverb", "Swells up backwards into each note", newReverseReverb,
 		secondsKnob("time", "Time", 0.15, 2, 0.8),
 		sweepSync,
 		Param{Name: "rise", Title: "Rise", Unit: "dB", Min: 3, Max: 60, Default: 26},

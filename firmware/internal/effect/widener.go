@@ -7,7 +7,9 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "widener", Title: "Stereo Widener", Group: "utility", New: func() Block { return wide(&widener{line: dsp.NewDelay(Rate / 20)}) },
+	register(&Kind{Name: "widener", Title: "Stereo Widener", Group: "utility",
+		About: "Makes the picture wider and keeps the lows centred",
+		New:   func() Block { return wide(&widener{line: dsp.NewDelay(Rate / 20)}) },
 		Params: []Param{
 			percentKnob("width", "Width", 0, 70),
 			{Name: "spread", Title: "Spread", Unit: "ms", Min: 0.5, Max: 35, Default: 11, Log: true},

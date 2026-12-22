@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	registerSpace("plate", "Plate", newPlate,
+	registerSpace("plate", "Plate", "Bright, dense and smooth", newPlate,
 		secondsKnob("decay", "Decay", 0.3, 10, 2),
 		percentKnob("damping", "Damping", 0, 15),
 		percentKnob("diffusion", "Diffusion", 0, 90),

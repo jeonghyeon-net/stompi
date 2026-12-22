@@ -2,7 +2,8 @@ package effect
 
 func init() {
 	register(&Kind{Name: "slicer", Title: "Slicer", Group: "modulation",
-		New: func() Block { return wide(&slicer{lfo: newLFO(8)}) },
+		About: "Chops the sound into a rhythm",
+		New:   func() Block { return wide(&slicer{lfo: newLFO(8)}) },
 		Params: []Param{
 			{Name: "rate", Title: "Steps", Unit: "Hz", Min: 1, Max: 25, Default: 8, Log: true},
 			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 11},

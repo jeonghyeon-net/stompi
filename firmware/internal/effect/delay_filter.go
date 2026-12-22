@@ -5,13 +5,15 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "filterdelay", Title: "Filter delay", Group: "delay", New: newFilterDelay, Params: echoKnobs(350, 70, 50,
-		switchKnob("filter", "Filter", 0, "low pass", "band pass", "high pass"),
-		Param{Name: "frequency", Title: "Frequency", Unit: "Hz", Min: 150, Max: 6000, Default: 900, Log: true},
-		Param{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 12, Default: 4, Log: true},
-		Param{Name: "sweep", Title: "Sweep", Unit: "oct", Max: 3, Default: 1.5},
-		sweepRate(0.05, 8, 0.5),
-	)})
+	register(&Kind{Name: "filterdelay", Title: "Filter Delay", Group: "delay",
+		About: "Repeats through a filter that sweeps",
+		New:   newFilterDelay, Params: echoKnobs(350, 70, 50,
+			switchKnob("filter", "Filter", 0, "low pass", "band pass", "high pass"),
+			Param{Name: "frequency", Title: "Frequency", Unit: "Hz", Min: 150, Max: 6000, Default: 900, Log: true},
+			Param{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 12, Default: 4, Log: true},
+			Param{Name: "sweep", Title: "Sweep", Unit: "oct", Max: 3, Default: 1.5},
+			sweepRate(0.05, 8, 0.5),
+		)})
 }
 
 // filterDelay sends its repeats through a resonant filter that sweeps, again

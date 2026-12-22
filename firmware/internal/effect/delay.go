@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "delay", Title: "Digital delay", Group: "delay", New: newDelay,
+	register(&Kind{Name: "delay", Title: "Digital Delay", Group: "delay",
+		About:  "Clear repeats, just as you played",
+		New:    newDelay,
 		Params: echoKnobs(400, 45, 45, cutKnobs(20, 20000)...)})
 }
 

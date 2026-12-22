@@ -3,13 +3,15 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "tape", Title: "Tape echo", Group: "delay", New: newTape, Params: echoKnobs(480, 60, 60, cutKnobs(60, 9000,
-		switchKnob("heads", "Heads", 2, "one", "halves", "gallop", "thirds", "quarters"),
-		percentKnob("wow", "Wow", 0, 35),
-		percentKnob("flutter", "Flutter", 0, 30),
-		percentKnob("age", "Age", 0, 35),
-		Param{Name: "drive", Title: "Drive", Unit: "dB", Min: -6, Max: 24, Default: 8},
-	)...)})
+	register(&Kind{Name: "tape", Title: "Tape Echo", Group: "delay",
+		About: "Three heads, wow, flutter and worn tape",
+		New:   newTape, Params: echoKnobs(480, 60, 60, cutKnobs(60, 9000,
+			switchKnob("heads", "Heads", 2, "one", "halves", "gallop", "thirds", "quarters"),
+			percentKnob("wow", "Wow", 0, 35),
+			percentKnob("flutter", "Flutter", 0, 30),
+			percentKnob("age", "Age", 0, 35),
+			Param{Name: "drive", Title: "Drive", Unit: "dB", Min: -6, Max: 24, Default: 8},
+		)...)})
 }
 
 // reach is where the heads of a tape echo stand, as shares of its time, and

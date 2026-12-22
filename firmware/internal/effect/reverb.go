@@ -14,8 +14,8 @@ type space interface {
 
 // registerSpace adds a reverb. Every one of them has the knobs mix, low and
 // high, and most have pre, which are taken care of here.
-func registerSpace(name, title string, make func() space, params ...Param) {
-	register(&Kind{Name: name, Title: title, Group: "reverb", Params: params,
+func registerSpace(name, title, about string, make func() space, params ...Param) {
+	register(&Kind{Name: name, Title: title, Group: "reverb", About: about, Params: params,
 		New: func() Block { return wide(newReverb(make(), params)) }})
 }
 
@@ -137,7 +137,7 @@ func (r *reverb) next(l, right, p []float32, c *Context) {
 }
 
 func init() {
-	registerSpace("reverb", "Hall", newHall,
+	registerSpace("reverb", "Hall", "A long, warm concert hall", newHall,
 		percentKnob("size", "Size", 0, 70),
 		// longer would still ring after the 30 s that a tail may take
 		secondsKnob("decay", "Decay", 0.4, 10, 3),

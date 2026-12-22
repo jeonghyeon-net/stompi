@@ -4,7 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "acoustic", Title: "Acoustic", Group: "filter",
-		New: func() Block { return newAcoustic() },
+		About: "Gives an electric the body of an acoustic",
+		New:   func() Block { return newAcoustic() },
 		Params: []Param{
 			percentKnob("body", "Body", 0, 75),
 			{Name: "size", Title: "Size", Unit: "%", Min: 40, Max: 200, Default: 100, Log: true},

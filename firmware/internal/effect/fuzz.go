@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "fuzz", Title: "Sustain Fuzz", Group: "drive", New: newFuzz,
+	register(&Kind{Name: "fuzz", Title: "Sustain Fuzz", Group: "drive",
+		About:  "Endless singing sustain with a scoop in the mids",
+		New:    newFuzz,
 		Params: driveParams(percentKnob("fuzz", "Sustain", 0, 70), percentKnob("tone", "Tone", 0, 50), percentKnob("mids", "Mids", 0, 15))})
 }
 

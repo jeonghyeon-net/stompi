@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "reverse", Title: "Reverse delay", Group: "delay", New: newReverse,
+	register(&Kind{Name: "reverse", Title: "Reverse Delay", Group: "delay",
+		About:  "Phrases that come back backwards",
+		New:    newReverse,
 		Params: echoKnobs(600, 35, 65, cutKnobs(40, 9000, percentKnob("swell", "Swell", 0, 40))...)})
 }
 

@@ -4,7 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "sequencer", Title: "Step Filter", Group: "filter",
-		New: func() Block { return newSequencer() },
+		About: "Steps a filter through a pattern in time",
+		New:   func() Block { return newSequencer() },
 		Params: []Param{
 			switchKnob("pattern", "Pattern", 2, "rise", "fall", "groove", "leaps", "random"),
 			{Name: "steps", Title: "Steps", Min: 2, Max: 16, Default: 8},

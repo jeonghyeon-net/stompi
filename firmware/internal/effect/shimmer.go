@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	registerSpace("shimmer", "Shimmer", newShimmer,
+	registerSpace("shimmer", "Shimmer", "A tail that climbs in octaves", newShimmer,
 		percentKnob("shimmer", "Shimmer", 0, 50),
 		switchKnob("interval", "Interval", 0, "octave", "fifth", "octave down", "up and down"),
 		secondsKnob("decay", "Decay", 0.8, 10, 5),

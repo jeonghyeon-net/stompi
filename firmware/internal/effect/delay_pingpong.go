@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "pingpong", Title: "Ping-pong delay", Group: "delay", New: func() Block { return wide(newPingpong()) },
+	register(&Kind{Name: "pingpong", Title: "Ping-Pong Delay", Group: "delay",
+		About:  "Repeats that jump from side to side",
+		New:    func() Block { return wide(newPingpong()) },
 		Params: echoKnobs(260, 70, 60, cutKnobs(100, 6000, percentKnob("width", "Width", 0, 100))...)})
 }
 

@@ -3,8 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "warble", Title: "Worn tape", Group: "modulation",
-		New: func() Block { return wide(newWarble()) },
+	register(&Kind{Name: "warble", Title: "Worn Tape", Group: "modulation",
+		About: "A tired tape machine that drops out",
+		New:   func() Block { return wide(newWarble()) },
 		Params: []Param{
 			sweepRate(0.1, 4, 0.6),
 			sweepSync,

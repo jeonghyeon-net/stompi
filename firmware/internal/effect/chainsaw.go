@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "chainsaw", Title: "Chainsaw", Group: "drive", New: newChainsaw,
+	register(&Kind{Name: "chainsaw", Title: "Chainsaw", Group: "drive",
+		About: "The buzzing wall of death metal",
+		New:   newChainsaw,
 		Params: driveParams(percentKnob("gain", "Gain", 0, 85), percentKnob("low", "Low", 0, 80), percentKnob("high", "High", 0, 80),
 			percentKnob("buzz", "Buzz", 0, 50))})
 }

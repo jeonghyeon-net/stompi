@@ -8,7 +8,9 @@ func init() {
 	}
 	params := driveParams(percentKnob("drive", "Drive", 0, 60), eq("bass", "Bass", 4), eq("treble", "Treble", 2), eq("presence", "Presence", 6))
 	params[len(params)-2].Default = 200
-	register(&Kind{Name: "split", Title: "Split Drive", Group: "drive", Params: params, New: newSplitDrive})
+	register(&Kind{Name: "split", Title: "Split Drive", Group: "drive",
+		About:  "Drives the highs and leaves the lows clean and firm",
+		Params: params, New: newSplitDrive})
 }
 
 // splitDrive keeps the lows whole beside the drive: below the crossover

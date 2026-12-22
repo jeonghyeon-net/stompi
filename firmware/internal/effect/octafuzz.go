@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "octafuzz", Title: "Octave Fuzz", Group: "drive", New: newOctafuzz,
+	register(&Kind{Name: "octafuzz", Title: "Octave Fuzz", Group: "drive",
+		About:  "Fuzz with a ringing octave above",
+		New:    newOctafuzz,
 		Params: driveParams(percentKnob("fuzz", "Fuzz", 0, 70), percentKnob("octave", "Octave", 0, 100), percentKnob("tone", "Tone", 0, 60))})
 }
 

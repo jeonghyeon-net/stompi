@@ -8,7 +8,8 @@ import (
 
 func init() {
 	register(&Kind{Name: "wah", Title: "Wah", Group: "filter",
-		New: func() Block { return newWah() },
+		About: "By a pedal, by your picking or by itself",
+		New:   func() Block { return newWah() },
 		Params: []Param{
 			switchKnob("mode", "Mode", 0, "envelope", "lfo", "pedal"),
 			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 6},

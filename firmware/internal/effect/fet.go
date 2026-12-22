@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "fet", Title: "Fast Compressor", Group: "dynamics", New: func() Block { return linked(&fet{}) },
+	register(&Kind{Name: "fet", Title: "Fast Compressor", Group: "dynamics",
+		About: "Fast and gritty: it grabs the pick and pumps",
+		New:   func() Block { return linked(&fet{}) },
 		Params: []Param{
 			{Name: "input", Title: "Input", Unit: "dB", Min: 0, Max: 48, Default: 24},
 			switchKnob("ratio", "Ratio", 0, "4", "20", "all"),

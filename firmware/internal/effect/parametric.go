@@ -10,7 +10,9 @@ func init() {
 	q := func(name, title string) Param {
 		return Param{Name: name, Title: title, Min: 0.3, Max: 8, Default: 1, Log: true}
 	}
-	register(&Kind{Name: "parametric", Title: "Parametric EQ", Group: "eq", New: func() Block { return &parametric{level: dsp.Smooth{Value: 1}} },
+	register(&Kind{Name: "parametric", Title: "Parametric EQ", Group: "eq",
+		About: "Cuts, shelves and two peaks to place anywhere",
+		New:   func() Block { return &parametric{level: dsp.Smooth{Value: 1}} },
 		Params: []Param{
 			hz("cut1", "Low cut", 20, 1000, 20),
 			hz("frequency1", "Low shelf", 40, 800, 120), db("gain1", "Low shelf gain"),

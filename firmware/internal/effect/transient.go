@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "transient", Title: "Transient Shaper", Group: "dynamics", New: func() Block { return linked(&transient{}) },
+	register(&Kind{Name: "transient", Title: "Transient Shaper", Group: "dynamics",
+		About: "More pick or less, longer notes or shorter",
+		New:   func() Block { return linked(&transient{}) },
 		Params: []Param{
 			{Name: "attack", Title: "Attack", Unit: "%", Min: -100, Max: 100, Default: 60},
 			{Name: "length", Title: "Attack length", Unit: "ms", Min: 5, Max: 200, Default: 40, Log: true},

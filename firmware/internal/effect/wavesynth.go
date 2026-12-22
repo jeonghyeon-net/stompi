@@ -4,7 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "wavesynth", Title: "Wave Synth", Group: "filter",
-		New: func() Block { return newWavesynth() },
+		About: "Bends the strings into synth waves",
+		New:   func() Block { return newWavesynth() },
 		Params: []Param{
 			switchKnob("wave", "Wave", 0, "square", "pulse", "fold"),
 			percentKnob("sub", "Sub octave", 0, 50),

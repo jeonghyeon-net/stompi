@@ -7,8 +7,9 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "rotary", Title: "Rotary speaker", Group: "modulation",
-		New: func() Block { return wide(newRotary()) },
+	register(&Kind{Name: "rotary", Title: "Rotary Speaker", Group: "modulation",
+		About: "A horn and a drum turning in a cabinet",
+		New:   func() Block { return wide(newRotary()) },
 		Params: []Param{
 			switchKnob("speed", "Speed", 1, "slow", "fast", "brake"),
 			{Name: "slow", Title: "Slow", Unit: "Hz", Min: 0.2, Max: 3, Default: 0.8, Log: true},

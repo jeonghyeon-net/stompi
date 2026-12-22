@@ -1,7 +1,9 @@
 package effect
 
 func init() {
-	register(&Kind{Name: "tweed", Title: "Tweed Amp", Group: "amp", New: func() Block { return newAmplifier(&tweedAmp) },
+	register(&Kind{Name: "tweed", Title: "Tweed Amp", Group: "amp",
+		About: "Small and raw: it sags and breaks up as you dig in",
+		New:   func() Block { return newAmplifier(&tweedAmp) },
 		Params: []Param{
 			percentKnob("gain", "Gain", 0, 55), percentKnob("tone", "Tone", 0, 50),
 			percentKnob("sag", "Sag", 0, 50), percentKnob("bias", "Bias", 0, 65), levelParam,

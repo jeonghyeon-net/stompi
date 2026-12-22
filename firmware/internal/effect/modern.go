@@ -1,7 +1,9 @@
 package effect
 
 func init() {
-	register(&Kind{Name: "modern", Title: "Modern Amp", Group: "amp", New: func() Block { return newAmplifier(&modernAmp) },
+	register(&Kind{Name: "modern", Title: "Modern Amp", Group: "amp",
+		About: "Tight and heavy, with depth and presence",
+		New:   func() Block { return newAmplifier(&modernAmp) },
 		Params: []Param{
 			percentKnob("gain", "Gain", 0, 50),
 			{Name: "tight", Title: "Tight", Unit: "Hz", Min: 30, Max: 1200, Default: 150, Log: true},

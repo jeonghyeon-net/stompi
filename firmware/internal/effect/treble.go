@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "treble", Title: "Treble Booster", Group: "drive", New: func() Block { return &treble{} },
+	register(&Kind{Name: "treble", Title: "Treble Booster", Group: "drive",
+		About: "Pushes the top into the amp, sweet and sharp",
+		New:   func() Block { return &treble{} },
 		Params: []Param{percentKnob("boost", "Boost", 0, 55), switchKnob("range", "Range", 0, "treble", "mid", "full"),
 			percentKnob("bias", "Bias", 0, 50), levelParam}})
 }

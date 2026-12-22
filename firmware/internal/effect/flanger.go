@@ -4,7 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "flanger", Title: "Flanger", Group: "modulation",
-		New: func() Block { return wide(newFlanger()) },
+		About: "From a slow whoosh to a metal pipe",
+		New:   func() Block { return wide(newFlanger()) },
 		Params: []Param{
 			sweepRate(0.02, 10, 0.25),
 			sweepSync,

@@ -7,7 +7,9 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "hum", Title: "Hum Remover", Group: "utility", New: func() Block { return &hum{} },
+	register(&Kind{Name: "hum", Title: "Hum Remover", Group: "utility",
+		About: "Takes out the hum of the mains and hiss",
+		New:   func() Block { return &hum{} },
 		Params: []Param{
 			switchKnob("mains", "Mains", 1, "50 Hz", "60 Hz"),
 			{Name: "harmonics", Title: "Harmonics", Min: 1, Max: notches, Default: 12},

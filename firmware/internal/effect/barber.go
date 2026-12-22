@@ -3,8 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "barber", Title: "Endless phaser", Group: "modulation",
-		New: func() Block { return wide(&barber{lfo: newLFO(0.3)}) },
+	register(&Kind{Name: "barber", Title: "Endless Phaser", Group: "modulation",
+		About: "A phaser that rises or falls forever",
+		New:   func() Block { return wide(&barber{lfo: newLFO(0.3)}) },
 		Params: []Param{
 			sweepRate(0.02, 5, 0.3),
 			sweepSync,

@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "folder", Title: "Wavefolder", Group: "drive", New: func() Block { return &folder{} },
+	register(&Kind{Name: "folder", Title: "Wavefolder", Group: "drive",
+		About: "Folds the wave back on itself, like a synth",
+		New:   func() Block { return &folder{} },
 		Params: driveParams(percentKnob("fold", "Fold", 0, 80), percentKnob("symmetry", "Symmetry", 0, 35),
 			switchKnob("stages", "Stages", 1, "1", "2", "3"), percentKnob("tone", "Tone", 0, 85))})
 }

@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "blues", Title: "Blues Breakup", Group: "drive", New: newBlues,
+	register(&Kind{Name: "blues", Title: "Blues Breakup", Group: "drive",
+		About: "Clean when you pick softly, breaks up when you dig in",
+		New:   newBlues,
 		Params: driveParams(percentKnob("gain", "Gain", 0, 45), percentKnob("touch", "Touch", 0, 60),
 			Param{Name: "body", Title: "Body", Unit: "dB", Min: -12, Max: 12, Default: 4}, percentKnob("tone", "Tone", 0, 60))})
 }

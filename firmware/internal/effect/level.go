@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "level", Title: "Level", Group: "utility", New: func() Block { return &level{} },
+	register(&Kind{Name: "level", Title: "Level", Group: "utility",
+		About: "Sets the level, or flips the phase",
+		New:   func() Block { return &level{} },
 		Params: []Param{
 			{Name: "level", Title: "Level", Unit: "dB", Min: -60, Max: 12, Default: 0},
 			switchKnob("phase", "Phase", 0, "normal", "inverted"),

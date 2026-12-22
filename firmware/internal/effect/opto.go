@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "opto", Title: "Optical Compressor", Group: "dynamics", New: func() Block { return linked(&opto{}) },
+	register(&Kind{Name: "opto", Title: "Optical Compressor", Group: "dynamics",
+		About: "Slow and smooth, levels without being heard",
+		New:   func() Block { return linked(&opto{}) },
 		Params: []Param{
 			percentKnob("reduction", "Peak reduction", 0, 60),
 			switchKnob("mode", "Mode", 0, "compress", "limit"),

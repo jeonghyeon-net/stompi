@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "swell", Title: "Auto Swell", Group: "dynamics", New: func() Block { return linked(&swelling{}) },
+	register(&Kind{Name: "swell", Title: "Auto Swell", Group: "dynamics",
+		About: "Fades each note in, like a volume pedal",
+		New:   func() Block { return linked(&swelling{}) },
 		Params: []Param{
 			{Name: "attack", Title: "Rise", Unit: "ms", Min: 20, Max: 3000, Default: 350, Log: true},
 			percentKnob("sensitivity", "Sensitivity", 0, 70),

@@ -7,7 +7,9 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "exciter", Title: "Exciter", Group: "eq", New: func() Block { return &exciter{} },
+	register(&Kind{Name: "exciter", Title: "Exciter", Group: "eq",
+		About: "New sparkle on top and weight below",
+		New:   func() Block { return &exciter{} },
 		Params: []Param{
 			percentKnob("highs", "Sparkle", 0, 60),
 			{Name: "frequency", Title: "Sparkle from", Unit: "Hz", Min: 700, Max: 7000, Default: 2000, Log: true},

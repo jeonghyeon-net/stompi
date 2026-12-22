@@ -71,6 +71,9 @@ const tail = 30 * Rate
 func TestKinds(t *testing.T) {
 	for _, k := range Kinds() {
 		t.Run(k.Name, func(t *testing.T) {
+			if k.About == "" {
+				t.Error("does not say what it does")
+			}
 			if k.Files != "" {
 				t.Skip("plays a file: its own tests load one")
 			}

@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	registerSpace("cloud-reverb", "Cloud", newCloud,
+	registerSpace("cloud-reverb", "Cloud", "Grains of your sound, scattered and frozen", newCloud,
 		Param{Name: "size", Title: "Grain size", Unit: "ms", Min: 30, Max: 1000, Default: 300, Log: true},
 		percentKnob("density", "Density", 0, 70),
 		percentKnob("scatter", "Scatter", 0, 40),

@@ -4,7 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "tremolo", Title: "Tremolo", Group: "modulation",
-		New: func() Block { return wide(newTremolo()) },
+		About: "Volume that pulses, soft or square",
+		New:   func() Block { return wide(newTremolo()) },
 		Params: []Param{
 			sweepRate(0.2, 20, 5),
 			sweepSync,
@@ -13,8 +14,9 @@ func init() {
 			halfKnob,
 			spreadKnob(0),
 		}})
-	register(&Kind{Name: "harmonic", Title: "Harmonic tremolo", Group: "modulation",
-		New: func() Block { return wide(&harmonic{lfo: newLFO(3.5)}) },
+	register(&Kind{Name: "harmonic", Title: "Harmonic Tremolo", Group: "modulation",
+		About: "Lows and highs take turns, soft and swirling",
+		New:   func() Block { return wide(&harmonic{lfo: newLFO(3.5)}) },
 		Params: []Param{
 			sweepRate(0.2, 20, 3.5),
 			sweepSync,

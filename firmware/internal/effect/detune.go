@@ -9,8 +9,9 @@ func init() {
 	late := func(name, title string, normal float32) Param {
 		return Param{Name: name, Title: title, Unit: "ms", Max: 150, Default: normal}
 	}
-	register(&Kind{Name: "detune", Title: "Detune doubler", Group: "pitch",
-		New: func() Block { return wide(newDetune()) },
+	register(&Kind{Name: "detune", Title: "Doubler", Group: "pitch",
+		About: "Two more of you, slightly out of tune",
+		New:   func() Block { return wide(newDetune()) },
 		Params: []Param{
 			cents("left", "Left flat", 12),
 			cents("right", "Right sharp", 12),

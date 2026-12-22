@@ -4,7 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "chorus", Title: "Chorus", Group: "modulation",
-		New: func() Block { return wide(newChorus()) },
+		About: "Shimmer and width, from slight to seasick",
+		New:   func() Block { return wide(newChorus()) },
 		Params: []Param{
 			sweepRate(0.05, 10, 0.7),
 			sweepSync,

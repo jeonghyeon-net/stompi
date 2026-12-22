@@ -7,14 +7,16 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "looper", Title: "Looper", Group: "utility", New: newLooper, Params: []Param{
-		switchKnob("loop", "Loop", 0, "stop", "record", "play", "overdub", "clear"),
-		{Name: "level", Title: "Level", Unit: "dB", Min: -40, Max: 6},
-		percentKnob("feedback", "Overdub feedback", 0, 100),
-		switchKnob("speed", "Speed", 0, "normal", "half"),
-		switchKnob("direction", "Direction", 0, "forward", "reverse"),
-		switchKnob("quantize", "Quantize", 0, "off", "beat", "bar"),
-	}})
+	register(&Kind{Name: "looper", Title: "Looper", Group: "utility",
+		About: "Records, plays and layers up to a minute",
+		New:   newLooper, Params: []Param{
+			switchKnob("loop", "Loop", 0, "stop", "record", "play", "overdub", "clear"),
+			{Name: "level", Title: "Level", Unit: "dB", Min: -40, Max: 6},
+			percentKnob("feedback", "Overdub feedback", 0, 100),
+			switchKnob("speed", "Speed", 0, "normal", "half"),
+			switchKnob("direction", "Direction", 0, "forward", "reverse"),
+			switchKnob("quantize", "Quantize", 0, "off", "beat", "bar"),
+		}})
 }
 
 const (

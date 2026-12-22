@@ -3,8 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "dimension", Title: "Wide chorus", Group: "modulation",
-		New: func() Block { return wide(newDimension()) },
+	register(&Kind{Name: "dimension", Title: "Wide Chorus", Group: "modulation",
+		About: "Width without any wobble",
+		New:   func() Block { return wide(newDimension()) },
 		Params: []Param{
 			switchKnob("mode", "Mode", 2, "1", "2", "3", "4"),
 			toneKnob(9000),

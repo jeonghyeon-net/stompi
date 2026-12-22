@@ -7,14 +7,16 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "shifter", Title: "Pitch shifter", Group: "pitch", New: newShifter, Params: []Param{
-		{Name: "shift", Title: "Shift", Unit: "semitones", Min: -24, Max: 24, Default: 7},
-		{Name: "fine", Title: "Fine", Unit: "cents", Min: -100, Max: 100},
-		percentKnob("mix", "Mix", 0, 50),
-		{Name: "tone", Title: "Tone", Unit: "Hz", Min: 300, Max: 16000, Default: 9000, Log: true},
-		{Name: "delay", Title: "Delay", Unit: "ms", Max: 500},
-		{Name: "feedback", Title: "Feedback", Unit: "%", Max: 80},
-	}})
+	register(&Kind{Name: "shifter", Title: "Pitch Shifter", Group: "pitch",
+		About: "Moves whole chords by up to two octaves",
+		New:   newShifter, Params: []Param{
+			{Name: "shift", Title: "Shift", Unit: "semitones", Min: -24, Max: 24, Default: 7},
+			{Name: "fine", Title: "Fine", Unit: "cents", Min: -100, Max: 100},
+			percentKnob("mix", "Mix", 0, 50),
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 300, Max: 16000, Default: 9000, Log: true},
+			{Name: "delay", Title: "Delay", Unit: "ms", Max: 500},
+			{Name: "feedback", Title: "Feedback", Unit: "%", Max: 80},
+		}})
 }
 
 // shifter plays whole chords at another pitch. Delayed and fed back, each

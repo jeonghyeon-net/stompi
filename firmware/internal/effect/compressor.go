@@ -7,7 +7,9 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "compressor", Title: "Studio Compressor", Group: "dynamics", New: func() Block { return linked(&compressor{}) },
+	register(&Kind{Name: "compressor", Title: "Studio Compressor", Group: "dynamics",
+		About: "Every control of a studio compressor",
+		New:   func() Block { return linked(&compressor{}) },
 		Params: []Param{
 			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -60, Max: 0, Default: -40},
 			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 4, Log: true},

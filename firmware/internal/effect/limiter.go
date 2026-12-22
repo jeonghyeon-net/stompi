@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "limiter", Title: "Limiter", Group: "dynamics", New: func() Block { return linked(&limiter{}) },
+	register(&Kind{Name: "limiter", Title: "Limiter", Group: "dynamics",
+		About: "A ceiling that nothing goes over",
+		New:   func() Block { return linked(&limiter{}) },
 		Params: []Param{
 			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 20},
 			{Name: "ceiling", Title: "Ceiling", Unit: "dB", Min: -30, Max: 0, Default: -12},

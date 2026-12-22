@@ -7,11 +7,13 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "lofi", Title: "Lo-fi delay", Group: "delay", New: newLofi, Params: echoKnobs(280, 70, 65, cutKnobs(150, 12000,
-		Param{Name: "bits", Title: "Bits", Min: 1, Max: 6, Default: 3},
-		Param{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 1000, Max: 24000, Default: 6000, Log: true},
-		percentKnob("wow", "Wow", 0, 40),
-	)...)})
+	register(&Kind{Name: "lofi", Title: "Lo-Fi Delay", Group: "delay",
+		About: "Crushed, wobbling repeats of an old sampler",
+		New:   newLofi, Params: echoKnobs(280, 70, 65, cutKnobs(150, 12000,
+			Param{Name: "bits", Title: "Bits", Min: 1, Max: 6, Default: 3},
+			Param{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 1000, Max: 24000, Default: 6000, Log: true},
+			percentKnob("wow", "Wow", 0, 40),
+		)...)})
 }
 
 // lofi samples its repeats again each time around, with few bits and at a low

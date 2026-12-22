@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "face", Title: "Round Fuzz", Group: "drive", New: newFace,
+	register(&Kind{Name: "face", Title: "Round Fuzz", Group: "drive",
+		About: "Round, woolly fuzz that cleans up with your volume",
+		New:   newFace,
 		Params: driveParams(percentKnob("fuzz", "Fuzz", 0, 75), Param{Name: "input", Title: "Input", Unit: "dB", Min: -30, Max: 6},
 			percentKnob("bias", "Bias", 0, 65), percentKnob("tone", "Tone", 0, 35))})
 }

@@ -3,8 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "frequency", Title: "Frequency shifter", Group: "modulation",
-		New: func() Block { return wide(newFrequency()) },
+	register(&Kind{Name: "frequency", Title: "Frequency Shifter", Group: "modulation",
+		About: "Shifts every overtone alike, for bells and drones",
+		New:   func() Block { return wide(newFrequency()) },
 		Params: []Param{
 			{Name: "shift", Title: "Shift", Unit: "Hz", Min: 0.1, Max: 1500, Default: 60, Log: true},
 			switchKnob("direction", "Direction", 0, "up", "down", "apart"),

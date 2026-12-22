@@ -10,16 +10,18 @@ func init() {
 	ms := func(name, title string, least, most, normal float32) Param {
 		return Param{Name: name, Title: title, Unit: "ms", Min: least, Max: most, Default: normal, Log: true}
 	}
-	register(&Kind{Name: "freeze", Title: "Freeze", Group: "pitch", New: newFreeze, Params: []Param{
-		switchKnob("hold", "Hold", 0, "each pick", "for ever", "let go"),
-		ms("attack", "Attack", 50, 8000, 250),
-		ms("release", "Release", 20, 5000, 800),
-		{Name: "decay", Title: "Decay", Unit: "s", Min: 0.5, Max: 15, Default: 12, Log: true},
-		percentKnob("motion", "Motion", 0, 40),
-		{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 5000, Default: 2500, Log: true},
-		percentKnob("pad", "Pad", 0, 75),
-		percentKnob("dry", "Dry", 0, 80),
-	}})
+	register(&Kind{Name: "freeze", Title: "Freeze", Group: "pitch",
+		About: "Holds a chord while you play over it",
+		New:   newFreeze, Params: []Param{
+			switchKnob("hold", "Hold", 0, "each pick", "for ever", "let go"),
+			ms("attack", "Attack", 50, 8000, 250),
+			ms("release", "Release", 20, 5000, 800),
+			{Name: "decay", Title: "Decay", Unit: "s", Min: 0.5, Max: 15, Default: 12, Log: true},
+			percentKnob("motion", "Motion", 0, 40),
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 5000, Default: 2500, Log: true},
+			percentKnob("pad", "Pad", 0, 75),
+			percentKnob("dry", "Dry", 0, 80),
+		}})
 }
 
 const (

@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	registerSpace("swarm", "Swarm", newSwarm,
+	registerSpace("swarm", "Swarm", "Tape heads that pile up into a haze", newSwarm,
 		Param{Name: "time", Title: "Time", Unit: "ms", Min: 80, Max: 1500, Default: 700, Log: true},
 		sweepSync,
 		switchKnob("heads", "Heads", 0, "even", "uneven", "near", "far"),

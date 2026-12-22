@@ -1,7 +1,9 @@
 package effect
 
 func init() {
-	register(&Kind{Name: "stereo", Title: "Stereo Tool", Group: "utility", New: func() Block { return wide(&stereo{}) },
+	register(&Kind{Name: "stereo", Title: "Stereo Tool", Group: "utility",
+		About: "Balance, width and which side goes where",
+		New:   func() Block { return wide(&stereo{}) },
 		Params: []Param{
 			{Name: "balance", Title: "Balance", Unit: "%", Min: -100, Max: 100},
 			{Name: "width", Title: "Width", Unit: "%", Min: 0, Max: 200, Default: 100},

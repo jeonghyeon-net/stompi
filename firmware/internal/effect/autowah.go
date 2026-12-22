@@ -4,7 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "autowah", Title: "Envelope Filter", Group: "filter",
-		New: func() Block { return newAutowah() },
+		About: "A filter that opens as you pick",
+		New:   func() Block { return newAutowah() },
 		Params: []Param{
 			switchKnob("type", "Type", 0, filterTypes...),
 			switchKnob("direction", "Direction", 0, "up", "down"),

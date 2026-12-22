@@ -1,7 +1,9 @@
 package effect
 
 func init() {
-	register(&Kind{Name: "chime", Title: "Chime Amp", Group: "amp", New: func() Block { return newAmplifier(&chimeAmp) },
+	register(&Kind{Name: "chime", Title: "Chime Amp", Group: "amp",
+		About: "Chiming cleans that break up early, with a cut for the top",
+		New:   func() Block { return newAmplifier(&chimeAmp) },
 		Params: []Param{
 			percentKnob("gain", "Gain", 0, 60), percentKnob("bass", "Bass", 0, 35), percentKnob("treble", "Treble", 0, 65),
 			percentKnob("cut", "Cut", 0, 30), percentKnob("master", "Master", 0, 60), levelParam,

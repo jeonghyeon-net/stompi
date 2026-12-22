@@ -4,7 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "radio", Title: "Radio", Group: "filter",
-		New: func() Block { return newRadio() },
+		About: "A small radio, a phone, a megaphone",
+		New:   func() Block { return newRadio() },
 		Params: []Param{
 			hzKnob("low", "Low", 80, 1200, 450),
 			hzKnob("high", "High", 1000, 9000, 2800),

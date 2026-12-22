@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "boost", Title: "Boost", Group: "drive", New: func() Block { return &boost{} },
+	register(&Kind{Name: "boost", Title: "Boost", Group: "drive",
+		About: "More level, flat or with a push in the mids or the top",
+		New:   func() Block { return &boost{} },
 		Params: []Param{
 			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 24, Default: 6},
 			switchKnob("voicing", "Voicing", 2, "flat", "treble", "mid"),

@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	registerSpace("church", "Church", newChurch,
+	registerSpace("church", "Church", "Stone walls, far away and long", newChurch,
 		percentKnob("size", "Size", 0, 60),
 		secondsKnob("decay", "Decay", 0.5, 12, 5),
 		percentKnob("flutter", "Flutter", 0, 50),

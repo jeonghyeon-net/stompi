@@ -3,19 +3,21 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "synth", Title: "Guitar synth", Group: "pitch", New: newSynth, Params: []Param{
-		switchKnob("wave", "Wave", 0, "saw", "square", "triangle", "sine"),
-		switchKnob("octave", "Octave", 1, "down", "as played", "up"),
-		percentKnob("sub", "Sub", 0, 40),
-		{Name: "detune", Title: "Detune", Unit: "cents", Max: 100, Default: 14},
-		{Name: "cutoff", Title: "Cutoff", Unit: "Hz", Min: 80, Max: 8000, Default: 500, Log: true},
-		percentKnob("resonance", "Resonance", 0, 45),
-		percentKnob("sweep", "Filter sweep", 0, 60),
-		{Name: "decay", Title: "Sweep decay", Unit: "ms", Min: 30, Max: 3000, Default: 350, Log: true},
-		{Name: "attack", Title: "Attack", Unit: "ms", Min: 4, Max: 4000, Default: 5, Log: true},
-		{Name: "glide", Title: "Glide", Unit: "ms", Min: 2, Max: 1000, Default: 8, Log: true},
-		percentKnob("mix", "Mix", 0, 100),
-	}})
+	register(&Kind{Name: "synth", Title: "Lead Synth", Group: "pitch",
+		About: "A synth that follows your notes",
+		New:   newSynth, Params: []Param{
+			switchKnob("wave", "Wave", 0, "saw", "square", "triangle", "sine"),
+			switchKnob("octave", "Octave", 1, "down", "as played", "up"),
+			percentKnob("sub", "Sub", 0, 40),
+			{Name: "detune", Title: "Detune", Unit: "cents", Max: 100, Default: 14},
+			{Name: "cutoff", Title: "Cutoff", Unit: "Hz", Min: 80, Max: 8000, Default: 500, Log: true},
+			percentKnob("resonance", "Resonance", 0, 45),
+			percentKnob("sweep", "Filter sweep", 0, 60),
+			{Name: "decay", Title: "Sweep decay", Unit: "ms", Min: 30, Max: 3000, Default: 350, Log: true},
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 4, Max: 4000, Default: 5, Log: true},
+			{Name: "glide", Title: "Glide", Unit: "ms", Min: 2, Max: 1000, Default: 8, Log: true},
+			percentKnob("mix", "Mix", 0, 100),
+		}})
 }
 
 // synth plays two oscillators and a sub through a resonant filter, at the

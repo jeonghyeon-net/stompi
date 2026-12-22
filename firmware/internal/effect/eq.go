@@ -24,7 +24,9 @@ func init() {
 	params = append(params,
 		Param{Name: "voicing", Title: "Voicing", Choices: []string{"guitar", "bass"}, Max: 1},
 		Param{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12})
-	register(&Kind{Name: "eq", Title: "Graphic EQ", Group: "eq", Params: params, New: func() Block { return &graphic{level: dsp.Smooth{Value: 1}} }})
+	register(&Kind{Name: "eq", Title: "Graphic EQ", Group: "eq",
+		About:  "Seven sliders, voiced high or low",
+		Params: params, New: func() Block { return &graphic{level: dsp.Smooth{Value: 1}} }})
 }
 
 // graphic is seven bells an octave wide, of constant Q.

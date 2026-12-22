@@ -7,8 +7,9 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "jet", Title: "Tape flanger", Group: "modulation",
-		New: func() Block { return wide(newJet()) },
+	register(&Kind{Name: "jet", Title: "Tape Flanger", Group: "modulation",
+		About: "Two tapes passing through each other",
+		New:   func() Block { return wide(newJet()) },
 		Params: []Param{
 			sweepRate(0.02, 5, 0.2),
 			sweepSync,

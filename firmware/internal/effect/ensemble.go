@@ -3,8 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "ensemble", Title: "String ensemble", Group: "modulation",
-		New: func() Block { return wide(newEnsemble()) },
+	register(&Kind{Name: "ensemble", Title: "String Ensemble", Group: "modulation",
+		About: "The lush choir of a string machine",
+		New:   func() Block { return wide(newEnsemble()) },
 		Params: []Param{
 			sweepRate(0.1, 3, 0.6),
 			sweepSync,

@@ -3,11 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "dream", Title: "Dream delay", Group: "delay", New: func() Block { return wide(newDream()) }, Params: echoKnobs(520, 65, 60, cutKnobs(150, 4500,
-		percentKnob("diffusion", "Diffusion", 0, 70),
-		sweepRate(0.05, 6, 0.4),
-		percentKnob("depth", "Depth", 0, 60),
-	)...)})
+	register(&Kind{Name: "dream", Title: "Dream Delay", Group: "delay",
+		About: "Repeats that blur into a soft cloud",
+		New:   func() Block { return wide(newDream()) }, Params: echoKnobs(520, 65, 60, cutKnobs(150, 4500,
+			percentKnob("diffusion", "Diffusion", 0, 70),
+			sweepRate(0.05, 6, 0.4),
+			percentKnob("depth", "Depth", 0, 60),
+		)...)})
 }
 
 // dream is a delay for each side whose repeats swim, against each other, and

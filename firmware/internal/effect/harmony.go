@@ -7,15 +7,17 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "harmony", Title: "Harmony", Group: "pitch", New: newHarmony, Params: []Param{
-		switchKnob("key", "Key", 0, "C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"),
-		switchKnob("scale", "Scale", 0, "major", "minor", "harmonic minor", "dorian", "mixolydian", "pentatonic", "blues"),
-		switchKnob("voice1", "First voice", 9, voicings...),
-		percentKnob("level1", "First level", 0, 75),
-		switchKnob("voice2", "Second voice", 4, voicings...),
-		percentKnob("level2", "Second level", 0, 70),
-		percentKnob("dry", "Dry", 0, 70),
-	}})
+	register(&Kind{Name: "harmony", Title: "Harmony", Group: "pitch",
+		About: "Two more voices in your key",
+		New:   newHarmony, Params: []Param{
+			switchKnob("key", "Key", 0, "C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"),
+			switchKnob("scale", "Scale", 0, "major", "minor", "harmonic minor", "dorian", "mixolydian", "pentatonic", "blues"),
+			switchKnob("voice1", "First voice", 9, voicings...),
+			percentKnob("level1", "First level", 0, 75),
+			switchKnob("voice2", "Second voice", 4, voicings...),
+			percentKnob("level2", "Second level", 0, 70),
+			percentKnob("dry", "Dry", 0, 70),
+		}})
 }
 
 var voicings = []string{"octave down", "7th down", "6th down", "5th down", "4th down", "3rd down", "2nd down",

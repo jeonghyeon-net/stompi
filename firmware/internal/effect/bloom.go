@@ -1,7 +1,7 @@
 package effect
 
 func init() {
-	registerSpace("bloom", "Bloom", newBloom,
+	registerSpace("bloom", "Bloom", "A reverb that opens up after the note", newBloom,
 		secondsKnob("rise", "Rise", 0.1, 3, 1),
 		secondsKnob("decay", "Decay", 0.4, 10, 4),
 		percentKnob("damping", "Damping", 0, 40),

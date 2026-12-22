@@ -8,7 +8,8 @@ import (
 
 func init() {
 	register(&Kind{Name: "sitar", Title: "Sitar", Group: "filter",
-		New: func() Block { return wide(newSitar()) },
+		About: "Buzzing strings with others ringing along",
+		New:   func() Block { return wide(newSitar()) },
 		Params: []Param{
 			percentKnob("buzz", "Buzz", 0, 60),
 			hzKnob("bridge", "Bridge", 800, 6000, 2500),

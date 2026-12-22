@@ -6,7 +6,9 @@ func init() {
 	eq := func(name, title string, normal float32) Param {
 		return Param{Name: name, Title: title, Unit: "dB", Min: -15, Max: 15, Default: normal}
 	}
-	register(&Kind{Name: "metal", Title: "Metal", Group: "drive", New: newMetal,
+	register(&Kind{Name: "metal", Title: "Metal", Group: "drive",
+		About: "Scooped, tight high gain with a sweepable mid",
+		New:   newMetal,
 		Params: driveParams(percentKnob("gain", "Gain", 0, 65),
 			Param{Name: "tight", Title: "Tight", Unit: "Hz", Min: 40, Max: 1500, Default: 150, Log: true},
 			eq("low", "Low", 3), eq("mid", "Mid", -9),

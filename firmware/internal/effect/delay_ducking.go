@@ -3,11 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "ducking", Title: "Ducking delay", Group: "delay", New: newDucking, Params: echoKnobs(300, 70, 65, cutKnobs(80, 7000,
-		percentKnob("duck", "Duck", 0, 90),
-		Param{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -60, Max: 0, Default: -36},
-		Param{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 250, Log: true},
-	)...)})
+	register(&Kind{Name: "ducking", Title: "Ducking Delay", Group: "delay",
+		About: "Repeats that step back while you play",
+		New:   newDucking, Params: echoKnobs(300, 70, 65, cutKnobs(80, 7000,
+			percentKnob("duck", "Duck", 0, 90),
+			Param{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -60, Max: 0, Default: -36},
+			Param{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 250, Log: true},
+		)...)})
 }
 
 // ducking keeps its repeats down while someone plays, and lets them rise in the

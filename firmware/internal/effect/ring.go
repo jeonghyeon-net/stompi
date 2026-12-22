@@ -3,8 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "ring", Title: "Ring modulator", Group: "modulation",
-		New: func() Block { return wide(&ring{lfo: newLFO(0.5)}) },
+	register(&Kind{Name: "ring", Title: "Ring Modulator", Group: "modulation",
+		About: "Bells, robots and broken radios",
+		New:   func() Block { return wide(&ring{lfo: newLFO(0.5)}) },
 		Params: []Param{
 			{Name: "carrier", Title: "Carrier", Unit: "Hz", Min: 10, Max: 4000, Default: 330, Log: true},
 			{Name: "fine", Title: "Fine", Unit: "Hz", Min: -50, Max: 50},

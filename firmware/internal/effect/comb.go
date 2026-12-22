@@ -8,7 +8,8 @@ import (
 
 func init() {
 	register(&Kind{Name: "comb", Title: "Chord Resonator", Group: "filter",
-		New: func() Block { return wide(newComb()) },
+		About: "Strings that ring along in a chord you choose",
+		New:   func() Block { return wide(newComb()) },
 		Params: []Param{
 			noteParam,
 			switchKnob("octave", "Octave", 1, "low", "middle", "high"),

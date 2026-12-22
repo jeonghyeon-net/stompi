@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "rodent", Title: "Hard Distortion", Group: "drive", New: newRodent,
+	register(&Kind{Name: "rodent", Title: "Hard Distortion", Group: "drive",
+		About:  "Hard, thick and growling, darker as the filter turns",
+		New:    newRodent,
 		Params: driveParams(percentKnob("gain", "Gain", 0, 70), percentKnob("filter", "Filter", 0, 25), percentKnob("slew", "Slew", 0, 20))})
 }
 

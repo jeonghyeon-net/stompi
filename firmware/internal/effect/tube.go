@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "tube", Title: "Tube Preamp", Group: "drive", New: newTube,
+	register(&Kind{Name: "tube", Title: "Tube Preamp", Group: "drive",
+		About: "A tube stage to bias from warm to starved",
+		New:   newTube,
 		Params: driveParams(percentKnob("gain", "Gain", 0, 75), percentKnob("bias", "Bias", 0, 40), percentKnob("sag", "Sag", 0, 60),
 			percentKnob("tone", "Tone", 0, 50))})
 }

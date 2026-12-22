@@ -7,8 +7,9 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "panner", Title: "Auto pan", Group: "modulation",
-		New: func() Block { return wide(newPanner()) },
+	register(&Kind{Name: "panner", Title: "Auto Pan", Group: "modulation",
+		About: "Moves the sound from side to side",
+		New:   func() Block { return wide(newPanner()) },
 		Params: []Param{
 			sweepRate(0.05, 15, 0.8),
 			sweepSync,

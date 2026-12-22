@@ -6,13 +6,15 @@ func init() {
 	level := func(name, title string, normal float32) Param {
 		return Param{Name: name, Title: title, Unit: "dB", Min: silent, Max: 12, Default: normal}
 	}
-	register(&Kind{Name: "octaver", Title: "Octaver", Group: "pitch", New: newOctaver, Params: []Param{
-		level("dry", "Dry", -3),
-		level("down", "One down", 3),
-		level("down2", "Two down", silent),
-		level("up", "One up", silent),
-		{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 6000, Default: 900, Log: true},
-	}})
+	register(&Kind{Name: "octaver", Title: "Octaver", Group: "pitch",
+		About: "One and two octaves down, for single notes",
+		New:   newOctaver, Params: []Param{
+			level("dry", "Dry", -3),
+			level("down", "One down", 3),
+			level("down2", "Two down", silent),
+			level("up", "One up", silent),
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 6000, Default: 900, Log: true},
+		}})
 }
 
 // octaver plays an octave or two below a single note, as an analog octaver

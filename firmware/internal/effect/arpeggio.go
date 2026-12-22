@@ -3,16 +3,18 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "arpeggio", Title: "Arpeggio", Group: "pitch", New: newArpeggio, Params: []Param{
-		switchKnob("chord", "Chord", 1, "octaves", "major", "minor seventh", "fourths", "fifths", "whole tones"),
-		switchKnob("pattern", "Pattern", 0, "up", "down", "up and down", "leaps", "random"),
-		switchKnob("range", "Octaves", 0, "1", "2", "3"),
-		sweepRate(1, 20, 8),
-		{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 11},
-		percentKnob("gate", "Gate", 10, 75),
-		percentKnob("glide", "Glide", 0, 0),
-		percentKnob("mix", "Mix", 0, 85),
-	}})
+	register(&Kind{Name: "arpeggio", Title: "Arpeggio", Group: "pitch",
+		About: "Plays a chord from each note, in time",
+		New:   newArpeggio, Params: []Param{
+			switchKnob("chord", "Chord", 1, "octaves", "major", "minor seventh", "fourths", "fifths", "whole tones"),
+			switchKnob("pattern", "Pattern", 0, "up", "down", "up and down", "leaps", "random"),
+			switchKnob("range", "Octaves", 0, "1", "2", "3"),
+			sweepRate(1, 20, 8),
+			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 11},
+			percentKnob("gate", "Gate", 10, 75),
+			percentKnob("glide", "Glide", 0, 0),
+			percentKnob("mix", "Mix", 0, 85),
+		}})
 }
 
 // arpeggios are the semitones that the steps go through in each octave.

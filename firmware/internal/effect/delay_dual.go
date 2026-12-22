@@ -11,7 +11,9 @@ func init() {
 		percentKnob("cross", "Cross feedback", 0, 30),
 	)...)
 	p[0].Title, p[1].Title = "Time left", "Sync left"
-	register(&Kind{Name: "dual", Title: "Dual delay", Group: "delay", New: func() Block { return wide(newDual()) }, Params: p})
+	register(&Kind{Name: "dual", Title: "Dual Delay", Group: "delay",
+		About: "Two delays, one for each side",
+		New:   func() Block { return wide(newDual()) }, Params: p})
 }
 
 // dual is a delay for each side, with a time of its own. Cross is how much of

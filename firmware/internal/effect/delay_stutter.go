@@ -7,15 +7,17 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "stutter", Title: "Stutter", Group: "delay", New: newStutter, Params: []Param{
-		{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 150, Log: true},
-		sweepSync,
-		switchKnob("mode", "Mode", 0, "repeat", "reverse", "ratchet", "fall"),
-		switchKnob("repeats", "Repeats", 2, "1", "2", "3", "5", "7", "15"),
-		percentKnob("gate", "Gate", 10, 75),
-		percentKnob("fade", "Fade", 0, 20),
-		percentKnob("mix", "Mix", 0, 100),
-	}})
+	register(&Kind{Name: "stutter", Title: "Stutter", Group: "delay",
+		About: "Catches a moment and repeats it in time",
+		New:   newStutter, Params: []Param{
+			{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 150, Log: true},
+			sweepSync,
+			switchKnob("mode", "Mode", 0, "repeat", "reverse", "ratchet", "fall"),
+			switchKnob("repeats", "Repeats", 2, "1", "2", "3", "5", "7", "15"),
+			percentKnob("gate", "Gate", 10, 75),
+			percentKnob("fade", "Fade", 0, 20),
+			percentKnob("mix", "Mix", 0, 100),
+		}})
 }
 
 var repeats = [6]int{1, 2, 3, 5, 7, 15}

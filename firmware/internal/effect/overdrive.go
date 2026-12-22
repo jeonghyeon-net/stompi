@@ -7,7 +7,9 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "overdrive", Title: "Overdrive", Group: "drive", New: newOverdrive,
+	register(&Kind{Name: "overdrive", Title: "Overdrive", Group: "drive",
+		About:  "A smooth push in the mids that stays clear",
+		New:    newOverdrive,
 		Params: driveParams(percentKnob("drive", "Drive", 0, 70), percentKnob("tone", "Tone", 0, 55))})
 }
 

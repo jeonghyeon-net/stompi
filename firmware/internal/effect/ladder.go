@@ -4,7 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "ladder", Title: "Ladder Filter", Group: "filter",
-		New: func() Block { return newLadderFilter() },
+		About: "The fat, resonant low pass of analog synths",
+		New:   func() Block { return newLadderFilter() },
 		Params: append([]Param{
 			hzKnob("cutoff", "Cutoff", 60, 8000, 500),
 			percentKnob("resonance", "Resonance", 0, 60),

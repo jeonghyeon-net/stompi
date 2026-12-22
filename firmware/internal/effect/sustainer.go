@@ -3,7 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "sustainer", Title: "Sustainer", Group: "dynamics", New: func() Block { return linked(&sustainer{}) },
+	register(&Kind{Name: "sustainer", Title: "Sustainer", Group: "dynamics",
+		About: "Squeezes and holds, for clean picking and long notes",
+		New:   func() Block { return linked(&sustainer{}) },
 		Params: []Param{
 			percentKnob("sustain", "Sustain", 0, 75),
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 400, Default: 15, Log: true},
