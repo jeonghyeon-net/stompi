@@ -207,6 +207,12 @@ func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain, rest func(*effe
 			}
 		}
 	}
+	for i, block := range blocks {
+		if idle := chain.Idle(i); !slices.Equal(idle, block.Idle) {
+			blocks[i] = protobuf.CloneOf(block) // the app may be reading the old one
+			blocks[i].Idle = idle
+		}
+	}
 	for _, slot := range chain.Slots {
 		if shared.Slot(slot.ID) == nil {
 			slot.Warm()
@@ -227,9 +233,7 @@ func (r *Rig) slot(block *proto.Block) (*effect.Slot, error) {
 	for i := len(block.Values); i < len(kind.Parameters); i++ { // the kind may have got more since it was saved
 		block.Values = append(block.Values, kind.Parameters[i].Default)
 	}
-	made := r.block(kind, block.File)
-	block.Idle = effect.Idle(made)
-	return effect.NewSlot(block.Id, kind, made, block.On, block.Values), nil
+	return effect.NewSlot(block.Id, kind, r.block(kind, block.File), block.On, block.Values), nil
 }
 
 // block makes a block of a kind. One whose file is gone passes the sound

@@ -23,7 +23,7 @@ var cleanAmplifier = amplifierCircuit{
 	sag: 0.01, recover: 0.1, low: 40, high: 12000, resonance: 90, voice: [3]float32{8, -6, 0}, trim: -11.5,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
-		amplifier.presence(0.14 * knobs[5])
+		amplifier.presence(0.14*knobs[5] - 4*(1-knobs[1]))
 		return amplifierSettings{gain: taper(knobs[0], -14, 32), bright: knobs[1] * taper(knobs[0], -6, 22), corner: 1200,
 			drive: 1, sag: 0.4, depth: 0.7, level: knobs[6] + between(knobs[0], 5, -13)}
 	},

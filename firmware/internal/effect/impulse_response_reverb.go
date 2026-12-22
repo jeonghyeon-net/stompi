@@ -123,6 +123,14 @@ func decay(response []float32) float64 {
 	return 3 * float64(len(response)-from)
 }
 
+// idle is the width while a file of one channel plays a sound of one.
+func (s *impulseResponseReverb) idle(stereo bool) []uint32 {
+	if stereo || s.file == nil || len(s.file.channels) > 1 {
+		return nil
+	}
+	return []uint32{7}
+}
+
 func (s *impulseResponseReverb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	if s.file == nil {
 		return

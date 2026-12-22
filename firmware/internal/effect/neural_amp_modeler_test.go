@@ -226,7 +226,7 @@ func TestNeuralAmpModelerIdle(t *testing.T) {
 		"with knobs":    {load(t, "neural-amp-modeler", []byte(captured)), []uint32{2, 3, 11, 12}},
 		"in many sizes": {load(t, "neural-amp-modeler", size), []uint32{2, 11, 12, 13, 14}},
 	} {
-		if idle := Idle(test.block); !slices.Equal(idle, test.idle) {
+		if idle := (&Chain{Slots: []*Slot{{Block: test.block}}}).Idle(0); !slices.Equal(idle, test.idle) {
 			t.Errorf("%s: %v do nothing, not %v", name, idle, test.idle)
 		}
 	}

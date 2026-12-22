@@ -11,18 +11,20 @@ func init() {
 }
 
 // clips are the diodes to ground after the amplifier: the level where they
-// clip, whether they bend or clip hard, how far off the middle, and a trim in
+// clip, whether they bend or clip hard, how far off the middle, what they make of the
+// highs, and a trim in
 // dB that keeps them as loud as each other. None leaves the amplifier's rails.
 var clips = [4]struct {
 	knee float32
 	soft bool
 	off  float32
+	lean float32 // of the highs, in dB
 	trim float32
 }{
-	{0.5, true, 0, -17.5},
-	{0.08, true, 2, -18},
-	{1.6, false, 0, -17},
-	{6, false, 0, -15},
+	{0.5, true, 0, 0, -17.5},
+	{0.08, true, 2, -10, -16},
+	{1.6, false, 0, 7, -22},
+	{6, false, 0, 0, -15},
 }
 
 // distortion is an op-amp distortion modelled by its blocks, as in Yeh's
@@ -33,7 +35,7 @@ var clips = [4]struct {
 type distortion struct {
 	drive
 	coupling, lows, highs signal.OnePole
-	push                  section
+	push, lean            section
 	gain, tone            signal.Smooth
 	bend                  uneven
 	hard                  signal.Clip
@@ -59,6 +61,8 @@ func (d *distortion) Process(samples, knobs []float32, _ *Context) {
 		d.hard.Process(values)
 	}
 	d.down(samples, values)
+	d.lean.aim(signal.HighShelf, 1500, 0.7, clip.lean)
+	filtered(samples, &d.lean)
 	d.swap.fade(samples, want, clip.trim)
 	for i, y := range samples {
 		m := d.tone.Next(knobs[1] / 100)

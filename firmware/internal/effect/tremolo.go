@@ -28,8 +28,7 @@ func init() {
 		}})
 }
 
-// tremolo turns the level up and down. Classic squashes a sine a little, as a
-// valve's bias does; harmonic turns the lows and the highs in turns; optical
+// tremolo turns the level up and down. Classic is a sine; harmonic turns the lows and the highs in turns; optical
 // drives a lamp and a photo resistor; square chops; rise and fall swell and
 // strike. The width is how much of a period the first half takes. The edges
 // are rounded off in about 3 ms.
@@ -55,25 +54,26 @@ func (t *tremolo) ProcessStereo(left, right, knobs []float32, context *Context) 
 			at := bent(phase+float32(s)*smoothed[5]/200, smoothed[4]/100)
 			wave := signal.Sine(at)
 			light := side.lamp.next(0.5+0.5*wave, t.oscillator.frequency.Value*float32(count))
-			low := squash(wave)
+			low := wave
 			high := low
 			switch choice(knobs[3], 6) {
 			case 1:
 				high = -low
 			case 2:
-				low = 2*light*light - 1
+				light *= light
+				low = 2*light*light*light - 1
 				high = low
 			case 3:
 				low = 1
-				if at >= 0.5 {
+				if at >= 0.4 {
 					low = -1
 				}
 				high = low
 			case 4:
-				low = 2*at - 1
+				low = 2*at*at*at - 1
 				high = low
 			case 5:
-				low = 1 - 2*at
+				low = 2*(1-at)*(1-at)*(1-at) - 1
 				high = low
 			}
 			for j, m := range [2]float32{low, high} {

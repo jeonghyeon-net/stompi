@@ -94,7 +94,7 @@ func (a *neuralAmpModeler) memory(knob func(int) float32) [][]float32 {
 }
 
 // idle depends on what the model came with: sizes, knobs and levels.
-func (a *neuralAmpModeler) idle() (knobs []uint32) {
+func (a *neuralAmpModeler) idle(bool) (knobs []uint32) {
 	if a.model == nil {
 		return nil
 	}

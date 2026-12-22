@@ -32,7 +32,7 @@ func (s *pulse) play(left, right, knobs []float32, context *Context) {
 	case 0:
 		beat = 0.5 + 0.5*signal.Sine(s.phase)
 	case 1:
-		if s.phase < 0.5 {
+		if s.phase < 0.35 {
 			beat = 1
 		}
 	case 2:

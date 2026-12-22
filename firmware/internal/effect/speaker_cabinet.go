@@ -44,12 +44,12 @@ type speakerBox struct {
 }
 
 var boxes = [...]speakerBox{
-	{speakerBell{170, 1.3, 0}, [3]speakerBell{{380, 1.2, 6}, {900, 1, 4}, {1900, 1.5, 3}}, 2300, 6, 5600, 0, -5},
-	{speakerBell{95, 0.9, 0}, [3]speakerBell{{140, 1.2, 3}, {420, 0.9, -6}, {2400, 1, 5}}, 1900, 5, 5400, 0, -4},
-	{speakerBell{105, 0.9, 0}, [3]speakerBell{{190, 1, 3}, {750, 0.8, 5}, {3300, 1.2, 6}}, 2100, 5, 5700, 32, -5.5},
+	{speakerBell{190, 1.4, 0}, [3]speakerBell{{420, 1.2, 8}, {950, 1, 5}, {1900, 1.5, 0}}, 2300, 6, 3600, 0, -6},
+	{speakerBell{95, 0.9, 0}, [3]speakerBell{{140, 1.2, 1}, {420, 0.9, -7}, {2600, 1, 8}}, 1900, 5, 6200, 0, -4.5},
+	{speakerBell{105, 0.9, 0}, [3]speakerBell{{190, 1, 6}, {750, 0.8, 6}, {3300, 1.2, 4}}, 2100, 5, 6400, 32, -7},
 	{speakerBell{75, 1.4, 0}, [3]speakerBell{{115, 1.4, 5}, {400, 0.9, -4}, {2800, 1.1, 5}}, 1600, 5, 4600, 30, -4},
 	{speakerBell{48, 1, 0}, [3]speakerBell{{85, 1.1, 5}, {750, 0.8, -5}, {1600, 1.2, 5}}, 1100, 5, 3000, 0, -1.5},
-	{speakerBell{55, 0.8, 0}, [3]speakerBell{{170, 1, 4}, {350, 1.2, -3}, {1000, 0.8, 5}}, 1900, 6, 4000, 26, -4},
+	{speakerBell{55, 0.8, 0}, [3]speakerBell{{170, 1, 4}, {350, 1.2, -5}, {1000, 0.8, 10}}, 1900, 6, 5000, 26, -7},
 }
 
 // capsule is a microphone: its bells, and how much closer lows swell.
@@ -62,7 +62,7 @@ type capsule struct {
 
 var capsules = [...]capsule{
 	{speakerBell{250, 0.7, -3}, speakerBell{5000, 0.9, 6}, -4, 1, 0},
-	{speakerBell{90, 0.8, 2}, speakerBell{1200, 0.6, -4}, 9, 0.5, 3},
+	{speakerBell{90, 0.8, 4}, speakerBell{1200, 0.6, -7}, 13, 0.5, 3.5},
 	{speakerBell{220, 0.7, 4}, speakerBell{3500, 0.6, -7}, -8, 1.5, 4.5},
 }
 

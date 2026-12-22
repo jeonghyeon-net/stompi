@@ -20,6 +20,13 @@ var sources = [5][4]float32{{1, 0, 0, 1}, {0.5, 0.5, 0.5, 0.5}, {1, 0, 1, 0}, {0
 // glides.
 type stereo struct{ mix [4]ease }
 
+func (*stereo) idle(wide bool) []uint32 {
+	if wide {
+		return nil
+	}
+	return []uint32{1, 2} // both sides are the same
+}
+
 func (s *stereo) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	matrix := sources[choice(knobs[2], len(sources))]
 	wetLeft, wetRight := min(1-knobs[0]/100, 1), min(1+knobs[0]/100, 1)

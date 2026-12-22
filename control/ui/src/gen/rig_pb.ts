@@ -105,7 +105,7 @@ export type Block = Message<"stompi.Block"> & {
   file: string;
 
   /**
-   * knobs that change nothing with this file
+   * knobs that change nothing now: with this file, or in mono
    *
    * @generated from field: repeated uint32 idle = 6;
    */

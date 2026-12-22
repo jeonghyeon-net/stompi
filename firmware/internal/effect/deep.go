@@ -23,11 +23,11 @@ var deepAmplifier = amplifierCircuit{
 		{gain: 2.5, low: 12, high: 7000, up: 1, down: 1.6, cathode: 0.2, below: 40, charge: 1},
 		{gain: 1.5, low: 12, high: 7000, up: 1, down: 1},
 	},
-	sag: 0.02, recover: 0.15, low: 22, high: 6000, resonance: 60, trim: -14,
+	sag: 0.02, recover: 0.15, low: 22, high: 6000, resonance: 60, trim: -15,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.LowShelf, 120, 0.7071, 0.2*(knobs[3]-50))
-		amplifier.front[1].aim(signal.HighShelf, 2000, 0.7071, 0.3*(knobs[6]-50)+10*knobs[2])
-		amplifier.back[0].aim(signal.Bell, deepMiddles[choice(knobs[5], len(deepMiddles))], 1.4, 0.36*(knobs[4]-50))
+		amplifier.front[1].aim(signal.HighShelf, 2000, 0.7071, 0.3*(knobs[6]-50)+14*knobs[2])
+		amplifier.back[0].aim(signal.Bell, deepMiddles[choice(knobs[5], len(deepMiddles))], 1.8, 0.48*(knobs[4]-50))
 		amplifier.back[1].aim(signal.LowShelf, 120, 0.7071, 8+0.2*(knobs[3]-50)+8*knobs[1])
 		amplifier.back[2].aim(signal.Bell, 500, 0.8, -12*knobs[1])
 		return amplifierSettings{gain: taper(knobs[0], -18, 24), drive: taper(knobs[7], -16, 14), sag: 0.8, depth: 1,

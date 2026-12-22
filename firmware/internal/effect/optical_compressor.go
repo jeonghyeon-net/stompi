@@ -37,9 +37,9 @@ type opticalCompressor struct {
 }
 
 func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
-	slope := float32(2.5)
+	slope := float32(1.6)
 	if choice(knobs[1], 2) == 1 {
-		slope = 12
+		slope = 20
 	}
 	attack, release, charge := pace(8), pace(60), pace(250)
 	gain := signal.Gain(knobs[4])

@@ -107,10 +107,15 @@ type Loader interface {
 	Load(name string, data []byte) error
 }
 
-// Idle returns which knobs of a block change nothing with the file it plays.
-func Idle(block Block) []uint32 {
-	if idler, ok := block.(interface{ idle() []uint32 }); ok {
-		return idler.idle()
+// Idle returns which knobs of a slot change nothing with the file it plays, or in
+// mono.
+func (c *Chain) Idle(slot int) []uint32 {
+	var block any = c.Slots[slot].Block
+	if widened, ok := block.(*widened); ok {
+		block = widened.Stereo
+	}
+	if idler, ok := block.(interface{ idle(stereo bool) []uint32 }); ok {
+		return idler.idle(c.stereo(slot))
 	}
 	return nil
 }

@@ -13,7 +13,6 @@ func init() {
 	setup("compressor", "release", map[string]float32{"threshold": -55, "ratio": 20, "makeup": 25})
 	setup("compressor", "knee", map[string]float32{"threshold": -25, "ratio": 20, "release": 60})
 	setup("transistor-compressor", "attack", map[string]float32{"input": 40, "release": 60, "ratio": 2, "grit": 0})
-	setup("transistor-compressor", "release", map[string]float32{"input": 40})
 	setup("sustainer", "attack", map[string]float32{"sustain": 100, "release": 60})
 	setup("sustainer", "release", map[string]float32{"sustain": 100})
 	setup("noise-gate", "hysteresis", map[string]float32{"threshold": -28, "release": 10})

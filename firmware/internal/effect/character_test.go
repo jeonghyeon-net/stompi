@@ -212,7 +212,7 @@ func TestEveryKnobIsHeard(t *testing.T) {
 					if *table {
 						t.Logf("%-12s %5.1f dB between %s", parameter.Name, least, pair)
 					}
-					if least < 1.5 {
+					if limit := map[bool]float64{true: 1.5, false: 2.5}[musical[parameter.Name]]; least < limit {
 						t.Errorf("%s: %s are only %.1f dB apart", parameter.Name, pair, least)
 					}
 					continue
@@ -256,11 +256,16 @@ func TestEveryKindHasItsOwnSound(t *testing.T) {
 		if *table {
 			t.Logf("%-14s %5.1f dB from %s", all[first].name, least, closest)
 		}
-		if least < 2 {
+		if least < 2.5 {
 			t.Errorf("%s sounds like %s: %.1f dB apart", all[first].name, closest, least)
 		}
 	}
 }
+
+// musical are the choices of notes, times, plain waves and vowels, which are as far
+// apart as they are. All others choose a sound.
+var musical = map[string]bool{"scale": true, "key": true, "note": true, "chord": true, "octave": true, "pattern": true,
+	"range": true, "voice1": true, "voice2": true, "interval": true, "sync-right": true, "wave": true, "from": true, "to": true, "direction": true}
 
 // neutral are the kinds that do nothing until a knob is turned, as they should.
 var neutral = map[string]bool{"level": true, "graphic-equalizer": true, "parametric-equalizer": true}

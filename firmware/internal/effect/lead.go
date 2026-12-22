@@ -21,10 +21,10 @@ var leadAmplifier = amplifierCircuit{
 		{gain: 1, low: 40, high: 10000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.01, recover: 0.12, low: 60, high: 6500, resonance: 95, voice: [3]float32{0, 6, -9}, trim: -18,
+	sag: 0.01, recover: 0.12, low: 60, high: 6500, resonance: 95, voice: [3]float32{-3, 10, -10}, trim: -19,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
-		amplifier.presence(0.14 * knobs[5])
+		amplifier.presence(0.14*knobs[5] + 6*knobs[1])
 		return amplifierSettings{gain: taper(knobs[0], -16, 24), bright: knobs[1] * taper(knobs[0], -4, 32), corner: 1500, drive: taper(knobs[6], -18, 14),
 			sag: 0.5, depth: 0.8, level: knobs[7] + between(knobs[0], 5, -5) + between(knobs[6], 3, -5)}
 	},

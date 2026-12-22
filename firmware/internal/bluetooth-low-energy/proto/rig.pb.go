@@ -121,7 +121,7 @@ type Block struct {
 	On            bool                   `protobuf:"varint,3,opt,name=on,proto3" json:"on,omitempty"`
 	Values        []float32              `protobuf:"fixed32,4,rep,packed,name=values,proto3" json:"values,omitempty"` // of the knobs, in the order of the kind's
 	File          string                 `protobuf:"bytes,5,opt,name=file,proto3" json:"file,omitempty"`
-	Idle          []uint32               `protobuf:"varint,6,rep,packed,name=idle,proto3" json:"idle,omitempty"` // knobs that change nothing with this file
+	Idle          []uint32               `protobuf:"varint,6,rep,packed,name=idle,proto3" json:"idle,omitempty"` // knobs that change nothing now: with this file, or in mono
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
