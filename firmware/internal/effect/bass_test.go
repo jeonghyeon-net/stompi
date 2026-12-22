@@ -45,3 +45,42 @@ func TestBassDrivesKeepTheLows(t *testing.T) {
 		}
 	}
 }
+
+// The octave-down fuzz stays with the chord as it dies, even when something knocks
+// on the guitar, and is still as soon as a string is damped.
+func TestOctaveDownFuzzEndsWell(t *testing.T) {
+	kind := Find("sub-fuzz")
+	chord := guitar(4, 110, 138.6, 164.8)
+	for i := range 48 {
+		chord[2*Rate+i] += 0.02 * float32(1-2*(i/4%2))
+	}
+	out := play(kind.New(), kind, chord, nil)
+	if low, all := at(out[3*Rate:], 55), 20*math.Log10(rootMeanSquare(out[3*Rate:])); low > all-15 {
+		t.Errorf("a dying chord gets an octave of %.1f dB below its %.1f dB", low, all)
+	}
+	damped := append(guitar(1, 41.2), make([]float32, Rate)...)
+	out = play(kind.New(), kind, damped, nil)
+	if before, after := rootMeanSquare(out[Rate/2:Rate]), rootMeanSquare(out[Rate+Rate/10:Rate+Rate/5]); after > before/50 {
+		t.Errorf("a tenth of a second after the string it is only %.1f dB lower", 20*math.Log10(before/after))
+	}
+}
+
+// Where a bass amp has to be clean it is, as it comes.
+func TestClearBassIsClean(t *testing.T) {
+	for _, frequency := range []float64{41.2, 110, 440} {
+		out := settled(Find("clear-bass"), frequency, 0.2, nil)
+		if d := at(out, 2*frequency) - at(out, frequency); d > -34 {
+			t.Errorf("%.0f Hz: the second harmonic is %.1f dB under the note", frequency, -d)
+		}
+	}
+}
+
+// The compressors of a bass amp lift what is played, and not the noise after it.
+func TestBassCompressorsLeaveNoise(t *testing.T) {
+	kind := Find("slap")
+	noise := sine(100, 0.0002, Rate)
+	pressed, open := play(kind.New(), kind, noise, with(kind, map[string]float32{"low-compression": 100})), play(kind.New(), kind, noise, with(kind, map[string]float32{"low-compression": 0}))
+	if d := 20 * math.Log10(rootMeanSquare(pressed[Rate/2:])/rootMeanSquare(open[Rate/2:])); d > 3 {
+		t.Errorf("noise comes out %.1f dB louder", d)
+	}
+}

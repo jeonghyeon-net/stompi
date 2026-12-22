@@ -55,8 +55,9 @@ func (s *slap) Process(samples, knobs []float32, context *Context) {
 }
 
 // pressed is a band turned down from -50 dB on by a slope, and up by what that
-// takes from it as a rule.
+// takes from it as a rule. Below, it lets go, so that it does not lift the noise
+// between the notes.
 func pressed(sample float32, band *detector, slope, attack, release float32) float32 {
-	over := band.next(max(decibels(max(sample, -sample))+50, 0), attack, release)
-	return sample * fromDecibels(slope*(25-over))
+	over := band.next(max(decibels(max(sample, -sample))+50, -20), attack, release)
+	return sample * fromDecibels(slope*min(25-over, 25+1.25*over))
 }

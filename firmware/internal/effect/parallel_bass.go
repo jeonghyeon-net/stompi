@@ -35,7 +35,7 @@ var grittyAmplifier = amplifierCircuit{
 	},
 	sag: 0.005, recover: 0.05, low: 60, high: 5500, resonance: 100, trim: -26.5,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
-		amplifier.back[0].aim(signal.Bell, 1200, 0.7, 4)
+		amplifier.back[0].aim(signal.Bell, 1800, 0.7, 6)
 		return amplifierSettings{gain: taper(knobs[0], -16, 28), drive: 1.5}
 	},
 }
@@ -47,7 +47,7 @@ func (p *parallelBass) Process(samples, knobs []float32, context *Context) {
 	p.treble.aim(signal.HighShelf, 3500, 0.7071, 0.24*(knobs[7]-50))
 	p.part(samples, []float32{0, knobs[2], 0})
 	p.gritty.Process(samples, knobs[:1], context)
-	attack, release := pace(8), pace(200)
+	attack, release := pace(2), pace(200)
 	level := signal.Gain(knobs[8])
 	for i, v := range samples {
 		dry := p.dry.next(1 - knobs[1]/100)

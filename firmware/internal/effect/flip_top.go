@@ -20,14 +20,14 @@ var flipTopAmplifier = amplifierCircuit{
 		{gain: 2, low: 6, high: 12000, up: 1, down: 1.7, cathode: 0.3, below: 40},
 		{gain: 2, low: 8, high: 9000, up: 1, down: 1.5, cathode: 0.3, below: 40, charge: 1},
 	},
-	sag: 0.03, recover: 0.25, low: 20, high: 2000, resonance: 55, trim: -21,
+	sag: 0.03, recover: 0.25, low: 15, high: 2100, resonance: 45, trim: -20.5,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		bass, treble := 0.3*(knobs[1]-50), 0.3*(knobs[2]-50)
 		amplifier.front[0].aim(signal.LowShelf, 160, 0.5, 0.5*bass)
 		amplifier.front[1].aim(signal.HighShelf, 1500, 0.5, 0.5*treble)
-		amplifier.back[0].aim(signal.LowShelf, 160, 0.5, 0.5*bass)
+		amplifier.back[0].aim(signal.LowShelf, 100, 0.5, 2+0.5*bass)
 		amplifier.back[1].aim(signal.HighShelf, 1500, 0.5, 0.5*treble)
 		amplifier.back[2].aim(signal.Bell, 320, 0.6, 10)
-		return amplifierSettings{gain: taper(knobs[0], -13, 20), drive: 1.6, bias: 0.3, sag: 0.045 * knobs[3], depth: 0.8, level: knobs[4] + levelled(knobs[0], 12, -3)}
+		return amplifierSettings{gain: taper(knobs[0], -13, 20), drive: 1.6, bias: 0.3, sag: 0.045 * knobs[3], depth: 0.8, level: knobs[4] + levelled(knobs[0], 11, -3)}
 	},
 }
