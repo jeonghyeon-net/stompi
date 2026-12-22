@@ -19,7 +19,7 @@ func init() {
 	params := make([]Param, 0, 9)
 	for i := range 7 {
 		params = append(params, Param{Name: "band" + strconv.Itoa(i+1), Title: fmt.Sprintf("%g · %g Hz", centres[0][i], centres[1][i]),
-			Unit: "dB", Min: -12, Max: 12})
+			Unit: "dB", Min: -18, Max: 18})
 	}
 	params = append(params,
 		Param{Name: "voicing", Title: "Voicing", Choices: []string{"guitar", "bass"}, Max: 1},

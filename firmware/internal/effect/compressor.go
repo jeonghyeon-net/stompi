@@ -7,55 +7,44 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "compressor", Title: "Compressor", Group: "dynamics", New: func() Block { return &compressor{} },
+	register(&Kind{Name: "compressor", Title: "Studio Compressor", Group: "dynamics", New: func() Block { return linked(&compressor{}) },
 		Params: []Param{
-			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -60, Max: 0, Default: -24},
+			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -60, Max: 0, Default: -40},
 			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 4, Log: true},
-			{Name: "knee", Title: "Knee", Unit: "dB", Min: 0, Max: 24, Default: 6},
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.1, Max: 100, Default: 10, Log: true},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 10, Max: 2000, Default: 150, Log: true},
-			{Name: "makeup", Title: "Makeup", Unit: "dB", Min: 0, Max: 30, Default: 6},
-			{Name: "mix", Title: "Mix", Unit: "%", Min: 0, Max: 100, Default: 100},
+			{Name: "knee", Title: "Knee", Unit: "dB", Min: 0, Max: 60, Default: 6},
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.5, Max: 250, Default: 40, Log: true},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 10, Max: 2000, Default: 120, Log: true},
+			{Name: "lowcut", Title: "Detector low cut", Unit: "Hz", Min: 40, Max: 8000, Default: 40, Log: true},
+			{Name: "makeup", Title: "Makeup", Unit: "dB", Min: 0, Max: 30, Default: 10},
+			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
 
-// compressor turns down what rises above the threshold, by the ratio, after
-// Giannoulis, Massberg and Reiss, "Digital dynamic range compressor design:
-// a tutorial and analysis" (Journal of the AES, 2012): it feeds forward, finds the gain in
-// dB from the peak of each frame with a soft knee, and smooths the reduction
-// with a peak detector whose attack and release are apart. The mix blends in
-// the sound uncompressed, as for a bass.
+// compressor turns down what rises above the threshold, by the ratio. It
+// feeds forward and hears the peak of each frame, less its lows if those
+// should not pump the rest. The mix blends in the sound uncompressed.
 type compressor struct {
-	held, cut float32 // the reduction in dB, held and then smoothed
-	makeup    dsp.Smooth
-	mix       dsp.Smooth
-	ready     bool
+	low                             [2]dsp.SVF
+	hz                              glide
+	cut                             follower
+	threshold, slope, makeup, blend ease
 }
 
-func (c *compressor) Process(x, p []float32, _ *Context) {
-	threshold, ratio, knee := p[0], p[1], p[2]
-	attack := float32(math.Exp(-1 / float64(p[3]/1000*Rate)))
-	release := float32(math.Exp(-1 / float64(p[4]/1000*Rate)))
-	makeup, mix := dsp.DB(p[5]), p[6]/100
-	if !c.ready {
-		c.makeup.Value, c.mix.Value, c.ready = makeup, mix, true
-	}
-	slope := 1/ratio - 1
-	for i := range x {
-		level := float32(20 * math.Log10(max(math.Abs(float64(x[i])), 1e-6)))
-		over := level - threshold
-		var cut float32
-		switch {
-		case 2*over >= knee:
-			cut = -slope * over
-		case 2*over > -knee:
-			o := over + knee/2
-			cut = -slope * o * o / (2 * knee)
+func (c *compressor) gains(g, l, r, p []float32) {
+	attack, release := pace(p[3]), pace(p[4])
+	makeup := dsp.DB(p[6])
+	tune := c.hz.aim(p[5])
+	for i := range g {
+		if c.hz.next() || tune {
+			tune = false
+			hz := c.hz.hz()
+			c.low[0].Tune(hz, math.Sqrt2/2)
+			c.low[1].Tune(hz, math.Sqrt2/2)
 		}
-		c.held = max(cut, release*c.held+(1-release)*cut)
-		c.cut = attack*c.cut + (1-attack)*c.held
-		g := float32(math.Pow(10, float64(-c.cut)/20)) * c.makeup.Next(makeup)
-		m := c.mix.Next(mix)
-		x[i] *= 1 - m + m*g
+		_, _, a := c.low[0].Process(l[i])
+		_, _, b := c.low[1].Process(r[i])
+		over := decibels(louder(a, b)) - c.threshold.next(p[0])
+		cut := c.cut.next(overshoot(over, c.slope.next(1-1/p[1]), p[2]), attack, release)
+		g[i] = blend(1, fromDecibels(-cut)*c.makeup.next(makeup), c.blend.next(p[7]/100))
 	}
 }
