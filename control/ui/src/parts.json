@@ -42,9 +42,7 @@
     "pad"
    ]
   },
-  "switchScale": {
-   "wide": 0.86
-  },
+  "switchScale": {},
   "lampOf": {
    "jewel": [
     "head",
@@ -200,9 +198,9 @@
   },
   "footswitch": {
    "kind": "switch",
-   "w": 104.0,
-   "h": 104.0,
-   "d": 66.0,
+   "w": 92.62,
+   "h": 92.62,
+   "d": 57.0,
    "layers": {
     "main": {
      "file": "footswitch.webp",
@@ -280,9 +278,9 @@
   },
   "led": {
    "kind": "lamp",
-   "w": 40.33,
-   "h": 40.33,
-   "d": 22.0,
+   "w": 33.0,
+   "h": 33.0,
+   "d": 18.0,
    "colours": [
     "red",
     "amber",

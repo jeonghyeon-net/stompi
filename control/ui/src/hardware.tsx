@@ -10,7 +10,7 @@ type Layer = {
   start?: number;
   tint?: number;
 };
-type Part = { w: number; h: number; layers: Record<string, Layer> };
+type Part = { w: number; h: number; d?: number; ref?: number; layers: Record<string, Layer> };
 
 const parts = list.parts as unknown as Record<string, Part | undefined>;
 export const hasPart = (name: string) => !!parts[name];
@@ -29,6 +29,8 @@ const glow: Record<string, string> = {
 /** A rendered part, its middle at the middle of the element around it. */
 export function Picture(props: {
   of: string;
+  /** That of the control; without it the part has its own. */
+  size?: number;
   scale?: number;
   angle?: number;
   frame?: number;
@@ -36,7 +38,8 @@ export function Picture(props: {
   tint?: string;
 }) {
   const part = () => parts[props.of] as Part;
-  const size = (points: number) => `${points * (props.scale ?? 1)}px`;
+  const scale = () => (props.scale ?? 1) * (props.size ? props.size / (part().ref ?? props.size) : 1);
+  const size = (points: number) => `${points * scale()}px`;
   const picture = (layer: Layer): JSX.CSSProperties => {
     const { frames = 1, columns = 1, start = 0, step = 0, turn } = layer;
     const angle = props.angle ?? 0;
@@ -78,7 +81,11 @@ export function Lamp(props: { colour: string; on: boolean; jewel: boolean }) {
   const frame = () => Math.max(0, lights.colours.indexOf(props.colour));
   const kind = () => (props.jewel ? "jewel" : "led");
   return (
-    <span class="lamp" classList={{ lit: props.on }} style={{ "--glow": glow[props.colour] ?? glow.red }}>
+    <span
+      class="lamp"
+      classList={{ lit: props.on }}
+      style={{ "--glow": glow[props.colour] ?? glow.red, "--across": `${parts[kind()]?.d ?? 18}px` }}
+    >
       <Picture of={kind()} layers={["off"]} frame={frame()} />
       <Picture of={kind()} layers={["on"]} frame={frame()} />
     </span>

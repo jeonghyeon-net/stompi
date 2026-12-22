@@ -1,5 +1,5 @@
 import { createSignal, For, type JSX, Match, Show, Switch } from "solid-js";
-import { type Control, type Face, Foot, faceOf, lettering } from "./gear";
+import { type Control, type Face, Foot, faceOf, legible } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
 import { hasPart, Picture } from "./hardware";
 import { Curve, Loop, Microphone, Screen, Treadle } from "./machines";
@@ -49,7 +49,7 @@ const Knob = (props: Shown & { look: string; led: string; idle: boolean }) => (
   >
     <Picture
       of={hasPart(props.look) ? props.look : "fluted"}
-      scale={props.control.size / 62}
+      size={props.control.size}
       angle={-135 + 270 * portion(props.hold)}
       tint={props.led}
     />
@@ -77,7 +77,7 @@ function Select(props: Shown) {
             />
           )}
         </For>
-        <Picture of="select" scale={props.control.size / 62} angle={angle(chosen(props.hold))} />
+        <Picture of="select" size={props.control.size} angle={angle(chosen(props.hold))} />
       </span>
       <Choice {...props} />
     </>
@@ -100,7 +100,7 @@ function Toggle(props: Shown) {
           props.hold.set(min + ((chosen(props.hold) + 1) % choices.length));
         }}
       >
-        <Picture of="toggle" scale={(props.control.size / 62) * 0.86} frame={frame()} />
+        <Picture of="toggle" size={props.control.size * 0.86} frame={frame()} />
       </button>
       <Choice {...props} />
     </>
@@ -117,7 +117,7 @@ function Sync(props: Shown) {
       {...dial({ hold: props.hold, tap: () => setChoosing(props.hold) })}
       {...spoken(props.hold)}
     >
-      <Picture of="sync" scale={props.control.size / 62} />
+      <Picture of="sync" size={props.control.size} />
       <b>
         {words()[0]}
         <Show when={words()[1]}>
@@ -211,7 +211,7 @@ export function Controls(props: { block: Block; kind: Kind }) {
       );
   };
   return (
-    <div class="hands" style={{ color: lettering(face, props.block.on) }}>
+    <div class="hands" style={{ color: legible(face.ink, face.panel ?? face.body, props.block.on) }}>
       <Machine />
       <For each={face.controls.filter((control) => index(control.param) >= 0)}>
         {(control) => {

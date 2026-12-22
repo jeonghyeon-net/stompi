@@ -124,14 +124,14 @@ function light(colour: string, part = 1) {
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
-/** The colour of the letters: the ink, or white or black where the ink is hard to read. */
-export function lettering(face: Face, on: boolean) {
-  const ground = light(face.panel ?? face.body, on ? 1 : 0.6);
+/** The colour of letters on a ground: the ink, or white or black where the ink is hard to read. */
+export function legible(ink: string, ground: string, on = true) {
+  const under = light(ground, on ? 1 : 0.6);
   const contrast = (colour: string) => {
-    const other = light(colour);
-    return (Math.max(ground, other) + 0.05) / (Math.min(ground, other) + 0.05);
+    const over = light(colour);
+    return (Math.max(under, over) + 0.05) / (Math.min(under, over) + 0.05);
   };
-  if (contrast(face.ink) >= 4.5) return face.ink;
+  if (contrast(ink) >= 4.5) return ink;
   return contrast("#ffffff") > contrast("#0b0c0e") ? "#ffffff" : "#0b0c0e";
 }
 
@@ -171,7 +171,7 @@ function Drawn(props: { face: Face; still: boolean }) {
   return (
     <div
       class={`drawn is-${face().finish} is-${face().shape}`}
-      style={{ "--body": face().body, "--panel": face().panel ?? "transparent", color: face().ink }}
+      style={{ "--body": face().body, "--panel": face().panel ?? "transparent" }}
     >
       <Show when={face().panel}>
         <i class="panel" style={box([10, face().area[0] - 10, inside(), face().area[1] - face().area[0] + 6])} />
@@ -184,12 +184,16 @@ function Drawn(props: { face: Face; still: boolean }) {
       <Show when={face().shape === "pad"}>
         <i class="rubber" style={box([18, face().switch[1] - 48, face().width - 36, 96])} />
       </Show>
-      <b style={at(face().name[0], face().name[1])}>{face().title}</b>
+      <b style={{ ...at(face().name[0], face().name[1]), color: legible(face().ink, face().body) }}>{face().title}</b>
       <Show when={props.still}>
         <For each={face().controls}>
           {(control) => (
             <span class="spot" style={at(control.x, control.y)}>
-              <Picture of={picture(control.type)} scale={control.type === "fader" ? 0.6 : control.size / 62} />
+              <Picture
+                of={picture(control.type)}
+                size={control.type === "fader" ? undefined : control.size}
+                scale={control.type === "fader" ? 0.6 : 1}
+              />
             </span>
           )}
         </For>
