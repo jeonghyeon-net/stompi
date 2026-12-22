@@ -18,34 +18,33 @@ func init() {
 		}})
 }
 
-// strokes tells how long ago a string was struck, also one struck too softly for
-// picks: then the level rises.
-type strokes struct {
-	picks
-	peak, slow, release, follow float32
-	ago                         int // frames
+// struck tells how many frames ago the strings were struck. One frame that is louder
+// than all of late is enough, so that no note comes in late.
+type struck struct {
+	strokes
+	peak, release float32
+	since         int
 }
 
-func newStrokes() strokes {
-	return strokes{slow: -120, release: pace(20), follow: pace(40), ago: Rate}
-}
+func newStruck() struck { return struck{strokes: newStrokes(), release: pace(40), since: Rate} }
 
-func (s *strokes) next(sample float32) int {
+func (s *struck) next(sample float32) int {
 	before := s.onsets
-	s.picks.next(sample)
-	now := ride(&s.peak, max(sample, -sample), s.release)
-	if s.ago++; s.ago > Rate/14 && (s.onsets != before || now > s.slow+6 && now > -60) {
-		s.ago = 0
+	s.strokes.next(sample)
+	s.since++
+	size := max(sample, -sample)
+	if s.onsets != before || size > 2*s.peak+0.002 && s.since > Rate/14 {
+		s.since = 0
 	}
-	s.slow += s.follow * (now - s.slow)
-	return s.ago
+	s.peak = max(size, s.peak-s.release*s.peak)
+	return s.since
 }
 
 // mutedStrings closes a low pass and the volume after every stroke, the filter
 // first, as a palm on the strings takes the highs before the lows, and as the
 // slow light cells in the low pass gates of synthesizers do.
 type mutedStrings struct {
-	strokes                      strokes
+	struck                       struck
 	open                         float32 // from 1, just struck, to 0
 	mute, tone, thump, rest, wet ease
 	sides                        [2]struct {
@@ -54,7 +53,7 @@ type mutedStrings struct {
 	}
 }
 
-func newMutedStrings() *mutedStrings { return &mutedStrings{strokes: newStrokes()} }
+func newMutedStrings() *mutedStrings { return &mutedStrings{struck: newStruck()} }
 
 func (m *mutedStrings) Process(samples, knobs []float32, _ *Context) { m.process(knobs, samples) }
 
@@ -66,7 +65,7 @@ func (m *mutedStrings) process(knobs []float32, sides ...[]float32) {
 	fall, rise := pace(knobs[0]/3), pace(1)
 	tone := signal.Log2(knobs[2])
 	for i := range sides[0] {
-		if ago := m.strokes.next(center(sides, i)); ago < Rate/100 {
+		if m.struck.next(center(sides, i)) < Rate/100 {
 			m.open += rise * (1 - m.open)
 		} else {
 			m.open -= fall * m.open
@@ -82,7 +81,7 @@ func (m *mutedStrings) process(knobs []float32, sides ...[]float32) {
 			side.body.Tune(130, 1.2)
 			low, _, _ := side.filter.Process(samples[i])
 			_, band, _ := side.body.Process(low)
-			samples[i] = blend(samples[i], soft(level*(low+7*thump*level*band)*1.9/(1+1.5*thump)), wet)
+			samples[i] = blend(samples[i], soft(level*(low+7*thump*level*band)*2.1/(1+1.5*thump)), wet)
 		}
 	}
 }

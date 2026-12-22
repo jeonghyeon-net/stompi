@@ -117,7 +117,7 @@ func (b *body) response() []float32 {
 type strungBody struct {
 	responses
 	*body
-	strokes     strokes
+	struck      struck
 	gone        float32 // how far a note is turned down since, in dB
 	amount, wet ease
 	level       ease
@@ -129,7 +129,7 @@ type strungBody struct {
 }
 
 func newBody(body *body) *strungBody {
-	strung := &strungBody{body: body, strokes: newStrokes()}
+	strung := &strungBody{body: body, struck: newStruck()}
 	strung.hold(body.impulse(), body.recipe)
 	return strung
 }
@@ -155,7 +155,7 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 	for i := range count {
 		heard := center(sides, i)
 		// up to 60 dB a second
-		gone := min(knobs[4]*knobs[4]*0.006/Rate*float32(s.strokes.next(heard)), 30)
+		gone := min(knobs[4]*knobs[4]*0.006/Rate*float32(s.struck.next(heard)), 30)
 		pace := down
 		if gone < s.gone {
 			pace = up
