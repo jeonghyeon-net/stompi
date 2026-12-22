@@ -13,12 +13,13 @@ func init() {
 // reedFuzz is the circuit of US patent 3,213,181, made to sound like a faulty
 // channel of a mixing desk: one transistor cuts the one side of the wave, the next
 // the other, and a small capacitor leaves only the edges of the square, as a
-// reed does. Without attack the first hardly wakes up, and quiet notes sputter out.
+// reed does. The first conducts a little at rest, so that soft notes come through
+// almost clean and louder ones ever more cut.
 type reedFuzz struct {
 	drive
 	coupling, between, dull signal.OnePole
 	edge, tone              section
-	gain, off               signal.Smooth
+	attack, gain            signal.Smooth
 	first                   signal.Half
 	last                    uneven
 }
@@ -32,9 +33,13 @@ func (r *reedFuzz) Process(samples, knobs []float32, _ *Context) {
 	r.tone.aim(signal.LowPass, turned(knobs[2], 1500, 9000), 0.7071, 0)
 	r.part(samples, knobs)
 	r.coupling.HighPass(samples)
-	gain, off := turned(knobs[0], 12, 60), 0.011*knobs[0]-0.12
+	attack := float32(0)
+	for range samples {
+		attack = r.attack.Next(knobs[0])
+	}
+	gain := turned(attack, 8, 90)
 	for i, v := range samples {
-		samples[i] = r.gain.Next(gain)*v + r.off.Next(off)
+		samples[i] = r.gain.Next(gain)*v + 0.65
 	}
 	values := r.up(samples)
 	r.first.Process(values)
@@ -46,5 +51,5 @@ func (r *reedFuzz) Process(samples, knobs []float32, _ *Context) {
 	r.last.process(values, -1.8)
 	r.down(samples, values)
 	filtered(samples, &r.edge, &r.tone)
-	r.join(samples, knobs, -13.5-0.05*(knobs[1]-30))
+	r.join(samples, knobs, -12.5-0.05*(knobs[1]-30)-0.1*(attack-50))
 }

@@ -6,8 +6,8 @@ func init() {
 	register(&Kind{Name: "biting-fuzz", Title: "Biting Fuzz", Group: "drive",
 		About: "Raw and snarling in the middles, it cuts through any band",
 		New:   newBitingFuzz,
-		Parameters: driveParameters(percentKnob("attack", "Attack", 0, 68), percentKnob("bias", "Bias", 0, 45), percentKnob("middles", "Middles", 0, 65),
-			percentKnob("tone", "Tone", 0, 78))})
+		Parameters: driveParameters(percentKnob("attack", "Attack", 0, 62), percentKnob("bias", "Bias", 0, 72), percentKnob("middles", "Middles", 0, 38),
+			percentKnob("tone", "Tone", 0, 70))})
 }
 
 // bitingFuzz is three germanium transistors in a row, the last two in a loop: more
@@ -30,7 +30,7 @@ func (b *bitingFuzz) Process(samples, knobs []float32, _ *Context) {
 	b.tone.aim(signal.LowPass, turned(knobs[3], 900, 10000), 0.7071, 0)
 	b.part(samples, knobs)
 	b.coupling.HighPass(samples)
-	b.gain.Scale(samples, turned(knobs[0], 6, 90))
+	b.gain.Scale(samples, turned(knobs[0], 17, 90))
 	values := b.up(samples)
 	b.first.process(values, 0.7)
 	b.between.HighPass(values)
@@ -41,5 +41,5 @@ func (b *bitingFuzz) Process(samples, knobs []float32, _ *Context) {
 	b.last.process(values, -0.035*knobs[1])
 	b.down(samples, values)
 	filtered(samples, &b.snarl, &b.tone)
-	b.join(samples, knobs, -30-0.05*(knobs[2]-65))
+	b.join(samples, knobs, -27.5-0.05*(knobs[2]-38)-0.04*(knobs[0]-62))
 }

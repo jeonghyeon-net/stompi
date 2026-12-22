@@ -6,8 +6,8 @@ func init() {
 	register(&Kind{Name: "recorder-drive", Title: "Recorder Drive", Group: "drive",
 		About: "Straight into a little tape recorder, far into the red",
 		New:   newRecorderDrive,
-		Parameters: driveParameters(percentKnob("record", "Record level", 0, 45), percentKnob("automatic", "Automatic level", 0, 80),
-			percentKnob("age", "Age", 0, 55), percentKnob("tone", "Tone", 0, 37))})
+		Parameters: driveParameters(percentKnob("record", "Record level", 0, 38), percentKnob("automatic", "Automatic level", 0, 80),
+			percentKnob("age", "Age", 0, 17), percentKnob("tone", "Tone", 0, 37))})
 }
 
 // recorderDrive is the preamplifier of a portable recorder: two germanium
@@ -24,21 +24,21 @@ type recorderDrive struct {
 
 func newRecorderDrive() Block {
 	recorder := &recorderDrive{coupling: pole(60, 1), between: pole(90, 4), dull: pole(7000, 4)}
-	recorder.fast.Times(0.012, 0.35)
+	recorder.fast.Times(0.02, 0.3)
 	return recorder
 }
 
 func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
-	r.low.aim(signal.HighPass, turned(knobs[2], 40, 350), 0.7071, 0)
+	r.low.aim(signal.HighPass, turned(knobs[2], 40, 200), 0.7071, 0)
 	r.box.aim(signal.Bell, 1100, 0.6, 0.12*knobs[2])
 	r.high.aim(signal.LowPass, turned(knobs[3], 1200, 8000), 0.9, 0)
 	r.part(samples, knobs)
 	r.coupling.HighPass(samples)
-	gain := turned(knobs[0], 5, 150)
+	gain := turned(knobs[0], 9, 150)
 	for i, v := range samples {
 		amount := r.automatic.Next(knobs[1] / 100)
 		loud := r.fast.Next(v)
-		samples[i] = v * r.gain.Next(gain) * (1 - amount + amount*0.03/(loud+0.012))
+		samples[i] = v * r.gain.Next(gain) * (1 - amount + amount*0.022/(loud+0.006))
 	}
 	values := r.up(samples)
 	r.first.process(values, 0.8)
@@ -50,5 +50,5 @@ func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
 	r.last.process(values, 0.5)
 	r.down(samples, values)
 	filtered(samples, &r.low, &r.box, &r.high)
-	r.join(samples, knobs, -21-0.09*(knobs[0]-45))
+	r.join(samples, knobs, -20-0.15*(knobs[0]-38)+0.03*(knobs[1]-80))
 }
