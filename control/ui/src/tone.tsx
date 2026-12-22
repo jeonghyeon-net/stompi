@@ -4,7 +4,7 @@ import { gears } from "./filters";
 import { Icon, Link, layer, Picture } from "./parts";
 import { showCreator, showNamed } from "./search";
 import { act } from "./state";
-import { arriving, download, formats, open, saved, setTrail, sort, trail, use, waiting } from "./store";
+import { arriving, download, formats, open, saved, setTrail, sort, trail, unplayable, use, waiting } from "./store";
 import { favorite, getTone, type Model, models, type Name, same, signedIn, similar, type Tone } from "./tone3000";
 
 const licenses: Record<string, string> = {
@@ -315,6 +315,9 @@ function Models(properties: { tone: Tone; near: (id?: number) => void }) {
           </div>
         </Show>
       </div>
+      <Show when={!formats[tone().format]?.folder}>
+        <p class="dim">{unplayable(tone())}</p>
+      </Show>
       <Show when={signedIn()} fallback={<SignInFirst />}>
         <Show when={list.error}>
           <p class="dim">{list.error.message}</p>
@@ -325,7 +328,7 @@ function Models(properties: { tone: Tone; near: (id?: number) => void }) {
         <div class="box">
           <For each={shown()}>{(model) => <One tone={tone()} model={model} />}</For>
         </div>
-        <Show when={missing().length > 1}>
+        <Show when={missing().length > 1 && formats[tone().format]?.folder}>
           <button type="button" class="wide" disabled={arriving().length > 0} onClick={get}>
             <Icon name="download" /> Save all {missing().length} to the pedal
           </button>
@@ -377,6 +380,7 @@ function One(properties: { tone: Tone; model: Model }) {
         <button
           type="button"
           class="tool get"
+          disabled={!formats[properties.tone.format]?.folder}
           classList={{ ready: !!file() || !!waiting() }}
           aria-label={`${file() || waiting() ? "Play" : "Save"} ${model().name}`}
           onClick={go}

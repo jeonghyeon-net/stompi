@@ -5,12 +5,12 @@ import { act, catalog, kind as kindOf, library, rig, rigState, say, wifiState } 
 import { getModel, type Model, type Tone, token } from "./tone3000";
 
 /** What TONE3000 has: how people call it, where the pedal keeps it, and how its files end. */
-export const formats: Record<string, { title: string; folder: string; end?: string }> = {
+export const formats: Record<string, { title: string; folder?: string; end?: string }> = {
   nam: { title: "Neural Amp Modeler", folder: "models", end: ".nam" },
   ir: { title: "Impulse response", folder: "impulses", end: ".wav" },
   "aida-x": { title: "AIDA-X", folder: "models", end: ".json" },
   proteus: { title: "Proteus", folder: "models", end: ".json" },
-  "aa-snapshot": { title: "AA Snapshot", folder: "models" },
+  "aa-snapshot": { title: "AA Snapshot" }, // a closed format of one company, which nothing else plays
 };
 /** What a file is in short, by the architecture of a Neural Amp Modeler model or its format. */
 export const sort = (of: string) =>
@@ -38,6 +38,9 @@ export function open(tone: number) {
 
 export const saved = (id: number) => library()?.files.find((file) => file.source?.model === id);
 
+export const unplayable = (tone: Tone) =>
+  `StomPi cannot play ${formats[tone.format]?.title ?? tone.format} files: their format is not open.`;
+
 const clean = (text: string) =>
   text
     .replace(/[\\/:*?"<>|\p{Cc}]/gu, " ")
@@ -48,7 +51,7 @@ function fileName(tone: Tone, model: Model) {
   const title = clean(tone.title).slice(0, 60);
   const part = clean(model.name).slice(0, 60);
   const name = part.toLowerCase().startsWith(title.toLowerCase()) ? part : `${title} - ${part}`;
-  const end = formats[tone.format].end ?? new URL(model.model_url).pathname.match(/\.\w+$/)?.[0] ?? ".snapshot";
+  const end = formats[tone.format].end ?? new URL(model.model_url).pathname.match(/\.\w+$/)?.[0] ?? "";
   const taken = library()?.files.some((file) => file.name.toLowerCase() === (name + end).toLowerCase());
   return bare(name) + (taken ? ` ${model.id}` : "") + end;
 }
@@ -56,7 +59,7 @@ function fileName(tone: Tone, model: Model) {
 /** Has the pedal get a model from TONE3000, and plays it if a block waits for it. */
 export async function download(tone: Tone, model: Model, play = true) {
   const folder = formats[tone.format]?.folder;
-  if (!folder) return say(`StomPi cannot play ${tone.format} files.`);
+  if (!folder) return say(unplayable(tone));
   if (!wifiState()?.name) {
     ask(
       "The pedal needs Wi-Fi",

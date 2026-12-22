@@ -209,13 +209,14 @@ export const creators = (query: string, sort: string, page: number) =>
 export const names = (what: "makes" | "tags", query: string) => get<Page<Name>>(`/${what}`, { query, page_size: 25 });
 export const same = (hash: string) => get<Page<Model>>("/models/lookup", { content_hash: hash, page_size: 25 });
 
-/** Every model of a tone, of all architectures. */
+/** Every model of a tone, of all architectures, the newest first. */
 export async function models(tone: Tone) {
-  const counts = { "2": tone.a2_models_count, "1": tone.a1_models_count, custom: tone.custom_models_count };
-  const kinds =
-    tone.format === "nam"
-      ? Object.entries(counts).flatMap(([architecture, count]) => (count === 0 ? [] : [architecture]))
-      : [""];
+  const counts = [
+    ["2", tone.a2_models_count],
+    ["1", tone.a1_models_count],
+    ["custom", tone.custom_models_count],
+  ] as const;
+  const kinds = tone.format === "nam" ? counts.flatMap(([of, count]) => (count === 0 ? [] : [of])) : [""];
   const all = async (architecture: string) => {
     const found: Model[] = [];
     for (let page = 1; ; page++) {
