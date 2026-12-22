@@ -1,0 +1,99 @@
+package effect
+
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+)
+
+func init() {
+	register(&Kind{Name: "stutter", Title: "Stutter", Group: "delay", New: newStutter, Params: []Param{
+		{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 150, Log: true},
+		sweepSync,
+		switchKnob("mode", "Mode", 0, "repeat", "reverse", "ratchet", "fall"),
+		switchKnob("repeats", "Repeats", 2, "1", "2", "3", "5", "7", "15"),
+		percentKnob("gate", "Gate", 10, 75),
+		percentKnob("fade", "Fade", 0, 20),
+		percentKnob("mix", "Mix", 0, 100),
+	}})
+}
+
+var repeats = [6]int{1, 2, 3, 5, 7, 15}
+
+// stutter lets a slice of the sound through and then plays it again a number of
+// times in place of what comes in, over and over. The first note after a rest
+// starts a slice.
+type stutter struct {
+	line   *dsp.Delay
+	slice  int // frames that the line has of the slice
+	at     int // frames into the slice or into its repeat
+	round  int // 0 while the slice is taken
+	quiet  int // frames since the last sound came in
+	length int
+	long   int // from one start of a repeat to the next
+	open   int // how much of that is heard
+	speed  float32
+	level  float32
+	mix    dsp.Smooth
+}
+
+const edge = Rate / 400 // frames that a slice fades in and out over
+
+func newStutter() Block {
+	return &stutter{line: newLine(1), round: 99, mix: dsp.Smooth{Value: 1}}
+}
+
+func (s *stutter) Process(x, p []float32, c *Context) {
+	length, last := int(noteTime(p[0], p[1], c)), repeats[choice(p[3], len(repeats))]
+	mix := p[6] / 100
+	for i, in := range x {
+		if s.quiet++; in > 0.003 || in < -0.003 {
+			if s.quiet > s.length*(last+1) {
+				s.at, s.round = s.length, 99
+			}
+			s.quiet = 0
+		}
+		if s.at >= s.length {
+			if s.at, s.round = 0, s.round+1; s.round > last {
+				s.round = 0
+			}
+			s.start(length, p)
+		}
+		y := in
+		if s.round == 0 {
+			s.line.Write(in)
+			s.slice = s.at + 1
+		} else {
+			from := float32(s.at%s.long) * s.speed
+			if s.speed < 0 {
+				from += float32(s.slice)
+			}
+			y = ago(s.line, float32(s.slice)-from)
+		}
+		n := s.at % s.long
+		y *= s.level * curve(min(float32(max(min(n, s.open-n, s.length-s.at), 0))/edge, 1))
+		s.at++
+		x[i] = blend(in, y, s.mix.Next(mix))
+	}
+}
+
+// start sets the next slice or repeat up, so that no knob moves within one.
+func (s *stutter) start(length int, p []float32) {
+	// a longer one has to wait until the next slice is taken
+	if s.round == 0 || length < s.length {
+		s.length = length
+	}
+	s.long, s.speed = s.length, 1
+	s.level = float32(math.Pow(1-float64(p[5]/100), float64(s.round)))
+	if s.round > 0 {
+		switch choice(p[2], 4) {
+		case 1:
+			s.speed = -1
+		case 2: // each repeat splits in two, then four, then eight
+			s.long = max(s.length>>min(s.round, 3), Rate/40)
+		case 3: // each is a fourth lower
+			s.speed = float32(math.Pow(0.75, float64(s.round)))
+		}
+	}
+	s.open = max(int(p[4]/100*float32(s.long)), 2*edge)
+}
