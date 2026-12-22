@@ -166,6 +166,12 @@ func (e *Engine) Load() (mean, most float32) {
 	return float32(v>>32) / 1e4, float32(uint32(v)) / 1e4
 }
 
+// Crew returns how many stages the audio loop had to do for its helpers, and the
+// longest that it waited for one since the last call, in blocks.
+func (e *Engine) Crew() (alone uint64, held float32) {
+	return e.crew.alone.Load(), float32(e.crew.held.Swap(0)) * Rate / Frames / 1e9
+}
+
 // Input returns the loudest input since Load was last read, from 0 to 1.
 func (e *Engine) Input() float32 { return math.Float32frombits(e.input.Load()) }
 

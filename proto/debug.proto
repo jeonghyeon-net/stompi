@@ -17,4 +17,8 @@ message DebugReport {
   float most_load = 5; // and at most since the last report
   uint64 faults = 6; // blocks in which the effects made a number that is not one
   float input = 7; // the loudest input since the last report, in dBFS
+  uint64 alone = 8; // stages of the chain that no other core took from the audio loop
+  float held = 9; // the longest that it waited for another core since the last report, in blocks
+  uint64 memory = 10; // bytes in use, with those that are garbage
+  uint64 collections = 11; // of garbage, since the start
 }

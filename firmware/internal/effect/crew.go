@@ -65,6 +65,9 @@ type crew struct {
 	n      int // frames of a block
 	sound  [most]cargo
 	posts  [most]post
+
+	alone atomic.Uint64 // stages that the audio loop did for a helper
+	held  atomic.Int64  // the longest that it waited for one
 }
 
 // cargo is a block on its way through the stages.
@@ -125,12 +128,18 @@ func (c *crew) process(l, r []float32, ctx *Context) (stereo bool) {
 	}
 	c.stage(0)
 	for s := 1; s < c.stages; s++ {
-		c.try(s)
-	}
-	for s := 1; s < c.stages; s++ {
-		for p := &c.posts[s]; p.state.Load() != idle; {
-			p.wait(taken)
+		if c.try(s) {
+			c.alone.Add(1)
 		}
+	}
+	if c.stages > 1 {
+		start := time.Now()
+		for s := 1; s < c.stages; s++ {
+			for p := &c.posts[s]; p.state.Load() != idle; {
+				p.wait(taken)
+			}
+		}
+		c.held.Store(max(c.held.Load(), int64(time.Since(start))))
 	}
 	out := c.at(c.stages - 1)
 	copy(l, out.l[:])

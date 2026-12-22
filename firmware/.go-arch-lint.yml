@@ -42,7 +42,7 @@ deps:
     canUse: [tamago, go-raspi5, connect, roots]
   rig:
     mayDependOn: [effect, service, midi, proto]
-    canUse: [go-raspi5, protobuf]
+    canUse: [go-raspi5, connect, protobuf]
   tuner:
     mayDependOn: [service, proto]
     canUse: [protobuf]
@@ -72,6 +72,6 @@ deps:
     mayDependOn: [midi]
     canUse: [go-raspi5]
   service:
-    canUse: [connect, protobuf]
+    canUse: [go-raspi5, connect, protobuf]
   proto:
     canUse: [connect, protobuf]
