@@ -21,8 +21,8 @@ func init() {
 			percentKnob("position", "Position", 0, 35),
 			{Name: "distance", Title: "Distance", Unit: "cm", Min: 1, Max: 100, Default: 4, Log: true},
 			{Name: "angle", Title: "Angle", Unit: "°", Min: 0, Max: 60},
-			percentKnob("drive", "Cone drive", 0, 25),
-			percentKnob("room", "Room", 0, 15),
+			percentKnob("drive", "Cone drive", 0, 5),
+			percentKnob("room", "Room", 0, 10),
 			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 40, Max: 800, Default: 70, Log: true},
 			{Name: "high", Title: "High cut", Unit: "Hz", Min: 1000, Max: 16000, Default: 9000, Log: true},
 			levelParameter,
@@ -43,13 +43,15 @@ type speakerBox struct {
 	trim      float32        // in dB, to be as loud as the others
 }
 
+// The bells bring each box, with a dynamic microphone close to the cone, to what
+// was measured of real cabinets of its size.
 var boxes = [...]speakerBox{
-	{speakerBell{190, 1.4, 0}, [3]speakerBell{{420, 1.2, 8}, {950, 1, 5}, {1900, 1.5, 0}}, 2300, 6, 3600, 0, -6},
-	{speakerBell{95, 0.9, 0}, [3]speakerBell{{140, 1.2, 1}, {420, 0.9, -7}, {2600, 1, 8}}, 1900, 5, 6200, 0, -4.5},
-	{speakerBell{105, 0.9, 0}, [3]speakerBell{{190, 1, 6}, {750, 0.8, 6}, {3300, 1.2, 4}}, 2100, 5, 6400, 32, -7},
-	{speakerBell{75, 1.4, 0}, [3]speakerBell{{115, 1.4, 5}, {400, 0.9, -4}, {2800, 1.1, 5}}, 1600, 5, 4600, 30, -4},
-	{speakerBell{48, 1, 0}, [3]speakerBell{{85, 1.1, 5}, {750, 0.8, -5}, {1600, 1.2, 5}}, 1100, 5, 3000, 0, -1.5},
-	{speakerBell{55, 0.8, 0}, [3]speakerBell{{170, 1, 4}, {350, 1.2, -5}, {1000, 0.8, 10}}, 1900, 6, 5000, 26, -7},
+	{speakerBell{210, 0.9, 0}, [3]speakerBell{{130, 1, 3.1}, {340, 1, 7}, {1860, 1.3, 5.4}}, 2300, 2, 4000, 0, -5.8},
+	{speakerBell{120, 1.2, 0}, [3]speakerBell{{120, 0.7, -9}, {440, 1.8, -1.5}, {2290, 0.8, -9}}, 1900, 2, 3710, 0, 2.9},
+	{speakerBell{100, 0.6, 0}, [3]speakerBell{{100, 0.5, -9}, {790, 0.5, -8.9}, {1950, 1.8, -2.9}}, 2100, 2, 3810, 32, 7.2},
+	{speakerBell{100, 0.6, 0}, [3]speakerBell{{120, 1.8, 2.2}, {550, 0.6, -2.2}, {1260, 1.3, -3.5}}, 1600, 2, 3990, 30, 0.2},
+	{speakerBell{50, 1.1, 0}, [3]speakerBell{{80, 1.8, -3.1}, {280, 0.5, -6.4}, {3500, 0.5, -6.9}}, 1100, 3, 2810, 0, 3.0},
+	{speakerBell{60, 1.6, 0}, [3]speakerBell{{170, 0.5, -3.8}, {440, 1.2, -4.4}, {2420, 0.5, -9}}, 1900, 2, 3740, 26, 1.4},
 }
 
 // capsule is a microphone: its bells, and how much closer lows swell.
@@ -60,10 +62,11 @@ type capsule struct {
 	trim      float32
 }
 
+// The boxes were measured with the first of them.
 var capsules = [...]capsule{
-	{speakerBell{250, 0.7, -3}, speakerBell{5000, 0.9, 6}, -4, 1, 0},
-	{speakerBell{90, 0.8, 4}, speakerBell{1200, 0.6, -7}, 13, 0.5, 3.5},
-	{speakerBell{220, 0.7, 4}, speakerBell{3500, 0.6, -7}, -8, 1.5, 4.5},
+	{speakerBell{250, 0.7, 0}, speakerBell{5000, 0.9, 0}, 0, 1, 0},
+	{speakerBell{90, 0.8, 5}, speakerBell{2500, 0.6, -8}, 13, 0.6, -0.5},
+	{speakerBell{200, 0.7, 4.5}, speakerBell{4000, 0.7, -7}, -9, 1.3, -3.5},
 }
 
 // microphoneSpot is where the sound is caught: a box, a microphone and its place.
@@ -82,10 +85,9 @@ type microphoneResponse struct {
 	level   float32
 }
 
-// design works out the response of a spot by rules of thumb, not from
-// measurements: the box is a high pass with bells; the cone breaks up into
-// rings, of which the microphone hears more or less from where it stands,
-// and beams its highs to the front; and lows swell close to a microphone.
+// design works out the response of a spot: the box is a high pass with bells; the
+// cone breaks up into rings, of which the microphone hears more or less from where
+// it stands, and beams its highs to the front; and lows swell close to a microphone.
 func (r *microphoneResponse) design(place microphoneSpot) {
 	const flat = math.Sqrt2 / 2
 	box, capsule := &boxes[place.box], &capsules[place.capsule]
@@ -111,21 +113,23 @@ func (r *microphoneResponse) design(place microphoneSpot) {
 	bell(capsule.low)
 	bell(capsule.high)
 	add(signal.HighShelf, 6000, flat, capsule.shelf)
-	add(signal.HighShelf, 1800, flat, 3-18*place.position)
+	add(signal.HighShelf, 3000, flat, 5-15*place.position)
 	bell(speakerBell{5200 - 3200*place.angle, 0.9, -14 * place.angle})
 	near := math.Log(place.distance/10) / math.Log(10) // -1 at 1 cm, 1 at 1 m
-	add(signal.LowShelf, 200, flat, (-3-11*near)*capsule.proximity)
+	add(signal.LowShelf, 200, flat, (1-10*near)*capsule.proximity)
 	add(signal.HighPass, place.low, flat, 0)
 	add(signal.LowPass, place.high, flat, 0)
-	r.level = signal.Gain(box.trim + capsule.trim)
+	power := 1.0
 	for i, way := range [2]float64{box.spread, 70} {
 		r.delay[i], r.gain[i] = 1, 0
 		if way > 0 {
 			far := math.Hypot(place.distance, way)
 			r.delay[i] = max(1, float32((far-place.distance)/34300*Rate))
-			r.gain[i] = float32(0.9 * place.distance / far)
+			r.gain[i] = float32(0.6 * place.distance / far)
+			power += float64(r.gain[i] * r.gain[i])
 		}
 	}
+	r.level = signal.Gain(box.trim+capsule.trim) / float32(math.Sqrt(power))
 }
 
 // microphone plays a sound through a response, and fades to another over 10 ms
@@ -201,7 +205,7 @@ type speakerCone struct {
 }
 
 func (c *speakerCone) run(samples []float32, percent float32) {
-	drive := percent * percent * 0.06
+	drive := percent * percent * 0.09
 	if !c.ready {
 		c.ready, c.drive.Value = true, drive
 		c.low1.Tune(180)
@@ -211,7 +215,7 @@ func (c *speakerCone) run(samples []float32, percent float32) {
 		low, _ := c.low1.Process(v)
 		low, _ = c.low2.Process(low)
 		d := c.drive.Next(drive)
-		samples[i] = v * (1 + 0.004*d) / (1 + d*low*low)
+		samples[i] = v * (1 + 0.001*d) / (1 + d*low*low)
 	}
 }
 
@@ -259,6 +263,7 @@ func newSpeaker() *speakerCabinet {
 func (s *speakerCabinet) Process(samples, knobs []float32, _ *Context) {
 	// the further the microphone, the more it hears of the room
 	room, level := knobs[6]/100*(0.7+0.3*signal.Log2(knobs[3])/3.3), signal.Gain(knobs[9])
+	level /= float32(math.Sqrt(float64(1 + 2.9*room*room))) // the walls make it no louder
 	if !s.ready {
 		s.ready, s.room.Value, s.level.Value = true, room, level
 	}
@@ -267,6 +272,6 @@ func (s *speakerCabinet) Process(samples, knobs []float32, _ *Context) {
 		float64(knobs[3]), float64(knobs[7]), float64(knobs[8])})
 	for i, v := range samples {
 		l, r := s.walls.next(v, v)
-		samples[i] = (v + s.room.Next(room)*0.5*(l+r)) * s.level.Next(level)
+		samples[i] = (v + s.room.Next(room)*0.6*(l+r)) * s.level.Next(level)
 	}
 }

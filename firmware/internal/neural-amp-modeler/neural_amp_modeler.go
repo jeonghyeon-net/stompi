@@ -50,7 +50,6 @@ type file struct {
 	Weights       *int            `json:"weights"` // which of the lists
 	SampleRate    float64         `json:"sample_rate"`
 	Metadata      struct {
-		Loudness    *float32 `json:"loudness"`
 		InputLevel  *float32 `json:"input_level_dbu"`
 		OutputLevel *float32 `json:"output_level_dbu"`
 	} `json:"metadata"`
@@ -108,11 +107,6 @@ func (l *loader) build(file *file) (parts []part, err error) {
 	parts, err = l.sizes(file)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file.Architecture, err)
-	}
-	for i := range parts {
-		if parts[i].loudness == nil {
-			parts[i].loudness = file.Metadata.Loudness
-		}
 	}
 	return parts, nil
 }
@@ -222,10 +216,9 @@ type Model struct {
 }
 
 type part struct {
-	network  neuralNetwork
-	most     float64 // of the size that chooses it
-	loudness *float32
-	rest     []float32
+	network neuralNetwork
+	most    float64 // of the size that chooses it
+	rest    []float32
 }
 
 // Load reads the file of a model, whatever its format, and brings the model
@@ -327,7 +320,7 @@ func (l *loader) model(data []byte) (*Model, error) {
 		if err != nil {
 			return nil, err
 		}
-		model.parts = []part{{network: linear, most: 1, loudness: file.Metadata.Loudness}}
+		model.parts = []part{{network: linear, most: 1}}
 		l.rate = Rate
 		return model, nil
 	}
@@ -499,10 +492,6 @@ func (m *Model) Follow(other *Model) {
 		}
 	}
 }
-
-// Loudness is how loud the model plays, in dB, if its file says. The models
-// of a container may each say: then the one playing does.
-func (m *Model) Loudness() (float32, bool) { return known(m.parts[m.active].loudness) }
 
 // Rest is what an output of the model plays at rest: its biases make it other
 // than 0.

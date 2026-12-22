@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/neural-amp-modeler"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
@@ -42,7 +43,7 @@ var busiest = 0.75
 // neuralAmpModeler plays a model of an amp or a pedal, of any format that
 // neural_amp_modeler reads. Those that were captured with a gain or a tone knob
 // have them here. Its loudness is as the model was captured, or normalized to
-// -18 dB as in the plugin, or calibrated: as many dBu as the captured amp gave.
+// that of the guitar, or calibrated: as many dBu as the captured amp gave.
 // The input is calibrated when the model gets as many dBu as it did when it was
 // captured. For both the pedal has to know what full scale is, in dBu: about 1
 // with the gain of the input all the way down. A size that comes in starts at
@@ -52,6 +53,7 @@ type neuralAmpModeler struct {
 	model *neural_amp_modeler.Model
 	late  int     // how many frames the model delays the sound
 	sign  float32 // whether it turns the sound upside down
+	gain  float32 // in dB, how much louder than a guitar it plays it
 	size  int
 	fade  float32 // of the output, which dips while the size changes and rises after Load
 
@@ -74,9 +76,43 @@ func (a *neuralAmpModeler) Load(_ string, data []byte) error {
 		return errors.New("the model is too big: a processor of the pedal cannot play it in time")
 	}
 	a.late, a.sign = model.Delay()
+	a.gain = hears(model)
 	a.model, a.dry = model, signal.NewDelay(a.late+MaxFrames)
 	a.settle()
 	return nil
+}
+
+// hears plays noise as low and as loud as a guitar through a model, which it leaves
+// at rest, and returns by how many dB that comes out louder. What a file says of its
+// loudness is about a much louder sound, and many say nothing.
+func hears(model *neural_amp_modeler.Model) float32 {
+	const blocks = 32
+	var samples, second [MaxFrames]float32
+	var right []float32
+	if model.Outputs() == 2 {
+		right = second[:]
+	}
+	low, before, after, seed := pole(300, 1), pole(100, 1), pole(100, 1), uint32(1)
+	var in, out float32
+	for block := range blocks {
+		for i := range samples {
+			seed = seed*1664525 + 1013904223
+			value, _ := low.Process(0.5 * float32(int32(seed)) / (1 << 31))
+			samples[i] = value
+			if _, value = before.Process(value); block >= blocks/2 {
+				in += value * value
+			}
+		}
+		gentle.Rest()
+		model.Process(samples[:], right)
+		for _, value := range samples {
+			if _, value = after.Process(value); block >= blocks/2 {
+				out += value * value
+			}
+		}
+	}
+	model.Reset()
+	return min(max(10*float32(math.Log10(float64(max(out, 1e-12)/in))), -40), 40)
 }
 
 func (a *neuralAmpModeler) settle() {
@@ -97,12 +133,9 @@ func (a *neuralAmpModeler) works(knob int, _ bool, knobs func(int) float32) bool
 	if a.model == nil {
 		return false
 	}
-	_, loudness := a.model.Loudness()
 	_, input := a.model.InputLevel()
 	_, output := a.model.OutputLevel()
 	switch knob {
-	case 2:
-		return loudness || output
 	case 3:
 		return a.model.Sizes() > 1
 	case 11:
@@ -181,11 +214,9 @@ func (a *neuralAmpModeler) play(samples, right, knobs []float32) {
 	}
 	a.model.Process(samples, right)
 	decibels = knobs[1]
-	switch loudness, ok := a.model.Loudness(); choice(knobs[2], 3) {
+	switch choice(knobs[2], 3) {
 	case 1:
-		if ok {
-			decibels += -18 - loudness
-		}
+		decibels -= a.gain
 	case 2:
 		if level, ok := a.model.OutputLevel(); ok {
 			decibels += level - knobs[12]

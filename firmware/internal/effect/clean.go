@@ -19,12 +19,12 @@ var cleanAmplifier = amplifierCircuit{
 		{gain: 5, low: 25, high: 16000, up: 1.5, down: 2.5, cathode: 0.3, below: 90},
 		{gain: 1, low: 30, high: 16000, up: 1.5, down: 1.5},
 	},
-	stack: &stackParts{250e3, 250e3, 10e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.01, recover: 0.1, low: 40, high: 12000, resonance: 90, voice: [3]float32{8, -6, 0}, trim: -11.5,
+	stack: &stackParts{250e3, 250e3, 25e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
+	sag: 0.01, recover: 0.1, low: 120, high: 4300, resonance: 90, voice: [3]float32{-2.7, -7.8, -10}, middle: 740, trim: 0.4,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
-		amplifier.presence(0.14*knobs[5] - 4*(1-knobs[1]))
-		return amplifierSettings{gain: taper(knobs[0], -14, 32), bright: knobs[1] * taper(knobs[0], -6, 22), corner: 1200,
-			drive: 1, sag: 0.4, depth: 0.7, level: knobs[6] + between(knobs[0], 5, -13)}
+		amplifier.presence(0.14*knobs[5] - 9*(1-knobs[1]))
+		return amplifierSettings{gain: taper(knobs[0], -16, 26), bright: knobs[1] * taper(knobs[0], -17, 12), corner: 1200,
+			drive: 1, sag: 0.4, depth: 0.7, level: knobs[6] + levelled(knobs[0], 15.7, -12.9)}
 	},
 }

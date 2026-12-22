@@ -132,7 +132,9 @@ func TestNeuralAmpModelerMix(t *testing.T) {
 	in := guitar(2, 110, 220)
 	at := func(mix float32) float64 {
 		_, block := architecture2(t)
-		return rootMeanSquare(play(block, kind, in, func(_ int, knobs []float32) { knobs[kind.index("mix")], knobs[kind.index("input")] = mix, -24 }))
+		return rootMeanSquare(play(block, kind, in, func(_ int, knobs []float32) {
+			knobs[kind.index("mix")], knobs[kind.index("input")], knobs[kind.index("level")] = mix, -24, 12
+		}))
 	}
 	if dry, half, wet := at(0), at(50), at(100); half < 1.2*max(dry, wet) {
 		t.Errorf("dry %.3f, wet %.3f, both %.3f", dry, wet, half)

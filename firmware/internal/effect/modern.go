@@ -8,7 +8,7 @@ func init() {
 		New:   func() Block { return newAmplifier(&modernAmplifier) },
 		Parameters: []Parameter{
 			percentKnob("gain", "Gain", 0, 50),
-			{Name: "tight", Title: "Tight", Unit: "Hz", Min: 30, Max: 1200, Default: 150, Log: true},
+			{Name: "tight", Title: "Tight", Unit: "Hz", Min: 30, Max: 1500, Default: 150, Log: true},
 			percentKnob("bass", "Bass", 0, 55), percentKnob("middle", "Middle", 0, 25), percentKnob("treble", "Treble", 0, 65),
 			percentKnob("presence", "Presence", 0, 55), percentKnob("depth", "Depth", 0, 60),
 			percentKnob("master", "Master", 0, 35), levelParameter,
@@ -25,13 +25,13 @@ var modernAmplifier = amplifierCircuit{
 		{gain: 4, low: 30, high: 14000, up: 1.2, down: 1.2},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 47e3, 500e-12, 20e-9, 20e-9}, after: 3,
-	sag: 0.005, recover: 0.05, low: 30, high: 9000, resonance: 85, voice: [3]float32{6, -7, 1}, trim: -21,
+	sag: 0.005, recover: 0.05, low: 20, high: 2600, resonance: 85, voice: [3]float32{4, -3.6, 6}, middle: 300, trim: -23.8,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, knobs[1], 0.7071, 0)
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		amplifier.presence(0.14 * knobs[5])
-		gain := taper(knobs[0], -14, 30)
+		gain := taper(knobs[0], -18, 30)
 		return amplifierSettings{gain: gain, bright: 0.4 * gain, corner: 1000, drive: taper(knobs[7], -16, 14),
-			sag: 0.1, depth: 4 * knobs[6] / 100, level: knobs[8] + between(knobs[0], 4, -4) + between(knobs[7], 3, -5)}
+			sag: 0.1, depth: 4 * knobs[6] / 100, level: knobs[8] + levelled(knobs[0], 6.5, -1) + levelled(knobs[7], 7.7, -2.2)}
 	},
 }

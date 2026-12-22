@@ -18,6 +18,7 @@ type amplifierCircuit struct {
 	low, high    float32
 	resonance    float32
 	voice        [3]float32 // what it makes of the lows, the middles and the highs, in dB
+	middle       float32    // Hz of the middles
 	trim         float32    // in dB, to be as loud as the guitar
 	set          func(amplifier *amplifier, knobs []float32) amplifierSettings
 }
@@ -48,20 +49,21 @@ type amplifierSettings struct {
 // speaker. Its curves run at four times the rate.
 type amplifier struct {
 	*amplifierCircuit
-	ready              bool
-	knobs              [12]float32
-	front, back        [4]section // before the tubes and after the power amp, for those that aim them
-	treble             signal.OnePole
-	gain, bright       signal.Smooth
-	over               signal.Quad
-	stages             []tubeStage
-	pots               [3]float32 // treble, middle, bass, from 0 to 1
-	tone               toneStack
-	power              powerAmplifier
-	transformer, width signal.OnePole
-	load               signal.StateVariable
-	depth, level       signal.Smooth
-	buffer             [4 * MaxFrames]float32
+	ready        bool
+	knobs        [12]float32
+	front, back  [4]section // before the tubes and after the power amp, for those that aim them
+	treble       signal.OnePole
+	gain, bright signal.Smooth
+	over         signal.Quad
+	stages       []tubeStage
+	pots         [3]float32 // treble, middle, bass, from 0 to 1
+	eased        float32    // in dB, for what the tone controls add
+	tone         toneStack
+	power        powerAmplifier
+	transformer  signal.OnePole
+	width, load  signal.StateVariable
+	depth, level signal.Smooth
+	buffer       [4 * MaxFrames]float32
 }
 
 func newAmplifier(circuit *amplifierCircuit) *amplifier {
@@ -72,7 +74,7 @@ func newAmplifier(circuit *amplifierCircuit) *amplifier {
 	}
 	amplifier.power = powerAmplifier{rise: 1 / (circuit.sag * Rate), fall: 1 / (circuit.recover * Rate)}
 	amplifier.transformer.Tune(circuit.low)
-	amplifier.width.Tune(circuit.high)
+	amplifier.width.Tune(circuit.high, math.Sqrt2/2)
 	amplifier.load.Tune(circuit.resonance, 1.2)
 	return amplifier
 }
@@ -88,9 +90,10 @@ func onePole(frequency float32) float32 {
 // clip. The pot of the bass turns in ratios.
 func (a *amplifier) equalizer(bass, middle, treble float32) {
 	a.pots = [3]float32{treble / 100, middle / 100, signal.Exp2(5 * (bass/100 - 1))}
-	a.back[0].aim(signal.LowShelf, 200, 0.7071, a.voice[0]+0.18*(bass-50))
-	a.back[1].aim(signal.Bell, 650, 0.6, a.voice[1]+0.14*(middle-50))
-	a.back[2].aim(signal.HighShelf, 2200, 0.7071, a.voice[2]+0.12*(treble-50))
+	a.eased = 0.03 * (150 - bass - middle - treble)
+	a.back[0].aim(signal.LowShelf, 200, 0.7071, a.voice[0]+0.17*(bass-50))
+	a.back[1].aim(signal.Bell, a.middle, 0.7, a.voice[1]+0.11*(middle-50))
+	a.back[2].aim(signal.HighShelf, 2200, 0.7071, a.voice[2]+0.09*(treble-50))
 }
 
 // presence leaves the highs of the power amp less in its hands.
@@ -110,7 +113,7 @@ func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 		}
 	}
 	settings := a.set(a, knobs)
-	level := signal.Gain(settings.level + a.trim)
+	level := signal.Gain(settings.level + a.eased + a.trim)
 	if !a.ready {
 		a.ready = true
 		a.gain.Value, a.bright.Value, a.depth.Value, a.level.Value = settings.gain, settings.bright, settings.depth, level
@@ -134,8 +137,8 @@ func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 	a.power.run(buffer, &settings)
 	a.over.Down(samples, buffer)
 	a.transformer.HighPass(samples)
-	a.width.LowPass(samples)
 	for i, y := range samples {
+		y, _, _ = a.width.Process(y)
 		_, band, _ := a.load.Process(y)
 		samples[i] = (y + a.depth.Next(settings.depth)*band) * a.level.Next(level)
 	}
@@ -244,6 +247,13 @@ func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 
 // taper turns a knob from 0 to 100 into a gain between two levels in dB.
 func taper(value, least, most float32) float32 { return signal.Gain(between(value, least, most)) }
+
+// levelled is what a knob from 0 to 100 needs, in dB, for the amp to stay as loud:
+// nothing in the middle, and a curve through both ends.
+func levelled(value, least, most float32) float32 {
+	x := value/50 - 1
+	return 0.5 * x * (most - least + x*(most+least))
+}
 
 func between(value, least, most float32) float32 { return least + value/100*(most-least) }
 
