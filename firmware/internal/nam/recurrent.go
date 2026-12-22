@@ -141,6 +141,15 @@ func (g *gatedRecurrentUnit) run(x []float32, xs int, y []float32, ys, frames in
 	}
 }
 
+func (g *gatedRecurrentUnit) memory() [][]float32 { return [][]float32{g.weights} }
+
+func (g *gatedRecurrentUnit) follow(from net) bool {
+	if other, ok := from.(*gatedRecurrentUnit); ok {
+		copy(g.state, other.state)
+	}
+	return true
+}
+
 func (g *gatedRecurrentUnit) inputs() int  { return g.in }
 func (g *gatedRecurrentUnit) outputs() int { return g.out }
 

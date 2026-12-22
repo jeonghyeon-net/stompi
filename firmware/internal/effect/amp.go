@@ -84,6 +84,23 @@ func (a *amp) settle() {
 	}
 }
 
+func (a *amp) memory(knob func(int) float32) [][]float32 {
+	if a.model == nil {
+		return nil
+	}
+	return a.model.Memory(sizes[choice(knob(3), len(sizes))])
+}
+
+func (a *amp) sleeps() bool { return a.model != nil && a.model.Follows() }
+
+func (a *amp) wake(from Block) {
+	model, dry, other := a.model, a.dry, from.(*amp)
+	*a = *other
+	a.model, a.dry = model, dry
+	a.model.Follow(other.model)
+	a.dry.Follow(other.dry)
+}
+
 func (a *amp) stereo() bool { return a.model != nil && a.model.Outputs() == 2 }
 
 func (a *amp) Process(x, p []float32, _ *Context) {

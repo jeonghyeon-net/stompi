@@ -42,7 +42,7 @@ const models = (tone: Tone, architecture: string | null) =>
     content_hash: null,
   }));
 
-export const web: typeof fetch = async (request, init) => {
+export const web: typeof fetch = async (request, options) => {
   const url = new URL(String(request));
   const [, , , what, id, more] = url.pathname.split("/");
   const query = (url.searchParams.get("query") ?? "").toLowerCase();
@@ -56,7 +56,7 @@ export const web: typeof fetch = async (request, init) => {
       interval: 3,
     });
   if (what === "oauth") return answer({ access_token: "x", refresh_token: "y", expires_in: 3600 });
-  if (id !== "trending" && !new Headers(init?.headers).has("Authorization")) return answer({}, 401);
+  if (id !== "trending" && !new Headers(options?.headers).has("Authorization")) return answer({}, 401);
   const list = await all();
   const creators = list.map((tone) => ({ ...tone.user, tones_count: 12, models_count: 40, downloads_count: 51234 }));
   if (what === "user") return answer(creators[0]);
@@ -71,7 +71,7 @@ export const web: typeof fetch = async (request, init) => {
     const tone = list.find((tone) => String(tone.id) === url.searchParams.get("tone_id"));
     return page(tone ? models(tone, tone.format === "nam" ? (url.searchParams.get("architecture") ?? "2") : null) : []);
   }
-  if (more === "favorite") return init?.method === "DELETE" ? new Response(null, { status: 204 }) : answer({});
+  if (more === "favorite") return options?.method === "DELETE" ? new Response(null, { status: 204 }) : answer({});
   if (id && /^\d+$/.test(id)) return answer(list.find((tone) => String(tone.id) === id));
   const format = url.searchParams.get("format");
   const architecture = url.searchParams.get("architecture");

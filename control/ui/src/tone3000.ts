@@ -238,7 +238,7 @@ export const similar = (near: { model_id: number } | { embedding: number[] }, li
 export const embedding = (model: number) => get<{ embedding: number[] }>(`/models/${model}/embedding`);
 
 /** Where a recording of a guitar is among the models: mono, 48 kHz, 24 bits. */
-export async function embed(recording: Blob, di?: Blob) {
+export async function embed(recording: Blob, clean?: Blob) {
   const upload = async (file: Blob) => {
     const place = await call<{ upload_id: string; url: string; headers: Record<string, string> }>("/uploads", "POST", {
       kind: "audio",
@@ -249,6 +249,6 @@ export async function embed(recording: Blob, di?: Blob) {
     if (!put.ok) throw new Error("The recording did not arrive.");
     return { upload_id: place.upload_id };
   };
-  const [audio, clean] = await Promise.all([upload(recording), di && upload(di)]);
-  return (await call<{ embedding: number[] }>("/embeddings", "POST", { audio, di: clean })).embedding;
+  const [audio, direct] = await Promise.all([upload(recording), clean && upload(clean)]);
+  return (await call<{ embedding: number[] }>("/embeddings", "POST", { audio, di: direct })).embedding;
 }

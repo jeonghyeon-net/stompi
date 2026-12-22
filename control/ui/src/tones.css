@@ -18,6 +18,22 @@
   color: var(--text);
 }
 
+.avatar,
+.photo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #1c1f23;
+  color: #4b5259;
+}
+
+.avatar {
+  width: 48px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
 .tool .avatar {
   width: 32px;
 }
@@ -34,22 +50,6 @@
   color: var(--accent);
   font-weight: 500;
   line-height: 1.25;
-}
-
-.avatar,
-.photo {
-  flex: none;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #1c1f23;
-  color: #4b5259;
-}
-
-.avatar {
-  width: 48px;
-  aspect-ratio: 1;
-  border-radius: 50%;
 }
 
 .avatar img,
@@ -162,6 +162,13 @@
   white-space: nowrap;
 }
 
+.row b {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
 .card .text b {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -191,6 +198,12 @@
 }
 
 /* The first one is the size of the page. */
+.shelf .card {
+  flex: none;
+  width: 152px;
+  scroll-snap-align: start;
+}
+
 .spot .card:first-child {
   grid-column: 1 / -1;
 }
@@ -211,6 +224,17 @@
   bottom: auto;
   top: 12px;
   left: 12px;
+}
+
+.row > .text {
+  flex: 1;
+}
+
+.model .text {
+  flex: 1;
+  min-height: 44px;
+  align-content: center;
+  text-align: left;
 }
 
 .spot .card:first-child .text {
@@ -243,12 +267,6 @@
   scrollbar-width: none;
 }
 
-.shelf .card {
-  flex: none;
-  width: 152px;
-  scroll-snap-align: start;
-}
-
 .rows {
   display: grid;
 }
@@ -264,10 +282,6 @@
 .rows > .row {
   content-visibility: auto;
   contain-intrinsic-height: 84px;
-}
-
-.row > .text {
-  flex: 1;
 }
 
 .row > .icon:last-child {
@@ -294,13 +308,6 @@
   width: 68px;
   height: 68px;
   border-radius: 12px;
-}
-
-.row b {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
 }
 
 .row b.who {
@@ -475,6 +482,10 @@ button.link,
   color: var(--accent);
 }
 
+.get.ready .icon {
+  fill: currentColor;
+}
+
 .detail header .lit .icon {
   fill: currentColor;
 }
@@ -563,13 +574,6 @@ button.link,
   padding: 8px 10px 8px 16px;
 }
 
-.model .text {
-  flex: 1;
-  min-height: 44px;
-  align-content: center;
-  text-align: left;
-}
-
 .model .text small::first-letter {
   text-transform: uppercase;
 }
@@ -593,10 +597,6 @@ button.link,
   border: 0;
   background: var(--text);
   color: var(--background);
-}
-
-.get.ready .icon {
-  fill: currentColor;
 }
 
 .description {

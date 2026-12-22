@@ -2,7 +2,7 @@ import { For, type JSX, Show } from "solid-js";
 import faces from "./faces.json";
 import type { Kind, Param } from "./gen/rig_pb";
 import { hasPart, Lamp, Meter, Picture, Rendered } from "./hardware";
-import { parameters } from "./names";
+import { bands, parameters, parametricEqualizer } from "./names";
 import { group } from "./state";
 import "./gear.css";
 
@@ -29,7 +29,14 @@ type Look = {
   loop?: { param: string; x: number; y: number; r: number };
 };
 /** How a piece of gear looks and where everything is, in points from its top left corner. */
-export type Face = Look & { kind: string; width: number; height: number; plain?: boolean };
+export type Face = Look & {
+  kind: string;
+  width: number;
+  height: number; // with the drawer
+  shell: number;
+  drawer?: number[]; // for the knobs that the picture does not know
+  plain?: boolean;
+};
 type Drawing = Look & { w: number; h: number; microphone?: Record<string, string> };
 
 const drawings = faces as unknown as Record<string, Drawing | undefined>;
@@ -54,15 +61,30 @@ const typeOf = ({ name, choices }: Param) => {
   return choices.length <= 3 ? "toggle" : "select";
 };
 
-/** A box with its controls in rows, for a kind, or a knob, that the app does not know yet. */
+/** Controls in rows, each row in the middle. */
+function rows(params: Param[], width: number, across: number, size: number, top: number, step: number): Control[] {
+  return params.map((parameter, index) => {
+    const row = Math.floor(index / across);
+    const inRow = Math.min(across, params.length - row * across);
+    return {
+      param: parameter.name,
+      type: typeOf(parameter),
+      x: width / 2 + ((index % across) - (inRow - 1) / 2) * ((width - 24) / across),
+      y: top + size / 2 + row * step,
+      size,
+    };
+  });
+}
+
+/** A box with its controls in rows, for a kind that the app does not know, or no longer. */
 function plain(kind: Kind, drawing?: Drawing): Face {
   const count = kind.params.length;
-  const across = count <= 2 ? count || 1 : count === 4 ? 2 : count <= 9 ? 3 : 4;
-  const width = [210, 230, 306, 352][across - 1];
+  const across = count <= 2 && !kind.files ? count || 1 : count === 4 ? 2 : count <= 9 ? 3 : 4;
+  const width = [210, 230, 306, 352][Math.max(across - 1, kind.files ? 2 : 0)];
   const size = across === 4 ? 48 : 62;
-  const cell = (width - 24) / across;
   const step = size + 34;
-  const end = 22 + Math.ceil(count / across) * step;
+  const top = kind.files ? 138 : 22;
+  const end = top + Math.ceil(count / across) * step;
   const middle = width / 2;
   return {
     kind: kind.name,
@@ -75,38 +97,59 @@ function plain(kind: Kind, drawing?: Drawing): Face {
     ink: drawing?.ink ?? "#f4f4f2",
     knob: drawing?.knob ?? "fluted",
     led: drawing?.led ?? "red",
-    controls: kind.params.map((parameter, index) => {
-      const row = Math.floor(index / across);
-      const inRow = Math.min(across, count - row * across);
-      return {
-        param: parameter.name,
-        type: typeOf(parameter),
-        x: middle + ((index % across) - (inRow - 1) / 2) * cell,
-        y: 38 + size / 2 + row * step,
-        size,
-      };
-    }),
+    controls: rows(kind.params, width, across, size, top + 16, step),
     width,
     height: end + 134,
-    area: [22, end],
+    shell: end + 134,
+    area: [top, end],
     name: [middle, end + 22],
     lamp: [middle, end + 50],
     switch: [middle, end + 92],
+    screen: kind.files ? [16, 16, width - 32, 114] : undefined,
   };
 }
 
+/** What a kind needs, besides knobs, for its picture to work. */
+const needs = (kind: Kind, look: Look) => [
+  ...(look.treadle ? [look.treadle.param] : []),
+  ...(look.loop ? [look.loop.param] : []),
+  ...(look.grille
+    ? [parameters.speakers, parameters.microphone, parameters.position, parameters.distance, parameters.angle]
+    : []),
+  ...(kind.name === parametricEqualizer ? bands.flatMap((band) => [band.frequency, band.gain, band.width]) : []),
+];
+
+/**
+ * The pedal may be newer or older than the app: knobs that the picture does not know go into a drawer
+ * under it, and the place of one that the pedal does not have stays empty.
+ */
 function read(kind: Kind): Face {
   const drawing = drawings[kind.name];
   if (!drawing) return plain(kind);
-  const { w: width, h: height, microphone = {}, ...look } = drawing;
-  const places = [
-    ...look.controls.map((control) => control.param),
-    look.treadle?.param,
-    look.loop?.param,
-    ...Object.values(microphone),
-  ];
-  if (!kind.params.every((parameter) => places.includes(parameter.name))) return plain(kind, drawing);
-  return { ...look, kind: kind.name, width, height };
+  const { w: width, h: shell, ...look } = drawing;
+  const parameter = (name: string) => kind.params.find((one) => one.name === name);
+  const needed = needs(kind, look).filter((name) => name !== undefined);
+  if (!needed.every(parameter) || (kind.files && !look.screen)) return plain(kind, drawing);
+  const controls = look.controls.flatMap((control) => {
+    const known = parameter(control.param);
+    if (!known) return [];
+    const turns = control.type === "knob" || control.type === "fader";
+    const fits = control.type === "toggle" ? typeOf(known) === "toggle" : turns || known.choices.length;
+    return { ...control, type: fits ? control.type : typeOf(known) };
+  });
+  const placed = [...needed, ...controls.map((control) => control.param)];
+  const more = kind.params.filter((one) => !placed.includes(one.name));
+  const across = Math.floor((width - 24) / 64);
+  const height = shell + (more.length && 12 + Math.ceil(more.length / across) * 84);
+  return {
+    ...look,
+    kind: kind.name,
+    width,
+    shell,
+    height,
+    controls: [...controls, ...rows(more, width, across, 46, shell + 34, 84)],
+    drawer: more.length ? [10, shell - 20, width - 20, height - shell + 20] : undefined,
+  };
 }
 
 const known = new Map<Kind, Face>();
@@ -138,6 +181,7 @@ export function legible(ink: string, ground: string, on = true) {
 
 /** How far down the jacks are: the cable goes in there. */
 export const jack = 0.36;
+export const jackOf = (face: Face) => (jack * face.shell) / face.height;
 
 export const at = (x: number, y: number): JSX.CSSProperties => ({ left: `${x}px`, top: `${y}px` });
 export const box = ([x, y, width, height]: number[]): JSX.CSSProperties => ({
@@ -148,12 +192,29 @@ export const box = ([x, y, width, height]: number[]): JSX.CSSProperties => ({
 
 const cloth = "#3f3c35";
 
-function Drawn(properties: { face: Face; still: boolean }) {
-  const face = () => properties.face;
+const Still = (properties: { face: Face; of: Control[] }) => {
   const picture = (type: string) => {
     if (type !== "knob") return type === "fader" ? "fader_v" : type;
-    return hasPart(face().knob) ? face().knob : "fluted";
+    return hasPart(properties.face.knob) ? properties.face.knob : "fluted";
   };
+  return (
+    <For each={properties.of}>
+      {(control) => (
+        <span class="anchor" style={at(control.x, control.y)}>
+          <Picture
+            tint={properties.face.led}
+            of={picture(control.type)}
+            size={control.type === "fader" ? undefined : control.size}
+            scale={control.type === "fader" ? 0.6 : 1}
+          />
+        </span>
+      )}
+    </For>
+  );
+};
+
+function Drawn(properties: { face: Face; still: boolean }) {
+  const face = () => properties.face;
   const inside = () => face().width - 20;
   return (
     <div
@@ -165,7 +226,7 @@ function Drawn(properties: { face: Face; still: boolean }) {
         <i class="panel" style={box([10, face().area[0] - 10, inside(), face().area[1] - face().area[0] + 6])} />
       </Show>
       <Show when={face().shape === "head"}>
-        <i class="cloth" style={box([12, face().area[1] + 8, inside(), face().height - face().area[1] - 56])} />
+        <i class="cloth" style={box([12, face().area[1] + 8, inside(), face().shell - face().area[1] - 56])} />
       </Show>
       <Show when={face().grille}>{(grille) => <i class="cloth" style={box(grille())} />}</Show>
       <Show when={face().window}>{(window) => <i class="window" style={box(window())} />}</Show>
@@ -181,18 +242,7 @@ function Drawn(properties: { face: Face; still: boolean }) {
         {face().title}
       </b>
       <Show when={properties.still}>
-        <For each={face().controls}>
-          {(control) => (
-            <span class="anchor" style={at(control.x, control.y)}>
-              <Picture
-                tint={face().led}
-                of={picture(control.type)}
-                size={control.type === "fader" ? undefined : control.size}
-                scale={control.type === "fader" ? 0.6 : 1}
-              />
-            </span>
-          )}
-        </For>
+        <Still face={face()} of={face().controls.filter((control) => control.y < face().shell)} />
         <Foot face={face()} on />
       </Show>
     </div>
@@ -231,10 +281,23 @@ export function Gear(properties: { kind: Kind; scale: number; on?: boolean; chil
       style={{ width: `${face().width * properties.scale}px`, height: `${face().height * properties.scale}px` }}
     >
       <div
-        style={{ width: `${face().width}px`, height: `${face().height}px`, transform: `scale(${properties.scale})` }}
+        style={{
+          width: `${face().width}px`,
+          height: `${face().height}px`,
+          transform: `scale(${properties.scale})`,
+          "--touch": `${44 / properties.scale}px`,
+        }}
       >
-        <Show when={!face().plain} fallback={drawn()}>
-          <Rendered file={`gear/${face().kind}${still() ? "-s" : ""}`} class="body" fallback={drawn()} />
+        <Show when={face().drawer}>
+          {(drawer) => <i class="drawer" style={{ ...box(drawer()), "--body": face().panel ?? face().body }} />}
+        </Show>
+        <div class="shell" style={{ height: `${face().shell}px` }}>
+          <Show when={!face().plain} fallback={drawn()}>
+            <Rendered file={`gear/${face().kind}${still() ? "-s" : ""}`} class="body" fallback={drawn()} />
+          </Show>
+        </div>
+        <Show when={still()}>
+          <Still face={face()} of={face().controls.filter((control) => control.y > face().shell)} />
         </Show>
         <Show when={face().meter}>
           {(meter) => (
@@ -254,7 +317,10 @@ export function Mini(properties: { kind: Kind; width: number; height: number; on
   const face = () => faceOf(properties.kind);
   const scale = () => Math.min(properties.width / face().width, properties.height / face().height);
   return (
-    <span class="still" style={{ "padding-top": `${(properties.height - face().height * scale()) * jack}px` }}>
+    <span
+      class="still"
+      style={{ "padding-top": `${properties.height * jack - face().height * scale() * jackOf(face())}px` }}
+    >
       <Gear kind={properties.kind} on={properties.on} scale={scale()} />
     </span>
   );

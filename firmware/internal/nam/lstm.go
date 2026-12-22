@@ -129,6 +129,23 @@ func (l *layerLSTM) exactCells() {
 	}
 }
 
+func (l *lstm) memory() (all [][]float32) {
+	for _, c := range l.layers {
+		all = append(all, c.w)
+	}
+	return all
+}
+
+func (l *lstm) follow(from net) bool {
+	if other, ok := from.(*lstm); ok {
+		for i, c := range other.layers {
+			copy(l.layers[i].x, c.x)
+			copy(l.layers[i].c, c.c)
+		}
+	}
+	return true
+}
+
 func (l *lstm) inputs() int  { return l.in }
 func (l *lstm) outputs() int { return l.out }
 

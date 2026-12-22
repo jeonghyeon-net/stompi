@@ -110,7 +110,7 @@ export function Sheet(properties: { title: string; close: () => void; children: 
       <div
         class="sheet"
         classList={{ full: properties.full, leaving: leaving() }}
-        style={{ transform: pulled() ? `translateY(${pulled()}px)` : undefined }}
+        style={{ transform: leaving() ? "translateY(100%)" : pulled() ? `translateY(${pulled()}px)` : undefined }}
         role="dialog"
         aria-modal="true"
         aria-label={properties.title}

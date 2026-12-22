@@ -21,7 +21,7 @@ Future<void> main() async {
     try {
       if (link case final link?) {
         final secret = secrets[link.id] ??= [
-          for (var i = 0; i < 32; i++) Random.secure().nextInt(16).toRadixString(16),
+          for (var digit = 0; digit < 32; digit++) Random.secure().nextInt(16).toRadixString(16),
         ].join();
         saved.writeAsStringSync(jsonEncode(secrets));
         return await link.forward(request, secret);
@@ -58,8 +58,8 @@ Future<void> main() async {
       });
       stdout.writeln('connected');
       await pedal.exitCode;
-    } catch (e) {
-      stdout.writeln(e);
+    } catch (problem) {
+      stdout.writeln(problem);
     } finally {
       link = null;
       pedal.kill();

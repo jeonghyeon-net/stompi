@@ -50,6 +50,7 @@ func main() {
 	go func() { log.Print("sound: ", s.Play()) }()
 	go cool()
 	go tidy(s)
+	go r.Guard()
 	go func() { log.Print("pisound: ", midi(r)) }()
 	b := bluetooth_low_energy.New()
 	go func() { log.Print(start(s, r, d, b, t)) }()
@@ -66,13 +67,14 @@ func cool() {
 	log.Print("fan: ", f.Auto(context.Background()))
 }
 
-// tidy collects garbage while nobody plays, once there is some.
+// tidy collects garbage while nobody plays and nothing rings on, once there is
+// some. An amp that hisses is never silent, so a lot of garbage does not wait.
 func tidy(s *sound.Sound) {
 	memory := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/gc/heap/live:bytes"}}
 	for ; ; time.Sleep(10 * time.Second) {
 		metrics.Read(memory)
 		garbage := int64(memory[0].Value.Uint64()) - int64(memory[1].Value.Uint64())
-		if garbage > 64<<20 && s.Silence() > 10*time.Second {
+		if garbage > 64<<20 && s.Silence() > 10*time.Second || garbage > int64(board.Memory()/8) {
 			runtime.GC()
 		}
 	}

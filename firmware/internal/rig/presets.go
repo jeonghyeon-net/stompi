@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"runtime"
 	"slices"
 	"time"
 
@@ -18,6 +19,10 @@ import (
 
 // places is how many presets there are, as many as MIDI programs.
 const places = 128
+
+// tolerance is how full a preset may make the pedal: one that was just not too
+// much must load again, though the time that its blocks take is never quite the same.
+const tolerance = 1.05
 
 func key(place int) string { return fmt.Sprintf("preset/%03d", place) }
 
@@ -34,9 +39,12 @@ func (r *Rig) load(place int) error {
 	next := r.ahead[place]
 	if next == nil || next.preset != r.presets[place] {
 		var err error
-		if next, err = r.prepare(r.presets[place]); err != nil {
+		if next, err = r.prepare(r.presets[place], runtime.Gosched); err != nil {
 			return err
 		}
+	}
+	if next.chain.Full() > tolerance {
+		return errors.New("this preset is too much for the pedal")
 	}
 	delete(r.ahead, place) // from now on it changes
 	r.last = 0
@@ -60,10 +68,10 @@ type prepared struct {
 	chain  *effect.Chain
 }
 
-func (r *Rig) prepare(preset *proto.Preset) (*prepared, error) {
+func (r *Rig) prepare(preset *proto.Preset, rest func()) (*prepared, error) {
 	next := &prepared{preset: preset, blocks: protobuf.CloneOf(preset).Chain}
 	var err error
-	next.chain, err = r.build(next.blocks, &effect.Chain{})
+	next.chain, err = r.build(next.blocks, &effect.Chain{}, rest)
 	return next, err
 }
 
@@ -102,7 +110,7 @@ func (r *Rig) lookAhead() {
 		if !needed {
 			continue
 		}
-		made, err := r.prepare(preset)
+		made, err := r.prepare(preset, func() { time.Sleep(2 * time.Millisecond) })
 		r.mu.Lock()
 		if err == nil && wanted() && slices.Equal(files, r.files) {
 			r.ahead[next] = made

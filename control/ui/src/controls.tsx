@@ -1,5 +1,5 @@
 import { createSignal, For, type JSX, Match, Show, Switch } from "solid-js";
-import { type Control, type Face, Foot, faceOf, legible } from "./gear";
+import { at, type Control, type Face, Foot, faceOf, legible } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
 import { hasPart, Picture } from "./hardware";
 import { Curve, Loop, Microphone, Screen, Treadle, Window } from "./machines";
@@ -8,29 +8,38 @@ import { act, rig } from "./state";
 import { describe, dial, type Hold, knock, portion, setChoosing, setTyping, spoken, turn, value } from "./turn";
 import "./controls.css";
 
-type Shown = { control: Control; hold: Hold };
+type Shown = { control: Control; hold: Hold; room: number }; // to the next control beside it
 
-const place = ({ x, y, size }: Control) => ({ left: `${x}px`, top: `${y}px`, "--size": `${size}px` });
+const place = ({ x, y, size }: Control, room: number) => ({
+  ...at(x, y),
+  "--size": `${size}px`,
+  "--room": `${room}px`,
+});
 const text = (hold: Hold) => describe(hold.range, hold.value())[0];
 const chosen = (hold: Hold) => Math.round(hold.value() - hold.range.min);
 
 /** What a control is called: tap it to type a value. */
-const Label = (properties: Shown & { width: number }) => (
-  <button
-    type="button"
-    class="label"
-    classList={{ long: properties.hold.range.title.length > 12 }}
-    style={{
-      left: `${properties.control.x}px`,
-      top: `${properties.control.y - properties.control.size / 2 - 5}px`,
-      width: `${properties.width}px`,
-    }}
-    aria-label={`Set ${properties.hold.range.title}`}
-    onClick={() => (properties.hold.range.choices.length ? setChoosing : setTyping)(properties.hold)}
-  >
-    <span>{properties.hold.range.title.replace(/ (\d)/g, "\u00a0$1")}</span>
-  </button>
-);
+const Label = (properties: Shown) => {
+  const open = () => (properties.hold.range.choices.length ? setChoosing : setTyping)(properties.hold);
+  const { onPointerDown, onPointerMove, onPointerUp, onPointerCancel } = dial({ hold: properties.hold, tap: open });
+  return (
+    <button
+      type="button"
+      class="label"
+      classList={{ long: properties.hold.range.title.length > 12 }}
+      style={{
+        left: `${properties.control.x}px`,
+        top: `${properties.control.y - properties.control.size / 2 - 5}px`,
+        width: `${properties.room - 4}px`,
+      }}
+      aria-label={`Set ${properties.hold.range.title}`}
+      {...{ onPointerDown, onPointerMove, onPointerUp, onPointerCancel }}
+      onClick={(event) => event.detail === 0 && open()} // from a keyboard or a screen reader
+    >
+      <span>{properties.hold.range.title.replace(/ (\d)/g, "\u00a0$1")}</span>
+    </button>
+  );
+};
 
 const Choice = (properties: Shown) => (
   <span
@@ -45,7 +54,7 @@ const Knob = (properties: Shown & { look: string; led: string; idle: boolean }) 
   <span
     class="control-knob anchor"
     classList={{ idle: properties.idle }}
-    style={place(properties.control)}
+    style={place(properties.control, properties.room)}
     {...dial({ hold: properties.hold })}
     {...spoken(properties.hold)}
   >
@@ -66,7 +75,7 @@ function Select(properties: Shown) {
     <>
       <span
         class="control-knob anchor"
-        style={place(properties.control)}
+        style={place(properties.control, properties.room)}
         {...dial({ hold: properties.hold, tap: () => setChoosing(properties.hold) })}
         {...spoken(properties.hold)}
       >
@@ -95,7 +104,7 @@ function Toggle(properties: Shown) {
       <button
         type="button"
         class="control-knob anchor"
-        style={place(properties.control)}
+        style={place(properties.control, properties.room)}
         aria-label={`${title}: ${text(properties.hold)}`}
         onClick={() => {
           knock(8);
@@ -115,7 +124,7 @@ function Sync(properties: Shown) {
     <span
       class="control-knob anchor sync"
       classList={{ on: chosen(properties.hold) > 0 }}
-      style={place(properties.control)}
+      style={place(properties.control, properties.room)}
       {...dial({ hold: properties.hold, tap: () => setChoosing(properties.hold) })}
       {...spoken(properties.hold)}
     >
@@ -135,7 +144,7 @@ function Fader(properties: Shown) {
   return (
     <span
       class="fader anchor"
-      style={{ ...place(properties.control), height: `${properties.control.size}px` }}
+      style={{ ...place(properties.control, properties.room), height: `${properties.control.size}px` }}
       {...dial({ hold: properties.hold, travel, direct: true })}
       {...spoken(properties.hold)}
     >
@@ -189,10 +198,13 @@ export function Controls(properties: { block: Block; kind: Kind }) {
     const next = index(name) + 1;
     return !!kind.params[next]?.name.startsWith(parameters.sync) && value(properties.block, next) > 0.5;
   };
-  const width = (control: Control) => {
-    const [first, second] = face.controls.filter((other) => other.y === control.y);
-    return second ? second.x - first.x - 4 : 130;
-  };
+  const room = ({ x, y, size }: Control) =>
+    Math.min(
+      130,
+      ...face.controls
+        .filter((other) => other.x !== x && Math.abs(other.y - y) < size)
+        .map((other) => Math.abs(other.x - x)),
+    );
   const press = () => {
     knock(12);
     act(() => rig.switch({ id: properties.block.id, on: !properties.block.on }));
@@ -216,9 +228,10 @@ export function Controls(properties: { block: Block; kind: Kind }) {
   return (
     <div class="hands" style={{ color: legible(face.ink, face.panel ?? face.body, properties.block.on) }}>
       <Machine />
+      <Stomp face={face} on={properties.block.on} press={press} />
       <For each={face.controls.filter((control) => index(control.param) >= 0)}>
         {(control) => {
-          const shown = { control, hold: hold(control.param) };
+          const shown = { control, hold: hold(control.param), room: room(control) };
           return (
             <>
               <Switch fallback={<Knob {...shown} look={face.knob} led={face.led} idle={idle(control.param)} />}>
@@ -235,12 +248,11 @@ export function Controls(properties: { block: Block; kind: Kind }) {
                   <Fader {...shown} />
                 </Match>
               </Switch>
-              <Label {...shown} width={width(control)} />
+              <Label {...shown} />
             </>
           );
         }}
       </For>
-      <Stomp face={face} on={properties.block.on} press={press} />
     </div>
   );
 }

@@ -236,7 +236,7 @@ function Card(properties: {
     if (!held || dropped || !lifted()) return;
     const box = properties.list.getBoundingClientRect();
     const [above, below] = [finger - box.top - 70, finger - box.bottom + 70];
-    const by = above < 0 ? above : below > 0 ? below : 0;
+    const by = Math.min(0, above) || Math.max(0, below);
     if (by) {
       properties.list.scrollTop += by / 6;
       follow();

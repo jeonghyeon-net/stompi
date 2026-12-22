@@ -88,6 +88,9 @@ func (l *linear) run(x []float32, xs int, y []float32, ys, n int) {
 	}
 }
 
+func (l *linear) memory() [][]float32 { return nil }
+func (l *linear) follow(net) bool     { return false }
+
 func (l *linear) inputs() int  { return l.in }
 func (l *linear) outputs() int { return l.out }
 
@@ -161,6 +164,26 @@ func (s *sequence) run(x []float32, xs int, y []float32, ys, n int) {
 		s.x, s.y = s.y, s.x
 		x, xs = s.x, MaxFrames
 	}
+}
+
+func (s *sequence) memory() (all [][]float32) {
+	for _, n := range s.nets {
+		all = append(all, n.memory()...)
+	}
+	return all
+}
+
+func (s *sequence) follow(from net) bool {
+	other, _ := from.(*sequence)
+	all := true
+	for i, n := range s.nets {
+		if other == nil {
+			all = n.follow(nil) && all
+		} else {
+			n.follow(other.nets[i])
+		}
+	}
+	return all
 }
 
 func (s *sequence) inputs() int  { return s.nets[0].inputs() }

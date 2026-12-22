@@ -38,5 +38,11 @@ func (d *Delay) Read(frames float32) float32 {
 	return ((c3*t+c2)*t+c1)*t + y1
 }
 
+// Follow takes the past of another line of the same length.
+func (d *Delay) Follow(other *Delay) {
+	copy(d.buf, other.buf)
+	d.at = other.at
+}
+
 // Clear forgets the past.
 func (d *Delay) Clear() { clear(d.buf) }

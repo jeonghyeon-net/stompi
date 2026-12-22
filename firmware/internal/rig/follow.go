@@ -13,7 +13,8 @@ import (
 func (r *Rig) Follow(ctx context.Context, _ *emptypb.Empty, stream proto.RigFollowServerStream) error {
 	before := &proto.RigState{}
 	return r.state.Watch(ctx, func(now *proto.RigState) error {
-		message := &proto.RigState{Preset: now.Preset, Changed: now.Changed, Tempo: now.Tempo, Catalog: now.Catalog}
+		message := &proto.RigState{Preset: now.Preset, Changed: now.Changed, Tempo: now.Tempo, Catalog: now.Catalog,
+			Full: now.Full, Late: now.Late}
 		for _, block := range now.Chain {
 			if i := find(before.Chain, block.Id); i >= 0 && protobuf.Equal(before.Chain[i], block) {
 				block = &proto.Block{Id: block.Id}

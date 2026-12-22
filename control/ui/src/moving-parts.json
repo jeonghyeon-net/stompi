@@ -63,7 +63,7 @@
    "px": 3.0,
    "role": "turns",
    "d": 88,
-   "bytes": 6446
+   "bytes": 7738
   },
   "horn": {
    "w": 304,
@@ -74,7 +74,7 @@
    "role": "frames",
    "note": "the whole window with its slats; put it at `window` of rotary and show frame k = turn / 15 mod 12",
    "step": 15.0,
-   "bytes": 58410
+   "bytes": 60270
   },
   "hub": {
    "w": 22,
@@ -82,7 +82,7 @@
    "px": 3.0,
    "role": "turns",
    "d": 19,
-   "bytes": 1416
+   "bytes": 1500
   },
   "loop-button": {
    "w": 112,
@@ -97,7 +97,7 @@
     63.0
    ],
    "d": 108,
-   "bytes": 19146
+   "bytes": 13624
   },
   "microphone-0": {
    "w": 150,
@@ -108,7 +108,7 @@
     42,
     30
    ],
-   "bytes": 7490
+   "bytes": 5986
   },
   "microphone-0-shadow": {
    "w": 150,
@@ -131,7 +131,7 @@
     42,
     30
    ],
-   "bytes": 12314
+   "bytes": 11530
   },
   "microphone-1-shadow": {
    "w": 150,
@@ -154,7 +154,7 @@
     42,
     30
    ],
-   "bytes": 9886
+   "bytes": 9230
   },
   "microphone-2-shadow": {
    "w": 150,
@@ -174,7 +174,7 @@
    "px": 3.0,
    "role": "glass",
    "note": "over the needle, at `meter` of the face",
-   "bytes": 10734
+   "bytes": 3002
   },
   "rackmeter-needle": {
    "w": 12,
@@ -202,7 +202,7 @@
     "2": 35.5,
     "3": 46
    },
-   "bytes": 866
+   "bytes": 392
   },
   "reel": {
    "w": 100,
@@ -210,7 +210,7 @@
    "px": 3.0,
    "role": "turns",
    "d": 92,
-   "bytes": 8118
+   "bytes": 9226
   },
   "reel-dark": {
    "w": 100,
@@ -218,21 +218,21 @@
    "px": 3.0,
    "role": "turns",
    "d": 92,
-   "bytes": 9470
+   "bytes": 10682
   },
   "stage": {
    "w": 390,
    "h": 844,
    "px": 2.0,
    "role": "picture",
-   "bytes": 4084
+   "bytes": 7318
   },
   "stompi": {
    "w": 340,
    "h": 200,
    "px": 3.0,
    "role": "picture",
-   "bytes": 52520
+   "bytes": 66228
   },
   "treadle": {
    "w": 214,
@@ -246,7 +246,7 @@
     190,
     206
    ],
-   "bytes": 84118
+   "bytes": 53472
   },
   "tube-window": {
    "w": 76,
@@ -255,7 +255,7 @@
    "role": "window",
    "note": "for `window` of the kind tube, drawn over the body",
    "d": 76,
-   "bytes": 7870
+   "bytes": 9482
   },
   "tuner": {
    "w": 388,
@@ -266,15 +266,15 @@
     340,
     200
    ],
-   "bytes": 61860
+   "bytes": 38152
   },
   "tuner-glass": {
    "w": 340,
    "h": 200,
-   "px": 3.0,
+   "px": 2.0,
    "role": "glass",
    "note": "over the needle: rim, cover of the axle, pane",
-   "bytes": 74514
+   "bytes": 12912
   },
   "tuner-needle": {
    "w": 24,
@@ -294,15 +294,15 @@
     -50,
     50
    ],
-   "bytes": 2402
+   "bytes": 1046
   },
   "window-glass": {
    "w": 312,
    "h": 112,
-   "px": 3.0,
+   "px": 2.0,
    "role": "glass",
    "note": "over the reels, at `window` of the shape tape",
-   "bytes": 66574
+   "bytes": 13812
   }
  }
 }

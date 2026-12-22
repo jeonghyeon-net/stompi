@@ -105,6 +105,18 @@
   opacity: 0.6;
 }
 
+.says b {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stepper b {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .quiet .note b,
 .away .note b {
   color: #3a4047;
@@ -119,25 +131,19 @@
   transform: scaleX(-1);
 }
 
+.ok .arrow {
+  fill: #06210a;
+}
+
 .low .arrow:first-child,
 .high .arrow:last-child {
   fill: var(--accent);
   filter: drop-shadow(0 0 12px rgb(255 181 71 / 0.6));
 }
 
-.ok .arrow {
-  fill: #06210a;
-}
-
 .says {
   text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-.says b {
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.2;
 }
 
 .says p {
@@ -175,12 +181,6 @@
   place-content: center;
   justify-items: center;
   line-height: 1.15;
-}
-
-.stepper b {
-  font-size: 18px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .stepper small {
