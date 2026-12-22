@@ -207,7 +207,7 @@
 }
 
 .live .steps small {
-  --lines: 1;
+  --lines: 2;
   color: var(--soft);
   font-size: var(--body);
 }

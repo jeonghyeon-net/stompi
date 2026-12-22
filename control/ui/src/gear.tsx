@@ -57,7 +57,7 @@ export function Gear(properties: { kind: string; on?: boolean; photo?: string })
 
 /** The gear of a chain in a row, on a cable that glows for the one that plays. */
 export const Strip = (properties: { gear: { kind: string; on?: boolean; photo?: string }[]; lit?: boolean }) => (
-  <div class="strip" classList={{ lit: properties.lit }}>
+  <div class="strip" classList={{ lit: properties.lit, many: properties.gear.length > 12 }}>
     <For each={properties.gear}>{(face) => <Gear {...face} />}</For>
   </div>
 );

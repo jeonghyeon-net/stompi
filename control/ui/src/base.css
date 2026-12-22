@@ -679,10 +679,12 @@ nav .dot {
 }
 
 .text .bone {
+  display: block;
   height: 14px;
 }
 
-.text .bone + .bone {
+.text .bone + .bone,
+.text small .bone {
   width: 55%;
   margin-top: 6px;
 }

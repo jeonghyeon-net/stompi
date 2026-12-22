@@ -100,3 +100,14 @@
   flex: 0 1 64px;
   height: 100%;
 }
+
+/* More than fits goes on out of sight. */
+.strip.many {
+  justify-content: flex-start;
+  overflow: hidden;
+  mask: linear-gradient(to left, transparent, #000 56px);
+}
+
+.many .gear {
+  flex: 0 0 38px;
+}

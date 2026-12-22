@@ -110,9 +110,9 @@
 /* Each block is a foot switch: a lamp beside its name says whether it is on. */
 .lamp {
   display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 8px;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
   border-radius: 50%;
   background: var(--on);
   box-shadow: 0 0 6px rgb(123 226 123 / 0.7);

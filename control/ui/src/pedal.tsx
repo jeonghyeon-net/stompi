@@ -147,7 +147,7 @@ export function Pedal() {
 
 const Vital = (properties: { title: string; value?: string; bad?: boolean }) => (
   <div>
-    <dd classList={{ danger: properties.bad }}>{properties.value ?? "–"}</dd>
+    <dd classList={{ danger: properties.bad }}>{properties.value || "–"}</dd>
     <dt>{properties.title}</dt>
   </div>
 );
