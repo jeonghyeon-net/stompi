@@ -47,9 +47,9 @@ type speakerBox struct {
 // was measured of real cabinets of its size.
 var boxes = [...]speakerBox{
 	{speakerBell{210, 0.9, 0}, [3]speakerBell{{130, 1, 3.1}, {340, 1, 7}, {1860, 1.3, 5.4}}, 2300, 2, 4000, 0, -5.8},
-	{speakerBell{120, 1.2, 0}, [3]speakerBell{{120, 0.7, -9}, {440, 1.8, -1.5}, {2290, 0.8, -9}}, 1900, 2, 3710, 0, 2.9},
+	{speakerBell{120, 1.2, 0}, [3]speakerBell{{120, 0.7, -9}, {440, 1.8, -1.5}, {2290, 0.8, -9}}, 1900, 2, 4500, 0, 2.9},
 	{speakerBell{100, 0.6, 0}, [3]speakerBell{{100, 0.5, -9}, {790, 0.5, -8.9}, {1950, 1.8, -2.9}}, 2100, 2, 3810, 32, 7.2},
-	{speakerBell{100, 0.6, 0}, [3]speakerBell{{120, 1.8, 2.2}, {550, 0.6, -2.2}, {1260, 1.3, -3.5}}, 1600, 2, 3990, 30, 0.2},
+	{speakerBell{100, 0.6, 0}, [3]speakerBell{{120, 1.8, 3.7}, {550, 0.6, -2.2}, {1260, 1.3, -3.5}}, 1600, 2, 4800, 30, 0.2},
 	{speakerBell{50, 1.1, 0}, [3]speakerBell{{80, 1.8, -3.1}, {280, 0.5, -6.4}, {3500, 0.5, -6.9}}, 1100, 3, 2810, 0, 3.0},
 	{speakerBell{60, 1.6, 0}, [3]speakerBell{{170, 0.5, -3.8}, {440, 1.2, -4.4}, {2420, 0.5, -9}}, 1900, 2, 3740, 26, 1.4},
 }
@@ -65,7 +65,7 @@ type capsule struct {
 // The boxes were measured with the first of them.
 var capsules = [...]capsule{
 	{speakerBell{250, 0.7, 0}, speakerBell{5000, 0.9, 0}, 0, 1, 0},
-	{speakerBell{90, 0.8, 5}, speakerBell{2500, 0.6, -8}, 13, 0.6, -0.5},
+	{speakerBell{90, 0.7, 7}, speakerBell{4000, 0.7, -7}, 7, 0.6, -0.5},
 	{speakerBell{200, 0.7, 4.5}, speakerBell{4000, 0.7, -7}, -9, 1.3, -3.5},
 }
 
@@ -219,20 +219,38 @@ func (c *speakerCone) run(samples []float32, percent float32) {
 	}
 }
 
-// speakerRoom is a small room: eight delays that feed each other, whose highs die
-// first.
+// speakerRoom is a small room: walls that scatter the sound, and eight delays that
+// feed each other, whose highs die first.
 type speakerRoom struct {
-	lines [8]*signal.Line
-	back  [8]float32
-	damp  [8]float32
+	scatter     *diffuser
+	left, right [slab]float32
+	lines       [8]*signal.Line
+	back        [8]float32
+	damp        [8]float32
 }
 
 func newSpeakerRoom() *speakerRoom {
-	room := &speakerRoom{}
+	room := &speakerRoom{scatter: newDiffuser(12)}
 	for i, milliseconds := range [8]float64{7.1, 9.7, 12.3, 15.1, 18.7, 22.3, 26.9, 31.3} {
 		room.lines[i] = signal.NewLine(int(milliseconds * Rate / 1000))
 	}
 	return room
+}
+
+// add adds what comes back from the room.
+func (c *speakerRoom) add(samples []float32, room *signal.Smooth, wanted float32) {
+	for len(samples) > 0 {
+		count := min(slab, len(samples))
+		left, right := c.left[:count], c.right[:count]
+		copy(left, samples)
+		copy(right, samples)
+		c.scatter.play(left, right, 0.6)
+		for i := range count {
+			l, r := c.next(left[i], right[i])
+			samples[i] += room.Next(wanted) * 0.6 * (l + r)
+		}
+		samples = samples[count:]
+	}
 }
 
 // next returns what comes back from the left and from the right.
@@ -263,15 +281,13 @@ func newSpeaker() *speakerCabinet {
 func (s *speakerCabinet) Process(samples, knobs []float32, _ *Context) {
 	// the further the microphone, the more it hears of the room
 	room, level := knobs[6]/100*(0.7+0.3*signal.Log2(knobs[3])/3.3), signal.Gain(knobs[9])
-	level /= float32(math.Sqrt(float64(1 + 2.9*room*room))) // the walls make it no louder
+	level /= float32(math.Sqrt(float64(1 + 6.5*room*room))) // the walls make it no louder
 	if !s.ready {
 		s.ready, s.room.Value, s.level.Value = true, room, level
 	}
 	s.cone.run(samples, knobs[5])
 	s.microphone.run(samples, microphoneSpot{choice(knobs[0], len(boxes)), choice(knobs[1], len(capsules)), float64(knobs[2]) / 100, float64(knobs[4]) / 60,
 		float64(knobs[3]), float64(knobs[7]), float64(knobs[8])})
-	for i, v := range samples {
-		l, r := s.walls.next(v, v)
-		samples[i] = (v + s.room.Next(room)*0.6*(l+r)) * s.level.Next(level)
-	}
+	s.walls.add(samples, &s.room, room)
+	s.level.Scale(samples, level)
 }
