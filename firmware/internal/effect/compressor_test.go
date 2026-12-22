@@ -30,27 +30,27 @@ func TestCompressorCurve(t *testing.T) {
 
 func TestCompressorTimes(t *testing.T) {
 	k := Find("compressor")
-	b := k.New().(*compressor)
-	// a step from -40 dB to 0 dB, which the threshold at -20 dB and a ratio
+	b := k.New()
+	c := b.(*link).leveller.(*compressor)
+	// a sine that steps from -40 dB to 0 dB, which the threshold at -20 dB and a ratio
 	// of 20 take 19 dB off, then back
-	in := make([]float32, 2*Rate)
+	in := sine(3000, 1, 2*Rate)
 	for i := range in {
-		in[i] = 0.01
-		if i >= Rate/2 && i < Rate {
-			in[i] = 1
+		if i < Rate/2 || i >= Rate {
+			in[i] *= 0.01
 		}
 	}
 	var cut []float32
 	values := map[string]float32{"threshold": -20, "ratio": 20, "knee": 0, "attack": 10, "release": 200}
 	play(b, k, in, func(n int, p []float32) {
 		with(k, values)(n, p)
-		cut = append(cut, b.cut)
+		cut = append(cut, c.cut.now)
 	})
 	final := float32(19)
 	crossing := func(from int, above bool, level float32) float64 {
-		for n := from / 64; n < len(cut); n++ {
+		for n := from / Frames; n < len(cut); n++ {
 			if cut[n] >= level == above {
-				return float64(n*64-from) / Rate * 1000
+				return float64(n*Frames-from) / Rate * 1000
 			}
 		}
 		return math.Inf(1)

@@ -1,0 +1,58 @@
+package effect
+
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+)
+
+func init() {
+	register(&Kind{Name: "widener", Title: "Stereo Widener", Group: "utility",
+		About: "Makes the picture wider and keeps the lows centred",
+		New:   func() Block { return wide(&widener{line: dsp.NewDelay(Rate / 20)}) },
+		Params: []Param{
+			percentKnob("width", "Width", 0, 70),
+			{Name: "spread", Title: "Spread", Unit: "ms", Min: 0.5, Max: 35, Default: 11, Log: true},
+			{Name: "lows", Title: "Mono below", Unit: "Hz", Min: 20, Max: 2000, Default: 120, Log: true},
+		}})
+}
+
+// widener makes a wide sound of a mono one: a late copy, its phase stirred by
+// all-passes, goes to the left as it is and to the right upside down. Added up
+// to mono the two cancel and only the sound that came in is left. The lows
+// stay in the middle.
+type widener struct {
+	line   *dsp.Delay
+	stir   [4]dsp.Allpass
+	cut    [2]dsp.SVF
+	hz     glide
+	spread glide
+	width  ease
+}
+
+// stirs are where the all-passes turn the phase, in Hz.
+var stirs = [4]float32{dsp.AllpassGain(250), dsp.AllpassGain(800), dsp.AllpassGain(2200), dsp.AllpassGain(6000)}
+
+func (w *widener) ProcessStereo(l, r, p []float32, _ *Context) {
+	first := w.hz.aim(p[2])
+	w.spread.aim(p[1])
+	for i := range l {
+		if w.hz.next() || first {
+			first = false
+			w.cut[0].Tune(w.hz.hz(), math.Sqrt2/2)
+			w.cut[1].Tune(w.hz.hz(), math.Sqrt2/2)
+		}
+		w.spread.next()
+		mid, side := 0.5*(l[i]+r[i]), 0.5*(l[i]-r[i])
+		w.line.Write(mid)
+		late := w.line.Read(dsp.Exp2(w.spread.now) * (Rate / 1000))
+		for n := range w.stir {
+			late = w.stir[n].Process(late, stirs[n])
+		}
+		width := w.width.next(p[0] / 70)
+		_, _, side = w.cut[0].Process(side + width*late)
+		// as loud as it came in
+		g := 1 / (1 + 0.25*width*width)
+		l[i], r[i] = g*(mid+side), g*(mid-side)
+	}
+}

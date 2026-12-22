@@ -1,0 +1,293 @@
+package effect
+
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+)
+
+// The parts that the delays share.
+
+// echoKnobs are the knobs of a delay: these four first, then its own.
+func echoKnobs(ms, feedback, mix float32, own ...Param) []Param {
+	return append([]Param{
+		{Name: "time", Title: "Time", Unit: "ms", Min: 20, Max: 2000, Default: ms, Log: true},
+		sweepSync,
+		percentKnob("feedback", "Feedback", 0, feedback),
+		percentKnob("mix", "Mix", 0, mix),
+	}, own...)
+}
+
+func cutKnobs(low, high float32, own ...Param) []Param {
+	return append([]Param{
+		{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 1500, Default: low, Log: true},
+		{Name: "high", Title: "High cut", Unit: "Hz", Min: 500, Max: 20000, Default: high, Log: true},
+	}, own...)
+}
+
+// longestDelay is the most seconds of the time knob, and of a synced time,
+// halved until it fits.
+const longestDelay = 2.0
+
+// newLine makes a line for a number of the longest delays, and what moves.
+func newLine(times float32) *dsp.Delay { return dsp.NewDelay(int((times*longestDelay + 0.4) * Rate)) }
+
+// noteTime returns the frames of a time in ms, or of a note.
+func noteTime(ms, sync float32, c *Context) float32 {
+	seconds := ms / 1000
+	if s := Seconds(sync, c); s > 0 {
+		for s > longestDelay {
+			s /= 2
+		}
+		seconds = s
+	}
+	return min(max(seconds, 0.002), longestDelay) * Rate
+}
+
+// echo follows the first four knobs. Repeats may go on for as long as someone
+// plays, but 5 s after the last sound they begin to die away, whatever the
+// feedback, so that nothing rings on for ever.
+type echo struct {
+	rest
+	time               float32 // frames, where the knob is
+	gain, wetTo, dryTo float32
+	feedback, wet, dry dsp.Smooth
+	silent             int     // frames since the last sound came in
+	loud               float32 // the most that was heard of the repeats
+	started            bool
+}
+
+// asleep starts a block of frames, and reports whether there is nothing to do.
+func (e *echo) asleep(l, r, p []float32, c *Context) bool {
+	first := e.rest.asleep(l)
+	in := e.in
+	if e.rest.asleep(r) && first {
+		return true
+	}
+	e.in, e.loud = max(e.in, in), 0
+	if e.silent += len(l); e.in > 0.002 {
+		e.silent = 0
+	}
+	e.time = noteTime(p[0], p[1], c)
+	e.gain = 0.98 * p[2] / 100
+	if late := min(float32(e.silent)/(5*Rate)-1, 1); late > 0 {
+		// down to a loss of 60 dB in 10 s, and more for what a loop adds
+		e.gain = min(e.gain, 1.2+late*(0.75*dsp.Exp2(-9.966*e.time/(10*Rate))-1.2))
+	}
+	e.wetTo, e.dryTo = balance(p[3])
+	if !e.started {
+		e.started = true
+		e.feedback.Value, e.wet.Value, e.dry.Value = e.gain, e.wetTo, e.dryTo
+	}
+	return false
+}
+
+// preamp drives the sound into a delay, louder for more drive but by less. It
+// bends by x/√(1+x²), at twice the rate; the mean of that from one frame a to
+// the next b, which keeps aliases away as the clippers of dsp do, is
+// (a+b)/(√(1+a²)+√(1+b²)). A bias bends one side more than the other.
+type preamp struct {
+	twice     dsp.Oversampler
+	gain      dsp.Smooth
+	bias      float32
+	was, root float32
+}
+
+func newPreamp(bias float32) preamp {
+	return preamp{gain: dsp.Smooth{Value: 1}, bias: bias, was: bias, root: root(bias)}
+}
+
+func root(x float32) float32 { return float32(math.Sqrt(float64(1 + x*x))) }
+
+func (a *preamp) bend(x float32) float32 {
+	x += a.bias
+	r := root(x)
+	y := (x + a.was) / (r + a.root)
+	a.was, a.root = x, r
+	return y - a.bias/root(a.bias)
+}
+
+func (a *preamp) next(x, gain float32) float32 {
+	g := a.gain.Next(gain)
+	u, v := a.twice.Up(g * x)
+	return a.twice.Down(a.bend(u), a.bend(v)) * (0.4 + 0.6/g)
+}
+
+// back returns the gain of the feedback, a frame on.
+func (e *echo) back() float32 { return e.feedback.Next(e.gain) }
+
+// mix returns a frame of the sound with its repeats.
+func (e *echo) mix(in, y float32) float32 {
+	e.loud = max(e.loud, y, -y)
+	return e.dry.Next(e.dryTo)*in + e.wet.Next(e.wetTo)*y
+}
+
+// mix2 is mix for both sides, whose repeats are louder by 3 dB, since each is
+// mostly heard on one side alone.
+func (e *echo) mix2(l, r, left, right float32) (float32, float32) {
+	e.loud = max(e.loud, left, -left, right, -right)
+	dry, wet := e.dry.Next(e.dryTo), 1.41*e.wet.Next(e.wetTo)
+	return dry*l + wet*left, dry*r + wet*right
+}
+
+// update ends a block of frames. After 10 s no head finds anything but silence.
+func (e *echo) update(frames int) { e.rest.update(e.loud, frames, 10*Rate) }
+
+// tuned follows the knob of a frequency, a block of frames at a time, evenly in
+// octaves.
+type tuned struct{ octave, hz float32 }
+
+func (t *tuned) next(hz float32) float32 {
+	o := dsp.Log2(hz)
+	if t.hz == 0 {
+		t.octave = o
+	}
+	t.octave += 0.1 * (o - t.octave)
+	t.hz = dsp.Exp2(t.octave)
+	return t.hz
+}
+
+// cuts are the filters of a loop, which take away more with every repeat.
+type cuts struct {
+	low, high   dsp.SVF
+	least, most tuned
+}
+
+func (f *cuts) tune(low, high float32) {
+	f.low.Tune(f.least.next(low), 0.707)
+	f.high.Tune(f.most.next(high), 0.707)
+}
+
+func (f *cuts) cut(x float32) float32 {
+	_, _, x = f.low.Process(x)
+	x, _, _ = f.high.Process(x)
+	return x
+}
+
+// ago reads a line between frames, counting from the frame to be written next.
+func ago(line *dsp.Delay, frames float32) float32 { return line.Read(frames - 1) }
+
+const headFade = Rate / 25 // frames that a head takes to jump
+
+// head reads a line some frames back. It jumps to a new place by a crossfade,
+// so that the pitch stays.
+type head struct {
+	at, to int
+	fade   float32
+}
+
+func (h *head) aim(frames float32) {
+	n := int(frames + 0.5)
+	if h.at == 0 {
+		h.at = n
+	}
+	if h.fade == 0 && n != h.at {
+		h.to, h.fade = n, 1.0/headFade
+	}
+}
+
+func (h *head) read(line *dsp.Delay) float32 {
+	y := line.At(h.at)
+	if h.fade > 0 {
+		y += curve(h.fade) * (line.At(h.to) - y)
+		if h.fade += 1.0 / headFade; h.fade >= 1 {
+			h.at, h.fade = h.to, 0
+		}
+	}
+	return y
+}
+
+// reel is a time that glides to a new one, as the speed of a tape does, and
+// bends the pitch on the way, by an octave down or a fifth up at most.
+type reel struct{ at, speed float32 }
+
+func (r *reel) next(target float32) float32 {
+	if r.at == 0 {
+		r.at = target
+	}
+	r.speed += 0.002 * (min(max((target-r.at)*(1.0/(0.2*Rate)), -0.5), 0.5) - r.speed)
+	r.at += r.speed
+	return r.at
+}
+
+// follow is a slower dsp.Smooth, for what pulls at a time and so at the pitch.
+func follow(s *dsp.Smooth, target float32) float32 {
+	s.Value += 0.0002 * (target - s.Value)
+	return s.Value
+}
+
+// balance returns the gains of the wet and the dry sound for a mix in percent:
+// both are full in the middle.
+func balance(percent float32) (wet, dry float32) {
+	m := percent / 100
+	return min(1, 2*m), min(1, 2-2*m)
+}
+
+func octaves(hz float32) float32 { return float32(math.Log2(float64(hz))) }
+func hertz(v float32) float32    { return float32(math.Exp2(float64(v))) }
+
+// drift wanders between random values, smoothly, a new one every half a
+// second or so, so that tape wow is not a plain sine.
+type drift struct {
+	seed           uint32
+	from, to, t, s float32
+}
+
+func (d *drift) next() float32 {
+	d.t += d.s
+	if d.t >= 1 || d.s == 0 {
+		d.from, d.t = d.to, 0
+		d.to = 2*d.random() - 1
+		d.s = 1 / ((0.25 + 0.5*d.random()) * Rate)
+	}
+	return d.from + (d.to-d.from)*curve(d.t)
+}
+
+// random is a xor shift generator: cheap and enough for wandering.
+func (d *drift) random() float32 {
+	d.seed ^= d.seed << 13
+	d.seed ^= d.seed >> 17
+	d.seed ^= d.seed << 5
+	return float32(d.seed>>8) / (1 << 24)
+}
+
+// rest lets a block with a tail stop working once its input and its output
+// have been silent for a while: it forgets the dust left in its lines, which
+// would otherwise sink into denormals, and costs nothing until a sound comes.
+// A block whose lines hold only silence by then needs no clear.
+type rest struct {
+	quiet  int
+	sleeps bool
+	in     float32
+	clear  func()
+}
+
+const dust = 1e-7 // -140 dB
+
+// asleep reports whether the block may skip this input.
+func (r *rest) asleep(x []float32) bool {
+	r.in = 0
+	for _, v := range x {
+		r.in = max(r.in, v, -v)
+	}
+	if r.sleeps && r.in < dust {
+		return true
+	}
+	r.sleeps = false
+	return false
+}
+
+// update counts the frames in which the input and the tail, at its loudest,
+// were silent, and clears the block once they reach after.
+func (r *rest) update(tail float32, frames, after int) {
+	if max(r.in, tail) >= dust {
+		r.quiet = 0
+		return
+	}
+	if r.quiet += frames; r.quiet >= after {
+		if r.clear != nil {
+			r.clear()
+		}
+		r.quiet, r.sleeps = 0, true
+	}
+}

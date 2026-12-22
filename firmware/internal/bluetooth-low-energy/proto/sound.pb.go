@@ -25,6 +25,7 @@ const (
 type SoundState struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Bypass        bool                   `protobuf:"varint,1,opt,name=bypass,proto3" json:"bypass,omitempty"`
+	Settings      *SoundSettings         `protobuf:"bytes,2,opt,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -66,6 +67,73 @@ func (x *SoundState) GetBypass() bool {
 	return false
 }
 
+func (x *SoundState) GetSettings() *SoundSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type SoundSettings struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Input         float32                `protobuf:"fixed32,1,opt,name=input,proto3" json:"input,omitempty"`   // dB, before the chain
+	Output        float32                `protobuf:"fixed32,2,opt,name=output,proto3" json:"output,omitempty"` // dB, after it
+	Mono          bool                   `protobuf:"varint,3,opt,name=mono,proto3" json:"mono,omitempty"`      // the same sound on both sides of the output
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SoundSettings) Reset() {
+	*x = SoundSettings{}
+	mi := &file_sound_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SoundSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SoundSettings) ProtoMessage() {}
+
+func (x *SoundSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_sound_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SoundSettings.ProtoReflect.Descriptor instead.
+func (*SoundSettings) Descriptor() ([]byte, []int) {
+	return file_sound_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SoundSettings) GetInput() float32 {
+	if x != nil {
+		return x.Input
+	}
+	return 0
+}
+
+func (x *SoundSettings) GetOutput() float32 {
+	if x != nil {
+		return x.Output
+	}
+	return 0
+}
+
+func (x *SoundSettings) GetMono() bool {
+	if x != nil {
+		return x.Mono
+	}
+	return false
+}
+
 type SetBypassRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Bypass        bool                   `protobuf:"varint,1,opt,name=bypass,proto3" json:"bypass,omitempty"`
@@ -75,7 +143,7 @@ type SetBypassRequest struct {
 
 func (x *SetBypassRequest) Reset() {
 	*x = SetBypassRequest{}
-	mi := &file_sound_proto_msgTypes[1]
+	mi := &file_sound_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -87,7 +155,7 @@ func (x *SetBypassRequest) String() string {
 func (*SetBypassRequest) ProtoMessage() {}
 
 func (x *SetBypassRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sound_proto_msgTypes[1]
+	mi := &file_sound_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -100,7 +168,7 @@ func (x *SetBypassRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBypassRequest.ProtoReflect.Descriptor instead.
 func (*SetBypassRequest) Descriptor() ([]byte, []int) {
-	return file_sound_proto_rawDescGZIP(), []int{1}
+	return file_sound_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *SetBypassRequest) GetBypass() bool {
@@ -114,15 +182,21 @@ var File_sound_proto protoreflect.FileDescriptor
 
 const file_sound_proto_rawDesc = "" +
 	"\n" +
-	"\vsound.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"$\n" +
+	"\vsound.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"W\n" +
 	"\n" +
 	"SoundState\x12\x16\n" +
-	"\x06bypass\x18\x01 \x01(\bR\x06bypass\"*\n" +
+	"\x06bypass\x18\x01 \x01(\bR\x06bypass\x121\n" +
+	"\bsettings\x18\x02 \x01(\v2\x15.stompi.SoundSettingsR\bsettings\"Q\n" +
+	"\rSoundSettings\x12\x14\n" +
+	"\x05input\x18\x01 \x01(\x02R\x05input\x12\x16\n" +
+	"\x06output\x18\x02 \x01(\x02R\x06output\x12\x12\n" +
+	"\x04mono\x18\x03 \x01(\bR\x04mono\"*\n" +
 	"\x10SetBypassRequest\x12\x16\n" +
-	"\x06bypass\x18\x01 \x01(\bR\x06bypass2}\n" +
+	"\x06bypass\x18\x01 \x01(\bR\x06bypass2\xb3\x01\n" +
 	"\x05Sound\x125\n" +
 	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x12.stompi.SoundState0\x01\x12=\n" +
-	"\tSetBypass\x12\x18.stompi.SetBypassRequest\x1a\x16.google.protobuf.EmptyB\x9f\x01\n" +
+	"\tSetBypass\x12\x18.stompi.SetBypassRequest\x1a\x16.google.protobuf.Empty\x124\n" +
+	"\x03Set\x12\x15.stompi.SoundSettings\x1a\x16.google.protobuf.EmptyB\x9f\x01\n" +
 	"\n" +
 	"com.stompiB\n" +
 	"SoundProtoP\x01ZMgithub.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto\xa2\x02\x03SXX\xaa\x02\x06Stompi\xca\x02\x06Stompi\xe2\x02\x12Stompi\\GPBMetadata\xea\x02\x06Stompib\x06proto3"
@@ -139,22 +213,26 @@ func file_sound_proto_rawDescGZIP() []byte {
 	return file_sound_proto_rawDescData
 }
 
-var file_sound_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_sound_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_sound_proto_goTypes = []any{
 	(*SoundState)(nil),       // 0: stompi.SoundState
-	(*SetBypassRequest)(nil), // 1: stompi.SetBypassRequest
-	(*emptypb.Empty)(nil),    // 2: google.protobuf.Empty
+	(*SoundSettings)(nil),    // 1: stompi.SoundSettings
+	(*SetBypassRequest)(nil), // 2: stompi.SetBypassRequest
+	(*emptypb.Empty)(nil),    // 3: google.protobuf.Empty
 }
 var file_sound_proto_depIdxs = []int32{
-	2, // 0: stompi.Sound.Watch:input_type -> google.protobuf.Empty
-	1, // 1: stompi.Sound.SetBypass:input_type -> stompi.SetBypassRequest
-	0, // 2: stompi.Sound.Watch:output_type -> stompi.SoundState
-	2, // 3: stompi.Sound.SetBypass:output_type -> google.protobuf.Empty
-	2, // [2:4] is the sub-list for method output_type
-	0, // [0:2] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	1, // 0: stompi.SoundState.settings:type_name -> stompi.SoundSettings
+	3, // 1: stompi.Sound.Watch:input_type -> google.protobuf.Empty
+	2, // 2: stompi.Sound.SetBypass:input_type -> stompi.SetBypassRequest
+	1, // 3: stompi.Sound.Set:input_type -> stompi.SoundSettings
+	0, // 4: stompi.Sound.Watch:output_type -> stompi.SoundState
+	3, // 5: stompi.Sound.SetBypass:output_type -> google.protobuf.Empty
+	3, // 6: stompi.Sound.Set:output_type -> google.protobuf.Empty
+	4, // [4:7] is the sub-list for method output_type
+	1, // [1:4] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_sound_proto_init() }
@@ -168,7 +246,7 @@ func file_sound_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sound_proto_rawDesc), len(file_sound_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

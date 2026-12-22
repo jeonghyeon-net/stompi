@@ -1,20 +1,16 @@
 package effect
 
-import (
-	"math"
-
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
-)
-
 func init() {
-	register(&Kind{Name: "gate", Title: "Noise Gate", Group: "dynamics", New: func() Block { return &gate{} },
+	register(&Kind{Name: "gate", Title: "Noise Gate", Group: "dynamics",
+		About: "Silence between the notes",
+		New:   func() Block { return linked(&gate{}) },
 		Params: []Param{
-			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -96, Max: 0, Default: -60},
-			{Name: "hysteresis", Title: "Hysteresis", Unit: "dB", Min: 0, Max: 12, Default: 6},
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.1, Max: 20, Default: 1, Log: true},
+			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -70, Max: 0, Default: -34},
+			{Name: "hysteresis", Title: "Hysteresis", Unit: "dB", Min: 0, Max: 24, Default: 4},
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.1, Max: 200, Default: 1, Log: true},
 			{Name: "hold", Title: "Hold", Unit: "ms", Min: 0, Max: 500, Default: 20},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 2000, Default: 150, Log: true},
-			{Name: "range", Title: "Range", Unit: "dB", Min: -96, Max: 0, Default: -80},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 2000, Default: 60, Log: true},
+			{Name: "range", Title: "Range", Unit: "dB", Min: -60, Max: 0, Default: -60},
 		}})
 }
 
@@ -30,18 +26,18 @@ type gate struct {
 	level float32 // gain in dB
 }
 
-func (g *gate) Process(x, p []float32, _ *Context) {
-	open := float32(math.Pow(10, float64(p[0])/10))
-	shut := open * float32(math.Pow(10, -float64(p[1])/10))
-	attack := 1 - float32(math.Exp(-1/float64(p[2]/1000*Rate)))
-	release := 1 - float32(math.Exp(-1/float64(p[4]/1000*Rate)))
+func (g *gate) gains(out, l, r, p []float32) {
+	open := fromDecibels(2 * p[0])
+	shut := open * fromDecibels(-2*p[1])
+	attack, release := pace(p[2]), pace(p[4])
 	hold := int(p[3] / 1000 * Rate)
 	const detect = 1.0 / (0.005 * Rate)
 	if g.gain == 0 {
-		g.level, g.gain = p[5], dsp.DB(p[5])
+		g.level, g.gain = p[5], fromDecibels(p[5])
 	}
-	for i := range x {
-		g.power += detect * (x[i]*x[i] - g.power)
+	for i := range out {
+		v := louder(l[i], r[i])
+		g.power += detect * (v*v - g.power)
 		switch {
 		case g.power > open:
 			g.open, g.held = true, 0
@@ -59,8 +55,8 @@ func (g *gate) Process(x, p []float32, _ *Context) {
 		}
 		if d := target - g.level; d > 1e-3 || d < -1e-3 {
 			g.level += rate * d
-			g.gain = dsp.DB(g.level)
+			g.gain = fromDecibels(g.level)
 		}
-		x[i] *= g.gain
+		out[i] = g.gain
 	}
 }

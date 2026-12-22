@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
@@ -46,8 +47,12 @@ Future<void> main() async {
   }
 
   // iOS takes the socket away from an app that is not on the screen.
-  var server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
-    ..listen(answer);
+  // The page keeps what it knows, such as the TONE3000 account, by its address.
+  var server = await HttpServer.bind(
+    InternetAddress.loopbackIPv4,
+    47830,
+  ).catchError((_) => HttpServer.bind(InternetAddress.loopbackIPv4, 0));
+  server.listen(answer);
   final port = server.port;
   AppLifecycleListener(
     onHide: () => server.close(force: true),
@@ -57,6 +62,16 @@ Future<void> main() async {
 
   final view = WebViewController();
   await view.setJavaScriptMode(JavaScriptMode.unrestricted);
+  await view.setNavigationDelegate(
+    NavigationDelegate(
+      onNavigationRequest: (request) {
+        final address = Uri.parse(request.url);
+        if (address.host == '127.0.0.1') return NavigationDecision.navigate;
+        launchUrl(address, mode: LaunchMode.externalApplication).ignore();
+        return NavigationDecision.prevent;
+      },
+    ),
+  );
   // iOS opens files for <input type=file> by itself, Android asks the app.
   if (view.platform case final AndroidWebViewController android) {
     await android.setOnShowFileSelector((_) async {

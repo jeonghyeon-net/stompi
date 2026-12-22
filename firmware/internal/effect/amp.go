@@ -6,7 +6,9 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "amp", Title: "NAM", Group: "amp", Files: "models", New: func() Block { return &amp{} },
+	register(&Kind{Name: "amp", Title: "NAM", Group: "amp",
+		About: "A model of a real amp, from TONE3000",
+		Files: "models", New: func() Block { return &amp{} },
 		Params: []Param{
 			{Name: "input", Title: "Input", Unit: "dB", Min: -24, Max: 24},
 			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 24},

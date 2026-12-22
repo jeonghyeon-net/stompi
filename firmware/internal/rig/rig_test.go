@@ -2,9 +2,13 @@ package rig
 
 import (
 	"context"
+	"io"
 	"io/fs"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -169,5 +173,46 @@ func TestTempo(t *testing.T) {
 	r.Receive(midi.Message{Status: 0xb0, Data: [2]byte{80, 127}})
 	if *bypassed != 1 {
 		t.Error("a footswitch did not switch the bypass")
+	}
+}
+
+const impulse = "RIFF\x26\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00\x77\x01\x00\x02\x00\x10\x00data\x02\x00\x00\x00\xff\x7f"
+
+// A file from the internet keeps where it came from, plays in a preset under
+// a new name, and leaves the preset in one piece when it is gone.
+func TestFiles(t *testing.T) {
+	ctx, ok := context.Background(), check(t)
+	dir := t.TempDir()
+	r, _, _ := open(t, dir)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		if q.Header.Get("Authorization") != "Bearer secret" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = io.WriteString(w, impulse)
+	}))
+	defer server.Close()
+	f := &proto.File{Folder: "impulses", Name: "a.wav", Source: &proto.Source{Tone: 7, Title: "A cabinet"}}
+	if _, err := r.Fetch(ctx, &proto.FetchRequest{File: f, Url: server.URL, Token: "wrong"}); err == nil {
+		t.Error("fetched without the right token")
+	}
+	ok(r.Fetch(ctx, &proto.FetchRequest{File: f, Url: server.URL, Token: "secret"}))
+	ok(r.Add(ctx, &proto.AddRequest{Kind: "level"}))
+	ok(r.Add(ctx, &proto.AddRequest{Kind: "cabinet"}))
+	ok(r.Choose(ctx, &proto.ChooseRequest{Id: r.state.Get().Chain[0].Id, File: "a.wav"}))
+	ok(r.Save(ctx, &proto.SaveRequest{Place: 3, Name: "Mine"}))
+	ok(r.RenameFile(ctx, &proto.RenameFileRequest{File: f, Name: "b.wav"}))
+	files := r.library.Get().Files
+	if len(files) != 1 || files[0].Name != "b.wav" || files[0].Source.GetTone() != 7 ||
+		files[0].Size != uint32(len(impulse)) || !slices.Equal(files[0].Presets, []uint32{3}) {
+		t.Errorf("files %v", files)
+	}
+	if b := r.state.Get().Chain[0]; b.File != "b.wav" {
+		t.Errorf("the chain plays %q", b.File)
+	}
+	ok(r.DeleteFile(ctx, files[0]))
+	ok(r.Load(ctx, &proto.PresetRequest{Place: 3}))
+	if c := r.state.Get().Chain; len(c) != 2 || c[0].File != "b.wav" {
+		t.Errorf("chain %v", c)
 	}
 }

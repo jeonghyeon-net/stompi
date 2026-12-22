@@ -19,12 +19,14 @@ func init() {
 	params := make([]Param, 0, 9)
 	for i := range 7 {
 		params = append(params, Param{Name: "band" + strconv.Itoa(i+1), Title: fmt.Sprintf("%g · %g Hz", centres[0][i], centres[1][i]),
-			Unit: "dB", Min: -12, Max: 12})
+			Unit: "dB", Min: -18, Max: 18})
 	}
 	params = append(params,
 		Param{Name: "voicing", Title: "Voicing", Choices: []string{"guitar", "bass"}, Max: 1},
 		Param{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12})
-	register(&Kind{Name: "eq", Title: "Graphic EQ", Group: "eq", Params: params, New: func() Block { return &graphic{level: dsp.Smooth{Value: 1}} }})
+	register(&Kind{Name: "eq", Title: "Graphic EQ", Group: "eq",
+		About:  "Seven sliders, voiced high or low",
+		Params: params, New: func() Block { return &graphic{level: dsp.Smooth{Value: 1}} }})
 }
 
 // graphic is seven bells an octave wide, of constant Q.

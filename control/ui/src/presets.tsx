@@ -21,7 +21,7 @@ export function save() {
   ask("Save preset", actions);
 }
 
-function load(place: number) {
+export function load(place: number) {
   const go = () => act(() => rig.load({ place })).then((done) => done && setTab("rig"));
   if (!rigState()?.changed) return go();
   const actions: Action[] = [{ label: "Discard and load", danger: true, run: go }];

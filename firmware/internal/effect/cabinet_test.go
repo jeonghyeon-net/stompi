@@ -131,7 +131,7 @@ func TestCabinetFormats(t *testing.T) {
 		b := loaded(t, file)
 		r := rand.New(rand.NewPCG(3, 4))
 		out := play(b, k, in, func(n int, p []float32) {
-			if n%(Rate/50) < 64 {
+			if n%(Rate/50) < Frames {
 				for i, param := range k.Params {
 					p[i] = param.Min + r.Float32()*(param.Max-param.Min)
 				}
@@ -220,14 +220,14 @@ func TestCabinetLoudness(t *testing.T) {
 func TestCabinetAllocs(t *testing.T) {
 	k := Find("cabinet")
 	c, p := loaded(t, encode(cabinetIR(48000, 5000, 0.3), 48000, 1, 24, 2, false)), k.Defaults()
-	x := make([]float32, 64)
+	x := make([]float32, Frames)
 	var ctx Context
 	if n := testing.AllocsPerRun(100, func() { c.Process(x, p, &ctx) }); n != 0 {
 		t.Errorf("%v allocations", n)
 	}
 }
 
-// BenchmarkCabinet measures a block of 64 frames, against 1333 µs.
+// BenchmarkCabinet measures a block, against 667 µs.
 func BenchmarkCabinet(b *testing.B) {
 	k := Find("cabinet")
 	in := guitar(1, 110)
@@ -235,14 +235,14 @@ func BenchmarkCabinet(b *testing.B) {
 		b.Run(strconv.Itoa(n), func(b *testing.B) {
 			ir := cabinetIR(48000, 5000, float64(n+96)/48000) // n taps once trimmed
 			c, p := loaded(b, encode(ir, 48000, 3, 32, 1, false)), k.Defaults()
-			x := make([]float32, 64)
+			x := make([]float32, Frames)
 			var ctx Context
 			start := time.Now()
 			for i := 0; b.Loop(); i++ {
-				copy(x, in[(i*64)%(len(in)-64):])
+				copy(x, in[(i*Frames)%(len(in)-Frames):])
 				c.Process(x, p, &ctx)
 			}
-			b.ReportMetric(100*float64(time.Since(start))/float64(b.N)/float64(1333*time.Microsecond), "%block")
+			b.ReportMetric(100*float64(time.Since(start))/float64(b.N)/float64(667*time.Microsecond), "%block")
 		})
 	}
 }

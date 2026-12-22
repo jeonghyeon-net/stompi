@@ -41,7 +41,7 @@ func TestAmp(t *testing.T) {
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
 	r := rand.New(rand.NewPCG(5, 6))
 	out := play(b, k, in, func(n int, p []float32) {
-		if n%(Rate/20) < 64 {
+		if n%(Rate/20) < Frames {
 			for i, param := range k.Params {
 				p[i] = param.Min + r.Float32()*(param.Max-param.Min)
 			}
@@ -51,7 +51,7 @@ func TestAmp(t *testing.T) {
 		t.Errorf("with knobs turned at random it reaches %.2f", p)
 	}
 	p := k.Defaults()
-	x := make([]float32, 64)
+	x := make([]float32, Frames)
 	ctx := &Context{Tempo: 120}
 	if n := testing.AllocsPerRun(100, func() {
 		copy(x, in)
@@ -94,7 +94,7 @@ func TestAmpDoesNotClick(t *testing.T) {
 				}
 			})
 		}
-		at := len(in) / 3 / 64 * 64
+		at := len(in) / 3 / Frames * Frames
 		before, after := step(run(len(in)), at), step(run(0), at)
 		turned := step(run(at), at)
 		t.Logf("%s from %g to %g: %.3g, against %.3g and %.3g", c.name, c.from, c.to, turned, before, after)

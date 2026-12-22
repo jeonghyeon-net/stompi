@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"path"
 	"slices"
 	"time"
@@ -23,14 +24,20 @@ func (r *Rig) Add(_ context.Context, q *proto.AddRequest) (*emptypb.Empty, error
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	k := effect.Find(q.Kind)
-	chain := r.state.Get().Chain
-	if k == nil || len(chain) >= most {
-		return service.Answer(fmt.Errorf("no room for a block of kind %q", q.Kind))
+	if k == nil {
+		return service.Answer(fmt.Errorf("no kind %q", q.Kind))
 	}
+	chain := slices.Clone(r.state.Get().Chain)
 	r.last++
-	b := &proto.Block{Id: r.last, Kind: k.Name, On: true, Values: k.Defaults()}
-	chain = slices.Insert(slices.Clone(chain), min(int(q.Place), len(chain)), b)
-	return service.Answer(r.play(chain, false))
+	b := &proto.Block{Id: r.last, Kind: k.Name, On: true, Values: k.Defaults(), File: q.File}
+	if i := find(chain, q.Replace); i >= 0 {
+		chain[i] = b
+		return service.Answer(r.play(chain, true))
+	}
+	if len(chain) >= most {
+		return service.Answer(fmt.Errorf("a chain has at most %d blocks", most))
+	}
+	return service.Answer(r.play(slices.Insert(chain, min(int(q.Place), len(chain)), b), false))
 }
 
 func (r *Rig) Remove(_ context.Context, q *proto.BlockRequest) (*emptypb.Empty, error) {
@@ -126,12 +133,13 @@ func (r *Rig) play(chain []*proto.Block, dip bool) error {
 		next.Slots = append(next.Slots, s)
 	}
 	for _, s := range next.Twins() {
-		if s.Twin != nil {
-			continue
+		if s.Twin == nil {
+			s.Twin = r.block(s.Kind, chain[slices.Index(next.Slots, s)].File)
 		}
-		var err error
-		if s.Twin, err = r.block(s.Kind, chain[slices.Index(next.Slots, s)].File); err != nil {
-			return err
+	}
+	for _, s := range next.Slots {
+		if r.slots[s.ID] == nil {
+			s.Warm()
 		}
 	}
 	r.engine.Use(next, dip)
@@ -150,25 +158,25 @@ func (r *Rig) slot(b *proto.Block) (*effect.Slot, error) {
 		return nil, fmt.Errorf("no kind %q", b.Kind)
 	}
 	r.last = max(r.last, b.Id)
-	block, err := r.block(k, b.File)
-	if err != nil {
-		return nil, err
-	}
-	return effect.NewSlot(b.Id, k, block, b.On, b.Values), nil
+	return effect.NewSlot(b.Id, k, r.block(k, b.File), b.On, b.Values), nil
 }
 
-func (r *Rig) block(k *effect.Kind, file string) (effect.Block, error) {
+// block makes a block of a kind. One whose file is gone passes the sound
+// through, so that the rest of its preset still plays.
+func (r *Rig) block(k *effect.Kind, file string) effect.Block {
 	block := k.New()
-	if l, ok := block.(effect.Loader); ok && file != "" && k.Files != "" {
-		data, err := fs.ReadFile(r.card, path.Join(k.Files, file))
-		if err != nil {
-			return nil, err
-		}
-		if err := l.Load(file, data); err != nil {
-			return nil, fmt.Errorf("%s: %w", file, err)
-		}
+	l, ok := block.(effect.Loader)
+	if !ok || file == "" || k.Files == "" {
+		return block
 	}
-	return block, nil
+	data, err := fs.ReadFile(r.card, path.Join(k.Files, file))
+	if err == nil {
+		err = l.Load(file, data)
+	}
+	if err != nil {
+		log.Printf("rig: %s: %v", file, err)
+	}
+	return block
 }
 
 // fadeOut waits until the blocks switched off have faded out.

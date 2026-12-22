@@ -1,0 +1,65 @@
+package effect
+
+import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+
+func init() {
+	register(&Kind{Name: "fet", Title: "Fast Compressor", Group: "dynamics",
+		About: "Fast and gritty: it grabs the pick and pumps",
+		New:   func() Block { return linked(&fet{}) },
+		Params: []Param{
+			{Name: "input", Title: "Input", Unit: "dB", Min: 0, Max: 48, Default: 24},
+			switchKnob("ratio", "Ratio", 0, "4", "20", "all"),
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.2, Max: 80, Default: 3, Log: true},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 80, Log: true},
+			percentKnob("grit", "Grit", 0, 60),
+			{Name: "output", Title: "Output", Unit: "dB", Min: -36, Max: 12, Default: -6},
+			percentKnob("mix", "Mix", 0, 100),
+		}})
+}
+
+// fetRatios are the choices of ratio: the slope, the threshold in dB, and how hard
+// the output stage is driven. With all of them in, the louder it gets the
+// more it turns down, so the sound ducks after a pick and then blooms.
+var fetRatios = [3]struct{ slope, threshold, drive float32 }{{0.75, -28, 0.9}, {0.97, -26, 6}, {1.4, -26, 8}}
+
+// fet is a compressor with a fixed threshold that the input is pushed into,
+// quick enough to bend single waves, whose transistor adds grit the more it
+// turns down.
+type fet struct {
+	cut                                   detector
+	input, slope, threshold, output, dirt ease
+	blend                                 ease
+	drives, outputs, blends               [MaxFrames]float32
+	over                                  [2]dsp.Oversampler
+	bite                                  [2]dsp.OnePole
+}
+
+func (f *fet) gains(g, l, r, p []float32) {
+	v := fetRatios[choice(p[1], len(fetRatios))]
+	attack, release := pace(p[2]), pace(p[3])
+	output := dsp.DB(p[5])
+	for i := range g {
+		input := f.input.next(p[0])
+		over := decibels(louder(l[i], r[i])) + input - f.threshold.next(v.threshold)
+		cut := f.cut.next(overshoot(over, f.slope.next(v.slope), 4), attack, release)
+		g[i] = fromDecibels(input - cut)
+		f.drives[i] = 1 + f.dirt.next(p[4]*p[4]/10000*v.drive)*(0.5+0.15*min(cut, 30))
+		f.outputs[i], f.blends[i] = f.output.next(output), f.blend.next(p[6]/100)
+	}
+}
+
+func (f *fet) voice(side int, x, g, _ []float32) {
+	over, bite := &f.over[side], &f.bite[side]
+	bite.Tune(2500 / 2) // at twice the rate
+	for i, dry := range x {
+		drive := f.drives[i]
+		in, out := g[i]*drive, f.outputs[i]*2/(1+drive)
+		a, b := over.Up(dry)
+		v := [2]float32{a, b}
+		for j, dry := range v {
+			low, high := bite.Process(dry * in)
+			v[j] = blend(dry, dsp.Tanh(low+2.5*high)*out, f.blends[i])
+		}
+		x[i] = over.Down(v[0], v[1])
+	}
+}

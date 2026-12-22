@@ -1,0 +1,72 @@
+package effect
+
+import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+
+func init() {
+	register(&Kind{Name: "limiter", Title: "Limiter", Group: "dynamics",
+		About: "A ceiling that nothing goes over",
+		New:   func() Block { return linked(&limiter{}) },
+		Params: []Param{
+			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 20},
+			{Name: "ceiling", Title: "Ceiling", Unit: "dB", Min: -30, Max: 0, Default: -12},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 1000, Default: 60, Log: true},
+		}})
+}
+
+// ahead is how far the limiter looks ahead, in frames: it delays the sound by
+// one less, 0.65 ms.
+const ahead = 32
+
+// limiter lets nothing past its ceiling. It takes the least gain that any
+// frame of those ahead needs, lets it rise at the release, and draws it out
+// over the same frames, so that it is there when the peak comes out and does
+// not bend the wave.
+type limiter struct {
+	drive, ceiling ease
+	least          [ahead]struct { // the gains that count, rising
+		gain float32
+		at   int
+	}
+	from, count int
+	now         int
+	free        float32
+	drawn       [ahead]float32 // what sum adds up
+	sum         float64
+	delay       [2][ahead]float32
+	at          [2]int
+}
+
+func (l *limiter) gains(g, left, right, p []float32) {
+	drive, ceiling := dsp.DB(p[0]), dsp.DB(p[1])
+	release := pace(p[2])
+	for i := range g {
+		most := l.drive.next(drive)
+		need := min(most, l.ceiling.next(ceiling)/max(louder(left[i], right[i]), 1e-6))
+		// drop what a lower gain that lasts longer makes needless
+		for l.count > 0 && l.least[(l.from+l.count-1)%ahead].gain >= need {
+			l.count--
+		}
+		if l.count > 0 && l.least[l.from].at <= l.now-ahead {
+			l.from, l.count = (l.from+1)%ahead, l.count-1
+		}
+		at := &l.least[(l.from+l.count)%ahead]
+		at.gain, at.at = need, l.now
+		l.count++
+		l.free = min(l.free+release*(most-l.free), l.least[l.from].gain)
+		slot := &l.drawn[l.now%ahead]
+		l.sum += float64(l.free) - float64(*slot)
+		*slot = l.free
+		l.now++
+		g[i] = float32(l.sum / ahead)
+	}
+}
+
+func (l *limiter) voice(side int, x, g, _ []float32) {
+	d, at := &l.delay[side], l.at[side]
+	for i := range x {
+		d[at] = x[i]
+		at = (at + 1) % ahead
+		x[i] = d[at] * g[i]
+	}
+	l.at[side] = at
+}

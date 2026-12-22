@@ -3,39 +3,39 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
-	register(&Kind{Name: "boost", Title: "Boost", Group: "drive", New: func() Block { return &boost{} },
+	register(&Kind{Name: "boost", Title: "Boost", Group: "drive",
+		About: "More level, flat or with a push in the mids or the top",
+		New:   func() Block { return &boost{} },
 		Params: []Param{
-			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 24, Default: 3},
-			{Name: "voicing", Title: "Voicing", Choices: []string{"flat", "treble", "mid"}, Max: 2},
+			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 24, Default: 6},
+			switchKnob("voicing", "Voicing", 2, "flat", "treble", "mid"),
+			{Name: "tight", Title: "Low cut", Unit: "Hz", Min: 40, Max: 1000, Default: 60, Log: true},
 		}})
 }
 
-// boosts are the choices of voicing, as the gains in dB of a high shelf from 1.5 kHz,
-// of a wide bell at 800 Hz and of all, so that each is about as loud; they
-// glide from one to another.
-var boosts = [3][3]float32{{0, 0, 0}, {9, 0, -7}, {0, 6, -3}}
+// boosts are the choices of voicing, as the gains in dB of a high shelf from
+// 1.5 kHz, of a wide bell at 800 Hz and of all, so that each is about as loud;
+// they glide from one to another.
+var boosts = [3][3]float32{{0, 0, 0}, {12, 0, -9}, {0, 12, -9}}
 
 // boost makes the sound louder, clean, to push what follows. Past full
 // scale it bends softly rather than clip.
 type boost struct {
-	shelf, bell section
-	gain        dsp.Smooth
-	over        dsp.Oversampler
-	clip        dsp.SoftClip
-	ready       bool
+	clipping
+	shelf, bell, cut section
+	gain             dsp.Smooth
+	bend             dsp.Bend
 }
 
 func (b *boost) Process(x, p []float32, _ *Context) {
 	v := boosts[choice(p[1], 3)]
 	b.shelf.aim(highShelf, 1500, 0.7071, v[0])
 	b.bell.aim(bell, 800, 0.7, v[1])
-	gain := dsp.DB(p[0] + v[2])
-	if !b.ready {
-		b.gain.Value, b.ready = gain, true
-		b.clip.Knees(2, 2)
-	}
-	for i := range x {
-		y := b.bell.process(b.shelf.process(x[i])) * b.gain.Next(gain)
-		x[i] = b.over.Process(y, b.clip.Process)
-	}
+	b.cut.aim(highPass, p[2], 0.7071, 0)
+	filtered(x, &b.shelf, &b.bell, &b.cut)
+	b.gain.Scale(x, dsp.DB(p[0]+v[2])/2)
+	w := b.up(x)
+	b.bend.Process(w)
+	b.down(x, w)
+	b.out(x, 2)
 }

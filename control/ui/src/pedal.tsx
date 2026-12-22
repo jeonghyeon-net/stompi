@@ -1,14 +1,13 @@
 import { createSignal, For, Show } from "solid-js";
 import type { DebugReport } from "./gen/debug_pb";
-import { ask, Bar, Icon } from "./parts";
+import { ask, Dial, Icon, Switch } from "./parts";
 import {
   act,
   debug,
-  progress,
   rigState,
-  send,
   sound,
   soundState,
+  throttle,
   unknown,
   update,
   updateState,
@@ -17,6 +16,50 @@ import {
 } from "./state";
 
 export const connection = () => (rigState() ? "Connected" : unknown() ? "Not paired" : "Looking for the pedal…");
+
+const level = { unit: "dB", min: -24, max: 24, defaultValue: 0, log: false, choices: [] };
+
+/** The levels of the pedal, the same for all presets. */
+export function Levels() {
+  soundState.hold();
+  const [turned, setTurned] = createSignal<{ input: number; output: number; mono: boolean }>();
+  const now = () => {
+    const s = turned() ?? soundState()?.settings;
+    return { input: s?.input ?? 0, output: s?.output ?? 0, mono: s?.mono ?? false };
+  };
+  const send = throttle(() => sound.set(now()));
+  const set = (next: Partial<ReturnType<typeof now>>) => {
+    setTurned({ ...now(), ...next });
+    send(0);
+  };
+  const round = (dB: number) => Math.round(dB * 2) / 2;
+  return (
+    <Show when={soundState()}>
+      <h3>Levels</h3>
+      <Dial
+        look="slider"
+        range={{ ...level, title: "Input" }}
+        value={now().input}
+        set={(to) => set({ input: round(to) })}
+      />
+      <Dial
+        look="slider"
+        range={{ ...level, title: "Output" }}
+        value={now().output}
+        set={(to) => set({ output: round(to) })}
+      />
+      <div class="box">
+        <div class="item">
+          <span>
+            Mono output
+            <small class="dim">Turn it on with one amp or one cable.</small>
+          </span>
+          <Switch on={now().mono} title="Mono output" set={(mono) => set({ mono })} />
+        </div>
+      </div>
+    </Show>
+  );
+}
 
 export function Pedal() {
   soundState.hold();
@@ -39,8 +82,6 @@ export function Pedal() {
       setNetwork("");
       setPassword("");
     });
-  const install = (file: File | undefined) =>
-    file && send(file, file.name, (offset, data, last) => update.upload({ offset, data, last }));
   const restart = () =>
     ask(
       "Restart the pedal?",
@@ -69,17 +110,13 @@ export function Pedal() {
             {(s) => (
               <div class="item">
                 <span>Bypass all</span>
-                <button
-                  type="button"
-                  class="switch"
-                  aria-label="Bypass all"
-                  aria-pressed={s().bypass}
-                  onClick={() => act(() => sound.setBypass({ bypass: !s().bypass }))}
-                />
+                <Switch on={s().bypass} title="Bypass all" set={(bypass) => act(() => sound.setBypass({ bypass }))} />
               </div>
             )}
           </Show>
         </div>
+
+        <Levels />
 
         <h3>Wi-Fi</h3>
         <div class="box">
@@ -138,33 +175,6 @@ export function Pedal() {
           >
             {busy() === "download" ? "Checking…" : wifiState()?.name ? "Check GitHub" : "Check GitHub (needs Wi-Fi)"}
           </button>
-          <Show
-            when={progress()}
-            fallback={
-              <label class="item accent">
-                Install from a file
-                <input
-                  type="file"
-                  accept=".update"
-                  hidden
-                  onChange={(e) => {
-                    install(e.currentTarget.files?.[0]);
-                    e.currentTarget.value = "";
-                  }}
-                />
-              </label>
-            }
-          >
-            {(p) => (
-              <div class="item progress">
-                <span>
-                  {p().name} <span class="dim">{Math.round(p().done * 100)} %</span>
-                </span>
-                <Bar done={p().done} />
-                <small class="dim">Keep the app open and the phone near the pedal.</small>
-              </div>
-            )}
-          </Show>
           <button type="button" class="item danger" disabled={!rigState()} onClick={restart}>
             Restart the pedal
           </button>

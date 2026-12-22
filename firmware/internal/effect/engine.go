@@ -23,7 +23,7 @@ type Engine struct {
 	mono   atomic.Bool
 	gains  [2]atomic.Uint32 // of the input and the output, float32 bits
 
-	playing     *Chain
+	crew        crew
 	level       float32 // of the chain, which dips while it is changed
 	wet, volume float32 // follow the bypass and the mute
 	l, r, dry   [MaxFrames]float32
@@ -96,15 +96,19 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	}
 	copy(dry, l)
 	target := float32(1)
-	if next := e.next.Load(); next != nil && next.chain != e.playing {
-		if !next.dip || e.level == 0 {
-			e.playing = next.chain
-		} else {
+	if next := e.next.Load(); next != nil {
+		p := next.chain.plan(time.Duration(n) * time.Second / Rate)
+		// a chain may also become slower while it plays, by a knob
+		switch changed := next.chain != e.crew.chain; {
+		case !changed && p.stages <= e.crew.stages:
+		case e.level == 0 || changed && !next.dip && p.stages == 1 && e.crew.stages <= 1:
+			e.crew.take(next.chain, p)
+		default:
 			target = 0
 		}
 	}
 	e.ctx.Tempo = math.Float32frombits(e.tempo.Load())
-	stereo := e.playing != nil && e.playing.Process(l, r, &e.ctx)
+	stereo := e.crew.chain != nil && e.crew.process(l, r, &e.ctx)
 	if !stereo {
 		copy(r, l)
 	} else if e.mono.Load() {

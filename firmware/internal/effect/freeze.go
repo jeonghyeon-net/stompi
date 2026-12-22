@@ -1,0 +1,272 @@
+package effect
+
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+)
+
+func init() {
+	ms := func(name, title string, least, most, normal float32) Param {
+		return Param{Name: name, Title: title, Unit: "ms", Min: least, Max: most, Default: normal, Log: true}
+	}
+	register(&Kind{Name: "freeze", Title: "Freeze", Group: "pitch",
+		About: "Holds a chord while you play over it",
+		New:   newFreeze, Params: []Param{
+			switchKnob("hold", "Hold", 0, "each pick", "for ever", "let go"),
+			ms("attack", "Attack", 50, 8000, 250),
+			ms("release", "Release", 20, 5000, 800),
+			{Name: "decay", Title: "Decay", Unit: "s", Min: 0.5, Max: 15, Default: 12, Log: true},
+			percentKnob("motion", "Motion", 0, 40),
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 5000, Default: 2500, Log: true},
+			percentKnob("pad", "Pad", 0, 75),
+			percentKnob("dry", "Dry", 0, 80),
+		}})
+}
+
+const (
+	freezeRate = Rate / 4
+	freezeSize = 2048 // frames at that rate that it hears a chord by, 170 ms
+	partials   = 40
+	freezeTick = 32 // frames at that rate between changes of level
+)
+
+// freeze holds the chord just played for as long as one likes, as a pad. A
+// fifth of a second after a pick it takes the spectrum of the chord, finds its
+// partials and plays them on, each a sine at its own frequency and level that
+// starts in phase with the strings. Motion lets each swell and fade slowly by
+// itself. A new chord fades in while the last one fades out.
+type freeze struct {
+	down, up dsp.Oversampler4
+	four     [4]float32
+	out      [4]float32
+	frame    int
+	past     [2 * freezeSize]float32
+	at, tick int
+	level    dsp.Envelope
+	picks    picks
+	onsets   int
+	hold     int
+	due      int // frames until it takes a chord, or 0
+
+	fft             *dsp.FFT
+	window          [freezeSize]float32
+	block, spectrum [freezeSize]float32
+	size            [freezeSize / 2]float32
+
+	layers   [3]layer
+	taken    layer // waits until one of the layers is free
+	waiting  bool
+	pad, dry dsp.Smooth
+	drift    drift
+}
+
+type layer struct {
+	waves      [partials]held
+	n          int
+	gain, goal float32
+	fall       float32 // as it decays
+	quick      bool    // it must make room
+}
+
+type held struct {
+	r, i, dr, di float32 // the sine, and its turn a frame
+	hz, size     float32
+	gain, step   float32 // what it plays at now, and the change a frame
+	sway, rate   float32 // phase and turns a tick of its motion
+}
+
+func newFreeze() Block {
+	f := &freeze{fft: dsp.NewFFT(freezeSize), drift: drift{seed: 5}}
+	for i := range f.window {
+		f.window[i] = float32(0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/freezeSize))
+	}
+	f.level.Times(0.001, 0.1)
+	return f
+}
+
+func (f *freeze) Process(x, p []float32, _ *Context) {
+	hold := int(p[0] + 0.5)
+	for i, in := range x {
+		f.four[f.frame] = in
+		y := f.out[f.frame]
+		if f.frame++; f.frame == 4 {
+			f.frame = 0
+			f.out = f.up.Up(f.next(f.down.Down(f.four), hold, p))
+		}
+		f.picks.next(in)
+		f.level.Next(in)
+		x[i] = f.dry.Next(p[7]/100)*in + f.pad.Next(p[6]/50)*y
+	}
+}
+
+// playing returns the layer that fades in or is held, or nil.
+func (f *freeze) playing() *layer {
+	for i := range f.layers {
+		if f.layers[i].goal > 0 {
+			return &f.layers[i]
+		}
+	}
+	return nil
+}
+
+func (f *freeze) next(x float32, hold int, p []float32) (y float32) {
+	f.at = (f.at + 1) % freezeSize
+	f.past[f.at], f.past[f.at+freezeSize] = x, x
+	if f.onsets != f.picks.onsets {
+		f.onsets = f.picks.onsets
+		if hold == 0 || hold == 1 && f.playing() == nil {
+			f.due = freezeRate / 5
+		}
+	}
+	if hold == 1 && f.hold != 1 && f.due == 0 && f.level.Level > 0.002 && f.playing() == nil {
+		f.due = 1 // what sounds just now
+	}
+	f.hold = hold
+	if f.due > 0 {
+		if f.due--; f.due == 0 && f.level.Level > 0.002 && hold != 2 {
+			f.take()
+			f.waiting = f.taken.n > 0
+		}
+	}
+	for l := range f.layers {
+		l := &f.layers[l]
+		for i := range l.waves[:l.n] {
+			w := &l.waves[i]
+			w.r, w.i = w.r*w.dr-w.i*w.di, w.r*w.di+w.i*w.dr
+			w.gain += w.step
+			y += w.r * w.gain
+		}
+	}
+	if f.tick++; f.tick == freezeTick {
+		f.tick = 0
+		f.fade(hold, p)
+	}
+	return y
+}
+
+// fade moves the levels on, a tick at a time.
+func (f *freeze) fade(hold int, p []float32) {
+	const second = freezeRate / freezeTick
+	attack, release := 1000/(p[1]*second), 1000/(p[2]*second)
+	decay, motion := float32(1), p[4]/100
+	if hold == 0 {
+		decay = dsp.Exp2(-10 / (p[3] * second)) // 60 dB
+	}
+	if f.waiting {
+		// the last one goes; if none is free, the quietest makes room at once
+		quietest := &f.layers[0]
+		for i := range f.layers {
+			l := &f.layers[i]
+			l.goal = 0
+			if l.gain*l.fall < quietest.gain*quietest.fall {
+				quietest = l
+			}
+		}
+		if quietest.gain == 0 {
+			*quietest, f.waiting = f.taken, false
+			quietest.goal = 1
+		} else {
+			quietest.quick = true
+		}
+	}
+	for i := range f.layers {
+		l := &f.layers[i]
+		if hold == 2 {
+			l.goal = 0
+		}
+		if l.gain == 0 && l.goal == 0 {
+			l.n = 0 // silent since the last tick
+			continue
+		}
+		switch {
+		case l.quick:
+			l.gain = towards(l.gain, 0, 0.1)
+		case l.goal > l.gain:
+			l.gain = towards(l.gain, l.goal, attack)
+		default:
+			l.gain = towards(l.gain, l.goal, release)
+		}
+		if l.fall *= decay; l.fall < 1e-6 {
+			l.gain, l.goal = 0, 0
+		}
+		gain := curve(l.gain) * l.fall
+		for j := range l.waves[:l.n] {
+			w := &l.waves[j]
+			w.sway += (0.5 + 1.5*motion) * w.rate
+			tone := w.hz / p[5]
+			g := gain * w.size / (1 + tone*tone*tone*tone)
+			g *= dsp.Exp2(motion * (3*dsp.Sine(w.sway) - 1))
+			w.step = (g - w.gain) * (1.0 / freezeTick)
+			// keep the sine at its size
+			s := 1.5 - 0.5*(w.r*w.r+w.i*w.i)
+			w.r *= s
+			w.i *= s
+		}
+	}
+}
+
+// take finds the partials of the last sound.
+func (f *freeze) take() {
+	past := f.past[f.at+1 : f.at+1+freezeSize]
+	for i, v := range past {
+		f.block[i] = v * f.window[i]
+	}
+	f.fft.Forward(f.spectrum[:], f.block[:])
+	var most float32
+	for k := 1; k < len(f.size); k++ {
+		re, im := f.bin(k)
+		f.size[k] = float32(math.Sqrt(float64(re*re + im*im)))
+		most = max(most, f.size[k])
+	}
+	var peaks [freezeSize / 4]int
+	found := 0
+	for k := 5; k < freezeSize*5/12; k++ {
+		if s := f.size[k]; s > 0.001*most && s > f.size[k-1] && s >= f.size[k+1] {
+			peaks[found] = k
+			found++
+		}
+	}
+	// the loudest first, as many as there is room for
+	t := &f.taken
+	t.n, t.fall, t.gain, t.quick = min(found, partials), 1, 0, false
+	for i := range t.n {
+		best := i
+		for j := i + 1; j < found; j++ {
+			if f.size[peaks[j]] > f.size[peaks[best]] {
+				best = j
+			}
+		}
+		peaks[i], peaks[best] = peaks[best], peaks[i]
+		t.waves[i] = f.partial(peaks[i])
+	}
+}
+
+func (f *freeze) bin(k int) (re, im float32) {
+	i := k&^3<<1 | k&3 // as the FFT keeps its bins
+	return f.spectrum[i], f.spectrum[i+4]
+}
+
+// partial works out a sine from the peak at a bin: how a Hann window spreads
+// it over two bins tells where between them it is.
+func (f *freeze) partial(k int) held {
+	side, r := 1, f.size[k+1]/f.size[k]
+	if f.size[k-1] > f.size[k+1] {
+		side, r = -1, f.size[k-1]/f.size[k]
+	}
+	off := float64((2*r - 1) / (r + 1))
+	off = min(max(off, 0), 0.5)
+	spread := 1.0
+	if off > 1e-3 {
+		spread = math.Sin(math.Pi*off) / (math.Pi * off) / (1 - off*off)
+	}
+	off *= float64(side)
+	turn := 2 * math.Pi * (float64(k) + off) / freezeSize
+	re, im := f.bin(k)
+	phase := math.Atan2(float64(im), float64(re)) - math.Pi*off + turn*(freezeSize-1)
+	s, c := math.Sincos(phase)
+	ds, dc := math.Sincos(turn)
+	return held{r: float32(c), i: float32(s), dr: float32(dc), di: float32(ds),
+		hz: float32(turn * freezeRate / (2 * math.Pi)), size: float32(float64(f.size[k]) * 4 / freezeSize / spread),
+		sway: f.drift.random(), rate: (0.1 + 0.6*f.drift.random()) * freezeTick / freezeRate}
+}

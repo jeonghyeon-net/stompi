@@ -9,10 +9,19 @@ service Sound {
   // The state now, and again after every change.
   rpc Watch(google.protobuf.Empty) returns (stream SoundState);
   rpc SetBypass(SetBypassRequest) returns (google.protobuf.Empty);
+  // Sets the levels and the output, and remembers them.
+  rpc Set(SoundSettings) returns (google.protobuf.Empty);
 }
 
 message SoundState {
   bool bypass = 1;
+  SoundSettings settings = 2;
+}
+
+message SoundSettings {
+  float input = 1; // dB, before the chain
+  float output = 2; // dB, after it
+  bool mono = 3; // the same sound on both sides of the output
 }
 
 message SetBypassRequest {

@@ -15,6 +15,7 @@ type Kind struct {
 	Name   string // in presets: never changed
 	Title  string
 	Group  string // where the app shows it: dynamics, drive, amp, cabinet, eq, filter, modulation, pitch, delay, reverb, utility
+	About  string // what it does, in a line for the app
 	Params []Param
 	Files  string // the folder of the files it loads, or "" for none
 	New    func() Block
@@ -30,6 +31,9 @@ type Param struct {
 	Choices  []string // a switch: Min 0, Max len(Choices)-1
 	Log      bool     // a knob for Hz or ms, which turns in ratios
 }
+
+// Frames is how many frames the audio loop takes at a time.
+const Frames = 32
 
 // Block changes the sound. Process runs in the audio loop: it may not
 // allocate, wait, or take a lock. p holds the values of the Params.
@@ -88,13 +92,16 @@ func register(k *Kind) { kinds[k.Name] = k }
 // Find returns the kind with a name.
 func Find(name string) *Kind { return kinds[name] }
 
-// Kinds returns every kind, by group and title.
+// Kinds returns every kind, by group and title, and those that need a file last
+// in their group.
 func Kinds() []*Kind {
 	all := make([]*Kind, 0, len(kinds))
 	for _, k := range kinds {
 		all = append(all, k)
 	}
-	slices.SortFunc(all, func(a, b *Kind) int { return cmp.Or(cmp.Compare(a.Group, b.Group), cmp.Compare(a.Title, b.Title)) })
+	slices.SortFunc(all, func(a, b *Kind) int {
+		return cmp.Or(cmp.Compare(a.Group, b.Group), cmp.Compare(min(len(a.Files), 1), min(len(b.Files), 1)), cmp.Compare(a.Title, b.Title))
+	})
 	return all
 }
 

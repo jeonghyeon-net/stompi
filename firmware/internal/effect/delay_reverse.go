@@ -1,0 +1,61 @@
+package effect
+
+import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+
+func init() {
+	register(&Kind{Name: "reverse", Title: "Reverse Delay", Group: "delay",
+		About:  "Phrases that come back backwards",
+		New:    newReverse,
+		Params: echoKnobs(600, 35, 65, cutKnobs(40, 9000, percentKnob("swell", "Swell", 0, 40))...)})
+}
+
+// reverse plays each stretch of the sound backwards once it is over. Two heads
+// take turns; swell is how much of its stretch each fades over.
+type reverse struct {
+	echo
+	cuts
+	line  *dsp.Delay
+	heads [2]back
+	turn  int
+	left  int // frames until the other head starts
+}
+
+// back is a head that runs away from the present twice as fast as the tape.
+type back struct{ at, length, fade int }
+
+func (b *back) read(line *dsp.Delay) float32 {
+	if b.at >= b.length {
+		return 0
+	}
+	edge := min(b.at, b.length-b.at)
+	y := line.At(1 + 2*b.at)
+	if edge < b.fade {
+		y *= curve(float32(edge) / float32(b.fade))
+	}
+	b.at++
+	return y
+}
+
+func newReverse() Block {
+	return &reverse{line: newLine(4)}
+}
+
+func (r *reverse) Process(x, p []float32, c *Context) {
+	if r.asleep(x, x, p, c) {
+		return
+	}
+	r.tune(p[4], p[5])
+	for i, in := range x {
+		if r.left == 0 {
+			r.left = int(r.time)
+			fade := max(int(r.time*p[6]/100), min(Rate/200, r.left/2))
+			r.turn = 1 - r.turn
+			r.heads[r.turn] = back{length: r.left + fade, fade: fade}
+		}
+		r.left--
+		y := r.heads[0].read(r.line) + r.heads[1].read(r.line)
+		r.line.Write(dsp.Bound(r.cut(in + r.back()*y)))
+		x[i] = r.mix(in, y)
+	}
+	r.update(len(x))
+}

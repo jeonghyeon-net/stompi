@@ -32,9 +32,9 @@ func TestWahEnvelope(t *testing.T) {
 	w := k.New().(*wah)
 	p := k.Defaults()
 	ctx := Context{Tempo: 120}
-	x := make([]float32, 64)
+	x := make([]float32, Frames)
 	var at []float32
-	for n := 0; n < 2*Rate; n += 64 {
+	for n := 0; n < 2*Rate; n += Frames {
 		level := 0.5 * math.Exp(-float64(n)/Rate*4)
 		for i := range x {
 			x[i] = float32(level * math.Sin(2*math.Pi*440*float64(n+i)/Rate))
@@ -42,10 +42,10 @@ func TestWahEnvelope(t *testing.T) {
 		w.Process(x, p, &ctx)
 		at = append(at, w.hz)
 	}
-	if hz := at[Rate/10/64]; hz < 1200 {
+	if hz := at[Rate/10/Frames]; hz < 1200 {
 		t.Errorf("a loud note opens the filter to %.0f Hz only", hz)
 	}
-	for i := Rate / 10 / 64; i+1 < len(at); i++ {
+	for i := Rate / 10 / Frames; i+1 < len(at); i++ {
 		if at[i+1] > at[i]*1.001 {
 			t.Fatalf("the filter opens as the note fades, at %.0f Hz", at[i])
 		}

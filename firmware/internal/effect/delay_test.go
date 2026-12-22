@@ -4,6 +4,8 @@ import (
 	"math"
 	"slices"
 	"testing"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 )
 
 // knobIndex returns the index of a knob of a kind.
@@ -23,8 +25,8 @@ func playWith(k *Kind, b Block, in []float32, tempo float32, set map[string]floa
 	}
 	out := slices.Clone(in)
 	ctx := Context{Tempo: tempo}
-	for n := 0; n+64 <= len(out); n += 64 {
-		b.Process(out[n:n+64], p, &ctx)
+	for n := 0; n+Frames <= len(out); n += Frames {
+		b.Process(out[n:n+Frames], p, &ctx)
 	}
 	return out
 }
@@ -65,7 +67,7 @@ func TestDelayTimes(t *testing.T) {
 	} {
 		in := make([]float32, 3*Rate)
 		in[1000] = 1
-		out := playWith(k, k.New(), in, c.tempo, map[string]float32{"mode": 0, "sync": noteIndex(c.sync), "time": max(c.ms, 20), "feedback": 0, "mix": 100})
+		out := playWith(k, k.New(), in, c.tempo, map[string]float32{"sync": noteIndex(c.sync), "time": max(c.ms, 20), "feedback": 0, "mix": 100})
 		// where the echo starts: the filters of the repeats spread it after
 		got, top := 1001, math.Abs(float64(out[loudestFrame(out, 1001)]))
 		for math.Abs(float64(out[got])) < 0.2*top {
@@ -86,57 +88,297 @@ func largestStep(x []float32) (most float64) {
 	return most
 }
 
-func TestDelayTempoChangeDoesNotClick(t *testing.T) {
-	k := Find("delay")
-	// a low sine, whose steps between frames are small: a click stands out
-	in := make([]float32, 6*Rate)
-	for i := range in {
-		in[i] = 0.5 * float32(math.Sin(2*math.Pi*110*float64(i)/Rate))
-	}
-	for mode := range 3 {
-		b := k.New()
-		p := k.Defaults()
-		p[knobIndex(k, "mode")], p[knobIndex(k, "sync")], p[knobIndex(k, "feedback")] = float32(mode), noteIndex("1/8."), 60
-		ctx := Context{Tempo: 120}
-		out := slices.Clone(in)
-		for n := 0; n+64 <= len(out); n += 64 {
-			if n == 2*Rate {
-				ctx.Tempo = 90
+// echoes are the kinds that repeat what is played.
+var echoes = []string{"delay", "tape", "analog", "pingpong", "reverse", "multitap", "dual", "ducking", "dream", "filterdelay", "crystals", "lofi"}
+
+// Every knob goes from end to end, and the tempo changes, while a low sine
+// plays: the repeats may bend and fade but not click.
+func TestDelayKnobsDoNotClick(t *testing.T) {
+	in := sine(110, 0.3, 2*Rate)
+	for _, name := range append(echoes, "stutter") {
+		k := Find(name)
+		rough := func(turn func(odd bool, p []float32, c *Context)) float64 {
+			b, p, ctx := k.New(), k.Defaults(), Context{Tempo: 120}
+			out := slices.Clone(in)
+			for n := 0; n+Frames <= len(out); n += Frames {
+				turn(n/(Rate/3)%2 == 1, p, &ctx)
+				b.Process(out[n:n+Frames], p, &ctx)
 			}
-			if n == 4*Rate {
-				p[knobIndex(k, "time")], p[knobIndex(k, "sync")] = 1200, 0
-			}
-			b.Process(out[n:n+64], p, &ctx)
+			return roughness(out[Rate/2:])
 		}
-		// the dry sine steps by up to 0.0072, its echoes add to that
-		if j := largestStep(out[Rate:]); j > 0.03 {
-			t.Errorf("mode %d steps by %.4f", mode, j)
+		check := func(what string, turned, held float64) {
+			if turned > 0.012 && turned > 3.5*held {
+				t.Errorf("%s: turning %s makes a roughness of %.4f, %.4f held", name, what, turned, held)
+			}
+		}
+		for i, param := range k.Params {
+			least := rough(func(_ bool, p []float32, _ *Context) { p[i] = param.Min })
+			most := rough(func(_ bool, p []float32, _ *Context) { p[i] = param.Max })
+			check(param.Name, rough(func(odd bool, p []float32, _ *Context) {
+				if p[i] = param.Min; odd {
+					p[i] = param.Max
+				}
+			}), max(least, most))
+		}
+		sync := knobIndex(k, "sync")
+		check("the tempo", rough(func(odd bool, p []float32, c *Context) {
+			p[sync] = noteIndex("1/8.")
+			if c.Tempo = 120; odd {
+				c.Tempo = 90
+			}
+		}), rough(func(_ bool, p []float32, _ *Context) { p[sync] = noteIndex("1/8.") }))
+	}
+}
+
+// Whatever is played, with the feedback and the resonance all the way up, the
+// repeats stay bounded, and once it stops they die away.
+func TestDelayFeedbackStaysBounded(t *testing.T) {
+	loud := guitar(8, 110, 82.4)
+	for i := range loud {
+		loud[i] = max(-1, min(4*loud[i], 1))
+	}
+	in := append(loud, make([]float32, 50*Rate)...)
+	for _, name := range echoes {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			k := Find(name)
+			for _, ms := range []float32{20, 150, 2000} {
+				set := map[string]float32{"time": ms, "feedback": 200, "mix": 100, "low": 20, "high": 20000, "resonance": 20}
+				p := k.Defaults()
+				for i, param := range k.Params {
+					if v, ok := set[param.Name]; ok {
+						p[i] = min(v, param.Max)
+					}
+				}
+				out := play(k.New(), k, in, func(_ int, q []float32) { copy(q, p) })
+				if p := peak(out); p > 8 {
+					t.Errorf("at %v ms it reaches %.2f", ms, p)
+				}
+				if p := peak(out[len(out)-Rate:]); p > 1e-4 {
+					t.Errorf("at %v ms it still makes %.1f dB after 50 s", ms, 20*math.Log10(p))
+				}
+			}
+		})
+	}
+}
+
+// Past 100 % the analog delay and the tape sing on, by themselves, for as long
+// as they are fed, at a level that an amp can take.
+func TestDelaysSing(t *testing.T) {
+	in := append(guitar(1, 110), make([]float32, 4*Rate)...)
+	out := playWith(Find("analog"), newAnalog(), in, 120, map[string]float32{"feedback": 120, "mix": 100})
+	if p := peak(out[4*Rate:]); p < 0.1 || p > 1.5 {
+		t.Errorf("sings at %.2f", p)
+	}
+}
+
+// echoAt returns the frames at which a click comes back, louder than a
+// third of the loudest.
+func echoAt(x []float32) (at []int) {
+	least := 0.33 * peak(x)
+	for i := 0; i < len(x); i++ {
+		if math.Abs(float64(x[i])) > least {
+			at = append(at, i)
+			i += Rate / 200
+		}
+	}
+	return at
+}
+
+func TestDelayPatterns(t *testing.T) {
+	const ms = Rate / 1000
+	for _, c := range []struct {
+		name        string
+		set         map[string]float32
+		left, right []int
+	}{
+		{"pingpong", map[string]float32{"time": 200, "width": 100}, []int{200, 600}, []int{400, 800}},
+		{"pingpong", map[string]float32{"time": 200, "width": 0}, []int{200, 600}, []int{200, 600}},
+		{"dual", map[string]float32{"time": 300, "right": 500, "feedback": 0}, []int{300}, []int{500}},
+		{"dual", map[string]float32{"time": 300, "syncright": noteIndex("1/8"), "feedback": 80, "cross": 100}, []int{300, 550}, []int{250, 550}},
+		{"multitap", map[string]float32{"time": 600, "pattern": 0, "shape": 0, "feedback": 0}, []int{100, 300, 500}, []int{200, 400, 600}},
+	} {
+		c.set["mix"] = 100
+		if i := knobIndex(Find(c.name), "high"); i >= 0 {
+			c.set["low"], c.set["high"] = 20, 20000
+		}
+		k := Find(c.name)
+		p := k.Defaults()
+		for name, v := range c.set {
+			p[knobIndex(k, name)] = v
+		}
+		l, r := make([]float32, Rate*9/10), make([]float32, Rate*9/10)
+		l[0], r[0] = 1, 1
+		b := k.New().(Stereo)
+		for n := 0; n+Frames <= len(l); n += Frames {
+			b.ProcessStereo(l[n:n+Frames], r[n:n+Frames], p, &Context{Tempo: 120})
+		}
+		for side, want := range [2][]int{c.left, c.right} {
+			got := echoAt([][]float32{l, r}[side])
+			ok := len(got) >= len(want)
+			for i := range want {
+				ok = ok && got[i]-want[i]*ms >= -1 && got[i]-want[i]*ms <= 3
+			}
+			if !ok {
+				t.Errorf("%s %v: side %d repeats at frames %v, want %v ms", c.name, c.set, side, got, want)
+			}
 		}
 	}
 }
 
-func TestDelayFeedbackStaysBounded(t *testing.T) {
-	k := Find("delay")
-	for mode := range 3 {
-		for _, ms := range []float32{20, 150, 2000} {
-			in := guitar(1, 110)
-			in = append(in, make([]float32, 59*Rate)...)
-			out := playWith(k, k.New(), in, 120, map[string]float32{"mode": float32(mode), "time": ms, "feedback": 100, "mix": 100, "low": 20, "high": 20000})
-			if p := peak(out); p > 1.5 {
-				t.Errorf("mode %d at %v ms reaches %.2f", mode, ms, p)
+// loudestTone returns the frequency of the most of x, by bins of 6 Hz.
+func loudestTone(x []float32) float64 {
+	const n = 8192
+	fft := dsp.NewFFT(n)
+	spectrum, frame := make([]float32, n), make([]float32, n)
+	for i := range frame {
+		frame[i] = x[i] * float32(0.5-0.5*math.Cos(2*math.Pi*float64(i)/n))
+	}
+	fft.Forward(spectrum, frame)
+	best, most := 0, float32(0)
+	for k := 1; k < n/2; k++ {
+		re := k&^3<<1 | k&3
+		if p := spectrum[re]*spectrum[re] + spectrum[re+4]*spectrum[re+4]; p > most {
+			best, most = k, p
+		}
+	}
+	return float64(best) * Rate / n
+}
+
+func TestCrystalsPitch(t *testing.T) {
+	in := sine(440, 0.3, 2*Rate)
+	for _, direction := range []float32{0, 1} {
+		for pitch, want := range []float64{880, 660, 880, 220, 880} {
+			set := map[string]float32{"pitch": float32(pitch), "direction": direction, "feedback": 0, "mix": 100, "grain": 300, "low": 20, "high": 10000}
+			out := playWith(Find("crystals"), newCrystalsLeft{newCrystals()}, in, 120, set)
+			if hz := loudestTone(out[Rate:]); math.Abs(hz-want) > 8 {
+				t.Errorf("pitch %d, direction %v: 440 Hz comes back at %.0f Hz, want %.0f", pitch, direction, hz, want)
 			}
-			if p := peak(out[len(out)-Rate:]); p > 1e-4 {
-				t.Errorf("mode %d at %v ms still makes %.1f dB after a minute", mode, ms, 20*math.Log10(p))
+		}
+	}
+}
+
+// newCrystalsLeft is only the left side of it.
+type newCrystalsLeft struct{ *crystals }
+
+func (k newCrystalsLeft) Process(x, p []float32, c *Context) {
+	k.ProcessStereo(x, slices.Clone(x), p, c)
+}
+
+// A new time bends the pitch of a tape, and leaves that of a digital delay.
+func TestTimeBendsPitch(t *testing.T) {
+	in := sine(440, 0.1, 3*Rate)
+	for name, bends := range map[string]bool{"delay": false, "tape": true, "analog": true} {
+		k := Find(name)
+		set := map[string]float32{"feedback": 0, "mix": 100, "wow": 0, "flutter": 0, "depth": 0, "low": 20}
+		p := k.Defaults()
+		for i, param := range k.Params {
+			if v, ok := set[param.Name]; ok {
+				p[i] = v
 			}
+		}
+		out := play(k.New(), k, in, func(n int, q []float32) {
+			copy(q, p)
+			if q[0] = 300; n > 3*Rate/2 {
+				q[0] = 600
+			}
+		})
+		lowest := loudestTone(out[3*Rate/2+4000:])
+		if (lowest < 330) != bends {
+			t.Errorf("%s: while the time grows, 440 Hz comes back at %.0f Hz", name, lowest)
+		}
+	}
+}
+
+func TestDuckingGetsOutOfTheWay(t *testing.T) {
+	in := append(sine(220, 0.5, Rate), make([]float32, Rate)...)
+	k := Find("ducking")
+	level := func(duck float32) (playing, after float64) {
+		out := playWith(k, k.New(), in, 120, map[string]float32{"mix": 100, "duck": duck, "release": 100})
+		return peak(out[Rate/2 : Rate]), peak(out[Rate*5/4 : Rate*3/2])
+	}
+	upPlaying, upAfter := level(0)
+	playing, after := level(100)
+	if playing > 0.02*upPlaying || after < 0.8*upAfter {
+		t.Errorf("ducked %.3f of %.3f while playing, %.3f of %.3f after", playing, upPlaying, after, upAfter)
+	}
+}
+
+// In mono, both sides added, the repeats must not cancel.
+func TestDelaysInMono(t *testing.T) {
+	in := guitar(3, 110, 196, 329.6)
+	for _, name := range echoes {
+		k := Find(name)
+		b, ok := k.New().(*widened)
+		if !ok {
+			continue
+		}
+		p := k.Defaults()
+		p[knobIndex(k, "mix")] = 100
+		l, r := slices.Clone(in), slices.Clone(in)
+		for n := 0; n+Frames <= len(l); n += Frames {
+			b.ProcessStereo(l[n:n+Frames], r[n:n+Frames], p, &Context{Tempo: 120})
+		}
+		var sides, sum, left, right float64
+		for i := range l {
+			a, b := float64(l[i]), float64(r[i])
+			left, right = left+a*a, right+b*b
+			sides += (a*a + b*b) / 2
+			sum += (a + b) * (a + b) / 4
+		}
+		if db := 10 * math.Log10(sum/sides); db < -4 {
+			t.Errorf("%s loses %.1f dB in mono", name, db)
+		}
+		if db := 10 * math.Log10(left/right); math.Abs(db) > 3.5 {
+			t.Errorf("%s leans to a side by %.1f dB", name, db)
+		}
+	}
+}
+
+// Driven hard, a delay may make harmonics, but nothing between them.
+func TestDelaysDoNotAlias(t *testing.T) {
+	for name, set := range map[string]map[string]float32{
+		"tape":     {"heads": 0, "drive": 24, "wow": 0, "flutter": 0, "age": 0},
+		"analog":   {"drive": 30, "depth": 0},
+		"crystals": {"high": 10000, "direction": 1},
+	} {
+		in := sine(4100, 0.5, 2*Rate)
+		k := Find(name)
+		set["mix"], set["feedback"], set["time"] = 100, 0, 100
+		b := k.New()
+		if name == "crystals" {
+			b = newCrystalsLeft{newCrystals()}
+		}
+		out := playWith(k, b, in, 120, set)[Rate:]
+		// everything but the harmonics of the tone, or of its octave
+		power := func(f float64) (p float64) {
+			var re, im float64
+			for i, v := range out[:Rate/2] {
+				w := 0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/(Rate/2))
+				re += float64(v) * w * math.Cos(2*math.Pi*f*float64(i)/Rate)
+				im += float64(v) * w * math.Sin(2*math.Pi*f*float64(i)/Rate)
+			}
+			return re*re + im*im
+		}
+		tone, worst := max(power(4100), power(8200)), 0.0
+		for n := 3; n <= 13; n++ {
+			f := math.Mod(4100*float64(n), Rate)
+			if f = min(f, Rate-f); math.Mod(f, 4100) > 1 {
+				worst = max(worst, power(f))
+			}
+		}
+		t.Logf("%s: the loudest alias is at %.0f dB", name, 10*math.Log10(worst/tone))
+		if worst > 1e-5*tone {
+			t.Errorf("%s: an alias at %.0f dB", name, 10*math.Log10(worst/tone))
 		}
 	}
 }
 
 func TestTimeBlocksDoNotAllocate(t *testing.T) {
-	for _, name := range []string{"delay", "reverb", "octaver"} {
+	for _, name := range append(echoes, "stutter", "looper", "reverb", "octaver") {
 		k := Find(name)
 		b, p := k.New(), k.Defaults()
-		x := guitar(0.1, 110)[:64]
+		x := guitar(0.1, 110)[:Frames]
 		ctx := Context{Tempo: 120}
 		if n := testing.AllocsPerRun(100, func() { b.Process(x, p, &ctx) }); n != 0 {
 			t.Errorf("%s allocates %v times a block", name, n)

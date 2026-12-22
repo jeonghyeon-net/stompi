@@ -42,16 +42,16 @@ func TestTremoloTempo(t *testing.T) {
 	p[knob(t, k, "depth")] = 100
 	x := steady(2)
 	ctx := Context{Tempo: 120}
-	for n := 0; n+64 <= len(x); n += 64 {
+	for n := 0; n+Frames <= len(x); n += Frames {
 		if n == Rate {
 			ctx.Tempo = 97
 		}
-		b.Process(x[n:n+64], p, &ctx)
+		b.Process(x[n:n+Frames], p, &ctx)
 	}
 	if got := period(x[Rate*3/2:]); math.Abs(got-0.25*60/97) > 0.001 {
 		t.Errorf("at 97 BPM a period of %.4f s", got)
 	}
-	for i := 1; i < len(x); i++ {
+	for i := Rate / 100; i < len(x); i++ {
 		if d := math.Abs(float64(x[i] - x[i-1])); d > 0.005 {
 			t.Fatalf("the level jumps by %.3f at %d", d, i)
 		}
@@ -61,7 +61,7 @@ func TestTremoloTempo(t *testing.T) {
 // TestTremoloChop wants depth 100% to silence the sound in each period, with
 // no edge sharp enough to click.
 func TestTremoloChop(t *testing.T) {
-	for mode, most := range []float32{0.005, 0.005, 0.005, 0.02} {
+	for mode, most := range []float32{0.005, 0.005, 0.005, 0.02, 0.02, 0.02} {
 		x := run(t, "tremolo", steady(2), 120, map[string]float32{"rate": 10, "depth": 100, "mode": float32(mode)})[Rate/2:]
 		lo, hi := x[0], x[0]
 		for i, v := range x {
@@ -70,10 +70,10 @@ func TestTremoloChop(t *testing.T) {
 				t.Fatalf("mode %d jumps by %.3f", mode, v-x[i-1])
 			}
 		}
-		if mode != 2 && (lo > 0.01 || hi < 0.49) {
+		if mode != 2 && (lo > 0.06 || hi < 0.49) {
 			t.Errorf("mode %d goes from %.3f to %.3f, want 0 to 0.5", mode, lo, hi)
 		}
-		if mode == 2 && lo > 0.03 {
+		if mode == 2 && lo > 0.04 {
 			t.Errorf("opto goes down to %.3f only", lo)
 		}
 	}

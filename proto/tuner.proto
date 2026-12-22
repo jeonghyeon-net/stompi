@@ -4,7 +4,7 @@ package stompi;
 
 import "google/protobuf/empty.proto";
 
-// A tuner for guitar and bass.
+// A tuner that finds any string by itself.
 service Tuner {
   // The note now, about 20 times a second. The tuner runs while a phone
   // watches it, and stops when the last one goes.

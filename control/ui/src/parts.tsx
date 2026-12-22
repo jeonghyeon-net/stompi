@@ -1,10 +1,10 @@
 import { createSignal, For, type JSX, Show } from "solid-js";
-import { format, position, type Range, valueAt } from "./state";
+import { format, group, position, type Range, valueAt } from "./state";
 
 const paths: Record<string, string> = {
   rig: "M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4",
   presets: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3",
-  library: "M3 7h6l2 2h10v10H3zM3 7V5h6",
+  tones: "M3 7h6l2 2h10v10H3zM3 7V5h6",
   pedal: "M6 3h12v18H6zM12 9a2 2 0 1 0 0-.1M9 16h6",
   tuner: "M12 20V9M8 4v5a4 4 0 0 0 8 0V4",
   save: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
@@ -13,7 +13,15 @@ const paths: Record<string, string> = {
   back: "M15 5l-7 7 7 7",
   close: "M6 6l12 12M18 6L6 18",
   more: "M6 12h.01M12 12h.01M18 12h.01",
-  upload: "M12 16V4M7 9l5-5 5 5M5 20h14",
+  download: "M12 4v12M7 11l5 5 5-5M5 20h14",
+  search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5L20 20",
+  person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4 3.5-6 8-6s8 2 8 6",
+  heart: "M12 20C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 15 12 20z",
+  verified:
+    "M12 3l2.5 2 3.2-.2.8 3.1 2.5 2-1.2 3 .4 3.2-3.1.9-1.9 2.6-3.2-1.1-3.2 1.1L7 17l-3.1-.9.4-3.2-1.2-3 2.5-2 .8-3.1 3.2.2zM8.5 12l2.5 2.5 4.5-5",
+  wave: "M3 12h2M8 7v10M12 4v16M16 8v8M19 12h2",
+  swap: "M4 8h14l-4-4M20 16H6l4 4",
+  levels: "M5 20v-6M5 10V4M12 20v-9M12 7V4M19 20v-4M19 12V4M3 12h4M10 9h4M17 14h4",
   next: "M9 5l7 7-7 7",
   dynamics: "M4 18h4l4-12 4 12h4",
   drive: "M4 12h4l2-6 4 12 2-6h4",
@@ -34,6 +42,8 @@ export const Icon = (props: { name: string }) => (
     <path d={paths[props.name] ?? paths.utility} />
   </svg>
 );
+
+export const color = (name: string) => ({ "--color": `var(--${group(name)})` });
 
 /** A knob, a slider or a fader: drag to turn, tap twice for the default. */
 export function Dial(props: {
@@ -122,12 +132,17 @@ export const ask = (title: string, actions: Action[], text?: string) => setQuest
 export const name = (title: string, value: string, label: string, run: (name: string) => unknown) =>
   setQuestion({ title, name: value, actions: [{ label, run }] });
 
-export function Sheet(props: { title: string; close: () => void; children: JSX.Element }) {
+export function Sheet(props: { title: string; close: () => void; children: JSX.Element; full?: boolean }) {
   return (
     <div class="scrim">
       <button type="button" class="backdrop" aria-label="Close" onClick={props.close} />
-      <div class="sheet">
-        <h2>{props.title}</h2>
+      <div class="sheet" classList={{ full: props.full }}>
+        <div class="top">
+          <h2>{props.title}</h2>
+          <button type="button" class="tool" aria-label="Close" onClick={props.close}>
+            <Icon name="close" />
+          </button>
+        </div>
         {props.children}
       </div>
     </div>
@@ -144,7 +159,7 @@ export const Questions = () => (
         <Show when={q().name !== undefined}>
           <input
             value={q().name}
-            maxLength={24}
+            maxLength={60}
             autofocus
             ref={(input) => setTimeout(() => input.focus())}
             onInput={(e) => setQuestion({ ...q(), name: e.currentTarget.value })}
@@ -175,8 +190,33 @@ export const Questions = () => (
   </Show>
 );
 
-export const Bar = (props: { done: number }) => (
-  <div class="bar">
-    <div style={{ width: `${props.done * 100}%` }} />
-  </div>
+export const Switch = (props: { on: boolean; title: string; set: (on: boolean) => void }) => (
+  <button
+    type="button"
+    class="switch"
+    aria-label={props.title}
+    aria-pressed={props.on}
+    onClick={() => props.set(!props.on)}
+  />
+);
+
+/** A picture from the internet, or an icon without one. */
+export function Picture(props: { of?: string | null; icon: string; class: string }) {
+  const [broken, setBroken] = createSignal("");
+  return (
+    <span class={props.class}>
+      <Show when={props.of && props.of !== broken()} fallback={<Icon name={props.icon} />}>
+        <img src={props.of ?? ""} alt="" loading="lazy" onError={() => setBroken(props.of ?? "")} />
+      </Show>
+    </span>
+  );
+}
+
+/** A page for the phone's browser. */
+export const Link = (props: { to: string; children?: JSX.Element }) => (
+  <Show when={/^https?:/.test(props.to)}>
+    <a href={props.to} target="_blank" rel="noreferrer">
+      {props.children ?? props.to.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+    </a>
+  </Show>
 );
