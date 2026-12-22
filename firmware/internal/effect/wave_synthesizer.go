@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "wave-synthesizer", Title: "Wave Synthesizer", Group: "filter",
@@ -13,16 +17,18 @@ func init() {
 			percentKnob("resonance", "Resonance", 0, 60),
 			{Name: "envelope", Title: "Envelope", Unit: "octaves", Min: -4, Max: 6, Default: 4},
 			timeKnob("attack", "Attack", 1, 300, 5),
-			timeKnob("decay", "Decay", 30, 2000, 250),
-			{Name: "sustain", Title: "Sustain", Unit: "%", Max: 100, Default: 60},
+			timeKnob("decay", "Decay", 30, 3000, 250),
+			{Name: "sustain", Title: "Sustain", Unit: "%", Max: 100, Default: 50},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
 
 // waveSynthesizer bends the string itself into the wave of an oscillator, so that
 // it bends, slides and plays chords as the string does, and never misses a
-// note. A sub octave turns over at every other period, as in the old analog
-// dividers. Both go through a ladder that the playing opens.
+// note. The strings of a chord would blur each other in one wave, so there it
+// bends narrow bands, each of its own. A sub octave turns over at every other
+// period, as in the old analog dividers. All go through a ladder that the playing
+// opens.
 type waveSynthesizer struct {
 	follower
 	fall                                           signal.Envelope
@@ -44,11 +50,36 @@ type waveSynthesizerSide struct {
 	flip, edge, last float32
 	since, period    int     // frames in this wave, and in the last
 	steady           float32 // how alike they are, from 0 to 1
+	strands          strands
+	picks            picks
+	chord            float32 // how much of the strands to hear, from 0 to 1
 }
+
+// strands are narrow bands of a sound, a few half steps apart, each bent into a
+// wave as loud as the band. They take every fourth frame.
+type strands struct {
+	first, second [24]complex64 // the state of two resonators in a row
+	frames        int
+	from, to      float32
+}
+
+const strandEvery = 4
+
+var strandPoles, strandGains = func() (poles [24]complex64, gains [24]complex64) {
+	for i := range poles {
+		const narrow = 16 // the frequency over the width
+		frequency := 80 * math.Pow(900.0/80, float64(i)/float64(len(poles)-1))
+		turn := math.Pi * frequency * strandEvery / Rate
+		sine, cosine := math.Sincos(2 * turn)
+		size := math.Exp(-turn / narrow)
+		poles[i], gains[i] = complex64(complex(size*cosine, size*sine)), complex64(complex(1.5*turn/narrow, 0))
+	}
+	return poles, gains
+}()
 
 func newWaveSynthesizer() *waveSynthesizer {
 	waveSynthesizer := &waveSynthesizer{mode: newCrossfade(0), follower: newFollower(), cutoff: signal.Smooth{Value: signal.Log2(500)}, subOctave: signal.Smooth{Value: 0.4},
-		feedback: signal.Smooth{Value: 2.3}, amount: signal.Smooth{Value: 4}, hold: signal.Smooth{Value: 0.6}, wet: signal.Smooth{Value: 1}}
+		feedback: signal.Smooth{Value: 2.3}, amount: signal.Smooth{Value: 4}, hold: signal.Smooth{Value: 0.5}, wet: signal.Smooth{Value: 1}}
 	for i := range waveSynthesizer.sides {
 		side := &waveSynthesizer.sides[i]
 		side.loud.Times(0.002, 0.08)
@@ -86,6 +117,22 @@ func (b *waveSynthesizer) wave(sample, part float32) float32 {
 	return y
 }
 
+// strand returns the bands of a sound in the waves of the moment.
+func (b *waveSynthesizer) strand(s *strands, sample, part float32, heard bool) float32 {
+	if s.frames++; s.frames%strandEvery == 0 {
+		s.from, s.to = s.to, 0
+		for i, pole := range strandPoles {
+			s.first[i] = pole*s.first[i] + strandGains[i]*complex(sample, 0)
+			s.second[i] = pole*s.second[i] + strandGains[i]*s.first[i]
+			real, imaginary := real(s.second[i]), imag(s.second[i])
+			if size := float32(math.Sqrt(float64(real*real + imaginary*imaginary))); heard && size > 1e-6 {
+				s.to += size * b.wave(real/size, part)
+			}
+		}
+	}
+	return s.from + (s.to-s.from)*float32(s.frames%strandEvery)/strandEvery
+}
+
 func (b *waveSynthesizer) play(sides [][]float32, knobs []float32) {
 	b.times(knobs[5], 150)
 	b.fall.Times(knobs[6]/1000, 0.1)
@@ -106,7 +153,8 @@ func (b *waveSynthesizer) play(sides [][]float32, knobs []float32) {
 			low, _ := side.first.Process(samples[i])
 			low, _ = side.second.Process(low)
 			// what is quieter than -60 dB is not a note
-			normal := 2 * low / (loud + 0.001)
+			up := 2 / (loud + 0.001)
+			normal := up * low
 			side.since++
 			if side.up && normal < -0.2 {
 				side.up = false
@@ -121,9 +169,18 @@ func (b *waveSynthesizer) play(sides [][]float32, knobs []float32) {
 				side.since, side.period = 0, side.since
 			}
 			side.edge += 0.05 * (side.flip*side.steady*side.steady - side.edge)
+			side.picks.next(samples[i])
+			if side.picks.gap < Rate/40 { // the bands take a while to hear a pick
+				side.chord *= 0.99
+			} else if side.steady < 0.8 {
+				side.chord += 0.0007 * (1 - side.chord)
+			} else {
+				side.chord -= 0.0007 * side.chord
+			}
 			// so little is left above the filters that a line between two
 			// frames is enough
-			u, v := b.wave(0.5*(side.last+normal), part)+2.2*sub*side.edge, b.wave(normal, part)+2.2*sub*side.edge
+			under := 2.2*sub*side.edge + 1.4*side.chord*up*b.strand(&side.strands, low, part, side.chord > 0.001)
+			u, v := (1-side.chord)*b.wave(0.5*(side.last+normal), part)+under, (1-side.chord)*b.wave(normal, part)+under
 			side.last = normal
 			side.doubled[2*i], side.doubled[2*i+1] = side.ladder.process(0.5*u, tuned), side.ladder.process(0.5*v, tuned)
 			side.level[i] = 1.9 * loud
