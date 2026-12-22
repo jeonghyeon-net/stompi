@@ -28,7 +28,9 @@ func init() {
 type autowah struct {
 	follower
 	filter                                           typed
-	over                                             [2]dsp.Oversampler
+	over                                             [2]dsp.Twice
+	doubled                                          [2][2 * MaxFrames]float32
+	wets                                             [MaxFrames]float32
 	sensitivity, direction, base, span, in, out, wet dsp.Smooth
 }
 
@@ -44,18 +46,25 @@ func (a *autowah) play(sides [][]float32, p []float32) {
 	a.times(p[6], p[7])
 	kind, sensitivity, base, drive := choice(p[0], 3), 3*dsp.DB(p[2]), dsp.Log2(p[3]), dsp.DB(p[8])
 	level := makeup(drive)
+	for s, x := range sides {
+		a.over[s].Up(a.doubled[s][:], x)
+	}
 	for i := range sides[0] {
 		t := dsp.Tanh(a.sensitivity.Next(sensitivity) * a.follower.next(center(sides, i)))
 		t += a.direction.Next(p[1]) * (1 - 2*t)
 		hz := dsp.Exp2(a.base.Next(base) + t*a.span.Next(p[4]))
 		// at twice the rate, half the frequency
 		a.filter.tune(0.5*min(hz, 12000), p[5], kind)
-		in, out, wet := a.in.Next(drive), a.out.Next(level), a.wet.Next(p[9]/100)
-		for s, x := range sides {
-			u, v := a.over[s].Up(x[i])
-			u = dsp.Tanh(a.filter.process(s, dsp.Tanh(in*u)))
-			v = dsp.Tanh(a.filter.process(s, dsp.Tanh(in*v)))
-			x[i] = blend(x[i], 1.6*out*a.over[s].Down(u, v), wet)
+		in, out := a.in.Next(drive), 1.6*a.out.Next(level)
+		for s := range sides {
+			pair := a.doubled[s][2*i : 2*i+2]
+			for j, v := range pair {
+				pair[j] = out * dsp.Tanh(a.filter.process(s, dsp.Tanh(in*v)))
+			}
 		}
+		a.wets[i] = a.wet.Next(p[9] / 100)
+	}
+	for s, x := range sides {
+		mixDown(&a.over[s], x, a.doubled[s][:], a.wets[:])
 	}
 }

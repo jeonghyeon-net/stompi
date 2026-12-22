@@ -53,7 +53,7 @@ type amplifier struct {
 	front, back        [4]section // before the tubes and after the power amp, for those that aim them
 	treble             dsp.OnePole
 	gain, bright       dsp.Smooth
-	over               dsp.Oversampler4
+	over               dsp.Quad
 	stages             []tubeStage
 	pots               [3]float32 // treble, mid, bass, from 0 to 1
 	tone               toneStack
@@ -120,9 +120,9 @@ func (a *amplifier) Process(x, p []float32, _ *Context) {
 	buf := a.buf[:4*len(x)]
 	for i, v := range x {
 		_, high := a.treble.Process(v)
-		v = v*a.gain.Next(s.gain) + high*a.bright.Next(s.bright)
-		*(*[4]float32)(buf[4*i:]) = a.over.Up(v)
+		x[i] = v*a.gain.Next(s.gain) + high*a.bright.Next(s.bright)
 	}
+	a.over.Up(buf, x)
 	for i := range a.stages {
 		if i == a.after && a.stack != nil {
 			a.tone.run(buf, a.pots)
@@ -130,10 +130,10 @@ func (a *amplifier) Process(x, p []float32, _ *Context) {
 		a.stages[i].run(buf)
 	}
 	a.power.run(buf, &s)
-	for i := range x {
-		y := a.over.Down(*(*[4]float32)(buf[4*i:]))
-		_, y = a.transformer.Process(y)
-		y, _ = a.width.Process(y)
+	a.over.Down(x, buf)
+	a.transformer.HighPass(x)
+	a.width.LowPass(x)
+	for i, y := range x {
 		_, band, _ := a.load.Process(y)
 		x[i] = (y + a.depth.Next(s.depth)*band) * a.level.Next(level)
 	}

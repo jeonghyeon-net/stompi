@@ -3,23 +3,6 @@ package dsp
 // The pieces of a feedback delay network, after Signalsmith Audio's "Let's
 // Write A Reverb" (MIT): https://signalsmith-audio.co.uk/writing/2021/lets-write-a-reverb/
 
-// Hadamard mixes eight channels so that each reaches every other at once,
-// keeping their energy.
-func Hadamard(x *[8]float32) {
-	for h := 1; h < 8; h *= 2 {
-		for i := 0; i < 8; i += 2 * h {
-			for j := i; j < i+h; j++ {
-				a, b := x[j], x[j+h]
-				x[j], x[j+h] = a+b, a-b
-			}
-		}
-	}
-	const scale = 0.35355339 // 1/√8
-	for i := range x {
-		x[i] *= scale
-	}
-}
-
 // Householder reflects eight channels off their mean, which feeds each into
 // every other without loss, for N adds and one multiply.
 func Householder(x *[8]float32) {

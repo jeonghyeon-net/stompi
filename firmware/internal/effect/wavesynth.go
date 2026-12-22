@@ -29,12 +29,15 @@ type wavesynth struct {
 	sides                                    [2]wavesynthSide
 	mode                                     crossfade
 	sub, cutoff, feedback, amount, hold, wet dsp.Smooth
+	wets                                     [MaxFrames]float32
 }
 
 type wavesynthSide struct {
 	first, second    dsp.OnePole
 	dc               dsp.OnePole
-	over             dsp.Oversampler
+	over             dsp.Twice
+	doubled          [2 * MaxFrames]float32
+	level            [MaxFrames]float32
 	ladder           ladder
 	loud             dsp.Envelope
 	up               bool
@@ -89,7 +92,8 @@ func (b *wavesynth) play(sides [][]float32, p []float32) {
 		contour := opened(4*b.follower.next(heard)) - (1-b.hold.Next(p[7]/100))*opened(4*b.fall.Next(heard))
 		at := b.cutoff.Next(cutoff) + b.amount.Next(p[4])*contour
 		tuned := tuneLadder(dsp.Exp2(at), b.feedback.Next(feedback))
-		sub, wet := b.sub.Next(p[1]/100), b.wet.Next(p[8]/100)
+		sub := b.sub.Next(p[1] / 100)
+		b.wets[i] = b.wet.Next(p[8] / 100)
 		for j, x := range sides {
 			s := &b.sides[j]
 			loud := s.loud.Next(x[i])
@@ -106,9 +110,17 @@ func (b *wavesynth) play(sides [][]float32, p []float32) {
 			// so little is left above the filters that a line between two frames is enough
 			u, v := b.wave(0.5*(s.last+n), t)+1.6*sub*s.edge, b.wave(n, t)+1.6*sub*s.edge
 			s.last = n
-			u, v = s.ladder.process(0.5*u, tuned), s.ladder.process(0.5*v, tuned)
-			_, y := s.dc.Process(s.over.Down(u, v))
-			x[i] = blend(x[i], 2.2*loud*y, wet)
+			s.doubled[2*i], s.doubled[2*i+1] = s.ladder.process(0.5*u, tuned), s.ladder.process(0.5*v, tuned)
+			s.level[i] = 2.2 * loud
+		}
+	}
+	for j, x := range sides {
+		s := &b.sides[j]
+		var out [MaxFrames]float32
+		s.over.Down(out[:len(x)], s.doubled[:])
+		s.dc.HighPass(out[:len(x)])
+		for i, v := range x {
+			x[i] = blend(v, s.level[i]*out[i], b.wets[i])
 		}
 	}
 }

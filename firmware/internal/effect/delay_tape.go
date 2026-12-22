@@ -41,13 +41,14 @@ type tape struct {
 	preamp             preamp
 	dull               [2]dsp.OnePole
 	age                tuned
-	bump               dsp.Biquad
+	bump               dsp.Section
 	still              dsp.DCBlocker
+	out                [MaxFrames]float32
 }
 
 func newTape() Block {
 	t := &tape{line: newLine(1), drift: drift{seed: 1}, drops: drift{seed: 7}, preamp: newPreamp(0.2)}
-	t.bump.Peak(95, 0.9, 4)
+	t.bump.Set(dsp.Bell.At(95, 0.9, 4))
 	return t
 }
 
@@ -62,8 +63,9 @@ func (t *tape) Process(x, p []float32, c *Context) {
 	for i := range t.dull {
 		t.dull[i].Tune(hz)
 	}
-	drive := dsp.DB(p[10])
-	for i, in := range x {
+	driven := t.preamp.drive(x, dsp.DB(p[10]))
+	out := t.out[:len(x)]
+	for i := range x {
 		w, f := follow(&t.wow, wow), follow(&t.flutter, flutter)
 		at := t.reel.next(t.time)
 		// both wander more on a long tape than on a short one, which they
@@ -82,12 +84,16 @@ func (t *tape) Process(x, p []float32, c *Context) {
 		drop := t.drops.next()
 		y *= (1 - 0.9*t.worn.Next(age)*max(drop-0.1, 0)) * (1 - 0.35*shake)
 
-		s := dsp.Tanh(t.cut(t.preamp.next(in, drive) + t.back()*loop))
+		s := dsp.Tanh(t.cut(driven[i] + t.back()*loop))
 		for i := range t.dull {
 			s, _ = t.dull[i].Process(s)
 		}
 		t.line.Write(s)
-		x[i] = t.mix(in, t.still.Process(t.bump.Process(y)))
+		out[i] = y
+	}
+	dsp.Filter(out, &t.bump)
+	for i, y := range out {
+		x[i] = t.mix(x[i], t.still.Process(y))
 	}
 	t.update(len(x))
 }

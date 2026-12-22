@@ -140,6 +140,15 @@ func (f *typed) process(side int, x float32) float32 {
 	return f.level * (f.parts[0].Value*low + f.parts[1].Value*band + f.parts[2].Value*high)
 }
 
+// mixDown brings a sound back from twice the rate, and blends it with the dry.
+func mixDown(t *dsp.Twice, x, doubled, wets []float32) {
+	var out [MaxFrames]float32
+	t.Down(out[:len(x)], doubled)
+	for i, v := range x {
+		x[i] = blend(v, out[i], wets[i])
+	}
+}
+
 // ladder is four low passes in a row with the last fed back into the first,
 // without a delay, after V. Zavalishin, "The Art of VA Filter Design". The
 // first bends like a transistor pair, so that the feedback cannot run away;

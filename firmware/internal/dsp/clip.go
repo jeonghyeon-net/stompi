@@ -64,29 +64,6 @@ func (c *SoftClip) Process(x float32) float32 {
 
 func (c *SoftClip) Reset() { c.x1, c.f1 = 0, 0 }
 
-// HardClip clips at 1 and -1, as an amplifier does at its rails.
-type HardClip struct{ x1, f1 float64 }
-
-func hard(x float64) float64 { return min(max(x, -1), 1) }
-
-func (c *HardClip) Process(x float32) float32 {
-	v := float64(x)
-	f := 0.5 * v * v
-	if a := math.Abs(v); a > 1 {
-		f = a - 0.5
-	}
-	var y float64
-	if d := v - c.x1; math.Abs(d) > tiny {
-		y = (f - c.f1) / d
-	} else {
-		y = hard(0.5 * (v + c.x1))
-	}
-	c.x1, c.f1 = v, f
-	return float32(y)
-}
-
-func (c *HardClip) Reset() { c.x1, c.f1 = 0, 0 }
-
 // Rectifier returns the size of a frame, which doubles the pitch of a note.
 type Rectifier struct{ x1, f1 float64 }
 

@@ -31,13 +31,16 @@ type acoustic struct {
 	size                           glide
 	length                         float32 // of the body, against a common one
 	body, scoop, top, enhance, wet dsp.Smooth
+	enhanced, wets                 [MaxFrames]float32
 }
 
 type acousticSide struct {
 	wood        [len(woods)]dsp.SVF
 	middle      dsp.SVF
 	air, bright dsp.OnePole
-	over        dsp.Oversampler
+	over        dsp.Twice
+	doubled     [2 * MaxFrames]float32
+	mixed, high [MaxFrames]float32
 	line        *dsp.Delay
 }
 
@@ -95,10 +98,22 @@ func (a *acoustic) play(sides [][]float32, p []float32) {
 			_, middle, _ := s.middle.Process(y)
 			y -= 1.55 * scoop * middle
 			_, high := s.bright.Process(y)
-			// the size of a wave has twice its pitch
-			u, v := s.over.Up(high)
-			_, air := s.air.Process(s.over.Down(max(u, 0), max(v, 0)))
-			x[i] = blend(x[i], 0.25*(y+bright*high+enhance*air), wet)
+			s.mixed[i], s.high[i] = 0.25*(y+bright*high), high
+		}
+		a.enhanced[i], a.wets[i] = 0.25*enhance, wet
+	}
+	for j, x := range sides {
+		s := &a.sides[j]
+		// the size of a wave has twice its pitch
+		air, doubled := s.high[:len(x)], s.doubled[:2*len(x)]
+		s.over.Up(doubled, air)
+		for i, v := range doubled {
+			doubled[i] = max(v, 0)
+		}
+		s.over.Down(air, doubled)
+		s.air.HighPass(air)
+		for i := range x {
+			x[i] = blend(x[i], s.mixed[i]+a.enhanced[i]*air[i], a.wets[i])
 		}
 	}
 }

@@ -30,7 +30,8 @@ type fet struct {
 	input, slope, threshold, output, dirt ease
 	blend                                 ease
 	drives, outputs, blends               [MaxFrames]float32
-	over                                  [2]dsp.Oversampler
+	over                                  [2]dsp.Twice
+	doubled                               [2 * MaxFrames]float32
 	bite                                  [2]dsp.OnePole
 }
 
@@ -51,15 +52,15 @@ func (f *fet) gains(g, l, r, p []float32) {
 func (f *fet) voice(side int, x, g, _ []float32) {
 	over, bite := &f.over[side], &f.bite[side]
 	bite.Tune(2500 / 2) // at twice the rate
-	for i, dry := range x {
+	over.Up(f.doubled[:], x)
+	for i := range x {
 		drive := f.drives[i]
 		in, out := g[i]*drive, f.outputs[i]*2/(1+drive)
-		a, b := over.Up(dry)
-		v := [2]float32{a, b}
-		for j, dry := range v {
+		pair := f.doubled[2*i : 2*i+2]
+		for j, dry := range pair {
 			low, high := bite.Process(dry * in)
-			v[j] = blend(dry, dsp.Tanh(low+2.5*high)*out, f.blends[i])
+			pair[j] = blend(dry, dsp.Tanh(low+2.5*high)*out, f.blends[i])
 		}
-		x[i] = over.Down(v[0], v[1])
 	}
+	over.Down(x, f.doubled[:])
 }

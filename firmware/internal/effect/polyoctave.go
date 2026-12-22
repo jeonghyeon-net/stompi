@@ -29,8 +29,8 @@ func init() {
 // is cleaner than four times the phase.
 type polyoctave struct {
 	bands         []octaveBand
-	down          dsp.Oversampler4
-	up            [2]dsp.Oversampler4
+	down          dsp.Quad
+	up            [2]dsp.Quad
 	four          [4]float32
 	frame         int
 	tone          [2]dsp.SVF
@@ -119,9 +119,11 @@ func (o *polyoctave) Process(x, p []float32, _ *Context) {
 		y, up := o.out[0][o.frame], o.out[1][o.frame]
 		if o.frame++; o.frame == 4 {
 			o.frame = 0
-			sub, one := o.next(o.down.Down(o.four), rise)
-			o.out[0] = o.up[0].Up(o.sub.Value*sub + o.one.Value*one)
-			o.out[1] = o.up[1].Up(one)
+			var in [1]float32
+			o.down.Down(in[:], o.four[:])
+			sub, one := o.next(in[0], rise)
+			o.up[0].Up(o.out[0][:], []float32{o.sub.Value*sub + o.one.Value*one})
+			o.up[1].Up(o.out[1][:], []float32{one})
 		}
 		o.sub.Next(p[1] / 40)
 		o.one.Next(p[2] / 33)

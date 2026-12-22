@@ -28,8 +28,9 @@ type opto struct {
 	threshold, slope             ease
 	emphasis, drive, gain, blend ease
 	drives, blends               [MaxFrames]float32
+	doubled                      [2 * MaxFrames]float32
 	tube                         [2]struct {
-		over dsp.Oversampler
+		over dsp.Twice
 		dc   dsp.DCBlocker
 		top  dsp.OnePole
 	}
@@ -65,15 +66,21 @@ func (o *opto) gains(g, l, r, p []float32) {
 func (o *opto) voice(side int, x, g, _ []float32) {
 	t := &o.tube[side]
 	t.top.Tune(1800)
-	for i, dry := range x {
+	// blended at twice the rate, where the dry sound is as late as the wet
+	t.over.Up(o.doubled[:], x)
+	for i := range x {
 		w, m := o.drives[i], o.blends[i]
 		drive := 1 + 12*w
 		in, out := g[i]*drive, 1/(1+6*w)
-		// blended at twice the rate, where the dry sound is as late as the wet
-		a, b := t.over.Up(dry)
-		y := t.over.Down(blend(a, glow(a*in)*out, m), blend(b, glow(b*in)*out, m))
+		pair := o.doubled[2*i : 2*i+2]
+		for j, dry := range pair {
+			pair[j] = blend(dry, glow(dry*in)*out, m)
+		}
+	}
+	t.over.Down(x, o.doubled[:])
+	for i, y := range x {
 		low, high := t.top.Process(t.dc.Process(y))
-		x[i] = low + (1-0.9*w*m)*high
+		x[i] = low + (1-0.9*o.drives[i]*o.blends[i])*high
 	}
 }
 

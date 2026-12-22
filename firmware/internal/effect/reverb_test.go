@@ -40,12 +40,13 @@ func energy(x []float32, from, to float64) (e float64) {
 
 // around returns what a sound has near a frequency.
 func around(x []float32, hz, q float64) []float32 {
-	var f [2]dsp.Biquad
-	f[0].BandPass(hz, q)
-	f[1].BandPass(hz, q)
+	var f [2]dsp.SVF
+	f[0].Tune(float32(hz), float32(q))
+	f[1].Tune(float32(hz), float32(q))
 	y := make([]float32, len(x))
 	for i, v := range x {
-		y[i] = f[1].Process(f[0].Process(v))
+		_, band, _ := f[0].Process(v / float32(q))
+		_, y[i], _ = f[1].Process(band / float32(q))
 	}
 	return y
 }
@@ -315,11 +316,12 @@ func TestReverbKnobsDoNotClick(t *testing.T) {
 						p[i] = param.Max
 					}
 				})
-				var f [2]dsp.Biquad
-				f[0].HighPass(5000, 0.54)
-				f[1].HighPass(5000, 1.31)
+				var f [2]dsp.SVF
+				f[0].Tune(5000, 0.54)
+				f[1].Tune(5000, 1.31)
 				for j, v := range out {
-					out[j] = f[1].Process(f[0].Process(v))
+					_, _, high := f[0].Process(v)
+					_, _, out[j] = f[1].Process(high)
 				}
 				if p := peak(out[Rate/2:]); p > 0.01 {
 					t.Errorf("%s clicks at %.0f dB", param.Name, 20*math.Log10(p))

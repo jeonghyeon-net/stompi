@@ -25,12 +25,15 @@ type radio struct {
 	low, high                  glide
 	near, far                  dsp.LFO
 	honk, in, out, fading, wet dsp.Smooth
+	ways, levels, fades, wets  [MaxFrames]float32
 }
 
 type radioSide struct {
 	lows, highs [2]dsp.SVF
 	middle      dsp.SVF
-	over        dsp.Oversampler
+	over        dsp.Twice
+	narrowed    [MaxFrames]float32
+	doubled     [2 * MaxFrames]float32
 	dc          dsp.OnePole
 	way         *dsp.Delay
 }
@@ -77,18 +80,30 @@ func (r *radio) play(sides [][]float32, p []float32) {
 		}
 		honk, in, out := r.honk.Next(p[2]/100), r.in.Next(drive), r.out.Next(level)
 		fading, wet := r.fading.Next(p[4]/100), r.wet.Next(p[5]/100)
-		way := 60 + 25*dsp.Sine(r.near.Next(0.23)) + 20*dsp.Sine(r.far.Next(0.61))
+		r.levels[i], r.fades[i], r.wets[i] = 0.75*out, fading, wet
+		r.ways[i] = 60 + 25*dsp.Sine(r.near.Next(0.23)) + 20*dsp.Sine(r.far.Next(0.61))
 		for j, x := range sides {
 			s := &r.sides[j]
 			_, _, y := s.lows[0].Process(x[i])
 			_, _, y = s.lows[1].Process(y)
 			_, band, _ := s.middle.Process(y)
-			a, b := s.over.Up(in * (y + honk*band))
-			_, y = s.dc.Process(s.over.Down(dsp.Tanh(a+bias)-rest, dsp.Tanh(b+bias)-rest))
+			s.narrowed[i] = in * (y + honk*band)
+		}
+	}
+	for j, x := range sides {
+		s := &r.sides[j]
+		narrowed, doubled := s.narrowed[:len(x)], s.doubled[:2*len(x)]
+		s.over.Up(doubled, narrowed)
+		for i, v := range doubled {
+			doubled[i] = dsp.Tanh(v+bias) - rest
+		}
+		s.over.Down(narrowed, doubled)
+		s.dc.HighPass(narrowed)
+		for i, y := range narrowed {
 			y, _, _ = s.highs[0].Process(y)
 			y, _, _ = s.highs[1].Process(y)
 			s.way.Write(y)
-			x[i] = blend(x[i], 0.75*out*(y+fading*s.way.Read(way)), wet)
+			x[i] = blend(x[i], r.levels[i]*(y+r.fades[i]*s.way.Read(r.ways[i])), r.wets[i])
 		}
 	}
 }
