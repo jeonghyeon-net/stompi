@@ -75,29 +75,34 @@ func (s *cloud) play(left, right, knobs []float32, _ *Context) {
 		s.spawn(size, knobs[2]/100, knobs[3]/100, frozen)
 	}
 	level := 1.1 / float32(math.Sqrt(float64(overlap)/3))
-	var piece [slab]float32
 	for i := range s.grains {
-		grain := &s.grains[i]
-		if grain.age >= 1 {
-			continue
-		}
 		if !writing {
-			grain.at -= frames
+			s.grains[i].at -= frames
 		}
-		to := grain.at + (1-grain.step)*frames
-		from, slope := hump(grain.age), hump(min(grain.age+grain.by*frames, 1))
-		slope = (slope - from) / frames
-		for side, samples := range [2][]float32{left, right} {
-			s.tape[side].Read(piece[:len(samples)], grain.at, to)
-			gain := level * grain.gain[side]
-			for j, v := range piece[:len(samples)] {
-				samples[j] += gain * (from + slope*float32(j)) * v
-			}
-		}
-		grain.at, grain.age = to, grain.age+grain.by*frames
+		s.grains[i].play(&s.tape, left, right, level)
 	}
 	s.first.play(left, right, 0.7, knobs[4])
 	s.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 1, damp: 7000, depth: 0.0005 * Rate, rate: 0.6, blur: 0.65})
+}
+
+// play adds the next frames of a grain to left and right, unless it is over.
+func (g *grainOfCloud) play(tape *[2]*signal.Ring, left, right []float32, level float32) {
+	if g.age >= 1 {
+		return
+	}
+	var piece [slab]float32
+	frames := float32(len(left))
+	to := g.at + (1-g.step)*frames
+	from, slope := hump(g.age), hump(min(g.age+g.by*frames, 1))
+	slope = (slope - from) / frames
+	for side, samples := range [2][]float32{left, right} {
+		tape[side].Read(piece[:len(samples)], g.at, to)
+		gain := level * g.gain[side]
+		for j, v := range piece[:len(samples)] {
+			samples[j] += gain * (from + slope*float32(j)) * v
+		}
+	}
+	g.at, g.age = to, g.age+g.by*frames
 }
 
 // spawn starts a grain, if one is free.

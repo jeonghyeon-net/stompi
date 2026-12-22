@@ -2,6 +2,7 @@ package effect
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
@@ -100,8 +101,8 @@ func knobsOf(kind *Kind, set map[string]float32) map[string]float32 {
 
 func TestReverbDecay(t *testing.T) {
 	plain := map[string]float32{"damping": 0, "modulation": 0, "bass": 1, "low": 30, "high": 16000, "depth": 0,
-		"shimmer": 0, "flutter": 0, "walls": 100, "balance": 100, "rise": 0.1, "amount": 0}
-	for _, name := range []string{"reverb", "room", "plate", "church", "ducked-reverb", "pulse-reverb", "bloom", "shimmer", "spring"} {
+		"shimmer": 0, "flutter": 0, "walls": 100, "balance": 100, "slap": 0, "again": 0, "tiles": 100, "rise": 0.1, "amount": 0}
+	for _, name := range []string{"reverb", "room", "plate", "church", "ducked-reverb", "pulse-reverb", "bloom", "shimmer", "spring", "slap-room"} {
 		for _, decay := range []float32{0.7, 2, 6} {
 			set := knobsOf(Find(name), plain)
 			set["decay"] = decay
@@ -147,8 +148,9 @@ func TestReverbIsWide(t *testing.T) {
 // echoes, heard as a flutter, and echoes that come back at one period, heard
 // as a metallic ring.
 func TestReverbIsDense(t *testing.T) {
-	for _, name := range []string{"reverb", "room", "plate", "church", "shimmer", "bloom", "pulse-reverb", "ducked-reverb"} {
-		samples, _ := tailOf(name, click(3), knobsOf(Find(name), map[string]float32{"decay": 3, "depth": 0, "rise": 0.1, "balance": 100, "pre-delay": 0}))
+	for _, name := range []string{"reverb", "room", "plate", "church", "shimmer", "bloom", "pulse-reverb", "ducked-reverb",
+		"slap-room", "choir-reverb", "fuzz-reverb", "melting-reverb", "snowfall"} {
+		samples, _ := tailOf(name, click(3), knobsOf(Find(name), map[string]float32{"decay": 3, "slap": 0, "again": 0, "flakes": 0, "depth": 0, "rise": 0.1, "balance": 100, "pre-delay": 0}))
 		// normalized echo density of Abel and Huang: the share of frames
 		// further than a deviation from 0 in a window, against a Gaussian's
 		const window = Rate / 50
@@ -339,14 +341,14 @@ func TestSwarmHeads(t *testing.T) {
 }
 
 // No knob clicks, not even when it is thrown from one end to the other: a low
-// note stays without highs. Shimmer and low fidelity make highs of their own.
+// note stays without highs. Shimmer, low fidelity, fuzz and snow make highs of their own.
 func TestReverbKnobsDoNotClick(t *testing.T) {
 	in := make([]float32, 3*Rate)
 	for i := range in {
 		in[i] = 0.3 * float32(math.Sin(2*math.Pi*200*float64(i)/Rate)*min(1, float64(i)/5000))
 	}
 	for _, kind := range Kinds() {
-		if kind.Group != "reverb" || kind.Files != "" || kind.Name == "shimmer" || kind.Name == "low-fidelity-reverb" {
+		if kind.Group != "reverb" || kind.Files != "" || slices.Contains([]string{"shimmer", "low-fidelity-reverb", "fuzz-reverb", "snowfall"}, kind.Name) {
 			continue
 		}
 		t.Run(kind.Name, func(t *testing.T) {
@@ -404,10 +406,7 @@ func TestReverbsSway(t *testing.T) {
 		}
 		var smeared []float64
 		for _, knob := range []float32{0, 50, 100} {
-			set := map[string]float32{"modulation": knob}
-			if kind.Name == "shimmer" {
-				set["shimmer"] = 0
-			}
+			set := knobsOf(kind, map[string]float32{"modulation": knob, "shimmer": 0, "fuzz": 0})
 			left, _ := tailOf(kind.Name, note, set)
 			left = left[3*Rate : 6*Rate]
 			pure := rootMeanSquare(around(left, 880, 100)) / rootMeanSquare(left)

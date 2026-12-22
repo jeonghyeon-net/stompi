@@ -88,13 +88,14 @@ func init() {
 }
 
 // echoes are the kinds that repeat what is played.
-var echoes = []string{"delay", "tape", "analog", "ping-pong", "reverse", "multi-tap", "dual", "ducking", "dream", "filter-delay", "crystals", "low-fidelity-delay"}
+var echoes = []string{"delay", "tape", "analog", "ping-pong", "reverse", "multi-tap", "dual", "ducking", "dream", "filter-delay", "crystals", "low-fidelity-delay",
+	"oil-can", "drum-echo", "rack-delay", "raindrops", "dub-echo", "prism-delay"}
 
 // Every knob goes from end to end, and the tempo changes, while a low sine
 // plays: the repeats may bend and fade but not click.
 func TestDelayKnobsDoNotClick(t *testing.T) {
 	in := sine(110, 0.3, 2*Rate)
-	for _, name := range append(echoes, "stutter") {
+	for _, name := range append(echoes, "stutter", "tape-loop") {
 		kind := Find(name)
 		rough := func(turn func(odd bool, knobs []float32, context *Context)) float64 {
 			block, knobs, context := kind.New(), kind.Defaults(), Context{Tempo: 120}
@@ -120,6 +121,9 @@ func TestDelayKnobsDoNotClick(t *testing.T) {
 			}), max(least, most))
 		}
 		sync := knobIndex(kind, "sync")
+		if sync < 0 {
+			continue
+		}
 		check("the tempo", rough(func(odd bool, knobs []float32, context *Context) {
 			knobs[sync] = noteIndex("1/8.")
 			if context.Tempo = 120; odd {
@@ -418,7 +422,8 @@ func TestDelaysDoNotAlias(t *testing.T) {
 }
 
 func TestTimeBlocksDoNotAllocate(t *testing.T) {
-	for _, name := range append(echoes, "stutter", "looper", "reverb", "octaver") {
+	for _, name := range append(echoes, "stutter", "looper", "reverb", "octaver", "tape-loop", "slap-room", "open-piano",
+		"choir-reverb", "fuzz-reverb", "melting-reverb", "snowfall") {
 		kind := Find(name)
 		block, knobs := kind.New(), kind.Defaults()
 		samples := guitar(0.1, 110)[:Frames]

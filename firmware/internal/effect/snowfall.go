@@ -1,0 +1,101 @@
+package effect
+
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+
+func init() {
+	registerSpace("snowfall", "Snowfall", "A soft tail that breaks up into glittering flakes", -2.5, newSnowfall,
+		percentKnob("flakes", "Flakes", 0, 55),
+		Parameter{Name: "density", Title: "Density", Unit: "Hz", Min: 4, Max: 160, Default: 32, Log: true},
+		Parameter{Name: "size", Title: "Flake size", Unit: "ms", Min: 12, Max: 150, Default: 36, Log: true},
+		percentKnob("glitter", "Glitter", 0, 50),
+		secondsKnob("decay", "Decay", 0.6, 10, 4),
+		percentKnob("damping", "Damping", 0, 40),
+		preDelayKnob(0), lowKnob(150), highKnob(9000), mixKnob(32))
+}
+
+// snowfall is a dark tail out of which flakes fall: moments of it, most an octave
+// or two up, each somewhere else on the stage. At first they are a flurry, and as
+// the tail thins out each can be heard alone.
+type snowfall struct {
+	first  *diffuser
+	tank   *tank
+	tape   [2]*signal.Ring
+	flakes [16]grainOfCloud
+	thin   [2]signal.OnePole
+	wait   float32
+	chance drift
+	loud   float32 // of the tail, falling slowly
+	level  [2]float32
+	dull   [2]float32
+}
+
+func newSnowfall() space {
+	snow := &snowfall{first: newDiffuser(43), tank: newTank(43, 150), chance: drift{seed: 2468013}}
+	for side := range snow.tape {
+		snow.tape[side] = signal.NewRing(Rate)
+		snow.thin[side].Tune(350)
+	}
+	for i := range snow.flakes {
+		snow.flakes[i].age = 1
+	}
+	return snow
+}
+
+func (s *snowfall) play(left, right, knobs []float32, _ *Context) {
+	count := len(left)
+	frames := float32(count)
+	s.first.play(left, right, 0.7, knobs[4])
+	s.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 1, damp: 16000, depth: 0.0006 * Rate, rate: 0.7, blur: 0.6})
+	s.tape[0].Write(left)
+	s.tape[1].Write(right)
+	s.loud = max(peakOf(left), peakOf(right), s.loud*pass(frames, 6))
+	now := max(peakOf(left), peakOf(right))
+
+	size := knobs[2] * Rate / 1000
+	var flakes [2][slab]float32
+	// fewer and fewer fall while the tail dies away
+	thinner := min(now/(s.loud+1e-9), 1)
+	for s.wait -= frames; s.wait < 0; s.wait += Rate / knobs[1] * (0.3 + 1.4*s.chance.random()) * (1 + 2*(1-thinner)) {
+		s.fall(size, knobs[3]/100)
+	}
+	many := min(knobs[1]*knobs[2]/1000, 16)
+	level := 3.4 * signal.Exp2(-0.4*signal.Log2(max(many, 0.2)))
+	for i := range s.flakes {
+		s.flakes[i].play(&s.tape, flakes[0][:count], flakes[1][:count], level)
+	}
+	// the tail itself is soft and dark
+	part, pace := knobs[0]/100, smoothing(damping(knobs[5])/2)
+	to := [2]float32{sqrt(1 - part), sqrt(part)}
+	from := s.level
+	for side, samples := range [2][]float32{left, right} {
+		s.thin[side].HighPass(flakes[side][:count])
+		dull := s.dull[side]
+		for i, v := range samples {
+			dull += pace * (v - dull)
+			at := float32(i) / frames
+			samples[i] = blend(from[0], to[0], at)*dull + blend(from[1], to[1], at)*flakes[side][i]
+		}
+		s.dull[side] = dull
+	}
+	s.level = to
+}
+
+// fall starts a flake, if one is free.
+func (s *snowfall) fall(size, glitter float32) {
+	for i := range s.flakes {
+		flake := &s.flakes[i]
+		if flake.age < 1 {
+			continue
+		}
+		step := float32(2)
+		if s.chance.random() < glitter {
+			step = 4
+		} else if s.chance.random() > 2*glitter {
+			step = 1
+		}
+		place := s.chance.random()
+		*flake = grainOfCloud{at: 2*slab + size*(step-1) + 0.12*Rate*s.chance.random(), step: step, by: 1 / size,
+			gain: [2]float32{sqrt(1 - place), sqrt(place)}}
+		return
+	}
+}

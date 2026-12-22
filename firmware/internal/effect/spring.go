@@ -25,9 +25,7 @@ func init() {
 // it. The modes run at a quarter of the rate, as a spring carries nothing
 // above 5 kHz.
 type spring struct {
-	in     [springTaps + slab]float32            // the frames that the filter spans, then new ones
-	out    [2][springTaps/4 + slab/4 + 1]float32 // the same at a quarter of the rate
-	phase  int                                   // frames since the last one at a quarter of the rate
+	slowed
 	modes  [3][springModes / 16]signal.Modes
 	on     [3]float32 // level of each spring
 	next   int        // which eight modes the knobs reach next
@@ -40,6 +38,48 @@ const (
 	springModes = 208
 	springRate  = Rate / 4
 )
+
+// slowed takes a sound to a quarter of the rate, where what swings below 5 kHz
+// costs a quarter, and both sides of what comes of it back.
+type slowed struct {
+	in    [springTaps + slab]float32            // the frames that the filter spans, then new ones
+	out   [2][springTaps/4 + slab/4 + 1]float32 // the same at a quarter of the rate
+	phase int                                   // frames since the last one at a quarter of the rate
+}
+
+const slowedOld = springTaps / 4
+
+// down puts samples in and returns them at a quarter of the rate, in slow.
+func (s *slowed) down(slow *[slab/4 + 1]float32, samples []float32) []float32 {
+	copy(s.in[springTaps:], samples)
+	count := 0
+	for i := range samples {
+		if (s.phase+i)%4 == 0 {
+			slow[count] = signal.Dot(springFilter[:], s.in[i+1:][:springTaps])
+			count++
+		}
+	}
+	copy(s.in[:], s.in[len(samples):][:springTaps])
+	clear(s.out[0][slowedOld:])
+	clear(s.out[1][slowedOld:])
+	return slow[:count]
+}
+
+// up puts in left and right what was added to out, of so many slow frames.
+func (s *slowed) up(left, right []float32, count int) {
+	for side, samples := range [2][]float32{left, right} {
+		out, newest := s.out[side][:], slowedOld-1
+		for i := range samples {
+			phase := (s.phase + i) % 4
+			if phase == 0 {
+				newest++
+			}
+			samples[i] = signal.Dot(springPhases[phase][:], out[newest-slowedOld+1:][:slowedOld])
+		}
+		copy(out, out[count:][:slowedOld])
+	}
+	s.phase = (s.phase + len(left)) % 4
+}
 
 // springFilter keeps what is below 5.5 kHz, for the change of rate.
 var springFilter = func() (response [springTaps]float32) {
@@ -104,20 +144,11 @@ func (s *spring) play(left, right, knobs []float32, _ *Context) {
 	}
 	drive := signal.Gain(knobs[4])
 	level := 0.0025 * signal.Gain(-0.75*knobs[4])
-	var in [slab/4 + 1]float32
-	count := 0
 	for i := range left {
-		s.in[springTaps+i] = level * signal.Tanh(drive*0.5*(left[i]+right[i]))
-		if (s.phase+i)%4 == 0 {
-			in[count] = signal.Dot(springFilter[:], s.in[i+1:][:springTaps])
-			count++
-		}
+		left[i] = level * signal.Tanh(drive*0.5*(left[i]+right[i]))
 	}
-	copy(s.in[:], s.in[len(left):][:springTaps])
-
-	const old = springTaps / 4
-	clear(s.out[0][old:])
-	clear(s.out[1][old:])
+	var slow [slab/4 + 1]float32
+	in := s.down(&slow, left)
 	for i := range s.modes {
 		target := float32(0)
 		if i <= choice(knobs[3], 3) {
@@ -128,26 +159,15 @@ func (s *spring) play(left, right, knobs []float32, _ *Context) {
 			continue
 		}
 		var heard [slab/4 + 1][4]float32
-		signal.Swing(s.modes[i][:], heard[:count], in[:count])
+		signal.Swing(s.modes[i][:], heard[:len(in)], in)
 		// each side hears the far end of one spring, where neighbors swing
 		// against each other, and the middle of another, where every other mode
 		// stands still
-		near, far := s.out[i&1][old:], s.out[1-i&1][old:]
-		for j, wet := range heard[:count] {
+		near, far := s.out[i&1][slowedOld:], s.out[1-i&1][slowedOld:]
+		for j, wet := range heard[:len(in)] {
 			near[j] += s.on[i] * (wet[0] - wet[1] + wet[2] - wet[3])
 			far[j] += s.on[i] * math.Sqrt2 * (wet[0] - wet[2])
 		}
 	}
-	for side, samples := range [2][]float32{left, right} {
-		out, newest := s.out[side][:], old-1
-		for i := range samples {
-			phase := (s.phase + i) % 4
-			if phase == 0 {
-				newest++
-			}
-			samples[i] = signal.Dot(springPhases[phase][:], out[newest-old+1:][:old])
-		}
-		copy(out, out[count:][:old])
-	}
-	s.phase = (s.phase + len(left)) % 4
+	s.up(left, right, len(in))
 }
