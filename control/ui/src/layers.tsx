@@ -73,6 +73,67 @@ export function farewell(gone: () => HTMLElement) {
   });
 }
 
+/** A name ends no line with a lonely dash. */
+export const bound = <Text,>(text: Text) => (typeof text === "string" ? text.replaceAll(" - ", " -\u00a0") : text);
+
+/**
+ * A page over the others: the way back, its name once the large one is under the bar, and what else can be done. The
+ * large one has the class headline.
+ */
+export function PageOver(properties: {
+  title: string;
+  class: string;
+  style?: JSX.CSSProperties;
+  back: () => void;
+  to?: string; // where back leads
+  end?: JSX.Element; // of the bar
+  page?: (page: HTMLElement) => void;
+  foot?: JSX.Element;
+  children: JSX.Element;
+}) {
+  const [past, setPast] = createSignal(false);
+  let whole!: HTMLElement;
+  let bar!: HTMLElement;
+  layer(
+    () => properties.back(),
+    () => whole,
+  );
+  farewell(() => whole);
+  return (
+    <section
+      class={`page over opened ${properties.class}`}
+      ref={whole}
+      style={properties.style}
+      role="dialog"
+      aria-label={properties.title}
+      tabindex="-1"
+    >
+      <header ref={bar} classList={{ past: past() }}>
+        <button
+          type="button"
+          class="tool"
+          aria-label={properties.to ? `Back to ${properties.to}` : "Back"}
+          onClick={() => properties.back()}
+        >
+          <Icon name="back" />
+        </button>
+        <span class="title short">{bound(properties.title)}</span>
+        {properties.end}
+      </header>
+      <main
+        ref={(page) => properties.page?.(page)}
+        onScroll={({ currentTarget: page }) => {
+          const name = page.querySelector(".headline")?.getBoundingClientRect();
+          setPast(!!name && name.bottom < bar.getBoundingClientRect().bottom + 8);
+        }}
+      >
+        {properties.children}
+      </main>
+      {properties.foot}
+    </section>
+  );
+}
+
 /** A panel from below: pull it down to close it. */
 export function Sheet(properties: { title: string; close: () => void; children: JSX.Element; full?: boolean }) {
   const [pulled, setPulled] = createSignal(0);
@@ -115,7 +176,7 @@ export function Sheet(properties: { title: string; close: () => void; children: 
           onPointerUp={end}
           onPointerCancel={end}
         >
-          <h2>{properties.title}</h2>
+          <h2>{bound(properties.title)}</h2>
           <button type="button" class="tool" aria-label="Close" onClick={leave}>
             <Icon name="close" />
           </button>

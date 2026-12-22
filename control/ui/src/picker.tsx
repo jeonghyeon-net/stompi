@@ -140,9 +140,20 @@ export function Picker(properties: {
     );
   };
   onCleanup(() => sight?.disconnect());
+  /** The one that plays comes near the middle, and a whole row under the heading. */
+  const settle = () => {
+    const rows = [...list.querySelectorAll(".row")];
+    const top = (row: Element) => row.getBoundingClientRect().top;
+    const now = rows.findIndex((row) => row.matches(".now"));
+    if (now < 0) return;
+    const first = rows.findIndex((row) => top(rows[now]) - top(row) < list.clientHeight / 2 - 90);
+    const heading = list.querySelector("h3")?.offsetHeight ?? 0;
+    list.scrollTop += top(rows[first]) - list.getBoundingClientRect().top - heading;
+  };
   onMount(() => {
-    const mine = list.querySelector(".now")?.getBoundingClientRect();
-    if (mine) list.scrollTop = mine.top - list.getBoundingClientRect().top - (list.clientHeight - mine.height) / 2;
+    settle();
+    // rows out of sight have their real height only once they are near
+    requestAnimationFrame(() => requestAnimationFrame(settle));
   });
   const Things = (properties: { of: Thing[] }) => (
     <For each={properties.of}>

@@ -1,8 +1,8 @@
-import { type ComponentProps, createSignal, For, type JSX, Show } from "solid-js";
+import { type ComponentProps, children, createMemo, createSignal, For, type JSX, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Gear } from "./gear";
 import { Icon } from "./icons";
-import { Sheet } from "./layers";
+import { bound, Sheet } from "./layers";
 import { rigState, unknown } from "./state";
 
 /** A line of a list. What is in it opens something, and what stands after that does more. */
@@ -28,7 +28,7 @@ export const Row = (properties: {
     >
       {properties.picture}
       <span class="text">
-        <b class="short">{properties.title}</b>
+        <b class="short">{bound(properties.title)}</b>
         <For each={properties.lines?.filter(Boolean)}>{(line) => <small class="short">{line}</small>}</For>
       </span>
       {properties.end}
@@ -151,32 +151,48 @@ export const Chip = (properties: { on?: boolean; choose: () => void; label?: str
   </button>
 );
 
-export const Search = (properties: {
+/** What narrows a list: a tap takes one away. */
+export const Chosen = (properties: { of: { title: string; drop: () => void }[] }) => (
+  <div class="chips chosen">
+    <For each={properties.of}>
+      {({ title, drop }) => (
+        <Chip label={`Without ${title}`} choose={drop}>
+          {title} <Icon name="close" />
+        </Chip>
+      )}
+    </For>
+  </div>
+);
+
+export function Search(properties: {
   title: string;
   value?: string;
   input: (words: string) => void;
   children?: JSX.Element;
-}) => (
-  <div class="search" classList={{ more: !!properties.children }}>
-    <Icon name="search" />
-    <input
-      type="search"
-      enterkeyhint="search"
-      autocomplete="off"
-      placeholder={properties.title}
-      aria-label={properties.title}
-      value={properties.value ?? ""}
-      onInput={(event) => properties.input(event.currentTarget.value)}
-      onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-    />
-    <Show when={properties.value}>
-      <button type="button" class="tool clear" aria-label="Clear the search" onClick={() => properties.input("")}>
-        <Icon name="close" />
-      </button>
-    </Show>
-    {properties.children}
-  </div>
-);
+}) {
+  const more = children(() => properties.children);
+  return (
+    <div class="search" classList={{ more: !!more() }}>
+      <Icon name="search" />
+      <input
+        type="search"
+        enterkeyhint="search"
+        autocomplete="off"
+        placeholder={properties.title}
+        aria-label={properties.title}
+        value={properties.value ?? ""}
+        onInput={(event) => properties.input(event.currentTarget.value)}
+        onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+      />
+      <Show when={properties.value}>
+        <button type="button" class="tool clear" aria-label="Clear the search" onClick={() => properties.input("")}>
+          <Icon name="close" />
+        </button>
+      </Show>
+      {more()}
+    </div>
+  );
+}
 
 export const Missing = (properties: { icon: string; title?: string; text?: string; children?: JSX.Element }) => (
   <div class="missing">
@@ -221,14 +237,23 @@ export const away = () =>
     : { title: "Looking for the pedal…", text: "Turn StomPi on and keep the phone near it." };
 export const Away = () => <Missing icon="pedal" {...away()} />;
 
-/** A sheet about the pedal. While that is away it waits, and what was typed stays. */
-export const PedalSheet = (properties: ComponentProps<typeof Sheet> & { here?: boolean }) => (
-  <Sheet title={properties.title} close={properties.close} full={properties.full && !!rigState()}>
-    <Show when={properties.here || rigState()} fallback={<Away />}>
-      {properties.children}
-    </Show>
-  </Sheet>
-);
+/** A sheet about the pedal. While that is away it waits, and what is in it stays as it is. */
+export function PedalSheet(properties: ComponentProps<typeof Sheet> & { here?: boolean }) {
+  const there = () => properties.here || !!rigState();
+  const met = createMemo((before) => before || there(), false);
+  return (
+    <Sheet title={properties.title} close={properties.close} full={properties.full && there()}>
+      <Show when={met()}>
+        <div class="inside" hidden={!there()}>
+          {properties.children}
+        </div>
+      </Show>
+      <Show when={!there()}>
+        <Away />
+      </Show>
+    </Sheet>
+  );
+}
 
 /** A picture from the internet, or what stands for it without one. */
 export function Picture(properties: { of?: string | null; class: string; children: JSX.Element }) {

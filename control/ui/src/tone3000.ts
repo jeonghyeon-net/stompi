@@ -73,11 +73,22 @@ const client = "t3k_pub_ytZr5Hi1XmVhsSD49Xd-F3pYsOdwhOri"; // public, says which
 const api = "https://www.tone3000.com/api/v1";
 const mock = import.meta.env.DEV && mocked ? await import("./mock-tone3000") : undefined;
 const resting = "TONE3000 does not answer now. Tones on the pedal still work.";
+/** Why TONE3000 cannot be reached now. */
+export const [silence, setSilence] = createSignal("");
 /** Asks a server, and says it in words when none can be reached. */
-const web: typeof fetch = (...request) =>
-  (mock ? mock.web(...request) : fetch(...request)).catch(() => {
-    throw new Error("No internet. Tones on the pedal still work.");
-  });
+const web: typeof fetch = async (...request) => {
+  try {
+    const answer = await (mock ? mock.web(...request) : fetch(...request));
+    setSilence(answer.status >= 500 ? resting : "");
+    return answer;
+  } catch {
+    setSilence("No internet. Tones on the pedal still work.");
+    throw new Error(silence());
+  }
+};
+/** Tries whether TONE3000 is there again. */
+export const reach = () => call("/tones/trending").catch(() => undefined);
+addEventListener("online", () => silence() && reach());
 
 const kept = mock?.session ?? localStorage.getItem("tone3000");
 const [session, setSession] = createSignal<Session | undefined>(kept ? JSON.parse(kept) : undefined);

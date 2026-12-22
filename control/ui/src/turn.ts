@@ -235,19 +235,25 @@ export const keys =
   };
 
 type Touch = PointerEvent & { currentTarget: HTMLElement };
+/** Where a finger is in a field, in points of the screen, and how large that is. */
+export type Finger = { x: number; y: number; width: number; height: number };
 
 /**
  * Lets a finger draw in a field that sets several values. It begins once the finger moves, so that nobody changes
- * a sound by touching it, and what the phone takes back leaves the values as they were. With settle a tap counts too,
- * and it has the last word when the finger lets go.
+ * a sound by touching it, but with the place that was touched: nothing of the way is lost. What the phone takes back
+ * leaves the values as they were. With settle a tap counts too, and it has the last word when the finger lets go.
  */
-export function draw(holds: () => Hold[], go: (event: Touch, first: boolean) => void, settle?: () => void) {
-  let start: { x: number; y: number } | undefined;
+export function draw(holds: () => Hold[], go: (finger: Finger, first: boolean) => void, settle?: () => void) {
+  let start: Finger | undefined;
   let before: number[] | undefined;
-  const begin = (event: Touch) => {
+  const at = (event: Touch): Finger => {
+    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+    return { x: event.clientX - left, y: event.clientY - top, width, height };
+  };
+  const begin = (event: Touch, from: Finger) => {
     event.currentTarget.setPointerCapture(event.pointerId);
     before = holds().map((hold) => hold.value());
-    go(event, true);
+    go(from, true);
   };
   const end = () => {
     start = undefined;
@@ -255,14 +261,16 @@ export function draw(holds: () => Hold[], go: (event: Touch, first: boolean) => 
   };
   return {
     onPointerDown: (event: Touch) => {
-      start = { x: event.clientX, y: event.clientY };
+      start = at(event);
     },
     onPointerMove: (event: Touch) => {
-      if (before) go(event, false);
-      else if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) begin(event);
+      if (!start) return;
+      const finger = at(event);
+      if (!before && Math.hypot(finger.x - start.x, finger.y - start.y) > 6) begin(event, start);
+      if (before) go(finger, false);
     },
     onPointerUp: (event: Touch) => {
-      if (settle && start && !before) begin(event);
+      if (settle && start && !before) begin(event, start);
       if (before) settle?.();
       end();
     },

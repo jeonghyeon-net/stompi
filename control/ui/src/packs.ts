@@ -23,7 +23,8 @@ const shelf = (file: File) =>
 const order = new Intl.Collator("en", { numeric: true });
 
 export const packs = createRoot(() =>
-  createMemo(() => {
+  createMemo((last: Pack[]) => {
+    if (!library()) return last; // the best guess while the pedal is away
     const all = new Map<string, Pack>();
     for (const file of library()?.files ?? []) {
       const { source, folder } = file;
@@ -42,7 +43,7 @@ export const packs = createRoot(() =>
     }
     for (const pack of all.values()) pack.files.sort((one, other) => order.compare(own(one), own(other)));
     return [...all.values()].sort((one, other) => order.compare(one.title, other.title));
-  }),
+  }, []),
 );
 
 const byName = createRoot(() =>

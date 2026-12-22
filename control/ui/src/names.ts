@@ -18,6 +18,7 @@ export const parameters = {
   distance: "distance",
   angle: "angle",
   second: "second",
+  delay: "delay",
   balance: "balance",
   speed: "speed",
   loop: "loop",
@@ -35,8 +36,24 @@ export const bands = [
 /** What a cabinet has of the second microphone too. */
 export const ofSecond = (name: string) => `second-${name}`;
 
-/** The controls that players look for side by side, where the pedal keeps them in another order. */
+/** The switch between the microphones tells whose it is, and the delay belongs to both. */
+export const titles: Record<string, string> = {
+  "second-position": "Position",
+  "second-distance": "Distance",
+  "second-angle": "Angle",
+  "second-delay": "Delay of 2",
+};
+
+/**
+ * The controls that come first, where the pedal keeps them in another order: what players look for side by side, and
+ * the switches that others depend on.
+ */
 export const orders: Record<string, string[]> = {
+  "tape-loop": ["record", "bars"],
+  bend: ["auto"],
+  sitar: ["scale"],
+  "twin-phaser": ["sweep"],
+  "bucket-chorus": ["mode"],
   [speakerCabinet]: ["angle", "second-angle"],
   [neuralAmpModeler]: ["input", "gate", "tight", "bass", "middle", "treble", "presence", "mix", "level"],
 };

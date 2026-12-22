@@ -3,13 +3,15 @@ import { Icon } from "./icons";
 import { Sheet } from "./layers";
 import { ask, Face, Failed, Link, Numbers, Row } from "./parts";
 import { showCreator } from "./search";
-import { type Code, type Creator, me, signedIn, signIn, signOut } from "./tone3000";
+import { type Code, type Creator, me, reach, signedIn, signIn, signOut, silence } from "./tone3000";
 
 export const [signing, setSigning] = createSignal(false);
 export const SignIn = (properties: { title: string }) => (
-  <button type="button" class="wide strong" onClick={() => setSigning(true)}>
-    {properties.title}
-  </button>
+  <Show when={!silence()} fallback={<Failed text={silence()} again={reach} />}>
+    <button type="button" class="wide strong" onClick={() => setSigning(true)}>
+      {properties.title}
+    </button>
+  </Show>
 );
 const [account, setAccount] = createSignal(false);
 
@@ -55,7 +57,7 @@ export function Me() {
 export const About = (properties: { who: Creator }) => (
   <div class="about">
     <Face of={properties.who.avatar_url} />
-    <h2>
+    <h2 class="headline">
       <Name who={properties.who} />
     </h2>
     <p class="dim">@{properties.who.username}</p>

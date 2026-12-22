@@ -8,7 +8,7 @@ import { Closed, Maker } from "./maker";
 import { Match } from "./match";
 import { Order, sorts } from "./order";
 import { Pages } from "./pages";
-import { Chip, Link, Row, Search } from "./parts";
+import { Chip, Chosen, Link, Row, Search } from "./parts";
 import { change, feed, feeds, filter, setFeed, unseen } from "./search";
 import { wifiState } from "./state";
 import { open, setStore, setWaiting, store, trail, waiting } from "./store";
@@ -154,6 +154,7 @@ function Browse() {
       </div>
       <Show when={signedIn() || feed() === "search"} fallback={<Closed />}>
         <Show when={feed() !== "creators"} fallback={<Creators named={somebody()} />}>
+          <Chosen of={chosen()} />
           <Show when={feed() === "search"}>
             <div class="sorted">
               <Show when={signedIn()} fallback={<h2>Trending</h2>}>
@@ -167,15 +168,6 @@ function Browse() {
               </button>
             </div>
           </Show>
-          <div class="chips chosen">
-            <For each={chosen()}>
-              {(one) => (
-                <Chip label={`Without ${one.title}`} choose={() => change(one.drop)}>
-                  {one.title} <Icon name="close" />
-                </Chip>
-              )}
-            </For>
-          </div>
           <Pages
             key={JSON.stringify([feed(), filter(), signedIn()])}
             still={!store()}

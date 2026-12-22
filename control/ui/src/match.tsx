@@ -3,11 +3,13 @@ import { SignIn } from "./account";
 import type { File as Saved } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { Sheet } from "./layers";
-import { bare } from "./packs";
-import { Row } from "./parts";
+import { pictured } from "./look";
+import { Files } from "./pack";
+import { lookUp, own as named, type Pack, player } from "./packs";
+import { Photo, Row } from "./parts";
 import { library, say } from "./state";
-import { open } from "./store";
-import { Card } from "./tone";
+import { open, play, waiting } from "./store";
+import { alike, Near } from "./tone";
 import { embed, embedding, type Similar, signedIn, similar } from "./tone3000";
 
 /** A sound file as TONE3000 wants it: mono, 48 kHz, 24 bits, up to a minute. */
@@ -51,7 +53,8 @@ export function Match(properties: { close: () => void }) {
   const [direct, setDirect] = createSignal<File>();
   const [busy, setBusy] = createSignal(false);
   const [found, setFound] = createSignal<Similar[]>();
-  const [own, setOwn] = createSignal<{ file: Saved; alike: number }[]>([]);
+  const [own, setOwn] = createSignal<{ file: Saved; pack: Pack; share: number }[]>([]);
+  const [opened, setOpened] = createSignal<Pack>();
   const look = async () => {
     const [file, clean] = [sound(), direct()];
     if (!file) return;
@@ -63,16 +66,14 @@ export function Match(properties: { close: () => void }) {
       const near = await Promise.all(
         saved.map(async (file) => {
           const other = (await embedding(file.source?.model ?? 0).catch(() => undefined))?.embedding ?? [];
-          return {
-            file,
-            alike: other.reduce((sum, value, index) => sum + value * vector[index], 0),
-          };
+          const share = other.reduce((sum, value, index) => sum + value * vector[index], 0);
+          return { file, share, pack: lookUp(file.folder, file.name)?.pack };
         }),
       );
       setOwn(
         near
-          .filter(({ alike }) => alike > 0.5)
-          .sort((one, other) => other.alike - one.alike)
+          .flatMap(({ pack, ...more }) => (pack && more.share > 0.5 ? [{ pack, ...more }] : []))
+          .sort((one, other) => other.share - one.share)
           .slice(0, 5),
       );
     } catch (thrown) {
@@ -116,7 +117,19 @@ export function Match(properties: { close: () => void }) {
         <h3>On the pedal</h3>
         <div class="box">
           <For each={own()}>
-            {({ file, alike }) => <Row title={bare(file.name)} lines={[`${Math.round(alike * 100)}% alike`]} />}
+            {({ file, pack, share }) => (
+              <Row
+                picture={<Photo kind={player(file)} {...pictured(pack)} />}
+                title={pack.title}
+                lines={[alike(share, pack.title, named(file))]}
+                end={<Icon name={waiting() ? "play" : "next"} />}
+                open={() => {
+                  if (!waiting()) return setOpened(pack);
+                  properties.close();
+                  play(file);
+                }}
+              />
+            )}
           </For>
         </div>
       </Show>
@@ -125,9 +138,8 @@ export function Match(properties: { close: () => void }) {
         <div class="grid">
           <For each={found()} fallback={<p class="dim">Nothing sounds like it.</p>}>
             {(match) => (
-              <Card
-                tone={match.tone}
-                note={`${Math.round(match.similarity * 100)}% alike · ${match.model.name}`}
+              <Near
+                of={match}
                 open={() => {
                   properties.close();
                   open(match.tone.id, match.tone);
@@ -137,6 +149,7 @@ export function Match(properties: { close: () => void }) {
           </For>
         </div>
       </Show>
+      <Show when={opened()}>{(pack) => <Files pack={pack()} close={() => setOpened()} />}</Show>
     </Sheet>
   );
 }

@@ -39,9 +39,9 @@ const titles: Record<string, Record<string, string>> = { gears, sizes };
 const searching = () => signedIn() && feed() === "search";
 
 /** What narrows the search now, and how to take each away. */
-export const chosen = (): { title: string; drop: Partial<Query> }[] => {
+export const chosen = () => {
   const now = filter();
-  return [
+  const all: { title: string; drop: Partial<Query> }[] = [
     ...(Object.keys(one) as One[])
       .filter((key) => now[key])
       .map((key) => ({ title: one[key].find(([name]) => name === now[key])?.[1] ?? "", drop: { [key]: "" } })),
@@ -51,6 +51,7 @@ export const chosen = (): { title: string; drop: Partial<Query> }[] => {
     ...(now.calibrated && searching() ? [{ title: "Calibrated", drop: { calibrated: false } }] : []),
     ...(now.verified ? [{ title: "Verified", drop: { verified: false } }] : []),
   ];
+  return all.map(({ title, drop }) => ({ title, drop: () => change(drop) }));
 };
 
 const Part = (properties: { title: string; children: JSX.Element }) => (

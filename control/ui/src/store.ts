@@ -29,6 +29,7 @@ export type Where = { place?: number; replace?: number };
 export const [waiting, setWaiting] = createSignal<Where>();
 /** The tones and creators on top of each other: the last one shows, and back leads to the one before. */
 export const [trail, setTrail] = createSignal<(number | Creator)[]>([]);
+export const back = () => setTrail(trail().slice(0, -1));
 /** What the lists told of the tones that were opened. */
 export const glimpses = new Map<number, Tone>();
 export const [store, setStore] = createSignal(true); // or what the pedal has

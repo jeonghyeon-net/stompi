@@ -3,7 +3,7 @@ import { Bar, Choice, isRow, Knob } from "./controls";
 import { light } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
 import { Icon } from "./icons";
-import { farewell, layer } from "./layers";
+import { bound, PageOver } from "./layers";
 import { called, Look, plays } from "./look";
 import { Curve, Faders, Loop, Microphone, Tone } from "./machines";
 import {
@@ -18,6 +18,7 @@ import {
   response,
   responseReverb,
   speakerCabinet,
+  titles,
 } from "./names";
 import { Files } from "./pack";
 import { bare } from "./packs";
@@ -28,8 +29,12 @@ import { coming, kept, remove } from "./store";
 import { chain, flip, type Hold, knob, stepping, syncing, turn, value } from "./turn";
 import "./editor.css";
 
-/** The sizes of knobs: the largest that fit are taken. */
-const sizes = { usual: [96, 80, 72, 60, 56, 52], wide: [112, 96, 80, 72] };
+/** The sizes of knobs: the largest that fit are taken. A page that scrolls anyway does not have to save room. */
+const sizes = {
+  usual: { fitting: [96, 80, 72, 60, 56, 52], scrolling: 72 },
+  wide: { fitting: [156, 140, 126, 112], scrolling: 112 },
+};
+const upright = matchMedia("(width >= 700px) and (orientation: portrait)");
 
 /** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
 export function Editor(properties: {
@@ -41,31 +46,21 @@ export function Editor(properties: {
   become: (kind: string) => void;
 }) {
   const [listing, setListing] = createSignal(false);
-  const [past, setPast] = createSignal(false); // the name
-  layer(
-    () => properties.close(),
-    () => whole,
-  );
-  farewell(() => whole);
   onCleanup(forget); // a question about a block that is gone
   const about = () => kind(properties.block.kind);
   const silent = () => !!about()?.files && !!library() && !plays(properties.block);
   const place = () => chain.findIndex((block) => block.id === properties.block.id);
-  let whole!: HTMLElement;
   let page!: HTMLElement;
   let strip!: HTMLDivElement;
-  let portrait: HTMLDivElement | undefined;
-  /** Knobs as large as there is room for. What scrolls anyway does not have to save any. */
+  /** Knobs as large as there is room for. */
   const fit = () =>
     requestAnimationFrame(() => {
       const fits = (size: number) => {
         page.style.setProperty("--knob", `${size}px`);
         return page.scrollHeight <= page.clientHeight;
       };
-      page.classList.remove("scrolls");
-      if (sizes[innerWidth >= 700 ? "wide" : "usual"].some(fits)) return;
-      page.classList.add("scrolls");
-      fits(72);
+      const { fitting, scrolling } = sizes[innerWidth >= 700 ? "wide" : "usual"];
+      if (!fitting.some(fits)) fits(scrolling);
     });
   onMount(() => {
     const watch = new ResizeObserver(fit);
@@ -110,27 +105,43 @@ export function Editor(properties: {
     ask(called(properties.block), actions, about()?.about);
   };
   return (
-    <section
-      class="page over editor"
-      ref={whole}
-      classList={{ off: !properties.block.on }}
-      style={{ "--light": light(properties.block.kind) }}
-      role="dialog"
-      aria-label={called(properties.block)}
-      tabindex="-1"
-    >
-      <header classList={{ past: past() }}>
-        <button type="button" class="tool" aria-label="Back to the board" onClick={() => properties.close()}>
-          <Icon name="back" />
-        </button>
-        <span class="title short">{called(properties.block)}</span>
-        <button type="button" class="tool" aria-label="More" onClick={more}>
-          <Icon name="more" />
-        </button>
-      </header>
-      <main ref={page} onScroll={() => setPast(page.scrollTop > (portrait?.offsetHeight ?? 0) - 108)}>
+    <>
+      <PageOver
+        class={`editor ${properties.block.on ? "" : "off"}`}
+        style={{ "--light": light(properties.block.kind) }}
+        title={called(properties.block)}
+        back={() => properties.close()}
+        to="the board"
+        end={
+          <button type="button" class="tool" aria-label="More" onClick={more}>
+            <Icon name="more" />
+          </button>
+        }
+        page={(main) => {
+          page = main;
+        }}
+        foot={
+          <footer>
+            <div class="neighbors" ref={strip}>
+              <For each={chain}>
+                {(block) => (
+                  <button
+                    type="button"
+                    class="outlined"
+                    aria-label={called(block)}
+                    aria-current={block.id === properties.block.id}
+                    onClick={() => properties.choose(block.id)}
+                  >
+                    <Look block={block} />
+                  </button>
+                )}
+              </For>
+            </div>
+          </footer>
+        }
+      >
         <Show when={rigState()} fallback={<Away />}>
-          <div ref={portrait} class="portrait" classList={{ coming: coming()?.replace === properties.block.id }}>
+          <div class="portrait" classList={{ coming: coming()?.replace === properties.block.id }}>
             <Look block={properties.block} />
             <div class="named">
               <button
@@ -149,7 +160,7 @@ export function Editor(properties: {
                 aria-label={`Replace ${called(properties.block)}`}
                 onClick={() => properties.swap()}
               >
-                <b class="short">{called(properties.block)}</b>
+                <b class="short headline">{bound(called(properties.block))}</b>
                 <Icon name="swap" />
               </button>
               <button
@@ -187,28 +198,11 @@ export function Editor(properties: {
             )}
           </Show>
         </Show>
-      </main>
-      <footer>
-        <div class="neighbors" ref={strip}>
-          <For each={chain}>
-            {(block) => (
-              <button
-                type="button"
-                class="outlined"
-                aria-label={called(block)}
-                aria-current={block.id === properties.block.id}
-                onClick={() => properties.choose(block.id)}
-              >
-                <Look block={block} />
-              </button>
-            )}
-          </For>
-        </div>
-      </footer>
-      <Show when={listing() && plays(properties.block)?.pack} keyed>
+      </PageOver>
+      <Show when={listing() && plays(properties.block)?.pack}>
         {(pack) => (
           <Files
-            pack={pack}
+            pack={pack()}
             playing={properties.block.file}
             close={() => setListing(false)}
             choose={(file) => {
@@ -218,7 +212,7 @@ export function Editor(properties: {
           />
         )}
       </Show>
-    </section>
+    </>
   );
 }
 
@@ -233,7 +227,8 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const [band, setBand] = createSignal(1);
   let last = ""; // what was turned
   const hold = (name: string): Hold => {
-    const all = knob(id, index(name), kind.params[index(name)]);
+    const range = kind.params[index(name)];
+    const all = knob(id, index(name), { ...range, title: titles[name] ?? range.title });
     const set = (to: number) => {
       last = name;
       all.set(to);
@@ -260,7 +255,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   ];
   // what chooses the others comes before them
   const first = isRow(kind.params[0]) ? [kind.params[0].name] : [];
-  const order = [...first, foot[kind.name], ...(orders[kind.name] ?? [])];
+  const order = [...first, ...(orders[kind.name] ?? []), foot[kind.name]];
   const rank = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
 
   const idle = (name: string) => properties.block.idle.includes(index(name));
@@ -275,22 +270,34 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     [],
     { equals: (before, after) => before.join() === after.join() },
   );
-  const wide = (name: string) => name === foot[kind.name] || isRow(kind.params[index(name)]);
+  const wide = (name: string) =>
+    [foot[kind.name], ofSecond(parameters.delay)].includes(name) || isRow(kind.params[index(name)]);
+  let all!: HTMLDivElement;
   /**
-   * The controls, in groups. A row on top may change everything below it. When another control does, nothing moves
-   * under the finger: what stops to work leaves its place to what begins to, and the rest of that comes after.
+   * The controls, in groups. A row may change everything below it when only rows that stay are above it. When another
+   * control does, nothing moves under the finger: what stops to work leaves its place to what begins to, and the rest
+   * of that comes after.
    */
   const groups = createMemo<string[][]>((before) => {
-    const here = before.flat();
-    if (!last || wide(last)) return [works()];
-    const fresh = works().filter((name) => !here.includes(name));
+    const [here, next] = [before.flat(), works()];
+    // a page that is scrolled does not jump
+    if (all?.closest("main")?.scrollTop) all.style.minHeight = `${all.offsetHeight}px`;
+    const above = here.slice(0, here.indexOf(last) + 1);
+    if (!last || (above.length && above.every((name, place) => wide(name) && next[place] === name))) return [next];
+    const fresh = next.filter((name) => !here.includes(name));
+    const knobs = fresh.filter((name) => !wide(name));
     const filled = before.map((group) =>
-      group.map((name) => (works().includes(name) || wide(name) ? name : (fresh.shift() ?? name))),
+      group.map((name) => (next.includes(name) || wide(name) ? name : (knobs.shift() ?? name))),
     );
-    return fresh.length ? [...filled, fresh] : filled;
+    const rest = fresh.filter((name) => wide(name) || knobs.includes(name));
+    return rest.length ? [...filled, rest] : filled;
   }, []);
 
-  /** Where each stands: how much of a row it takes, and whether it has no other beside it. */
+  const [broad, setBroad] = createSignal(upright.matches);
+  const measure = () => setBroad(upright.matches);
+  upright.addEventListener("change", measure);
+  onCleanup(() => upright.removeEventListener("change", measure));
+  /** Where each stands: how much of a row it takes, in twelfths, and whether it has no other beside it. */
   const spots = createMemo(
     () =>
       new Map(
@@ -299,26 +306,33 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
           const cells = names.filter((name) => !wide(name));
           const rows = names.filter(wide);
           const top = rows.filter((name) => names.indexOf(name) < first);
-          const rest = cells.length % 3;
-          // four stand two by two, so that no place is empty
-          const across = (place: number) =>
-            (rest === 1 && place >= cells.length - 4) || (rest === 2 && place >= cells.length - 2) ? 3 : 2;
+          // the lines are as full as each other, so that no place is empty
+          const lines = Math.ceil(cells.length / (broad() ? 4 : 3));
+          const [least, more] = [Math.floor(cells.length / lines), cells.length % lines];
+          const across = (place: number) => 12 / (place < more * (least + 1) ? least + 1 : least);
           const alone = cells.length === 1;
-          const row = (name: string) => [name, { span: 6, alone: true }] as const;
+          const row = (name: string) => [name, { span: 12, alone: true }] as const;
           return [
             ...top.map(row),
-            ...cells.map((name, place) => [name, { span: alone ? 6 : across(place), alone }] as const),
+            ...cells.map((name, place) => [name, { span: across(place), alone }] as const),
             ...rows.filter((name) => !top.includes(name)).map(row),
           ];
         }),
       ),
   );
+  /** What a band of the parametric equalizer has. */
+  const ofBand = createMemo(() => {
+    const { frequency, gain, width } = bands[band()];
+    return Object.entries({ Frequency: frequency, Gain: gain, Width: width }).flatMap(([title, name]) =>
+      name ? [{ title, name }] : [],
+    );
+  });
   const Control = ({ name }: { name: string }) => {
     const mine = hold(name);
     if (mine.range.choices.length) return <Choice hold={mine} />;
     const by = createMemo(() => synced(name));
     return (
-      <Show when={!spots().get(name)?.alone} fallback={<Bar hold={mine} tall={wide(name)} />}>
+      <Show when={!spots().get(name)?.alone} fallback={<Bar hold={mine} tall={name === foot[kind.name]} />}>
         <Show when={by()} keyed fallback={<Knob hold={mine} />}>
           {(sync) => <Knob hold={stepping(mine, hold(kind.params[sync].name))} />}
         </Show>
@@ -326,7 +340,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     );
   };
   return (
-    <div class="controls">
+    <div class="controls" ref={all}>
       <Show when={kind.files}>
         <Tone block={properties.block} list={() => properties.list()} />
       </Show>
@@ -356,13 +370,10 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
             )}
           </For>
         </div>
-        {/* Always in the same three places */}
-        <For each={["Frequency", "Gain", "Width"] as const}>
-          {(title) => (
-            <div class="slot third">
-              <Show when={bands[band()][title.toLowerCase() as "frequency"]} keyed>
-                {(name) => <Knob hold={hold(name)} title={title} />}
-              </Show>
+        <For each={ofBand()}>
+          {({ title, name }) => (
+            <div class="slot" style={{ "grid-column": `span ${12 / ofBand().length}` }}>
+              <Knob hold={hold(name)} title={title} />
             </div>
           )}
         </For>

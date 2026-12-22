@@ -315,33 +315,8 @@
   padding-top: calc(var(--press) + var(--top));
 }
 
-.detail header,
-.maker header {
-  position: absolute;
-  z-index: 2;
-  inset: 0 0 auto;
-  padding: var(--top) 8px 0;
-  justify-content: space-between;
-  transition: background-color var(--quick);
-}
-
-.maker header {
-  justify-content: flex-start;
-}
-
-.maker .title {
-  padding-right: 48px;
-}
-
 .detail .title {
-  --lines: 2;
   font-size: var(--small);
-  line-height: 1.2;
-}
-
-.detail header .tool,
-.maker header .tool {
-  background: rgb(11 12 14 / 0.6);
 }
 
 .gallery {

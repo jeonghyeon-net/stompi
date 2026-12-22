@@ -1,30 +1,29 @@
 import { createMemo, createResource, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { Name as Person, SignIn, short, Who } from "./account";
+import { prefer } from "./favorites";
 import { gears } from "./filters";
 import { Icon } from "./icons";
-import { farewell, layer } from "./layers";
+import { bound, PageOver } from "./layers";
 import { standing } from "./look";
 import { neuralAmpModeler, response, responseReverb } from "./names";
 import { Narrow } from "./narrow";
-import { without } from "./packs";
+import { packs, without } from "./packs";
 import { Chip, Failed, Link, Numbers, Photo, Row } from "./parts";
 import { showNamed } from "./search";
 import { act, say } from "./state";
+import { arriving, back, download, formats, glimpses, open, play, saved, sort, unplayable, waiting } from "./store";
 import {
-  arriving,
-  download,
-  formats,
-  glimpses,
-  open,
-  play,
-  saved,
-  setTrail,
-  sort,
-  trail,
-  unplayable,
-  waiting,
-} from "./store";
-import { favorite, getTone, type Model, models, type Name, same, signedIn, similar, type Tone } from "./tone3000";
+  favorite,
+  getTone,
+  type Model,
+  models,
+  type Name,
+  type Similar,
+  same,
+  signedIn,
+  similar,
+  type Tone,
+} from "./tone3000";
 
 const licenses: Record<string, string> = {
   t3k: "TONE3000 license",
@@ -56,6 +55,16 @@ const size = (tone: Tone, model: Model) =>
     : [tone.format === "nam" ? sort(model.architecture_version ?? "") : formats[tone.format]?.title, model.size]
         .filter((other) => other && other !== "custom")
         .join(" ");
+
+/** How much something sounds like what was asked for, and which model of its tone that is. */
+export const alike = (share: number, title: string, name: string) =>
+  [`${Math.round(share * 100)}% alike`, without(title, name)].filter((part) => part !== title).join(" · ");
+/** A tone that has a model like the one that was asked for. */
+export const Near = (properties: { of: Similar; open: () => void }) => {
+  const { tone, model, similarity } = properties.of;
+  return <Card tone={tone} open={properties.open} note={alike(similarity, tone.title, model.name)} />;
+};
+
 export function Card(properties: { tone: Tone; open: () => void; note?: string }) {
   const tone = () => properties.tone;
   return (
@@ -65,7 +74,7 @@ export function Card(properties: { tone: Tone; open: () => void; note?: string }
         <i class="badge">{gears[tone().gear] ?? tone().gear}</i>
       </span>
       <span class="text">
-        <b class="short">{tone().title}</b>
+        <b class="short">{bound(tone().title)}</b>
         <small class="short who">
           <Person who={tone().user} />
         </small>
@@ -99,31 +108,28 @@ export function Detail(properties: { id: number }) {
   const now = createMemo<Tone | undefined>(
     (last) => (tone.error ? undefined : tone()) ?? last ?? glimpses.get(properties.id),
   );
-  const [past, setPast] = createSignal(false); // the title
-  let bar!: HTMLElement;
-  let whole!: HTMLElement;
-  const back = () => setTrail(trail().slice(0, -1));
-  layer(back, () => whole);
-  farewell(() => whole);
+  /** What people like there is among the favorites here, as far as the pedal has it. */
   const like = async (now: Tone) => {
     const on = !now.is_favorite;
     mutate({ ...now, is_favorite: on, favorites_count: now.favorites_count + (on ? 1 : -1) });
-    if (!(await act(() => favorite(now, on)))) mutate(now);
+    if (!(await act(() => favorite(now, on)))) return mutate(now);
+    const mine = packs().find((pack) => pack.source?.tone === now.id);
+    if (on && mine) prefer(mine.key);
+    if (on) say(`You like it on TONE3000: it is under Liked${mine ? ", and in Favorites" : ""}.`);
   };
   return (
-    <section class="page over detail" ref={whole} role="dialog" aria-label={now()?.title ?? "Tone"} tabindex="-1">
-      <header ref={bar} classList={{ past: past() }}>
-        <button type="button" class="tool" aria-label="Back" onClick={back}>
-          <Icon name="back" />
-        </button>
-        <span class="title short">{now()?.title}</span>
+    <PageOver
+      class="detail"
+      title={now()?.title ?? "Tone"}
+      back={back}
+      end={
         <Show when={signedIn() && now()} keyed>
           {(now) => (
             <button
               type="button"
               class="tool heart"
               classList={{ lit: now.is_favorite }}
-              aria-label="Like"
+              aria-label="Like on TONE3000"
               aria-pressed={now.is_favorite}
               onClick={() => like(now)}
             >
@@ -131,23 +137,17 @@ export function Detail(properties: { id: number }) {
             </button>
           )}
         </Show>
-      </header>
-      <main
-        onScroll={({ currentTarget: page }) => {
-          const title = page.querySelector("h1");
-          setPast(!!title && title.offsetTop < page.scrollTop + bar.offsetHeight);
-        }}
-      >
-        <Show when={now()} fallback={!tone.error && <Waiting />}>
-          {(now) => <Whole tone={now()} />}
+      }
+    >
+      <Show when={now()} fallback={!tone.error && <Waiting />}>
+        {(now) => <Whole tone={now()} />}
+      </Show>
+      <Show when={tone.error}>
+        <Show when={signedIn()} fallback={<SignIn title="Sign in to TONE3000" />}>
+          <Failed text={tone.error.message} again={refetch} />
         </Show>
-        <Show when={tone.error}>
-          <Show when={signedIn()} fallback={<SignIn title="Sign in to TONE3000" />}>
-            <Failed text={tone.error.message} again={refetch} />
-          </Show>
-        </Show>
-      </main>
-    </section>
+      </Show>
+    </PageOver>
   );
 }
 
@@ -230,7 +230,7 @@ function Whole(properties: { tone: Tone }) {
   return (
     <>
       <Gallery tone={tone()} />
-      <h1>{tone().title.replaceAll(" - ", "\u00a0- ").replace(/\b-\b/g, "\u2060-\u2060")}</h1>
+      <h1 class="headline">{bound(tone().title).replace(/\b-\b/g, "\u2060-\u2060")}</h1>
       <Who who={tone().user} line={`@${tone().user.username}`} />
       <Numbers
         of={[
@@ -264,15 +264,7 @@ function Whole(properties: { tone: Tone }) {
       <Show when={!alike.loading && alike()?.length}>
         <h3>Sounds like this</h3>
         <div class="shelf">
-          <For each={alike()}>
-            {(near) => (
-              <Card
-                tone={near.tone}
-                open={() => open(near.tone.id, near.tone)}
-                note={`${Math.round(near.similarity * 100)}% alike · ${near.model.name}`}
-              />
-            )}
-          </For>
+          <For each={alike()}>{(near) => <Near of={near} open={() => open(near.tone.id, near.tone)} />}</For>
         </div>
       </Show>
 
@@ -292,7 +284,7 @@ function Whole(properties: { tone: Tone }) {
           {(other) => (
             <Fact title="The same sound">
               <button type="button" class="link" onClick={() => open(other.id, other)}>
-                {other.title}
+                {bound(other.title)}
               </button>
             </Fact>
           )}

@@ -3,7 +3,7 @@
   padding-bottom: 0;
 }
 
-.sheet > .picker {
+.inside > .picker {
   flex: 1 1 0;
   min-height: 0;
   display: flex;

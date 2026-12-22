@@ -8,11 +8,10 @@ import { bands, ofSecond, parameters } from "./names";
 import { type } from "./pack";
 import { own } from "./packs";
 import { act, position, rig, rigState, valueAt } from "./state";
-import { describe, draw, type Hold, keys, knock, limit, portion, said, setAsked, spoken } from "./turn";
+import { describe, draw, type Finger, type Hold, keys, knock, limit, portion, said, setAsked, spoken } from "./turn";
 import "./machines.css";
 
 type Holds = (name: string) => Hold;
-type Touch = PointerEvent & { currentTarget: HTMLElement };
 
 /** Which of the files of its tone a block plays: a step to the next, or all of them in a list. */
 export function Tone(properties: { block: Block; list: () => void }) {
@@ -74,21 +73,22 @@ export function Tone(properties: { block: Block; list: () => void }) {
 
 /** The sliders of a graphic equalizer: draw the curve with a finger, or tap one to set it precisely. */
 export function Faders(properties: { holds: Hold[] }) {
+  let field!: HTMLDivElement;
   let rail!: HTMLElement;
   let drew = false;
-  const go = (event: Touch) => {
-    const box = event.currentTarget.getBoundingClientRect();
+  const go = ({ x, y, width }: Finger) => {
     const { holds } = properties;
-    const hold = holds[limit(Math.floor(((event.clientX - box.left) / box.width) * holds.length), 0, holds.length - 1)];
+    const hold = holds[limit(Math.floor((x / width) * holds.length), 0, holds.length - 1)];
     const { top, height } = rail.getBoundingClientRect();
-    const to = Math.round(valueAt(hold.range, 1 - (event.clientY - top) / height) * 2) / 2;
+    const over = top - field.getBoundingClientRect().top;
+    const to = Math.round(valueAt(hold.range, 1 - (y - over) / height) * 2) / 2;
     drew = true;
     if (to === hold.value()) return;
     if (to === 0) knock(10);
     hold.set(to);
   };
   return (
-    <div class="field faders" {...draw(() => properties.holds, go)}>
+    <div class="field faders" ref={field} {...draw(() => properties.holds, go)}>
       <p>
         <small>Gain in {properties.holds[0].range.unit}</small>
         <small>Bands in Hz</small>
@@ -173,37 +173,38 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
     }
     return `M${path.join("L")}`;
   });
-  let last = { x: 0, y: 0 };
-  let taken = false;
-  const take = (event: Touch) => {
+  let from: { x: number; y: number } | undefined; // the finger to the point that it took
+  const take = (event: PointerEvent & { currentTarget: HTMLElement }) => {
     const area = event.currentTarget.getBoundingClientRect();
     const zoom = area.width / width;
     const [x, y] = [(event.clientX - area.left) / zoom, (event.clientY - area.top) / zoom];
     const far = spots().map((spot) => Math.hypot(spot.x - x, (spot.y - y) * 0.6));
     const nearest = far.indexOf(Math.min(...far));
-    taken = far[nearest] < 60;
-    if (taken) properties.choose(nearest);
+    from = far[nearest] < 60 ? { x: spots()[nearest].x - x, y: spots()[nearest].y - y } : undefined;
+    if (from) properties.choose(nearest);
   };
-  const go = (event: Touch, first: boolean) => {
+  const go = (finger: Finger, first: boolean) => {
+    if (first || !from) return;
     const { frequency, gain } = points[properties.band];
-    const zoom = event.currentTarget.getBoundingClientRect().width / width;
-    const [right, up] = [(event.clientX - last.x) / zoom, (last.y - event.clientY) / zoom];
-    last = { x: event.clientX, y: event.clientY };
-    if (first || !taken) return;
-    if (right)
-      frequency.set(limit(frequency.value() * 1000 ** (right / width), frequency.range.min, frequency.range.max));
-    if (up) gain?.set(limit(gain.value() + (up * 36) / height, gain.range.min, gain.range.max));
+    const zoom = finger.width / width;
+    const [right, up] = [(finger.x / zoom + from.x) / width, height / 2 - (finger.y / zoom + from.y)];
+    frequency.set(limit(20 * 1000 ** right, frequency.range.min, frequency.range.max));
+    gain?.set(limit((up * 36) / height, gain.range.min, gain.range.max));
   };
   const hand = draw(() => {
     const { frequency, gain } = points[properties.band];
     return gain ? [frequency, gain] : [frequency];
   }, go);
-  const touch = (event: Touch) => {
-    take(event);
-    hand.onPointerDown(event);
-  };
   return (
-    <div class="field curve" aria-hidden="true" {...hand} onPointerDown={touch}>
+    <div
+      class="field curve"
+      aria-hidden="true"
+      {...hand}
+      onPointerDown={(event) => {
+        take(event);
+        hand.onPointerDown(event);
+      }}
+    >
       <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
         <For each={[100, 1000, 10000]}>
           {(frequency) => (
@@ -265,14 +266,13 @@ export function Microphone(properties: {
     watch.observe(area);
     onCleanup(() => watch.disconnect());
   });
-  // all lengths are of a phone that shows it 358 wide
-  const zoom = () => limit(wide() / 358, 0.8, 1.4);
-  const [left, right] = [() => wide() - 118 * zoom(), () => wide() - 18];
-  const beside = () => left() - 14 - word(); // where the names begin, clear of the speaker
   const speaker = () => {
-    const width = beside() - 12;
+    // the distances take a third of a phone, and all that is left on a tablet
+    const width = Math.min(wide() - Math.max(94, wide() * 0.33) - 26 - word(), 204);
     return { width, height: 1.75 * width, top: -0.03 * width };
   };
+  const beside = () => speaker().width + 12; // where the names begin, clear of the speaker
+  const [left, right] = [() => beside() + word() + 14, () => wide() - 18];
   const free = () => left() - 22; // left of it the page scrolls
   const last = heights.length - 1;
   const at = createMemo(() =>
@@ -284,6 +284,7 @@ export function Microphone(properties: {
   const scale = () => at()[0].y + 30; // of the distances
   const tight = () => right() - left() < 90;
   const high = () => speaker().top + speaker().height;
+  const large = () => word() > 64; // text, with no room for the readings beside the speaker
   const across = (part: number) => left() + (right() - left()) * part;
   // the heights are not all as far from each other: how many of them something is up, and back
   const count = (part: number) => {
@@ -326,9 +327,8 @@ export function Microphone(properties: {
     if (close()) place.set(valueAt(place.range, levels[nearest()]));
   };
   let from = { x: 0, y: 0 }; // the finger to the middle of what it took
-  const go = (event: Touch, first: boolean) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    const finger = { x: free() + event.clientX - box.left, y: event.clientY - box.top };
+  const go = (at: Finger, first: boolean) => {
+    const finger = { x: free() + at.x, y: at.y };
     if (first) {
       const far = (one: Stand) => Math.hypot(one.x() - finger.x, y(one) - finger.y);
       const [taken] = both().toSorted((one, other) => far(one) - far(other));
@@ -433,7 +433,11 @@ export function Microphone(properties: {
           aria-valuetext={`${mine().named()}, ${said(mine().distance.range, mine().distance.value())} away`}
           onKeyDown={(event) => keys(mine().place, mine().distance)(event)}
         />
-        <div class="readings" style={{ left: `${beside() - 8}px`, height: `${high() - scale() - 14}px` }}>
+        <div
+          class="readings"
+          classList={{ below: large() }}
+          style={large() ? {} : { left: `${beside() - 8}px`, height: `${high() - scale() - 14}px` }}
+        >
           <button type="button" onClick={() => setAsked(mine().place)}>
             <small>Position</small>
             <b>{mine().named()}</b>

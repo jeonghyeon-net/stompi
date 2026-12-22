@@ -1,13 +1,12 @@
-import { createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { Star } from "./favorites";
 import { gears } from "./filters";
-import { Icon } from "./icons";
 import { pictured } from "./look";
 import { captured } from "./names";
 import { amount, Files, things, type, used } from "./pack";
 import { type Pack, packs, player } from "./packs";
-import { Away, Chip, Missing, Photo, Row, Search } from "./parts";
-import { change, filter } from "./search";
+import { Away, Chip, Chosen, Missing, Photo, Row, Search } from "./parts";
+import { change, filter, toggle } from "./search";
 import { library } from "./state";
 import { play, waiting } from "./store";
 
@@ -24,6 +23,7 @@ export function Saved() {
   const [opened, setOpened] = createSignal<string>();
   const shown = () => {
     const text = filter().query.toLowerCase().trim();
+    if (!library()) return [];
     return packs().filter(
       (pack) =>
         (!folder() || pack.folder === folder()) &&
@@ -32,6 +32,9 @@ export function Saved() {
           pack.files.some((file) => file.name.toLowerCase().includes(text))),
     );
   };
+  /** Its sheet waits for the pedal too, and closes only with the tone. */
+  const pack = () => packs().find((pack) => pack.key === opened());
+  createEffect(() => opened() && !pack() && setOpened());
   const files = () => shown().flatMap((pack) => pack.files);
   const size = (of: { size: number }[]) => amount(of.reduce((sum, file) => sum + file.size, 0));
   const choose = (pack: Pack) => {
@@ -50,18 +53,12 @@ export function Saved() {
           )}
         </For>
       </div>
-      <div class="chips chosen">
-        <For each={filter().gears}>
-          {(gear) => (
-            <Chip
-              label={`Without ${gears[gear]}`}
-              choose={() => change({ gears: filter().gears.filter((other) => other !== gear) })}
-            >
-              {gears[gear]} <Icon name="close" />
-            </Chip>
-          )}
-        </For>
-      </div>
+      <Chosen
+        of={filter().gears.map((gear) => ({
+          title: gears[gear],
+          drop: () => change({ gears: toggle(filter().gears, gear) }),
+        }))}
+      />
       <div class="long">
         <For
           each={shown()}
@@ -113,8 +110,8 @@ export function Saved() {
           <Show when={library()?.total}>, {amount(Number(library()?.free))} free</Show>
         </p>
       </Show>
-      <Show when={packs().find((pack) => pack.key === opened())} keyed>
-        {(pack) => <Files pack={pack} close={() => setOpened()} choose={waiting() ? play : undefined} />}
+      <Show when={pack()}>
+        {(pack) => <Files pack={pack()} close={() => setOpened()} choose={waiting() ? play : undefined} />}
       </Show>
     </>
   );

@@ -188,6 +188,40 @@ input::-webkit-search-cancel-button {
   animation: go var(--out);
 }
 
+/* What it shows reaches up between the buttons. */
+.opened > header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: var(--touch) 1fr var(--touch);
+  padding: var(--top) 6px 0;
+  pointer-events: none;
+  transition: background-color var(--quick);
+}
+
+.opened > header.past {
+  background: var(--bar);
+}
+
+.opened > header .tool {
+  background: rgb(11 12 14 / 0.6);
+  pointer-events: auto;
+}
+
+.opened .title {
+  padding: 0 8px;
+  text-align: center;
+  font-weight: 600;
+  line-height: 1.2;
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+
+.opened > .past .title {
+  opacity: 1;
+}
+
 @keyframes come {
   from {
     transform: translateX(100%);
@@ -230,7 +264,8 @@ main {
 }
 
 main > *,
-.sheet > * {
+.sheet > *,
+.inside > * {
   flex: none;
 }
 
@@ -880,8 +915,12 @@ main > :has(> .missing) {
   overflow-wrap: anywhere;
 }
 
-.sheet:has(> .spinner) {
+.sheet:has(> .spinner, > .inside > .spinner) {
   min-height: 320px;
+}
+
+.inside {
+  display: contents;
 }
 
 .ask {
@@ -927,14 +966,10 @@ body:has(.scrim:not(.leaving), .editor:not(.leaving), .crowded, .tuner) .toast {
   bottom: auto;
 }
 
-/* Under the name of the preset */
-body:has(.dock.live) .toast {
-  top: calc(64px + var(--top));
-  bottom: auto;
-}
-
-body:has(.crowded .dock.live) .toast {
-  top: calc(40px + var(--top));
+/* Over the last row of buttons */
+body:has(.dock.live):not(:has(.scrim, .tuner)) .toast {
+  top: auto;
+  bottom: calc(76px + var(--bottom));
 }
 
 /* Clear of the button that closes it */
@@ -961,10 +996,6 @@ body:has(.editor:not(.leaving)):not(:has(.scrim)) .toast {
   body:has(.dock:not(.live)) .toast {
     top: calc(8px + var(--top));
     bottom: auto;
-  }
-
-  body:has(.dock.live) .toast {
-    top: calc(40px + var(--top));
   }
 }
 
