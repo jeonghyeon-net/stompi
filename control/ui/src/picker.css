@@ -55,7 +55,7 @@
 }
 
 .gear-card {
-  height: 206px;
+  height: 214px;
   padding: 14px 10px 10px;
   display: flex;
   flex-direction: column;
@@ -63,7 +63,7 @@
   border-radius: 14px;
   background: radial-gradient(80% 60% at 50% 35%, #2b2f34, #17191c);
   content-visibility: auto;
-  contain-intrinsic-size: auto 206px;
+  contain-intrinsic-size: auto 214px;
 }
 
 .gear-card:active {
@@ -73,11 +73,15 @@
 .gear-card b {
   max-width: 100%;
   margin-top: auto;
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: 15px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .gear-card small {

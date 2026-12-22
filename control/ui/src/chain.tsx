@@ -13,7 +13,7 @@ type Touch = PointerEvent & { currentTarget: HTMLElement };
 /** Where the blocks are on the cable, in a line or, with a width, in rows; and the middles of the gaps. */
 function arrange(widths: number[], { tall, gap, edge, width = Infinity }: Size) {
   const places: Place[] = [];
-  const pitch = tall + 64;
+  const pitch = tall + 70;
   const middle = (row: number) => row * pitch + tall * jack;
   let [x, row] = [58, 0];
   const makeRoom = (wide: number) => {
@@ -271,7 +271,7 @@ export function Chain(properties: {
                       <Mini kind={kind} width={properties.tall * 1.05} height={properties.tall} on={block.on} />
                     )}
                   </Show>
-                  <small>{title(block)}</small>
+                  <small classList={{ long: title(block).length > 22 }}>{title(block)}</small>
                 </button>
               );
             }}

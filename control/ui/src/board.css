@@ -139,7 +139,7 @@
   gap: 8px;
   border-radius: 999px;
   background: rgb(255 255 255 / 0.09);
-  font-size: 16px;
+  font-size: min(16px, 4.45vw);
   font-weight: 500;
 }
 
@@ -527,12 +527,7 @@
 
 @media (max-height: 700px) {
   .chain.straight {
-    padding: 8px 0 20px;
-  }
-
-  .straight .mini small {
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding: 8px 0 30px;
   }
 
   .title-row {
@@ -540,7 +535,7 @@
   }
 
   .read-out {
-    height: 128px;
+    height: 138px;
   }
 
   .first {
