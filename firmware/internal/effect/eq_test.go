@@ -12,14 +12,14 @@ func eqGain(k *Kind, hz float64, values map[string]float32) float64 {
 
 func TestGraphicEQ(t *testing.T) {
 	k := Find("eq")
-	for v, centres := range centres {
-		for band, hz := range centres {
-			for _, db := range []float32{12, -12, 5} {
-				name := k.Params[band].Name
-				got := eqGain(k, float64(hz), map[string]float32{name: db, "voicing": float32(v)})
-				if math.Abs(got-float64(db)) > 0.1 {
-					t.Errorf("voicing %d, band at %v Hz set to %v dB: %.2f dB", v, hz, db, got)
-				}
+	for band, hz := range centres {
+		if band == 0 {
+			hz = 15 // well into the shelf
+		}
+		for _, db := range []float32{12, -12, 5} {
+			got := eqGain(k, float64(hz), map[string]float32{k.Params[band].Name: db})
+			if math.Abs(got-float64(db)) > 0.1 {
+				t.Errorf("band at %v Hz set to %v dB: %.2f dB", hz, db, got)
 			}
 		}
 	}

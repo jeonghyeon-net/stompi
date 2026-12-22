@@ -8,39 +8,38 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 )
 
-// centres are the centres of the bands of the graphic EQ, in octaves for a
-// guitar and in the octaves where a bass has its weight and its click.
-var centres = [][7]float32{
-	{100, 200, 400, 800, 1600, 3200, 6400},
-	{62, 125, 250, 500, 1000, 2000, 4000},
-}
+// centres are the centres of the bands of the graphic EQ, in octaves from the
+// weight of the lowest strings to the air above the highest.
+var centres = [...]float32{80, 160, 320, 640, 1250, 2500, 5000, 10000}
 
 func init() {
-	params := make([]Param, 0, 9)
-	for i := range 7 {
-		params = append(params, Param{Name: "band" + strconv.Itoa(i+1), Title: fmt.Sprintf("%g · %g Hz", centres[0][i], centres[1][i]),
-			Unit: "dB", Min: -18, Max: 18})
+	params := make([]Param, 0, len(centres)+1)
+	for i, hz := range centres {
+		title := fmt.Sprint(hz)
+		if hz >= 1000 {
+			title = fmt.Sprint(hz/1000, "k")
+		}
+		params = append(params, Param{Name: "band" + strconv.Itoa(i+1), Title: title, Unit: "dB", Min: -15, Max: 15})
 	}
-	params = append(params,
-		Param{Name: "voicing", Title: "Voicing", Choices: []string{"guitar", "bass"}, Max: 1},
-		Param{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12})
+	params = append(params, Param{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12})
 	register(&Kind{Name: "eq", Title: "Graphic EQ", Group: "eq",
-		About:  "Seven sliders, voiced high or low",
+		About:  "Eight sliders from the lowest string to the air",
 		Params: params, New: func() Block { return &graphic{level: dsp.Smooth{Value: 1}} }})
 }
 
-// graphic is seven bells an octave wide, of constant Q.
+// graphic is bells an octave wide, of constant Q, above a shelf that takes all
+// the lows.
 type graphic struct {
-	bands [7]section
+	bands [len(centres)]section
 	level dsp.Smooth
 }
 
 func (g *graphic) Process(x, p []float32, _ *Context) {
-	v := centres[min(max(int(p[7]+0.5), 0), 1)]
-	for i := range g.bands {
-		g.bands[i].aim(bell, v[i], 1.4, p[i])
+	g.bands[0].aim(lowShelf, 1.4*centres[0], 0.7071, p[0])
+	for i := 1; i < len(g.bands); i++ {
+		g.bands[i].aim(bell, centres[i], 1.4, p[i])
 	}
-	level := dsp.DB(p[8])
+	level := dsp.DB(p[len(centres)])
 	for i := range x {
 		y := x[i]
 		for b := range g.bands {

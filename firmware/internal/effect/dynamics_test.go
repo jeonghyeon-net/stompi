@@ -35,7 +35,6 @@ func init() {
 	setup("hum", "width", hum)
 	// a guitar without hum should come out as it went in, and TestHum adds some
 	neutral["hum"], neutral["stereo"] = true, true
-	setup("eq", "voicing", map[string]float32{"band1": 12, "band2": -12, "band3": 12, "band4": -12, "band5": 12, "band6": -12, "band7": 12})
 }
 
 // both plays a sound for either side through a block that makes stereo.
