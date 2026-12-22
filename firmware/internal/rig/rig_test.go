@@ -2,6 +2,7 @@ package rig
 
 import (
 	"context"
+	"errors"
 	"io"
 	"io/fs"
 	"net/http"
@@ -36,7 +37,7 @@ func (c card) MkdirAll(name string, p fs.FileMode) error {
 }
 func (c card) Remove(name string) error { return os.Remove(filepath.Join(c.dir, name)) }
 
-func open(t *testing.T, dir string) (*Rig, *effect.Engine, *int) {
+func open(t testing.TB, dir string) (*Rig, *effect.Engine, *int) {
 	t.Helper()
 	var files [2]*os.File
 	for i := range files {
@@ -342,5 +343,44 @@ func TestDifference(t *testing.T) {
 	}
 	if whole := difference(&proto.Library{}, now); len(whole.Presets) != 3 || len(whole.Files) != 3 {
 		t.Errorf("from nothing %v", whole)
+	}
+}
+
+// BenchmarkLoad is a step to a preset with a model of an amp: one that is ready,
+// one whose files were played before, and one that comes from the card.
+func BenchmarkLoad(b *testing.B) {
+	model, err := os.ReadFile("../nam/testdata/a1_standard.nam")
+	if err != nil {
+		b.Fatal(err)
+	}
+	background, dir := context.Background(), b.TempDir()
+	if err := errors.Join(os.Mkdir(filepath.Join(dir, "models"), 0o755), os.WriteFile(filepath.Join(dir, "models", "a.nam"), model, 0o644)); err != nil {
+		b.Fatal(err)
+	}
+	r, _, _ := open(b, dir)
+	for _, request := range []*proto.AddRequest{{Kind: "overdrive"}, {Kind: "amp", File: "a.nam"}, {Kind: "delay"}, {Kind: "reverb"}} {
+		request.Place = most
+		if _, err := r.Add(background, request); err != nil {
+			b.Fatal(err)
+		}
+	}
+	if _, err := r.Save(background, &proto.SaveRequest{Place: 1, Name: "One"}); err != nil {
+		b.Fatal(err)
+	}
+	for name, before := range map[string]func(){
+		"ready": func() { r.ahead[1], _ = r.prepare(r.presets[1]) },
+		"known": func() { clear(r.ahead) },
+		"new":   func() { clear(r.ahead); r.shelf.files = nil },
+	} {
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				b.StopTimer()
+				before()
+				b.StartTimer()
+				if err := r.load(1); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }
