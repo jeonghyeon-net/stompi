@@ -224,9 +224,15 @@ export function Chain(properties: {
           >
             IN
           </button>
-          <span class="jack out" style={{ transform: `translate(${layout().end.x + 32}px, ${layout().end.y}px)` }}>
+          <button
+            type="button"
+            class="jack out"
+            style={{ transform: `translate(${layout().end.x + 32}px, ${layout().end.y}px)` }}
+            aria-label="Output level"
+            onClick={properties.levels}
+          >
             OUT
-          </span>
+          </button>
           <Index each={layout().gaps}>
             {(gap, index) => (
               <button

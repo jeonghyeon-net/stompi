@@ -438,7 +438,7 @@
 .read-out {
   position: absolute;
   inset: calc(56px + var(--top)) 0 auto;
-  height: 148px;
+  height: 164px;
   z-index: 3;
   display: grid;
   align-content: center;
@@ -540,7 +540,7 @@
   }
 
   .read-out {
-    height: 122px;
+    height: 128px;
   }
 
   .first {

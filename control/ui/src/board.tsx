@@ -107,7 +107,9 @@ export function Board() {
   const block = () => chain[place()];
   return (
     <section class="page board" classList={{ unlinked: !rigState() }}>
-      <Head />
+      <Show when={there()} fallback={<header />}>
+        <Head />
+      </Show>
       <div class="light-bar" classList={{ lit: !!held() }}>
         <i style={{ transform: `scaleX(${held() ? portion(held() as Hold) : 0})` }} />
       </div>
@@ -117,7 +119,7 @@ export function Board() {
             {(name) => (
               <div class="title-row">
                 <button type="button" class="tool" aria-label="Whole board" onClick={() => setOverview(true)}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M4 4h6v7H4zM14 4h6v7h-6zM4 15h6v5H4zM14 15h6v5h-6z" />
                   </svg>
                 </button>
@@ -473,7 +475,7 @@ function Overview() {
       <p>Hold a pedal to move it</p>
       <Chain
         wrap
-        tall={96}
+        tall={chain.length > 8 ? 76 : 96}
         width={Math.min(innerWidth, 512)}
         chosen={chosen()}
         choose={(id) => {

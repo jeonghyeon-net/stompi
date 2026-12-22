@@ -121,6 +121,8 @@
 
 .fader small {
   position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   font-size: 9.5px;
   font-weight: 600;
   line-height: 1;

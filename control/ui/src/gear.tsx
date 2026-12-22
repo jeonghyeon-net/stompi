@@ -162,6 +162,8 @@ export const Rendered = (properties: { file: string; class: string; fallback: JS
   </Show>
 );
 
+const cloth = "#3f3c35";
+
 function Drawn(properties: { face: Face; still: boolean }) {
   const face = () => properties.face;
   const picture = (type: string) => {
@@ -185,7 +187,14 @@ function Drawn(properties: { face: Face; still: boolean }) {
       <Show when={face().shape === "pad"}>
         <i class="rubber" style={box([18, face().switch[1] - 48, face().width - 36, 96])} />
       </Show>
-      <b style={{ ...at(face().name[0], face().name[1]), color: legible(face().ink, face().body) }}>{face().title}</b>
+      <b
+        style={{
+          ...at(face().name[0], face().name[1]),
+          color: legible(face().ink, face().shape === "head" ? cloth : face().body),
+        }}
+      >
+        {face().title}
+      </b>
       <Show when={properties.still}>
         <For each={face().controls}>
           {(control) => (
