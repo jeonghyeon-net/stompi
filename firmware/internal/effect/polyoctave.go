@@ -50,7 +50,7 @@ type octaveBand struct {
 }
 
 func newPolyoctave() Block {
-	o := &polyoctave{hz: octaves(5000), tape: newTape()}
+	o := &polyoctave{hz: octaves(5000), tape: newPitchTape()}
 	o.tape.tune(2)
 	turn := 0.0
 	for hz := 36.0; hz < octaveRate/4.8; {
@@ -109,7 +109,7 @@ func (o *polyoctave) louder(i int) (n *octaveBand) {
 
 func (o *polyoctave) Process(x, p []float32, _ *Context) {
 	rise := min(1000/(p[4]*octaveRate), 1)
-	o.hz += 0.1 * (octaves(p[5]) - o.hz)
+	o.hz += settle(0.0016, len(x)) * (octaves(p[5]) - o.hz)
 	o.tone[0].Tune(hertz(o.hz), 0.541)
 	o.tone[1].Tune(hertz(o.hz), 1.307)
 	for i, in := range x {

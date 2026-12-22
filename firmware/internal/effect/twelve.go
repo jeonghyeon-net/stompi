@@ -28,7 +28,7 @@ type twelve struct {
 }
 
 func newTwelve() Block {
-	t := &twelve{low: newTape(), high: newTape(), line: dsp.NewDelay(Rate * 50 / 1000), late: Rate * 9 / 1000, drift: drift{seed: 7}}
+	t := &twelve{low: newPitchTape(), high: newPitchTape(), line: dsp.NewDelay(Rate * 50 / 1000), late: Rate * 9 / 1000, drift: drift{seed: 7}}
 	t.split.Tune(420, 0.6)
 	t.cut.Tune(1500)
 	t.low.tune(2)

@@ -99,7 +99,7 @@ func judge(y []float32, ratio float64, notes ...float64) (stray, cents, wobble f
 			if !alone {
 				continue
 			}
-			c, w := follow(y[Rate/3:], hz*ratio)
+			c, w := followPartial(y[Rate/3:], hz*ratio)
 			cents += math.Abs(c)
 			wobble += w
 			count++
@@ -108,9 +108,9 @@ func judge(y []float32, ratio float64, notes ...float64) (stray, cents, wobble f
 	return 10 * math.Log10(bad/good+1e-12), cents / max(count, 1), wobble / max(count, 1)
 }
 
-// follow listens to one partial: how far it is from hz in cents, and how much
+// followPartial listens to one partial: how far it is from hz in cents, and how much
 // its level changes from one 20 ms to the next in dB.
-func follow(y []float32, hz float64) (cents, wobble float64) {
+func followPartial(y []float32, hz float64) (cents, wobble float64) {
 	var re, im [3]float64
 	var before complex128
 	var turned, last, sum, count float64
@@ -275,7 +275,7 @@ func TestSynth(t *testing.T) {
 	}
 	for _, hz := range []float64{82.4, 220, 659.3} {
 		y := playWith(k, k.New(), strum(2, hz), 120, map[string]float32{"wave": 3, "sub": 0, "detune": 0})
-		if cents, _ := follow(y[Rate/3:], hz); math.Abs(cents) > 6 {
+		if cents, _ := followPartial(y[Rate/3:], hz); math.Abs(cents) > 6 {
 			t.Errorf("at %.1f Hz it is %.1f cents off", hz, cents)
 		}
 	}
@@ -372,6 +372,42 @@ func TestPitchKnobsDoNotClick(t *testing.T) {
 			before, after := step(run(len(in)), at), step(run(0), at)
 			if turned := step(run(at), at); turned > 1.5*max(before, after)+0.003 {
 				t.Errorf("%s: turning %s makes a step of %.3f, against %.3f and %.3f", k.Name, param.Name, turned, before, after)
+			}
+		}
+	}
+}
+
+// Nothing may run at a rate of its own for each size of a block. The knobs turn
+// at the same frame in all of these.
+func TestPitchInSmallBlocks(t *testing.T) {
+	in := strum(1.5, 110, 164.8, 220)
+	for _, k := range Kinds() {
+		if k.Group != "pitch" {
+			continue
+		}
+		run := func(size int) picture {
+			b, x, p := k.New(), append([]float32(nil), in...), k.Defaults()
+			for i := 0; i+size <= len(x); i += size {
+				if i >= Rate/2 { // knobs glide, in the same time
+					for j, param := range k.Params {
+						if len(param.Choices) == 0 {
+							p[j] = param.Min + 0.7*(param.Max-param.Min)
+						}
+					}
+				}
+				b.Process(x[i:i+size], p, &Context{Tempo: 120})
+			}
+			if m := peak(x); m > 16 {
+				t.Errorf("%s in blocks of %d reaches %.1f", k.Name, size, m)
+			}
+			return listen(x)
+		}
+		want := run(64)
+		for _, size := range []int{32, 16} {
+			d := apart(want, run(size))
+			t.Logf("%-10s blocks of %3d: %.2f dB from 64", k.Name, size, d)
+			if d > 0.1 {
+				t.Errorf("%s in blocks of %d is %.1f dB from blocks of 64", k.Name, size, d)
 			}
 		}
 	}

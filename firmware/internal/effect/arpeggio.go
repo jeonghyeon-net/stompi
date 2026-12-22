@@ -35,7 +35,7 @@ type arpeggio struct {
 }
 
 func newArpeggio() Block {
-	return &arpeggio{tape: newTape(), hz: dsp.Smooth{Value: 8}, drift: drift{seed: 3}}
+	return &arpeggio{tape: newPitchTape(), hz: dsp.Smooth{Value: 8}, drift: drift{seed: 3}}
 }
 
 // height returns the semitones of a step; the last is the octave above.

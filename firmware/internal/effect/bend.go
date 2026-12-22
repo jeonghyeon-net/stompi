@@ -29,7 +29,7 @@ type treadle struct {
 	started  bool
 }
 
-func newBend() Block { return &treadle{tape: newTape(), way: 1} }
+func newBend() Block { return &treadle{tape: newPitchTape(), way: 1} }
 
 func (b *treadle) Process(x, p []float32, _ *Context) {
 	auto := int(p[3] + 0.5)

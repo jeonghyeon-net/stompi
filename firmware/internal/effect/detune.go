@@ -37,7 +37,7 @@ type doubler struct {
 func newDetune() *detune {
 	d := &detune{}
 	for i := range d.sides {
-		d.sides[i].tape = newTape()
+		d.sides[i].tape = newPitchTape()
 		d.sides[i].line = dsp.NewDelay(Rate * 150 / 1000)
 	}
 	return d

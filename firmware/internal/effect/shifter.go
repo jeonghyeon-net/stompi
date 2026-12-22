@@ -32,7 +32,7 @@ type shifter struct {
 }
 
 func newShifter() Block {
-	return &shifter{tape: newTape(), line: dsp.NewDelay(Rate/2 + MaxFrames)}
+	return &shifter{tape: newPitchTape(), line: dsp.NewDelay(Rate/2 + MaxFrames)}
 }
 
 func (s *shifter) Process(x, p []float32, _ *Context) {
@@ -44,7 +44,7 @@ func (s *shifter) Process(x, p []float32, _ *Context) {
 		s.semitones.Value, s.hz, s.delay = semitones, octaves(p[3]), delay
 		s.wet.Value, s.dry.Value = wet, dry
 	}
-	s.hz += 0.1 * (octaves(p[3]) - s.hz)
+	s.hz += settle(0.0016, len(x)) * (octaves(p[3]) - s.hz)
 	s.low.Tune(hertz(s.hz), 0.707)
 	s.tape.tune(ratio(s.semitones.Value))
 	for i, in := range x {

@@ -64,10 +64,10 @@ func loudness(db float32) float32 {
 }
 
 func (o *octaver) Process(x, p []float32, _ *Context) {
-	o.toneHz += 0.1 * (octaves(p[4]) - o.toneHz)
+	o.toneHz += settle(0.0016, len(x)) * (octaves(p[4]) - o.toneHz)
 	o.tone[0].Tune(hertz(o.toneHz), 0.541)
 	o.tone[1].Tune(hertz(o.toneHz), 1.307)
-	o.hz += 0.5 * (octaves(o.tracker.hz) - o.hz)
+	o.hz += settle(0.011, len(x)) * (octaves(o.tracker.hz) - o.hz)
 	hz := hertz(o.hz)
 	o.one.tune(hz)
 	o.two.tune(hz / 2)

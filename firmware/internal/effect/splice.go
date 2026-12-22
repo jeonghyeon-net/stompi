@@ -33,7 +33,7 @@ type pitchTape struct {
 	low    [2]dsp.SVF
 }
 
-func newTape() pitchTape {
+func newPitchTape() pitchTape {
 	var t pitchTape
 	t.tune(1)
 	return t
@@ -228,3 +228,9 @@ func likeness(a, b []float32, step int) float32 {
 
 // ratio returns how much faster a sound plays that is semitones higher.
 func ratio(semitones float32) float32 { return dsp.Exp2(semitones / 12) }
+
+// settle is how far a value that moves once a block goes towards its target,
+// for a part of the way a frame, so that the size of a block does not matter.
+func settle(part float32, frames int) float32 {
+	return 1 - dsp.Exp2(-1.4427*part*float32(frames)) // e to the power of -part*frames
+}

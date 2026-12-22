@@ -50,7 +50,7 @@ type harmony struct {
 	dry     dsp.Smooth
 }
 
-func newHarmony() Block { return &harmony{tape: newTape(), tracker: newTracker(), note: 60} }
+func newHarmony() Block { return &harmony{tape: newPitchTape(), tracker: newTracker(), note: 60} }
 
 // harmonize returns how many semitones a voice is from a note: always on the
 // scale, even when the note is not.
