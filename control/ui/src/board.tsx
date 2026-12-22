@@ -210,7 +210,7 @@ function Live() {
   return (
     // always as high, so that nothing moves under the foot
     <header class="live" aria-live="polite">
-      <div class="playing" style={{ "--fit": fit() }}>
+      <div class="played" style={{ "--fit": fit() }}>
         <Show
           when={playing() >= 0}
           fallback={

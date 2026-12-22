@@ -49,7 +49,7 @@
   gap: 16px;
 }
 
-.playing {
+.played {
   --most: var(--display);
   --least: var(--headline);
   position: relative;
@@ -61,46 +61,46 @@
   gap: 14px;
 }
 
-.playing :is(b, h1, span) {
+.played :is(b, h1, span) {
   font-size: var(--most);
   font-weight: 600;
   line-height: 1.15;
 }
 
 /* With room for what reaches below the line */
-.playing h1 {
+.played h1 {
   margin-block: -0.1em;
   padding-block: 0.1em;
   font-size: max(var(--least), var(--fit) * var(--most));
 }
 
-.playing .whole {
+.played .whole {
   position: absolute;
   visibility: hidden;
   white-space: nowrap;
 }
 
-.playing .unsaved {
+.played .unsaved {
   grid-column: 1 / -1;
 }
 
-.playing b {
+.played b {
   display: block;
   font-variant-numeric: tabular-nums;
 }
 
-.playing :is(b, small) {
+.played :is(b, small) {
   color: var(--accent);
 }
 
-.playing small {
+.played small {
   display: block;
   line-height: 1.2;
   white-space: nowrap;
 }
 
 /* It keeps its room. */
-.playing .saved {
+.played .saved {
   visibility: hidden;
 }
 
@@ -289,7 +289,7 @@
   height: calc(3.8em + var(--top));
 }
 
-.crowded .playing {
+.crowded .played {
   --lines: 1;
   --most: var(--headline);
   --least: var(--title);
@@ -422,7 +422,7 @@
     height: calc(4em + var(--top));
   }
 
-  .playing {
+  .played {
     --most: var(--headline);
     --least: var(--title);
   }
