@@ -63,7 +63,7 @@ func (s *plate) play(left, right, knobs []float32, _ *Context) {
 		s.halves[i].last.Tap(back[1-i][:count], plateLengths[i][3]-count, 1)
 	}
 	for i, samples := range [2][]float32{left, right} {
-		plateHalf, size := &s.halves[i], plateLengths[i]
+		half, size := &s.halves[i], plateLengths[i]
 		// a share of the loss in each of the two places of the loop
 		gain := pass(float32(size[0]+size[1]+size[2]+size[3])/2, knobs[0])
 		for j := range samples {
@@ -71,26 +71,26 @@ func (s *plate) play(left, right, knobs []float32, _ *Context) {
 		}
 		var old [slab]float32
 		to := float32(size[0]) + depth*(1+signal.Sine(s.sweep+0.25*float32(i)))
-		plateHalf.moving.Read(old[:count], plateHalf.at-float32(count), to-float32(count))
-		plateHalf.at = to
+		half.moving.Read(old[:count], half.at-float32(count), to-float32(count))
+		half.at = to
 		blur := 0.007 * knobs[2]
 		for j, v := range old[:count] {
 			w := samples[j] + blur*v
 			old[j] = v - blur*w
 			samples[j] = w
 		}
-		plateHalf.moving.Write(samples)
-		bright := plateHalf.bright
+		half.moving.Write(samples)
+		bright := half.bright
 		for j, v := range old[:count] {
 			bright += damp * (v - bright)
 			old[j] = gain * bright
 		}
-		plateHalf.bright = bright
-		plateHalf.long.Write(old[:count])
+		half.bright = bright
+		half.long.Write(old[:count])
 		clear(samples)
-		plateHalf.long.Tap(samples, size[1], 1)
-		plateHalf.still.Allpass(samples, size[2], 0.0055*knobs[2])
-		plateHalf.last.Write(samples)
+		half.long.Tap(samples, size[1], 1)
+		half.still.Allpass(samples, size[2], 0.0055*knobs[2])
+		half.last.Write(samples)
 	}
 	clear(left)
 	clear(right)

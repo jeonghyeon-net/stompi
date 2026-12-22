@@ -88,7 +88,7 @@ type microphoneResponse struct {
 // and beams its highs to the front; and lows swell close to a microphone.
 func (r *microphoneResponse) design(place microphoneSpot) {
 	const flat = math.Sqrt2 / 2
-	speakerBox, capsule := &boxes[place.box], &capsules[place.capsule]
+	box, capsule := &boxes[place.box], &capsules[place.capsule]
 	n := 0
 	add := func(shape signal.Shape, frequency, quality, decibels float64) {
 		r.filters[n].Set(shape.At(float32(frequency), float32(quality), float32(decibels)))
@@ -97,17 +97,17 @@ func (r *microphoneResponse) design(place microphoneSpot) {
 	bell := func(speakerBell speakerBell) {
 		add(signal.Bell, speakerBell.frequency, speakerBell.quality, speakerBell.gain)
 	}
-	add(signal.HighPass, speakerBox.resonance.frequency, speakerBox.resonance.quality, 0)
-	for _, speakerBell := range speakerBox.body {
+	add(signal.HighPass, box.resonance.frequency, box.resonance.quality, 0)
+	for _, speakerBell := range box.body {
 		bell(speakerBell)
 	}
 	for i := range 5 {
 		ring := float64(i + 1)
 		sign := 1 - 2*float64(i%2)
-		bell(speakerBell{speakerBox.cone * math.Pow(ring, 0.7), 2.5 + ring, sign * speakerBox.rings * math.Cos(1.3*ring*place.position)})
+		bell(speakerBell{box.cone * math.Pow(ring, 0.7), 2.5 + ring, sign * box.rings * math.Cos(1.3*ring*place.position)})
 	}
-	add(signal.LowPass, speakerBox.edge, 1.2, 0)
-	add(signal.LowPass, speakerBox.edge*1.25, 0.6, 0)
+	add(signal.LowPass, box.edge, 1.2, 0)
+	add(signal.LowPass, box.edge*1.25, 0.6, 0)
 	bell(capsule.low)
 	bell(capsule.high)
 	add(signal.HighShelf, 6000, flat, capsule.shelf)
@@ -117,8 +117,8 @@ func (r *microphoneResponse) design(place microphoneSpot) {
 	add(signal.LowShelf, 200, flat, (-3-11*near)*capsule.proximity)
 	add(signal.HighPass, place.low, flat, 0)
 	add(signal.LowPass, place.high, flat, 0)
-	r.level = signal.Gain(speakerBox.trim + capsule.trim)
-	for i, way := range [2]float64{speakerBox.spread, 70} {
+	r.level = signal.Gain(box.trim + capsule.trim)
+	for i, way := range [2]float64{box.spread, 70} {
 		r.delay[i], r.gain[i] = 1, 0
 		if way > 0 {
 			far := math.Hypot(place.distance, way)
@@ -224,11 +224,11 @@ type speakerRoom struct {
 }
 
 func newSpeakerRoom() *speakerRoom {
-	cabinetRoom := &speakerRoom{}
+	room := &speakerRoom{}
 	for i, milliseconds := range [8]float64{7.1, 9.7, 12.3, 15.1, 18.7, 22.3, 26.9, 31.3} {
-		cabinetRoom.lines[i] = signal.NewLine(int(milliseconds * Rate / 1000))
+		room.lines[i] = signal.NewLine(int(milliseconds * Rate / 1000))
 	}
-	return cabinetRoom
+	return room
 }
 
 // next returns what comes back from the left and from the right.

@@ -55,8 +55,8 @@ func (b *barber) ProcessStereo(left, right, knobs []float32, context *Context) {
 			for i := range side.filters {
 				at := oscillator.Phase + float32(i)/8 + float32(s)*smoothed[6]/800
 				at -= float32(int(at))
-				stateVariable := &side.filters[i]
-				stateVariable.Tune(60*signal.Exp2(8*at), quality)
+				filter := &side.filters[i]
+				filter.Tune(60*signal.Exp2(8*at), quality)
 				gain := 0.5 - 0.5*signal.Sine(at+0.25)
 				if i%2 == 0 {
 					gain *= -depth

@@ -76,24 +76,24 @@ func (s *cloud) play(left, right, knobs []float32, _ *Context) {
 	level := 1.1 / float32(math.Sqrt(float64(overlap)/3))
 	var piece [slab]float32
 	for i := range s.grains {
-		grainOfCloud := &s.grains[i]
-		if grainOfCloud.age >= 1 {
+		grain := &s.grains[i]
+		if grain.age >= 1 {
 			continue
 		}
 		if !writing {
-			grainOfCloud.at -= frames
+			grain.at -= frames
 		}
-		to := grainOfCloud.at + (1-grainOfCloud.step)*frames
-		from, slope := hump(grainOfCloud.age), hump(min(grainOfCloud.age+grainOfCloud.by*frames, 1))
+		to := grain.at + (1-grain.step)*frames
+		from, slope := hump(grain.age), hump(min(grain.age+grain.by*frames, 1))
 		slope = (slope - from) / frames
 		for side, samples := range [2][]float32{left, right} {
-			s.tape[side].Read(piece[:len(samples)], grainOfCloud.at, to)
-			gain := level * grainOfCloud.gain[side]
+			s.tape[side].Read(piece[:len(samples)], grain.at, to)
+			gain := level * grain.gain[side]
 			for j, v := range piece[:len(samples)] {
 				samples[j] += gain * (from + slope*float32(j)) * v
 			}
 		}
-		grainOfCloud.at, grainOfCloud.age = to, grainOfCloud.age+grainOfCloud.by*frames
+		grain.at, grain.age = to, grain.age+grain.by*frames
 	}
 	s.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 1, damp: 7000, depth: 0.001 * Rate, rate: 0.6, blur: 0.65})
 }

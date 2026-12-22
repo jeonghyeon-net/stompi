@@ -64,16 +64,16 @@ type amplifier struct {
 	buffer             [4 * MaxFrames]float32
 }
 
-func newAmplifier(amplifierCircuit *amplifierCircuit) *amplifier {
-	amplifier := &amplifier{amplifierCircuit: amplifierCircuit, tone: toneStack{parts: amplifierCircuit.stack}}
-	for _, amplifierTube := range amplifierCircuit.tubes {
-		amplifier.stages = append(amplifier.stages, tubeStage{amplifierTube: amplifierTube, low: onePole(amplifierTube.low), high: onePole(amplifierTube.high), below: onePole(amplifierTube.below),
-			up: 1 / (amplifierTube.up * amplifierTube.up), down: 1 / (amplifierTube.down * amplifierTube.down), rootBefore: 1})
+func newAmplifier(circuit *amplifierCircuit) *amplifier {
+	amplifier := &amplifier{amplifierCircuit: circuit, tone: toneStack{parts: circuit.stack}}
+	for _, part := range circuit.tubes {
+		amplifier.stages = append(amplifier.stages, tubeStage{amplifierTube: part, low: onePole(part.low), high: onePole(part.high), below: onePole(part.below),
+			up: 1 / (part.up * part.up), down: 1 / (part.down * part.down), rootBefore: 1})
 	}
-	amplifier.power = powerAmplifier{rise: 1 / (amplifierCircuit.sag * Rate), fall: 1 / (amplifierCircuit.recover * Rate)}
-	amplifier.transformer.Tune(amplifierCircuit.low)
-	amplifier.width.Tune(amplifierCircuit.high)
-	amplifier.load.Tune(amplifierCircuit.resonance, 1.2)
+	amplifier.power = powerAmplifier{rise: 1 / (circuit.sag * Rate), fall: 1 / (circuit.recover * Rate)}
+	amplifier.transformer.Tune(circuit.low)
+	amplifier.width.Tune(circuit.high)
+	amplifier.load.Tune(circuit.resonance, 1.2)
 	return amplifier
 }
 
@@ -109,20 +109,20 @@ func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 			knobs[i] = v
 		}
 	}
-	amplifierSettings := a.set(a, knobs)
-	level := signal.Gain(amplifierSettings.level + a.trim)
+	settings := a.set(a, knobs)
+	level := signal.Gain(settings.level + a.trim)
 	if !a.ready {
 		a.ready = true
-		a.gain.Value, a.bright.Value, a.depth.Value, a.level.Value = amplifierSettings.gain, amplifierSettings.bright, amplifierSettings.depth, level
-		a.power.drive.Value, a.power.bias.Value, a.power.sag.Value = amplifierSettings.drive, amplifierSettings.bias, amplifierSettings.sag
+		a.gain.Value, a.bright.Value, a.depth.Value, a.level.Value = settings.gain, settings.bright, settings.depth, level
+		a.power.drive.Value, a.power.bias.Value, a.power.sag.Value = settings.drive, settings.bias, settings.sag
 		a.power.settle()
 	}
 	runSections(&a.front, samples)
-	a.treble.Tune(amplifierSettings.corner)
+	a.treble.Tune(settings.corner)
 	buffer := a.buffer[:4*len(samples)]
 	for i, v := range samples {
 		_, high := a.treble.Process(v)
-		samples[i] = v*a.gain.Next(amplifierSettings.gain) + high*a.bright.Next(amplifierSettings.bright)
+		samples[i] = v*a.gain.Next(settings.gain) + high*a.bright.Next(settings.bright)
 	}
 	a.over.Up(buffer, samples)
 	for i := range a.stages {
@@ -131,13 +131,13 @@ func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 		}
 		a.stages[i].run(buffer)
 	}
-	a.power.run(buffer, &amplifierSettings)
+	a.power.run(buffer, &settings)
 	a.over.Down(samples, buffer)
 	a.transformer.HighPass(samples)
 	a.width.LowPass(samples)
 	for i, y := range samples {
 		_, band, _ := a.load.Process(y)
-		samples[i] = (y + a.depth.Next(amplifierSettings.depth)*band) * a.level.Next(level)
+		samples[i] = (y + a.depth.Next(settings.depth)*band) * a.level.Next(level)
 	}
 	runSections(&a.back, samples)
 }
@@ -218,11 +218,11 @@ func (w *powerAmplifier) settle() {
 	_, w.rootBefore = tubeCurve(w.before, 0, 1, 1, 1)
 }
 
-func (w *powerAmplifier) run(buffer []float32, amplifierSettings *amplifierSettings) {
+func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 	before, rootBefore := w.before, w.rootBefore
 	for i := 0; i+4 <= len(buffer); i += 4 {
-		drive, bias := w.drive.Next(amplifierSettings.drive), w.bias.Next(amplifierSettings.bias)
-		supply := 1 / (1 + w.sag.Next(amplifierSettings.sag)*w.used)
+		drive, bias := w.drive.Next(settings.drive), w.bias.Next(settings.bias)
+		supply := 1 / (1 + w.sag.Next(settings.sag)*w.used)
 		rest := bias / float32(math.Sqrt(float64(1+bias*bias)))
 		var sum float32
 		for j := i; j < i+4; j++ {

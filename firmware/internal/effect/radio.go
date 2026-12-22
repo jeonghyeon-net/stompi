@@ -56,13 +56,13 @@ func (r *radio) ProcessStereo(left, right, knobs []float32, context *Context) {
 
 func (r *radio) tune() {
 	for i := range r.sides {
-		radioSide := &r.sides[i]
+		side := &r.sides[i]
 		// Butterworth, of fourth order each
 		for j, q := range [2]float32{0.541, 1.307} {
-			radioSide.lows[j].Tune(r.low.frequency(), q)
-			radioSide.highs[j].Tune(r.high.frequency(), q)
+			side.lows[j].Tune(r.low.frequency(), q)
+			side.highs[j].Tune(r.high.frequency(), q)
 		}
-		radioSide.middle.Tune(signal.Exp2(0.4*r.low.now+0.6*r.high.now), 4)
+		side.middle.Tune(signal.Exp2(0.4*r.low.now+0.6*r.high.now), 4)
 	}
 }
 
@@ -85,27 +85,27 @@ func (r *radio) play(sides [][]float32, knobs []float32) {
 		r.levels[i], r.fades[i], r.wets[i] = 0.75*out, fading, wet
 		r.ways[i] = 60 + 25*signal.Sine(r.near.Next(0.23)) + 20*signal.Sine(r.far.Next(0.61))
 		for j, samples := range sides {
-			radioSide := &r.sides[j]
-			_, _, y := radioSide.lows[0].Process(samples[i])
-			_, _, y = radioSide.lows[1].Process(y)
-			_, band, _ := radioSide.middle.Process(y)
-			radioSide.narrowed[i] = in * (y + honk*band)
+			side := &r.sides[j]
+			_, _, y := side.lows[0].Process(samples[i])
+			_, _, y = side.lows[1].Process(y)
+			_, band, _ := side.middle.Process(y)
+			side.narrowed[i] = in * (y + honk*band)
 		}
 	}
 	for j, samples := range sides {
-		radioSide := &r.sides[j]
-		narrowed, doubled := radioSide.narrowed[:len(samples)], radioSide.doubled[:2*len(samples)]
-		radioSide.over.Up(doubled, narrowed)
+		side := &r.sides[j]
+		narrowed, doubled := side.narrowed[:len(samples)], side.doubled[:2*len(samples)]
+		side.over.Up(doubled, narrowed)
 		for i, v := range doubled {
 			doubled[i] = signal.Tanh(v+bias) - rest
 		}
-		radioSide.over.Down(narrowed, doubled)
-		radioSide.offset.HighPass(narrowed)
+		side.over.Down(narrowed, doubled)
+		side.offset.HighPass(narrowed)
 		for i, y := range narrowed {
-			y, _, _ = radioSide.highs[0].Process(y)
-			y, _, _ = radioSide.highs[1].Process(y)
-			radioSide.way.Write(y)
-			samples[i] = blend(samples[i], r.levels[i]*(y+r.fades[i]*radioSide.way.Read(r.ways[i])), r.wets[i])
+			y, _, _ = side.highs[0].Process(y)
+			y, _, _ = side.highs[1].Process(y)
+			side.way.Write(y)
+			samples[i] = blend(samples[i], r.levels[i]*(y+r.fades[i]*side.way.Read(r.ways[i])), r.wets[i])
 		}
 	}
 }

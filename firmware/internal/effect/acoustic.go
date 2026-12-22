@@ -50,11 +50,11 @@ func newAcoustic() *acoustic {
 	acoustic.times(1, 60)
 	acoustic.slow.Times(0.03, 0.06)
 	for i := range acoustic.sides {
-		acousticSide := &acoustic.sides[i]
-		acousticSide.middle.Tune(900, 0.6)
-		acousticSide.bright.Tune(2500)
-		acousticSide.air.Tune(4000)
-		acousticSide.line = signal.NewDelay(Rate / 100)
+		side := &acoustic.sides[i]
+		side.middle.Tune(900, 0.6)
+		side.bright.Tune(2500)
+		side.air.Tune(4000)
+		side.line = signal.NewDelay(Rate / 100)
 	}
 	return acoustic
 }
@@ -91,34 +91,34 @@ func (a *acoustic) play(sides [][]float32, knobs []float32) {
 		body, scoop, bright := a.body.Next(knobs[0]/100), a.scoop.Next(knobs[2]/100), a.top.Next(top)
 		enhance, wet := a.enhance.Next(knobs[4]/100)*(4+6*pluck), a.wet.Next(knobs[5]/100)
 		for j, samples := range sides {
-			acousticSide := &a.sides[j]
-			acousticSide.line.Write(samples[i])
+			side := &a.sides[j]
+			side.line.Write(samples[i])
 			// the walls send some back
-			echoes := 0.4*acousticSide.line.Read(61*a.length) - 0.3*acousticSide.line.Read(103*a.length) + 0.25*acousticSide.line.Read(167*a.length)
+			echoes := 0.4*side.line.Read(61*a.length) - 0.3*side.line.Read(103*a.length) + 0.25*side.line.Read(167*a.length)
 			for k, wood := range woods {
-				_, band, _ := acousticSide.wood[k].Process(samples[i])
+				_, band, _ := side.wood[k].Process(samples[i])
 				echoes += wood.level * band / 6
 			}
 			y := samples[i] + 4.5*body*echoes
-			_, middle, _ := acousticSide.middle.Process(y)
+			_, middle, _ := side.middle.Process(y)
 			y -= 1.55 * scoop * middle
-			_, high := acousticSide.bright.Process(y)
-			acousticSide.mixed[i], acousticSide.high[i] = 0.25*(y+bright*high), high
+			_, high := side.bright.Process(y)
+			side.mixed[i], side.high[i] = 0.25*(y+bright*high), high
 		}
 		a.enhanced[i], a.wets[i] = 0.25*enhance, wet
 	}
 	for j, samples := range sides {
-		acousticSide := &a.sides[j]
+		side := &a.sides[j]
 		// the size of a wave has twice its pitch
-		air, doubled := acousticSide.high[:len(samples)], acousticSide.doubled[:2*len(samples)]
-		acousticSide.over.Up(doubled, air)
+		air, doubled := side.high[:len(samples)], side.doubled[:2*len(samples)]
+		side.over.Up(doubled, air)
 		for i, v := range doubled {
 			doubled[i] = max(v, 0)
 		}
-		acousticSide.over.Down(air, doubled)
-		acousticSide.air.HighPass(air)
+		side.over.Down(air, doubled)
+		side.air.HighPass(air)
 		for i := range samples {
-			samples[i] = blend(samples[i], acousticSide.mixed[i]+a.enhanced[i]*air[i], a.wets[i])
+			samples[i] = blend(samples[i], side.mixed[i]+a.enhanced[i]*air[i], a.wets[i])
 		}
 	}
 }

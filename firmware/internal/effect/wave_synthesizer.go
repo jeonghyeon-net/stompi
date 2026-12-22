@@ -48,12 +48,12 @@ func newWaveSynthesizer() *waveSynthesizer {
 	waveSynthesizer := &waveSynthesizer{mode: newCrossfade(0), follower: newFollower(), cutoff: signal.Smooth{Value: signal.Log2(200)}, subOctave: signal.Smooth{Value: 0.5},
 		feedback: signal.Smooth{Value: 2.3}, amount: signal.Smooth{Value: 4}, hold: signal.Smooth{Value: 0.4}, wet: signal.Smooth{Value: 1}}
 	for i := range waveSynthesizer.sides {
-		waveSynthesizerSide := &waveSynthesizer.sides[i]
-		waveSynthesizerSide.loud.Times(0.002, 0.08)
-		waveSynthesizerSide.first.Tune(400)
-		waveSynthesizerSide.second.Tune(400)
-		waveSynthesizerSide.offset.Tune(25)
-		waveSynthesizerSide.flip = 1
+		side := &waveSynthesizer.sides[i]
+		side.loud.Times(0.002, 0.08)
+		side.first.Tune(400)
+		side.second.Tune(400)
+		side.offset.Tune(25)
+		side.flip = 1
 	}
 	return waveSynthesizer
 }
@@ -99,32 +99,32 @@ func (b *waveSynthesizer) play(sides [][]float32, knobs []float32) {
 		sub := b.subOctave.Next(knobs[1] / 100)
 		b.wets[i] = b.wet.Next(knobs[8] / 100)
 		for j, samples := range sides {
-			waveSynthesizerSide := &b.sides[j]
-			loud := waveSynthesizerSide.loud.Next(samples[i])
-			low, _ := waveSynthesizerSide.first.Process(samples[i])
-			low, _ = waveSynthesizerSide.second.Process(low)
+			side := &b.sides[j]
+			loud := side.loud.Next(samples[i])
+			low, _ := side.first.Process(samples[i])
+			low, _ = side.second.Process(low)
 			// what is quieter than -60 dB is not a note
 			normal := 2 * low / (loud + 0.001)
-			if waveSynthesizerSide.up && normal < -0.2 {
-				waveSynthesizerSide.up = false
-			} else if !waveSynthesizerSide.up && normal > 0.2 {
-				waveSynthesizerSide.up, waveSynthesizerSide.flip = true, -waveSynthesizerSide.flip
+			if side.up && normal < -0.2 {
+				side.up = false
+			} else if !side.up && normal > 0.2 {
+				side.up, side.flip = true, -side.flip
 			}
-			waveSynthesizerSide.edge += 0.05 * (waveSynthesizerSide.flip - waveSynthesizerSide.edge)
+			side.edge += 0.05 * (side.flip - side.edge)
 			// so little is left above the filters that a line between two frames is enough
-			u, v := b.wave(0.5*(waveSynthesizerSide.last+normal), part)+1.6*sub*waveSynthesizerSide.edge, b.wave(normal, part)+1.6*sub*waveSynthesizerSide.edge
-			waveSynthesizerSide.last = normal
-			waveSynthesizerSide.doubled[2*i], waveSynthesizerSide.doubled[2*i+1] = waveSynthesizerSide.ladder.process(0.5*u, tuned), waveSynthesizerSide.ladder.process(0.5*v, tuned)
-			waveSynthesizerSide.level[i] = 2.2 * loud
+			u, v := b.wave(0.5*(side.last+normal), part)+1.6*sub*side.edge, b.wave(normal, part)+1.6*sub*side.edge
+			side.last = normal
+			side.doubled[2*i], side.doubled[2*i+1] = side.ladder.process(0.5*u, tuned), side.ladder.process(0.5*v, tuned)
+			side.level[i] = 2.2 * loud
 		}
 	}
 	for j, samples := range sides {
-		waveSynthesizerSide := &b.sides[j]
+		side := &b.sides[j]
 		var out [MaxFrames]float32
-		waveSynthesizerSide.over.Down(out[:len(samples)], waveSynthesizerSide.doubled[:])
-		waveSynthesizerSide.offset.HighPass(out[:len(samples)])
+		side.over.Down(out[:len(samples)], side.doubled[:])
+		side.offset.HighPass(out[:len(samples)])
 		for i, v := range samples {
-			samples[i] = blend(v, waveSynthesizerSide.level[i]*out[i], b.wets[i])
+			samples[i] = blend(v, side.level[i]*out[i], b.wets[i])
 		}
 	}
 }

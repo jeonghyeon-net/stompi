@@ -67,9 +67,9 @@ func (z *stackParts) solve(treble, middle, bass, frequency float64) complex128 {
 
 // The tone stacks answer as their circuits do.
 func TestToneStack(t *testing.T) {
-	for _, amplifierCircuit := range []*amplifierCircuit{&cleanAmplifier, &chimeAmplifier, &crunchAmplifier, &leadAmplifier, &modernAmplifier, &solidAmplifier} {
+	for _, circuit := range []*amplifierCircuit{&cleanAmplifier, &chimeAmplifier, &crunchAmplifier, &leadAmplifier, &modernAmplifier, &solidAmplifier} {
 		for _, pots := range [][3]float32{{0.5, 0.5, 0.5}, {0, 0, 0.1}, {1, 1, 1}, {1, 0.1, 0.03}, {0.2, 0.9, 0.6}} {
-			toneStack := toneStack{parts: amplifierCircuit.stack}
+			toneStack := toneStack{parts: circuit.stack}
 			samples := make([]float32, 4*Rate)
 			samples[0] = 1
 			toneStack.run(samples, pots)
@@ -78,9 +78,9 @@ func TestToneStack(t *testing.T) {
 				for i, v := range samples {
 					got += complex(float64(v), 0) * cmplx.Exp(complex(0, -2*math.Pi*frequency*float64(i)/(4*Rate)))
 				}
-				want := amplifierCircuit.stack.solve(float64(pots[0]), float64(pots[1]), float64(pots[2]), frequency)
+				want := circuit.stack.solve(float64(pots[0]), float64(pots[1]), float64(pots[2]), frequency)
 				if d := 20 * math.Log10(cmplx.Abs(got)/cmplx.Abs(want)); math.Abs(d) > 0.2 {
-					t.Errorf("%+v at %v: %.2f dB off at %v Hz", *amplifierCircuit.stack, pots, d, frequency)
+					t.Errorf("%+v at %v: %.2f dB off at %v Hz", *circuit.stack, pots, d, frequency)
 				}
 			}
 		}

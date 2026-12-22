@@ -34,9 +34,9 @@ type pitchTape struct {
 }
 
 func newPitchTape() pitchTape {
-	var pitchTape pitchTape
-	pitchTape.tune(1)
-	return pitchTape
+	var tape pitchTape
+	tape.tune(1)
+	return tape
 }
 
 // tune takes away what a head at a ratio would push past half the rate.
@@ -102,28 +102,28 @@ type pitchHead struct {
 	onsets     int
 }
 
-func (h *pitchHead) next(pitchTape *pitchTape, ratio float32) float32 {
+func (h *pitchHead) next(tape *pitchTape, ratio float32) float32 {
 	drift := 1 - ratio
 	h.at += drift
 	if h.step == 0 {
-		if h.onsets != pitchTape.onsets {
-			h.onsets = pitchTape.onsets
-			h.pick(pitchTape, drift)
+		if h.onsets != tape.onsets {
+			h.onsets = tape.onsets
+			h.pick(tape, drift)
 		} else if drift < 0 {
-			h.up(pitchTape, drift)
+			h.up(tape, drift)
 		} else if h.at > nearest+h.reach {
-			h.down(pitchTape, drift)
+			h.down(tape, drift)
 		}
 	}
 	h.at = min(max(h.at, 1), tapeSize-8)
-	output := pitchTape.read(h.at)
+	output := tape.read(h.at)
 	if h.step == 0 {
 		return output
 	}
 	h.old = min(max(h.old+drift, 1), tapeSize-8)
 	g := curve(h.part)
 	// the sum is as loud as either, however alike the two are
-	output = (g*output + (1-g)*pitchTape.read(h.old)) / float32(math.Sqrt(float64(1-2*g*(1-g)*(1-h.alike))))
+	output = (g*output + (1-g)*tape.read(h.old)) / float32(math.Sqrt(float64(1-2*g*(1-g)*(1-h.alike))))
 	if h.part += h.step; h.part >= 1 {
 		h.step = 0
 	}
@@ -141,7 +141,7 @@ func runway(drift float32) (frames, fade float32) {
 }
 
 // pick goes to a string just picked.
-func (h *pitchHead) pick(pitchTape *pitchTape, drift float32) {
+func (h *pitchHead) pick(tape *pitchTape, drift float32) {
 	to := float32(nearest + Rate/1000)
 	if drift < 0 {
 		least, _ := runway(drift)
@@ -153,24 +153,24 @@ func (h *pitchHead) pick(pitchTape *pitchTape, drift float32) {
 	}
 }
 
-func (h *pitchHead) up(pitchTape *pitchTape, drift float32) {
+func (h *pitchHead) up(tape *pitchTape, drift float32) {
 	least, fade := runway(drift)
 	if h.at >= least {
 		return
 	}
 	// not back past a pick, which would sound twice
 	n := int(max(least, Rate/500))
-	back, alike := pitchTape.search(int(h.at), int(h.at), n, min(max(pitchTape.since-n, n), farthest))
+	back, alike := tape.search(int(h.at), int(h.at), n, min(max(tape.since-n, n), farthest))
 	h.jump(h.at+back, alike, fade)
 }
 
-func (h *pitchHead) down(pitchTape *pitchTape, drift float32) {
+func (h *pitchHead) down(tape *pitchTape, drift float32) {
 	// it falls further behind during the fade, which the jump must make up for
 	short := max(Rate/500, 1.5*drift*jumpFade, h.at-farthest)
 	if h.at < nearest+short+2*coarse {
 		return
 	}
-	back, alike := pitchTape.search(int(h.at), 0, nearest-int(h.at), -int(short))
+	back, alike := tape.search(int(h.at), 0, nearest-int(h.at), -int(short))
 	if h.reach < farthest && (alike < 0.99 || back < nearest+coarse-h.at) {
 		h.reach = max(h.reach+Rate/200, h.at-nearest) // a longer jump may fit better
 		return
