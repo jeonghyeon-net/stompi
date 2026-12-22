@@ -35,6 +35,7 @@
     "**/package.json",
     "firmware/internal/nam/testdata/**",
     "control/ui/src/faces.json",
+    "control/ui/src/moving-parts.json",
     "control/ui/src/parts.json",
     "control/ui/public"
   ],

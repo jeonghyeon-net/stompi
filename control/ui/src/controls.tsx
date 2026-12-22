@@ -2,7 +2,7 @@ import { createSignal, For, type JSX, Match, Show, Switch } from "solid-js";
 import { type Control, type Face, Foot, faceOf, legible } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
 import { hasPart, Picture } from "./hardware";
-import { Curve, Loop, Microphone, Screen, Treadle } from "./machines";
+import { Curve, Loop, Microphone, Screen, Treadle, Window } from "./machines";
 import { parameters, parametricEqualizer } from "./names";
 import { act, rig } from "./state";
 import { describe, dial, type Hold, knock, portion, setChoosing, setTyping, spoken, turn, value } from "./turn";
@@ -19,6 +19,7 @@ const Label = (properties: Shown & { width: number }) => (
   <button
     type="button"
     class="label"
+    classList={{ long: properties.hold.range.title.length > 12 }}
     style={{
       left: `${properties.control.x}px`,
       top: `${properties.control.y - properties.control.size / 2 - 5}px`,
@@ -200,6 +201,7 @@ export function Controls(properties: { block: Block; kind: Kind }) {
     if (face.screen && kind.files) return <Screen block={properties.block} folder={kind.files} box={face.screen} />;
     if (face.screen && kind.name === parametricEqualizer) return <Curve box={face.screen} hold={hold} />;
     if (face.grille) return <Microphone box={face.grille} hold={hold} />;
+    if (face.window) return <Window face={face} box={face.window} on={properties.block.on} />;
     if (face.treadle) return <Treadle place={face.treadle} hold={hold(face.treadle.param)} />;
     if (face.loop)
       return (

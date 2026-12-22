@@ -203,3 +203,26 @@
   line-height: 1;
   white-space: nowrap;
 }
+
+/* A part that moves */
+
+.sprite {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.middle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+.sprite img {
+  max-width: none;
+}
+
+.turning img {
+  animation: spin 5s linear infinite;
+}

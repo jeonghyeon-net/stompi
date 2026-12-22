@@ -1,6 +1,7 @@
-import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
-import { box, Rendered } from "./gear";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { at, box, type Face } from "./gear";
 import type { Block } from "./gen/rig_pb";
+import { isAbsent, Rendered, reels, Sprite } from "./hardware";
 import { bands, parameters } from "./names";
 import { Icon } from "./parts";
 import { act, library, rig, rigState } from "./state";
@@ -182,14 +183,65 @@ export const Treadle = (properties: { place: { x: number; y: number; w: number; 
     {...dial({ hold: properties.hold, travel: properties.place.h * 0.8, direct: true })}
     {...spoken(properties.hold)}
   >
-    <span
-      class="plate"
-      style={{ transform: `perspective(500px) rotateX(${(portion(properties.hold) - 0.5) * 22}deg)` }}
+    <Show
+      when={isAbsent("parts/treadle")}
+      fallback={
+        <span class="middle">
+          <Sprite of="treadle" frame={Math.round(portion(properties.hold) * 8)} />
+        </span>
+      }
     >
-      <i class="shade" style={{ opacity: portion(properties.hold) }} />
-    </span>
+      <span
+        class="plate"
+        style={{ transform: `perspective(500px) rotateX(${(portion(properties.hold) - 0.5) * 22}deg)` }}
+      >
+        <i class="shade" style={{ opacity: portion(properties.hold) }} />
+      </span>
+    </Show>
   </span>
 );
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+/** What turns behind a window: reels of tape, or the horn of a rotary speaker. */
+export function Window(properties: { face: Face; box: number[]; on: boolean }) {
+  const [x, y, width, height] = properties.box;
+  const [frame, setFrame] = createSignal(0);
+  const horn = properties.face.shape === "rotor";
+  createEffect(() => {
+    if (!horn || !properties.on || calm.matches) return;
+    const turning = setInterval(() => setFrame((frame() + 1) % 12), 60);
+    onCleanup(() => clearInterval(turning));
+  });
+  const middle = at(x + width / 2, y + height / 2);
+  return (
+    <Show
+      when={horn}
+      fallback={
+        <Show when={reels[properties.face.kind]}>
+          {(reel) => (
+            <>
+              <For each={reel().at}>
+                {([left, top]) => (
+                  <span class="anchor" style={at(left, top)}>
+                    <Sprite of={reel().sprite} class={properties.on ? "turning" : ""} />
+                  </span>
+                )}
+              </For>
+              <span class="anchor" style={middle}>
+                <Sprite of="window-glass" />
+              </span>
+            </>
+          )}
+        </Show>
+      }
+    >
+      <span class="anchor" style={middle}>
+        <Sprite of="horn" frame={frame()} />
+      </span>
+    </Show>
+  );
+}
 
 /** The speakers of each cabinet: in a row, rows, and half their width. */
 const cabinets = [
@@ -222,7 +274,7 @@ export function Microphone(properties: { box: number[]; hold: Holds }) {
   const x = () => cones()[0].x + cones()[0].radius * portion(position);
   const y = () => cones()[0].y;
   const away = () => portion(distance);
-  const length = () => 46 + angle.value() * 0.95;
+  const model = () => `microphone-${Math.round(kind.value() - kind.range.min)}`;
   let last = { x: 0, y: 0 };
   let tail = false;
   const take = (event: Touch) => {
@@ -249,7 +301,7 @@ export function Microphone(properties: { box: number[]; hold: Holds }) {
       <Show when={`speaker-${cabinet()}`} keyed>
         {(file) => (
           <Rendered
-            file={file}
+            file={`gear/${file}`}
             class="speakers"
             fallback={
               <For each={cones()}>
@@ -276,44 +328,53 @@ export function Microphone(properties: { box: number[]; hold: Holds }) {
           opacity: 1 - away() * 0.5,
         }}
       />
-      <svg
-        class={`microphone microphone-${Math.round(kind.value() - kind.range.min)}`}
-        viewBox="-30 -30 150 150"
-        aria-hidden="true"
+      <span
+        class="microphone"
         style={{
-          transform: `translate(${x() + away() * 10}px, ${y() + away() * 26}px) scale(${0.86 + away() * 0.5})`,
+          transform: `translate(${x() + away() * 10}px, ${y() + away() * 26}px) scale(${0.86 + away() * 0.5}) rotate(${angle.value() * -0.4}deg)`,
         }}
         onPointerDown={take}
         onPointerMove={drag}
         onPointerUp={release}
         onPointerCancel={release}
       >
-        <defs>
-          <linearGradient id="microphone-body" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stop-color="var(--light)" />
-            <stop offset="0.35" stop-color="var(--middle)" />
-            <stop offset="1" stop-color="var(--dark)" />
-          </linearGradient>
-          <pattern
-            id="microphone-mesh"
-            width="3"
-            height="3"
-            patternUnits="userSpaceOnUse"
-            patternTransform="rotate(45)"
-          >
-            <path d="M0 0H3M0 0V3" stroke="#0008" stroke-width="1" />
-          </pattern>
-        </defs>
-        <g transform="rotate(48)">
-          <rect class="tail" x={length() - 26} y="-24" width="50" height="48" fill="transparent" />
-          <path class="cord" d={`M${length() - 4} 0q22 0 40 -14`} />
-          <rect class="tail" x={length() - 12} y="-6" width="14" height="12" rx="2" fill="#17181a" />
-          <rect x="6" y="-11" width={length() - 12} height="22" rx="7" fill="url(#microphone-body)" />
-          <rect class="ring" x="13" y="-13" width="4" height="26" rx="2" />
-          <rect x="-14" y="-15" width="29" height="30" rx="14" fill="url(#microphone-body)" />
-          <rect x="-14" y="-15" width="29" height="30" rx="14" fill="url(#microphone-mesh)" />
-        </g>
-      </svg>
+        <span class="shadow" style={{ transform: `translate(${5 + away() * 14}px, ${10 + away() * 30}px)` }}>
+          <Sprite of={`${model()}-shadow`} />
+        </span>
+        <Sprite
+          of={model()}
+          fallback={
+            <svg class={`drawing ${model()}`} viewBox="-30 -30 150 150" aria-hidden="true">
+              <defs>
+                <linearGradient id="microphone-body" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="var(--light)" />
+                  <stop offset="0.35" stop-color="var(--middle)" />
+                  <stop offset="1" stop-color="var(--dark)" />
+                </linearGradient>
+                <pattern
+                  id="microphone-mesh"
+                  width="3"
+                  height="3"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(45)"
+                >
+                  <path d="M0 0H3M0 0V3" stroke="#0008" stroke-width="1" />
+                </pattern>
+              </defs>
+              <g transform="rotate(48)">
+                <path class="cord" d={`M${78} 0q22 0 40 -14`} />
+                <rect x={70} y="-6" width="14" height="12" rx="2" fill="#17181a" />
+                <rect x="6" y="-11" width={70} height="22" rx="7" fill="url(#microphone-body)" />
+                <rect class="ring" x="13" y="-13" width="4" height="26" rx="2" />
+                <rect x="-14" y="-15" width="29" height="30" rx="14" fill="url(#microphone-body)" />
+                <rect x="-14" y="-15" width="29" height="30" rx="14" fill="url(#microphone-mesh)" />
+              </g>
+            </svg>
+          }
+        />
+        <i class="head" />
+        <i class="tail" />
+      </span>
       <div class="places">
         <For each={[position, distance, angle]}>
           {(hold) => (
@@ -364,21 +425,29 @@ export function Loop(properties: {
     knock(15);
     properties.hold.set(to);
   };
-  const at = (x: number) => ({ left: `${x}px`, top: `${properties.place.y}px` });
+  const [down, setDown] = createSignal(false);
   return (
     <>
       <button
         type="button"
-        class={`loop state-${now()}`}
+        class={`loop state-${now()} ${isAbsent("parts/loop-button") ? "" : "metal"}`}
         style={{
-          ...at(properties.place.x),
+          ...at(properties.place.x, properties.place.y),
           width: `${properties.place.r * 2}px`,
           height: `${properties.place.r * 2}px`,
         }}
         aria-label={`${verb()}. ${state()}`}
-        onPointerDown={() => press(next())}
+        onPointerDown={() => {
+          setDown(true);
+          press(next());
+        }}
+        onPointerUp={() => setDown(false)}
+        onPointerLeave={() => setDown(false)}
         onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && press(next())}
       >
+        <span class="middle">
+          <Sprite of="loop-button" frame={down() ? 1 : 0} />
+        </span>
         <Show when={!resting()}>
           <i class="hand" style={{ "animation-duration": `${turnTime()}s` }} />
         </Show>
@@ -388,7 +457,7 @@ export function Loop(properties: {
       <button
         type="button"
         class="loop-side"
-        style={at(properties.place.x - properties.place.r - 56)}
+        style={at(properties.place.x - properties.place.r - 56, properties.place.y)}
         disabled={!tape()}
         onClick={() => press(resting() ? play : stop)}
       >
@@ -397,7 +466,7 @@ export function Loop(properties: {
       <button
         type="button"
         class="loop-side"
-        style={at(properties.place.x + properties.place.r + 56)}
+        style={at(properties.place.x + properties.place.r + 56, properties.place.y)}
         disabled={!tape()}
         onClick={() => press(clear)}
       >

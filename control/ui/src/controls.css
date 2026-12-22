@@ -46,6 +46,11 @@
   text-wrap: balance;
 }
 
+.label.long {
+  font-size: 9.5px;
+  letter-spacing: 0;
+}
+
 .stop {
   position: absolute;
   width: 3.5px;

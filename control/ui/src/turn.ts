@@ -1,4 +1,4 @@
-import { createEffect, createRoot, createSignal, on } from "solid-js";
+import { createEffect, createRoot, createSignal, on, onCleanup } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import type { Block, Param } from "./gen/rig_pb";
 import { format, position, rig, rigState, throttle, valueAt } from "./state";
@@ -189,6 +189,7 @@ export function dial(options: { hold: Hold; travel?: number; direct?: boolean; t
     if (turning) release();
     turning = false;
   };
+  onCleanup(cancel); // the block may go while a finger is on it
   const key = (event: KeyboardEvent) => {
     const step = steps > 0 ? 1 / steps : 0.01;
     const large = Math.max(step, 0.1);

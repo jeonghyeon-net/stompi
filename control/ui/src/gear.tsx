@@ -1,7 +1,7 @@
-import { createSignal, For, type JSX, Show } from "solid-js";
+import { For, type JSX, Show } from "solid-js";
 import faces from "./faces.json";
 import type { Kind, Param } from "./gen/rig_pb";
-import { hasPart, Lamp, Meter, Picture } from "./hardware";
+import { hasPart, Lamp, Meter, Picture, Rendered } from "./hardware";
 import { parameters } from "./names";
 import { group } from "./state";
 import "./gear.css";
@@ -139,28 +139,12 @@ export function legible(ink: string, ground: string, on = true) {
 /** How far down the jacks are: the cable goes in there. */
 export const jack = 0.36;
 
-const at = (x: number, y: number): JSX.CSSProperties => ({ left: `${x}px`, top: `${y}px` });
+export const at = (x: number, y: number): JSX.CSSProperties => ({ left: `${x}px`, top: `${y}px` });
 export const box = ([x, y, width, height]: number[]): JSX.CSSProperties => ({
   ...at(x, y),
   width: `${width}px`,
   height: `${height}px`,
 });
-
-const [absent, setAbsent] = createSignal<ReadonlySet<string>>(new Set());
-
-/** A picture from the folder of gear, or something else until it is there. */
-export const Rendered = (properties: { file: string; class: string; fallback: JSX.Element }) => (
-  <Show when={!absent().has(properties.file)} fallback={properties.fallback}>
-    <img
-      class={properties.class}
-      src={`gear/${properties.file}.webp`}
-      alt=""
-      draggable={false}
-      decoding="async"
-      onError={() => setAbsent(new Set([...absent(), properties.file]))}
-    />
-  </Show>
-);
 
 const cloth = "#3f3c35";
 
@@ -173,6 +157,7 @@ function Drawn(properties: { face: Face; still: boolean }) {
   const inside = () => face().width - 20;
   return (
     <div
+      aria-hidden="true"
       class={`drawn is-${face().finish} is-${face().shape}`}
       style={{ "--body": face().body, "--panel": face().panel ?? "transparent" }}
     >
@@ -249,7 +234,7 @@ export function Gear(properties: { kind: Kind; scale: number; on?: boolean; chil
         style={{ width: `${face().width}px`, height: `${face().height}px`, transform: `scale(${properties.scale})` }}
       >
         <Show when={!face().plain} fallback={drawn()}>
-          <Rendered file={`${face().kind}${still() ? "-s" : ""}`} class="body" fallback={drawn()} />
+          <Rendered file={`gear/${face().kind}${still() ? "-s" : ""}`} class="body" fallback={drawn()} />
         </Show>
         <Show when={face().meter}>
           {(meter) => (

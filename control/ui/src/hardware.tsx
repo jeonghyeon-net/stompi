@@ -1,4 +1,5 @@
-import { For, type JSX, Show } from "solid-js";
+import { createSignal, For, type JSX, Show } from "solid-js";
+import moving from "./moving-parts.json";
 import list from "./parts.json";
 
 type Layer = {
@@ -99,3 +100,60 @@ export const Meter = (properties: { width: number }) => (
     <Picture of="meter" scale={properties.width / (parts.meter?.w ?? 236)} />
   </span>
 );
+
+const [absent, setAbsent] = createSignal<ReadonlySet<string>>(new Set());
+export const isAbsent = (file: string) => absent().has(file);
+
+/** A picture that was rendered, or something else until it is there. */
+export const Rendered = (properties: {
+  file: string;
+  class?: string;
+  style?: JSX.CSSProperties;
+  fallback?: JSX.Element;
+}) => (
+  <Show when={!isAbsent(properties.file)} fallback={properties.fallback}>
+    <img
+      class={properties.class}
+      style={properties.style}
+      src={`${properties.file}.webp`}
+      alt=""
+      draggable={false}
+      decoding="async"
+      onError={() => setAbsent(new Set([...absent(), properties.file]))}
+    />
+  </Show>
+);
+
+type Moving = { w: number; h: number; frames?: number; columns?: number; pivot?: number[] };
+const movingParts = moving.parts as Record<string, Moving | undefined>;
+export const reels = moving.about.reels as unknown as Record<string, { sprite: string; at: number[][] } | undefined>;
+
+/** A part that moves, its pivot at the corner of the element around it. Only the place of its frames changes. */
+export function Sprite(properties: { of: string; frame?: number; class?: string; fallback?: JSX.Element }) {
+  const file = () => `parts/${properties.of}`;
+  return (
+    <Show when={!isAbsent(file()) && movingParts[properties.of]} fallback={properties.fallback}>
+      {(part) => {
+        const [x, y] = part().pivot ?? [part().w / 2, part().h / 2];
+        const { frames = 1, columns = 1 } = part();
+        const rows = Math.ceil(frames / columns);
+        const across = () => ((properties.frame ?? 0) % columns) / columns;
+        const down = () => Math.floor((properties.frame ?? 0) / columns) / rows;
+        return (
+          <span
+            class={`sprite ${properties.class ?? ""}`}
+            style={{ left: `${-x}px`, top: `${-y}px`, width: `${part().w}px`, height: `${part().h}px` }}
+          >
+            <Rendered
+              file={file()}
+              style={{
+                width: `${columns * 100}%`,
+                transform: `translate(${-100 * across()}%, ${-100 * down()}%)`,
+              }}
+            />
+          </span>
+        );
+      }}
+    </Show>
+  );
+}

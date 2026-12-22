@@ -63,6 +63,11 @@
   line-height: 1.1;
 }
 
+.loop b,
+.loop small {
+  position: relative;
+}
+
 .lost .tone-name .icon,
 .lost .tone-name b {
   color: var(--danger);
@@ -191,48 +196,65 @@
 }
 
 .microphone {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.microphone > .shadow {
+  position: absolute;
+}
+
+.microphone .head,
+.microphone .tail {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  touch-action: none;
+}
+
+.microphone .head {
+  left: -30px;
+  top: -30px;
+}
+
+.microphone .tail {
+  left: 42px;
+  top: 42px;
+}
+
+.drawing {
   --light: #b9bec4;
-  --middle: #5d6268;
+  --middle: #3a3e43;
   --dark: #17191b;
   position: absolute;
   left: -30px;
   top: -30px;
   width: 150px;
   height: 150px;
-  transform-origin: 30px 30px;
   overflow: visible;
-  pointer-events: none;
   filter: drop-shadow(6px 16px 9px #000b);
 }
 
-.microphone-0 {
-  --middle: #3a3e43;
-}
-
-.microphone-1 {
+.drawing.microphone-1 {
   --light: #fff;
   --middle: #b4b9be;
   --dark: #5a5f64;
 }
 
-.microphone-2 {
+.drawing.microphone-2 {
   --light: #f1dba3;
   --middle: #a98238;
   --dark: #3e2c0c;
 }
 
-.microphone g > * {
-  pointer-events: auto;
-  touch-action: none;
-}
-
-.microphone .cord {
+.drawing .cord {
   fill: none;
   stroke: #0a0a0b;
   stroke-width: 5;
 }
 
-.microphone .ring {
+.drawing .ring {
   fill: #d8dce0;
 }
 
@@ -285,13 +307,52 @@
   transition: box-shadow 0.15s;
 }
 
-.loop:active {
-  background: radial-gradient(circle at 50% 40%, #34373c, #17181b 62%, #0d0e0f);
+.hand {
+  position: absolute;
+  inset: -9px;
+  animation: loop 2s linear infinite;
+}
+
+.metal .hand {
+  inset: 0;
+}
+
+.hand::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px);
+  top: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 10px 2px var(--ring);
+}
+
+.metal .hand::before {
+  top: -2px;
+}
+
+.loop.metal,
+.loop.metal:active {
+  background: none;
+  box-shadow:
+    inset 0 0 0 7px var(--ring, transparent),
+    0 0 26px 4px var(--halo, transparent);
+  color: #15171a;
 }
 
 .loop small {
   color: #b5bac0;
   font-size: 12px;
+}
+
+.loop.metal small {
+  color: #3a3f45;
+}
+
+.loop:active {
+  background: radial-gradient(circle at 50% 40%, #34373c, #17181b 62%, #0d0e0f);
 }
 
 .state-1 {
@@ -307,24 +368,6 @@
 .state-3 {
   --ring: #ffb547;
   --halo: rgb(255 181 71 / 0.5);
-}
-
-.hand {
-  position: absolute;
-  inset: -9px;
-  animation: loop 2s linear infinite;
-}
-
-.hand::before {
-  content: "";
-  position: absolute;
-  left: calc(50% - 5px);
-  top: -4px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 10px 2px var(--ring);
 }
 
 @keyframes loop {
@@ -350,5 +393,6 @@
 }
 
 .loop-side:disabled {
+  opacity: 1;
   color: #7b8188;
 }
