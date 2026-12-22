@@ -56,30 +56,21 @@ func (t *tracker) next(x float32) bool {
 	return true
 }
 
-// unlike is how much the last frames differ from those lag before, against
-// their energy: 0 for a period, 1 for noise.
-func unlike(s []float32, lag, width int) float32 {
-	a := s[len(s)-width:]
-	b := s[len(s)-width-lag : len(s)-lag]
-	var d, e float32
-	for len(a) >= 4 && len(b) >= 4 {
-		d0, d1, d2, d3 := a[0]-b[0], a[1]-b[1], a[2]-b[2], a[3]-b[3]
-		d += d0*d0 + d1*d1 + d2*d2 + d3*d3
-		e += a[0]*a[0] + a[1]*a[1] + a[2]*a[2] + a[3]*a[3]
-		e += b[0]*b[0] + b[1]*b[1] + b[2]*b[2] + b[3]*b[3]
-		a, b = a[4:], b[4:]
-	}
-	return d / (e + 1e-9)
-}
-
 func (t *tracker) look() float32 {
 	s := t.past[t.at+1 : t.at+1+trackSize]
-	var energy float32
-	for _, v := range s[trackSize-trackLong:] {
-		energy += v * v
+	var energy [trackSize]float32 // of the last frames, by their number
+	for i := range energy[1:] {
+		v := s[trackSize-1-i]
+		energy[i+1] = energy[i] + v*v
 	}
-	if energy < 1e-6*trackLong { // -60 dB
+	if energy[trackLong] < 1e-6*trackLong { // -60 dB
 		return 0
+	}
+	// unlike is how much the last frames differ from those lag before, against
+	// their energy: 0 for a period, 1 for noise
+	unlike := func(lag, width int) float32 {
+		difference := dsp.Differ(s[trackSize-width:], s[trackSize-width-lag:trackSize-lag])
+		return difference / (energy[width] + energy[width+lag] - energy[lag] + 1e-9)
 	}
 	var d [trackLong + 2]float32
 	// the bottom of a dip lies between frames
@@ -89,7 +80,7 @@ func (t *tracker) look() float32 {
 	}
 	least := float32(1)
 	for lag := trackShort - 1; lag < len(d); lag++ {
-		d[lag] = unlike(s, lag, max((lag+lag/4)&^3, 24))
+		d[lag] = unlike(lag, max((lag+lag/4)&^3, 24))
 		if i := lag - 1; i >= trackShort && d[i] <= d[i-1] && d[i] <= d[lag] {
 			_, depth := bottom(i)
 			if least = min(least, max(depth, 0)); least < 0.01 {
@@ -116,7 +107,7 @@ func (t *tracker) look() float32 {
 			}
 			m := int(far + 0.5)
 			w := max(m/2&^3, 24)
-			a, b, c := unlike(s, m-1, w), unlike(s, m, w), unlike(s, m+1, w)
+			a, b, c := unlike(m-1, w), unlike(m, w), unlike(m+1, w)
 			if v := vertex(a, b, c); v > -1 && v < 1 && b < 0.1 {
 				at = (float32(m) + v) / float32(n)
 			}

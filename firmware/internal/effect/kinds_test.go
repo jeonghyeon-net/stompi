@@ -7,8 +7,11 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 )
 
 // Every kind of block goes through these tests: whatever its knobs, it must
@@ -131,25 +134,54 @@ func TestKinds(t *testing.T) {
 	}
 }
 
-// BenchmarkKinds measures the time a block takes, against 667 µs.
+// BenchmarkKinds measures the time a block takes, against 667 µs: the mean, and
+// the most that any block of the test sound takes, with the knobs at rest and
+// with all of them turning. Each pass plays the same, so the least time of a
+// block over the passes is its own and not the machine's: -benchtime 8x.
 func BenchmarkKinds(b *testing.B) {
-	in := guitar(1, 110)
-	var ctx Context
-	ctx.Tempo = 120
 	for _, k := range Kinds() {
 		if k.Files != "" {
 			continue
 		}
 		b.Run(k.Name, func(b *testing.B) {
-			block, p := k.New(), k.Defaults()
-			x := make([]float32, Frames)
-			start := time.Now()
-			for i := range b.N {
-				copy(x, in[(i*Frames)%(len(in)-Frames):])
-				block.Process(x, p, &ctx)
+			still, turned := make([]time.Duration, len(testSound)/Frames), make([]time.Duration, len(testSound)/Frames)
+			for range b.N {
+				timeBlocks(k, still, false)
+				timeBlocks(k, turned, true)
 			}
-			b.ReportMetric(100*float64(time.Since(start))/float64(b.N)/float64(667*time.Microsecond), "%block")
+			var sum time.Duration
+			for _, block := range still {
+				sum += block
+			}
+			const whole = float64(time.Second) * Frames / Rate / 100
+			b.ReportMetric(0, "ns/op")
+			b.ReportMetric(float64(sum)/float64(len(still))/whole, "%mean")
+			b.ReportMetric(float64(slices.Max(still))/whole, "%most")
+			b.ReportMetric(float64(slices.Max(turned))/whole, "%turned")
 		})
+	}
+}
+
+// timeBlocks plays the test sound through a new block and keeps the least time of
+// each block of frames in took.
+func timeBlocks(k *Kind, took []time.Duration, turn bool) {
+	block, knobs, x := k.New(), k.Defaults(), make([]float32, Frames)
+	context := Context{Tempo: 120}
+	block.Process(x, knobs, &context)
+	for n := range took {
+		copy(x, testSound[n*Frames:])
+		if turn {
+			for i, param := range k.Params {
+				if param.Choices == nil {
+					knobs[i] = param.Min + (param.Max-param.Min)*(0.5+0.5*dsp.Sine(float32(n)/1500+float32(i)/7))
+				}
+			}
+		}
+		start := time.Now()
+		block.Process(x, knobs, &context)
+		if now := time.Since(start); took[n] == 0 || now < took[n] {
+			took[n] = now
+		}
 	}
 }
 

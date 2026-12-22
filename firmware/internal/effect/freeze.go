@@ -28,7 +28,9 @@ const (
 	freezeRate = Rate / 4
 	freezeSize = 2048 // frames at that rate that it hears a chord by, 170 ms
 	partials   = 40
-	freezeTick = 32 // frames at that rate between changes of level
+	freezeTick = 32                                     // frames at that rate between changes of level
+	freezeEach = 8                                      // partials that it works out in a block
+	freezeLate = (3 + partials/freezeEach) * Frames / 4 // frames at that rate that all of them take
 )
 
 // freeze holds the chord just played for as long as one likes, as a pad. A
@@ -53,6 +55,10 @@ type freeze struct {
 	window          [freezeSize]float32
 	block, spectrum [freezeSize]float32
 	size            [freezeSize / 2]float32
+	most            float32
+	peaks           [freezeSize / 4]int
+	found           int
+	taking          int // the step of take that is next, or 0
 
 	layers   [3]layer
 	taken    layer // waits until one of the layers is free
@@ -87,6 +93,9 @@ func newFreeze() Block {
 
 func (f *freeze) Process(x, p []float32, _ *Context) {
 	hold := int(p[0] + 0.5)
+	if f.taking > 0 {
+		f.take()
+	}
 	for i, in := range x {
 		f.four[f.frame] = in
 		y := f.out[f.frame]
@@ -125,8 +134,7 @@ func (f *freeze) next(x float32, hold int, p []float32) (y float32) {
 	f.hold = hold
 	if f.due > 0 {
 		if f.due--; f.due == 0 && f.level.Level > 0.002 && hold != 2 {
-			f.take()
-			f.waiting = f.taken.n > 0
+			f.taking = 1
 		}
 	}
 	for l := range f.layers {
@@ -206,40 +214,53 @@ func (f *freeze) fade(hold int, p []float32) {
 	}
 }
 
-// take finds the partials of the last sound.
+// take finds the partials of the last sound, in steps, one a block, so that no
+// block has to wait for all of it.
 func (f *freeze) take() {
-	past := f.past[f.at+1 : f.at+1+freezeSize]
-	for i, v := range past {
-		f.block[i] = v * f.window[i]
-	}
-	f.fft.Forward(f.spectrum[:], f.block[:])
-	var most float32
-	for k := 1; k < len(f.size); k++ {
-		re, im := f.bin(k)
-		f.size[k] = float32(math.Sqrt(float64(re*re + im*im)))
-		most = max(most, f.size[k])
-	}
-	var peaks [freezeSize / 4]int
-	found := 0
-	for k := 5; k < freezeSize*5/12; k++ {
-		if s := f.size[k]; s > 0.001*most && s > f.size[k-1] && s >= f.size[k+1] {
-			peaks[found] = k
-			found++
-		}
-	}
-	// the loudest first, as many as there is room for
 	t := &f.taken
-	t.n, t.fall, t.gain, t.quick = min(found, partials), 1, 0, false
-	for i := range t.n {
-		best := i
-		for j := i + 1; j < found; j++ {
-			if f.size[peaks[j]] > f.size[peaks[best]] {
-				best = j
+	switch f.taking {
+	case 1:
+		for i, v := range f.past[f.at+1 : f.at+1+freezeSize] {
+			f.block[i] = v * f.window[i]
+		}
+	case 2:
+		f.fft.Forward(f.spectrum[:], f.block[:])
+	case 3:
+		f.most = 0
+		for k := 1; k < len(f.size); k++ {
+			re, im := f.bin(k)
+			f.size[k] = float32(math.Sqrt(float64(re*re + im*im)))
+			f.most = max(f.most, f.size[k])
+		}
+	case 4:
+		f.found = 0
+		for k := 5; k < freezeSize*5/12; k++ {
+			if s := f.size[k]; s > 0.001*f.most && s > f.size[k-1] && s >= f.size[k+1] {
+				f.peaks[f.found] = k
+				f.found++
 			}
 		}
-		peaks[i], peaks[best] = peaks[best], peaks[i]
-		t.waves[i] = f.partial(peaks[i])
+		t.n, t.fall, t.gain, t.quick = min(f.found, partials), 1, 0, false
+	default:
+		// the loudest first, as many as there is room for
+		from := (f.taking - 5) * freezeEach
+		peaks := f.peaks[:f.found]
+		for i := from; i < min(from+freezeEach, t.n); i++ {
+			best := i
+			for j := i + 1; j < len(peaks); j++ {
+				if f.size[peaks[j]] > f.size[peaks[best]] {
+					best = j
+				}
+			}
+			peaks[i], peaks[best] = peaks[best], peaks[i]
+			t.waves[i] = f.partial(peaks[i])
+		}
+		if from+freezeEach == partials {
+			f.taking, f.waiting = 0, t.n > 0
+			return
+		}
 	}
+	f.taking++
 }
 
 func (f *freeze) bin(k int) (re, im float32) {
@@ -263,7 +284,7 @@ func (f *freeze) partial(k int) held {
 	off *= float64(side)
 	turn := 2 * math.Pi * (float64(k) + off) / freezeSize
 	re, im := f.bin(k)
-	phase := math.Atan2(float64(im), float64(re)) - math.Pi*off + turn*(freezeSize-1)
+	phase := math.Atan2(float64(im), float64(re)) - math.Pi*off + turn*(freezeSize-1+freezeLate)
 	s, c := math.Sincos(phase)
 	ds, dc := math.Sincos(turn)
 	return held{r: float32(c), i: float32(s), dr: float32(dc), di: float32(ds),
