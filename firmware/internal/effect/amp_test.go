@@ -92,6 +92,38 @@ func TestNAMKnobs(t *testing.T) {
 	}, "size")
 }
 
+// Models of other programs play in the block like any other, and what it
+// refuses leaves the sound as it is.
+func TestForeignFiles(t *testing.T) {
+	k, in := Find("amp"), guitar(0.5, 110, 220)
+	for _, name := range []string{"aida_x_lstm.json", "aida_x_gru.json", "proteus_lstm.json", "older_wavenet.json"} {
+		data, err := os.ReadFile("../nam/testdata/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out := play(load(t, "amp", data), k, in, nil); rms(out) < 1e-4 {
+			t.Errorf("%s is silent", name)
+		}
+	}
+	refused := func(name string, data []byte) {
+		b := k.New()
+		err := b.(Loader).Load(name, data)
+		if err == nil {
+			t.Errorf("%s plays", name)
+			return
+		}
+		t.Logf("%s: %v", name, err)
+		if out := play(b, k, in, nil); math.Abs(rms(out)-rms(in)) > 1e-6 {
+			t.Errorf("%s: the sound does not go through", name)
+		}
+	}
+	refused("snapshot", []byte("\x01\x02 not a model"))
+	refused("impulse.wav", []byte("RIFF\x00\x00\x00\x00WAVEfmt "))
+	defer func(share float64) { busiest = share }(busiest)
+	busiest = 0
+	refused("slow", []byte(captured))
+}
+
 // A dry sound must meet the model's in time: half of each is no quieter than
 // either would be.
 func TestNAMMix(t *testing.T) {

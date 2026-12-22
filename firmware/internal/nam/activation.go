@@ -26,7 +26,12 @@ var others = map[string]func(float32) float32{
 	"Hardsigmoid": func(x float32) float32 { return min(max(x+3, 0), 6) * (1.0 / 6) },
 	"ELU":         exponentialLinear,
 	"CELU":        exponentialLinear,
-	"SELU":        func(x float32) float32 { return 1.0507009873554805 * max(x, 1.6732632423543772*exponentialLinear(x)) },
+	"SELU": func(x float32) float32 {
+		if x > 0 {
+			return 1.0507009873554805 * x
+		}
+		return 1.0507009873554805 * 1.6732632423543772 * exponentialLinear(x)
+	},
 	"GELU": func(x float32) float32 {
 		return 0.5 * x * float32(1+math.Erf(float64(x)/math.Sqrt2))
 	},

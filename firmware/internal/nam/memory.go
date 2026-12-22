@@ -34,13 +34,13 @@ type line struct {
 }
 
 func (m *memory) line(rows, back int) *line {
+	if rows < 1 || back < 0 || back > most || rows > most/(back+MaxFrames+3) {
+		panic(errTooBig)
+	}
 	// the kernels write four rows at a time, so up to three frames too far
 	l := &line{at: len(m.f), rows: rows, step: rows, back: back, span: back + MaxFrames + 3, steady: make([]float32, rows)}
 	if back < 64 || rows > 4 {
 		l.step = (rows + 3) &^ 3 // what a kernel has just written is quicker to read in whole fours
-	}
-	if rows < 1 || back < 0 || back > most || rows > most/l.span {
-		panic(errTooBig)
 	}
 	size := l.span * l.step
 	if back > 0 {

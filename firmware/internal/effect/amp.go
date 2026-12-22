@@ -37,7 +37,7 @@ func init() {
 var sizes = [5]float64{1, 0, 0.75, 0.5, 0.25}
 
 // busiest is the most of the time of a processor that a model may take.
-const busiest = 0.75
+var busiest = 0.75
 
 // amp plays a model of an amp or a pedal, of any format that nam reads. Those
 // that were captured with a gain or a tone knob have them here. Its loudness

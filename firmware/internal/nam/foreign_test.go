@@ -141,3 +141,35 @@ func BenchmarkForeignModels(b *testing.B) {
 		}
 	}
 }
+
+// What PyTorch makes of -2, -0.5, 0.7 and 8, for those that only the trainer
+// knows.
+func TestTrainerActivations(t *testing.T) {
+	for raw, want := range map[string][4]float32{
+		`"Identity"`:    {-2, -0.5, 0.7, 8},
+		`"ReLU6"`:       {0, 0, 0.7, 6},
+		`"Hardsigmoid"`: {0.1666667, 0.4166667, 0.6166667, 1},
+		`"ELU"`:         {-0.8646647, -0.3934693, 0.7, 8},
+		`"CELU"`:        {-0.8646647, -0.3934693, 0.7, 8},
+		`"SELU"`:        {-1.520167, -0.6917582, 0.7354907, 8.405608},
+		`"GELU"`:        {-0.04550028, -0.1542688, 0.5306254, 8},
+		`"Softplus"`:    {0.126928, 0.474077, 1.103186, 8.000336},
+		`"Mish"`:        {-0.2525015, -0.2207438, 0.5611483, 7.999998},
+		`{"type":"Hardtanh","min_val":-0.2,"max_val":3}`: {-0.2, -0.2, 0.7, 3},
+		`{"name":"Softsigmoid"}`:                         {1.0 / 6, 1.0 / 3, 0.5 + 0.35/1.7, 0.5 + 4.0/9},
+	} {
+		a, err := parseActivation([]byte(raw))
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		x := []float32{-2, -0.5, 0.7, 8}
+		a.apply(x, 4)
+		for i, v := range x {
+			if math.Abs(float64(v-want[i])) > 2e-6 {
+				t.Errorf("%s makes %g, not %g", raw, x, want)
+				break
+			}
+		}
+	}
+}
