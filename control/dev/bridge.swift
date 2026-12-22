@@ -18,10 +18,10 @@ class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
   override init() {
     super.init()
     input.setEventHandler { [self] in
-      var b = [UInt8](repeating: 0, count: 4096)
-      let n = read(0, &b, b.count)
-      if n <= 0 { exit(0) }
-      out.append(contentsOf: b[..<n])
+      var bytes = [UInt8](repeating: 0, count: 4096)
+      let count = read(0, &bytes, bytes.count)
+      if count <= 0 { exit(0) }
+      out.append(contentsOf: bytes[..<count])
       flush()
       if out.count > 32768 && !paused {
         paused = true
@@ -32,22 +32,23 @@ class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     central = CBCentralManager(delegate: self, queue: .main)
   }
 
-  func centralManagerDidUpdateState(_ c: CBCentralManager) {
-    if c.state == .poweredOn { c.scanForPeripherals(withServices: [service]) }
+  func centralManagerDidUpdateState(_ manager: CBCentralManager) {
+    if manager.state == .poweredOn { manager.scanForPeripherals(withServices: [service]) }
   }
 
   func centralManager(
-    _ c: CBCentralManager, didDiscover p: CBPeripheral, advertisementData _: [String: Any],
+    _ manager: CBCentralManager, didDiscover found: CBPeripheral,
+    advertisementData _: [String: Any],
     rssi _: NSNumber
   ) {
-    c.stopScan()
-    pedal = p
-    p.delegate = self
-    c.connect(p)
+    manager.stopScan()
+    pedal = found
+    found.delegate = self
+    manager.connect(found)
   }
 
-  func centralManager(_: CBCentralManager, didConnect p: CBPeripheral) {
-    p.discoverServices([service])
+  func centralManager(_: CBCentralManager, didConnect pedal: CBPeripheral) {
+    pedal.discoverServices([service])
   }
   func centralManager(_: CBCentralManager, didFailToConnect _: CBPeripheral, error _: Error?) {
     exit(1)
@@ -55,35 +56,39 @@ class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
   func centralManager(_: CBCentralManager, didDisconnectPeripheral _: CBPeripheral, error _: Error?)
   { exit(1) }
 
-  func peripheral(_ p: CBPeripheral, didDiscoverServices _: Error?) {
-    if let s = p.services?.first { p.discoverCharacteristics([toPedal, toPhone], for: s) }
-  }
-
-  func peripheral(_ p: CBPeripheral, didDiscoverCharacteristicsFor s: CBService, error _: Error?) {
-    if let c = s.characteristics?.first(where: { $0.uuid == toPhone }) {
-      p.setNotifyValue(true, for: c)
+  func peripheral(_ pedal: CBPeripheral, didDiscoverServices _: Error?) {
+    if let service = pedal.services?.first {
+      pedal.discoverCharacteristics([toPedal, toPhone], for: service)
     }
   }
 
   func peripheral(
-    _ p: CBPeripheral, didUpdateNotificationStateFor c: CBCharacteristic, error _: Error?
+    _ pedal: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error _: Error?
   ) {
-    writer = c.service?.characteristics?.first(where: { $0.uuid == toPedal })
+    if let sender = service.characteristics?.first(where: { $0.uuid == toPhone }) {
+      pedal.setNotifyValue(true, for: sender)
+    }
+  }
+
+  func peripheral(
+    _: CBPeripheral, didUpdateNotificationStateFor sender: CBCharacteristic, error _: Error?
+  ) {
+    writer = sender.service?.characteristics?.first(where: { $0.uuid == toPedal })
     flush()
   }
 
-  func peripheral(_: CBPeripheral, didUpdateValueFor c: CBCharacteristic, error _: Error?) {
-    if let d = c.value { FileHandle.standardOutput.write(d) }
+  func peripheral(_: CBPeripheral, didUpdateValueFor sender: CBCharacteristic, error _: Error?) {
+    if let data = sender.value { FileHandle.standardOutput.write(data) }
   }
 
   func peripheralIsReady(toSendWriteWithoutResponse _: CBPeripheral) { flush() }
 
   func flush() {
     guard let pedal, let writer else { return }
-    let n = pedal.maximumWriteValueLength(for: .withoutResponse)
+    let most = pedal.maximumWriteValueLength(for: .withoutResponse)
     while !out.isEmpty && pedal.canSendWriteWithoutResponse {
-      pedal.writeValue(Data(out.prefix(n)), for: writer, type: .withoutResponse)
-      out = Data(out.dropFirst(n))
+      pedal.writeValue(Data(out.prefix(most)), for: writer, type: .withoutResponse)
+      out = Data(out.dropFirst(most))
     }
     if paused && out.count < 8192 {
       paused = false

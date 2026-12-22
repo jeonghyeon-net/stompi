@@ -56,7 +56,7 @@ Future<void> main() async {
         var secret = secrets.getString(link.id);
         if (secret == null) {
           final random = Random.secure();
-          secret = [for (var i = 0; i < 32; i++) random.nextInt(16).toRadixString(16)].join();
+          secret = [for (var digit = 0; digit < 32; digit++) random.nextInt(16).toRadixString(16)].join();
           await secrets.setString(link.id, secret);
         }
         return await link.forward(request, secret);
@@ -124,8 +124,8 @@ Future<void> main() async {
   while (true) {
     try {
       await connect();
-    } catch (e) {
-      debugPrint('$e');
+    } catch (problem) {
+      debugPrint('$problem');
     }
     link = null;
     await Future.delayed(const Duration(seconds: 1));
@@ -180,8 +180,8 @@ Future<void> connect() async {
     final bytes = UniversalBle.characteristicValueStream(device.deviceId, toPhone).listen(incoming.add);
     await UniversalBle.subscribeNotifications(device.deviceId, service, toPhone);
     link = await Link.open(incoming.stream, (data) async {
-      for (var i = 0; i < data.length; i += size) {
-        final part = Uint8List.fromList(data.sublist(i, min(i + size, data.length)));
+      for (var start = 0; start < data.length; start += size) {
+        final part = Uint8List.fromList(data.sublist(start, min(start + size, data.length)));
         await UniversalBle.write(device.deviceId, service, toPedal, part, withoutResponse: true);
       }
     });

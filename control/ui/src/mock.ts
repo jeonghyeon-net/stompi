@@ -64,7 +64,7 @@ const boards: Record<string, () => ReturnType<typeof block>[]> = {
   "Missing tone": () => [block("amp", {}, true, "Gone.nam"), block("cabinet"), block("shimmer")],
 };
 const board = (place: number) => boards[presets[place]]?.() ?? gear[place].kinds.map((kind) => block(kind));
-const rig = { chain: board(2), preset: 2, changed: true, tempo: 120, catalog: "mock" };
+const rig = { chain: board(2), preset: 2, changed: true, tempo: 120, catalog: `mock ${JSON.stringify(kinds).length}` };
 type Saved = { folder: string; name: string; size: number; source?: Source; presets: number[] };
 const source = (title: string, creator: string, from: string, to: string): Source =>
   ({
@@ -108,15 +108,19 @@ const edit = (change: () => void) => {
   change();
   return wake();
 };
-async function* stream<T>(get: () => T) {
+async function* stream<State>(get: () => State) {
   for (;;) {
     yield get();
     await new Promise<void>((next) => waiting.push(next));
   }
 }
-const rigNow = () => ({ ...rig, chain: rig.chain.map((b) => ({ ...b, values: [...b.values] })) });
-const find = (blockId: number) => rig.chain.findIndex((b) => b.id === blockId);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const rigNow = () => ({
+  ...rig,
+  full: rig.chain.length * 0.065,
+  chain: rig.chain.map((block) => ({ ...block, values: [...block.values] })),
+});
+const find = (blockId: number) => rig.chain.findIndex((block) => block.id === blockId);
+const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 let tuner = { on: false, reference: 440, mute: true };
 let watchers = 0;
 let bypass = false;
@@ -129,65 +133,68 @@ export const transport = createRouterTransport((router) => {
     follow: async function* () {
       let before = new Map<number, string>();
       for await (const state of stream(rigNow)) {
-        const now = new Map(state.chain.map((b) => [b.id, JSON.stringify(b)]));
-        yield { ...state, chain: state.chain.map((b) => (before.get(b.id) === now.get(b.id) ? { id: b.id } : b)) };
+        const now = new Map(state.chain.map((block) => [block.id, JSON.stringify(block)]));
+        yield {
+          ...state,
+          chain: state.chain.map((block) => (before.get(block.id) === now.get(block.id) ? { id: block.id } : block)),
+        };
         before = now;
       }
     },
     watchLibrary: () => stream(() => ({ presets, files, gear })),
     kinds: async () => ({ kinds }),
-    add: (q) =>
+    add: (request) =>
       edit(() =>
-        q.replace
-          ? rig.chain.splice(find(q.replace), 1, block(q.kind, {}, true, q.file))
-          : rig.chain.splice(q.place, 0, block(q.kind, {}, true, q.file)),
+        request.replace
+          ? rig.chain.splice(find(request.replace), 1, block(request.kind, {}, true, request.file))
+          : rig.chain.splice(request.place, 0, block(request.kind, {}, true, request.file)),
       ),
-    remove: (q) => edit(() => rig.chain.splice(find(q.id), 1)),
-    move: (q) => edit(() => rig.chain.splice(q.place, 0, ...rig.chain.splice(find(q.id), 1))),
-    switch: (q) =>
+    remove: (request) => edit(() => rig.chain.splice(find(request.id), 1)),
+    move: (request) => edit(() => rig.chain.splice(request.place, 0, ...rig.chain.splice(find(request.id), 1))),
+    switch: (request) =>
       edit(() => {
-        rig.chain[find(q.id)].on = q.on;
+        rig.chain[find(request.id)].on = request.on;
       }),
-    set: (q) => {
-      rig.chain[find(q.id)].values[q.param] = q.value;
+    set: (request) => {
+      rig.chain[find(request.id)].values[request.param] = request.value;
       rig.changed = true;
       return {};
     },
-    choose: (q) =>
+    choose: (request) =>
       edit(() => {
-        rig.chain[find(q.id)].file = q.file;
+        rig.chain[find(request.id)].file = request.file;
       }),
-    load: (q) =>
+    load: (request) =>
       edit(() => {
-        rig.preset = q.place;
+        rig.preset = request.place;
         rig.changed = false;
-        rig.chain = board(q.place);
+        rig.chain = board(request.place);
       }),
-    save: (q) =>
+    save: (request) =>
       edit(() => {
-        presets[q.place] = q.name;
-        gear[q.place] = { kinds: rig.chain.map((b) => b.kind) };
-        rig.preset = q.place;
+        presets[request.place] = request.name;
+        gear[request.place] = { kinds: rig.chain.map((block) => block.kind) };
+        rig.preset = request.place;
         rig.changed = false;
       }),
-    delete: (q) =>
+    delete: (request) =>
       edit(() => {
-        presets[q.place] = "";
-        if (rig.preset === q.place) rig.preset = -1;
+        presets[request.place] = "";
+        if (rig.preset === request.place) rig.preset = -1;
       }),
-    renamePreset: (q) => {
-      presets[q.place] = q.name;
+    renamePreset: (request) => {
+      presets[request.place] = request.name;
       return wake();
     },
-    movePreset: (q) => {
-      const by = q.to < q.from ? -1 : 1;
-      let free = q.from;
-      for (let i = q.from + by; i !== q.to + by; i += by) {
-        if (!presets[i]) continue;
-        [presets[free], presets[i]] = [presets[i], presets[free]];
-        [gear[free], gear[i]] = [gear[i], gear[free]];
-        rig.preset = rig.preset === i ? free : rig.preset === free ? i : rig.preset;
-        free = i;
+    movePreset: (request) => {
+      const by = request.to < request.from ? -1 : 1;
+      let free = request.from;
+      for (let place = request.from + by; place !== request.to + by; place += by) {
+        if (!presets[place]) continue;
+        [presets[free], presets[place]] = [presets[place], presets[free]];
+        [gear[free], gear[place]] = [gear[place], gear[free]];
+        rig.preset = rig.preset === place ? free : rig.preset === free ? place : rig.preset;
+        free = place;
       }
       return wake();
     },
@@ -195,25 +202,25 @@ export const transport = createRouterTransport((router) => {
       edit(() => {
         rig.tempo = 60 + Math.round(Math.random() * 100);
       }),
-    setTempo: (q) =>
+    setTempo: (request) =>
       edit(() => {
-        rig.tempo = q.tempo;
+        rig.tempo = request.tempo;
       }),
-    fetch: async (q) => {
+    fetch: async (request) => {
       await sleep(1500);
-      const file = q.file;
-      if (file && !files.some((f) => f.name === file.name)) files.push({ ...file, size: 296000, presets: [] });
+      const file = request.file;
+      if (file && !files.some((other) => other.name === file.name)) files.push({ ...file, size: 296000, presets: [] });
       return wake();
     },
-    renameFile: (q) =>
+    renameFile: (request) =>
       edit(() => {
-        for (const f of files) if (f.name === q.file?.name) f.name = q.name;
-        for (const b of rig.chain) if (b.file === q.file?.name) b.file = q.name;
+        for (const file of files) if (file.name === request.file?.name) file.name = request.name;
+        for (const block of rig.chain) if (block.file === request.file?.name) block.file = request.name;
       }),
-    deleteFile: (q) =>
+    deleteFile: (request) =>
       edit(() =>
         files.splice(
-          files.findIndex((f) => f.name === q.name),
+          files.findIndex((file) => file.name === request.name),
           1,
         ),
       ),
@@ -222,27 +229,27 @@ export const transport = createRouterTransport((router) => {
     watch: async function* () {
       tuner.on = ++watchers > 0;
       try {
-        for (let t = 0; ; t++) {
-          yield { settings: tuner, note: 45, cents: 6 * Math.sin(t / 10), frequency: 110 };
+        for (let time = 0; ; time++) {
+          yield { settings: tuner, note: 45, cents: 6 * Math.sin(time / 10), frequency: 110 };
           await sleep(50);
         }
       } finally {
         tuner.on = --watchers > 0;
       }
     },
-    set: (q) => {
-      tuner = { ...tuner, reference: q.reference, mute: q.mute };
+    set: (request) => {
+      tuner = { ...tuner, reference: request.reference, mute: request.mute };
       return {};
     },
   });
   router.service(Sound, {
     watch: () => stream(() => ({ bypass, settings })),
-    set: (q) => {
-      settings = { input: q.input, output: q.output, mono: q.mono };
+    set: (request) => {
+      settings = { input: request.input, output: request.output, mono: request.mono };
       return wake();
     },
-    setBypass: (q) => {
-      bypass = q.bypass;
+    setBypass: (request) => {
+      bypass = request.bypass;
       return wake();
     },
   });
@@ -252,9 +259,9 @@ export const transport = createRouterTransport((router) => {
       await sleep(500);
       return { names: ["Home", "Studio 5G", "Next door"] };
     },
-    join: async (q) => {
+    join: async (request) => {
       await sleep(1000);
-      network = q.name;
+      network = request.name;
       return wake();
     },
   });
