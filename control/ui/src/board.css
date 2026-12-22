@@ -50,6 +50,10 @@
 }
 
 .playing {
+  --most: var(--display);
+  --least: var(--headline);
+  position: relative;
+  overflow-x: clip;
   flex: 1;
   display: grid;
   grid-template-columns: auto 1fr;
@@ -57,8 +61,8 @@
   gap: 14px;
 }
 
-.playing :is(b, h1) {
-  font-size: var(--display);
+.playing :is(b, h1, span) {
+  font-size: var(--most);
   font-weight: 600;
   line-height: 1.15;
 }
@@ -67,10 +71,17 @@
 .playing h1 {
   margin-block: -0.1em;
   padding-block: 0.1em;
+  font-size: max(var(--least), var(--fit) * var(--most));
 }
 
-.long .playing :is(b, h1) {
-  font-size: var(--headline);
+.playing .whole {
+  position: absolute;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.playing .unsaved {
+  grid-column: 1 / -1;
 }
 
 .playing b {
@@ -278,9 +289,10 @@
   height: calc(3.8em + var(--top));
 }
 
-.crowded .playing :is(b, h1) {
+.crowded .playing {
   --lines: 1;
-  font-size: var(--headline);
+  --most: var(--headline);
+  --least: var(--title);
 }
 
 .crowded .live .steps button {
@@ -410,12 +422,9 @@
     height: calc(4em + var(--top));
   }
 
-  .playing :is(b, h1) {
-    font-size: var(--headline);
-  }
-
-  .long .playing :is(b, h1) {
-    font-size: var(--title);
+  .playing {
+    --most: var(--headline);
+    --least: var(--title);
   }
 
   /* The last rows of a long chain are as high as a finger. */

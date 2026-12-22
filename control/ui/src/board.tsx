@@ -184,20 +184,38 @@ function Playing() {
 /** The preset, to read from afar while the feet play. */
 function Live() {
   const tooLate = () => rigState()?.late && chain.length > 0;
-  const warned = () => soundState()?.bypass || tooLate();
+  const [fit, setFit] = createSignal(1);
+  /** As large as the room allows, on one line. */
+  const Name = () => {
+    let name!: HTMLHeadingElement;
+    let sample!: HTMLSpanElement;
+    onMount(() => {
+      const measure = () => setFit(Math.min(1, name.clientWidth / (sample.offsetWidth + 1)));
+      const watch = new ResizeObserver(() => requestAnimationFrame(measure));
+      watch.observe(name);
+      watch.observe(sample);
+      onCleanup(() => watch.disconnect());
+    });
+    return (
+      <>
+        <h1 class="short" ref={name}>
+          {presetName(playing())}
+        </h1>
+        <span class="whole" ref={sample} aria-hidden="true">
+          {presetName(playing())}
+        </span>
+      </>
+    );
+  };
   return (
     // always as high, so that nothing moves under the foot
-    <header
-      class="live"
-      classList={{ long: playing() < 0 || presetName(playing()).length > (warned() ? 8 : 14) }}
-      aria-live="polite"
-    >
-      <div class="playing">
+    <header class="live" aria-live="polite">
+      <div class="playing" style={{ "--fit": fit() }}>
         <Show
           when={playing() >= 0}
           fallback={
-            <div>
-              <h1 class="short">{presetName(-1)}</h1>
+            <div class="unsaved">
+              <Name />
               <small>{chain.length ? "Not saved yet" : ""}</small>
             </div>
           }
@@ -206,7 +224,7 @@ function Live() {
             <b>{playing() + 1}</b>
             <small classList={{ saved: !rigState()?.changed }}>Edited</small>
           </div>
-          <h1 class="short">{presetName(playing())}</h1>
+          <Name />
         </Show>
       </div>
       <Show
