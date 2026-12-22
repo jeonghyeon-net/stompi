@@ -56,10 +56,11 @@ func (s *Slot) Warm() {
 	for i := range s.values {
 		s.values[i] = s.Get(i)
 	}
+	s.cost = time.Second
 	for range 8 {
 		start := time.Now()
 		s.play(l[:Frames], r[:Frames], s.Twin != nil, ctx)
-		s.cost = time.Since(start)
+		s.cost = min(s.cost, time.Since(start))
 	}
 }
 
