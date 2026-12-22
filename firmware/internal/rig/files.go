@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"path"
 	"slices"
@@ -63,7 +64,11 @@ func (r *Rig) Fetch(ctx context.Context, q *proto.FetchRequest) (*emptypb.Empty,
 	if answer.StatusCode != http.StatusOK {
 		return service.Answer(errors.New(answer.Status))
 	}
-	data, err := r.write(name+unfinished, gently{answer.Body, r}, answer.ContentLength)
+	var data []byte
+	err = r.write(name+unfinished, gently{answer.Body, r})
+	if err == nil {
+		data, err = read(r.card, name+unfinished)
+	}
 	if err == nil {
 		err = playable(q.File, data)
 	}
@@ -87,22 +92,20 @@ func (r *Rig) Fetch(ctx context.Context, q *proto.FetchRequest) (*emptypb.Empty,
 // unfinished ends the name of a file that is still being written.
 const unfinished = ".part"
 
-// write puts a file on the card as it comes, and returns it.
-func (r *Rig) write(name string, from io.Reader, size int64) ([]byte, error) {
+// write puts a file on the card as it comes.
+func (r *Rig) write(name string, from io.Reader) error {
 	if err := r.card.MkdirAll(path.Dir(name), 0o755); err != nil {
-		return nil, err
+		return err
 	}
 	file, err := r.card.Create(name)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var data bytes.Buffer
-	data.Grow(int(min(max(size, 0), biggest) + bytes.MinRead)) // it is not told for all
-	_, err = io.Copy(io.MultiWriter(&data, file), io.LimitReader(from, biggest+1))
-	if err == nil && data.Len() > biggest {
+	size, err := io.Copy(file, io.LimitReader(from, biggest+1))
+	if size > biggest {
 		err = errors.New("the file is too big")
 	}
-	return data.Bytes(), errors.Join(err, file.Close())
+	return errors.Join(err, file.Close())
 }
 
 // playable reports what keeps a block from playing a file.
@@ -167,7 +170,7 @@ func (r *Rig) rename(f *proto.File, to string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := r.write(name, bytes.NewReader(data), int64(len(data))); err != nil {
+	if err := r.write(name, bytes.NewReader(data)); err != nil {
 		return err
 	}
 	if err := r.remember(name, old.Source); err != nil {
@@ -257,7 +260,12 @@ func (r *Rig) replace(old, file *proto.File) {
 	r.files = slices.SortedFunc(slices.Values(files), func(a, b *proto.File) int {
 		return cmp.Or(cmp.Compare(a.Folder, b.Folder), cmp.Compare(a.Name, b.Name))
 	})
-	clear(r.ahead) // they may play it
+	maps.DeleteFunc(r.ahead, func(_ int, next *prepared) bool {
+		return slices.ContainsFunc(next.blocks, func(b *proto.Block) bool {
+			k := effect.Find(b.Kind)
+			return k != nil && k.Files == old.Folder && strings.EqualFold(b.File, old.Name)
+		})
+	})
 	r.publish()
 }
 

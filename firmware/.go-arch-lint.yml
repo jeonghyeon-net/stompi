@@ -6,6 +6,7 @@
 #   sound                                          the audio loop
 #   effect, pisound, wifi, bluetooth-low-energy    blocks and chips
 #   dsp, nam, service, midi, proto                 what the others share
+#   gentle                                         memory without a rush
 #
 # A new library or a new way between the parts has to be added here.
 version: 3
@@ -26,6 +27,7 @@ components:
   sound: { in: internal/sound }
   effect: { in: internal/effect }
   dsp: { in: internal/dsp }
+  gentle: { in: internal/gentle }
   nam: { in: internal/nam }
   debug: { in: internal/debug }
   update: { in: internal/update }
@@ -41,7 +43,7 @@ deps:
     mayDependOn: [rig, tuner, sound, effect, debug, update, panel, pisound, wifi, bluetooth-low-energy, proto]
     canUse: [tamago, go-raspi5, connect, roots]
   rig:
-    mayDependOn: [effect, service, midi, proto]
+    mayDependOn: [effect, gentle, service, midi, proto]
     canUse: [go-raspi5, connect, protobuf]
   tuner:
     mayDependOn: [service, proto]
@@ -50,10 +52,12 @@ deps:
     mayDependOn: [effect, pisound, service, proto]
     canUse: [go-raspi5, protobuf]
   effect:
-    mayDependOn: [dsp, nam]
+    mayDependOn: [dsp, gentle, nam]
     canUse: [go-raspi5]
+  dsp:
+    mayDependOn: [gentle]
   nam:
-    mayDependOn: [dsp]
+    mayDependOn: [dsp, gentle]
   debug:
     mayDependOn: [proto]
     canUse: [go-raspi5, protobuf]

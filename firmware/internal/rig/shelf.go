@@ -1,8 +1,11 @@
 package rig
 
 import (
+	"io"
 	"io/fs"
 	"sync"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 )
 
 // shelf keeps the files that blocks played last, so that a chain with them need
@@ -24,11 +27,30 @@ func (s *shelf) read(name string) ([]byte, error) {
 	if data, ok := s.files[name]; ok {
 		return data, nil
 	}
-	data, err := fs.ReadFile(s.card, name)
+	data, err := read(s.card, name)
 	if err == nil {
 		s.keep(name, data)
 	}
 	return data, err
+}
+
+func read(card fs.FS, name string) ([]byte, error) {
+	file, err := card.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	data := gentle.Make[byte](int(info.Size()))
+	for part := range gentle.Pieces(data) {
+		if _, err := io.ReadFull(file, part); err != nil {
+			return nil, err
+		}
+	}
+	return data, nil
 }
 
 // put replaces a file by what f put on the card.
