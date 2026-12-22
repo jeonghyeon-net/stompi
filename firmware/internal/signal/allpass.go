@@ -7,20 +7,20 @@ import "math"
 // from 0 at 0 Hz through -90° at its frequency to -180°. It stays stable while
 // its frequency moves at audio rate, as in a phaser, and a chain of them may
 // share one Gain.
-type Allpass struct{ s float32 }
+type Allpass struct{ state float32 }
 
-// AllpassGain returns the gain that tunes an Allpass to hz.
-func AllpassGain(hz float32) float32 {
-	g := Tan(math.Pi * min(hz, Rate*0.49) / Rate)
+// AllpassGain returns the gain that tunes an Allpass to a frequency.
+func AllpassGain(frequency float32) float32 {
+	g := Tan(math.Pi * min(frequency, Rate*0.49) / Rate)
 	return g / (1 + g)
 }
 
 // Process filters a frame with the gain of AllpassGain.
-func (a *Allpass) Process(x, gain float32) float32 {
-	v := gain * (x - a.s)
-	low := v + a.s
-	a.s = low + v
-	return 2*low - x
+func (a *Allpass) Process(sample, gain float32) float32 {
+	v := gain * (sample - a.state)
+	low := v + a.state
+	a.state = low + v
+	return 2*low - sample
 }
 
-func (a *Allpass) Reset() { a.s = 0 }
+func (a *Allpass) Reset() { a.state = 0 }

@@ -38,7 +38,7 @@ type fet struct {
 func (f *fet) gains(g, l, r, p []float32) {
 	v := fetRatios[choice(p[1], len(fetRatios))]
 	attack, release := pace(p[2]), pace(p[3])
-	output := signal.DB(p[5])
+	output := signal.Gain(p[5])
 	for i := range g {
 		input := f.input.next(p[0])
 		over := decibels(louder(l[i], r[i])) + input - f.threshold.next(v.threshold)

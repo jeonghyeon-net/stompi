@@ -25,7 +25,7 @@ var arpeggios = [...][]float32{{0}, {0, 4, 7}, {0, 3, 7, 10}, {0, 5, 10}, {0, 7}
 type arpeggio struct {
 	tape     pitchTape
 	head     pitchHead
-	lfo      signal.LFO
+	lfo      signal.Oscillator
 	hz       signal.Smooth
 	step     int
 	onsets   int

@@ -34,7 +34,7 @@ type sitar struct {
 	retune                  retune
 	low                     signal.OnePole
 	soft                    signal.OnePole
-	nasal                   signal.SVF
+	nasal                   signal.StateVariable
 	buzz, at, in, gain, wet signal.Smooth
 }
 

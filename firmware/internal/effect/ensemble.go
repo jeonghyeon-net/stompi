@@ -23,7 +23,7 @@ func init() {
 // once, with hardly anything dry.
 type ensemble struct {
 	lfo   lfo
-	fast  signal.LFO
+	fast  signal.Oscillator
 	knobs eased
 	sides [2]struct {
 		line *signal.Delay

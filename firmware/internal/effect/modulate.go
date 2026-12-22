@@ -21,7 +21,7 @@ func switchKnob(name, title string, normal float32, c ...string) Param {
 // sync switch, once a note at the tempo. Its rate glides and its phase never
 // jumps, so neither a turned knob nor a new tempo clicks.
 type lfo struct {
-	signal.LFO
+	signal.Oscillator
 	hz signal.Smooth
 }
 

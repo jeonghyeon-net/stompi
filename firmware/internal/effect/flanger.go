@@ -33,7 +33,7 @@ type flanger struct {
 		line  *signal.Delay
 		at    slide
 		low   signal.OnePole
-		block signal.DCBlocker
+		block signal.OffsetBlocker
 		fb    slide
 		mix   mixer
 	}

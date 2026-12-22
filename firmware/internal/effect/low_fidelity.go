@@ -23,7 +23,7 @@ func init() {
 // bits of each frame, counted from the loudness of the tail, so that the
 // grain fades with the sound.
 type lofiReverb struct {
-	filter    [2]signal.SVF
+	filter    [2]signal.StateVariable
 	lines     [4]lofiLine
 	smears    [2][2]lofiLine
 	dull      [4]float32
@@ -70,7 +70,7 @@ func (s *lofiReverb) play(l, r, p []float32, _ *Context) {
 	for i := range s.filter {
 		s.filter[i].Tune(0.4*clock, 0.707)
 	}
-	drive := signal.DB(p[3])
+	drive := signal.Gain(p[3])
 	out := 1.3 / float32(math.Sqrt(float64(drive)))
 	var gain [4]float32
 	for i, n := range lofiLengths {

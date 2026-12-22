@@ -6,10 +6,10 @@ import (
 )
 
 func TestSectionShapes(t *testing.T) {
-	for _, c := range []struct {
-		shape           Shape
-		hz, q, decibels float32
-		at, want        float64
+	for _, test := range []struct {
+		shape                        Shape
+		frequency, quality, decibels float32
+		at, want                     float64
 	}{
 		{LowPass, 1000, math.Sqrt2 / 2, 0, 100, 0},
 		{LowPass, 1000, math.Sqrt2 / 2, 0, 1000, -3.01},
@@ -20,14 +20,14 @@ func TestSectionShapes(t *testing.T) {
 		{HighShelf, 3000, math.Sqrt2 / 2, -9, 18000, -9},
 		{LowShelf, 200, math.Sqrt2 / 2, 5, 30, 5},
 	} {
-		var s Section
-		s.Set(c.shape.At(c.hz, c.q, c.decibels))
-		got := gain(c.at, func(x float32) float32 {
-			one := []float32{x}
-			Filter(one, &s)
+		var section Section
+		section.Set(test.shape.At(test.frequency, test.quality, test.decibels))
+		got := gain(test.at, func(sample float32) float32 {
+			one := []float32{sample}
+			Filter(one, &section)
 			return one[0]
 		})
-		near(t, "a section", got, c.want, 0.1)
+		near(t, "a section", got, test.want, 0.1)
 	}
 }
 
@@ -39,8 +39,8 @@ func TestCascade(t *testing.T) {
 		together[i] = alone[i]
 	}
 	for block, frames := range []int{32, 1, 3, 4, 5, 64, 32} {
-		x := hiss(frames)
-		want := append([]float32(nil), x...)
+		samples := hiss(frames)
+		want := append([]float32(nil), samples...)
 		var all []*Section
 		for i := range alone {
 			if block%2 == 0 {
@@ -51,22 +51,22 @@ func TestCascade(t *testing.T) {
 			Filter(want, &alone[i])
 			all = append(all, &together[i])
 		}
-		Filter(x, all...)
-		for i := range x {
-			if !same(x[i], want[i]) {
-				t.Fatalf("frame %d of %d: %v, not %v", i, frames, x[i], want[i])
+		Filter(samples, all...)
+		for i := range samples {
+			if !same(samples[i], want[i]) {
+				t.Fatalf("frame %d of %d: %v, not %v", i, frames, samples[i], want[i])
 			}
 		}
 	}
 }
 
 func BenchmarkCascade(b *testing.B) {
-	var s [4]Section
-	for i := range s {
-		s[i].Set(Bell.At(1000, 1, 3))
+	var sections [4]Section
+	for i := range sections {
+		sections[i].Set(Bell.At(1000, 1, 3))
 	}
-	x := make([]float32, 32)
+	samples := make([]float32, 32)
 	for range b.N {
-		Filter(x, &s[0], &s[1], &s[2], &s[3])
+		Filter(samples, &sections[0], &sections[1], &sections[2], &sections[3])
 	}
 }

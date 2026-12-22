@@ -15,7 +15,7 @@ import (
 func cabinetIR(rate int, bright float64, seconds float64) []float64 {
 	r := rand.New(rand.NewPCG(11, uint64(bright)))
 	h := make([]float64, int(seconds*float64(rate)))
-	var low, high, high2 signal.SVF
+	var low, high, high2 signal.StateVariable
 	scale := Rate / float32(rate) // the filters think at 48 kHz
 	low.Tune(90*scale, 0.7)
 	high.Tune(float32(bright)*scale, 0.9)

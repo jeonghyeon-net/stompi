@@ -60,7 +60,7 @@ func (d *drive) join(x, p []float32, trim float32) {
 type clipping struct {
 	quad  signal.Quad
 	wide  [4 * MaxFrames]float32
-	dc    signal.DCBlocker
+	dc    signal.OffsetBlocker
 	level signal.Smooth
 }
 
@@ -75,7 +75,7 @@ func (s *clipping) down(x, v []float32) { s.quad.Down(x, v) }
 // out sets the level, in dB, and takes away what uneven clipping leaves
 // standing.
 func (s *clipping) out(x []float32, db float32) {
-	level := signal.DB(db)
+	level := signal.Gain(db)
 	for i, v := range x {
 		x[i] = s.dc.Process(v) * s.level.Next(level)
 	}
@@ -87,7 +87,7 @@ func (s *clipping) out(x []float32, db float32) {
 // with only its phase turned. So the clean highs that blend in go through the
 // same turn.
 type split struct {
-	first, lows, highs signal.SVF
+	first, lows, highs signal.StateVariable
 	at                 glide
 }
 
@@ -233,7 +233,7 @@ func (s *swap) turn(want int) int {
 // fade takes the sound out while another choice is wanted. trim, in dB, is what
 // the choice that plays needs to be as loud as the others.
 func (s *swap) fade(x []float32, want int, trim float32) {
-	gain, target := signal.DB(trim), float32(1)
+	gain, target := signal.Gain(trim), float32(1)
 	if want != s.now {
 		target = 0
 	}

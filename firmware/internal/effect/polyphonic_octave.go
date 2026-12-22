@@ -33,7 +33,7 @@ type polyoctave struct {
 	up            [2]signal.Quad
 	four          [4]float32
 	frame         int
-	tone          [2]signal.SVF
+	tone          [2]signal.StateVariable
 	hz            float32 // log2, smoothed
 	dry           signal.Smooth
 	sub, one, two signal.Smooth

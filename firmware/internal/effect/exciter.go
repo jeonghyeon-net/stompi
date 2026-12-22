@@ -23,13 +23,13 @@ func init() {
 // its highs, made anew, and lows that a soft clipper thickens. Both hear the
 // sound at one level, however softly it is played.
 type exciter struct {
-	high, low          signal.SVF
+	high, low          signal.StateVariable
 	from, to           glide
 	loudHigh, loudLow  crest
 	over               signal.Twice
 	doubled            [2 * MaxFrames]float32
 	bright, levels     [MaxFrames]float32
-	dc                 signal.DCBlocker
+	dc                 signal.OffsetBlocker
 	highs, lows, level ease
 }
 
@@ -37,7 +37,7 @@ func (e *exciter) Process(x, p []float32, _ *Context) {
 	first := e.from.aim(p[1])
 	e.to.aim(p[3])
 	release, slow, smooth := pace(20), pace(60), pace(0.7)
-	highs, lows, level := 6*p[0]/100, 5*p[2]/100, signal.DB(p[4])
+	highs, lows, level := 6*p[0]/100, 5*p[2]/100, signal.Gain(p[4])
 	for i, dry := range x {
 		if e.from.next() || first {
 			e.high.Tune(e.from.hz(), math.Sqrt2/2)

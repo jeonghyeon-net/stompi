@@ -23,14 +23,14 @@ type lofi struct {
 	cuts
 	line  *signal.Delay
 	reel  reel
-	still signal.DCBlocker
-	soft  [2]signal.SVF
+	still signal.OffsetBlocker
+	soft  [2]signal.StateVariable
 	level signal.Envelope
 	clock float32
 	held  float32
 	rate  tuned
 	drift drift
-	slow  signal.LFO
+	slow  signal.Oscillator
 	wow   signal.Smooth
 }
 

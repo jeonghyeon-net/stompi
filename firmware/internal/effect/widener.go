@@ -24,7 +24,7 @@ func init() {
 type widener struct {
 	line   *signal.Delay
 	stir   [4]signal.Allpass
-	cut    signal.SVF
+	cut    signal.StateVariable
 	hz     glide
 	spread float32 // log2 ms
 	width  ease

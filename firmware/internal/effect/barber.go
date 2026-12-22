@@ -25,9 +25,9 @@ func init() {
 type barber struct {
 	lfo   lfo
 	knobs eased
-	pole  [2]signal.LFO
+	pole  [2]signal.Oscillator
 	sides [2]struct {
-		filters [8]signal.SVF
+		filters [8]signal.StateVariable
 		gains   [8]slide
 		level   slide
 	}

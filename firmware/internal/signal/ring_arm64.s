@@ -93,7 +93,7 @@ four:
 
 // func allpass(x, past, next *float32, fours int, gain float32)
 TEXT ·allpass(SB), NOSPLIT, $0-36
-	MOVD  x+0(FP), R0
+	MOVD  input+0(FP), R0
 	MOVD  past+8(FP), R1
 	MOVD  next+16(FP), R2
 	MOVD  fours+24(FP), R3

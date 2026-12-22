@@ -95,7 +95,7 @@ func (c *cabinet) ProcessStereo(l, r, p []float32, _ *Context) { c.process(p, l,
 
 func (c *cabinet) process(p []float32, sides ...[]float32) {
 	c.turn(p)
-	gain, mix := signal.DB(p[0]), p[3]/100
+	gain, mix := signal.Gain(p[0]), p[3]/100
 	if choice(p[10], 2) == 1 {
 		gain = -gain
 	}

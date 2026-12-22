@@ -133,7 +133,7 @@ func (s *place) ProcessStereo(l, r, p []float32, _ *Context) {
 		s.high[i].filter(out, true)
 	}
 	wet, dry := balance(p[0])
-	wet *= signal.DB(p[9])
+	wet *= signal.Gain(p[9])
 	width, duck := p[7]/100, p[8]/100*12
 	for i := range l {
 		v := louder(l[i], r[i])

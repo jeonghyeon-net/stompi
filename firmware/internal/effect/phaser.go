@@ -33,7 +33,7 @@ type phaser struct {
 		fb    slide
 		mix   mixer
 		chain [12]signal.Allpass
-		block signal.DCBlocker
+		block signal.OffsetBlocker
 		last  float32
 	}
 }

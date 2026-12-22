@@ -35,7 +35,7 @@ type octaver struct {
 	open           bool
 	fold           signal.Rectifier
 	up             signal.OnePole
-	tone           [2]signal.SVF
+	tone           [2]signal.StateVariable
 	toneHz, hz     float32 // log2, smoothed
 	dry, down      signal.Smooth
 	down2, upLevel signal.Smooth
@@ -62,7 +62,7 @@ func loudness(db float32) float32 {
 	if db <= silent {
 		return 0
 	}
-	return signal.DB(db)
+	return signal.Gain(db)
 }
 
 func (o *octaver) Process(x, p []float32, _ *Context) {
@@ -105,7 +105,7 @@ func (o *octaver) Process(x, p []float32, _ *Context) {
 
 // divider halves the frequency of a note.
 type divider struct {
-	filter     [2]signal.SVF // keep the fundamental, by which it tracks
+	filter     [2]signal.StateVariable // keep the fundamental, by which it tracks
 	level      signal.Envelope
 	high       bool // past the upper threshold since the last lower one
 	sign, flip float32

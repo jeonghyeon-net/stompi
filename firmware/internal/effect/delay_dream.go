@@ -24,7 +24,7 @@ type dream struct {
 	depth signal.Smooth
 	sway  signal.Smooth
 	lfo   lfo
-	haze  [2]signal.SVF
+	haze  [2]signal.StateVariable
 }
 
 const smears = 4

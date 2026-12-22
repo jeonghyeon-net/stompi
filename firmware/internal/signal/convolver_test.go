@@ -9,46 +9,46 @@ import (
 	"time"
 )
 
-func direct(x, h []float32) []float64 {
-	y := make([]float64, len(x))
-	for n := range y {
-		for k := 0; k < len(h) && k <= n; k++ {
-			y[n] += float64(h[k]) * float64(x[n-k])
+func direct(samples, response []float32) []float64 {
+	output := make([]float64, len(samples))
+	for n := range output {
+		for k := 0; k < len(response) && k <= n; k++ {
+			output[n] += float64(response[k]) * float64(samples[n-k])
 		}
 	}
-	return y
+	return output
 }
 
-func noise(r *rand.Rand, n int, decay float64) []float32 {
-	x := make([]float32, n)
-	for i := range x {
-		x[i] = float32((r.Float64()*2 - 1) * math.Exp(-float64(i)/decay))
+func noise(random *rand.Rand, count int, decay float64) []float32 {
+	samples := make([]float32, count)
+	for i := range samples {
+		samples[i] = float32((random.Float64()*2 - 1) * math.Exp(-float64(i)/decay))
 	}
-	return x
+	return samples
 }
 
 func TestConvolver(t *testing.T) {
-	r := rand.New(rand.NewPCG(7, 8))
-	x := noise(r, 40000, 1e9)
+	random := rand.New(rand.NewPCG(7, 8))
+	samples := noise(random, 40000, 1e9)
 	for _, taps := range []int{1, 31, 128, 129, 1000, 5000, 30000} {
-		h := noise(r, taps, float64(taps)/3+1)
-		want := direct(x[:20000], h)
+		response := noise(random, taps, float64(taps)/3+1)
+		want := direct(samples[:20000], response)
 		var first []float32
 		for _, frames := range []int{16, 32, 64, 256, 0} { // 0 is any number
-			c := NewConvolver(NewPlan(0, len(h)).Prepare(h))
-			y := append([]float32(nil), x...)
-			for at := 0; at < len(y); {
-				n := frames
-				if n == 0 {
-					n = 1 + r.IntN(200)
+			convolver := NewConvolver(NewPlan(0, len(response)).Prepare(response))
+			output := append([]float32(nil), samples...)
+			for at := 0; at < len(output); {
+				count := frames
+				if count == 0 {
+					count = 1 + random.IntN(200)
 				}
-				n = min(n, len(y)-at)
-				c.Process(y[at : at+n])
-				at += n
+				count = min(count, len(output)-at)
+				convolver.Process(output[at : at+count])
+				at += count
 			}
 			if first == nil {
-				first = y
-			} else if !slices.Equal(first, y) {
+				first = output
+			} else if !slices.Equal(first, output) {
 				t.Errorf("%d taps: blocks of %d frames come out otherwise than of 16", taps, frames)
 			}
 		}
@@ -67,45 +67,45 @@ func TestConvolver(t *testing.T) {
 // A response that changes, to a shorter or a longer one, must not click, and must
 // be in full use once the past from before has rung out. Its room follows.
 func TestConvolverUse(t *testing.T) {
-	r := rand.New(rand.NewPCG(1, 8))
-	a, b := noise(r, 20000, 5000), noise(r, 60000, 9000)
+	random := rand.New(rand.NewPCG(1, 8))
+	first, second := noise(random, 20000, 5000), noise(random, 60000, 9000)
 	const turn, rounds = 100000, 4
-	x := make([]float32, turn*rounds)
-	for i := range x {
-		x[i] = float32(math.Sin(float64(i) * 0.02))
+	samples := make([]float32, turn*rounds)
+	for i := range samples {
+		samples[i] = float32(math.Sin(float64(i) * 0.02))
 	}
-	only := func(h []float32) []float32 {
-		y := slices.Clone(x)
-		NewConvolver(NewPlan(0, len(h)).Prepare(h)).Process(y)
-		return y
+	only := func(response []float32) []float32 {
+		output := slices.Clone(samples)
+		NewConvolver(NewPlan(0, len(response)).Prepare(response)).Process(output)
+		return output
 	}
-	step := func(x []float32) (most float64) {
-		for i := 40000; i < len(x); i++ {
-			most = max(most, math.Abs(float64(x[i]-x[i-1])))
+	step := func(values []float32) (most float64) {
+		for i := 40000; i < len(values); i++ {
+			most = max(most, math.Abs(float64(values[i]-values[i-1])))
 		}
 		return most
 	}
 	plan := NewPlan(0, 60000)
-	responses, want := [2]*Response{plan.Prepare(a), plan.Prepare(b)}, [2][]float32{only(a), only(b)}
-	c, y := NewConvolver(responses[0]), slices.Clone(x)
+	responses, want := [2]*Response{plan.Prepare(first), plan.Prepare(second)}, [2][]float32{only(first), only(second)}
+	convolver, output := NewConvolver(responses[0]), slices.Clone(samples)
 	for round := range rounds {
 		now := round % 2
 		if round > 0 {
-			c.Use(responses[now], responses[now].Past(responses[1-now]))
+			convolver.Use(responses[now], responses[now].Past(responses[1-now]))
 		}
-		c.Process(y[round*turn:][:turn])
+		convolver.Process(output[round*turn:][:turn])
 		for i := (round+1)*turn - 1000; i < (round+1)*turn; i++ {
-			if d := math.Abs(float64(y[i] - want[now][i])); d > 1e-3 {
+			if d := math.Abs(float64(output[i] - want[now][i])); d > 1e-3 {
 				t.Fatalf("round %d is off by %g", round, d)
 			}
 		}
-		for i, l := range c.levels {
-			if s := responses[now].sizes[i]; l.size != s || len(l.past) != 2*s.n*s.parts {
-				t.Errorf("round %d: %v for %v, %d numbers", round, l.size, s, len(l.past))
+		for i, level := range convolver.levels {
+			if size := responses[now].sizes[i]; level.size != size || len(level.past) != 2*size.length*size.parts {
+				t.Errorf("round %d: %v for %v, %d numbers", round, level.size, size, len(level.past))
 			}
 		}
 	}
-	if s, normal := step(y), max(step(want[0]), step(want[1])); s > 3*normal { // the parts fade one after the other
+	if s, normal := step(output), max(step(want[0]), step(want[1])); s > 3*normal { // the parts fade one after the other
 		t.Errorf("a step of %.3g, against %.3g", s, normal)
 	}
 	if responses[0].sizes[len(plan.sizes)-1].parts >= responses[1].sizes[len(plan.sizes)-1].parts {
@@ -114,39 +114,39 @@ func TestConvolverUse(t *testing.T) {
 }
 
 func TestKernels(t *testing.T) {
-	r := rand.New(rand.NewPCG(9, 10))
+	random := rand.New(rand.NewPCG(9, 10))
 	const blocks, room, parts, at = 3, 7, 5, 4
-	x, h := noise(r, blocks*room*32, 1e9), noise(r, blocks*parts*32, 1e9)
+	samples, response := noise(random, blocks*room*32, 1e9), noise(random, blocks*parts*32, 1e9)
 	sum := make([]float32, blocks*32)
-	multiply(&sum[0], &x[0], &h[0], blocks, room, at, parts)
+	multiply(&sum[0], &samples[0], &response[0], blocks, room, at, parts)
 	for b := range blocks {
 		for k := range 16 {
-			re, im := place(k)
+			realPlace, imaginaryPlace := place(k)
 			var want complex64
 			for p := range parts {
 				i, j := (b*room+(at+p)%room)*32, (b*parts+p)*32
-				want += complex(x[i+re], x[i+im]) * complex(h[j+re], h[j+im])
+				want += complex(samples[i+realPlace], samples[i+imaginaryPlace]) * complex(response[j+realPlace], response[j+imaginaryPlace])
 			}
-			if d := complex(sum[b*32+re], sum[b*32+im]) - want; math.Abs(float64(real(d)))+math.Abs(float64(imag(d))) > 1e-5 {
-				t.Fatalf("block %d bin %d: off by %v", b, k, d)
+			if difference := complex(sum[b*32+realPlace], sum[b*32+imaginaryPlace]) - want; math.Abs(float64(real(difference)))+math.Abs(float64(imag(difference))) > 1e-5 {
+				t.Fatalf("block %d bin %d: off by %v", b, k, difference)
 			}
 		}
 	}
-	for _, n := range []int{4, 16, 44} {
+	for _, count := range []int{4, 16, 44} {
 		var want float32
-		for i := range n {
-			want += x[i] * h[i]
+		for i := range count {
+			want += samples[i] * response[i]
 		}
-		if d := dot(&x[0], &h[0], n) - want; d > 1e-5 || d < -1e-5 {
-			t.Errorf("dot of %d is %g off", n, d)
+		if d := dot(&samples[0], &response[0], count) - want; d > 1e-5 || d < -1e-5 {
+			t.Errorf("dot of %d is %g off", count, d)
 		}
 	}
 }
 
-func TestConvolverAllocs(t *testing.T) {
-	c := NewConvolver(NewPlan(0, 4096).Prepare(make([]float32, 4096)))
-	x := make([]float32, 64)
-	if n := testing.AllocsPerRun(100, func() { c.Process(x) }); n != 0 {
+func TestConvolverAllocations(t *testing.T) {
+	convolver := NewConvolver(NewPlan(0, 4096).Prepare(make([]float32, 4096)))
+	samples := make([]float32, 64)
+	if n := testing.AllocsPerRun(100, func() { convolver.Process(samples) }); n != 0 {
 		t.Errorf("%v allocations", n)
 	}
 }
@@ -158,9 +158,9 @@ func BenchmarkConvolver(b *testing.B) {
 	for _, seconds := range []float64{0.04, 0.3, 1, 3, 10} {
 		for _, frames := range []int{16, 32, 64} {
 			b.Run(fmt.Sprintf("%gs/%d", seconds, frames), func(b *testing.B) {
-				h := noise(rand.New(rand.NewPCG(1, 1)), int(seconds*Rate), 1e5)
-				c := NewConvolver(NewPlan(0, len(h)).Prepare(h))
-				x := make([]float32, frames)
+				response := noise(rand.New(rand.NewPCG(1, 1)), int(seconds*Rate), 1e5)
+				convolver := NewConvolver(NewPlan(0, len(response)).Prepare(response))
+				samples := make([]float32, frames)
 				times := make([]time.Duration, largest/frames)
 				for i := range times {
 					times[i] = time.Hour
@@ -168,12 +168,12 @@ func BenchmarkConvolver(b *testing.B) {
 				for range 8 {
 					for i := range times {
 						start := time.Now()
-						c.Process(x)
+						convolver.Process(samples)
 						times[i] = min(times[i], time.Since(start))
 					}
 				}
 				for b.Loop() {
-					c.Process(x)
+					convolver.Process(samples)
 				}
 				lasts := float64(frames) / Rate * 1e9
 				var sum time.Duration

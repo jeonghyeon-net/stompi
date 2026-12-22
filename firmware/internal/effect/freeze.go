@@ -52,7 +52,7 @@ type freeze struct {
 	hold     int
 	due      int // frames until it takes a chord, or 0
 
-	fft             *signal.FFT
+	fft             *signal.Transform
 	window          [freezeSize]float32
 	block, spectrum [freezeSize]float32
 	size            [freezeSize / 2]float32
@@ -84,7 +84,7 @@ type held struct {
 }
 
 func newFreeze() Block {
-	f := &freeze{fft: signal.NewFFT(freezeSize), drift: drift{seed: 5}}
+	f := &freeze{fft: signal.NewTransform(freezeSize), drift: drift{seed: 5}}
 	for i := range f.window {
 		f.window[i] = float32(0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/freezeSize))
 	}
@@ -267,7 +267,7 @@ func (f *freeze) take(step int) {
 }
 
 func (f *freeze) bin(k int) (re, im float32) {
-	i := k&^3<<1 | k&3 // as the FFT keeps its bins
+	i := k&^3<<1 | k&3 // as the transform keeps its bins
 	return f.spectrum[i], f.spectrum[i+4]
 }
 

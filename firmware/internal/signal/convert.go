@@ -22,8 +22,8 @@ func NewConverter(from, to int) (*Converter, error) {
 	for b > 0 {
 		a, b = b, a%b
 	}
-	c := &Converter{phases: to / a, step: from / a}
-	if from < 8000 || to < 8000 || c.phases > 640 || c.step > 640 {
+	converter := &Converter{phases: to / a, step: from / a}
+	if from < 8000 || to < 8000 || converter.phases > 640 || converter.step > 640 {
 		return nil, fmt.Errorf("a sound of %d Hz cannot play at %d Hz", from, to)
 	}
 	// a sinc in a Kaiser window that takes away 80 dB; what it lets fold is
@@ -31,36 +31,36 @@ func NewConverter(from, to int) (*Converter, error) {
 	least := float64(min(from, to))
 	pass := min(20000, 0.45*least)
 	stop := least - pass
-	c.taps = (int(72/(14.36*(stop-pass)/float64(from))) + 4) &^ 3
-	h := make([]float32, c.taps*c.phases)
+	converter.taps = (int(72/(14.36*(stop-pass)/float64(from))) + 4) &^ 3
+	response := make([]float32, converter.taps*converter.phases)
 	const beta = 7.86
-	cut := least / float64(from) / float64(c.phases) // of half the rate that the phases make
-	for i := range h {
-		d := float64(i) - float64(len(h)-1)/2
-		r := d / float64(len(h)) * 2
-		h[i] = float32(math.Sin(math.Pi*cut*d) / d * bessel(beta*math.Sqrt(1-r*r)))
+	cut := least / float64(from) / float64(converter.phases) // of half the rate that the phases make
+	for i := range response {
+		distance := float64(i) - float64(len(response)-1)/2
+		place := distance / float64(len(response)) * 2
+		response[i] = float32(math.Sin(math.Pi*cut*distance) / distance * bessel(beta*math.Sqrt(1-place*place)))
 	}
-	h = MinimumPhase(h)
-	c.filter = make([]float32, len(h))
-	for p := range c.phases {
+	response = MinimumPhase(response)
+	converter.filter = make([]float32, len(response))
+	for p := range converter.phases {
 		var sum float32 // each lets a constant pass as it is
-		for k := range c.taps {
-			sum += h[k*c.phases+p]
+		for k := range converter.taps {
+			sum += response[k*converter.phases+p]
 		}
-		for k := range c.taps {
-			c.filter[p*c.taps+c.taps-1-k] = h[k*c.phases+p] / sum
+		for k := range converter.taps {
+			converter.filter[p*converter.taps+converter.taps-1-k] = response[k*converter.phases+p] / sum
 		}
 	}
-	c.past = make([]float32, c.taps+4096)
-	c.Settle(0)
-	return c, nil
+	converter.past = make([]float32, converter.taps+4096)
+	converter.Settle(0)
+	return converter, nil
 }
 
-// Settle takes x as what has always come in.
-func (c *Converter) Settle(x float32) {
+// Settle takes a level as what has always come in.
+func (c *Converter) Settle(level float32) {
 	c.end, c.next, c.phase = c.taps, c.taps, 0
 	for i := range c.end {
-		c.past[i] = x
+		c.past[i] = level
 	}
 }
 
@@ -72,21 +72,21 @@ func (c *Converter) Follow(other *Converter) {
 	c.past = past
 }
 
-// Process takes in the frames of x, 2048 at most, and puts those that follow
-// from them at the other rate in y, as many as fit. It returns how many.
-func (c *Converter) Process(y, x []float32) (n int) {
-	if c.end+len(x) > len(c.past) {
+// Process takes in samples, 2048 at most, and puts those that follow
+// from them at the other rate in output, as many as fit. It returns how many.
+func (c *Converter) Process(output, samples []float32) (count int) {
+	if c.end+len(samples) > len(c.past) {
 		from := c.next - c.taps + 1
 		copy(c.past, c.past[from:c.end])
 		c.end -= from
 		c.next -= from
 	}
-	c.end += copy(c.past[c.end:], x)
-	for ; n < len(y) && c.next < c.end; n++ {
-		y[n] = dot(&c.past[c.next-c.taps+1], &c.filter[c.phase*c.taps], c.taps)
+	c.end += copy(c.past[c.end:], samples)
+	for ; count < len(output) && c.next < c.end; count++ {
+		output[count] = dot(&c.past[c.next-c.taps+1], &c.filter[c.phase*c.taps], c.taps)
 		c.phase += c.step
 		c.next += c.phase / c.phases
 		c.phase %= c.phases
 	}
-	return n
+	return count
 }

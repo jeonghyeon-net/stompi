@@ -34,7 +34,7 @@ type crusher struct {
 func (c *crusher) Process(x, p []float32, _ *Context) {
 	c.filter.aim(signal.LowPass, p[3], 0.9, 0)
 	steps := signal.Exp2(p[0] - 1)
-	level := signal.DB(p[5])
+	level := signal.Gain(p[5])
 	crushed := c.crushed[:len(x)]
 	for i, v := range x {
 		c.clock += p[1] / Rate * c.jitter

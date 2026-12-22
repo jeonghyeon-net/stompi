@@ -36,7 +36,7 @@ func (f *ladderFilter) ProcessStereo(l, r, p []float32, c *Context) { f.play([][
 
 func (f *ladderFilter) play(sides [][]float32, p []float32, c *Context) {
 	rate := f.aim(p[4:], c)
-	cutoff, feedback, drive := signal.Log2(p[0]), 3.9*p[1]/100, signal.DB(p[2])
+	cutoff, feedback, drive := signal.Log2(p[0]), 3.9*p[1]/100, signal.Gain(p[2])
 	level := makeup(drive)
 	for s, x := range sides {
 		f.over[s].Up(f.doubled[s][:], x)

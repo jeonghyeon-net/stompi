@@ -10,14 +10,14 @@ func TestSwingAsPlain(t *testing.T) {
 		}
 	}
 	plain := append([]Modes(nil), kernel...)
-	for _, n := range []int{8, 9, 1, 8} {
-		heard, want := make([][4]float32, n), make([][4]float32, n)
-		Swing(kernel, heard, hiss(n))
-		swingPlain(plain, want, hiss(n))
+	for _, count := range []int{8, 9, 1, 8} {
+		heard, want := make([][4]float32, count), make([][4]float32, count)
+		Swing(kernel, heard, hiss(count))
+		swingPlain(plain, want, hiss(count))
 		for i := range heard {
 			for j, v := range heard[i] {
 				if !same(v/100, want[i][j]/100) {
-					t.Fatalf("frame %d of %d is %v, not %v", i, n, heard[i], want[i])
+					t.Fatalf("frame %d of %d is %v, not %v", i, count, heard[i], want[i])
 				}
 			}
 		}

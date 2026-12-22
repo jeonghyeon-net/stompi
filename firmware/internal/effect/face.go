@@ -32,7 +32,7 @@ func (f *face) Process(x, p []float32, _ *Context) {
 	f.round.aim(signal.Bell, 160, 0.7, 7)
 	f.part(x, p)
 	f.coupling.HighPass(x)
-	input, gain, off := signal.DB(p[1]), turned(p[0], 2, 120), 0.015*(100-p[2])
+	input, gain, off := signal.Gain(p[1]), turned(p[0], 2, 120), 0.015*(100-p[2])
 	for i, v := range x {
 		v *= f.input.Next(input)
 		e := f.env.next(v)

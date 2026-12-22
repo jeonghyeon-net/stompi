@@ -26,7 +26,7 @@ type shifter struct {
 	head            pitchHead
 	line            *signal.Delay
 	semitones       signal.Smooth
-	low             signal.SVF
+	low             signal.StateVariable
 	hz              float32 // log2, smoothed
 	delay           float32
 	wet, dry, again signal.Smooth

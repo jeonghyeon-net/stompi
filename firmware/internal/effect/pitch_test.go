@@ -70,7 +70,7 @@ func judge(y []float32, ratio float64, notes ...float64) (stray, cents, wobble f
 			}
 		}
 	}
-	fft, spectrum, frame := signal.NewFFT(n), make([]float32, n), make([]float32, n)
+	fft, spectrum, frame := signal.NewTransform(n), make([]float32, n), make([]float32, n)
 	var good, bad float64
 	for at := Rate / 2; at+n <= len(y); at += n / 2 {
 		for i := range frame {

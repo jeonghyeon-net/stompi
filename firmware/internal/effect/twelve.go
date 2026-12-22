@@ -20,7 +20,7 @@ func init() {
 type twelve struct {
 	low, high      pitchTape
 	octave, unison pitchHead
-	split          signal.SVF
+	split          signal.StateVariable
 	cut            signal.OnePole
 	line           *signal.Delay
 	late           float32

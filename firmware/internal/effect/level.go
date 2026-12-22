@@ -16,7 +16,7 @@ func init() {
 type level struct{ gain signal.Smooth }
 
 func (l *level) Process(x, p []float32, _ *Context) {
-	g := signal.DB(p[0])
+	g := signal.Gain(p[0])
 	if p[0] <= -60 {
 		g = 0
 	}

@@ -58,7 +58,7 @@ type amp struct {
 	gains                       [MaxFrames]float32
 	tight                       section
 	tone                        [2][4]section
-	dc                          [2]signal.DCBlocker
+	dc                          [2]signal.OffsetBlocker
 	dry                         *signal.Delay
 	input, output, wet, through ease
 	right                       [MaxFrames]float32
@@ -138,7 +138,7 @@ func (a *amp) play(x, r, p []float32) {
 	if level, ok := a.model.InputLevel(); ok && choice(p[11], 2) == 1 {
 		db += p[12] - level
 	}
-	input := signal.DB(db)
+	input := signal.Gain(db)
 	a.tight.aim(signal.HighPass, p[9], math.Sqrt2/2, 0)
 	for i, v := range x {
 		if v != v || v > 1e4 || v < -1e4 {
@@ -167,7 +167,7 @@ func (a *amp) play(x, r, p []float32) {
 			db += level - p[12]
 		}
 	}
-	output := signal.DB(db)
+	output := signal.Gain(db)
 	size, target := choice(p[3], len(sizes)), float32(1)
 	if a.model.Size(sizes[size]) != a.model.Size(sizes[a.size]) {
 		target = 0

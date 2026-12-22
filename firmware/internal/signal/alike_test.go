@@ -9,7 +9,9 @@ func hiss(frames int) []float32 {
 	return noise(rand.New(rand.NewPCG(1, uint64(frames))), frames, 1e9)
 }
 
-func same(a, b float32) bool { return max(a-b, b-a) <= 1e-5*max(a, -a, 1) }
+func same(first, second float32) bool {
+	return max(first-second, second-first) <= 1e-5*max(first, -first, 1)
+}
 
 func TestCorrelate(t *testing.T) {
 	sound, past := hiss(88), hiss(500)

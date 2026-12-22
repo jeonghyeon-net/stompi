@@ -23,14 +23,14 @@ func init() {
 type radio struct {
 	sides                      [2]radioSide
 	low, high                  glide
-	near, far                  signal.LFO
+	near, far                  signal.Oscillator
 	honk, in, out, fading, wet signal.Smooth
 	ways, levels, fades, wets  [MaxFrames]float32
 }
 
 type radioSide struct {
-	lows, highs [2]signal.SVF
-	middle      signal.SVF
+	lows, highs [2]signal.StateVariable
+	middle      signal.StateVariable
 	over        signal.Twice
 	narrowed    [MaxFrames]float32
 	doubled     [2 * MaxFrames]float32
@@ -69,7 +69,7 @@ func (r *radio) play(sides [][]float32, p []float32) {
 	if r.high.aim(p[1]) || first {
 		r.tune()
 	}
-	drive := signal.DB(p[3])
+	drive := signal.Gain(p[3])
 	level := makeup(drive)
 	const bias = 0.3
 	rest := signal.Tanh(bias)

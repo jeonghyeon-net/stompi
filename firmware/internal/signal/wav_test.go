@@ -8,63 +8,63 @@ import (
 
 func TestResample(t *testing.T) {
 	for _, from := range []int{22050, 44100, 47123, 88200, 96000, 192000} {
-		for _, hz := range []float64{100, 1000, 9000} {
-			x := make([]float32, from/10)
-			for i := range x {
-				x[i] = float32(math.Sin(2 * math.Pi * hz * float64(i) / float64(from)))
+		for _, frequency := range []float64{100, 1000, 9000} {
+			samples := make([]float32, from/10)
+			for i := range samples {
+				samples[i] = float32(math.Sin(2 * math.Pi * frequency * float64(i) / float64(from)))
 			}
-			y := Resample(x, float64(from)/Rate)
+			output := Resample(samples, float64(from)/Rate)
 			var worst float64
-			for n := 200; n < len(y)-200; n++ { // away from the ends
-				worst = max(worst, math.Abs(float64(y[n])-math.Sin(2*math.Pi*hz*float64(n)/Rate)))
+			for n := 200; n < len(output)-200; n++ { // away from the ends
+				worst = max(worst, math.Abs(float64(output[n])-math.Sin(2*math.Pi*frequency*float64(n)/Rate)))
 			}
 			if worst > 1e-4 {
-				t.Errorf("%d Hz from %d: off by %.1e", int(hz), from, worst)
+				t.Errorf("%d Hz from %d: off by %.1e", int(frequency), from, worst)
 			}
 		}
 	}
 }
 
 // floatWAV makes a WAV file of 32-bit floating point, mono.
-func floatWAV(x []float64, rate int) []byte {
-	b := []byte("RIFF\x00\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x03\x00\x01\x00")
-	b = binary.LittleEndian.AppendUint32(b, uint32(rate))
-	b = binary.LittleEndian.AppendUint32(b, uint32(rate*4))
-	b = append(b, 4, 0, 32, 0)
-	b = append(b, "data"...)
-	b = binary.LittleEndian.AppendUint32(b, uint32(4*len(x)))
-	for _, v := range x {
-		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(float32(v)))
+func floatWAV(samples []float64, rate int) []byte {
+	data := []byte("RIFF\x00\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x03\x00\x01\x00")
+	data = binary.LittleEndian.AppendUint32(data, uint32(rate))
+	data = binary.LittleEndian.AppendUint32(data, uint32(rate*4))
+	data = append(data, 4, 0, 32, 0)
+	data = append(data, "data"...)
+	data = binary.LittleEndian.AppendUint32(data, uint32(4*len(samples)))
+	for _, v := range samples {
+		data = binary.LittleEndian.AppendUint32(data, math.Float32bits(float32(v)))
 	}
-	return b
+	return data
 }
 
 func TestReadImpulse(t *testing.T) {
-	x := make([]float64, 60000)
+	samples := make([]float64, 60000)
 	for i := 500; i < 52000; i++ {
-		x[i] = math.Exp(-float64(i-500)/4000) * math.Cos(float64(i))
+		samples[i] = math.Exp(-float64(i-500)/4000) * math.Cos(float64(i))
 	}
-	x[490] = 1e-4 // below -60 dB: silence
-	all, err := ReadImpulse(floatWAV(x, Rate))
+	samples[490] = 1e-4 // below -60 dB: silence
+	all, err := ReadImpulse(floatWAV(samples, Rate))
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := all[0]
-	if h[0] != 0 || h[3] != 0 || h[4] == 0 {
-		t.Errorf("starts with %v: want 4 silent frames before it", h[:6])
+	response := all[0]
+	if response[0] != 0 || response[3] != 0 || response[4] == 0 {
+		t.Errorf("starts with %v: want 4 silent frames before it", response[:6])
 	}
-	if seconds := float64(len(h)) / Rate; seconds < 0.8 || seconds > 0.9 { // e^-10.4 is -90 dB
+	if seconds := float64(len(response)) / Rate; seconds < 0.8 || seconds > 0.9 { // e^-10.4 is -90 dB
 		t.Errorf("%.2f s are left", seconds)
 	}
 }
 
 func TestMinimumPhase(t *testing.T) {
 	// a zero outside of the circle goes to its mirror inside
-	h := make([]float32, 3000)
-	h[700], h[701], h[702] = 0.5, 1, 0.1
-	m := MinimumPhase(h)
+	response := make([]float32, 3000)
+	response[700], response[701], response[702] = 0.5, 1, 0.1
+	minimum := MinimumPhase(response)
 	var early, all float64
-	for i, v := range m {
+	for i, v := range minimum {
 		all += float64(v * v)
 		if i < 3 {
 			early += float64(v * v)
@@ -76,11 +76,11 @@ func TestMinimumPhase(t *testing.T) {
 }
 
 func BenchmarkReadImpulse(b *testing.B) {
-	x := make([]float64, 960000)
-	for i := range x {
-		x[i] = math.Cos(float64(i)) * math.Exp(-float64(i)/2e5)
+	samples := make([]float64, 960000)
+	for i := range samples {
+		samples[i] = math.Cos(float64(i)) * math.Exp(-float64(i)/2e5)
 	}
-	file := floatWAV(x, 96000)
+	file := floatWAV(samples, 96000)
 	for b.Loop() {
 		if _, err := ReadImpulse(file); err != nil {
 			b.Fatal(err)
@@ -91,28 +91,28 @@ func BenchmarkReadImpulse(b *testing.B) {
 // wave makes a WAV file of chunks as they are given: a name, a size, which need
 // not be that of what follows, and that.
 func wave(id string, chunks ...any) []byte {
-	b := append([]byte(id), "\xff\xff\xff\xffWAVE"...)
+	data := append([]byte(id), "\xff\xff\xff\xffWAVE"...)
 	for i := 0; i < len(chunks); i += 3 {
-		b = append(b, chunks[i].(string)...)
-		b = binary.LittleEndian.AppendUint32(b, uint32(chunks[i+1].(int)))
-		b = append(b, chunks[i+2].(string)...)
+		data = append(data, chunks[i].(string)...)
+		data = binary.LittleEndian.AppendUint32(data, uint32(chunks[i+1].(int)))
+		data = append(data, chunks[i+2].(string)...)
 	}
-	return b
+	return data
 }
 
 // format is the fmt chunk of PCM.
 func format(channels, rate, bits int) string {
-	b := binary.LittleEndian.AppendUint16([]byte{1, 0}, uint16(channels))
-	b = binary.LittleEndian.AppendUint32(b, uint32(rate))
-	b = binary.LittleEndian.AppendUint32(b, uint32(rate*channels*bits/8))
-	b = binary.LittleEndian.AppendUint16(b, uint16(channels*bits/8))
-	return string(binary.LittleEndian.AppendUint16(b, uint16(bits)))
+	data := binary.LittleEndian.AppendUint16([]byte{1, 0}, uint16(channels))
+	data = binary.LittleEndian.AppendUint32(data, uint32(rate))
+	data = binary.LittleEndian.AppendUint32(data, uint32(rate*channels*bits/8))
+	data = binary.LittleEndian.AppendUint16(data, uint16(channels*bits/8))
+	return string(binary.LittleEndian.AppendUint16(data, uint16(bits)))
 }
 
 func TestWAVHeaders(t *testing.T) {
 	mono, sound := format(1, 48000, 16), "\x00\x40\x00\xc0\x00\x20\x00\x10" // 0.5, -0.5, 0.25 and 0.125
 	large := binary.LittleEndian.AppendUint64(make([]byte, 8), 8)
-	for name, c := range map[string]struct {
+	for name, test := range map[string]struct {
 		file             []byte
 		channels, frames int
 	}{
@@ -137,15 +137,15 @@ func TestWAVHeaders(t *testing.T) {
 		"compressed":           {wave("RIFF", "fmt ", 16, "\x55"+mono[1:], "data", 8, sound), 0, 0},
 		"another kind of file": {[]byte("FORM\x00\x00\x00\x00AIFFCOMM"), 0, 0},
 	} {
-		channels, rate, err := ReadWAV(c.file, 30)
-		if (err != nil) != (c.channels == 0) || len(channels) != c.channels {
+		channels, rate, err := ReadWAV(test.file, 30)
+		if (err != nil) != (test.channels == 0) || len(channels) != test.channels {
 			t.Errorf("%s: %d channels, %v", name, len(channels), err)
 			continue
 		}
-		if err == nil && (rate != 48000 || len(channels[0]) != c.frames) {
+		if err == nil && (rate != 48000 || len(channels[0]) != test.frames) {
 			t.Errorf("%s: %d frames at %d Hz", name, len(channels[0]), rate)
 		}
-		if err == nil && c.frames == 4 && channels[0][1] != -0.5 {
+		if err == nil && test.frames == 4 && channels[0][1] != -0.5 {
 			t.Errorf("%s: it plays %v", name, channels[0])
 		}
 	}
@@ -164,8 +164,8 @@ func FuzzReadImpulse(f *testing.F) {
 		if err != nil {
 			return
 		}
-		for _, x := range channels {
-			for _, v := range x {
+		for _, samples := range channels {
+			for _, v := range samples {
 				if v-v != 0 {
 					t.Fatal("the response holds what is no number")
 				}

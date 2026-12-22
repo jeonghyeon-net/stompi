@@ -22,7 +22,7 @@ var intervals = [5][2]float32{{2, 2}, {1.5, 1.5}, {2, 1.5}, {0.5, 0.5}, {2, 0.5}
 type crystals struct {
 	echo
 	cuts
-	steep  signal.SVF
+	steep  signal.StateVariable
 	line   *signal.Delay
 	grains [4]grain // two for each side, half a grain apart
 	next   int      // frames until the next one starts

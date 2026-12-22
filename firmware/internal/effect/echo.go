@@ -163,7 +163,7 @@ func (t *tuned) next(hz float32) float32 {
 
 // cuts are the filters of a loop, which take away more with every repeat.
 type cuts struct {
-	low, high   signal.SVF
+	low, high   signal.StateVariable
 	least, most tuned
 }
 

@@ -30,7 +30,7 @@ func (t *transient) gains(g, l, r, p []float32) {
 		t.late, t.long, t.ready = -120, -120, true
 	}
 	release, late, long, smooth := pace(30), pace(p[1]), pace(4000), pace(1)
-	level := signal.DB(p[3])
+	level := signal.Gain(p[3])
 	for i := range g {
 		now := ride(&t.peak, louder(l[i], r[i]), release)
 		t.late = min(now, max(t.late, -80)+late*(now-t.late))

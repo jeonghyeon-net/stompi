@@ -52,7 +52,7 @@ type looper struct {
 	late      float32 // so long before now, from 0 to 1
 	past      float32
 	open, dub float32 // how far the loop is heard, and overdubbed
-	dull      signal.SVF
+	dull      signal.StateVariable
 	level     signal.Smooth
 	keep      signal.Smooth
 }
@@ -73,7 +73,7 @@ func (k *looper) Process(x, p []float32, c *Context) {
 		k.want = want
 		k.press(p, c)
 	}
-	level, keep := signal.DB(p[1]), p[2]/100
+	level, keep := signal.Gain(p[1]), p[2]/100
 	speed := float32(1) - 0.5*p[3]
 	if p[4] > 0.5 {
 		speed = -speed

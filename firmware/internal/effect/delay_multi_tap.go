@@ -53,7 +53,7 @@ func (m *multitap) ProcessStereo(l, r, p []float32, c *Context) {
 		m.taps[i].aim(m.time * pattern[i])
 		// 24 dB from the first to the last at an end
 		along := p[7] / 100 * (float32(i)/(tapped-1) - 0.5)
-		levels[i] = min(signal.DB(-24*along), 1.5) * 0.7
+		levels[i] = min(signal.Gain(-24*along), 1.5) * 0.7
 	}
 	m.last.aim(m.time)
 	for i := range l {

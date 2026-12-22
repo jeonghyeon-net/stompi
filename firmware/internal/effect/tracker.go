@@ -9,7 +9,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 // (2002). Comparing no more than a period or so makes it know a note within
 // about two periods.
 type tracker struct {
-	filter [2]signal.SVF
+	filter [2]signal.StateVariable
 	past   [2 * trackSize]float32
 	at     int
 	frames int

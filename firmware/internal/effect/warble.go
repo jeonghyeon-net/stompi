@@ -23,7 +23,7 @@ func init() {
 // adds no hiss.
 type warble struct {
 	lfo     lfo
-	flutter [2]signal.LFO
+	flutter [2]signal.Oscillator
 	knobs   eased
 	dice    dice
 	sides   [2]struct {

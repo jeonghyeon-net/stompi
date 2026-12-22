@@ -7,55 +7,55 @@ import (
 	"testing"
 )
 
-// reference is a recursive FFT in float64.
-func reference(x []complex128) []complex128 {
-	n := len(x)
-	if n == 1 {
-		return []complex128{x[0]}
+// reference is a recursive transform in float64.
+func reference(input []complex128) []complex128 {
+	size := len(input)
+	if size == 1 {
+		return []complex128{input[0]}
 	}
-	even, odd := make([]complex128, n/2), make([]complex128, n/2)
-	for i := range n / 2 {
-		even[i], odd[i] = x[2*i], x[2*i+1]
+	even, odd := make([]complex128, size/2), make([]complex128, size/2)
+	for i := range size / 2 {
+		even[i], odd[i] = input[2*i], input[2*i+1]
 	}
-	e, o := reference(even), reference(odd)
-	y := make([]complex128, n)
-	for k := range n / 2 {
-		t := cmplx.Rect(1, -2*math.Pi*float64(k)/float64(n)) * o[k]
-		y[k], y[k+n/2] = e[k]+t, e[k]-t
+	evens, odds := reference(even), reference(odd)
+	output := make([]complex128, size)
+	for k := range size / 2 {
+		t := cmplx.Rect(1, -2*math.Pi*float64(k)/float64(size)) * odds[k]
+		output[k], output[k+size/2] = evens[k]+t, evens[k]-t
 	}
-	return y
+	return output
 }
 
 // dft is the definition, for the sizes for which it is quick enough.
-func dft(x []complex128) []complex128 {
-	y := make([]complex128, len(x))
-	for k := range y {
-		for i, v := range x {
-			y[k] += v * cmplx.Rect(1, -2*math.Pi*float64(k*i%len(x))/float64(len(x)))
+func plain(input []complex128) []complex128 {
+	output := make([]complex128, len(input))
+	for k := range output {
+		for i, v := range input {
+			output[k] += v * cmplx.Rect(1, -2*math.Pi*float64(k*i%len(input))/float64(len(input)))
 		}
 	}
-	return y
+	return output
 }
 
-func TestFFT(t *testing.T) {
-	r := rand.New(rand.NewPCG(5, 6))
+func TestTransform(t *testing.T) {
+	random := rand.New(rand.NewPCG(5, 6))
 	for n := 64; n <= 1<<17; n *= 2 {
-		x, z := make([]float32, n), make([]complex128, n)
-		for i := range x {
-			x[i] = r.Float32()*2 - 1
-			z[i] = complex(float64(x[i]), 0)
+		samples, complexes := make([]float32, n), make([]complex128, n)
+		for i := range samples {
+			samples[i] = random.Float32()*2 - 1
+			complexes[i] = complex(float64(samples[i]), 0)
 		}
-		want := reference(z)
+		want := reference(complexes)
 		if n <= 2048 {
-			want = dft(z)
+			want = plain(complexes)
 		}
-		f := NewFFT(n)
+		fourier := NewTransform(n)
 		spectrum := make([]float32, n)
-		f.Forward(spectrum, x)
+		fourier.Forward(spectrum, samples)
 		var worst, most float64
 		for k := 0; k <= n/2; k++ {
-			re, im := place(k % (n / 2))
-			got := complex(float64(spectrum[re]), float64(spectrum[im]))
+			real, imaginary := place(k % (n / 2))
+			got := complex(float64(spectrum[real]), float64(spectrum[imaginary]))
 			switch k {
 			case 0:
 				got = complex(float64(spectrum[0]), 0)
@@ -66,10 +66,10 @@ func TestFFT(t *testing.T) {
 			most = max(most, cmplx.Abs(want[k]))
 		}
 		back := make([]float32, n)
-		f.Inverse(back, spectrum)
+		fourier.Inverse(back, spectrum)
 		var round float64
-		for i := range x {
-			round = max(round, math.Abs(float64(back[i])/float64(n)-float64(x[i])))
+		for i := range samples {
+			round = max(round, math.Abs(float64(back[i])/float64(n)-float64(samples[i])))
 		}
 		t.Logf("%5d: %.1e of the peak bin, %.1e back", n, worst/most, round)
 		if worst/most > 1e-5 || round > 1e-5 {
@@ -78,11 +78,11 @@ func TestFFT(t *testing.T) {
 	}
 }
 
-func BenchmarkFFT(b *testing.B) {
-	f := NewFFT(128)
-	x, s := make([]float32, 128), make([]float32, 128)
+func BenchmarkTransform(b *testing.B) {
+	fourier := NewTransform(128)
+	samples, spectrum := make([]float32, 128), make([]float32, 128)
 	for b.Loop() {
-		f.Forward(s, x)
-		f.Inverse(x, s)
+		fourier.Forward(spectrum, samples)
+		fourier.Inverse(samples, spectrum)
 	}
 }

@@ -44,7 +44,7 @@ func (a *autowah) ProcessStereo(l, r, p []float32, c *Context) { a.play([][]floa
 
 func (a *autowah) play(sides [][]float32, p []float32) {
 	a.times(p[6], p[7])
-	kind, sensitivity, base, drive := choice(p[0], 3), 3*signal.DB(p[2]), signal.Log2(p[3]), signal.DB(p[8])
+	kind, sensitivity, base, drive := choice(p[0], 3), 3*signal.Gain(p[2]), signal.Log2(p[3]), signal.Gain(p[8])
 	level := makeup(drive)
 	for s, x := range sides {
 		a.over[s].Up(a.doubled[s][:], x)

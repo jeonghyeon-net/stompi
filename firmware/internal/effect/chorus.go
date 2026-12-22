@@ -32,7 +32,7 @@ type chorus struct {
 		at    [2]slide
 		near  slide
 		tint  tint
-		block signal.DCBlocker
+		block signal.OffsetBlocker
 		fb    slide
 		mix   mixer
 	}

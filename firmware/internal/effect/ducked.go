@@ -40,6 +40,6 @@ func (d *ducked) play(l, r, p []float32, _ *Context) {
 		speed = 2 * seconds / (p[2] / 1000)
 	}
 	cut = d.cut + min(speed, 1)*(cut-d.cut)
-	ramp(l, r, 1.6*signal.DB(-d.cut), 1.6*signal.DB(-cut))
+	ramp(l, r, 1.6*signal.Gain(-d.cut), 1.6*signal.Gain(-cut))
 	d.cut = cut
 }

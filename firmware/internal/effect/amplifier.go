@@ -59,7 +59,7 @@ type amplifier struct {
 	tone               toneStack
 	power              powerAmp
 	transformer, width signal.OnePole
-	load               signal.SVF
+	load               signal.StateVariable
 	depth, level       signal.Smooth
 	buf                [4 * MaxFrames]float32
 }
@@ -108,7 +108,7 @@ func (a *amplifier) Process(x, p []float32, _ *Context) {
 		}
 	}
 	s := a.set(a, knobs)
-	level := signal.DB(s.level + a.trim)
+	level := signal.Gain(s.level + a.trim)
 	if !a.ready {
 		a.ready = true
 		a.gain.Value, a.bright.Value, a.depth.Value, a.level.Value = s.gain, s.bright, s.depth, level
@@ -241,7 +241,7 @@ func (w *powerAmp) run(buf []float32, s *ampSettings) {
 }
 
 // taper turns a knob from 0 to 100 into a gain between two levels in dB.
-func taper(v, least, most float32) float32 { return signal.DB(between(v, least, most)) }
+func taper(v, least, most float32) float32 { return signal.Gain(between(v, least, most)) }
 
 func between(v, least, most float32) float32 { return least + v/100*(most-least) }
 

@@ -37,7 +37,7 @@ type limiter struct {
 }
 
 func (l *limiter) gains(g, left, right, p []float32) {
-	drive, ceiling := signal.DB(p[0]), signal.DB(p[1])
+	drive, ceiling := signal.Gain(p[0]), signal.Gain(p[1])
 	release := pace(p[2])
 	for i := range g {
 		most := l.drive.next(drive)

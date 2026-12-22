@@ -30,7 +30,7 @@ type pitchTape struct {
 	small  [2 * tapeSize / coarse]float32
 	at     int
 	sum    float32
-	low    [2]signal.SVF
+	low    [2]signal.StateVariable
 }
 
 func newPitchTape() pitchTape {

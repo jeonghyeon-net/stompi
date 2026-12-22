@@ -32,9 +32,9 @@ type rotary struct {
 	knobs  eased
 	drive  [2]signal.Twice
 	gain   [2]mixer // before and after the drive
-	split  [2]signal.SVF
+	split  [2]signal.StateVariable
 	rotors [2]struct { // the horn and the drum
-		signal.LFO
+		signal.Oscillator
 		hz    float32
 		sides [2]struct {
 			line           *signal.Delay

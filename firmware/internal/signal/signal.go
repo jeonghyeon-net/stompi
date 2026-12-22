@@ -4,8 +4,8 @@ package signal
 
 import "math"
 
-// DB returns the gain of a level in decibels.
-func DB(db float32) float32 { return Exp2(db * (math.Log2E * math.Ln10 / 20)) }
+// Gain returns the gain of a level in decibels.
+func Gain(decibels float32) float32 { return Exp2(decibels * (math.Log2E * math.Ln10 / 20)) }
 
 // Smooth moves a value towards its target in about 10 ms at 48 kHz, so that
 // turning a knob does not click.

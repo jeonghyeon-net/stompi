@@ -37,7 +37,7 @@ type wah struct {
 	mode                     crossfade
 	low, high, q, pedal, wet signal.Smooth
 	sensitivity              signal.Smooth
-	filter                   [2]signal.SVF
+	filter                   [2]signal.StateVariable
 	hz                       float32 // where the filter is, for the tests
 }
 
@@ -54,7 +54,7 @@ func (w *wah) play(sides [][]float32, p []float32, c *Context) {
 	w.mode.set(p[0])
 	w.times(p[5], p[6])
 	hz := sweepTarget(p[7], p[8], c)
-	sensitivity, low, high := signal.DB(p[1]), signal.Log2(p[2]), signal.Log2(p[3])
+	sensitivity, low, high := signal.Gain(p[1]), signal.Log2(p[2]), signal.Log2(p[3])
 	for i := range sides[0] {
 		level := w.next(center(sides, i) * w.sensitivity.Next(sensitivity))
 		phase := w.lfo.next(hz)

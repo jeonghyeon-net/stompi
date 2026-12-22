@@ -2,12 +2,12 @@ package signal
 
 import "math"
 
-// LFO is a slow oscillator for modulation. Its phase runs from 0 to 1.
-type LFO struct{ Phase float32 }
+// Oscillator is a slow oscillator for modulation. Its phase runs from 0 to 1.
+type Oscillator struct{ Phase float32 }
 
-// Next moves one frame on at hz and returns the phase.
-func (l *LFO) Next(hz float32) float32 {
-	l.Phase += hz / Rate
+// Next moves one frame on at a frequency and returns the phase.
+func (l *Oscillator) Next(frequency float32) float32 {
+	l.Phase += frequency / Rate
 	if l.Phase >= 1 {
 		l.Phase -= 1
 	}
@@ -16,24 +16,24 @@ func (l *LFO) Next(hz float32) float32 {
 
 // Sine returns the sine of a phase, between -1 and 1, to 0.1%.
 func Sine(phase float32) float32 {
-	x := phase - float32(math.Floor(float64(phase)))
+	part := phase - float32(math.Floor(float64(phase)))
 	// a parabola for each half, made rounder
-	if x < 0.5 {
-		y := 8*x - 16*x*x
+	if part < 0.5 {
+		y := 8*part - 16*part*part
 		return 0.775*y + 0.225*y*y
 	}
-	x -= 0.5
-	y := 8*x - 16*x*x
+	part -= 0.5
+	y := 8*part - 16*part*part
 	return -(0.775*y + 0.225*y*y)
 }
 
 // Triangle returns a triangle of a phase, between -1 and 1.
 func Triangle(phase float32) float32 {
-	x := phase - float32(math.Floor(float64(phase)))
-	if x < 0.5 {
-		return 4*x - 1
+	part := phase - float32(math.Floor(float64(phase)))
+	if part < 0.5 {
+		return 4*part - 1
 	}
-	return 3 - 4*x
+	return 3 - 4*part
 }
 
 // Envelope follows the level of a sound, rising and falling in given times.
@@ -49,8 +49,8 @@ func (e *Envelope) Times(attack, release float32) {
 }
 
 // Next follows one frame on.
-func (e *Envelope) Next(x float32) float32 {
-	way := max(x, -x) - e.Level
+func (e *Envelope) Next(sample float32) float32 {
+	way := max(sample, -sample) - e.Level
 	if way > 0 {
 		e.Level += e.attack * way
 	} else {

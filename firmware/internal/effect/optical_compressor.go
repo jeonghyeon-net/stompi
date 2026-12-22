@@ -31,7 +31,7 @@ type opto struct {
 	doubled                      [2 * MaxFrames]float32
 	tube                         [2]struct {
 		over signal.Twice
-		dc   signal.DCBlocker
+		dc   signal.OffsetBlocker
 		top  signal.OnePole
 	}
 }
@@ -42,7 +42,7 @@ func (o *opto) gains(g, l, r, p []float32) {
 		slope = 12
 	}
 	attack, release, charge := pace(8), pace(60), pace(250)
-	gain := signal.DB(p[4])
+	gain := signal.Gain(p[4])
 	o.low[0].Tune(1000)
 	o.low[1].Tune(1000)
 	for i := range g {

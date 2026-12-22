@@ -6,8 +6,8 @@ import "math"
 // frequency from about 20 Hz up: two chains of allpass filters by Olli
 // Niemitalo, https://yehar.com/blog/?p=368
 type Hilbert struct {
-	a, b  [4]quarter
-	delay float32
+	first, second [4]quarter
+	delay         float32
 }
 
 var quarters = [2][4]float32{
@@ -18,31 +18,31 @@ var quarters = [2][4]float32{
 // quarter is the allpass (k - 1/z²) / (1 - k/z²).
 type quarter struct{ x1, x2, y1, y2 float32 }
 
-func (q *quarter) process(x, k float32) float32 {
-	y := k*(x+q.y2) - q.x2
-	q.x1, q.x2, q.y1, q.y2 = x, q.x1, y, q.y1
+func (q *quarter) process(sample, coefficient float32) float32 {
+	y := coefficient*(sample+q.y2) - q.x2
+	q.x1, q.x2, q.y1, q.y2 = sample, q.x1, y, q.y1
 	return y
 }
 
 // Process returns the cosine and the sine part of a frame.
-func (h *Hilbert) Process(x float32) (cos, sin float32) {
-	a, b := x, x
-	for i := range h.a {
-		a = h.a[i].process(a, quarters[0][i])
-		b = h.b[i].process(b, quarters[1][i])
+func (h *Hilbert) Process(sample float32) (cos, sin float32) {
+	first, second := sample, sample
+	for i := range h.first {
+		first = h.first[i].process(first, quarters[0][i])
+		second = h.second[i].process(second, quarters[1][i])
 	}
-	cos, h.delay = h.delay, a
-	return cos, -b
+	cos, h.delay = h.delay, first
+	return cos, -second
 }
 
 // Spin is a pure sine and cosine, cheap enough for a carrier.
-type Spin struct{ Cos, Sin, c, s float32 }
+type Spin struct{ Cos, Sin, stepCos, stepSin float32 }
 
 // Tune sets how fast it turns. Call it every few hundred frames at least,
 // which also keeps its level at 1.
-func (o *Spin) Tune(hz float32) {
-	s, c := math.Sincos(2 * math.Pi * float64(hz) / Rate)
-	o.s, o.c = float32(s), float32(c)
+func (o *Spin) Tune(frequency float32) {
+	s, c := math.Sincos(2 * math.Pi * float64(frequency) / Rate)
+	o.stepSin, o.stepCos = float32(s), float32(c)
 	size := o.Cos*o.Cos + o.Sin*o.Sin
 	if size == 0 {
 		o.Cos, size = 1, 1
@@ -52,5 +52,5 @@ func (o *Spin) Tune(hz float32) {
 }
 
 func (o *Spin) Next() {
-	o.Cos, o.Sin = o.Cos*o.c-o.Sin*o.s, o.Cos*o.s+o.Sin*o.c
+	o.Cos, o.Sin = o.Cos*o.stepCos-o.Sin*o.stepSin, o.Cos*o.stepSin+o.Sin*o.stepCos
 }

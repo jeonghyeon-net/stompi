@@ -27,12 +27,12 @@ type analog struct {
 	cuts
 	line        *signal.Delay
 	reel        reel
-	steep       [2]signal.SVF
+	steep       [2]signal.StateVariable
 	press, let  signal.Envelope
 	lfo         lfo
 	depth, bend signal.Smooth
 	preamp      preamp
-	still       signal.DCBlocker
+	still       signal.OffsetBlocker
 }
 
 func newAnalog() Block {
@@ -51,7 +51,7 @@ func (a *analog) Process(x, p []float32, c *Context) {
 	a.tune(p[4], min(p[5]*clock, 12000))
 	top := 1.3 * a.most.hz
 	a.steep[1].Tune(top, 0.6)
-	driven, depth := a.preamp.drive(x, signal.DB(p[6])), p[8]/100
+	driven, depth := a.preamp.drive(x, signal.Gain(p[6])), p[8]/100
 	bend := depth * min(0.15*a.reel.at, 0.008*Rate/max(p[7], 0.7))
 	for i, in := range x {
 		at := a.reel.next(a.time)

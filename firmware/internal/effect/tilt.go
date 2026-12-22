@@ -34,7 +34,7 @@ func (t *tilt) Process(x, p []float32, _ *Context) {
 	t.low.aim(signal.LowShelf, 130, flat, p[2])
 	t.high.aim(signal.HighShelf, 2500, flat, p[3])
 	t.air.aim(signal.HighShelf, 7000, 0.5, p[4])
-	level := signal.DB(p[5])
+	level := signal.Gain(p[5])
 	for i := range x {
 		x[i] = t.lean.process(x[i]) * t.level.next(level)
 	}

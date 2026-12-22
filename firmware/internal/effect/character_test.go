@@ -25,7 +25,7 @@ const (
 type picture [][bands]float64
 
 func listen(x []float32) picture {
-	fft := signal.NewFFT(hop)
+	fft := signal.NewTransform(hop)
 	var p picture
 	spectrum, frame := make([]float32, hop), make([]float32, hop)
 	for at := 0; at+hop <= len(x); at += hop {
@@ -37,7 +37,7 @@ func listen(x []float32) picture {
 		for k := 1; k < hop/2; k++ {
 			hz := float64(k) * Rate / hop
 			bark := 26.81*hz/(1960+hz) - 0.53
-			re := k&^3<<1 | k&3 // as the FFT keeps its bins
+			re := k&^3<<1 | k&3 // as the transform keeps its bins
 			power[min(max(int(bark), 0), bands-1)] += float64(spectrum[re]*spectrum[re] + spectrum[re+4]*spectrum[re+4])
 		}
 		var now [bands]float64

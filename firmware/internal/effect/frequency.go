@@ -31,7 +31,7 @@ type frequency struct {
 		hilbert signal.Hilbert
 		way     slide
 		low     signal.OnePole
-		block   signal.DCBlocker
+		block   signal.OffsetBlocker
 		mix     mixer
 		fb      slide
 	}

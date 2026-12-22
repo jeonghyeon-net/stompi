@@ -35,8 +35,8 @@ type acoustic struct {
 }
 
 type acousticSide struct {
-	wood        [len(woods)]signal.SVF
-	middle      signal.SVF
+	wood        [len(woods)]signal.StateVariable
+	middle      signal.StateVariable
 	air, bright signal.OnePole
 	over        signal.Twice
 	doubled     [2 * MaxFrames]float32
@@ -75,7 +75,7 @@ func (a *acoustic) play(sides [][]float32, p []float32) {
 		a.length = p[1] / 100
 		a.tune()
 	}
-	top := signal.DB(p[3]) - 1
+	top := signal.Gain(p[3]) - 1
 	for i := range sides[0] {
 		if a.size.next() {
 			a.tune()

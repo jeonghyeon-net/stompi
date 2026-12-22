@@ -29,7 +29,7 @@ func newGated() space {
 func (g *gated) play(l, r, p []float32, _ *Context) {
 	seconds := float32(len(l)) / Rate
 	hold := p[0] / 1000
-	if g.open += seconds; g.attack.next(l, r, signal.DB(p[2])) {
+	if g.open += seconds; g.attack.next(l, r, signal.Gain(p[2])) {
 		g.open = 0
 	}
 	g.first.play(l, r, 0.7)
@@ -39,7 +39,7 @@ func (g *gated) play(l, r, p []float32, _ *Context) {
 		// what the tank loses meanwhile is made up for, so that a flat
 		// burst is flat
 		db := 40*g.open + 0.3*p[3]*(along-0.5)
-		level = 0.9 * signal.DB(min(db, 15))
+		level = 0.9 * signal.Gain(min(db, 15))
 	}
 	speed := seconds / 0.002
 	if level < g.level {

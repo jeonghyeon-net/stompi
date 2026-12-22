@@ -21,12 +21,12 @@
 	VFMLA wr, xi, yi
 
 // func radix4first(y, x *float32, quarter int, turns *float32, n int)
-TEXT ·radix4first(SB), NOSPLIT, $0-40
-	MOVD y+0(FP), R0
-	MOVD x+8(FP), R1
+TEXT ·radix4First(SB), NOSPLIT, $0-40
+	MOVD output+0(FP), R0
+	MOVD input+8(FP), R1
 	MOVD quarter+16(FP), R2
 	MOVD turns+24(FP), R5
-	MOVD n+32(FP), R6
+	MOVD count+32(FP), R6
 	ADD  R2<<3, R1, R3
 	ADD  R2<<3, R3, R4
 	ADD  R2<<3, R4, R7
@@ -66,13 +66,13 @@ first:
 
 // func radix4(y, x *float32, quarter, s int, turns *float32, rows, n int)
 TEXT ·radix4(SB), NOSPLIT, $0-56
-	MOVD y+0(FP), R0
-	MOVD x+8(FP), R1
+	MOVD output+0(FP), R0
+	MOVD input+8(FP), R1
 	MOVD quarter+16(FP), R2
-	MOVD s+24(FP), R8
+	MOVD stride+24(FP), R8
 	MOVD turns+32(FP), R5
 	MOVD rows+40(FP), R6
-	MOVD n+48(FP), R9
+	MOVD count+48(FP), R9
 	ADD  R2<<3, R1, R3
 	ADD  R2<<3, R3, R4
 	ADD  R2<<3, R4, R7
@@ -123,10 +123,10 @@ four:
 
 // func radix2(y, x *float32, half, n int)
 TEXT ·radix2(SB), NOSPLIT, $0-32
-	MOVD y+0(FP), R0
-	MOVD x+8(FP), R1
+	MOVD output+0(FP), R0
+	MOVD input+8(FP), R1
 	MOVD half+16(FP), R2
-	MOVD n+24(FP), R6
+	MOVD count+24(FP), R6
 	ADD  R2<<3, R1, R3
 	ADD  R2<<3, R0, R4
 
@@ -153,10 +153,10 @@ two:
 // is (a+b-io)/2.
 TEXT ·split(SB), NOSPLIT, $0-40
 	MOVD  spectrum+0(FP), R0
-	MOVD  w+8(FP), R1
+	MOVD  work+8(FP), R1
 	MOVD  end+16(FP), R2
 	MOVD  turns+24(FP), R3
-	MOVD  n+32(FP), R6
+	MOVD  count+32(FP), R6
 	FMOVS $0.5, F31
 	VDUP  V31.S[0], V31.S4
 
@@ -188,11 +188,11 @@ apart:
 //
 // With o = (a-b)·conj(turn), w is a+b+io, its parts swapped.
 TEXT ·join(SB), NOSPLIT, $0-40
-	MOVD w+0(FP), R0
+	MOVD work+0(FP), R0
 	MOVD spectrum+8(FP), R1
 	MOVD end+16(FP), R2
 	MOVD turns+24(FP), R3
-	MOVD n+32(FP), R6
+	MOVD count+32(FP), R6
 
 both:
 	VLD1.P 32(R1), [V0.S4, V1.S4]
@@ -220,9 +220,9 @@ both:
 
 // func swap(y, x *float32, n int)
 TEXT ·swap(SB), NOSPLIT, $0-24
-	MOVD y+0(FP), R0
-	MOVD x+8(FP), R1
-	MOVD n+16(FP), R6
+	MOVD output+0(FP), R0
+	MOVD input+8(FP), R1
+	MOVD count+16(FP), R6
 
 pair:
 	VLD1.P 32(R1), [V0.S4, V1.S4]

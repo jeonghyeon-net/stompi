@@ -33,7 +33,7 @@ func (b *boost) Process(x, p []float32, _ *Context) {
 	b.bell.aim(signal.Bell, 800, 0.7, v[1])
 	b.cut.aim(signal.HighPass, p[2], 0.7071, 0)
 	filtered(x, &b.shelf, &b.bell, &b.cut)
-	b.gain.Scale(x, signal.DB(p[0]+v[2])/2)
+	b.gain.Scale(x, signal.Gain(p[0]+v[2])/2)
 	w := b.up(x)
 	b.bend.Process(w)
 	b.down(x, w)

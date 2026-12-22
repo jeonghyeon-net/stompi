@@ -21,11 +21,11 @@ func Swing(modes []Modes, heard [][4]float32, struck []float32) {
 
 func swingPlain(modes []Modes, heard [][4]float32, struck []float32) {
 	for i := range modes {
-		m := &modes[i]
-		for frame, x := range struck {
-			for j, now := range m.now {
-				m.now[j], m.was[j] = x*m.Gain[j]+m.Turn[j]*now+m.Fall[j]*m.was[j], now
-				heard[frame][j&3] += m.now[j]
+		sixteen := &modes[i]
+		for frame, strike := range struck {
+			for j, now := range sixteen.now {
+				sixteen.now[j], sixteen.was[j] = strike*sixteen.Gain[j]+sixteen.Turn[j]*now+sixteen.Fall[j]*sixteen.was[j], now
+				heard[frame][j&3] += sixteen.now[j]
 			}
 		}
 	}

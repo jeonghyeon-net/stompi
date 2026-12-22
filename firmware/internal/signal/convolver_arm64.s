@@ -26,8 +26,8 @@
 // func multiply(sum, x, h *float32, blocks, room, at, parts int)
 TEXT ·multiply(SB), NOSPLIT, $0-56
 	MOVD sum+0(FP), R0
-	MOVD x+8(FP), R1
-	MOVD h+16(FP), R2
+	MOVD input+8(FP), R1
+	MOVD response+16(FP), R2
 	MOVD blocks+24(FP), R3
 	MOVD room+32(FP), R4
 	MOVD at+40(FP), R5
@@ -71,11 +71,11 @@ sum:
 	RET
 
 // func fir(y, x, h *float32, n, taps int)
-TEXT ·fir(SB), NOSPLIT, $0-40
-	MOVD y+0(FP), R0
-	MOVD x+8(FP), R1
-	MOVD h+16(FP), R2
-	MOVD n+24(FP), R3
+TEXT ·convolve(SB), NOSPLIT, $0-40
+	MOVD output+0(FP), R0
+	MOVD input+8(FP), R1
+	MOVD response+16(FP), R2
+	MOVD count+24(FP), R3
 	MOVD taps+32(FP), R4
 	MOVD $-4, R9
 
@@ -127,9 +127,9 @@ done:
 
 // func accumulate(y, x *float32, n int)
 TEXT ·accumulate(SB), NOSPLIT, $0-24
-	MOVD y+0(FP), R0
-	MOVD x+8(FP), R1
-	MOVD n+16(FP), R3
+	MOVD output+0(FP), R0
+	MOVD input+8(FP), R1
+	MOVD count+16(FP), R3
 
 eight:
 	SUBS   $8, R3
@@ -158,9 +158,9 @@ out:
 
 // func dot(x, h *float32, n int) float32
 TEXT ·dot(SB), NOSPLIT, $0-28
-	MOVD x+0(FP), R0
-	MOVD h+8(FP), R1
-	MOVD n+16(FP), R3
+	MOVD input+0(FP), R0
+	MOVD response+8(FP), R1
+	MOVD count+16(FP), R3
 	VEOR V0.B16, V0.B16, V0.B16
 	VEOR V1.B16, V1.B16, V1.B16
 	VEOR V2.B16, V2.B16, V2.B16

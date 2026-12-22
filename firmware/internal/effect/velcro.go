@@ -42,7 +42,7 @@ func (g *velcro) Process(x, p []float32, _ *Context) {
 	g.tone.aim(signal.LowPass, 5000, 0.7071, 0)
 	g.part(x, p)
 	g.coupling.HighPass(x)
-	gain, gate := turned(p[0], 4, 200), signal.DB(p[2])
+	gain, gate := turned(p[0], 4, 200), signal.Gain(p[2])
 	for i, v := range x {
 		e, s := g.fast.Next(v), g.slow.Next(v)
 		// it opens at the gate and shuts 6 dB below

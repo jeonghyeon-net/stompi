@@ -41,5 +41,5 @@ func (e *parametric) Process(x, p []float32, _ *Context) {
 	e.bands[5].aim(signal.LowPass, p[11], flat, 0)
 	b := &e.bands
 	filtered(x, &b[0], &b[1], &b[2], &b[3], &b[4], &b[5])
-	e.level.Scale(x, signal.DB(p[12]))
+	e.level.Scale(x, signal.Gain(p[12]))
 }

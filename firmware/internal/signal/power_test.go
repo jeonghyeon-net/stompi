@@ -26,17 +26,17 @@ func TestLog2(t *testing.T) {
 }
 
 func TestAllpass(t *testing.T) {
-	g := AllpassGain(1000)
-	for _, hz := range []float64{50, 1000, 15000} {
-		var a Allpass
-		near(t, "allpass at some Hz", gain(hz, func(x float32) float32 { return a.Process(x, g) }), 0, 0.01)
+	coefficient := AllpassGain(1000)
+	for _, frequency := range []float64{50, 1000, 15000} {
+		var allpass Allpass
+		near(t, "allpass at some Hz", gain(frequency, func(sample float32) float32 { return allpass.Process(sample, coefficient) }), 0, 0.01)
 	}
 	// at its frequency the phase is -90°: a sine comes out as minus a cosine
-	var a Allpass
+	var allpass Allpass
 	var dot float64
 	for i := range Rate {
 		w := 2 * math.Pi * 1000 * float64(i) / Rate
-		y := a.Process(float32(math.Sin(w)), g)
+		y := allpass.Process(float32(math.Sin(w)), coefficient)
 		if i >= Rate/2 {
 			dot += float64(y) * math.Cos(w)
 		}

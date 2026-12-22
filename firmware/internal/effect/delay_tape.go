@@ -35,14 +35,14 @@ type tape struct {
 	line               *signal.Delay
 	reel               reel
 	heads              [6]signal.Smooth
-	slow, fast         signal.LFO
+	slow, fast         signal.Oscillator
 	drift, drops       drift
 	wow, flutter, worn signal.Smooth
 	preamp             preamp
 	dull               [2]signal.OnePole
 	age                tuned
 	bump               signal.Section
-	still              signal.DCBlocker
+	still              signal.OffsetBlocker
 	out                [MaxFrames]float32
 }
 
@@ -63,7 +63,7 @@ func (t *tape) Process(x, p []float32, c *Context) {
 	for i := range t.dull {
 		t.dull[i].Tune(hz)
 	}
-	driven := t.preamp.drive(x, signal.DB(p[10]))
+	driven := t.preamp.drive(x, signal.Gain(p[10]))
 	out := t.out[:len(x)]
 	for i := range x {
 		w, f := follow(&t.wow, wow), follow(&t.flutter, flutter)

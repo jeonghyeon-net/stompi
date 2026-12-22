@@ -30,7 +30,7 @@ type hum struct {
 	knobs [4]float32 // Hz, how many, how deep, Hz wide
 	hiss  ease
 	peak  float32
-	top   signal.SVF
+	top   signal.StateVariable
 }
 
 // tune moves the notches a slab on to where the knobs are.

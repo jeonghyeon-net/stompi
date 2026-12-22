@@ -4,7 +4,7 @@
 TEXT ·octave(SB), NOSPLIT, $0-32
 	MOVD  fours+0(FP), R0
 	MOVD  count+8(FP), R1
-	FMOVS x+16(FP), F31
+	FMOVS sample+16(FP), F31
 	VDUP  V31.S[0], V31.S4
 	FMOVS rise+20(FP), F30
 	VDUP  V30.S[0], V30.S4

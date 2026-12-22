@@ -21,14 +21,14 @@ var (
 // frames of the doubled rate each way, 75 µs in all.
 type Twice struct{ up, down [4][2]float32 }
 
-// Up makes twice as many frames of x.
-func (t *Twice) Up(doubled, x []float32) {
-	double4(&doubled[:2*len(x)][0], &x[0], len(x), &wide, &t.up)
+// Up makes twice as many samples.
+func (t *Twice) Up(doubled, samples []float32) {
+	double4(&doubled[:2*len(samples)][0], &samples[0], len(samples), &wide, &t.up)
 }
 
-// Down makes the frames of x of twice as many.
-func (t *Twice) Down(x, doubled []float32) {
-	halve4(&x[0], &doubled[:2*len(x)][0], len(x), &wide, &t.down)
+// Down makes samples of twice as many.
+func (t *Twice) Down(samples, doubled []float32) {
+	halve4(&samples[0], &doubled[:2*len(samples)][0], len(samples), &wide, &t.down)
 }
 
 // Quad is Twice at four times the rate, for curves that clip hard. It delays
@@ -39,16 +39,16 @@ type Quad struct {
 	half     [512]float32
 }
 
-// Up makes four times as many frames of x in v. x may hold 256 frames.
-func (q *Quad) Up(v, x []float32) {
-	q.outer.Up(q.half[:], x)
-	double2(&v[:4*len(x)][0], &q.half[0], 2*len(x), &narrow, &q.up)
+// Up makes four times as many samples, of 256 at most.
+func (q *Quad) Up(quadrupled, samples []float32) {
+	q.outer.Up(q.half[:], samples)
+	double2(&quadrupled[:4*len(samples)][0], &q.half[0], 2*len(samples), &narrow, &q.up)
 }
 
-// Down makes the frames of x of four times as many in v.
-func (q *Quad) Down(x, v []float32) {
-	halve2(&q.half[0], &v[:4*len(x)][0], 2*len(x), &narrow, &q.down)
-	q.outer.Down(x, q.half[:])
+// Down makes samples of four times as many.
+func (q *Quad) Down(samples, quadrupled []float32) {
+	halve2(&q.half[0], &quadrupled[:4*len(samples)][0], 2*len(samples), &narrow, &q.down)
+	q.outer.Down(samples, q.half[:])
 }
 
 // These are in oversample_arm64.s: each has a chain of 4 or 2 sections for the

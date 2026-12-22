@@ -5,36 +5,36 @@ import "math"
 // Rate is the number of frames a second.
 const Rate = 48000
 
-// SVF is a state variable filter in the topology-preserving form of Vadim
+// StateVariable is a state variable filter in the topology-preserving form of Vadim
 // Zavalishin's "The Art of VA Filter Design", which stays stable and quiet
 // while its frequency moves at audio rate, as in a wah or a phaser.
-type SVF struct {
-	k, a1, a2, a3 float32
-	s1, s2        float32
+type StateVariable struct {
+	damping, a1, a2, a3 float32
+	s1, s2              float32
 }
 
-// Tune sets the frequency and the resonance (q 0.5 to 20).
-func (f *SVF) Tune(hz, q float32) {
-	g, k := Tan(math.Pi/Rate*min(hz, Rate*0.49)), 1/q
+// Tune sets the frequency and the resonance (quality 0.5 to 20).
+func (f *StateVariable) Tune(frequency, quality float32) {
+	g, k := Tan(math.Pi/Rate*min(frequency, Rate*0.49)), 1/quality
 	a := 1 / (1 + g*(g+k))
-	f.k, f.a1, f.a2, f.a3 = k, a, g*a, g*g*a
+	f.damping, f.a1, f.a2, f.a3 = k, a, g*a, g*g*a
 }
 
 // Follow takes the frequency and the resonance of another filter.
-func (f *SVF) Follow(other *SVF) {
-	f.k, f.a1, f.a2, f.a3 = other.k, other.a1, other.a2, other.a3
+func (f *StateVariable) Follow(other *StateVariable) {
+	f.damping, f.a1, f.a2, f.a3 = other.damping, other.a1, other.a2, other.a3
 }
 
 // Process filters a frame and returns its low, band and high pass outputs.
-func (f *SVF) Process(x float32) (low, band, high float32) {
-	v3 := x - f.s2
+func (f *StateVariable) Process(sample float32) (low, band, high float32) {
+	v3 := sample - f.s2
 	v1 := f.a1*f.s1 + f.a2*v3
 	v2 := f.s2 + f.a2*f.s1 + f.a3*v3
 	f.s1, f.s2 = 2*v1-f.s1, 2*v2-f.s2
-	return v2, v1, x - f.k*v1 - v2
+	return v2, v1, sample - f.damping*v1 - v2
 }
 
-func (f *SVF) Reset() { f.s1, f.s2 = 0, 0 }
+func (f *StateVariable) Reset() { f.s1, f.s2 = 0, 0 }
 
 // Tan is math.Tan from 0 to 1.54 (the frequencies up to 0.49 of the rate),
 // to 0.1%, and cheap enough for every frame: Lambert's continued fraction.
@@ -44,31 +44,31 @@ func Tan(x float32) float32 {
 }
 
 // OnePole is a filter of first order, in the topology-preserving form.
-type OnePole struct{ g, s float32 }
+type OnePole struct{ gain, state float32 }
 
-func (f *OnePole) Tune(hz float32) {
-	g := Tan(math.Pi * min(hz, Rate*0.49) / Rate)
-	f.g = g / (1 + g)
+func (f *OnePole) Tune(frequency float32) {
+	g := Tan(math.Pi * min(frequency, Rate*0.49) / Rate)
+	f.gain = g / (1 + g)
 }
 
 // Process returns the low and the high pass of a frame.
-func (f *OnePole) Process(x float32) (low, high float32) {
-	v := f.g * (x - f.s)
-	low = v + f.s
-	f.s = low + v
-	return low, x - low
+func (f *OnePole) Process(sample float32) (low, high float32) {
+	v := f.gain * (sample - f.state)
+	low = v + f.state
+	f.state = low + v
+	return low, sample - low
 }
 
-func (f *OnePole) Reset() { f.s = 0 }
+func (f *OnePole) Reset() { f.state = 0 }
 
-// DCBlocker takes away what does not move, below about 5 Hz.
-type DCBlocker struct{ x1, y1 float32 }
+// OffsetBlocker takes away what does not move, below about 5 Hz.
+type OffsetBlocker struct{ x1, y1 float32 }
 
-// Settle takes x as what does not move, as if it had always come in.
-func (d *DCBlocker) Settle(x float32) { d.x1, d.y1 = x, 0 }
+// Settle takes a level as what does not move, as if it had always come in.
+func (d *OffsetBlocker) Settle(level float32) { d.x1, d.y1 = level, 0 }
 
-func (d *DCBlocker) Process(x float32) float32 {
-	y := x - d.x1 + 0.99935*d.y1
-	d.x1, d.y1 = x, y
-	return y
+func (d *OffsetBlocker) Process(sample float32) float32 {
+	output := sample - d.x1 + 0.99935*d.y1
+	d.x1, d.y1 = sample, output
+	return output
 }

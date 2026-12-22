@@ -5,31 +5,31 @@ package signal
 // frame before.
 
 // LowPass leaves the low pass of a block in it.
-func (f *OnePole) LowPass(x []float32) {
-	s, a, b, c, d := f.s, 1-2*f.g, 2*f.g, 1-f.g, f.g
-	for i, v := range x {
-		x[i] = c*s + d*v
-		s = a*s + b*v
+func (f *OnePole) LowPass(samples []float32) {
+	state, a, b, c, d := f.state, 1-2*f.gain, 2*f.gain, 1-f.gain, f.gain
+	for i, v := range samples {
+		samples[i] = c*state + d*v
+		state = a*state + b*v
 	}
-	f.s = s
+	f.state = state
 }
 
 // HighPass leaves the high pass of a block in it.
-func (f *OnePole) HighPass(x []float32) {
-	s, a, b, c := f.s, 1-2*f.g, 2*f.g, 1-f.g
-	for i, v := range x {
-		x[i] = c * (v - s)
-		s = a*s + b*v
+func (f *OnePole) HighPass(samples []float32) {
+	state, a, b, c := f.state, 1-2*f.gain, 2*f.gain, 1-f.gain
+	for i, v := range samples {
+		samples[i] = c * (v - state)
+		state = a*state + b*v
 	}
-	f.s = s
+	f.state = state
 }
 
 // Scale turns a block up or down to a gain, as it moves there.
-func (s *Smooth) Scale(x []float32, gain float32) {
+func (s *Smooth) Scale(samples []float32, gain float32) {
 	now, step := s.Value, 0.002*gain
-	for i, v := range x {
+	for i, v := range samples {
 		now = 0.998*now + step
-		x[i] = v * now
+		samples[i] = v * now
 	}
 	s.Value = now
 }

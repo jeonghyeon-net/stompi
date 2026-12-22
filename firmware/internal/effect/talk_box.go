@@ -30,7 +30,7 @@ var formantLevels = [3]float32{1, 1.4, 1.2}
 type talkbox struct {
 	motion
 	clip                         [2]signal.SoftClip
-	mouth                        [2][3]signal.SVF
+	mouth                        [2][3]signal.StateVariable
 	from, to                     [3]signal.Smooth
 	morph, size, q, in, out, wet signal.Smooth
 }
@@ -49,7 +49,7 @@ func (t *talkbox) ProcessStereo(l, r, p []float32, c *Context) { t.play([][]floa
 
 func (t *talkbox) play(sides [][]float32, p []float32, c *Context) {
 	rate := t.aim(p[7:], c)
-	size, drive := signal.Log2(p[3]/100), signal.DB(p[5])
+	size, drive := signal.Log2(p[3]/100), signal.Gain(p[5])
 	loud := makeup(drive)
 	var from, to [3]float32
 	for i := range from {

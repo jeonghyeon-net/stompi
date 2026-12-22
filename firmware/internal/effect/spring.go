@@ -102,7 +102,7 @@ func (s *spring) play(l, r, p []float32, _ *Context) {
 	for first && s.behind > 0 {
 		s.tune(p[0], p[1], p[2])
 	}
-	drive := signal.DB(p[4])
+	drive := signal.Gain(p[4])
 	level := 0.0025 / float32(math.Sqrt(float64(drive)))
 	var in [slab/4 + 1]float32
 	n := 0

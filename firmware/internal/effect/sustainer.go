@@ -33,7 +33,7 @@ type sustainer struct {
 
 func (s *sustainer) gains(g, l, r, p []float32) {
 	attack, release := pace(p[1]), pace(p[2])
-	hold, level := pace(30), signal.DB(p[5])
+	hold, level := pace(30), signal.Gain(p[5])
 	for i := range g {
 		// the more it sustains, the harder it sings
 		most := s.most.next(0.44 * p[0])

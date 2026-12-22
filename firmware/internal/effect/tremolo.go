@@ -90,7 +90,7 @@ func (t *tremolo) ProcessStereo(l, r, p []float32, c *Context) {
 
 // halves turns the lows and the highs of a side.
 type halves struct {
-	split signal.SVF
+	split signal.StateVariable
 	gain  [2]slide
 }
 

@@ -24,8 +24,8 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 		channels = channels[:1]
 	}
 	var peak float32
-	for _, x := range channels {
-		for part := range gentle.Pieces(x) {
+	for _, samples := range channels {
+		for part := range gentle.Pieces(samples) {
 			for _, v := range part {
 				peak = max(peak, v, -v)
 			}
@@ -34,8 +34,8 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 	if peak < 1e-20 {
 		return nil, errors.New("the impulse response is silent")
 	}
-	for _, x := range channels {
-		for part := range gentle.Pieces(x) {
+	for _, samples := range channels {
+		for part := range gentle.Pieces(samples) {
 			for i := range part {
 				part[i] /= peak // which may be anything in floating point
 			}
@@ -43,37 +43,37 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 	}
 	peak = 1
 	start, end := math.MaxInt, 0
-	for _, x := range channels {
+	for _, samples := range channels {
 		// from 4 frames at the rate before it rises above -60 dB, which keeps
 		// its attack and phase
-		start = min(start, slices.IndexFunc(x, func(v float32) bool { return v > peak/1000 || v < -peak/1000 })&math.MaxInt)
+		start = min(start, slices.IndexFunc(samples, func(value float32) bool { return value > peak/1000 || value < -peak/1000 })&math.MaxInt)
 		// to the last 10 ms above -90 dB, about the noise of 16 bits
 		const noise = 3.2e-5
-		n := rate / 100
-		for at := (len(x) - 1) / n * n; at > end; at -= n {
+		stretch := rate / 100
+		for at := (len(samples) - 1) / stretch * stretch; at > end; at -= stretch {
 			var power float64
-			part := x[at:min(at+n, len(x))]
+			part := samples[at:min(at+stretch, len(samples))]
 			for _, v := range part {
 				power += float64(v) * float64(v)
 			}
 			if math.Sqrt(power/float64(len(part))) > noise*float64(peak) {
-				end = at + n
+				end = at + stretch
 			}
 		}
 	}
 	start = max(0, start-(4*rate+Rate-1)/Rate)
 	end = max(end, start+rate/100)
 	peak = 0
-	for c, x := range channels {
-		x = Resample(x[start:min(end, len(x))], float64(rate)/Rate)
-		for _, v := range x {
+	for c, samples := range channels {
+		samples = Resample(samples[start:min(end, len(samples))], float64(rate)/Rate)
+		for _, v := range samples {
 			peak = max(peak, v, -v)
 		}
-		channels[c] = x
+		channels[c] = samples
 	}
 	g := float32(min(1/loudness(channels), 4/float64(peak))) // no louder than +12 dB
-	for _, x := range channels {
-		for part := range gentle.Pieces(x) {
+	for _, samples := range channels {
+		for part := range gentle.Pieces(samples) {
 			for i := range part {
 				part[i] *= g
 			}
@@ -89,19 +89,19 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 // louder than a bright one, and on pink noise quieter. Each side of four
 // channels gets two of them.
 func loudness(channels [][]float32) float64 {
-	const n = 8192
-	fft, frame, spectrum := NewFFT(n), make([]float32, n), make([]float32, n)
+	const size = 8192
+	transform, frame, spectrum := NewTransform(size), make([]float32, size), make([]float32, size)
 	var power float64
-	for _, x := range channels {
-		for ; len(x) > 0; x = x[min(n, len(x)):] {
+	for _, samples := range channels {
+		for ; len(samples) > 0; samples = samples[min(size, len(samples)):] {
 			clear(frame)
-			copy(frame, x)
-			fft.Forward(spectrum, frame)
+			copy(frame, samples)
+			transform.Forward(spectrum, frame)
 			var weight, sum float64
-			for k := 80 * n / Rate; k <= 5000*n/Rate; k++ {
-				re, im := place(k)
+			for k := 80 * size / Rate; k <= 5000*size/Rate; k++ {
+				real, imaginary := place(k)
 				w := 1 / math.Sqrt(float64(k))
-				sum += w * (float64(spectrum[re])*float64(spectrum[re]) + float64(spectrum[im])*float64(spectrum[im]))
+				sum += w * (float64(spectrum[real])*float64(spectrum[real]) + float64(spectrum[imaginary])*float64(spectrum[imaginary]))
 				weight += w
 			}
 			power += sum / weight
@@ -110,16 +110,16 @@ func loudness(channels [][]float32) float64 {
 	return max(math.Sqrt(power/float64(min(len(channels), 2))), 1e-9)
 }
 
-// Resample reads a sound at another speed: step frames of x for each that it
+// Resample reads a sound at another speed: step samples for each that it
 // returns. It is a sinc in a Kaiser window (beta 9) with 32 zero crossings each
 // side, which passes up to 0.45 of the lower rate. It is for loading files, not
 // for the audio loop. https://ccrma.stanford.edu/~jos/resample/
-func Resample(x []float32, step float64) []float32 {
-	if step == 1 || len(x) == 0 {
-		return gentle.Clone(x)
+func Resample(samples []float32, step float64) []float32 {
+	if step == 1 || len(samples) == 0 {
+		return gentle.Clone(samples)
 	}
 	const zeros, beta = 32, 9.0
-	cut := 0.9 * min(1, 1/step) // of half the rate of x
+	cut := 0.9 * min(1, 1/step) // of half the rate of the samples
 	half := zeros / cut
 	taps := (2*int(math.Ceil(half)) + 3) &^ 3
 	// the phases that a simple ratio needs, or many to go between
@@ -134,84 +134,84 @@ func Resample(x []float32, step float64) []float32 {
 	norm := bessel(beta)
 	for p := range phases + 1 {
 		for k := range taps {
-			d := float64(k-taps/2+1) - float64(p)/float64(phases)
-			if math.Abs(d) >= half {
+			distance := float64(k-taps/2+1) - float64(p)/float64(phases)
+			if math.Abs(distance) >= half {
 				continue
 			}
 			sinc := cut
-			if d != 0 {
-				sinc = math.Sin(math.Pi*cut*d) / (math.Pi * d)
+			if distance != 0 {
+				sinc = math.Sin(math.Pi*cut*distance) / (math.Pi * distance)
 			}
-			table[p*taps+k] = float32(sinc * bessel(beta*math.Sqrt(1-d*d/half/half)) / norm)
+			table[p*taps+k] = float32(sinc * bessel(beta*math.Sqrt(1-distance*distance/half/half)) / norm)
 		}
 	}
-	padded := gentle.Make[float32](len(x) + 2*taps)
-	copy(padded[taps:], x)
-	y := gentle.Make[float32](int(float64(len(x)) / step))
-	for n := range y {
+	padded := gentle.Make[float32](len(samples) + 2*taps)
+	copy(padded[taps:], samples)
+	output := gentle.Make[float32](int(float64(len(samples)) / step))
+	for n := range output {
 		t := float64(n) * step
 		i := int(t)
 		phase := (t - float64(i)) * float64(phases)
 		p := int(phase)
-		from, h := &padded[taps+i-taps/2+1], table[p*taps:]
-		y[n] = dot(from, &h[0], taps)
+		from, response := &padded[taps+i-taps/2+1], table[p*taps:]
+		output[n] = dot(from, &response[0], taps)
 		if f := float32(phase - float64(p)); f > 1e-4 {
-			y[n] += f * (dot(from, &h[taps], taps) - y[n])
+			output[n] += f * (dot(from, &response[taps], taps) - output[n])
 		}
 	}
-	return y
+	return output
 }
 
 // bessel is the modified Bessel function of the first kind, of order 0.
 func bessel(x float64) float64 {
-	s, t := 1.0, 1.0
-	for k := 1; t > 1e-9*s; k++ {
-		t *= x / (2 * float64(k))
-		s += t * t
+	sum, term := 1.0, 1.0
+	for k := 1; term > 1e-9*sum; k++ {
+		term *= x / (2 * float64(k))
+		sum += term * term
 	}
-	return s
+	return sum
 }
 
 // MinimumPhase returns the response of the same spectrum whose energy comes as
 // early as it can, by way of its cepstrum (Oppenheim and Schafer,
 // "Discrete-Time Signal Processing", 13).
-func MinimumPhase(h []float32) []float32 {
-	n := 4096
-	for n < 8*len(h) && n < 1<<20 {
-		n *= 2
+func MinimumPhase(response []float32) []float32 {
+	size := 4096
+	for size < 8*len(response) && size < 1<<20 {
+		size *= 2
 	}
-	fft, x, s := NewFFT(n), gentle.Make[float32](n), gentle.Make[float32](n)
-	copy(x, h)
-	fft.Forward(s, x)
+	transform, frames, spectrum := NewTransform(size), gentle.Make[float32](size), gentle.Make[float32](size)
+	copy(frames, response)
+	transform.Forward(spectrum, frames)
 	var most float32
-	for k := 1; k < n/2; k++ {
-		re, im := place(k)
-		s[re], s[im] = s[re]*s[re]+s[im]*s[im], 0
-		most = max(most, s[re])
+	for k := 1; k < size/2; k++ {
+		real, imaginary := place(k)
+		spectrum[real], spectrum[imaginary] = spectrum[real]*spectrum[real]+spectrum[imaginary]*spectrum[imaginary], 0
+		most = max(most, spectrum[real])
 	}
-	s[0], s[4] = s[0]*s[0], s[4]*s[4]
-	log := func(v float32) float32 {
-		return 0.5 * float32(math.Log(float64(max(v, most*1e-12, 1e-30)))) / float32(n)
+	spectrum[0], spectrum[4] = spectrum[0]*spectrum[0], spectrum[4]*spectrum[4]
+	log := func(value float32) float32 {
+		return 0.5 * float32(math.Log(float64(max(value, most*1e-12, 1e-30)))) / float32(size)
 	}
-	top := log(s[4])
-	for k := 1; k < n/2; k++ {
-		re, _ := place(k)
-		s[re] = log(s[re])
+	top := log(spectrum[4])
+	for k := 1; k < size/2; k++ {
+		real, _ := place(k)
+		spectrum[real] = log(spectrum[real])
 	}
-	s[0], s[4] = log(s[0]), top
-	fft.Inverse(x, s)
-	for i := 1; i < n/2; i++ {
-		x[i] *= 2
+	spectrum[0], spectrum[4] = log(spectrum[0]), top
+	transform.Inverse(frames, spectrum)
+	for i := 1; i < size/2; i++ {
+		frames[i] *= 2
 	}
-	clear(x[n/2+1:])
-	fft.Forward(s, x)
-	s[0], s[4] = float32(math.Exp(float64(s[0]))/float64(n)), float32(math.Exp(float64(s[4]))/float64(n))
-	for k := 1; k < n/2; k++ {
-		re, im := place(k)
-		size := math.Exp(float64(s[re])) / float64(n)
-		sin, cos := math.Sincos(float64(s[im]))
-		s[re], s[im] = float32(size*cos), float32(size*sin)
+	clear(frames[size/2+1:])
+	transform.Forward(spectrum, frames)
+	spectrum[0], spectrum[4] = float32(math.Exp(float64(spectrum[0]))/float64(size)), float32(math.Exp(float64(spectrum[4]))/float64(size))
+	for k := 1; k < size/2; k++ {
+		real, imaginary := place(k)
+		magnitude := math.Exp(float64(spectrum[real])) / float64(size)
+		sin, cos := math.Sincos(float64(spectrum[imaginary]))
+		spectrum[real], spectrum[imaginary] = float32(magnitude*cos), float32(magnitude*sin)
 	}
-	fft.Inverse(x, s)
-	return x[:len(h)]
+	transform.Inverse(frames, spectrum)
+	return frames[:len(response)]
 }

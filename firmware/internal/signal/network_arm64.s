@@ -30,9 +30,9 @@
 // func mix(network *Network, y *[8][32]float32, l, r *float32, fours int)
 TEXT ·mix(SB), NOSPLIT, $0-40
 	MOVD  network+0(FP), R0
-	MOVD  y+8(FP), R1
-	MOVD  l+16(FP), R2
-	MOVD  r+24(FP), R3
+	MOVD  lines+8(FP), R1
+	MOVD  left+16(FP), R2
+	MOVD  right+24(FP), R3
 	MOVD  fours+32(FP), R4
 	MOVD  $128, R5
 	MOVD  R0, R6

@@ -75,8 +75,8 @@ func (e *Engine) SetMono(on bool) { e.mono.Store(on) }
 // SetGains sets how much louder the guitar comes in and the sound goes out,
 // in dB.
 func (e *Engine) SetGains(in, out float32) {
-	e.gains[0].Store(math.Float32bits(signal.DB(in)))
-	e.gains[1].Store(math.Float32bits(signal.DB(out)))
+	e.gains[0].Store(math.Float32bits(signal.Gain(in)))
+	e.gains[1].Store(math.Float32bits(signal.Gain(out)))
 }
 
 // Faults counts the blocks in which the chain made a number that is not one.

@@ -5,14 +5,14 @@ package signal
 
 // Householder reflects eight channels off their mean, which feeds each into
 // every other without loss, for N adds and one multiply.
-func Householder(x *[8]float32) {
+func Householder(channels *[8]float32) {
 	var sum float32
-	for _, v := range x {
+	for _, v := range channels {
 		sum += v
 	}
 	sum *= 2.0 / 8
-	for i := range x {
-		x[i] -= sum
+	for i := range channels {
+		channels[i] -= sum
 	}
 }
 
@@ -28,40 +28,40 @@ type Network struct {
 }
 
 // Mix takes what came out of the lines and turns it into what goes in, with
-// the left side in the even ones and the right side in the odd ones. Then l
-// and r have what came out.
-func (w *Network) Mix(y *[8][32]float32, l, r []float32) {
-	fours := len(l) / 4
+// the left side in the even ones and the right side in the odd ones. Then left
+// and right have what came out.
+func (w *Network) Mix(lines *[8][32]float32, left, right []float32) {
+	fours := len(left) / 4
 	if fours > 0 {
 		for i := range w.levels {
 			w.levels[i] = w.Level + float32(i)*w.Louder
 		}
-		mix(w, y, &l[0], &r[0], fours)
+		mix(w, lines, &left[0], &right[0], fours)
 	}
-	w.mix(y, l, r, 4*fours)
+	w.mix(lines, left, right, 4*fours)
 }
 
 // mix does what Mix does, from a frame on.
-func (w *Network) mix(y *[8][32]float32, l, r []float32, from int) {
-	for i := from; i < len(l); i++ {
-		var x [8]float32
-		for c := range x {
-			x[c] = y[c][i]
+func (w *Network) mix(lines *[8][32]float32, left, right []float32, from int) {
+	for i := from; i < len(left); i++ {
+		var channels [8]float32
+		for c := range channels {
+			channels[c] = lines[c][i]
 		}
-		in := [2]float32{l[i], r[i]}
+		in := [2]float32{left[i], right[i]}
 		level := w.Level + float32(i)*w.Louder
-		l[i], r[i] = level*(x[0]-x[2]+x[4]-x[6]), level*(x[1]-x[3]+x[5]-x[7])
+		left[i], right[i] = level*(channels[0]-channels[2]+channels[4]-channels[6]), level*(channels[1]-channels[3]+channels[5]-channels[7])
 		for apart := 1; apart < 8; apart *= 2 {
-			for c := range x {
+			for c := range channels {
 				if c&apart == 0 {
-					x[c], x[c+apart] = x[c]+x[c+apart], x[c]-x[c+apart]
+					channels[c], channels[c+apart] = channels[c]+channels[c+apart], channels[c]-channels[c+apart]
 				}
 			}
 		}
-		for c, v := range x {
+		for c, v := range channels {
 			w.bright[c] += w.Damp * (v - w.bright[c])
 			w.low[c] += w.Split * (w.bright[c] - w.low[c])
-			y[c][i] = w.Gain[c]*w.bright[c] + w.Lows[c]*w.low[c] + in[c&1]
+			lines[c][i] = w.Gain[c]*w.bright[c] + w.Lows[c]*w.low[c] + in[c&1]
 		}
 	}
 }
@@ -69,37 +69,37 @@ func (w *Network) mix(y *[8][32]float32, l, r []float32, from int) {
 // mix is in network_arm64.s.
 //
 //go:noescape
-func mix(network *Network, y *[8][32]float32, l, r *float32, fours int)
+func mix(network *Network, lines *[8][32]float32, left, right *float32, fours int)
 
 // Line delays by a whole number of frames, which may change only while it is
 // silent.
 type Line struct {
-	buf, store []float32
-	at         int
+	buffer, store []float32
+	at            int
 }
 
 // NewLine makes a line that may delay by up to most frames.
 func NewLine(most int) *Line {
-	s := make([]float32, max(most, 1))
-	return &Line{buf: s, store: s}
+	frames := make([]float32, max(most, 1))
+	return &Line{buffer: frames, store: frames}
 }
 
 // SetLength sets the delay and forgets the past.
 func (l *Line) SetLength(frames int) {
 	l.Clear()
-	l.buf, l.at = l.store[:min(max(frames, 1), len(l.store))], 0
+	l.buffer, l.at = l.store[:min(max(frames, 1), len(l.store))], 0
 }
 
 // Clear forgets the past.
 func (l *Line) Clear() { clear(l.store) }
 
 // Process puts a frame in and returns the one from the length ago.
-func (l *Line) Process(x float32) float32 {
-	y := l.buf[l.at]
-	l.buf[l.at] = x
+func (l *Line) Process(sample float32) float32 {
+	output := l.buffer[l.at]
+	l.buffer[l.at] = sample
 	l.at++
-	if l.at == len(l.buf) {
+	if l.at == len(l.buffer) {
 		l.at = 0
 	}
-	return y
+	return output
 }

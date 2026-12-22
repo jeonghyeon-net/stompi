@@ -108,7 +108,7 @@ func makeup(drive float32) float32 {
 // typed is a state variable filter for both sides whose type is a switch,
 // which fades from one to the next.
 type typed struct {
-	sides [2]signal.SVF
+	sides [2]signal.StateVariable
 	parts [3]signal.Smooth
 	q     signal.Smooth
 	level float32

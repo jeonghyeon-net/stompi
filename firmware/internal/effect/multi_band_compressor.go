@@ -83,8 +83,8 @@ func (m *multiband) process(x [2][]float32, sides int, p []float32) {
 // of fourth order. The lows go through the phase of the upper one too, so
 // that the parts add up flat.
 type threeBand struct {
-	a, b [3]signal.SVF
-	turn signal.SVF
+	a, b [3]signal.StateVariable
+	turn signal.StateVariable
 }
 
 func (t *threeBand) tune(low, high float32) {
@@ -105,7 +105,7 @@ func (t *threeBand) parts(x float32) (out [3]float32) {
 	return out
 }
 
-func part(f *[3]signal.SVF, x float32) (float32, float32) {
+func part(f *[3]signal.StateVariable, x float32) (float32, float32) {
 	l, _, h := f[0].Process(x)
 	l, _, _ = f[1].Process(l)
 	_, _, h = f[2].Process(h)

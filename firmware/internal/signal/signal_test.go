@@ -24,4 +24,4 @@ func TestFlushDenormals(t *testing.T) {
 }
 
 //go:noinline
-func divide(a, b float32) float32 { return a / b }
+func divide(first, second float32) float32 { return first / second }

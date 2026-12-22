@@ -115,7 +115,7 @@ func (r *micResponse) design(s micSpot) {
 	add(signal.LowShelf, 200, flat, (-3-11*near)*m.proximity)
 	add(signal.HighPass, s.low, flat, 0)
 	add(signal.LowPass, s.high, flat, 0)
-	r.level = signal.DB(b.trim + m.trim)
+	r.level = signal.Gain(b.trim + m.trim)
 	for i, way := range [2]float64{b.spread, 70} {
 		r.delay[i], r.gain[i] = 1, 0
 		if way > 0 {
@@ -254,7 +254,7 @@ func newSpeaker() *speaker { return &speaker{microphone: newMicrophone(), walls:
 
 func (s *speaker) Process(x, p []float32, _ *Context) {
 	// the further the microphone, the more it hears of the room
-	room, level := p[6]/100*(0.7+0.3*signal.Log2(p[3])/3.3), signal.DB(p[9])
+	room, level := p[6]/100*(0.7+0.3*signal.Log2(p[3])/3.3), signal.Gain(p[9])
 	if !s.ready {
 		s.ready, s.room.Value, s.level.Value = true, room, level
 	}

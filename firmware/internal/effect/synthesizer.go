@@ -36,7 +36,7 @@ type synth struct {
 	wave       crossfade
 	sweep      float32
 	cutoff     signal.Smooth // log2
-	filter     signal.SVF
+	filter     signal.StateVariable
 	sub        signal.Smooth
 	resonance  signal.Smooth
 	wet, dry   signal.Smooth

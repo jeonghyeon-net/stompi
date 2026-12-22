@@ -22,7 +22,7 @@ type filterDelay struct {
 	echo
 	line         *signal.Delay
 	head         head
-	svf, out     signal.SVF // one in the loop, one after it
+	svf, out     signal.StateVariable // one in the loop, one after it
 	lfo          lfo
 	kind         [3]signal.Smooth
 	hz, q, sweep signal.Smooth
