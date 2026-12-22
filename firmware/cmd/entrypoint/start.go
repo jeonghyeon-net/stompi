@@ -27,10 +27,12 @@ func start(sound *sound.Sound, rig *rig.Rig, debug *debug.Debug, bluetooth *blue
 	if err := rig.Start(database, card.Files()); err != nil {
 		log.Print("rig: ", err) // the pedal still plays, and can be mended
 	}
-	offline := wifi.Open(card.Boot)
+	opened := make(chan error, 1)
+	go func() { opened <- wifi.Open(card.Boot) }()
 	if err := bluetooth.Start(database, services(sound, rig, wifi, update, debug, tuner), rig.Receive); err != nil {
 		return err
 	}
+	offline := <-opened
 	if err := update.Keep(); err != nil {
 		return err
 	}
