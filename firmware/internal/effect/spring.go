@@ -25,13 +25,14 @@ func init() {
 // it. The modes run at a quarter of the rate, as a spring carries nothing
 // above 5 kHz.
 type spring struct {
-	in    [springTaps + slab]float32            // the frames that the filter spans, then new ones
-	out   [2][springTaps/4 + slab/4 + 1]float32 // the same at a quarter of the rate
-	phase int                                   // frames since the last one at a quarter of the rate
-	modes [3][springModes / 8]eightModes
-	on    [3]float32 // level of each spring
-	next  int        // which modes the knobs reach next
-	tuned bool
+	in     [springTaps + slab]float32            // the frames that the filter spans, then new ones
+	out    [2][springTaps/4 + slab/4 + 1]float32 // the same at a quarter of the rate
+	phase  int                                   // frames since the last one at a quarter of the rate
+	modes  [3][springModes / 16]dsp.Modes
+	on     [3]float32 // level of each spring
+	next   int        // which eight modes the knobs reach next
+	knobs  [3]float32
+	behind int // eights of modes that do not follow the knobs yet
 }
 
 const (
@@ -39,12 +40,6 @@ const (
 	springModes = 208
 	springRate  = Rate / 4
 )
-
-// eightModes are swings, each kept as its last two frames.
-type eightModes struct {
-	now, was         [8]float32
-	turn, fall, gain [8]float32
-}
 
 // springFilter keeps what is below 5.5 kHz, for the change of rate.
 var springFilter = func() (h [springTaps]float32) {
@@ -61,57 +56,51 @@ var springFilter = func() (h [springTaps]float32) {
 	return h
 }()
 
+// springPhases are its taps for each of the four frames that one at a quarter
+// of the rate becomes, from the last on.
+var springPhases = func() (h [4][springTaps / 4]float32) {
+	for i, v := range springFilter {
+		h[i%4][springTaps/4-1-i/4] = 4 * v
+	}
+	return h
+}()
+
 func newSpring() space { return &spring{} }
 
 // tune gives the next modes of every spring what the knobs say.
 func (s *spring) tune(tension, decay, drip float32) {
+	if knobs := [3]float32{tension, decay, drip}; s.knobs != knobs {
+		s.knobs, s.behind = knobs, springModes/8
+	}
+	next := s.next
+	s.next = (next + 1) % (springModes / 8)
+	if s.behind == 0 {
+		return
+	}
+	s.behind--
 	top := 2600 * math.Exp2(float64(tension)/100*0.9)
 	bend := (0.05 + 0.95*float64(drip)/100) * math.Pi / 2
 	for i := range s.modes {
-		m := &s.modes[i][s.next]
-		for j := range m.now {
-			n := float64(8*s.next+j) + 1.5
+		m := &s.modes[i][next/2]
+		for j := range len(m.Turn) / 2 {
+			n := float64(8*next+j) + 1.5
 			n += 0.05 * math.Sin(n*n*1.7+float64(i)) // no spring is even
 			hz := top * [3]float64{1, 0.8, 0.6}[i] * math.Sin(bend*n/(springModes+2)) / math.Sin(bend)
 			fall := math.Exp(-6.9078 * (0.95 + hz/4000) / (float64(decay) * springRate))
 			sin, cos := math.Sincos(2 * math.Pi * hz / springRate)
-			m.turn[j], m.fall[j] = float32(2*fall*cos), float32(-fall*fall)
+			j += next % 2 * 8
+			m.Turn[j], m.Fall[j] = float32(2*fall*cos), float32(-fall*fall)
 			// the last modes crowd together
-			m.gain[j] = float32(sin * min(1, 6*(1-n/springModes)))
+			m.Gain[j] = float32(sin * min(1, 6*(1-n/springModes)))
 		}
 	}
-	s.next = (s.next + 1) % (springModes / 8)
-}
-
-// play adds the swings, struck by in, to what is heard at the far end, where
-// neighbours swing against each other, and in the middle of the spring, where
-// every other one stands still.
-func (m *eightModes) play(in, end, middle []float32) {
-	a0, a1, a2, a3, a4, a5, a6, a7 := m.now[0], m.now[1], m.now[2], m.now[3], m.now[4], m.now[5], m.now[6], m.now[7]
-	b0, b1, b2, b3, b4, b5, b6, b7 := m.was[0], m.was[1], m.was[2], m.was[3], m.was[4], m.was[5], m.was[6], m.was[7]
-	end, middle = end[:len(in)], middle[:len(in)]
-	for i, x := range in {
-		b0, a0 = a0, x*m.gain[0]+m.turn[0]*a0+m.fall[0]*b0
-		b1, a1 = a1, x*m.gain[1]+m.turn[1]*a1+m.fall[1]*b1
-		b2, a2 = a2, x*m.gain[2]+m.turn[2]*a2+m.fall[2]*b2
-		b3, a3 = a3, x*m.gain[3]+m.turn[3]*a3+m.fall[3]*b3
-		b4, a4 = a4, x*m.gain[4]+m.turn[4]*a4+m.fall[4]*b4
-		b5, a5 = a5, x*m.gain[5]+m.turn[5]*a5+m.fall[5]*b5
-		b6, a6 = a6, x*m.gain[6]+m.turn[6]*a6+m.fall[6]*b6
-		b7, a7 = a7, x*m.gain[7]+m.turn[7]*a7+m.fall[7]*b7
-		even, odd := (a0+a2)+(a4+a6), (a1+a3)+(a5+a7)
-		end[i] += even - odd
-		middle[i] += (a0 - a2) + (a4 - a6)
-	}
-	m.now = [8]float32{a0, a1, a2, a3, a4, a5, a6, a7}
-	m.was = [8]float32{b0, b1, b2, b3, b4, b5, b6, b7}
 }
 
 func (s *spring) play(l, r, p []float32, _ *Context) {
+	first := s.knobs == [3]float32{}
 	s.tune(p[0], p[1], p[2])
-	for !s.tuned {
+	for first && s.behind > 0 {
 		s.tune(p[0], p[1], p[2])
-		s.tuned = s.next == 0
 	}
 	drive := dsp.DB(p[4])
 	level := 0.0025 / float32(math.Sqrt(float64(drive)))
@@ -120,11 +109,7 @@ func (s *spring) play(l, r, p []float32, _ *Context) {
 	for i := range l {
 		s.in[springTaps+i] = level * dsp.Tanh(drive*0.5*(l[i]+r[i]))
 		if (s.phase+i)%4 == 0 {
-			var sum float32
-			for j, v := range s.in[i+1 : i+1+springTaps] {
-				sum += springFilter[j] * v
-			}
-			in[n] = sum
+			in[n] = dsp.Dot(springFilter[:], s.in[i+1:][:springTaps])
 			n++
 		}
 	}
@@ -139,18 +124,18 @@ func (s *spring) play(l, r, p []float32, _ *Context) {
 			target = 1
 		}
 		if s.on[i] = towards(s.on[i], target, 0.02); s.on[i] == 0 {
-			s.modes[i] = [springModes / 8]eightModes{}
+			s.modes[i] = [springModes / 16]dsp.Modes{}
 			continue
 		}
-		var end, middle [slab/4 + 1]float32
-		for j := range s.modes[i] {
-			s.modes[i][j].play(in[:n], end[:n], middle[:n])
-		}
-		// each side hears one end of one spring and the middle of another
+		var heard [slab/4 + 1][4]float32
+		dsp.Swing(s.modes[i][:], heard[:n], in[:n])
+		// each side hears the far end of one spring, where neighbours swing
+		// against each other, and the middle of another, where every other mode
+		// stands still
 		near, far := s.out[i&1][old:], s.out[1-i&1][old:]
-		for j := range n {
-			near[j] += s.on[i] * end[j]
-			far[j] += s.on[i] * math.Sqrt2 * middle[j]
+		for j, h := range heard[:n] {
+			near[j] += s.on[i] * (h[0] - h[1] + h[2] - h[3])
+			far[j] += s.on[i] * math.Sqrt2 * (h[0] - h[2])
 		}
 	}
 	for side, x := range [2][]float32{l, r} {
@@ -160,11 +145,7 @@ func (s *spring) play(l, r, p []float32, _ *Context) {
 			if phase == 0 {
 				newest++
 			}
-			var sum float32
-			for k := range old {
-				sum += springFilter[4*k+phase] * out[newest-k]
-			}
-			x[i] = 4 * sum
+			x[i] = dsp.Dot(springPhases[phase][:], out[newest-old+1:][:old])
 		}
 		copy(out, out[n:][:old])
 	}

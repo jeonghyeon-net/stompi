@@ -19,6 +19,12 @@ func Differ(first, second []float32) float32 {
 	return differ(&first[0], &second[0], len(first)/4)
 }
 
+// Dot returns the sum of the products of two sounds, over whole fours of frames.
+func Dot(first, second []float32) float32 {
+	second = second[:len(first)]
+	return dot(&first[0], &second[0], len(first)&^3)
+}
+
 // These are in alike_arm64.s.
 
 //go:noescape
