@@ -22,8 +22,8 @@ func (h *halfway) join(a, b float32) float32 {
 // Bend is the soft x/√(1+x²), which goes towards 1 and -1. Its integral is
 // √(1+x²), and the mean from a to b comes to (a+b)/(√(1+a²)+√(1+b²)).
 type Bend struct {
-	halfway
-	root float32
+	halfway         //nolint:unused // the kernel keeps both
+	root    float32 //nolint:unused
 }
 
 // Process bends a block at four times the rate.
@@ -31,8 +31,8 @@ func (b *Bend) Process(v []float32) { bend(&v[0], len(v)/4, b) }
 
 // Half is Bend for what is above 0, and lets nothing below it through.
 type Half struct {
-	halfway
-	root float32
+	halfway         //nolint:unused // the kernel keeps both
+	root    float32 //nolint:unused
 }
 
 func (c *Half) Process(v []float32) {
@@ -54,7 +54,9 @@ func Root(x float32) float32 { return float32(math.Sqrt(float64(1 + x*x))) }
 func Bent(x float32) float32 { return x / Root(x) }
 
 // Clip is straight up to 1 and -1, and flat beyond.
-type Clip struct{ halfway }
+type Clip struct {
+	halfway //nolint:unused // the kernel keeps it
+}
 
 // Process clips a block at four times the rate.
 func (c *Clip) Process(v []float32) { clip(&v[0], len(v)/4, c) }

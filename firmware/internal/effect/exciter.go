@@ -28,7 +28,7 @@ type exciter struct {
 	loudHigh, loudLow  crest
 	over               dsp.Twice
 	doubled            [2 * MaxFrames]float32
-	bright, louds      [MaxFrames]float32
+	bright, levels     [MaxFrames]float32
 	dc                 dsp.DCBlocker
 	highs, lows, level ease
 }
@@ -48,7 +48,7 @@ func (e *exciter) Process(x, p []float32, _ *Context) {
 		first = false
 		_, _, h := e.high.Process(dry)
 		loud := e.loudHigh.next(h, release, smooth)
-		e.bright[i], e.louds[i] = h/max(loud, 1e-4), loud
+		e.bright[i], e.levels[i] = h/max(loud, 1e-4), loud
 		l, _, _ := e.low.Process(dry)
 		loud = e.loudLow.next(l, slow, smooth)
 		l = dsp.Tanh(2*l/max(loud, 1e-4)) * loud
@@ -61,7 +61,7 @@ func (e *exciter) Process(x, p []float32, _ *Context) {
 	}
 	e.over.Down(bright, doubled)
 	for i, v := range x {
-		h := e.dc.Process(bright[i]) * e.louds[i]
+		h := e.dc.Process(bright[i]) * e.levels[i]
 		x[i] = (v + e.highs.next(highs)*h) * e.level.next(level)
 	}
 }

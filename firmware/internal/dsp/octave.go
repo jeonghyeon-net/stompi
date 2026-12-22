@@ -9,14 +9,16 @@ type Octaves []bands
 
 // bands are four neighbours.
 type bands struct {
-	pole, gain    [2][4]float32 // of a complex resonator, twice over
+	pole, gain [2][4]float32 // of a complex resonator, twice over
+	//nolint:unused // the first and the slow are for the kernel alone
 	first, second [2][4]float32 // its state: the second is the band
-	level, slow   [4]float32    // its size now, and rising no faster than the attack
-	side          [4]float32    // 1 or -1: on which side of the circle its half phase is
-	before, was   [4]float32    // the level and the imaginary part a frame ago
-	half          [4]float32    // the band at half its phase, but for the side
-	crossed       uint32        // a bit for each whose phase came past half a turn
-	_             [3]uint32
+	//nolint:unused
+	level, slow [4]float32 // its size now, and rising no faster than the attack
+	side        [4]float32 // 1 or -1: on which side of the circle its half phase is
+	before, was [4]float32 // the level and the imaginary part a frame ago
+	half        [4]float32 // the band at half its phase, but for the side
+	crossed     uint32     // a bit for each whose phase came past half a turn
+	_           [3]uint32
 }
 
 // Add appends a band.

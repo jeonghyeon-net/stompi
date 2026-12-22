@@ -137,7 +137,7 @@ func TestKinds(t *testing.T) {
 // BenchmarkKinds measures the time a block takes, against 667 µs: the mean, and
 // the most that any block of the test sound takes, with the knobs at rest and
 // with all of them turning. Each pass plays the same, so the least time of a
-// block over the passes is its own and not the machine's: -benchtime 8x.
+// block over some 8 passes is its own and not the machine's.
 func BenchmarkKinds(b *testing.B) {
 	for _, k := range Kinds() {
 		if k.Files != "" {
