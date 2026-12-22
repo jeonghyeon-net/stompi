@@ -1,7 +1,8 @@
 import { createEffect, createSignal, For, type JSX, on, onCleanup, onMount, Show, untrack } from "solid-js";
+import { Capacity } from "./capacity";
 import { Chain } from "./chain";
 import { Controls } from "./controls";
-import { faceOf, Gear, jack, Mini } from "./gear";
+import { faceOf, Gear, jackOf, Mini } from "./gear";
 import type { Block, Kind, Param } from "./gen/rig_pb";
 import { parameters, starters } from "./names";
 import { type Action, ask, Icon, layer, Sheet, setTab, setTuning } from "./parts";
@@ -291,7 +292,10 @@ function Stage(properties: { children: (name: string) => JSX.Element }) {
                   <div class="standing">
                     <div
                       class="wires"
-                      style={{ top: `${jack * 100}%`, "--half": `${(faceOf(kind).width * scale(kind)) / 2}px` }}
+                      style={{
+                        top: `${jackOf(faceOf(kind)) * 100}%`,
+                        "--half": `${(faceOf(kind).width * scale(kind)) / 2}px`,
+                      }}
                     >
                       <i class="lead" />
                       <i class="plug" />
@@ -475,6 +479,7 @@ function Overview() {
     <div class="overview">
       <h2>Your board</h2>
       <p>Hold a pedal to move it</p>
+      <Capacity />
       <Chain
         wrap
         tall={chain.length > 8 ? 76 : 96}

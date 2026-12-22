@@ -13,11 +13,10 @@
 .control-knob::after {
   content: "";
   position: absolute;
-  left: calc(var(--size) / -2 - 6px);
-  top: calc(var(--size) / -2 - 6px);
-  width: calc(var(--size) + 12px);
-  height: calc(var(--size) + 12px);
-  border-radius: 50%;
+  width: min(var(--room), max(var(--size) + 12px, var(--touch)));
+  height: max(var(--size) + 12px, var(--touch));
+  translate: -50% -50%;
+  border-radius: 8px;
 }
 
 .control-knob .rendering {
@@ -30,9 +29,9 @@
 
 .label {
   position: absolute;
-  height: 26px;
-  margin-top: -26px;
-  transform: translateX(-50%);
+  height: 16px;
+  transform: translate(-50%, -100%);
+  touch-action: none;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -44,6 +43,10 @@
   text-align: center;
   text-transform: uppercase;
   text-wrap: balance;
+}
+
+.label span {
+  pointer-events: none;
 }
 
 .label.long {

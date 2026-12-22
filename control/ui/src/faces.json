@@ -681,35 +681,35 @@
   "motif": "fine horizontal grooves",
   "controls": [
    {
-    "param": "input",
+    "param": "drive",
     "type": "knob",
     "x": 44.8,
     "y": 185.0,
     "size": 46
    },
    {
-    "param": "gate",
+    "param": "tone",
     "type": "knob",
     "x": 110.4,
     "y": 185.0,
     "size": 46
    },
    {
-    "param": "tight",
+    "param": "input",
     "type": "knob",
     "x": 176.0,
     "y": 185.0,
     "size": 46
    },
    {
-    "param": "level",
+    "param": "gate",
     "type": "knob",
     "x": 241.6,
     "y": 185.0,
     "size": 46
    },
    {
-    "param": "mix",
+    "param": "tight",
     "type": "knob",
     "x": 307.2,
     "y": 185.0,
@@ -718,56 +718,70 @@
    {
     "param": "bass",
     "type": "knob",
-    "x": 53.0,
+    "x": 44.8,
     "y": 271.0,
     "size": 46
    },
    {
     "param": "middle",
     "type": "knob",
-    "x": 135.0,
+    "x": 110.4,
     "y": 271.0,
     "size": 46
    },
    {
     "param": "treble",
     "type": "knob",
-    "x": 217.0,
+    "x": 176.0,
     "y": 271.0,
     "size": 46
    },
    {
     "param": "presence",
     "type": "knob",
-    "x": 299.0,
+    "x": 241.6,
+    "y": 271.0,
+    "size": 46
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 307.2,
     "y": 271.0,
     "size": 46
    },
    {
     "param": "size",
     "type": "select",
-    "x": 53.0,
+    "x": 44.8,
     "y": 357.0,
     "size": 46
    },
    {
     "param": "normalize",
     "type": "toggle",
-    "x": 135.0,
+    "x": 110.4,
     "y": 357.0,
     "size": 46
    },
    {
     "param": "calibrate",
     "type": "toggle",
-    "x": 217.0,
+    "x": 176.0,
     "y": 357.0,
     "size": 46
    },
    {
     "param": "dbu",
     "type": "knob",
-    "x": 299.0,
+    "x": 241.6,
+    "y": 357.0,
+    "size": 46
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 307.2,
     "y": 357.0,
     "size": 46
    }

@@ -31,6 +31,20 @@
   content: none;
 }
 
+.shell {
+  position: relative;
+}
+
+.drawer {
+  position: absolute;
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(#000b 20px, #0000 44px), var(--body);
+  box-shadow:
+    inset 0 -3px 5px #0007,
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    0 14px 22px #000a;
+}
+
 .level-meter {
   position: absolute;
 }
@@ -73,6 +87,7 @@
 
 .gear.off .body,
 .gear.off .drawn,
+.gear.off .drawer,
 .gear.off .rendering {
   filter: brightness(0.6) saturate(0.8);
 }
