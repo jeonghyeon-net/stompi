@@ -1,6 +1,7 @@
 package effect
 
 import (
+	"maps"
 	"math"
 	"testing"
 )
@@ -80,6 +81,9 @@ func TestLoudness(t *testing.T) {
 	}
 }
 
+// quietened are the knobs of the drives that add sounds of their own, without them.
+var quietened = map[string]map[string]float32{"plasma": {"crackle": 0}, "feedback-drive": {"feedback": 0}}
+
 // A drive at 5 kHz makes harmonics at 10, 15 and 20 kHz; what folds back
 // lands on the other thousands. Above 20 kHz, which nobody hears,
 // the oversampling lets some through.
@@ -97,7 +101,9 @@ func TestAliasing(t *testing.T) {
 				most[parameter.Name] = parameter.Max
 			}
 		}
-		for _, values := range []map[string]float32{nil, most} {
+		for _, values := range []map[string]float32{{}, most} {
+			values = maps.Clone(values)
+			maps.Copy(values, quietened[name])
 			out := settled(kind, 5000, 0.25, values)
 			top := max(at(out, 5000), at(out, 10000))
 			worst, where := -200.0, 0
