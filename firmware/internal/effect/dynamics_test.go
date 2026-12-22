@@ -149,7 +149,8 @@ func TestLinked(t *testing.T) {
 		l, r := both(k.New(), k, testSound, testSound, nil)
 		mono := play(k.New(), k, testSound, nil)
 		for i := range l {
-			if l[i] != r[i] || l[i] != mono[i] {
+			// a thread may flush denormals or not, which nobody hears
+			if apart := max(l[i], r[i], mono[i]) - min(l[i], r[i], mono[i]); apart > 1e-20 {
 				t.Fatalf("%s: frame %d: left %v, right %v, mono %v", name, i, l[i], r[i], mono[i])
 			}
 		}

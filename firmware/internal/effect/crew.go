@@ -3,6 +3,8 @@ package effect
 import (
 	"sync/atomic"
 	"time"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 )
 
 // A chain that is too much for one core goes to up to most of them. Each has
@@ -60,21 +62,59 @@ type crew struct {
 	chain  *Chain
 	blocks int
 	ctx    *Context
-	sound  [most][2][MaxFrames]float32 // the block in each stage
-	n      int                         // its frames
+	n      int // frames of a block
+	sound  [most]cargo
+	posts  [most]post
 
-	wake  [most]chan struct{}
-	ready [most]atomic.Bool // a stage that nobody has begun
-	done  [most]atomic.Bool
+	alone atomic.Uint64 // stages that the audio loop did for a helper
+	held  atomic.Int64  // the longest that it waited for one
 }
+
+// cargo is a block on its way through the stages.
+type cargo struct {
+	l, r [MaxFrames]float32
+	_    [64]byte // so that no two cores write to the same line of the cache
+}
+
+// post is where the audio loop gives a stage to its helper. The helper of a
+// stage that is manned stays on its core between the blocks: one that slept
+// would have to wait for a core while other goroutines keep them busy.
+type post struct {
+	state  atomic.Uint32
+	manned atomic.Bool
+	wake   chan struct{}
+	_      [64]byte
+}
+
+// The states of a post. A stage that its helper has not taken by the time the
+// audio loop is done with its own, the audio loop takes itself.
+const (
+	idle = iota
+	given
+	taken
+)
 
 // take makes a chain the one that plays. Unless everything that sounds goes on
 // as before, the sound must have been faded out.
 func (c *crew) take(chain *Chain, p plan) {
 	if c.stages > 1 || p.stages > 1 {
-		c.sound = [most][2][MaxFrames]float32{}
+		c.sound = [most]cargo{}
 	}
 	c.chain, c.plan = chain, p
+	for s := 1; s < most; s++ {
+		p := &c.posts[s]
+		if p.manned.Store(s < c.stages); s >= c.stages {
+			continue
+		}
+		if p.wake == nil {
+			p.wake = make(chan struct{}, 1)
+			go c.help(s)
+		}
+		select {
+		case p.wake <- struct{}{}:
+		default:
+		}
+	}
 }
 
 // process sends a block of frames through the chain, and reports whether r
@@ -82,46 +122,66 @@ func (c *crew) take(chain *Chain, p plan) {
 func (c *crew) process(l, r []float32, ctx *Context) (stereo bool) {
 	c.n, c.ctx = len(l), ctx
 	c.blocks++
-	last := c.stages - 1
-	for s := last; s > 0; s-- {
-		c.sound[s] = c.sound[s-1]
-		c.done[s].Store(false)
-		c.ready[s].Store(true)
-		if c.wake[s] == nil {
-			c.wake[s] = make(chan struct{}, 1)
-			go c.help(s)
-		}
-		select {
-		case c.wake[s] <- struct{}{}:
-		default:
-		}
+	copy(c.at(0).l[:], l)
+	for s := 1; s < c.stages; s++ {
+		c.posts[s].state.Store(given)
 	}
-	copy(c.sound[0][0][:], l)
 	c.stage(0)
-	for s := 1; s <= last; s++ {
-		if c.ready[s].CompareAndSwap(true, false) {
-			c.stage(s) // its core has something else to do
+	for s := 1; s < c.stages; s++ {
+		if c.try(s) {
+			c.alone.Add(1)
 		}
 	}
-	for s := 1; s <= last; s++ {
-		for !c.done[s].Load() {
+	if c.stages > 1 {
+		start := time.Now()
+		for s := 1; s < c.stages; s++ {
+			for p := &c.posts[s]; p.state.Load() != idle; {
+				p.wait(taken)
+			}
 		}
+		c.held.Store(max(c.held.Load(), int64(time.Since(start))))
 	}
-	copy(l, c.sound[last][0][:])
-	copy(r, c.sound[last][1][:])
+	out := c.at(c.stages - 1)
+	copy(l, out.l[:])
+	copy(r, out.r[:])
 	return c.chain.stereo(len(c.chain.Slots))
 }
 
+// at returns the block that a stage works on: the one that the stage before
+// had last.
+func (c *crew) at(stage int) *cargo { return &c.sound[(c.blocks+c.stages-stage)%c.stages] }
+
 func (c *crew) help(s int) {
-	for range c.wake[s] {
-		if c.ready[s].CompareAndSwap(true, false) {
-			c.stage(s)
+	for p := &c.posts[s]; ; {
+		switch {
+		case c.try(s):
+		case p.manned.Load():
+			p.wait(idle)
+		default:
+			<-p.wake
 		}
 	}
 }
 
+// wait waits a moment for the state to change. The runtime can only stop a
+// goroutine that waits where it calls a function of Go, which this is.
+//
+//go:noinline
+func (p *post) wait(state uint32) { dsp.Await(&p.state, state) }
+
+// try does a stage if nobody has taken it.
+func (c *crew) try(s int) bool {
+	p := &c.posts[s]
+	if !p.state.CompareAndSwap(given, taken) {
+		return false
+	}
+	c.stage(s)
+	p.state.Store(idle)
+	return true
+}
+
 func (c *crew) stage(s int) {
-	sound := &c.sound[s]
-	c.chain.process(c.from[s], c.from[s+1], sound[0][:c.n], sound[1][:c.n], c.ctx, c.blocks%64 == 0)
-	c.done[s].Store(true)
+	dsp.FlushDenormals()
+	b := c.at(s)
+	c.chain.process(c.from[s], c.from[s+1], b.l[:c.n], b.r[:c.n], c.ctx, c.blocks%64 == 0)
 }

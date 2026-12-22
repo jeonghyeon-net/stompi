@@ -33,7 +33,7 @@ func (s *Sound) SetBypass(_ context.Context, r *proto.SetBypassRequest) (*emptyp
 
 // Start sets the levels and the output as they were set last.
 func (s *Sound) Start(db *kv.DB) {
-	s.db = db
+	s.later.Database = db
 	n := &proto.SoundSettings{}
 	if b, err := db.Get("sound"); err == nil && protobuf.Unmarshal(b, n) == nil {
 		s.set(n)
@@ -47,13 +47,13 @@ func (s *Sound) set(n *proto.SoundSettings) {
 }
 
 func (s *Sound) Set(_ context.Context, r *proto.SoundSettings) (*emptypb.Empty, error) {
-	if s.db == nil || !(max(r.Input, -r.Input, r.Output, -r.Output) <= 24) {
+	if s.later.Database == nil || !(max(r.Input, -r.Input, r.Output, -r.Output) <= 24) {
 		return service.Answer(errors.New("the levels are from -24 to 24 dB"))
 	}
 	s.set(r)
 	b, err := protobuf.Marshal(r)
 	if err == nil {
-		err = s.db.Put("sound", b)
+		s.later.Put("sound", b)
 	}
 	return service.Answer(err)
 }

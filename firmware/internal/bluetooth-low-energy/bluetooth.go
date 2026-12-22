@@ -6,6 +6,7 @@ package bluetooth_low_energy
 
 import (
 	"net/http"
+	"sync"
 	"sync/atomic"
 
 	"github.com/jeonghyeon-net/go-raspi5/bluetooth"
@@ -16,6 +17,7 @@ import (
 type Bluetooth struct {
 	adapter *bluetooth.Adapter
 	db      *kv.DB
+	trusted sync.Map // the secrets of phones that were looked up in db
 	// set by Pair, for a minute or until one is learned
 	newPhone, newController atomic.Bool
 }

@@ -77,15 +77,19 @@ func (r *Rig) SetTempo(_ context.Context, q *proto.SetTempoRequest) (*emptypb.Em
 
 // tempo sets the tempo, which delays and modulations follow.
 func (r *Rig) tempo(bpm float32) {
-	if bpm == 0 {
-		bpm = 120 // presets from before the tempo
-	}
-	bpm = float32(math.Round(float64(min(max(bpm, slowest), fastest))*100) / 100)
+	bpm = inRange(bpm)
 	r.engine.SetTempo(bpm)
 	r.state.Change(func(n *proto.RigState) {
 		n.Changed = n.Changed || n.Tempo != bpm
 		n.Tempo = bpm
 	})
+}
+
+func inRange(bpm float32) float32 {
+	if bpm == 0 {
+		bpm = 120 // presets from before the tempo
+	}
+	return float32(math.Round(float64(min(max(bpm, slowest), fastest))*100) / 100)
 }
 
 // tick counts a MIDI clock, 24 to a beat: the tempo follows the last beat.

@@ -39,19 +39,22 @@ class Link {
   /// Passes a call of the screens on to the pedal, and its answer back.
   Future<void> forward(HttpRequest request, String secret) async {
     final response = request.response..bufferOutput = false;
+    final body = [await for (final part in request) ...part];
     final stream = _http.makeRequest([
       Header.ascii(':method', request.method),
       Header.ascii(':scheme', 'https'),
       Header.ascii(':authority', 'stompi'),
       Header.ascii(':path', request.uri.path),
       Header.ascii('authorization', secret),
-      for (final name in ['content-type', 'connect-protocol-version', 'accept-encoding'])
-        if (request.headers.value(name) case final value?) Header.ascii(name, value),
+      Header.ascii('content-type', request.headers.value('content-type') ?? ''),
+      // Each header goes over Bluetooth in full. A call that tells something, such
+      // as a knob that turns, fits into one packet without this one.
+      if (body.isEmpty)
+        if (request.headers.value('accept-encoding') case final value?)
+          Header.ascii('accept-encoding', value),
     ]);
     unawaited(response.done.whenComplete(stream.terminate).catchError((_) {}));
-    unawaited(
-      request.map<StreamMessage>(DataStreamMessage.new).pipe(stream.outgoingMessages).catchError((_) {}),
-    );
+    stream.sendData(body, endStream: true);
     await for (final message in stream.incomingMessages) {
       if (message is DataStreamMessage) {
         response.add(message.bytes);

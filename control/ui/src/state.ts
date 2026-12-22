@@ -1,9 +1,9 @@
-import { fromJsonString, toJsonString } from "@bufbuild/protobuf";
+import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { createSignal, onCleanup } from "solid-js";
 import { Debug } from "./gen/debug_pb";
-import { type Catalog, CatalogSchema, type Param, Rig } from "./gen/rig_pb";
+import { type Block, type Catalog, CatalogSchema, LibrarySchema, type Param, Rig, type RigState } from "./gen/rig_pb";
 import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
@@ -80,13 +80,57 @@ async function learn(version: string, signal: AbortSignal) {
 }
 let learned = "";
 
+/** What changed, or everything each time from a pedal of before it told only that. */
+async function* either<State>(changes: AsyncIterable<State>, everything: () => AsyncIterable<State>) {
+  try {
+    yield* changes;
+  } catch (problem) {
+    if (ConnectError.from(problem).code !== Code.Unimplemented) throw problem;
+    yield* everything();
+  }
+}
+
+async function* followRig(signal: AbortSignal): AsyncIterable<RigState> {
+  let blocks = new Map<number, Block>();
+  for await (const state of rig.follow({}, { signal })) {
+    state.chain = state.chain.map((block) => (block.kind ? block : (blocks.get(block.id) ?? block)));
+    blocks = new Map(state.chain.map((block) => [block.id, block]));
+    yield state;
+  }
+}
+
+async function* followLibrary(signal: AbortSignal) {
+  const kept = localStorage.getItem("library");
+  let all = kept ? fromJsonString(LibrarySchema, kept) : create(LibrarySchema);
+  const version = (kept && localStorage.getItem("library version")) || "";
+  for await (const change of rig.followLibrary({ version }, { signal })) {
+    const path = (file: { folder: string; name: string }) => `${file.folder}/${file.name}`;
+    const files = new Map((change.whole ? [] : all.files).map((file) => [path(file), file]));
+    for (const file of change.gone) files.delete(path(file));
+    for (const file of change.files) files.set(path(file), file);
+    const presets = Array.from({ length: 128 }, (_, place) => {
+      const before = change.whole ? undefined : { name: all.presets[place], gear: all.gear[place] };
+      return change.presets[place] ?? before;
+    });
+    all = create(LibrarySchema, {
+      presets: presets.map((preset) => preset?.name ?? ""),
+      gear: presets.map((preset) => preset?.gear ?? {}),
+      files: [...files.keys()].sort().flatMap((name) => files.get(name) ?? []),
+    });
+    localStorage.removeItem("library version"); // until both fit together
+    localStorage.setItem("library", toJsonString(LibrarySchema, all));
+    localStorage.setItem("library version", change.version);
+    yield all;
+  }
+}
+
 export const rigState = watch(async function* (signal) {
-  for await (const state of rig.watch({}, { signal })) {
+  for await (const state of either(followRig(signal), () => rig.watch({}, { signal }))) {
     await learn(state.catalog, signal);
     yield state;
   }
 }, true);
-export const library = watch((signal) => rig.watchLibrary({}, { signal }), true);
+export const library = watch((signal) => either(followLibrary(signal), () => rig.watchLibrary({}, { signal })), true);
 export const soundState = watch((signal) => sound.watch({}, { signal }));
 export const wifiState = watch((signal) => wifi.watch({}, { signal }));
 export const tunerState = watch((signal) => tuner.watch({}, { signal }));

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"hash/crc32"
+	"io"
 	"io/fs"
 	"sync"
 	"time"
@@ -22,7 +23,8 @@ import (
 // Card is where the files are, the SD card.
 type Card interface {
 	fs.ReadDirFS
-	WriteFile(name string, data []byte, perm fs.FileMode) error
+	Create(name string) (io.WriteCloser, error)
+	Rename(from, to string) error
 	MkdirAll(name string, perm fs.FileMode) error
 	Remove(name string) error
 }
@@ -31,13 +33,19 @@ type Rig struct {
 	engine *effect.Engine
 	bypass func()
 	db     *kv.DB
+	later  service.Later
 	card   Card
+	shelf  shelf
 
 	mu      sync.Mutex // one change at a time
 	state   *service.State[*proto.RigState]
 	library *service.State[*proto.Library]
-	slots   map[uint32]*effect.Slot
-	last    uint32 // the id given last
+	presets [places]*proto.Preset // as in db, nil for none: replaced, not changed
+	files   []*proto.File         // on the card, by folder and name: also replaced
+	chain   *effect.Chain         // that plays
+	ahead   map[int]*prepared     // presets that may be next
+	looking *time.Timer           // until they are prepared
+	last    uint32                // the id given last
 	taps    []time.Time
 	ticks   []time.Time // of MIDI clock
 }
@@ -45,30 +53,33 @@ type Rig struct {
 // New makes a rig that plays through engine. bypass switches the bypass for
 // MIDI. It only answers MIDI until Start.
 func New(engine *effect.Engine, bypass func()) *Rig {
-	catalog, _ := protobuf.MarshalOptions{Deterministic: true}.Marshal(catalog())
 	return &Rig{
 		engine:  engine,
 		bypass:  bypass,
-		state:   service.NewState(&proto.RigState{Preset: -1, Tempo: 120, Catalog: fmt.Sprintf("%08x", crc32.ChecksumIEEE(catalog))}),
+		state:   service.NewState(&proto.RigState{Preset: -1, Tempo: 120, Catalog: version(catalog())}),
 		library: service.NewState(&proto.Library{Presets: make([]string, places)}),
-		slots:   map[uint32]*effect.Slot{},
+		chain:   &effect.Chain{},
+		ahead:   map[int]*prepared{},
 	}
 }
 
-// Start loads the preset loaded last, from db, and the files on card.
+// Start loads the preset loaded last, from db, and then lists the files on
+// card.
 func (r *Rig) Start(db *kv.DB, card Card) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.db, r.card = db, card
-	if err := r.list(); err != nil {
+	r.db, r.later.Database, r.card, r.shelf.card = db, db, card, card
+	if err := r.readPresets(); err != nil {
 		return err
 	}
-	if b, err := db.Get("preset"); err == nil && len(b) == 1 {
-		if err := r.load(int(b[0])); err != kv.ErrNotFound {
-			return err // a preset that was deleted leaves the chain empty
-		}
+	var err error
+	// a preset that was deleted leaves the chain empty
+	if b, _ := db.Get("preset"); len(b) == 1 && b[0] < places && r.presets[b[0]] != nil {
+		err = r.load(int(b[0]))
 	}
-	return nil
+	r.readFiles()
+	r.publish()
+	return err
 }
 
 func (r *Rig) Watch(ctx context.Context, _ *emptypb.Empty, stream proto.RigWatchServerStream) error {
@@ -92,4 +103,10 @@ func catalog() *proto.Catalog {
 		c.Kinds = append(c.Kinds, kind)
 	}
 	return c
+}
+
+// version tells whether a message is the same as one that the app kept.
+func version(m protobuf.Message) string {
+	b, _ := protobuf.MarshalOptions{Deterministic: true}.Marshal(m)
+	return fmt.Sprintf("%08x", crc32.ChecksumIEEE(b))
 }

@@ -335,7 +335,7 @@ func (m *Model) Rest(output int) float32 { return m.parts[m.active].rest[output]
 // it is, 1, or upside down, -1, for a dry sound to be mixed with it. It plays
 // noise for that, and leaves the model at rest.
 func (m *Model) Delay() (frames int, sign float32) {
-	const most, n = 64, 4096
+	const most, n = 64, 1024
 	x, y, right := make([]float32, n), make([]float32, n), make([]float32, n)
 	seed := uint32(1)
 	for i := range x {

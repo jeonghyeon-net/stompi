@@ -87,6 +87,16 @@ type Chain struct {
 	Slots []*Slot
 }
 
+// Slot returns the slot with an ID, or nil.
+func (c *Chain) Slot(id uint32) *Slot {
+	for _, s := range c.Slots {
+		if s.ID == id {
+			return s
+		}
+	}
+	return nil
+}
+
 // Twins reports which slots play in stereo with a block that knows only mono,
 // so that they need a Twin.
 func (c *Chain) Twins() (all []*Slot) {

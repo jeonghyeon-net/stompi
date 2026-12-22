@@ -18,12 +18,18 @@ const releases = "https://github.com/jeonghyeon-net/stompi/releases/"
 
 var web = http.Client{Timeout: 10 * time.Minute}
 
-// Daily looks for a new release once a day, while the network is there.
-func (u *Update) Daily(link *network.Interface) error {
+// Daily looks for a new release once a day, while the network is there. It waits
+// up to an hour for a minute in which nobody plays.
+func (u *Update) Daily(link *network.Interface, silence func() time.Duration) error {
+	waited := 0
 	for ; ; time.Sleep(time.Minute) {
 		if link.Wait(time.Minute) != nil {
 			continue
 		}
+		if waited++; waited < 60 && silence() < time.Minute {
+			continue
+		}
+		waited = 0
 		if _, err := u.Download(context.Background(), &proto.DownloadRequest{}); err != nil {
 			log.Print(err)
 			continue
