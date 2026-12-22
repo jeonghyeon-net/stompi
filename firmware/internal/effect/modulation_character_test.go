@@ -180,9 +180,10 @@ func TestSlicerPattern(t *testing.T) {
 	}
 }
 
-// measured are the knobs that TestModulationBends and TestJetNotches look after.
+// measured are the knobs that TestModulationBends, TestJetNotches and TestHum look after.
 var measured = map[string]bool{"chorus rate": true, "chorus depth": true, "ensemble rate": true, "ensemble fast": true,
-	"ensemble shimmer": true, "vibrato depth": true, "jet mix": true}
+	"ensemble shimmer": true, "vibrato depth": true, "jet mix": true,
+	"hum mains": true, "hum harmonics": true, "hum depth": true, "hum width": true}
 
 // bentBy is how far the first voice of a kind goes from its pitch, in cents, which is
 // how fast its delay changes. All other knobs are at their defaults.
@@ -214,7 +215,7 @@ func bentBy(t *testing.T, name, parameter string, value float32) float64 {
 func TestModulationBends(t *testing.T) {
 	for at := range measured {
 		name, parameter, _ := strings.Cut(at, " ")
-		if name == "jet" {
+		if name == "jet" || name == "hum" {
 			continue
 		}
 		p := Find(name).Parameters[knob(t, Find(name), parameter)]

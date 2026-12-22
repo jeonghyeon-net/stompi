@@ -312,6 +312,22 @@ func TestHum(t *testing.T) {
 			t.Errorf("between, at %v Hz: %.1f dB", 3.5*frequency, got)
 		}
 	}
+	// each knob does what it says
+	for _, want := range []struct {
+		knob        string
+		value       float32
+		hertz       float64
+		least, most float64
+	}{{"harmonics", 3, 240, -1, 1}, {"depth", 50, 60, -7, -5}, {"width", 50, 61, -32, -10}, {"width", 5, 61, -3, 0.5}} {
+		set := map[string]float32{"hiss": 0, "harmonics": 1, want.knob: want.value}
+		if got := equalizerGain(kind, want.hertz, set); got < want.least || got > want.most {
+			t.Errorf("%s at %v: %v Hz changes by %.1f dB", want.knob, want.value, want.hertz, got)
+		}
+	}
+	// a note beside a harmonic keeps its body while it rings
+	if got := equalizerGain(kind, 98, map[string]float32{"mains": 0, "hiss": 0}); got < -1.5 {
+		t.Errorf("a low G loses %.1f dB", got)
+	}
 	// the hiss under a note that has died goes too
 	noise := make([]float32, Rate)
 	for i := range noise {
