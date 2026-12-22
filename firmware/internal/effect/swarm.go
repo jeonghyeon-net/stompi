@@ -74,18 +74,18 @@ func (s *swarm) play(left, right, knobs []float32, context *Context) {
 				out[side][i] += gain * v
 			}
 		}
-		again := min(knobs[3]/100, pass(s.time, 15))
+		more := again(knobs[3]/95, s.time, 15)
 		dull := s.dull[side]
 		for i, v := range loop {
 			dull += pace * (v - dull)
-			samples[i] = signal.Tanh(samples[i] + again*dull)
+			samples[i] = signal.Tanh(samples[i] + more*dull)
 		}
 		s.dull[side] = dull
 	}
 	// the echoes themselves stay on time, whatever comes behind them
 	copy(back[:count], left)
 	copy(sharp[:count], right)
-	s.smear.play(left, right, 0.7)
+	s.smear.play(left, right, 0.7, 15)
 	smear := knobs[4] / 100
 	for i := range left {
 		left[i] = blend(back[i], left[i], smear)

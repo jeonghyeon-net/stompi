@@ -87,16 +87,19 @@ func (r *Ring) Tap(out []float32, frames int, gain float32) {
 }
 
 // Allpass runs samples through Schroeder's allpass, whose echoes are frames apart,
-// at least as many as samples has, and as loud as the gain makes them.
-func (r *Ring) Allpass(samples []float32, frames int, gain float32) {
+// at least as many as samples has, and as loud as the gain makes them. In a loop
+// they lose what the loop loses in their time, down to keep, or what lingers in
+// them would ring on longer than the rest.
+func (r *Ring) Allpass(samples []float32, frames int, gain, keep float32) {
 	past, next := r.from(frames-len(samples), len(samples)), r.frames[r.at:][:len(samples)]
 	fours := len(samples) / 4
 	if fours > 0 {
-		allpass(&samples[0], &past[0], &next[0], fours, gain)
+		allpass(&samples[0], &past[0], &next[0], fours, gain, keep)
 	}
 	for i := 4 * fours; i < len(samples); i++ {
-		next[i] = samples[i] - gain*past[i]
-		samples[i] = past[i] + gain*next[i]
+		old := keep * past[i]
+		next[i] = samples[i] - gain*old
+		samples[i] = old + gain*next[i]
 	}
 	r.wrote(len(samples))
 }
@@ -113,4 +116,4 @@ func glide(out *float32, fours int, frames *float32, at, step int64, mask int)
 func tap(out, past *float32, fours int, gain float32)
 
 //go:noescape
-func allpass(input, past, next *float32, fours int, gain float32)
+func allpass(input, past, next *float32, fours int, gain, keep float32)

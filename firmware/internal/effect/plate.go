@@ -3,9 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("plate", "Plate", "Bright, dense and smooth", -5.3, newPlate,
+	registerSpace("plate", "Plate", "Bright, dense and smooth", -6.3, newPlate,
 		secondsKnob("decay", "Decay", 0.3, 10, 2),
-		percentKnob("damping", "Damping", 0, 15),
+		percentKnob("damping", "Damping", 0, 10),
 		percentKnob("diffusion", "Diffusion", 0, 90),
 		percentKnob("modulation", "Modulation", 0, 30),
 		preDelayKnob(0), lowKnob(180), highKnob(11000), mixKnob(25))
@@ -24,7 +24,7 @@ type plate struct {
 
 type plateHalf struct {
 	moving, long, still, last *signal.Ring
-	at                        float32 // frames of the moving allpass
+	at, end                   float32 // frames of the moving allpass and of the long line
 	bright                    float32
 }
 
@@ -36,28 +36,28 @@ var plateLengths = [2][4]int{
 	{frames(672), frames(4453), frames(1800), frames(3720)},
 }
 
-// plateTaps are where each side listens: in the lines of the half of its own
-// and, turned over, of the other one. His second tap in a line is left out, as
-// the two together sound like an echo.
-var plateTaps = [2][6]int{
-	{frames(266), frames(1913), frames(1996), frames(1990), frames(187), frames(1066)},
-	{frames(353), frames(1228), frames(2673), frames(2111), frames(335), frames(121)},
+// plateTaps are where each side listens: twice in each line of the half of its
+// own and, turned over, of the other one. He listens inside the allpasses too,
+// which rings at their one period.
+var plateTaps = [2][8]int{
+	{frames(266), frames(2974), frames(1996), frames(611), frames(1990), frames(3863), frames(1066), frames(2417)},
+	{frames(353), frames(3627), frames(2673), frames(1153), frames(2111), frames(4007), frames(121), frames(1879)},
 }
 
 func newPlate() space {
 	plate := &plate{first: newDiffuser(11)}
 	for i := range plate.halves {
 		lengths := plateLengths[i]
-		plate.halves[i] = plateHalf{signal.NewRing(lengths[0] + 4*deepest), signal.NewRing(lengths[1]), signal.NewRing(lengths[2]), signal.NewRing(lengths[3]), float32(lengths[0]), 0}
+		plate.halves[i] = plateHalf{signal.NewRing(lengths[0] + 5*deepest), signal.NewRing(lengths[1] + 3*deepest), signal.NewRing(lengths[2]), signal.NewRing(lengths[3]), float32(lengths[0]), float32(lengths[1]), 0}
 	}
 	return plate
 }
 
 func (s *plate) play(left, right, knobs []float32, _ *Context) {
 	count := len(left)
-	s.first.play(left, right, 0.0082*knobs[2])
+	s.first.play(left, right, 0.0082*knobs[2], knobs[0])
 	s.sweep = cycle(s.sweep, 0.9*float32(count)/Rate)
-	depth, damp := 1.8*moving(knobs[3]), smoothing(damping(knobs[1]))
+	depth, damp := 2.3*moving(knobs[3]), smoothing(damping(1.2*knobs[1]))
 	loop := pass(Rate*0.36, knobs[0])
 	var back [2][slab]float32
 	for i := range s.halves {
@@ -65,8 +65,7 @@ func (s *plate) play(left, right, knobs []float32, _ *Context) {
 	}
 	for i, samples := range [2][]float32{left, right} {
 		half, size := &s.halves[i], plateLengths[i]
-		// a half of the loss in each of the two places of the loop
-		gain := pass(float32(size[0]+size[1]+size[2]+size[3])/2, knobs[0])
+		gain := pass(float32(plateLengths[1-i][3]), knobs[0])
 		for j := range samples {
 			samples[j] += gain * back[i][j]
 		}
@@ -74,23 +73,26 @@ func (s *plate) play(left, right, knobs []float32, _ *Context) {
 		to := float32(size[0]) + depth*(1+signal.Sine(s.sweep+0.25*float32(i)))
 		half.moving.Read(old[:count], half.at-float32(count), to-float32(count))
 		half.at = to
-		blur := 0.007 * knobs[2]
+		blur, keep := 0.007*knobs[2], pass(float32(size[0]), knobs[0])
 		for j, v := range old[:count] {
+			v *= keep
 			w := samples[j] + blur*v
 			old[j] = v - blur*w
 			samples[j] = w
 		}
 		half.moving.Write(samples)
 		half.long.Write(old[:count])
-		clear(samples)
-		half.long.Tap(samples, size[1], gain)
+		to = float32(size[1]) + 0.5*depth*(1+signal.Sine(s.sweep+0.25*float32(i)+0.6))
+		half.long.Read(samples, half.end, to)
+		half.end = to
+		gain = pass(float32(size[1]), knobs[0])
 		bright := half.bright
 		for j, v := range samples {
-			bright += damp * (v - bright)
+			bright += damp * (gain*v - bright)
 			samples[j] = bright
 		}
 		half.bright = bright
-		half.still.Allpass(samples, size[2], 0.0055*knobs[2])
+		half.still.Allpass(samples, size[2], 0.0055*knobs[2], pass(float32(size[2]), knobs[0]))
 		half.last.Write(samples)
 	}
 	clear(left)
@@ -98,11 +100,12 @@ func (s *plate) play(left, right, knobs []float32, _ *Context) {
 	level := 1.25 * evened(loop)
 	for i, samples := range [2][]float32{left, right} {
 		own, other, at := &s.halves[i], &s.halves[1-i], plateTaps[i]
-		own.long.Tap(samples, at[0], level)
-		own.still.Tap(samples, at[1], -level)
-		own.last.Tap(samples, at[2], level)
-		other.long.Tap(samples, at[3], -level)
-		other.still.Tap(samples, at[4], -level)
-		other.last.Tap(samples, at[5], -level)
+		for j, frames := range at {
+			line, gain := [4]*signal.Ring{own.long, own.last, other.long, other.last}[j/2], level
+			if j >= 4 {
+				gain = -level
+			}
+			line.Tap(samples, frames, gain)
+		}
 	}
 }

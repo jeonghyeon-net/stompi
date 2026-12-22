@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	registerSpace("low-fidelity-reverb", "Low-Fidelity Reverb", "Grainy and dark, as from an old chip", -0.8, newLowFidelityReverb,
+	registerSpace("low-fidelity-reverb", "Low-Fidelity Reverb", "Grainy and dark, as from an old chip", -0.2, newLowFidelityReverb,
 		Parameter{Name: "clock", Title: "Clock", Unit: "Hz", Min: 2500, Max: 24000, Default: 9000, Log: true},
 		percentKnob("crush", "Crush", 0, 10),
 		secondsKnob("decay", "Decay", 0.3, 8, 2.5),
@@ -20,16 +20,17 @@ func init() {
 
 // lowFidelityReverb is an early digital reverb with a clock of its own: slowed
 // down, its room grows, its sound gets dark and its pitch bends on the way. It
-// keeps few bits of each frame, counted from the loudness of the tail, so that
-// the grain fades with the sound.
+// keeps few bits of each frame, counted from how loud its lines are just then,
+// so that the grain fades with the sound.
 type lowFidelityReverb struct {
 	filter       [2]signal.StateVariable
 	lines        [4]lowFidelityLine
 	smears       [2][2]lowFidelityLine
+	turns        [4]lowFidelityLine // smears in the loop
 	dull         [4]float32
 	phase        float32 // of the clock
 	was, is      [2]float32
-	loud         float32
+	loud, near   float32 // the most the tail may be, and what the lines hold
 	slow, middle float32
 }
 
@@ -41,6 +42,14 @@ type lowFidelityLine struct {
 
 func (l *lowFidelityLine) last() float32 { return l.past[l.at] }
 
+// smear is an allpass of Schroeder around the line.
+func (l *lowFidelityLine) smear(sample, gain float32) float32 {
+	old := l.last()
+	sample -= gain * old
+	l.put(sample)
+	return old + gain*sample
+}
+
 func (l *lowFidelityLine) put(sample float32) {
 	l.past[l.at] = sample
 	if l.at++; l.at == len(l.past) {
@@ -48,12 +57,16 @@ func (l *lowFidelityLine) put(sample float32) {
 	}
 }
 
-var lowFidelityLengths = [4]int{431, 523, 673, 811}
+var (
+	lowFidelityLengths = [4]int{431, 523, 673, 811}
+	lowFidelityTurns   = [4]int{163, 137, 103, 79}
+)
 
 func newLowFidelityReverb() space {
 	lowFidelityReverb := &lowFidelityReverb{}
 	for i, n := range lowFidelityLengths {
 		lowFidelityReverb.lines[i].past = make([]float32, n)
+		lowFidelityReverb.turns[i].past = make([]float32, lowFidelityTurns[i])
 	}
 	for i, n := range [4]int{113, 127, 229, 251} {
 		lowFidelityReverb.smears[i%2][i/2].past = make([]float32, n)
@@ -72,14 +85,13 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 	drive := signal.Gain(knobs[3])
 	var gain [4]float32
 	for i, n := range lowFidelityLengths {
-		gain[i] = 0.5 * pass(float32(n)*Rate/knobs[0], knobs[2])
+		gain[i] = 0.5 * pass(float32(n+lowFidelityTurns[i])*Rate/knobs[0], knobs[2])
 	}
 	out := 1.3 * signal.Gain(-0.75*knobs[3]) * evened(2*gain[1])
 	// the loudness falls as the knob has it, whatever the tail does, so that
 	// no tail stays stuck on a step
 	s.loud *= pass(frames, knobs[2])
-	grain := max(signal.Exp2(0.045*knobs[1]-5)*s.loud, 1e-8)
-	fine := 1 / grain
+	coarse, fall := signal.Exp2(0.04*knobs[1]-4), pass(Rate/clock, 0.3)
 	for i := range left {
 		tone, _, _ := s.filter[0].Process(left[i])
 		b, _, _ := s.filter[1].Process(right[i])
@@ -90,19 +102,21 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 			for side := range in {
 				s.loud = max(s.loud, in[side], -in[side])
 				for j := range s.smears[side] {
-					line := &s.smears[side][j]
-					old := line.last()
-					v := in[side] - 0.6*old
-					line.put(v)
-					in[side] = old + 0.6*v
+					in[side] = s.smears[side][j].smear(in[side], 0.6)
 				}
 			}
 			w, x, y, z := s.lines[0].last(), s.lines[1].last(), s.lines[2].last(), s.lines[3].last()
 			s.is = [2]float32{out * (w - z), out * (x + y)}
-			for j, v := range [4]float32{w + x + y + z, w - x + y - z, w + x - y - z, w - x - y + z} {
+			next := [4]float32{w + x + y + z, w - x + y - z, w + x - y - z, w - x - y + z}
+			s.near *= fall
+			for j, v := range next {
 				s.dull[j] += 0.75 * (v - s.dull[j])
-				v = gain[j]*s.dull[j] + 0.5*in[j&1]
-				s.lines[j].put(float32(int32(v*fine+float32(math.Copysign(0.5, float64(v))))) * grain)
+				v = s.turns[j].smear(gain[j]*s.dull[j]+0.5*in[j&1], 0.5)
+				next[j], s.near = v, max(s.near, v, -v)
+			}
+			grain := max(coarse*min(s.near, s.loud), 1e-8)
+			for j, v := range next {
+				s.lines[j].put(float32(int32(v/grain+float32(math.Copysign(0.5, float64(v))))) * grain)
 			}
 		}
 		left[i] = s.was[0] + s.phase*(s.is[0]-s.was[0])

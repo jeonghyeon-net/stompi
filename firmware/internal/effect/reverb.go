@@ -161,7 +161,7 @@ func init() {
 		// longer would still ring after the 30 s that a tail may take
 		secondsKnob("decay", "Decay", 0.4, 10, 2.6),
 		Parameter{Name: "bass", Title: "Bass", Unit: "x", Min: 0.25, Max: 3, Default: 1.2, Log: true},
-		percentKnob("damping", "Damping", 0, 48),
+		percentKnob("damping", "Damping", 0, 42),
 		percentKnob("diffusion", "Diffusion", 0, 80),
 		percentKnob("modulation", "Modulation", 0, 30),
 		preDelayKnob(25), lowKnob(130), highKnob(7500), mixKnob(25))
@@ -177,7 +177,7 @@ type hall struct {
 func newHall() space { return &hall{newDiffuser(47), newTank(38, 170)} }
 
 func (h *hall) play(left, right, knobs []float32, _ *Context) {
-	h.first.play(left, right, 0.0075*knobs[4])
+	h.first.play(left, right, 0.0075*knobs[4], knobs[1])
 	h.tank.play(left, right, tuning{size: 0.15 + 0.0085*knobs[0], decay: knobs[1], bass: knobs[2], damp: damping(knobs[3]),
 		depth: moving(knobs[5]), rate: 1, blur: 0.006 * knobs[4]})
 }

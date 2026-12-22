@@ -1,7 +1,7 @@
 package effect
 
 func init() {
-	registerSpace("room", "Room", "Real walls around your amp", -7.3, newRoom,
+	registerSpace("room", "Room", "Real walls around your amp", -6, newRoom,
 		percentKnob("size", "Size", 0, 40),
 		secondsKnob("decay", "Decay", 0.1, 3, 0.6),
 		percentKnob("walls", "Hard walls", 0, 60),
@@ -23,7 +23,7 @@ type room struct {
 }
 
 func newRoom() space {
-	return &room{walls: newCrowd(9, 0.12), first: newDiffuser(17), tank: newTank(13, 53)}
+	return &room{walls: newCrowd(9, 0.12), first: newDiffuser(17), tank: newTank(21, 79)}
 }
 
 func (r *room) play(left, right, knobs []float32, _ *Context) {
@@ -31,12 +31,12 @@ func (r *room) play(left, right, knobs []float32, _ *Context) {
 	var first, second [slab]float32
 	early := [2][]float32{first[:len(left)], second[:len(left)]}
 	r.walls.turn((0.012 + 0.1*size) * Rate)
-	r.first.play(left, right, 0.0078*knobs[4])
+	r.first.play(left, right, 0.0078*knobs[4], knobs[1])
 	r.walls.write(left, right, 0)
 	r.walls.play(early[0], early[1], func(at float32) float32 { return (0.35 + 0.65*hard) * (1.1 - 0.8*at) })
 
 	damp := 500 + 15000*hard*hard
-	r.tank.play(left, right, tuning{size: 0.2 + 0.8*size, decay: knobs[1], bass: 1, damp: damp,
+	r.tank.play(left, right, tuning{size: 0.35 + 0.65*size, decay: knobs[1], bass: 1, damp: damp,
 		depth: 0.0002 * Rate, rate: 0.5, blur: 0.0065 * knobs[4]})
 	near, far, pace := min(1, 2-knobs[3]/50), min(1, knobs[3]/50), smoothing(damp)
 	ramp(left, right, r.far, far)

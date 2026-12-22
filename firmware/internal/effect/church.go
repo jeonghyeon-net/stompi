@@ -8,7 +8,7 @@ func init() {
 		secondsKnob("decay", "Decay", 0.5, 12, 5),
 		percentKnob("flutter", "Flutter", 0, 50),
 		percentKnob("distance", "Distance", 0, 50),
-		percentKnob("damping", "Damping", 0, 68),
+		percentKnob("damping", "Damping", 0, 54),
 		preDelayKnob(30), lowKnob(130), highKnob(6000), mixKnob(25))
 }
 
@@ -32,7 +32,7 @@ func newChurch() space {
 func (h *church) play(left, right, knobs []float32, _ *Context) {
 	count := len(left)
 	size, distance := 0.3+0.007*knobs[0], knobs[3]/100
-	h.first.play(left, right, 0.6)
+	h.first.play(left, right, 0.6, knobs[1])
 	// each wall hears the other one
 	var first, second [slab]float32
 	walls := [2][]float32{first[:count], second[:count]}

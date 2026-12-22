@@ -57,7 +57,7 @@ func newShimmer() space {
 
 func (s *shimmer) play(left, right, knobs []float32, _ *Context) {
 	count := len(left)
-	s.first.play(left, right, 0.7)
+	s.first.play(left, right, 0.7, knobs[2])
 	s.tank.read(count, tuning{size: 1, decay: knobs[2], bass: 1, damp: damping(knobs[3]), depth: moving(knobs[4]), rate: 0.8, blur: 0.6})
 	wet := signal.Sine(knobs[0] / 400)
 	up := wet * pass(shimmerGrain/2, knobs[2]) // the grain makes the way longer

@@ -25,6 +25,6 @@ func (b *bloom) play(left, right, knobs []float32, _ *Context) {
 	b.echoes.write(left, right, 0)
 	swell := rising(30)
 	b.echoes.play(left, right, func(at float32) float32 { return 0.6 * swell(at) })
-	b.first.play(left, right, 0.65)
+	b.first.play(left, right, 0.65, knobs[1])
 	b.tank.play(left, right, tuning{size: 1, decay: knobs[1], bass: 1.1, damp: damping(knobs[2]), depth: moving(knobs[3]), rate: 0.9, blur: 0.6})
 }

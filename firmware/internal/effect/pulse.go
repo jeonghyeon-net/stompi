@@ -24,7 +24,7 @@ type pulse struct {
 func newPulse() space { return &pulse{first: newDiffuser(29), tank: newTank(30, 110)} }
 
 func (s *pulse) play(left, right, knobs []float32, context *Context) {
-	s.first.play(left, right, 0.7)
+	s.first.play(left, right, 0.7, knobs[4])
 	s.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 1, damp: damping(knobs[5]), depth: 0.0005 * Rate, rate: 0.8, blur: 0.6})
 	s.phase = cycle(s.phase, sweepTarget(knobs[0], knobs[1], context)*float32(len(left))/Rate)
 	var beat float32

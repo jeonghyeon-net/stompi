@@ -25,7 +25,7 @@ func TestRing(t *testing.T) {
 		from, to := float32(20.25), float32(28.5)
 		line.Read(glided, from, to)
 		passed := append([]float32(nil), block...)
-		smear.Allpass(passed, 64, 0.6)
+		smear.Allpass(passed, 64, 0.6, 0.9)
 		for i, dry := range hiss(count) {
 			if want := dry + 0.7*past(at+i-frames); !same(tapped[i], want) {
 				t.Fatalf("tap: frame %d of %d at %d is %v, not %v", i, count, at, tapped[i], want)
@@ -43,7 +43,7 @@ func TestRing(t *testing.T) {
 			}
 			old := float32(0)
 			if at+i >= 64 {
-				old = smeared[at+i-64]
+				old = 0.9 * smeared[at+i-64]
 			}
 			smeared[at+i] = block[i] - 0.6*old
 			if want := old + 0.6*smeared[at+i]; !same(passed[i], want) {
@@ -68,7 +68,7 @@ func BenchmarkRing(b *testing.B) {
 	})
 	b.Run("allpass", func(b *testing.B) {
 		for b.Loop() {
-			line.Allpass(samples, 2000, 0.1)
+			line.Allpass(samples, 2000, 0.1, 0.9)
 		}
 	})
 }

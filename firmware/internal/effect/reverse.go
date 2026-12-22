@@ -32,10 +32,10 @@ func (s *reverseReverb) play(left, right, knobs []float32, context *Context) {
 		}
 	}
 	s.echoes.turn(seconds * Rate)
-	s.first.play(left, right, 0.6)
-	s.echoes.write(left, right, min(knobs[4]/100, pass(seconds*Rate, 14)))
+	s.first.play(left, right, 0.6, 14)
+	s.echoes.write(left, right, again(knobs[4]/90, seconds*Rate, 14))
 	// the steeper it is, the fewer echoes make up the sound
 	swell, loud := rising(knobs[2]), 1.3*float32(math.Sqrt(float64(0.2+knobs[2]/40)))
 	s.echoes.play(left, right, func(at float32) float32 { return loud * swell(at) })
-	s.last.play(left, right, 0.0085*knobs[3])
+	s.last.play(left, right, 0.0085*knobs[3], 14)
 }

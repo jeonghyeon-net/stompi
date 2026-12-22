@@ -30,7 +30,7 @@ func (d *ducked) play(left, right, knobs []float32, _ *Context) {
 	for i, v := range left {
 		d.loud = max(d.loud, v, -v, right[i], -right[i])
 	}
-	d.first.play(left, right, 0.7)
+	d.first.play(left, right, 0.7, knobs[3])
 	d.tank.play(left, right, tuning{size: 1, decay: knobs[3], bass: 1.1, damp: damping(knobs[4]), depth: moving(knobs[5]), rate: 0.8, blur: 0.6})
 	// all of it from 9 dB above the threshold on
 	over := 6.0206*signal.Log2(d.loud) - knobs[1]

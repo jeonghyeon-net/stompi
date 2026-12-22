@@ -91,18 +91,21 @@ four:
 	PRFM   128(R1), PLDL2KEEP
 	RET
 
-// func allpass(input, past, next *float32, fours int, gain float32)
-TEXT ·allpass(SB), NOSPLIT, $0-36
+// func allpass(input, past, next *float32, fours int, gain, keep float32)
+TEXT ·allpass(SB), NOSPLIT, $0-40
 	MOVD  input+0(FP), R0
 	MOVD  past+8(FP), R1
 	MOVD  next+16(FP), R2
 	MOVD  fours+24(FP), R3
 	FMOVS gain+32(FP), F2
 	VDUP  V2.S[0], V2.S4
+	FMOVS keep+36(FP), F3
+	VDUP  V3.S[0], V3.S4
 
 four:
 	VLD1.P 16(R1), [V0.S4]
 	VLD1   (R0), [V1.S4]
+	VFMUL  V3.S4, V0.S4, V0.S4
 	VFMLS  V0.S4, V2.S4, V1.S4
 	VFMLA  V1.S4, V2.S4, V0.S4
 	VST1.P [V1.S4], 16(R2)

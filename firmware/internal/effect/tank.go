@@ -98,6 +98,12 @@ func (t *tank) read(count int, tuning tuning) {
 // falls by 60 dB in a time.
 func pass(frames, seconds float32) float32 { return signal.Exp2(-9.965784 * frames / (seconds * Rate)) }
 
+// again is the gain of repeats every so many frames, for a knob from 0 to 1:
+// at its end they fall by 60 dB in some seconds.
+func again(knob, frames, seconds float32) float32 {
+	return knob * (1.8 - 0.8*knob) * pass(frames, seconds)
+}
+
 // evened keeps most of what piles up in a loop away from its level: a long
 // tail is a little louder than a short one.
 func evened(gain float32) float32 { return signal.Exp2(0.35 * signal.Log2(1-gain*gain)) }
@@ -112,14 +118,13 @@ func (t *tank) write(left, right []float32) {
 	network := &t.network
 	network.Damp, network.Split = smoothing(t.damp), smoothing(400)
 	for c := range t.lines {
-		frames := t.at[c] + float32(t.smear[c])
-		gain := pass(frames, t.decay)
-		network.Gain[c], network.Lows[c] = scale*gain, scale*(pass(frames, t.decay*t.bass)-gain)
+		gain, lows := pass(t.at[c], t.decay), pass(t.at[c]+float32(t.smear[c]), t.decay*t.bass)
+		network.Gain[c], network.Lows[c] = scale*gain, scale*(lows/pass(float32(t.smear[c]), t.decay)-gain)
 	}
 	network.Mix(&t.outputs, left, right)
 	for c, line := range t.lines {
 		values := t.outputs[c][:len(left)]
-		t.smears[c].Allpass(values, t.smear[c], t.blur)
+		t.smears[c].Allpass(values, t.smear[c], t.blur, pass(float32(t.smear[c]), t.decay))
 		line.Write(values)
 	}
 }
@@ -148,10 +153,13 @@ func newDiffuser(longest float32) *diffuser {
 	return diffuser
 }
 
-func (d *diffuser) play(left, right []float32, gain float32) {
+// play smears left and right. No echo of its own lasts longer than a decay in
+// seconds, or it would ring on alone behind a short tail.
+func (d *diffuser) play(left, right []float32, gain, decay float32) {
 	for side, samples := range [2][]float32{left, right} {
 		for i, ring := range d.rings[side] {
-			ring.Allpass(samples, d.frames[side][i], gain)
+			frames := d.frames[side][i]
+			ring.Allpass(samples, frames, min(gain, pass(float32(frames), decay)), 1)
 		}
 	}
 }

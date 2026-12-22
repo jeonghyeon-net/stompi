@@ -96,7 +96,7 @@ func (s *cloud) play(left, right, knobs []float32, _ *Context) {
 		}
 		grain.at, grain.age = to, grain.age+grain.by*frames
 	}
-	s.first.play(left, right, 0.7)
+	s.first.play(left, right, 0.7, knobs[4])
 	s.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 1, damp: 7000, depth: 0.0005 * Rate, rate: 0.6, blur: 0.65})
 }
 
