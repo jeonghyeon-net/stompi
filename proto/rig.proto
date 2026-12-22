@@ -11,6 +11,12 @@ service Rig {
   rpc Watch(google.protobuf.Empty) returns (stream RigState);
   // The presets and the files now, and again after every change.
   rpc WatchLibrary(google.protobuf.Empty) returns (stream Library);
+  // Like Watch, but a block that has only its id is as it was sent before, which
+  // keeps the messages small for Bluetooth.
+  rpc Follow(google.protobuf.Empty) returns (stream RigState);
+  // Like WatchLibrary, but only what changed. If the app has kept the library as it
+  // is, the first message has only its version.
+  rpc FollowLibrary(FollowLibraryRequest) returns (stream LibraryChange);
   // The kinds of blocks, and their knobs.
   rpc Kinds(google.protobuf.Empty) returns (Catalog);
 
@@ -72,6 +78,23 @@ message Library {
 
 message Gear {
   repeated string kinds = 1; // of the blocks
+}
+
+message FollowLibraryRequest {
+  string version = 1; // of the library that the app kept, or empty
+}
+
+message LibraryChange {
+  string version = 1; // of the library after this change
+  bool whole = 2; // the change is from an empty library, not from what the app has
+  map<uint32, PresetSummary> presets = 3; // by place, without a name for one that is gone
+  repeated File files = 4; // new and changed ones
+  repeated File gone = 5; // only their folders and names
+}
+
+message PresetSummary {
+  string name = 1;
+  Gear gear = 2;
 }
 
 message File {

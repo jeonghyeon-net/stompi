@@ -25,8 +25,11 @@ type card struct {
 	dir string
 }
 
-func (c card) WriteFile(name string, b []byte, p fs.FileMode) error {
-	return os.WriteFile(filepath.Join(c.dir, name), b, p)
+func (c card) Create(name string) (io.WriteCloser, error) {
+	return os.Create(filepath.Join(c.dir, name))
+}
+func (c card) Rename(from, to string) error {
+	return os.Rename(filepath.Join(c.dir, from), filepath.Join(c.dir, to))
 }
 func (c card) MkdirAll(name string, p fs.FileMode) error {
 	return os.MkdirAll(filepath.Join(c.dir, name), p)
@@ -93,7 +96,7 @@ func TestChain(t *testing.T) {
 	}
 	go run(e, 100)
 	ok(r.Remove(ctx, &proto.BlockRequest{Id: 1}))
-	if len(r.state.Get().Chain) != 1 || len(r.slots) != 1 {
+	if len(r.state.Get().Chain) != 1 || len(r.chain.Slots) != 1 {
 		t.Errorf("after Remove: %v", r.state.Get().Chain)
 	}
 	if _, err := r.Add(ctx, &proto.AddRequest{Kind: "nothing"}); err == nil {
@@ -116,6 +119,7 @@ func TestPresets(t *testing.T) {
 	ok(r.Save(ctx, &proto.SaveRequest{Place: 4, Name: "Two"}))
 
 	// a new start loads the last one
+	r.later.Write()
 	again, _, _ := open(t, dir)
 	if s := again.state.Get(); s.Preset != 4 || len(s.Chain) != 2 {
 		t.Errorf("after a start: %v", s)
@@ -150,6 +154,7 @@ func TestMovePreset(t *testing.T) {
 	ok(r.Load(ctx, &proto.PresetRequest{Place: 1}))
 	ok(r.MovePreset(ctx, &proto.MovePresetRequest{From: 0, To: 4}))
 	ok(r.RenamePreset(ctx, &proto.SaveRequest{Place: 5, Name: "e"}))
+	r.later.Write()
 	r, _, _ = open(t, dir)
 	library := r.library.Get()
 	if want := []string{"b", "c", "", "", "a", "e"}; !slices.Equal(library.Presets[:6], want) {
@@ -234,6 +239,13 @@ func TestFiles(t *testing.T) {
 	if _, err := r.Fetch(ctx, &proto.FetchRequest{File: f, Url: server.URL, Token: "wrong"}); err == nil {
 		t.Error("fetched without the right token")
 	}
+	broken := &proto.File{Folder: "models", Name: "a.nam"}
+	if _, err := r.Fetch(ctx, &proto.FetchRequest{File: broken, Url: server.URL, Token: "secret"}); err == nil {
+		t.Error("fetched a model that no block can play")
+	}
+	if left, _ := r.card.ReadDir("models"); len(left) > 0 || len(r.library.Get().Files) > 0 {
+		t.Errorf("a broken file left %v", left)
+	}
 	ok(r.Fetch(ctx, &proto.FetchRequest{File: f, Url: server.URL, Token: "secret"}))
 	ok(r.Add(ctx, &proto.AddRequest{Kind: "level"}))
 	ok(r.Add(ctx, &proto.AddRequest{Kind: "cabinet"}))
@@ -264,5 +276,71 @@ func TestOldPreset(t *testing.T) {
 	}
 	if n := len(effect.Find("amp").Params); len(b.Values) != n || b.Values[0] != 3 {
 		t.Errorf("values %v of %d knobs", b.Values, n)
+	}
+}
+
+// The presets beside the one that plays are ready, as they are now.
+func TestAhead(t *testing.T) {
+	background, ok := context.Background(), check(t)
+	r, _, _ := open(t, t.TempDir())
+	ok(r.Add(background, &proto.AddRequest{Kind: "level"}))
+	for _, place := range []uint32{0, 1, 2, 5, 127} {
+		ok(r.Save(background, &proto.SaveRequest{Place: place, Name: "Some"}))
+	}
+	load := func(place int) {
+		t.Helper()
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if err := r.load(place); err != nil {
+			t.Fatal(err)
+		}
+	}
+	load(1)
+	r.lookAhead()
+	next := r.ahead[2]
+	if len(r.ahead) != 2 || r.ahead[0] == nil || next == nil {
+		t.Fatalf("beside 1, ready are %v", r.ahead)
+	}
+	if load(2); r.chain != next.chain || r.ahead[2] != nil {
+		t.Error("the chain that was ready does not play, or would once more")
+	}
+	load(0)
+	r.lookAhead()
+	if len(r.ahead) != 2 || r.ahead[127] == nil || r.ahead[1] == nil {
+		t.Errorf("beside 0, ready are %v", r.ahead)
+	}
+	old := r.ahead[1]
+	ok(r.Set(background, &proto.SetRequest{Id: 1, Param: 0, Value: 3}))
+	ok(r.Save(background, &proto.SaveRequest{Place: 1, Name: "Changed"}))
+	if load(1); r.chain == old.chain || r.state.Get().Chain[0].Values[0] != 3 {
+		t.Error("a preset plays as it was before it was saved")
+	}
+}
+
+// What the app puts together from the changes is the library.
+func TestDifference(t *testing.T) {
+	library := func(presets map[int]string, files ...*proto.File) *proto.Library {
+		all := &proto.Library{Presets: make([]string, places), Files: files}
+		for place := range places {
+			all.Gear = append(all.Gear, &proto.Gear{})
+			if name := presets[place]; name != "" {
+				all.Presets[place], all.Gear[place].Kinds = name, []string{"level"}
+			}
+		}
+		return all
+	}
+	before := library(map[int]string{0: "One", 1: "Two", 3: "Four"},
+		&proto.File{Folder: "models", Name: "a"}, &proto.File{Folder: "models", Name: "b", Size: 1}, &proto.File{Folder: "models", Name: "c"})
+	now := library(map[int]string{0: "One", 2: "Three", 3: "Four"},
+		&proto.File{Folder: "models", Name: "a"}, &proto.File{Folder: "models", Name: "b", Size: 2}, &proto.File{Folder: "models", Name: "d"})
+	now.Gear[3].Kinds = []string{"eq"}
+	change := difference(before, now)
+	if len(change.Presets) != 3 || change.Presets[1].Name != "" || change.Presets[2].Name != "Three" || change.Presets[3].Gear.Kinds[0] != "eq" ||
+		len(change.Files) != 2 || change.Files[0].Name != "b" || change.Files[1].Name != "d" ||
+		len(change.Gone) != 1 || change.Gone[0].Name != "c" {
+		t.Errorf("changes %v", change)
+	}
+	if whole := difference(&proto.Library{}, now); len(whole.Presets) != 3 || len(whole.Files) != 3 {
+		t.Errorf("from nothing %v", whole)
 	}
 }

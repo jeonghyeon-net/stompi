@@ -28,6 +28,10 @@ const (
 	RigWatchProcedure = "/stompi.Rig/Watch"
 	// RigWatchLibraryProcedure is the procedure name of the Rig's WatchLibrary RPC.
 	RigWatchLibraryProcedure = "/stompi.Rig/WatchLibrary"
+	// RigFollowProcedure is the procedure name of the Rig's Follow RPC.
+	RigFollowProcedure = "/stompi.Rig/Follow"
+	// RigFollowLibraryProcedure is the procedure name of the Rig's FollowLibrary RPC.
+	RigFollowLibraryProcedure = "/stompi.Rig/FollowLibrary"
 	// RigKindsProcedure is the procedure name of the Rig's Kinds RPC.
 	RigKindsProcedure = "/stompi.Rig/Kinds"
 	// RigAddProcedure is the procedure name of the Rig's Add RPC.
@@ -77,6 +81,20 @@ var (
 			StreamType: connect.StreamTypeServer,
 			Schema:     File_rig_proto.Services().ByName("Rig").Methods().ByName("WatchLibrary"),
 			Procedure:  RigWatchLibraryProcedure,
+		}
+	})
+	rigFollowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     File_rig_proto.Services().ByName("Rig").Methods().ByName("Follow"),
+			Procedure:  RigFollowProcedure,
+		}
+	})
+	rigFollowLibrarySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     File_rig_proto.Services().ByName("Rig").Methods().ByName("FollowLibrary"),
+			Procedure:  RigFollowLibraryProcedure,
 		}
 	})
 	rigKindsSpec = sync.OnceValue(func() connect.Spec {
@@ -206,6 +224,12 @@ type RigClient interface {
 	Watch(context.Context, *emptypb.Empty) (RigWatchClientStream, error)
 	// The presets and the files now, and again after every change.
 	WatchLibrary(context.Context, *emptypb.Empty) (RigWatchLibraryClientStream, error)
+	// Like Watch, but a block that has only its id is as it was sent before, which
+	// keeps the messages small for Bluetooth.
+	Follow(context.Context, *emptypb.Empty) (RigFollowClientStream, error)
+	// Like WatchLibrary, but only what changed. If the app has kept the library as it
+	// is, the first message has only its version.
+	FollowLibrary(context.Context, *FollowLibraryRequest) (RigFollowLibraryClientStream, error)
 	// The kinds of blocks, and their knobs.
 	Kinds(context.Context, *emptypb.Empty) (*Catalog, error)
 	// Puts a new block of a kind at a place in the chain.
@@ -285,12 +309,58 @@ func (s RigWatchLibraryClientStream) Close() error {
 	return s.stream.Close()
 }
 
+// RigFollowClientStream is the client stream for the Rig's Follow RPC.
+type RigFollowClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s RigFollowClientStream) Receive() (*RigState, error) {
+	var res RigState
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s RigFollowClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// RigFollowLibraryClientStream is the client stream for the Rig's FollowLibrary RPC.
+type RigFollowLibraryClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s RigFollowLibraryClientStream) Receive() (*LibraryChange, error) {
+	var res LibraryChange
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s RigFollowLibraryClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // RigHandler is an implementation of the stompi.Rig service.
 type RigHandler interface {
 	// The chain now, and again after every change.
 	Watch(context.Context, *emptypb.Empty, RigWatchServerStream) error
 	// The presets and the files now, and again after every change.
 	WatchLibrary(context.Context, *emptypb.Empty, RigWatchLibraryServerStream) error
+	// Like Watch, but a block that has only its id is as it was sent before, which
+	// keeps the messages small for Bluetooth.
+	Follow(context.Context, *emptypb.Empty, RigFollowServerStream) error
+	// Like WatchLibrary, but only what changed. If the app has kept the library as it
+	// is, the first message has only its version.
+	FollowLibrary(context.Context, *FollowLibraryRequest, RigFollowLibraryServerStream) error
 	// The kinds of blocks, and their knobs.
 	Kinds(context.Context, *emptypb.Empty) (*Catalog, error)
 	// Puts a new block of a kind at a place in the chain.
@@ -330,6 +400,8 @@ func RegisterRigHandler(server *connect.Server, svc RigHandler) {
 	server.Register(
 		connect.Method{Spec: rigWatchSpec(), Handler: adapter.watch},
 		connect.Method{Spec: rigWatchLibrarySpec(), Handler: adapter.watchLibrary},
+		connect.Method{Spec: rigFollowSpec(), Handler: adapter.follow},
+		connect.Method{Spec: rigFollowLibrarySpec(), Handler: adapter.followLibrary},
 		connect.Method{Spec: rigKindsSpec(), Handler: adapter.kinds},
 		connect.Method{Spec: rigAddSpec(), Handler: adapter.add},
 		connect.Method{Spec: rigRemoveSpec(), Handler: adapter.remove},
@@ -380,6 +452,36 @@ func (s RigWatchLibraryServerStream) Send(res *Library) error {
 	return s.stream.Send(res)
 }
 
+// RigFollowServerStream is the server stream for the Rig's Follow RPC.
+type RigFollowServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s RigFollowServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s RigFollowServerStream) Send(res *RigState) error {
+	return s.stream.Send(res)
+}
+
+// RigFollowLibraryServerStream is the server stream for the Rig's FollowLibrary RPC.
+type RigFollowLibraryServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s RigFollowLibraryServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s RigFollowLibraryServerStream) Send(res *LibraryChange) error {
+	return s.stream.Send(res)
+}
+
 // UnimplementedRigHandler returns CodeUnimplemented from all methods.
 type UnimplementedRigHandler struct{}
 
@@ -389,6 +491,14 @@ func (UnimplementedRigHandler) Watch(context.Context, *emptypb.Empty, RigWatchSe
 
 func (UnimplementedRigHandler) WatchLibrary(context.Context, *emptypb.Empty, RigWatchLibraryServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "stompi.Rig.WatchLibrary is not implemented")
+}
+
+func (UnimplementedRigHandler) Follow(context.Context, *emptypb.Empty, RigFollowServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "stompi.Rig.Follow is not implemented")
+}
+
+func (UnimplementedRigHandler) FollowLibrary(context.Context, *FollowLibraryRequest, RigFollowLibraryServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "stompi.Rig.FollowLibrary is not implemented")
 }
 
 func (UnimplementedRigHandler) Kinds(context.Context, *emptypb.Empty) (*Catalog, error) {
@@ -477,6 +587,22 @@ func (c *rigClient) WatchLibrary(ctx context.Context, req *emptypb.Empty) (RigWa
 		return RigWatchLibraryClientStream{}, err
 	}
 	return RigWatchLibraryClientStream{stream: stream}, nil
+}
+
+func (c *rigClient) Follow(ctx context.Context, req *emptypb.Empty) (RigFollowClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, rigFollowSpec(), req)
+	if err != nil {
+		return RigFollowClientStream{}, err
+	}
+	return RigFollowClientStream{stream: stream}, nil
+}
+
+func (c *rigClient) FollowLibrary(ctx context.Context, req *FollowLibraryRequest) (RigFollowLibraryClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, rigFollowLibrarySpec(), req)
+	if err != nil {
+		return RigFollowLibraryClientStream{}, err
+	}
+	return RigFollowLibraryClientStream{stream: stream}, nil
 }
 
 func (c *rigClient) Kinds(ctx context.Context, req *emptypb.Empty) (*Catalog, error) {
@@ -631,6 +757,22 @@ func (h rigHandler) watchLibrary(ctx context.Context, _ connect.Spec, stream con
 		return err
 	}
 	return h.svc.WatchLibrary(ctx, &req, RigWatchLibraryServerStream{stream: stream})
+}
+
+func (h rigHandler) follow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.Follow(ctx, &req, RigFollowServerStream{stream: stream})
+}
+
+func (h rigHandler) followLibrary(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req FollowLibraryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.FollowLibrary(ctx, &req, RigFollowLibraryServerStream{stream: stream})
 }
 
 func (h rigHandler) kinds(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

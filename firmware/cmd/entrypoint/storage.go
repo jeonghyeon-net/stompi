@@ -3,6 +3,7 @@
 package main
 
 import (
+	"io"
 	"os"
 
 	"github.com/jeonghyeon-net/go-raspi5/disk"
@@ -10,6 +11,11 @@ import (
 	"github.com/jeonghyeon-net/go-raspi5/sd"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/update"
 )
+
+// files is the card as the rig uses it.
+type files struct{ *disk.FS }
+
+func (f files) Create(name string) (io.WriteCloser, error) { return f.FS.Create(name) }
 
 // storage opens the card, where an update may be waiting, and the database
 // on it, which is kept in two files.
