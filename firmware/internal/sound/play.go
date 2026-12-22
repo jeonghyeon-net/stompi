@@ -6,6 +6,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/jeonghyeon-net/go-raspi5/board"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/pisound"
 )
@@ -21,6 +22,7 @@ func (s *Sound) Play() error {
 		return err
 	}
 	s.stream.Store(stream)
+	board.Reserve()
 	block := make([]int32, 2*frames)
 	// the converters set the rate, so it is measured once to be sure of it
 	start, counted := time.Now(), 0

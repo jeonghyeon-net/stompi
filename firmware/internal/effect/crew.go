@@ -147,8 +147,7 @@ type cargo struct {
 }
 
 // post is where the audio loop gives a stage to its helper. The helper of a
-// stage that is manned stays on its core between the blocks: one that slept
-// would have to wait for a core while other goroutines keep them busy.
+// stage that is manned has a core of its own, which naps between the blocks.
 type post struct {
 	state  atomic.Uint32
 	manned atomic.Bool
@@ -215,6 +214,9 @@ func (c *crew) work() {
 	for s := 1; s < c.stages; s++ {
 		c.posts[s].state.Store(given)
 	}
+	if c.stages > 1 {
+		wakeCores()
+	}
 	c.stage(0)
 	missing := false
 	for s := 1; s < c.stages; s++ {
@@ -231,8 +233,8 @@ func (c *crew) work() {
 	if c.stages > 1 {
 		start := time.Now()
 		for s := 1; s < c.stages; s++ {
-			for p := &c.posts[s]; p.state.Load() != idle; {
-				p.wait(taken)
+			for c.posts[s].state.Load() != idle {
+				nap()
 			}
 		}
 		c.held.Store(max(c.held.Load(), int64(time.Since(start))))
@@ -244,22 +246,19 @@ func (c *crew) work() {
 func (c *crew) at(stage int) *cargo { return &c.sound[(c.blocks+c.stages-stage)%c.stages] }
 
 func (c *crew) help(s int) {
+	reserveCore()
 	for p := &c.posts[s]; ; {
 		switch {
 		case c.try(s):
 		case p.manned.Load():
-			p.wait(idle)
+			nap()
 		default:
+			releaseCore()
 			<-p.wake
+			reserveCore()
 		}
 	}
 }
-
-// wait waits a moment for the state to change. The runtime can only stop a
-// goroutine that waits where it calls a function of Go, which this is.
-//
-//go:noinline
-func (p *post) wait(state uint32) { dsp.Await(&p.state, state) }
 
 // try does a stage if nobody has taken it.
 func (c *crew) try(s int) bool {
@@ -269,6 +268,7 @@ func (c *crew) try(s int) bool {
 	}
 	c.stage(s)
 	p.state.Store(idle)
+	wakeCores()
 	return true
 }
 
