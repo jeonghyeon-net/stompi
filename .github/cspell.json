@@ -307,7 +307,7 @@
       "filename": [
         "firmware/internal/rig/**",
         "proto/rig.proto",
-        "control/ui/src/{board,editor,state}.tsx",
+        "control/ui/src/{board,editor,gear,look,state}.tsx",
         "control/ui/src/{boxes,mock,state,turn}.ts",
         "control/ui/src/mock-kinds.json"
       ],
@@ -388,7 +388,7 @@
         "/\\bsrc:/g",
         "/\\b(nav|img)\\b/g",
         "/\\bpre-(wrap|line)\\b/g",
-        "/\\d(px|dvh)\\b/g"
+        "/\\d(px|dvh|cqw|cqh)\\b/g"
       ]
     },
     {

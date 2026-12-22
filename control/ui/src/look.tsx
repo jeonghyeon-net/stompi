@@ -1,13 +1,23 @@
 import { box, boxes } from "./boxes";
-import { Gear } from "./gear";
+import { type Face, Gear, type Turned } from "./gear";
 import type { Block, Gear as Blocks } from "./gen/rig_pb";
 import { speakerCabinet } from "./names";
 import { bare, lookUp } from "./packs";
-import { kind } from "./state";
+import { kind, position } from "./state";
+import { value } from "./turn";
 
 /** The file that a block plays, and its tone. */
 export const plays = (block?: { kind: string; file: string }) =>
   lookUp(kind(block?.kind ?? "")?.files ?? "", block?.file ?? "");
+
+/** Where the knobs of a kind stand: as they are set on a block, or as they are on a new one. */
+export const turned =
+  (name: string, block?: Block): Turned =>
+  (knob) => {
+    const all = kind(name)?.params ?? [];
+    const index = all.findIndex((parameter) => parameter.name === knob);
+    return index < 0 ? undefined : position(all[index], block ? value(block, index) : all[index].defaultValue);
+  };
 
 /** What people call a block: its tone, or its kind. */
 export function called(block?: Block) {
@@ -21,8 +31,6 @@ export function called(block?: Block) {
   );
 }
 
-export type Face = { kind: string; on?: boolean; photo?: string };
-
 /** A kind, and which of the cabinets it is. */
 export const cased = (kind: string, box?: number) =>
   kind === speakerCabinet && box !== undefined ? `${kind}-${box}` : kind;
@@ -33,7 +41,9 @@ export const face = (block: Block): Face => ({
   on: block.on,
   photo: plays(block)?.pack.source?.image,
 });
-export const Look = (properties: { block: Block }) => <Gear {...face(properties.block)} />;
+export const Look = (properties: { block: Block }) => (
+  <Gear {...face(properties.block)} turned={turned(properties.block.kind, properties.block)} />
+);
 
 /** What the blocks of a preset look like. A pedal of before tells only their kinds. */
 export const faces = (gear?: Blocks): Face[] =>

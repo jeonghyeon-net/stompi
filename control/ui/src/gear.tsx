@@ -1,28 +1,50 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, type JSX, Show } from "solid-js";
 import { createStore } from "solid-js/store";
-import colors from "./colors.json";
+import sheet from "./gear.json";
+import { kind } from "./state";
 import "./gear.css";
 
-const body = (kind: string) => (colors as Record<string, string | undefined>)[kind] ?? "#5d6670";
+/** How a control is drawn on a picture: how (see Pointer), where, from how far to how far, and its turn if not 135. */
+type Control = number[];
+type Front = { width: number; height: number; jack?: number; lamp?: number[]; controls?: Record<string, Control> };
+type Drawn = { color: string; jack?: number; lamp?: number[]; knobs?: Record<string, Control> };
+const drawn = sheet as Record<string, Drawn | undefined>;
+const edge = 24; // pixels around the gear in its picture, for the shadow
+
+/** The color of what nobody painted yet, by its group. */
+const paints: Record<string, string> = {
+  dynamics: "#3f6a86",
+  drive: "#8c4a2f",
+  amplifier: "#4a4038",
+  cabinet: "#4a4038",
+  filter: "#4f7a3c",
+  modulation: "#5a4a8c",
+  pitch: "#8c3f6a",
+  delay: "#8a6a2c",
+  reverb: "#3a6f70",
+};
+const paint = (name: string) => drawn[name]?.color ?? paints[kind(name)?.group ?? ""] ?? "#565d64";
 
 /** The color of a piece of gear, as bright as a light on it. */
 export function light(kind: string) {
-  const parts = [1, 3, 5].map((start) => Number.parseInt(body(kind).slice(start, start + 2), 16));
+  const color = paint(kind);
+  const parts = [1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16));
   const [most, least] = [Math.max(...parts), Math.min(...parts)];
   if (most - least < 24) return "#aeb9c6"; // gray says nothing
   const [low, high] = [134, 236];
   return `rgb(${parts.map((part) => Math.round(low + ((part - least) / (most - least)) * (high - low))).join(" ")})`;
 }
 
-const [pictures, setPictures] = createStore<Record<string, boolean | undefined>>({});
+type Size = { width: number; height: number };
+const [pictures, setPictures] = createStore<Record<string, Size | false | undefined>>({});
 const asked = new Map<string, HTMLImageElement>(); // which keeps them in memory
 
-/** Whether a picture can be shown: not known while it loads. So nobody ever sees the box of a broken one. */
+/** How large a picture is, or that it cannot be shown: not known while it loads. So nobody ever sees a broken one. */
 export function there(source: string) {
   if (!asked.has(source)) {
     const image = new Image();
     asked.set(source, image);
-    image.onload = () => setPictures(source, true);
+    image.onload = () => setPictures(source, { width: image.naturalWidth || 1, height: image.naturalHeight || 1 });
     image.onerror = () => setPictures(source, false);
     image.src = source;
   }
@@ -36,27 +58,138 @@ addEventListener("online", () => {
     }
 });
 
-/** The picture of a kind, or a box in its color without one. It fits into the element around it. */
-export function Gear(properties: { kind: string; on?: boolean; photo?: string }) {
-  const source = () => {
-    if (properties.photo && there(properties.photo)) return properties.photo;
-    const own = `gear/${properties.kind}.webp`;
-    // a cabinet that nobody knows looks like any cabinet
-    return there(own) === false ? own.replace(/-\d+\.webp$/, ".webp") : own;
+export type Face = { kind: string; on?: boolean; photo?: string };
+
+function source(face: Face) {
+  if (face.photo && there(face.photo)) return face.photo;
+  const own = `gear/${face.kind}.webp`;
+  // a cabinet that nobody knows looks like any cabinet
+  return there(own) === false ? own.replace(/-\d+\.webp$/, ".webp") : own;
+}
+
+/** The front of a kind that nobody painted yet: as many knobs as it has, up to twelve. */
+function plain(name: string): Front {
+  const names = (kind(name)?.params ?? []).slice(0, 12).map((parameter) => parameter.name);
+  const across = names.length < 4 ? names.length : names.length < 5 ? 2 : names.length < 10 ? 3 : 4;
+  const rows = Math.ceil(names.length / across) || 0;
+  const wide = 260 / (across || 1);
+  const size = Math.min(30, wide * 0.36);
+  const high = 2 * size + 18;
+  const controls = names.map((name, place): [string, Control] => {
+    const row = Math.floor(place / across);
+    const count = Math.min(across, names.length - row * across);
+    const x = 150 + ((place % across) - (count - 1) / 2) * wide;
+    return [name, [0, x, 26 + high * (row + 0.5), size * 0.4, size * 0.9]];
+  });
+  const height = Math.max(300, rows * high + 190);
+  return { width: 300, height, lamp: [150, height - 90, 7], controls: Object.fromEntries(controls) };
+}
+
+/** What is to be seen of a piece of gear, in points of its picture. */
+export function front(face: Face): Front {
+  const from = source(face);
+  const size = there(from);
+  if (size === false) return plain(face.kind);
+  if (from === face.photo) return size ?? { width: 1, height: 1 };
+  const { jack, lamp, knobs } = drawn[face.kind] ?? {};
+  return {
+    width: (size?.width ?? 600) - 2 * edge,
+    height: (size?.height ?? 648) - 2 * edge,
+    jack,
+    lamp,
+    controls: knobs,
+  };
+}
+
+export type Turned = (name: string) => number | undefined;
+const [bright, dark, lever] = [0, 1, 2]; // or a slider
+
+/** Where a knob, a switch or a slider stands. The pictures leave that to the app, so that they are never wrong. */
+function Pointer(properties: { of: Control; at?: number }) {
+  const [how, x, y, from, to, turn = 135] = properties.of;
+  const at = () => properties.at ?? 0;
+  if (how === bright || how === dark)
+    return (
+      <path
+        d={`M${x} ${y - from}V${y - to}`}
+        stroke={how === dark ? "#17191b" : "#fff"}
+        stroke-width={Math.max(3, to * 0.12)}
+        transform={`rotate(${turn * (2 * at() - 1)} ${x} ${y})`}
+      />
+    );
+  if (how === lever)
+    return <path d={`M${x} ${y}V${y + to * (1 - 2 * at())}`} stroke="#e4e6e8" stroke-width={to * 0.42} />;
+  return <rect x={x - 15} y={y + to - 2 * to * at() - 9} width="30" height="18" rx="4" fill="#f2f3f4" />;
+}
+
+function Plain(properties: { kind: string; of: Front }) {
+  const title = () => kind(properties.kind)?.title ?? properties.kind.replaceAll("-", " ");
+  const height = () => properties.of.height;
+  const amplifier = () => kind(properties.kind)?.group === "amplifier";
+  return (
+    <svg viewBox={`0 0 300 ${height()}`} aria-hidden="true">
+      <Show when={amplifier()}>
+        <path class="handle" d="M100 4q4-14 18-14h64q14 0 18 14" />
+      </Show>
+      <rect class="body" width="300" height={height()} rx={amplifier() ? 8 : 18} fill={paint(properties.kind)} />
+      <Show when={amplifier()}>
+        <rect class="grille" x="16" y={height() - 160} width="268" height="144" rx="6" />
+      </Show>
+      <For each={Object.values(properties.of.controls ?? {})}>
+        {([, x, y, , to]) => <circle class="cap" cx={x} cy={y} r={to / 0.9} />}
+      </For>
+      <text x="150" y={height() - 114} font-size={`${Math.min(34, 480 / title().length)}`}>
+        {title()}
+      </text>
+      <circle class="lit" cx="150" cy={height() - 90} r="7" />
+      <circle class="foot" cx="150" cy={height() - 46} r={amplifier() ? 14 : 24} />
+    </svg>
+  );
+}
+
+/**
+ * A piece of gear, or the photograph of a tone, whole and as large as the element around it lets it be. With turned,
+ * its knobs stand as they are set.
+ */
+export function Gear(properties: Face & { turned?: Turned }) {
+  const from = createMemo(() => source(properties));
+  const size = createMemo(() => front(properties));
+  const photo = () => from() === properties.photo;
+  const beyond = () => (photo() ? 0 : edge);
+  const picture = (): JSX.CSSProperties => {
+    const { width, height } = size();
+    const [side, top] = [(100 * beyond()) / width, (100 * beyond()) / height];
+    return { left: `${-side}%`, top: `${-top}%`, width: `${100 + 2 * side}%`, height: `${100 + 2 * top}%` };
   };
   return (
-    <span class="gear" classList={{ off: properties.on === false, shot: source() === properties.photo }}>
-      <Show when={there(source()) !== false} fallback={<i style={{ background: body(properties.kind) }} />}>
-        <Show when={there(source())}>
-          <img src={source()} alt="" draggable={false} />
+    <span class="gear" classList={{ off: properties.on === false, shot: photo() }}>
+      <span class="front" style={{ "--ratio": size().width / size().height }}>
+        <Show when={there(from()) !== false} fallback={<Plain kind={properties.kind} of={size()} />}>
+          <Show when={there(from())}>
+            <img src={from()} alt="" draggable={false} style={picture()} />
+          </Show>
         </Show>
-      </Show>
+        <Show when={there(from()) !== undefined && !photo()}>
+          <svg viewBox={`0 0 ${size().width} ${size().height}`} aria-hidden="true">
+            <Show when={properties.turned}>
+              {(turned) => (
+                <For each={Object.entries(size().controls ?? {})}>
+                  {([name, control]) => <Pointer of={control} at={turned()(name)} />}
+                </For>
+              )}
+            </Show>
+            <Show when={properties.on === false && size().lamp}>
+              {(lamp) => <circle cx={lamp()[0]} cy={lamp()[1]} r={lamp()[2]} fill="#0e1012" />}
+            </Show>
+          </svg>
+        </Show>
+      </span>
     </span>
   );
 }
 
 /** The gear of a chain in a row, on a cable that glows for the one that plays. */
-export const Strip = (properties: { gear: { kind: string; on?: boolean; photo?: string }[]; lit?: boolean }) => (
+export const Strip = (properties: { gear: Face[]; lit?: boolean }) => (
   <div class="strip" classList={{ lit: properties.lit, many: properties.gear.length > 12 }}>
     <For each={properties.gear}>{(face) => <Gear {...face} />}</For>
   </div>
