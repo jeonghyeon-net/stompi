@@ -749,6 +749,31 @@ func (n *graph) run(x []float32, xs int, y []float32, ys, frames int) {
 	m.advance(frames)
 }
 
+func (n *graph) memory() int {
+	bytes := 4 * (len(n.m.f) + len(n.m.w))
+	if n.inner != nil {
+		bytes += n.inner.memory()
+	}
+	return bytes
+}
+
+func (n *graph) follow(from net) bool {
+	other, _ := from.(*graph)
+	if other != nil {
+		copy(n.m.f, other.m.f)
+		for i, l := range other.m.lines {
+			n.m.lines[i].pos = l.pos
+		}
+	}
+	if n.inner == nil {
+		return true
+	}
+	if other == nil {
+		return n.inner.follow(nil)
+	}
+	return n.inner.follow(other.inner)
+}
+
 func (n *graph) inputs() int  { return n.input.rows }
 func (n *graph) outputs() int { return n.out.rows }
 

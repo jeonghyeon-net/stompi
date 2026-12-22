@@ -20,7 +20,8 @@ type Engine struct {
 	load   atomic.Uint64 // the mean and the most, in ten-thousandths of the time a block lasts
 	read   atomic.Bool   // the most was read, so it starts again
 	input  atomic.Uint32 // the loudest input since then, as float32 bits
-	silent atomic.Uint64 // frames since the guitar was last played
+	silent atomic.Uint64 // frames since the guitar was last played, or a sound came out
+	late   atomic.Uint64
 	mono   atomic.Bool
 	gains  [2]atomic.Uint32 // of the input and the output, float32 bits
 
@@ -97,16 +98,15 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 		l[i] *= e.gain[0].Next(in)
 	}
 	e.loudest = max(e.loudest, peak)
-	if e.silent.Add(uint64(n)); peak > played {
-		e.silent.Store(0)
-	}
 	copy(dry, l)
 	target := float32(1)
-	if next := e.next.Load(); next != nil {
+	next := e.next.Load()
+	changed := next != nil && next.chain != e.crew.chain
+	// a chain may also become slower while it plays, by a knob
+	if changed || next != nil && (e.level < 1 || e.crew.blocks%timed == 0) {
 		block := time.Duration(n) * time.Second / Rate
 		p := next.chain.plan(block)
-		// a chain may also become slower while it plays, by a knob
-		switch changed := next.chain != e.crew.chain; {
+		switch {
 		case !changed && next.chain.slowest(e.crew.plan)-next.chain.slowest(p) < block/5:
 		case e.level == 0 || changed && !next.dip && p.stages == 1 && e.crew.stages <= 1:
 			e.crew.take(next.chain, p)
@@ -144,8 +144,12 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 				y, fault = 0, true
 			}
 			y = master * (dry[i] + effects*(chain*y-dry[i]))
+			peak = max(peak, y, -y)
 			frames[2*i+side] = int32(limit(y) * (1 << 31))
 		}
+	}
+	if e.silent.Add(uint64(n)); peak > played {
+		e.silent.Store(0)
 	}
 	if fault {
 		e.faults.Add(1)
@@ -159,7 +163,9 @@ func (e *Engine) measure(start time.Time, n int) {
 	if e.read.Swap(false) {
 		e.most, e.loudest = 0, 0
 	}
-	e.most = max(e.most, share)
+	if e.most = max(e.most, share); share > 1 {
+		e.late.Add(1)
+	}
 	e.input.Store(math.Float32bits(e.loudest))
 	e.load.Store(uint64(e.mean*1e4)<<32 | uint64(e.most*1e4))
 }
@@ -172,16 +178,20 @@ func (e *Engine) Load() (mean, most float32) {
 	return float32(v>>32) / 1e4, float32(uint32(v)) / 1e4
 }
 
+// Late counts the blocks that took longer than they last.
+func (e *Engine) Late() uint64 { return e.late.Load() }
+
 // Crew returns how many stages the audio loop had to do for its helpers, and the
 // longest that it waited for one since the last call, in blocks.
 func (e *Engine) Crew() (alone uint64, held float32) {
 	return e.crew.alone.Load(), float32(e.crew.held.Swap(0)) * Rate / Frames / 1e9
 }
 
-// played is the input of a guitar that is played, however softly: -50 dBFS.
+// played is the level of a guitar that is played, however softly: -50 dBFS.
 const played = 0.003
 
-// Silence returns for how long the guitar has not been played.
+// Silence returns for how long the guitar has not been played, and nothing has
+// rung on.
 func (e *Engine) Silence() time.Duration {
 	return time.Duration(e.silent.Load()) * time.Second / Rate
 }

@@ -30,6 +30,10 @@ type net interface {
 	run(x []float32, xs int, y []float32, ys, n int)
 	inputs() int
 	outputs() int
+	memory() int // in bytes, that it goes through all the time
+	// follow takes the state of another network of the same file, or reports
+	// that it cannot. Without another one it only reports.
+	follow(net) bool
 	// settle brings it to rest, as after a long time of x, one number for each
 	// input, and returns what it plays then.
 	settle(x []float32) []float32
@@ -461,6 +465,32 @@ func (m *Model) Size(v float64) int {
 		}
 	}
 	return len(m.parts) - 1
+}
+
+// Memory is how many bytes a size of the model goes through all the time.
+func (m *Model) Memory(size float64) int { return m.parts[m.Size(size)].net.memory() }
+
+// Follows reports whether the model can Follow another one.
+func (m *Model) Follows() bool {
+	for _, p := range m.parts {
+		if !p.net.follow(nil) {
+			return false
+		}
+	}
+	return true
+}
+
+// Follow takes the state of another model of the same file.
+func (m *Model) Follow(other *Model) {
+	m.active, m.aims = other.active, other.aims
+	copy(m.knobs, other.knobs)
+	m.parts[m.active].net.follow(other.parts[m.active].net)
+	if m.in != nil {
+		m.in.Follow(other.in)
+		for i := range m.Outputs() {
+			m.out[i].Follow(other.out[i])
+		}
+	}
 }
 
 // Loudness is how loud the model plays, in dB, if its file says. The models

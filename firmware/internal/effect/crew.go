@@ -14,6 +14,8 @@ import (
 const (
 	most = 3    // the fourth core is for everything that is not sound
 	full = 0.55 // the share of a block's time that a core is planned for
+
+	timed = 64 // blocks from one whose slots are timed to the next
 )
 
 // plan is how the slots of a chain go to the cores.
@@ -25,18 +27,20 @@ type plan struct {
 // plan shares out the slots, each core about the same work.
 func (c *Chain) plan(block time.Duration) (p plan) {
 	var all time.Duration
-	for _, s := range c.Slots {
-		all += s.cost
+	for s, blocks := range c.blocks {
+		all += s.cost * time.Duration(blocks)
 	}
 	p.stages = min(1+int(float64(all)/float64(block)/full), most, max(len(c.Slots), 1))
 	var sum time.Duration
-	stage := 1
-	for i, s := range c.Slots {
-		for stage < p.stages && sum+s.cost/2 >= all*time.Duration(stage)/time.Duration(p.stages) {
+	stage, i := 1, 0
+	for s, blocks := range c.blocks {
+		cost := s.cost * time.Duration(blocks)
+		for stage < p.stages && sum+cost/2 >= all*time.Duration(stage)/time.Duration(p.stages) {
 			p.from[stage] = i
 			stage++
 		}
-		sum += s.cost
+		sum += cost
+		i++
 	}
 	for ; stage <= most; stage++ {
 		p.from[stage] = len(c.Slots)
@@ -45,15 +49,49 @@ func (c *Chain) plan(block time.Duration) (p plan) {
 }
 
 // slowest is how long the stage with the most work takes.
-func (c *Chain) slowest(p plan) (most time.Duration) {
-	for s := range p.stages {
-		var sum time.Duration
-		for _, slot := range c.Slots[p.from[s]:p.from[s+1]] {
-			sum += slot.cost
+func (c *Chain) slowest(p plan) (longest time.Duration) {
+	var sums [most]time.Duration
+	stage, i := 0, 0
+	for s, blocks := range c.blocks {
+		for i >= p.from[stage+1] {
+			stage++
 		}
-		most = max(most, sum)
+		sums[stage] += s.cost * time.Duration(blocks)
+		longest = max(longest, sums[stage])
+		i++
 	}
-	return most
+	return longest
+}
+
+// What the pedal has. The cores wait for each other's memory once the blocks go
+// through more than the caches hold, 3.5 MB for three cores: measured with 12 to
+// 21 models, the slowest stage takes 37.5 % of a block's time for each MB over
+// 1.76. So 4 MB is 84 %.
+const (
+	caches  = 4 << 20
+	allowed = 3 * Frames * time.Second / Rate / 4
+)
+
+// Full is how much of the pedal the chain takes with all its blocks on: more
+// than 1 is too much.
+func (c *Chain) Full() float32 {
+	var all, longest time.Duration
+	memory := 0
+	for s, blocks := range c.blocks {
+		quick := s.quick * time.Duration(blocks)
+		all += quick
+		longest = max(longest, quick)
+		if b, ok := s.Block.(large); ok {
+			memory += blocks * b.memory(s.Get)
+		}
+	}
+	return max(float32(max(all/most, longest))/float32(allowed), float32(memory)/caches)
+}
+
+// large is a block that goes through so much memory all the time that the caches
+// matter. It depends on its knobs.
+type large interface {
+	memory(knob func(int) float32) int
 }
 
 // crew is the cores that work on a chain.
@@ -183,5 +221,5 @@ func (c *crew) try(s int) bool {
 func (c *crew) stage(s int) {
 	dsp.FlushDenormals()
 	b := c.at(s)
-	c.chain.process(c.from[s], c.from[s+1], b.l[:c.n], b.r[:c.n], c.ctx, c.blocks%64 == 0)
+	c.chain.process(c.from[s], c.from[s+1], b.l[:c.n], b.r[:c.n], c.ctx, c.blocks%timed == 0)
 }
