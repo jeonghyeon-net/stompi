@@ -11,7 +11,7 @@ import { Pages } from "./pages";
 import { Chip, Chosen, Link, Row, Search } from "./parts";
 import { change, feed, feeds, filter, setFeed, unseen } from "./search";
 import { wifiState } from "./state";
-import { open, setStore, setWaiting, store, trail, waiting } from "./store";
+import { open, setStore, store, trail, waiting } from "./store";
 import { Bone, Card, Detail } from "./tone";
 import { type Creator, creators, mine, search, signedIn, type Tone, trending } from "./tone3000";
 import "./tones.css";
@@ -45,14 +45,7 @@ export function Tones() {
       <Show when={waiting()}>
         <div class="wanted">
           <span>Choose a tone for the board</span>
-          <Chip
-            choose={() => {
-              setWaiting();
-              setTab("board");
-            }}
-          >
-            Cancel
-          </Chip>
+          <Chip choose={() => setTab("board")}>Cancel</Chip>
         </div>
       </Show>
       <main hidden={!store()}>

@@ -1,7 +1,9 @@
-import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
-import { setTab } from "./layers";
+import { batch, createEffect, createMemo, createRoot, createSignal, on } from "solid-js";
+import { setTab, tab } from "./layers";
+import { rigState } from "./state";
 import { setStore, setTrail, setWaiting, store, trail, type Where, waiting } from "./store";
 import type { Creator, Page, Search, Tone } from "./tone3000";
+import { chain } from "./turn";
 
 export const nothing: Search = {
   query: "",
@@ -65,15 +67,28 @@ export const find = (where: Where, gears: string[], query: string) => {
     setTab("tones");
   });
 };
-createRoot(() =>
+createRoot(() => {
   createEffect(
     on(waiting, (now) => {
       if (now) return;
       batch(() => restore?.());
       restore = undefined;
     }),
-  ),
-);
+  );
+  /** Whoever goes elsewhere does not look for it any more, and another board has no place for it. */
+  const over = () => {
+    const replaced = waiting()?.replace;
+    return tab() !== "tones" || (replaced !== undefined && !chain.some(({ id }) => id === replaced));
+  };
+  createEffect(() => waiting() && over() && setWaiting());
+  createEffect(
+    on(
+      createMemo<number | undefined>((last) => rigState()?.preset ?? last),
+      () => setWaiting(),
+      { defer: true },
+    ),
+  );
+});
 
 export const toggle = (list: string[], item: string) =>
   list.includes(item) ? list.filter((one) => one !== item) : [...list, item];
