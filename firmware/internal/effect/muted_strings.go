@@ -74,14 +74,15 @@ func (m *mutedStrings) process(knobs []float32, sides ...[]float32) {
 		// what is heard falls evenly in dB, and the filter by an octave for every 5 dB
 		level := rest + (1-rest)*m.open
 		frequency := signal.Exp2(m.tone.next(tone) + mute*1.3*signal.Log2(level+0.002))
-		thump, wet := m.thump.next(knobs[3]/100), m.wet.next(knobs[5]/100)
+		thump := m.thump.next(knobs[3] / 100)
+		wet, dry := even(m.wet.next(knobs[5]))
 		for s, samples := range sides {
 			side := &m.sides[s]
 			side.filter.Tune(min(max(frequency, 60), 18000), 0.6)
 			side.body.Tune(130, 1.2)
 			low, _, _ := side.filter.Process(samples[i])
 			_, band, _ := side.body.Process(low)
-			samples[i] = blend(samples[i], soft(level*(low+7*thump*level*band)*2.1/(1+1.5*thump)), wet)
+			samples[i] = dry*samples[i] + wet*soft(level*(low+7*thump*level*band)*2.1/(1+1.5*thump))
 		}
 	}
 }

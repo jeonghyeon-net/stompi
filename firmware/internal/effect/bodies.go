@@ -162,7 +162,7 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 			pace = up
 		}
 		s.gone += pace * (gone - s.gone)
-		s.gains[i], s.wets[i] = fromDecibels(-s.gone), s.wet.next(knobs[5]/100)
+		s.gains[i], s.wets[i] = fromDecibels(-s.gone), s.wet.next(knobs[5])
 		amount := s.amount.next(knobs[0] / 100)
 		dry, wood := 1-amount*amount, 2.4*amount
 		level := s.level.next(loud) * s.gains[i] / float32(math.Sqrt(float64(dry*dry+wood*wood)))
@@ -179,7 +179,8 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 		side.high.aim(signal.HighShelf, 2800, 0.7071, s.high)
 		filtered(woods[j], &side.low, &side.first, &side.second, &side.twang, &side.high)
 		for i := range samples {
-			samples[i] = blend(samples[i], soft(woods[j][i]), s.wets[i])
+			wet, dry := even(s.wets[i])
+			samples[i] = dry*samples[i] + wet*soft(woods[j][i])
 		}
 	}
 }

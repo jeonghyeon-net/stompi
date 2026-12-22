@@ -133,14 +133,15 @@ func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 			sum += band * v.even[b]
 		}
 		_, high := v.high.Process(sample)
-		samples[i] = blend(sample, soft(sum+3*v.pick.next(knobs[6]/100)*high), v.wet.next(knobs[7]/100))
+		wet, dry := even(v.wet.next(knobs[7]))
+		samples[i] = dry*sample + wet*soft(sum+3*v.pick.next(knobs[6]/100)*high)
 	}
 }
 
 // voiceLevels make up for the saws, whose highs are weak.
 var voiceLevels = func() (levels [voices]float32) {
 	for i := range levels {
-		levels[i] = 0.2 * float32(math.Pow(float64(voiceFrequency(i)/110), 0.35))
+		levels[i] = 0.18 * float32(math.Pow(float64(voiceFrequency(i)/110), 0.35))
 	}
 	return levels
 }()

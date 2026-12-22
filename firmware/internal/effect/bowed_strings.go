@@ -86,6 +86,7 @@ func (b *bowedStrings) Process(samples, knobs []float32, _ *Context) {
 	filtered(bowed, &b.bottom, &b.air, &b.wood, &b.bright, &b.dip, &b.hill, &b.top)
 	loud := 0.6 * signal.Gain(3-6*knobs[2]/100)
 	for i, sample := range samples {
-		samples[i] = blend(sample, soft(b.level.next(loud)*bowed[i]), b.wet.next(knobs[5]/100))
+		wet, dry := even(b.wet.next(knobs[5]))
+		samples[i] = dry*sample + wet*soft(b.level.next(loud)*bowed[i])
 	}
 }
