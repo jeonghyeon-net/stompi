@@ -129,12 +129,19 @@
   opacity: 1;
 }
 
+/* What is longer than its place fades out at the right. */
 .strip {
+  --high: 44px;
+  --gap: 7px;
+  --side: 16px;
+  --long: calc(var(--high) * var(--wide) + var(--gap) * var(--gaps) + 2 * var(--side));
   position: relative;
   display: flex;
-  gap: 8px;
-  height: 56px;
-  padding: 0 16px;
+  gap: var(--gap);
+  height: var(--high);
+  padding: 0 var(--side);
+  overflow: hidden;
+  mask: linear-gradient(to left, transparent, #000 clamp(0px, calc((var(--long) - 100%) * 99), 56px));
 }
 
 /* The cable behind the gear. */
@@ -151,15 +158,10 @@
 }
 
 .strip .gear {
-  flex: 0 1 48px;
+  flex: none;
+  width: calc(var(--high) * min(var(--ratio), var(--widest)));
 }
 
-/* More than fits goes on out of sight. */
-.strip.many {
-  overflow: hidden;
-  mask: linear-gradient(to left, transparent, #000 56px);
-}
-
-.many .gear {
-  flex: 0 0 36px;
+.inside > .strip {
+  justify-content: safe center;
 }

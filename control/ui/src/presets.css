@@ -105,11 +105,7 @@
   }
 
   .preset .strip {
-    height: 72px;
-    gap: 10px;
-  }
-
-  .preset .strip .gear {
-    flex-basis: 64px;
+    --high: 64px;
+    --gap: 9px;
   }
 }

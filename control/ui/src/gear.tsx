@@ -218,9 +218,22 @@ export function Gear(properties: Face & { value?: (name: string) => number | und
   );
 }
 
-/** The gear of a chain in a row, on a cable that glows for the one that plays. */
-export const Strip = (properties: { gear: Face[]; lit?: boolean }) => (
-  <div class="strip" classList={{ lit: properties.lit, many: properties.gear.length > 12 }}>
-    <For each={properties.gear}>{(face) => <Gear {...face} />}</For>
-  </div>
-);
+const widest = 1.5; // times its height, in a row
+
+/** The gear of a chain in a row, all as high, on a cable that glows for the one that plays. */
+export function Strip(properties: { gear: Face[]; lit?: boolean }) {
+  const wide = () =>
+    properties.gear.reduce((sum, face) => {
+      const { width, height } = front(face);
+      return sum + Math.min(widest, width / height);
+    }, 0);
+  return (
+    <div
+      class="strip"
+      classList={{ lit: properties.lit }}
+      style={{ "--wide": wide(), "--gaps": properties.gear.length - 1, "--widest": widest }}
+    >
+      <For each={properties.gear}>{(face) => <Gear {...face} />}</For>
+    </div>
+  );
+}
