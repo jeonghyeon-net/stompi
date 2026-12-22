@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "plasma", Title: "Plasma Arc", Group: "drive",
 		About: "The strings strike sparks that jump, crackle and die",
 		New:   newPlasma,
-		Parameters: driveParameters(percentKnob("voltage", "Voltage", 0, 65), percentKnob("gap", "Gap", 0, 75), percentKnob("crackle", "Crackle", 0, 35),
+		Parameters: driveParameters(percentKnob("voltage", "Voltage", 0, 65), percentKnob("gap", "Gap", 0, 75), percentKnob("crackle", "Crackle", 0, 25),
 			percentKnob("tone", "Tone", 0, 60))})
 }
 
@@ -23,13 +23,15 @@ type plasma struct {
 	under              [4 * MaxFrames]float32
 	gain, gap, crackle signal.Smooth
 	last               float32
+	most               float32 // how loud it was at most in the last seconds
+	lately             float32
 	seed               uint32
 	failed             bool // the arc of this wave
 	edge, tone         section
 }
 
 func newPlasma() Block {
-	return &plasma{coupling: pole(70, 1), coil: pole(4000, 1), loud: newTouch(0.002, 0.06), seed: 1}
+	return &plasma{coupling: pole(70, 1), coil: pole(4000, 1), loud: newTouch(0.02, 0.02), seed: 1}
 }
 
 func (p *plasma) Process(samples, knobs []float32, _ *Context) {
@@ -38,22 +40,27 @@ func (p *plasma) Process(samples, knobs []float32, _ *Context) {
 	p.part(samples, knobs)
 	p.coupling.HighPass(samples)
 	p.coil.LowPass(samples)
-	gain := turned(knobs[0], 8, 48)
+	gain := turned(knobs[0], 15, 300)
 	values := p.up(samples)
 	under := p.under[:len(values)]
 	for i, v := range samples {
 		loud, crackle := p.loud.next(v), p.crackle.Next(knobs[2]/100)
+		p.lately += 0.0004 * (loud - p.lately)
+		if p.most = max(p.most*(1-1.0/(8*Rate)), loud); loud > 1.7*p.lately {
+			p.most = loud // a new pick
+		}
 		if v*p.last <= 0 { // a new wave, a new arc
 			p.seed = p.seed*1664525 + 1013904223
-			fails := 0.04 * crackle * crackle / (loud + 1e-5)
-			p.failed = float32(p.seed>>16)/65536 < min(fails*fails*fails, 0.8)
+			fails := 0.55 * crackle / (crackle + 0.7) * p.most / (loud + 1e-5)
+			p.failed = float32(p.seed>>16)/65536 < min(fails*fails*fails*fails, 0.8)
 		}
 		p.last = v
-		gap := 0.0015 + p.gap.Next(knobs[1]/110)*loud
+		gap := 0.06/gain + p.gap.Next(knobs[1]/75)*loud
 		if p.failed {
 			gap = 10
 		}
 		k := p.gain.Next(gain)
+		k /= 1 + 0.25*k*loud
 		for j := 4 * i; j < 4*i+4; j++ {
 			values[j], under[j] = k*(values[j]-gap), k*(-values[j]-gap)
 		}
@@ -65,5 +72,5 @@ func (p *plasma) Process(samples, knobs []float32, _ *Context) {
 	}
 	p.down(samples, values)
 	filtered(samples, &p.edge, &p.tone)
-	p.join(samples, knobs, -15.5+0.07*(knobs[1]-75))
+	p.join(samples, knobs, -21-0.075*(knobs[0]-65)+0.07*(knobs[1]-75))
 }
