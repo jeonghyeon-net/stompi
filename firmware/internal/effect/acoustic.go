@@ -14,7 +14,7 @@ func init() {
 			percentKnob("body", "Body", 0, 50),
 			{Name: "size", Title: "Size", Unit: "%", Min: 40, Max: 200, Default: 100, Log: true},
 			percentKnob("scoop", "Scoop", 0, 50),
-			{Name: "top", Title: "Top", Unit: "dB", Min: -6, Max: 12, Default: 6},
+			{Name: "top", Title: "Top", Unit: "dB", Min: -6, Max: 12, Default: 5},
 			percentKnob("enhance", "Enhance", 0, 35),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
@@ -109,7 +109,7 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		pluck := max(level-a.slow.Next(heard), 0) / (level + 0.001)
 		body := a.body.next(wooden)
 		a.enhanced[i], a.wets[i] = a.enhance.next(knobs[4]/100)*(3.2+4.8*pluck), a.wet.next(knobs[5]/100)
-		loud := 0.97 / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
+		loud := 0.82 / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
 		for j, samples := range sides {
 			side := &a.sides[j]
 			_, side.high[i] = side.bright.Process(samples[i])
