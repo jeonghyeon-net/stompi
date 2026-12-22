@@ -28,7 +28,7 @@ type oilCan struct {
 	wiper        signal.Smooth
 	turn         float32
 	belt         drift
-	sway, wet    signal.Smooth
+	sway         signal.Smooth
 	preamplifier preamplifier
 	dull, thin   signal.StateVariable
 	charge       signal.OnePole

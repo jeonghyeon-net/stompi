@@ -27,7 +27,6 @@ type theremin struct {
 	open       bool
 	note       [2]float32 // log2 of the pitch, gliding
 	sway       signal.Oscillator
-	grown      float32
 	phase      float32
 	hand       [2]float32
 	body       signal.StateVariable
