@@ -1,0 +1,98 @@
+package effect
+
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+)
+
+func init() {
+	register(&Kind{Name: "harmony", Title: "Harmony", Group: "pitch", New: newHarmony, Params: []Param{
+		switchKnob("key", "Key", 0, "C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"),
+		switchKnob("scale", "Scale", 0, "major", "minor", "harmonic minor", "dorian", "mixolydian", "pentatonic", "blues"),
+		switchKnob("voice1", "First voice", 9, voicings...),
+		percentKnob("level1", "First level", 0, 75),
+		switchKnob("voice2", "Second voice", 4, voicings...),
+		percentKnob("level2", "Second level", 0, 70),
+		percentKnob("dry", "Dry", 0, 70),
+	}})
+}
+
+var voicings = []string{"octave down", "7th down", "6th down", "5th down", "4th down", "3rd down", "2nd down",
+	"unison", "2nd up", "3rd up", "4th up", "5th up", "6th up", "7th up", "octave up", "key note"}
+
+// keyNote is the last of them, less the seven down: the key itself, below
+// every note, as a drone.
+const keyNote = 15 - 7
+
+// scaleSteps are the semitones of each step above the key. The scales of
+// five and six notes repeat some, so that a third is always two steps.
+var scaleSteps = [...][7]int{
+	{0, 2, 4, 5, 7, 9, 11},
+	{0, 2, 3, 5, 7, 8, 10},
+	{0, 2, 3, 5, 7, 8, 11},
+	{0, 2, 3, 5, 7, 9, 10},
+	{0, 2, 4, 5, 7, 9, 10},
+	{0, 2, 4, 4, 7, 9, 12},
+	{0, 3, 3, 5, 6, 7, 10},
+}
+
+// harmony plays along with single notes, in two voices that keep to a scale:
+// each is as many steps from the note as it is told, so that a third is major
+// or minor as the scale has it. The voices follow bends and vibrato.
+type harmony struct {
+	tape    pitchTape
+	heads   [2]pitchHead
+	tracker tracker
+	note    int // the note heard, by its number in MIDI
+	semi    [2]float32
+	level   [2]dsp.Smooth
+	dry     dsp.Smooth
+}
+
+func newHarmony() Block { return &harmony{tape: newTape(), tracker: newTracker(), note: 60} }
+
+// harmonize returns how many semitones a voice is from a note: always on the
+// scale, even when the note is not.
+func harmonize(note, key int, scale *[7]int, steps int) float32 {
+	from := (note - key + 120) % 12
+	if steps == keyNote {
+		return float32(-from)
+	}
+	nearest, off := 0, 12
+	for i, s := range scale {
+		if d := max(s-from, from-s); d < off {
+			nearest, off = i, d
+		}
+	}
+	to := nearest + steps + 7
+	return float32(scale[to%7] + 12*(to/7-1) - from)
+}
+
+func (h *harmony) Process(x, p []float32, _ *Context) {
+	key, scale := int(p[0]+0.5), &scaleSteps[int(p[1]+0.5)]
+	var target [2]float32
+	for v := range target {
+		target[v] = harmonize(h.note, key, scale, int(p[2+2*v]+0.5)-7)
+	}
+	h.tape.tune(ratio(max(target[0], target[1])))
+	for i, in := range x {
+		h.tape.write(in)
+		if h.tracker.next(in) && h.tracker.sure {
+			// a bend has to come well into the next note to change the voices
+			n := 69 + 12*math.Log2(float64(h.tracker.hz)/440)
+			if math.Abs(n-float64(h.note)) > 0.65 {
+				h.note = int(math.Round(n))
+				for v := range target {
+					target[v] = harmonize(h.note, key, scale, int(p[2+2*v]+0.5)-7)
+				}
+			}
+		}
+		y := h.dry.Next(p[6]/70) * in
+		for v := range h.heads {
+			h.semi[v] += 0.004 * (target[v] - h.semi[v])
+			y += h.level[v].Next(p[3+2*v]/75) * h.heads[v].next(&h.tape, ratio(h.semi[v]))
+		}
+		x[i] = y
+	}
+}
