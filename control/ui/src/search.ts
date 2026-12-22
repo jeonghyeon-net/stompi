@@ -1,5 +1,5 @@
 import { batch, createSignal } from "solid-js";
-import { setStore, setTrail, waiting } from "./store";
+import { setStore, setTrail } from "./store";
 import type { Creator, Search } from "./tone3000";
 
 export const nothing: Search = {
@@ -42,13 +42,6 @@ export const show = (name: string) =>
     setCreator();
     setFeed(name);
   });
-
-/** What is looked for, narrowed to what the waiting block can play. */
-export const wanted = () => {
-  const [now, folder] = [filter(), waiting()?.folder];
-  if (!folder) return now;
-  return { ...now, format: folder === "impulses" ? "ir" : now.format === "ir" ? "" : now.format };
-};
 
 const start = (next: Partial<Search>, who?: Creator) =>
   batch(() => {

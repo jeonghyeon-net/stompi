@@ -1,7 +1,8 @@
 import { createSignal } from "solid-js";
 import type { File } from "./gen/rig_pb";
+import { bare, player } from "./packs";
 import { ask, setTab } from "./parts";
-import { act, catalog, kind as kindOf, library, rig, rigState, say, wifiState } from "./state";
+import { act, library, rig, rigState, say, wifiState } from "./state";
 import { getModel, type Model, type Tone, token } from "./tone3000";
 
 /** What TONE3000 has: how people call it, where the pedal keeps it, and how its files end. */
@@ -15,20 +16,26 @@ export const formats: Record<string, { title: string; folder?: string; end?: str
 /** What a file is in short, by the architecture of a Neural Amp Modeler model or its format. */
 export const sort = (of: string) =>
   ({ "1": "A1", "2": "A2", custom: "Custom" })[of] ?? formats[of]?.title ?? formats.nam.title;
-export const bare = (file: string) => file.replace(/\.(nam|wav|json|\w*snapshot)$/i, "");
 
-/** The block that waits for a tone, while the user looks for one. */
-export const [waiting, setWaiting] = createSignal<{ id: number; folder: string }>();
+/** Where on the board a tone is wanted, while the user looks for one: in place of a block, or between two. */
+export type Where = { place?: number; replace?: number };
+export const [waiting, setWaiting] = createSignal<Where>();
 /** The tones on top of each other: the last one shows, and back leads to the one before. */
 export const [trail, setTrail] = createSignal<number[]>([]);
 export const [store, setStore] = createSignal(true); // or what the pedal has
 export const [arriving, setArriving] = createSignal<number[]>([]);
 
-export function find(id: number, folder: string) {
-  setWaiting({ id, folder });
+export function find(where?: Where) {
+  setWaiting(where);
   setStore(true);
   setTrail([]);
   setTab("tones");
+}
+
+/** Puts something on the board. A block that only plays another file keeps its settings. */
+export function put(kind: string, where: Where, file = "") {
+  const before = rigState()?.chain.find((block) => block.id === where.replace);
+  return before?.kind === kind && file ? rig.choose({ id: before.id, file }) : rig.add({ kind, file, ...where });
 }
 
 export function open(tone: number) {
@@ -49,25 +56,26 @@ const clean = (text: string) =>
 
 function fileName(tone: Tone, model: Model) {
   const title = clean(tone.title).slice(0, 60);
-  const part = clean(model.name).slice(0, 60);
+  const whole = clean(model.name);
+  const part = whole.slice(0, 60);
   const name = part.toLowerCase().startsWith(title.toLowerCase()) ? part : `${title} - ${part}`;
   const end = formats[tone.format].end ?? new URL(model.model_url).pathname.match(/\.\w+$/)?.[0] ?? "";
-  const taken = library()?.files.some((file) => file.name.toLowerCase() === (name + end).toLowerCase());
+  // of a tone with hundreds of models, many start with the same words
+  const taken =
+    whole !== part || library()?.files.some((file) => file.name.toLowerCase() === (name + end).toLowerCase());
   return bare(name) + (taken ? ` ${model.id}` : "") + end;
 }
 
 /** Has the pedal get a model from TONE3000, and plays it if a block waits for it. */
-export async function download(tone: Tone, model: Model, play = true) {
+export async function download(tone: Tone, model: Model, now = true) {
   const folder = formats[tone.format]?.folder;
   if (!folder) return say(unplayable(tone));
-  if (!wifiState()?.name) {
-    ask(
+  if (!wifiState()?.name)
+    return ask(
       "The pedal needs Wi-Fi",
       [{ label: "Choose a network", run: () => setTab("pedal") }],
       "It gets tones from the internet by itself.",
     );
-    return;
-  }
   if (arriving().includes(model.id)) return;
   setArriving([...arriving(), model.id]);
   const file = {
@@ -89,9 +97,10 @@ export async function download(tone: Tone, model: Model, play = true) {
   };
   const done = await act(async () => rig.fetch({ file, url: model.model_url, token: await token() }));
   setArriving(arriving().filter((id) => id !== model.id));
-  if (!done || !play) return;
-  const block = waiting();
-  if (block?.folder === folder) await choose(block.id, file.name);
+  if (!done || !now) return done;
+  const where = waiting();
+  if (where) await play(saved(model.id) ?? { ...file, size: 0 }, where);
+  return done;
 }
 
 /** Gets a file that the pedal has once more, such as after its creator changed it. */
@@ -103,33 +112,26 @@ export const again = (file: File) =>
     say(`“${file.name}” is up to date.`);
   });
 
-export async function choose(id: number, file: string) {
+async function play(file: Playable, where: Where) {
   setWaiting();
-  if (await act(() => rig.choose({ id, file }))) setTab("board");
+  if (await act(() => put(player(file), where, file.name))) setTab("board");
 }
 
-const long = 400_000; // bytes, about two seconds: more of a room than of a cabinet
+type Playable = Parameters<typeof player>[0] & { name: string };
 
-/** Asks where to play a file, unless a block waits for one. */
-export function use(wanted: { folder: string; name: string }) {
-  const block = waiting();
-  if (block?.folder === wanted.folder) return choose(block.id, wanted.name);
+/** Asks where to play a file, unless a place waits for one. */
+export function use(file: Playable) {
+  const where = waiting();
+  if (where) return play(file, where);
   const chain = rigState()?.chain ?? [];
-  const add = (kind: string) =>
-    act(() => rig.add({ kind, file: wanted.name, place: chain.length })).then((done) => done && setTab("board"));
-  const file = library()?.files.find((other) => other.folder === wanted.folder && other.name === wanted.name);
-  const room = file?.source?.gear === "space" || (file?.size ?? 0) > long;
-  const kinds = (catalog()?.kinds ?? []).filter((kind) => kind.files === wanted.folder);
-  kinds.sort((one, other) => (one.group === other.group ? 0 : (one.group === "reverb") === room ? -1 : 1));
-  ask(`Play “${bare(wanted.name)}”`, [
+  ask(`Play “${bare(file.name)}”`, [
+    { label: "Add it to the board", icon: "plus", run: () => play(file, { place: chain.length }) },
     ...chain
-      .map((block, index) => ({ block, place: index + 1, kind: kindOf(block.kind) }))
-      .filter(({ kind }) => kind?.files === wanted.folder)
-      .map(({ block, place, kind }) => ({
-        label: `${kind?.title} ${place}${block.file ? `, instead of “${bare(block.file)}”` : ""}`,
+      .filter((block) => block.file)
+      .map((block) => ({
+        label: `Instead of “${bare(block.file)}”`,
         icon: "swap",
-        run: () => choose(block.id, wanted.name),
+        run: () => play(file, { replace: block.id }),
       })),
-    ...kinds.map((kind) => ({ label: `Add ${kind.title}`, icon: "plus", run: () => add(kind.name) })),
   ]);
 }

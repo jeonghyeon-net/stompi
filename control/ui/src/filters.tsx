@@ -1,7 +1,7 @@
 import { createResource, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { Search, Sheet, Switch } from "./parts";
-import { change, filter, nothing, setFilter, toggle } from "./search";
-import { formats, waiting } from "./store";
+import { change, creator, filter, nothing, setFilter, toggle } from "./search";
+import { formats } from "./store";
 import { names, type Search as Query, signedIn } from "./tone3000";
 
 export const gears: Record<string, string> = {
@@ -46,7 +46,7 @@ export const chosen = (): { title: string; drop: Partial<Query> }[] => {
   const now = filter();
   return [
     ...(Object.keys(one) as One[])
-      .filter((key) => now[key] && !(key === "format" && waiting()?.folder === "impulses"))
+      .filter((key) => now[key] && !(key === "sort" && creator()))
       .map((key) => ({ title: one[key].find(([name]) => name === now[key])?.[1] ?? "", drop: { [key]: "" } })),
     ...(["gears", "sizes", "makes", "tags"] as Many[]).flatMap((key) =>
       now[key].map((item) => ({ title: titles[key]?.[item] ?? item, drop: { [key]: toggle(now[key], item) } })),
@@ -116,9 +116,7 @@ export function Filters(properties: { close: () => void }) {
   return (
     <Sheet title="Filters" close={properties.close} full>
       <One title="Sort by" key="sort" />
-      <Show when={waiting()?.folder !== "impulses"}>
-        <One title="Kind of file" key="format" />
-      </Show>
+      <One title="Kind of file" key="format" />
       <Many title="Gear" key="gears" of={Object.entries(gears)} />
       <One title="Neural Amp Modeler architecture" key="architecture" />
       <Many title="Size of A1 models" key="sizes" of={Object.entries(sizes)} />

@@ -1,26 +1,28 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
 import { Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
+import { bare, lookUp } from "./packs";
 import { Icon } from "./parts";
-import { act, kind, library, rig, say } from "./state";
-import { bare } from "./store";
+import { act, kind, rig, say } from "./state";
 import { chain, knock, limit } from "./turn";
 import "./grid.css";
 
 type Touch = PointerEvent & { currentTarget: HTMLElement };
 
-const fileOf = (block?: Block) => (block?.file ? library()?.files.find((file) => file.name === block.file) : undefined);
+/** The file that a block plays, and its tone. */
+export const plays = (block?: Block) => lookUp(kind(block?.kind ?? "")?.files ?? "", block?.file ?? "");
 
 /** What people call a block: its tone, or its kind. */
 export function called(block?: Block) {
-  const file = fileOf(block);
-  return (file && (file.source?.title || bare(file.name))) || kind(block?.kind ?? "")?.title || block?.kind || "";
+  return (
+    plays(block)?.pack.title || (block?.file && bare(block.file)) || kind(block?.kind ?? "")?.title || block?.kind || ""
+  );
 }
 
 /** What a block looks like: its tone, or its gear. */
 export const Look = (properties: { block: Block }) => (
   <Show
-    when={fileOf(properties.block)?.source?.image}
+    when={plays(properties.block)?.pack.source?.image}
     fallback={<Gear kind={properties.block.kind} on={properties.block.on} />}
   >
     {(image) => (
@@ -30,6 +32,12 @@ export const Look = (properties: { block: Block }) => (
     )}
   </Show>
 );
+
+export const remove = (id: number) =>
+  act(async () => {
+    await rig.remove({ id });
+    say("Removed from the board.");
+  });
 
 /** As many in a row as makes the gear largest while all of it is in sight. */
 function arrange(count: number, width: number, height: number) {
@@ -50,10 +58,11 @@ function arrange(count: number, width: number, height: number) {
 
 /** The whole chain at once, in rows as people read. Tap a block, or hold it to move it. */
 export function Grid(properties: { choose: (block: Block) => void; feet: boolean; fresh?: number }) {
-  const [size, setSize] = createSignal({ width: Math.min(innerWidth, 512), height: innerHeight - 260 });
+  const [size, setSize] = createSignal({ width: 0, height: 0 });
   const [lifted, setLifted] = createSignal<{ id: number; to: number; x: number; y: number; loose: boolean }>();
   let area!: HTMLDivElement;
   onMount(() => {
+    setSize({ width: area.clientWidth, height: area.clientHeight });
     const watch = new ResizeObserver(
       ([
         {
@@ -111,7 +120,7 @@ export function Grid(properties: { choose: (block: Block) => void; feet: boolean
     const { id, to } = now;
     setLifted({ ...now, loose: false }); // it stays there until the pedal says so
     if (out()) {
-      if (await act(() => rig.remove({ id }))) say("Removed from the board.");
+      await remove(id);
     } else if (chain[to]?.id !== id) {
       await act(() => rig.move({ id, place: to }));
       await new Promise((done) => setTimeout(done, 150));
@@ -159,7 +168,7 @@ export function Grid(properties: { choose: (block: Block) => void; feet: boolean
     <>
       <div
         class="blocks"
-        classList={{ feet: properties.feet }}
+        classList={{ feet: properties.feet, moving: !!lifted() }}
         ref={(element) => {
           area = element;
           element.addEventListener("touchmove", (event) => lifted()?.loose && event.preventDefault(), {
@@ -171,7 +180,7 @@ export function Grid(properties: { choose: (block: Block) => void; feet: boolean
           <svg aria-hidden="true">
             <path d={cable()} />
           </svg>
-          <For each={chain}>
+          <For each={size().width ? chain : []}>
             {(block) => {
               const mine = () => (lifted()?.id === block.id ? lifted() : undefined);
               const place = () => (mine()?.loose && mine()) || at(order().indexOf(block.id));

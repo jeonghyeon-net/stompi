@@ -1,4 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
+import type { File as Saved } from "./gen/rig_pb";
+import { bare } from "./packs";
 import { Icon, Sheet } from "./parts";
 import { library, say } from "./state";
 import { open, use } from "./store";
@@ -46,7 +48,7 @@ export function Match(properties: { close: () => void }) {
   const [direct, setDirect] = createSignal<File>();
   const [busy, setBusy] = createSignal(false);
   const [found, setFound] = createSignal<Similar[]>();
-  const [own, setOwn] = createSignal<{ name: string; folder: string; alike: number }[]>([]);
+  const [own, setOwn] = createSignal<{ file: Saved; alike: number }[]>([]);
   const look = async () => {
     const [file, clean] = [sound(), direct()];
     if (!file) return;
@@ -59,15 +61,14 @@ export function Match(properties: { close: () => void }) {
         saved.map(async (file) => {
           const other = (await embedding(file.source?.model ?? 0).catch(() => undefined))?.embedding ?? [];
           return {
-            name: file.name,
-            folder: file.folder,
+            file,
             alike: other.reduce((sum, value, index) => sum + value * vector[index], 0),
           };
         }),
       );
       setOwn(
         near
-          .filter((file) => file.alike > 0.5)
+          .filter(({ alike }) => alike > 0.5)
           .sort((one, other) => other.alike - one.alike)
           .slice(0, 5),
       );
@@ -107,10 +108,10 @@ export function Match(properties: { close: () => void }) {
         <h3>On the pedal</h3>
         <div class="box">
           <For each={own()}>
-            {(file) => (
+            {({ file, alike }) => (
               <button type="button" class="item" onClick={() => use(file)}>
-                <span>{file.name}</span>
-                <span class="dim">{Math.round(file.alike * 100)} %</span>
+                <span>{bare(file.name)}</span>
+                <span class="dim">{Math.round(alike * 100)}%</span>
               </button>
             )}
           </For>

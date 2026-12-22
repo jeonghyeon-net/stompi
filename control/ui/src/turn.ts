@@ -1,7 +1,7 @@
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import type { Block } from "./gen/rig_pb";
-import { format, position, type Range, rig, rigState, throttle, valueAt } from "./state";
+import { act, format, position, type Range, rig, rigState, throttle, valueAt } from "./state";
 
 /** The blocks now. A block stays the same object while it is in the chain, so only what changed is drawn again. */
 export const [chain, setChain] = createStore<Block[]>([]);
@@ -41,6 +41,14 @@ export function turn(block: Block, parameter: number, to: number) {
       throttle((value) => rig.set({ id, param: parameter, value })),
     );
   senders.get(key)?.(to);
+}
+
+/** Turns a block on or off at once, and back if the pedal does not. */
+export async function flip({ id, on }: Block) {
+  const show = (to: boolean) => setChain((block) => block.id === id, "on", to);
+  knock(12);
+  show(!on);
+  if (!(await act(() => rig.switch({ id, on: !on })))) show(on);
 }
 
 /** Something that a hand can turn. */

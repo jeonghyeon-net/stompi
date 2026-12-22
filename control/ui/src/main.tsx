@@ -1,8 +1,8 @@
 import "./base.css";
-import { For, Match, Show, Switch } from "solid-js";
+import { For, Match, Show, Switch, untrack } from "solid-js";
 import { render } from "solid-js/web";
 import { Board } from "./board";
-import { Icon, Questions, setTab, type Tab, tab, tuning } from "./parts";
+import { farewell, Icon, Questions, setTab, type Tab, tab, tuning } from "./parts";
 import { Pedal } from "./pedal";
 import { Presets, Saving, stage } from "./presets";
 import { Stage } from "./stage";
@@ -16,6 +16,16 @@ const tabs: [Tab, string][] = [
   ["tones", "Tones"],
   ["pedal", "Pedal"],
 ];
+
+function Toast() {
+  let whole!: HTMLDivElement;
+  farewell(() => whole);
+  return (
+    <div class="toast" ref={whole}>
+      {untrack(toast)}
+    </div>
+  );
+}
 
 const App = () => (
   <>
@@ -53,8 +63,8 @@ const App = () => (
     <Saving />
     <Questions />
     <div role="status">
-      <Show when={toast()}>
-        <div class="toast">{toast()}</div>
+      <Show when={toast()} keyed>
+        <Toast />
       </Show>
     </div>
   </>

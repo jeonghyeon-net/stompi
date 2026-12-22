@@ -1,34 +1,39 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { tooMuch } from "./capacity";
 import { Asked } from "./controls";
 import { Editor } from "./editor";
 import { Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
-import { Grid } from "./grid";
+import { Grid, plays } from "./grid";
 import { starters } from "./names";
-import { Icon, Sheet, setTab, setTuning } from "./parts";
+import { away, Icon, Sheet, setTab, setTuning } from "./parts";
 import { Levels } from "./pedal";
 import { Picker } from "./picker";
 import { save, step } from "./presets";
-import { act, kind, presetName, rig, rigState, soundState, throttle, unknown } from "./state";
-import { chain, type Hold, knock, limit, said, setAsked, turn, value } from "./turn";
+import { act, kind, presetName, rig, rigState, soundState, throttle } from "./state";
+import { find, put, type Where } from "./store";
+import { chain, flip, type Hold, limit, said, setAsked, turn, value } from "./turn";
 import "./board.css";
 
 const [chosen, setChosen] = createSignal<number>();
+const [fresh, setFresh] = createSignal<number>(); // the one that lands now
 const [editing, setEditing] = createSignal(false);
 const [feet, setFeet] = createSignal(false); // the blocks are foot switches
 const [picking, setPicking] = createSignal<{ place: number; replace?: Block }>();
 const [tempo, setTempo] = createSignal(false);
 const [levels, setLevels] = createSignal(false);
+const target = ({ place, replace }: { place: number; replace?: Block }): Where =>
+  replace ? { replace: replace.id } : { place };
 const place = () => chain.findIndex((block) => block.id === chosen());
 
 // The next block that comes into the chain is the one that the hand just put there.
 let welcome: ((block?: Block) => void) | undefined;
-async function put(kind: string, where: { place?: number; replace?: number; file?: string }) {
+async function add(kind: string, where: Where, file?: string) {
   const coming = new Promise<Block | undefined>((done) => {
     welcome = done;
     setTimeout(done, 3000);
   });
-  const block = (await act(() => rig.add({ kind, ...where }))) ? await coming : undefined;
+  const block = (await act(() => put(kind, where, file))) ? await coming : undefined;
   welcome = undefined;
   return block;
 }
@@ -36,7 +41,7 @@ async function put(kind: string, where: { place?: number; replace?: number; file
 async function copy(block: Block) {
   const { kind, file, on } = block;
   const values = block.values.map((_, index) => value(block, index));
-  const twin = await put(kind, { place: chain.indexOf(block) + 1, file });
+  const twin = await add(kind, { place: chain.indexOf(block) + 1 }, file);
   if (!twin) return;
   values.forEach((to, index) => {
     if (to !== value(twin, index)) turn(twin, index, to);
@@ -50,10 +55,12 @@ export function Board() {
     on(
       () => chain.map((block) => block.id),
       (next) => {
-        const fresh = chain.find((block) => !ids.includes(block.id));
-        if (fresh && welcome) {
-          setChosen(fresh.id);
-          welcome(fresh);
+        const newest = chain.find((block) => !ids.includes(block.id));
+        if (newest && welcome) {
+          setChosen(newest.id);
+          setFresh(newest.id);
+          setTimeout(setFresh, 500);
+          welcome(newest);
         } else if (place() < 0) {
           const was = ids.indexOf(chosen() ?? -1);
           // a block that got another file is a new one in the same place
@@ -77,8 +84,7 @@ export function Board() {
       setChosen(block.id);
       return setEditing(true);
     }
-    knock(12);
-    act(() => rig.switch({ id: block.id, on: !block.on }));
+    flip(block);
   };
   return (
     <>
@@ -86,7 +92,7 @@ export function Board() {
         <Show when={there()} fallback={<NoPedal />}>
           <Head />
           <Show when={chain.length} fallback={<Empty />}>
-            <Grid choose={choose} feet={feet()} fresh={chosen()} />
+            <Grid choose={choose} feet={feet()} fresh={fresh()} />
           </Show>
           <Facts />
           <Dock />
@@ -101,6 +107,7 @@ export function Board() {
             swap={() => setPicking({ place: place(), replace: block() })}
             add={(place) => setPicking({ place })}
             copy={() => copy(block())}
+            become={(kind) => add(kind, { replace: block().id }, block().file)}
           />
         )}
       </Show>
@@ -108,12 +115,17 @@ export function Board() {
         {(where) => (
           <Picker
             title={where().replace ? "Replace" : "Add"}
-            start={kind(where().replace?.kind ?? "")?.group}
+            start={plays(where().replace)?.pack.group ?? kind(where().replace?.kind ?? "")?.group}
             close={() => setPicking()}
-            choose={({ name }, file) => {
-              const { place, replace } = where();
+            choose={(kind, file) => {
+              const to = target(where());
               setPicking();
-              put(name, replace ? { replace: replace.id, file } : { place, file });
+              add(kind, to, file);
+            }}
+            explore={() => {
+              const to = target(where());
+              setPicking();
+              find(to);
             }}
           />
         )}
@@ -163,8 +175,8 @@ function Facts() {
         <Show when={soundState()?.bypass}>
           <span class="danger">Bypassed</span>
         </Show>
-        <span classList={{ danger: rigState()?.late || percent() > 90 }}>
-          {rigState()?.late ? "Too much for the pedal" : `Power ${percent()} %`}
+        <span classList={{ danger: rigState()?.late || percent() > 85 }}>
+          {rigState()?.late ? tooMuch : `Power ${percent()}%`}
         </span>
       </button>
     </Show>
@@ -224,15 +236,15 @@ function Tempo() {
   return (
     <Sheet title="Tempo" close={() => setTempo(false)}>
       <div class="tempo-sheet">
-        <button type="button" aria-label="Slower" onClick={() => hold.set(hold.value() - 1)}>
-          −
+        <button type="button" class="round" aria-label="Slower" onClick={() => hold.set(hold.value() - 1)}>
+          <Icon name="minus" />
         </button>
         <button type="button" class="beats" onClick={() => setAsked(hold)}>
           {hold.value().toFixed(0)}
           <small>BPM</small>
         </button>
-        <button type="button" aria-label="Faster" onClick={() => hold.set(hold.value() + 1)}>
-          +
+        <button type="button" class="round" aria-label="Faster" onClick={() => hold.set(hold.value() + 1)}>
+          <Icon name="plus" />
         </button>
         <button type="button" class="beat-pad" onPointerDown={() => act(() => rig.tap({}))}>
           <i style={{ "animation-duration": `${60 / hold.value()}s` }} />
@@ -270,22 +282,10 @@ function Empty() {
   );
 }
 
-function NoPedal() {
-  return (
-    <div class="no-pedal">
-      <Icon name="pedal" />
-      <Show
-        when={unknown()}
-        fallback={
-          <>
-            <h2>Looking for the pedal…</h2>
-            <p>Turn StomPi on and keep the phone near it.</p>
-          </>
-        }
-      >
-        <h2>This phone is new to the pedal</h2>
-        <p>Hold the pedal's button until its light blinks.</p>
-      </Show>
-    </div>
-  );
-}
+const NoPedal = () => (
+  <div class="no-pedal">
+    <Icon name="pedal" />
+    <h2>{away().title}</h2>
+    <p>{away().text}</p>
+  </div>
+);

@@ -4,6 +4,9 @@ export const parametricEqualizer = "parametric-equalizer";
 export const graphicEqualizer = "graphic-equalizer";
 export const speakerCabinet = "speaker-cabinet";
 export const looper = "looper";
+export const neuralAmpModeler = "neural-amp-modeler";
+export const response = "impulse-response";
+export const responseReverb = "impulse-response-reverb";
 
 /** What a foot would move, by kind. */
 export const foot: Record<string, string> = { wah: "pedal", bend: "position" };

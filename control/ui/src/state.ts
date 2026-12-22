@@ -120,8 +120,12 @@ async function* followLibrary(signal: AbortSignal) {
       total: change.total || all.total,
     });
     localStorage.removeItem("library version"); // until both fit together
-    localStorage.setItem("library", toJsonString(LibrarySchema, all));
-    localStorage.setItem("library version", change.version);
+    try {
+      localStorage.setItem("library", toJsonString(LibrarySchema, all));
+      localStorage.setItem("library version", change.version);
+    } catch {
+      // thousands of files are too many to keep: the pedal sends them again next time
+    }
     yield all;
   }
 }

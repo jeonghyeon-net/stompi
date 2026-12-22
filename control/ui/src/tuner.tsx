@@ -1,5 +1,5 @@
-import { createEffect, createSignal, For } from "solid-js";
-import { Icon, layer, setTuning, stayAwake } from "./parts";
+import { createEffect, createMemo, createSignal, For } from "solid-js";
+import { away, farewell, Icon, layer, setTuning, stayAwake } from "./parts";
 import { act, throttle, tuner, tunerState } from "./state";
 import "./tuner.css";
 
@@ -19,7 +19,9 @@ export function Tuner() {
     setMute(settings.mute);
     return true;
   }, false);
+  let whole!: HTMLElement;
   layer(() => setTuning(false));
+  farewell(() => whole);
   stayAwake();
   const turn = (to: number) => {
     setReference(Math.min(445, Math.max(435, to)));
@@ -27,12 +29,17 @@ export function Tuner() {
   };
   const heard = () => (tunerState()?.note ?? -1) >= 0;
   const cents = () => (heard() ? Math.max(-50, Math.min(50, tunerState()?.cents ?? 0)) : 0);
-  const tune = () =>
-    !tunerState() ? "away" : !heard() ? "quiet" : Math.abs(cents()) <= close ? "ok" : cents() < 0 ? "low" : "high";
+  // a little further out than in, so that it does not flicker at the edge
+  const tune = createMemo<"away" | "quiet" | "ok" | "low" | "high">((before) => {
+    if (!tunerState()) return "away";
+    if (!heard()) return "quiet";
+    if (Math.abs(cents()) <= (before === "ok" ? close + 1 : close)) return "ok";
+    return cents() < 0 ? "low" : "high";
+  });
   const name = () => notes[(tunerState()?.note ?? 0) % 12];
 
   return (
-    <section class={`page over tuner ${tune()}`} role="dialog" aria-label="Tuner">
+    <section ref={whole} class={`page over tuner ${tune()}`} role="dialog" aria-label="Tuner">
       <header>
         <h1>Tuner</h1>
         <button type="button" class="tool" aria-label="Close" onClick={() => setTuning(false)}>
@@ -53,7 +60,7 @@ export function Tuner() {
         <b>
           {
             {
-              away: "Looking for the pedal…",
+              away: away().title,
               quiet: "Play a string",
               ok: "In tune",
               low: "Tune up",
@@ -66,7 +73,7 @@ export function Tuner() {
             ? `${cents() > 0 ? "+" : cents() < 0 ? "−" : ""}${Math.abs(cents()).toFixed(1)} cents · ${tunerState()?.frequency.toFixed(1)} Hz`
             : tunerState()
               ? "One at a time, and let it ring"
-              : "Turn it on and keep the phone near it"}
+              : away().text}
         </p>
       </div>
       <div class="settings">

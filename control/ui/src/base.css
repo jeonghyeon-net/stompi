@@ -17,7 +17,10 @@
   --on: #7be27b;
   --danger: #ff5a4f;
   --radius: 14px;
-  --quick: 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --quick: 140ms cubic-bezier(0.2, 0, 0, 1);
+  --in: 280ms cubic-bezier(0.05, 0.7, 0.1, 1);
+  --out: 180ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+  --edge: 16px;
   --top: env(safe-area-inset-top, 0px);
   --bottom: env(safe-area-inset-bottom, 0px);
   font:
@@ -38,7 +41,7 @@
 body {
   position: relative;
   margin: 0 auto;
-  max-width: 32rem;
+  max-width: 512px;
   height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -101,6 +104,11 @@ nav button {
   transition: color var(--quick);
 }
 
+/* A press answers at once: what is small gives way, a row gets lighter. */
+button:active {
+  filter: brightness(1.25);
+}
+
 button:disabled {
   opacity: 0.4;
 }
@@ -157,7 +165,23 @@ input::-webkit-search-cancel-button {
   inset: 0;
   z-index: 5;
   background-color: var(--background);
-  animation: arrive var(--quick);
+  animation: come var(--in);
+}
+
+.over.leaving {
+  animation: go var(--out);
+}
+
+@keyframes come {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes go {
+  to {
+    transform: translateX(100%);
+  }
 }
 
 @keyframes arrive {
@@ -304,7 +328,7 @@ nav .dot {
 .wide {
   width: 100%;
   min-height: 50px;
-  padding: 0 20px;
+  padding: 10px 24px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -313,6 +337,7 @@ nav .dot {
   background: var(--raised);
   font-size: 16px;
   font-weight: 600;
+  line-height: 1.25;
   text-align: center;
   transition: transform var(--quick);
 }
@@ -357,6 +382,9 @@ nav .dot {
 .chip {
   flex: none;
   position: relative;
+  max-width: 100%;
+  overflow: clip;
+  overflow-clip-margin: 4px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -436,7 +464,11 @@ label.item:active {
   color: var(--dim);
 }
 
-.item > .icon:last-child {
+.item.danger > .icon:first-child {
+  color: inherit;
+}
+
+.item > .icon:last-child:not(:first-child) {
   width: 18px;
   height: 18px;
   margin-right: -4px;
@@ -464,8 +496,10 @@ label.item:active {
   width: 52px;
   height: 30px;
   border-radius: 999px;
-  background: #33383e;
-  transition: var(--quick);
+  background: #4a5057;
+  transition:
+    transform var(--quick),
+    background-color var(--quick);
 }
 
 .switch::after {
@@ -522,6 +556,7 @@ label.item:active {
   justify-items: center;
   gap: 12px;
   text-align: center;
+  text-wrap: balance;
 }
 
 /* A panel from below. */
@@ -537,11 +572,17 @@ label.item:active {
   position: absolute;
   inset: 0;
   background: rgb(0 0 0 / 0.6);
-  animation: appear var(--quick);
+  animation: appear var(--in);
 }
 
 @keyframes appear {
   from {
+    opacity: 0;
+  }
+}
+
+@keyframes vanish {
+  to {
     opacity: 0;
   }
 }
@@ -559,21 +600,29 @@ label.item:active {
   border-radius: 22px 22px 0 0;
   background: #1a1d20;
   box-shadow: inset 0 1px #30353a;
-  animation: rise 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: rise var(--in);
 }
 
 .sheet.full {
   height: 100%;
 }
 
-.sheet.leaving {
-  transition: transform 180ms ease-in;
+.sheet:not(.pulled) {
+  transition: transform var(--quick);
 }
 
-.sheet.leaving ~ .back,
-.scrim:has(.leaving) > .back {
-  opacity: 0;
-  transition: opacity 180ms;
+.leaving > .sheet {
+  animation: fall var(--out);
+}
+
+.leaving > .back {
+  animation: vanish var(--out);
+}
+
+@keyframes fall {
+  to {
+    transform: translateY(100%);
+  }
 }
 
 @keyframes rise {
@@ -587,9 +636,9 @@ label.item:active {
   top: 0;
   z-index: 1;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   margin: 0 -10px 0 0;
-  padding-top: 14px;
+  padding-top: 16px;
   background: #1a1d20;
   touch-action: none;
 }
@@ -607,6 +656,7 @@ label.item:active {
 
 .sheet .top h2 {
   flex: 1;
+  padding: 9px 0;
   overflow-wrap: anywhere;
 }
 
@@ -639,21 +689,49 @@ label.item:active {
   color: var(--background);
   font-weight: 500;
   box-shadow: 0 8px 30px rgb(0 0 0 / 0.5);
-  animation: arrive var(--quick);
+  animation: arrive var(--in);
   pointer-events: none;
 }
 
+/* Never over what is in use: the buttons of the board, or a panel. */
+body:has(.dock) .toast {
+  bottom: calc(180px + var(--bottom));
+}
+
+body:has(.scrim) .toast {
+  top: calc(12px + var(--top));
+  bottom: auto;
+}
+
+.toast.leaving {
+  animation: vanish var(--out);
+}
+
+.sheet:has(> .spinner) {
+  min-height: 320px;
+}
+
+.sheet .item:active,
+.sheet .tool:active {
+  background: #30353b;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  * {
-    /* biome-ignore-start lint/complexity/noImportantStyles: it is stronger than what each element asks for */
-    animation-duration: 1ms !important;
-    transition-duration: 1ms !important;
-    /* biome-ignore-end lint/complexity/noImportantStyles: until here */
+  .over,
+  .sheet {
+    animation-name: appear;
   }
 
-  .bone.bone,
-  .spinner.spinner {
-    animation-name: none;
+  .over.leaving,
+  .leaving > .sheet {
+    animation-name: vanish;
+  }
+
+  .bone,
+  .spinner,
+  .tile.fresh .gear,
+  .tempo i {
+    animation: none;
   }
 }
 

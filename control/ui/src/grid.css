@@ -1,7 +1,7 @@
 .blocks {
   flex: 1;
   min-height: 0;
-  margin: 4px 12px 0;
+  margin: 4px var(--edge) 0;
   display: flex;
   overflow: hidden auto;
   scrollbar-width: none;
@@ -42,9 +42,19 @@
   height: var(--tall);
 }
 
+/* Low gear stands on its name. */
+.tile .gear > img {
+  object-position: 50% 100%;
+}
+
+.tile .gear.shot > img {
+  object-position: 50%;
+}
+
 .tile > span:last-child {
-  max-width: 100%;
-  padding: 1px 2px 0;
+  max-width: calc(100% - 10px);
+  padding-top: 1px;
+  overflow-wrap: anywhere;
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -57,16 +67,23 @@
 }
 
 .tile .small.small {
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 12px;
 }
 
 .tile .line {
-  -webkit-line-clamp: 1;
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.blocks.moving {
+  z-index: 5;
+  overflow: visible;
 }
 
 .tile.off > span:last-child {
-  color: #6b727a;
+  color: var(--dim);
 }
 
 .tile:active .gear {
@@ -103,8 +120,8 @@
   content: "";
   position: absolute;
   z-index: 1;
-  top: 2px;
-  right: 10%;
+  top: calc(var(--tall) - 12px);
+  right: 12%;
   width: 12px;
   height: 12px;
   border-radius: 50%;

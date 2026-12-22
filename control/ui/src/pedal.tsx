@@ -1,21 +1,8 @@
 import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { Bar } from "./controls";
 import type { DebugReport } from "./gen/debug_pb";
-import { ask, Icon, Link, Sheet, Switch, setTuning } from "./parts";
-import {
-  act,
-  debug,
-  rigState,
-  say,
-  sound,
-  soundState,
-  throttle,
-  unknown,
-  update,
-  updateState,
-  wifi,
-  wifiState,
-} from "./state";
+import { ask, away, Icon, Link, Sheet, Switch, setTuning } from "./parts";
+import { act, debug, rigState, say, sound, soundState, throttle, update, updateState, wifi, wifiState } from "./state";
 import "./pedal.css";
 
 const decibels = (title: string) => ({
@@ -113,17 +100,8 @@ export function Pedal() {
       <main>
         <Device />
         <div class="state">
-          <h2>{rigState() ? "StomPi" : unknown() ? "Not paired yet" : "Looking for the pedal…"}</h2>
-          <Show
-            when={rigState()}
-            fallback={
-              <p class="dim">
-                {unknown()
-                  ? "Hold the button on the pedal for a second to let this phone in."
-                  : "Turn it on and keep the phone near it. The first time, hold its button for a second."}
-              </p>
-            }
-          >
+          <h2>{rigState() ? "StomPi" : away().title}</h2>
+          <Show when={rigState()} fallback={<p class="dim">{away().text}</p>}>
             <p>
               <i class="dot ok" /> Connected
               <span class="dim"> · {updateState()?.version || "…"}</span>
@@ -173,7 +151,7 @@ export function Pedal() {
   );
 }
 
-const share = (of?: number) => (of === undefined ? undefined : `${Math.round(of * 100)} %`);
+const share = (of?: number) => (of === undefined ? undefined : `${Math.round(of * 100)}%`);
 const Vital = (properties: { title: string; value?: string; bad?: boolean }) => (
   <span>
     <b classList={{ danger: properties.bad }}>{properties.value ?? "–"}</b>
@@ -271,7 +249,7 @@ const measure = () =>
           }),
       },
     ],
-    "First connect the pedal's output to its input with a cable. The guitar is silent for two seconds.",
+    "First connect the pedal’s output to its input with a cable. The guitar is silent for two seconds.",
   );
 
 function Updates() {
@@ -327,8 +305,8 @@ function Health(properties: { read: () => void }) {
               <For
                 each={[
                   ["Temperature", `${report().temperature.toFixed(1)} °C`, report().temperature > 70],
-                  ["Load", `${Math.round(report().load * 100)} %`, false],
-                  ["Load at most", `${Math.round(report().mostLoad * 100)} %`, report().mostLoad > 0.8],
+                  ["Load", `${Math.round(report().load * 100)}%`, false],
+                  ["Load at most", `${Math.round(report().mostLoad * 100)}%`, report().mostLoad > 0.8],
                   ["Dropouts since the start", String(report().dropouts), report().dropouts > 0n],
                   ["Loudest input", `${report().input.toFixed(0)} dBFS`, report().input > -1],
                   ["Faults since the start", String(report().faults), report().faults > 0n],

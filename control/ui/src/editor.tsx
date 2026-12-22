@@ -1,13 +1,24 @@
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import { Bar, Choice } from "./controls";
-import { Gear, light } from "./gear";
+import { light } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
-import { called, Look } from "./grid";
+import { called, Look, plays, remove } from "./grid";
 import { Curve, Faders, Loop, Microphone, Tone } from "./machines";
-import { bands, foot, graphicEqualizer, looper, parameters, parametricEqualizer, speakerCabinet } from "./names";
-import { type Action, ask, Icon, layer } from "./parts";
+import {
+  bands,
+  foot,
+  graphicEqualizer,
+  looper,
+  parameters,
+  parametricEqualizer,
+  response,
+  responseReverb,
+  speakerCabinet,
+} from "./names";
+import { Files } from "./pack";
+import { type Action, ask, farewell, Icon, layer } from "./parts";
 import { act, kind, rig } from "./state";
-import { chain, type Hold, knock, turn, value } from "./turn";
+import { chain, flip, type Hold, turn, value } from "./turn";
 import "./editor.css";
 
 /** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
@@ -18,10 +29,14 @@ export function Editor(properties: {
   swap: () => void;
   add: (place: number) => void;
   copy: () => void;
+  become: (kind: string) => void;
 }) {
+  const [listing, setListing] = createSignal(false);
   layer(() => properties.close());
+  farewell(() => whole);
   const about = () => kind(properties.block.kind);
   const place = () => chain.findIndex((block) => block.id === properties.block.id);
+  let whole!: HTMLElement;
   let page!: HTMLElement;
   let strip!: HTMLDivElement;
   createEffect(
@@ -37,7 +52,17 @@ export function Editor(properties: {
   );
   const more = () => {
     const { id } = properties.block;
+    const other = { [response]: responseReverb, [responseReverb]: response }[properties.block.kind];
     const actions: Action[] = [
+      ...(other && properties.block.file
+        ? [
+            {
+              label: other === response ? "Play it as a cabinet" : "Play it as a reverb",
+              icon: "swap",
+              run: () => properties.become(other),
+            },
+          ]
+        : []),
       { label: "Add before it", icon: "plus", run: () => properties.add(place()) },
       { label: "Add after it", icon: "plus", run: () => properties.add(place() + 1) },
       { label: "Duplicate", icon: "copy", run: properties.copy },
@@ -53,25 +78,26 @@ export function Editor(properties: {
         danger: true,
         run: () => {
           properties.close();
-          act(() => rig.remove({ id }));
+          remove(id);
         },
       },
     ];
-    ask(about()?.title ?? properties.block.kind, actions, about()?.about);
+    ask(called(properties.block), actions, about()?.about);
   };
   return (
     <section
       class="page over editor"
+      ref={whole}
       classList={{ off: !properties.block.on }}
       style={{ "--light": light(properties.block.kind) }}
-      aria-label={about()?.title}
+      aria-label={called(properties.block)}
     >
       <header>
         <button type="button" class="tool" aria-label="Back to the board" onClick={() => properties.close()}>
           <Icon name="back" />
         </button>
         <button type="button" class="kind" onClick={() => properties.swap()}>
-          <h1>{about()?.title ?? properties.block.kind}</h1>
+          <h1>{called(properties.block)}</h1>
           <svg viewBox="0 0 10 14" aria-label="Replace">
             <path d="M2 5l3-3 3 3M2 9l3 3 3-3" />
           </svg>
@@ -82,12 +108,17 @@ export function Editor(properties: {
       </header>
       <main ref={page}>
         <div class="portrait">
-          <Gear kind={properties.block.kind} on={properties.block.on} />
+          <Look block={properties.block} />
         </div>
         <Show when={about()} keyed>
           {(kind) => (
             <Show when={properties.block.id} keyed>
-              <Controls block={properties.block} kind={kind} />
+              <Controls
+                block={properties.block}
+                kind={kind}
+                list={() => setListing(true)}
+                swap={() => properties.swap()}
+              />
             </Show>
           )}
         </Show>
@@ -112,21 +143,28 @@ export function Editor(properties: {
           class="stomp"
           aria-label="On"
           aria-pressed={properties.block.on}
-          onClick={() => {
-            knock(12);
-            act(() => rig.switch({ id: properties.block.id, on: !properties.block.on }));
-          }}
+          onClick={() => flip(properties.block)}
         >
           <Icon name="power" />
           {properties.block.on ? "On" : "Off"}
         </button>
       </footer>
+      <Show when={listing() && plays(properties.block)?.pack}>
+        {(pack) => (
+          <Files
+            pack={pack()}
+            playing={properties.block.file}
+            close={() => setListing(false)}
+            choose={(file) => act(() => rig.choose({ id: properties.block.id, file: file.name }))}
+          />
+        )}
+      </Show>
     </section>
   );
 }
 
 /** Everything of a block that changes its sound now. What does nothing is not there. */
-function Controls(properties: { block: Block; kind: Kind }) {
+function Controls(properties: { block: Block; kind: Kind; list: () => void; swap: () => void }) {
   const { kind } = properties;
   const index = (name: string) => kind.params.findIndex((parameter) => parameter.name === name);
   const has = (...names: string[]) => names.every((name) => index(name) >= 0);
@@ -157,7 +195,7 @@ function Controls(properties: { block: Block; kind: Kind }) {
   return (
     <div class="controls">
       <Show when={kind.files}>
-        <Tone block={properties.block} folder={kind.files} />
+        <Tone block={properties.block} list={() => properties.list()} swap={() => properties.swap()} />
       </Show>
       <Show when={microphone}>
         <Microphone hold={hold} />

@@ -3,6 +3,7 @@
   display: grid;
   place-items: center;
   transition:
+    transform var(--quick),
     filter var(--quick),
     opacity var(--quick);
 }
@@ -18,9 +19,9 @@
 }
 
 .gear.shot > img {
-  inset: 6% 7%;
-  width: 86%;
-  height: 88%;
+  inset: 2% 4%;
+  width: 92%;
+  height: 96%;
   border-radius: 10%;
   object-fit: cover;
 }

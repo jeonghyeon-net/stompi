@@ -24,9 +24,9 @@ const choose = (hold: Hold, index: number) => {
 };
 
 const Value = (properties: { hold: Hold }) => (
-  <b>
+  <b classList={{ tight: "%°".includes(describe(properties.hold.range, properties.hold.value())[1]) }}>
     {describe(properties.hold.range, properties.hold.value())[0]}
-    <small>{describe(properties.hold.range, properties.hold.value())[1]}</small>
+    <Show when={describe(properties.hold.range, properties.hold.value())[1]}>{(unit) => <small>{unit()}</small>}</Show>
   </b>
 );
 
@@ -42,8 +42,16 @@ export function Bar(properties: { hold: Hold; tall?: boolean }) {
       <span>{range.title}</span>
       <Value hold={hold} />
       <i class="track">
-        <i style={{ left: `${low() * 100}%`, right: `${100 - high() * 100}%` }} />
-        <i class="thumb" style={{ left: `${portion(hold) * 100}%` }} />
+        <i>
+          <i
+            class="fill"
+            style={{
+              left: middle ? `${low() * 100}%` : "-3px",
+              right: `${100 - high() * 100}%`,
+            }}
+          />
+          <i class="thumb" style={{ left: `${portion(hold) * 100}%` }} />
+        </i>
       </i>
     </div>
   );
@@ -60,11 +68,16 @@ export function Choice(properties: { hold: Hold }) {
         <Switch title={title} on={chosen(hold) === 1} set={(on) => choose(hold, +on)} />
       </div>
     );
-  if (choices.length <= 6)
+  if (choices.length <= 6 && choices.length !== 5)
     return (
       <div
         class="control words"
-        classList={{ full: choices.join().length > 24, four: choices.length === 4 }}
+        style={{
+          "--across":
+            choices.length === 4 && choices.join().length > 28
+              ? 2
+              : Math.min(choices.length, choices.length > 4 ? 3 : 4),
+        }}
         role="radiogroup"
         aria-label={title}
       >
@@ -139,11 +152,16 @@ function Exact(properties: { hold: Hold }) {
   const { hold } = properties;
   const { range } = hold;
   const [text, setText] = createSignal("");
-  createEffect(on(hold.value, (value) => setText(String(+value.toFixed(2)))));
+  // as it is shown, but always in its own unit
+  const plain = (value: number) => {
+    const digits = describe(range, value)[1] === range.unit ? describe(range, value)[0].split(".")[1]?.length : 0;
+    return value.toFixed(digits ?? 0);
+  };
+  createEffect(on(hold.value, (value) => setText(plain(value))));
   const keep = () => {
     const to = Number.parseFloat(text().replace(",", "."));
     if (Number.isFinite(to)) hold.set(limit(to, range.min, range.max));
-    setText(String(+hold.value().toFixed(2)));
+    setText(plain(hold.value()));
   };
   return (
     <>
@@ -155,7 +173,7 @@ function Exact(properties: { hold: Hold }) {
           setAsked();
         }}
       >
-        <button type="button" aria-label="Less" onClick={() => nudge(hold, -1)}>
+        <button type="button" class="round" aria-label="Less" onClick={() => nudge(hold, -1)}>
           <Icon name="minus" />
         </button>
         <label>
@@ -171,7 +189,7 @@ function Exact(properties: { hold: Hold }) {
           />
           <small>{range.unit || " "}</small>
         </label>
-        <button type="button" aria-label="More" onClick={() => nudge(hold, 1)}>
+        <button type="button" class="round" aria-label="More" onClick={() => nudge(hold, 1)}>
           <Icon name="plus" />
         </button>
       </form>

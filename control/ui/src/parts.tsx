@@ -1,4 +1,5 @@
 import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { unknown } from "./state";
 
 const circle = (x: number, y: number, radius: number) =>
   `M${x - radius} ${y}a${radius} ${radius} 0 1 0 ${2 * radius} 0a${radius} ${radius} 0 1 0 ${-2 * radius} 0`;
@@ -88,31 +89,44 @@ export function stayAwake() {
   onCleanup(() => lock?.then((granted) => granted?.release()));
 }
 
+/** Lets something that is gone play its way out, while everything else goes on. */
+export function farewell(gone: () => HTMLElement) {
+  onCleanup(() => {
+    const [element, home] = [gone(), gone().parentElement];
+    const lists = [...element.querySelectorAll("*")].flatMap((list) =>
+      list.scrollTop ? { list, at: list.scrollTop } : [],
+    );
+    queueMicrotask(() => {
+      if (!home?.isConnected || element.isConnected) return;
+      element.inert = true;
+      element.classList.add("leaving");
+      home.append(element);
+      for (const { list, at } of lists) list.scrollTop = at;
+      setTimeout(() => element.remove(), 180);
+    });
+  });
+}
+
 /** A panel from below: pull it down to close it. */
 export function Sheet(properties: { title: string; close: () => void; children: JSX.Element; full?: boolean }) {
-  const [leaving, setLeaving] = createSignal(false);
   const [pulled, setPulled] = createSignal(0);
+  let whole!: HTMLDivElement;
   let start: number | undefined;
-  let timer = 0;
-  const leave = () => {
-    setLeaving(true);
-    clearTimeout(timer);
-    timer = setTimeout(properties.close, 180);
-  };
+  const leave = () => properties.close();
   const end = () => {
+    start = undefined;
     if (pulled() > 90) leave();
     else setPulled(0);
-    start = undefined;
   };
   layer(leave);
-  onCleanup(() => clearTimeout(timer));
+  farewell(() => whole);
   return (
-    <div class="scrim">
+    <div class="scrim" ref={whole}>
       <button type="button" class="back" tabindex="-1" aria-label="Close" onClick={leave} />
       <div
         class="sheet"
-        classList={{ full: properties.full, leaving: leaving() }}
-        style={{ transform: leaving() ? "translateY(100%)" : pulled() ? `translateY(${pulled()}px)` : undefined }}
+        classList={{ full: properties.full, pulled: !!pulled() }}
+        style={{ transform: pulled() ? `translateY(${pulled()}px)` : undefined }}
         role="dialog"
         aria-modal="true"
         aria-label={properties.title}
@@ -121,6 +135,7 @@ export function Sheet(properties: { title: string; close: () => void; children: 
           class="top"
           onPointerDown={(event) => {
             start = event.clientY;
+            if (!(event.target as Element).closest("button")) event.currentTarget.setPointerCapture(event.pointerId);
           }}
           onPointerMove={(event) => start !== undefined && setPulled(Math.max(0, event.clientY - start))}
           onPointerUp={end}
@@ -248,23 +263,32 @@ export const Search = (properties: {
       onInput={(event) => properties.input(event.currentTarget.value)}
       onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
     />
+    <Show when={properties.value && !properties.children}>
+      <button type="button" class="tool" aria-label="Clear the search" onClick={() => properties.input("")}>
+        <Icon name="close" />
+      </button>
+    </Show>
     {properties.children}
   </div>
 );
 
-export const Missing = (properties: { icon: string; title: string; text?: string }) => (
+export const Missing = (properties: { icon: string; title: string; text?: string; children?: JSX.Element }) => (
   <div class="missing">
     <Icon name={properties.icon} />
     <h2>{properties.title}</h2>
     <Show when={properties.text}>
       <p class="dim">{properties.text}</p>
     </Show>
+    {properties.children}
   </div>
 );
 
-export const Away = () => (
-  <Missing icon="pedal" title="Looking for the pedal…" text="This page fills when the pedal is on and near." />
-);
+/** What to do when there is no pedal: the same words on every page. */
+export const away = () =>
+  unknown()
+    ? { title: "This phone is new to the pedal", text: "Hold the pedal’s button until its light blinks." }
+    : { title: "Looking for the pedal…", text: "Turn StomPi on and keep the phone near it." };
+export const Away = () => <Missing icon="pedal" {...away()} />;
 
 /** A picture from the internet, or an icon without one. */
 export function Picture(properties: { of?: string | null; icon: string; class: string }) {

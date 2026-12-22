@@ -1,13 +1,13 @@
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { About, Accounts, called, Me, setSigning, short, Verified } from "./account";
 import { chosen, Filters } from "./filters";
 import { Saved } from "./library";
 import { Match } from "./match";
 import { Pages } from "./pages";
-import { Icon, Link, Picture, Search, tab } from "./parts";
-import { change, creator, feed, feeds, filter, setFilter, show, showCreator, wanted } from "./search";
+import { Icon, Link, Missing, Picture, Search, tab } from "./parts";
+import { change, creator, feed, feeds, filter, setFilter, show, showCreator } from "./search";
 import { wifiState } from "./state";
-import { formats, open, setStore, setWaiting, store, trail, waiting } from "./store";
+import { open, setStore, setWaiting, store, trail, waiting } from "./store";
 import { Bone, Card, Detail } from "./tone";
 import { type Creator, creators, latest, mine, search, signedIn, type Tone, trending } from "./tone3000";
 import "./tones.css";
@@ -40,14 +40,12 @@ export function Tones() {
         <Me />
       </header>
       <Show when={waiting()}>
-        {(block) => (
-          <div class="wanted">
-            <span>Choose {block().folder === "impulses" ? "an impulse response" : "a model"} for the board</span>
-            <button type="button" class="chip" onClick={() => setWaiting()}>
-              Cancel
-            </button>
-          </div>
-        )}
+        <div class="wanted">
+          <span>Choose a tone for the board</span>
+          <button type="button" class="chip" onClick={() => setWaiting()}>
+            Cancel
+          </button>
+        </div>
       </Show>
       <main hidden={!store()}>
         <Browse />
@@ -84,6 +82,18 @@ function Here() {
 }
 
 function Browse() {
+  let feedsRow: HTMLDivElement | undefined;
+  let top!: HTMLParagraphElement;
+  createEffect(
+    on(
+      [creator, feed, filter],
+      () => {
+        top.parentElement?.scrollTo(0, 0);
+        feedsRow?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
+      },
+      { defer: true },
+    ),
+  );
   let timer = 0;
   onCleanup(() => clearTimeout(timer));
   const type = (query: string) => {
@@ -92,7 +102,7 @@ function Browse() {
   };
   let seen = new Set<number>(); // a tone with A1 and A2 models is found twice
   const load = async (page: number) => {
-    const query = wanted();
+    const query = filter();
     if (page === 1) seen = new Set();
     const found = await (feed() === "trending"
       ? trending(query.gears[0] ?? "")
@@ -101,12 +111,8 @@ function Browse() {
         : feed() === "search"
           ? search(query, page)
           : mine(feed() as "created", query.gears[0] ?? "", query.query, page));
-    const folder = waiting()?.folder;
     const fits = (tone: Tone) =>
-      !seen.has(tone.id) &&
-      (!query.format || tone.format === query.format) &&
-      (!folder || formats[tone.format]?.folder === folder) &&
-      seen.add(tone.id);
+      !seen.has(tone.id) && (!query.format || tone.format === query.format) && seen.add(tone.id);
     return { ...found, data: found.data.filter(fits) };
   };
   return (
@@ -120,17 +126,19 @@ function Browse() {
               value={filter().query}
               input={type}
             >
-              <button
-                type="button"
-                class="tool"
-                classList={{ lit: !!chosen().length }}
-                aria-label="Filters"
-                onClick={() => setFiltering(true)}
-              >
-                <Icon name="adjust" />
-              </button>
+              <Show when={feed() !== "creators"}>
+                <button
+                  type="button"
+                  class="tool"
+                  classList={{ lit: !!chosen().length }}
+                  aria-label="Filters"
+                  onClick={() => setFiltering(true)}
+                >
+                  <Icon name="adjust" />
+                </button>
+              </Show>
             </Search>
-            <div class="chips row">
+            <div class="chips row" ref={feedsRow}>
               <For each={Object.entries(feeds)}>
                 {([name, title]) => (
                   <button type="button" class="chip" aria-pressed={feed() === name} onClick={() => show(name)}>
@@ -165,7 +173,7 @@ function Browse() {
       <Show when={signedIn() || feed() === "trending"} fallback={<Closed />}>
         <Show when={feed() !== "creators"} fallback={<Creators />}>
           <Pages
-            key={JSON.stringify([feed(), wanted(), waiting()?.folder, signedIn()])}
+            key={JSON.stringify([feed(), filter(), signedIn()])}
             load={load}
             class="grid spot"
             bone={<Bone />}
@@ -175,7 +183,7 @@ function Browse() {
           </Pages>
         </Show>
       </Show>
-      <p class="dim center credit">
+      <p class="dim center credit" ref={top}>
         Tones by the creators of <Link to="https://www.tone3000.com">TONE3000</Link>
       </p>
     </>
@@ -183,16 +191,23 @@ function Browse() {
 }
 
 const Closed = () => (
-  <div class="missing">
-    <Icon name="lock" />
-    <h2>Sign in to see more</h2>
-    <p class="dim">
-      A free TONE3000 account lets you search all tones, keep favorites and get models and impulse responses for the
-      pedal.
-    </p>
+  <Missing
+    icon="lock"
+    title="Sign in to see more"
+    text="A free TONE3000 account lets you search all tones, keep favorites and get models and impulse responses for the pedal."
+  >
     <button type="button" class="wide strong" onClick={() => setSigning(true)}>
       Sign in
     </button>
+  </Missing>
+);
+
+const BoneRow = () => (
+  <div class="row">
+    <span class="avatar bone" />
+    <span class="text">
+      <span class="bone" />
+    </span>
   </div>
 );
 
@@ -216,7 +231,7 @@ const Creators = () => (
       key={`${filter().query} ${creatorSort()}`}
       load={(page) => creators(filter().query, creatorSort(), page)}
       class="rows"
-      bone={<div class="bone row" />}
+      bone={<BoneRow />}
       empty="Nobody has that name."
     >
       {(who: Creator) => (
@@ -224,7 +239,7 @@ const Creators = () => (
           <Picture class="avatar" of={who.avatar_url} icon="person" />
           <span class="text">
             <b class="who">
-              {called(who)} <Verified who={who} />
+              <span>{called(who)}</span> <Verified who={who} />
             </b>
             <small>
               {who.tones_count} tones · {short(who.downloads_count)} downloads

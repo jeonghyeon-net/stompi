@@ -37,7 +37,7 @@ export const About = (properties: { who: Creator }) => (
   <div class="about">
     <Picture class="avatar" of={properties.who.avatar_url} icon="person" />
     <h2 class="who">
-      {called(properties.who)} <Verified who={properties.who} />
+      <span>{called(properties.who)}</span> <Verified who={properties.who} />
     </h2>
     <p class="dim">@{properties.who.username}</p>
     <Show when={properties.who.tones_count}>
@@ -112,7 +112,7 @@ function SignIn() {
 }
 
 function Account() {
-  const [user] = createResource(() => me().catch(() => undefined));
+  const [user, { refetch }] = createResource(() => me().catch(() => undefined));
   const go = (feed: string) => {
     setAccount(false);
     setStore(true);
@@ -120,7 +120,16 @@ function Account() {
   };
   return (
     <Sheet title="Account" close={() => setAccount(false)}>
-      <Show when={user()} fallback={<div class="spinner" />}>
+      <Show
+        when={user()}
+        fallback={
+          <Show when={!user.loading} fallback={<div class="spinner" />}>
+            <button type="button" class="wide" onClick={refetch}>
+              TONE3000 does not answer. Try again
+            </button>
+          </Show>
+        }
+      >
         {(who) => <About who={who()} />}
       </Show>
       <div class="box">

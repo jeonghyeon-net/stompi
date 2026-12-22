@@ -16,7 +16,7 @@
   min-height: 0;
   margin: 0 -16px;
   display: grid;
-  grid-template-columns: 104px 1fr;
+  grid-template-columns: 108px 1fr;
 }
 
 .groups,
@@ -34,10 +34,10 @@
 .groups button {
   width: 100%;
   height: 50px;
-  padding: 0 6px 0 14px;
+  padding: 0 6px 0 var(--edge);
   color: var(--dim);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   text-align: left;
   text-transform: capitalize;
 }
@@ -46,13 +46,12 @@
   background: #1a1d20;
   box-shadow: inset 3px 0 var(--accent);
   color: var(--text);
-  font-weight: 600;
 }
 
 .kinds > button {
   width: 100%;
   min-height: 76px;
-  padding: 6px 14px 6px 8px;
+  padding: 6px var(--edge) 6px 8px;
   display: grid;
   grid-template-columns: 60px 1fr;
   align-items: center;

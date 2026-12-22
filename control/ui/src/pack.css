@@ -1,0 +1,38 @@
+.named {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding-right: 6px;
+}
+
+.named > button:first-child {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  align-self: stretch;
+  align-content: center;
+  padding: 8px 0 8px 16px;
+  text-align: left;
+}
+
+.named b {
+  overflow-wrap: anywhere;
+}
+
+.named > .icon {
+  margin-right: 10px;
+  color: var(--accent);
+}
+
+.named.now b {
+  color: var(--accent);
+}
+
+.names > * {
+  content-visibility: auto;
+  contain-intrinsic-height: auto 60px;
+}
+
+.named small {
+  color: var(--dim);
+}

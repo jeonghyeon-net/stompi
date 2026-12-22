@@ -377,8 +377,8 @@
     },
     {
       "filename": [
-        "control/ui/src/{library,tone}.tsx",
-        "control/ui/src/{mock-tone3000,search,store,tone3000}.ts"
+        "control/ui/src/{pack,tone}.tsx",
+        "control/ui/src/{mock-tone3000,packs,search,store,tone3000}.ts"
       ],
       "ignoreRegExpList": [
         "/\\b(nam|ir|irs_count|cco)\\b/g",

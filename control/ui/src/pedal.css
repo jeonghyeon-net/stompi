@@ -4,7 +4,7 @@
   margin: -8px auto;
   display: grid;
   place-items: center;
-  transition: opacity 400ms;
+  transition: opacity 200ms;
 }
 
 .device.away {

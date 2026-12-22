@@ -3,6 +3,8 @@ import type { RigState } from "./gen/rig_pb";
 import { rigState } from "./state";
 import "./capacity.css";
 
+export const tooMuch = "Too much for the pedal: remove something";
+
 /** How much of the pedal's power the board takes, from pedals that tell it. */
 export function Capacity() {
   const state = (): (RigState & { full?: number; late?: boolean }) | undefined => rigState();
@@ -11,7 +13,7 @@ export function Capacity() {
   return (
     <Show when={share()}>
       <div class="capacity" classList={{ high: share() > 0.85, late: state()?.late }}>
-        <span>{state()?.late ? "Too much for StomPi: remove something" : `${percent()} % of the power in use`}</span>
+        <span>{state()?.late ? tooMuch : `${percent()}% of the power in use`}</span>
         <i>
           <i style={{ transform: `scaleX(${share()})` }} />
         </i>

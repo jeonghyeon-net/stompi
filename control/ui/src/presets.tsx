@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Strip } from "./gear";
 import { type Action, Away, ask, Icon, Missing, name, Search, Sheet, setTab } from "./parts";
 import { act, library, presetName, rig, rigState } from "./state";
@@ -143,7 +143,8 @@ export function Saving() {
 }
 
 const [drag, setDrag] = createSignal<{ from: number; to: number; y: number }>(); // in the order shown
-let dropped = false;
+const [dropped, setDropped] = createSignal(false);
+let seenTo = 0; // how far the list was scrolled
 
 export function Presets() {
   const [words, setWords] = createSignal("");
@@ -151,16 +152,20 @@ export function Presets() {
   const shown = () => places().filter((place) => names()[place].toLowerCase().includes(words().toLowerCase().trim()));
   // The cards stay where they were dropped until the pedal has them there.
   const settle = () => {
-    dropped = false;
+    setDropped(false);
     setDrag();
   };
-  createEffect(on(library, () => dropped && settle(), { defer: true }));
-  onCleanup(settle);
+  createEffect(on(library, () => dropped() && settle(), { defer: true }));
+  onCleanup(() => {
+    settle();
+    seenTo = list.scrollTop;
+  });
+  onMount(() => list.scrollTo(0, seenTo));
   const drop = async () => {
     const moved = drag();
-    if (!moved || dropped) return;
-    if (moved.to === moved.from) return settle();
-    dropped = true;
+    if (!moved || dropped()) return;
+    setDropped(true);
+    if (moved.to === moved.from) return setTimeout(settle, 150);
     const all = shown();
     if (!(await act(() => rig.movePreset({ from: all[moved.from], to: all[moved.to] })))) settle();
   };
@@ -176,8 +181,8 @@ export function Presets() {
         </button>
       </header>
       <main ref={list}>
-        <Search title="Search presets" input={setWords} />
-        <div class="presets" classList={{ sorting: !!drag() && !dropped }}>
+        <Search title="Search presets" value={words()} input={setWords} />
+        <div class="presets" classList={{ sorting: !!drag() }}>
           <For
             each={shown()}
             fallback={
@@ -233,7 +238,7 @@ function Card(properties: {
   };
   // A card held at an end of the list scrolls it.
   const scroll = () => {
-    if (!held || dropped || !lifted()) return;
+    if (!held || dropped() || !lifted()) return;
     const box = properties.list.getBoundingClientRect();
     const [above, below] = [finger - box.top - 70, finger - box.bottom + 70];
     const by = Math.min(0, above) || Math.max(0, below);
@@ -273,7 +278,7 @@ function Card(properties: {
   const shift = () => {
     const moved = drag();
     if (!moved) return;
-    if (lifted()) return `translateY(${dropped ? (moved.to - moved.from) * stride() : moved.y}px) scale(1.02)`;
+    if (lifted()) return `translateY(${dropped() ? (moved.to - moved.from) * stride() : moved.y}px) scale(1.02)`;
     const by =
       moved.from < properties.at && properties.at <= moved.to
         ? -1
@@ -287,7 +292,7 @@ function Card(properties: {
     <div
       ref={card}
       class="preset"
-      classList={{ playing: playing(), lifted: lifted() }}
+      classList={{ playing: playing(), lifted: lifted(), landing: dropped() }}
       style={{ transform: shift() }}
       onPointerDown={down}
       onPointerMove={move}

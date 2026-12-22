@@ -1,49 +1,50 @@
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import type { Block } from "./gen/rig_pb";
+import { plays } from "./grid";
 import { bands, parameters } from "./names";
-import { Icon, Picture } from "./parts";
+import { type } from "./pack";
+import { bare, own } from "./packs";
+import { Icon } from "./parts";
 import { act, library, rig, rigState, valueAt } from "./state";
-import { bare, find } from "./store";
-import { describe, type Hold, knock, limit, move, portion } from "./turn";
+import { describe, type Hold, knock, limit, portion } from "./turn";
 import "./machines.css";
 
 type Holds = (name: string) => Hold;
 type Touch = PointerEvent & { currentTarget: HTMLElement };
 
-/** The tone that a block plays, and the ones beside it on the pedal. */
-export function Tone(properties: { block: Block; folder: string }) {
-  const files = () => library()?.files.filter((file) => file.folder === properties.folder) ?? [];
+/** Which of the files of its tone a block plays: a step to the next, or all of them in a list. */
+export function Tone(properties: { block: Block; list: () => void; swap: () => void }) {
+  const now = () => plays(properties.block);
+  const files = () => now()?.pack.files ?? [];
   const place = () => files().findIndex((file) => file.name === properties.block.file);
-  const source = () => files()[place()]?.source;
-  const lost = () => !!library() && !!properties.block.file && place() < 0;
   const step = (by: number) => {
-    const all = files();
-    const next = all[place() < 0 ? 0 : (place() + by + all.length) % all.length];
-    if (next) act(() => rig.choose({ id: properties.block.id, file: next.name }));
+    const next = files()[(place() + by + files().length) % files().length];
+    act(() => rig.choose({ id: properties.block.id, file: next.name }));
   };
-  const words = () => {
-    if (lost()) return ["Not on the pedal", bare(properties.block.file)];
-    if (!properties.block.file)
-      return properties.folder === "models"
-        ? ["Choose a tone", "A captured amp or pedal"]
-        : ["Choose a file", "An impulse response"];
-    const from = source();
-    return [from?.title || bare(properties.block.file), [from?.name, from?.creator].filter(Boolean).join(" · ")];
+  const title = () => {
+    const file = now()?.file;
+    return file ? own(file) : bare(properties.block.file) || "No tone yet";
+  };
+  const about = () => {
+    const file = now()?.file;
+    if (!file) return properties.block.file ? "Not on the pedal any more: choose another" : "Choose a tone";
+    return [files().length > 1 && `${place() + 1} of ${files().length}`, type(file), file.source?.creator]
+      .filter(Boolean)
+      .join(" · ");
   };
   return (
-    <div class="tone" classList={{ lost: lost() }}>
-      <button type="button" class="open" onClick={() => find(properties.block.id, properties.folder)}>
-        <Picture class="photo" of={source()?.image} icon={properties.block.file ? "wave" : "plus"} />
-        <span>
-          <b>{words()[0]}</b>
-          <small>{words()[1]}</small>
-        </span>
-      </button>
-      <Show when={files().length > (place() < 0 ? 0 : 1)}>
-        <button type="button" class="tool" aria-label="Previous tone" onClick={() => step(-1)}>
+    <div class="tone" classList={{ lost: !now() && !!library() }}>
+      <Show when={files().length > 1}>
+        <button type="button" class="tool" aria-label="Previous model" onClick={() => step(-1)}>
           <Icon name="back" />
         </button>
-        <button type="button" class="tool" aria-label="Next tone" onClick={() => step(1)}>
+      </Show>
+      <button type="button" class="open" onClick={() => (files().length > 1 ? properties.list() : properties.swap())}>
+        <b>{title()}</b>
+        <small>{about()}</small>
+      </button>
+      <Show when={files().length > 1}>
+        <button type="button" class="tool" aria-label="Next model" onClick={() => step(1)}>
           <Icon name="next" />
         </button>
       </Show>
@@ -201,62 +202,74 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
   );
 }
 
-/** The speakers of each cabinet: in a row, rows, and half their width. */
-const cabinets = [
-  [1, 1, 78],
-  [1, 1, 106],
-  [2, 1, 75],
-  [2, 2, 58],
-  [1, 1, 119],
-  [4, 2, 37.5],
-];
+const cones = [62, 82, 82, 82, 96, 70]; // half as wide as each speaker is
 
-/** The microphone before the speakers: drag it along the cone, and away from it. */
+/**
+ * The microphone before a speaker, seen from the side: it follows the finger, along the cone and away from it.
+ */
 export function Microphone(properties: { hold: Holds }) {
-  const [across, down] = [324, 252]; // the size of the picture
-  const speakers = properties.hold(parameters.speakers);
-  const kind = properties.hold(parameters.microphone);
-  const position = properties.hold(parameters.position);
+  const [across, down, middle, front] = [324, 236, 108, 74];
   const distance = properties.hold(parameters.distance);
+  const position = properties.hold(parameters.position);
   const angle = properties.hold(parameters.angle);
-  const cabinet = () => Math.round(speakers.value() - speakers.range.min);
-  const cone = () => {
-    const [inRow, rows, radius] = cabinets[cabinet()] ?? cabinets[1];
-    const wide = inRow === 1 ? 0 : inRow === 4 ? 79 : rows === 1 ? 160 : 144;
-    return { x: across / 2 - ((inRow - 1) / 2) * wide, y: down / 2 - ((rows - 1) / 2) * 120, radius };
+  const model = () => Math.round(properties.hold(parameters.microphone).value());
+  const radius = () => cones[Math.round(properties.hold(parameters.speakers).value())] ?? 82;
+  const [near, far] = [front + 12, across - 84];
+  const at = () => ({ x: near + (far - near) * portion(distance), y: middle + radius() * portion(position) });
+  const go = (event: Touch) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const zoom = box.width / across;
+    distance.set(valueAt(distance.range, ((event.clientX - box.left) / zoom - near) / (far - near)));
+    position.set(valueAt(position.range, ((event.clientY - box.top) / zoom - middle) / radius()));
   };
-  const away = () => portion(distance);
-  const percent = (part: number, of: number) => `${(100 * part) / of}%`;
-  let last = { x: 0, y: 0 };
+  const place = (centimeters: number) => near + (far - near) * portion({ ...distance, value: () => centimeters });
   return (
     <div
       class="field cabinet"
       aria-hidden="true"
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
-        last = { x: event.clientX, y: event.clientY };
+        go(event);
       }}
-      onPointerMove={(event) => {
-        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-        const zoom = event.currentTarget.clientWidth / across;
-        const [right, low] = [(event.clientX - last.x) / zoom, (event.clientY - last.y) / zoom];
-        last = { x: event.clientX, y: event.clientY };
-        if (right) move(position, right / cone().radius);
-        if (low) move(distance, low / 170);
-      }}
+      onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && go(event)}
     >
-      <img src={`gear/speaker-cabinet-${cabinet()}.webp`} alt="" draggable={false} />
-      <img
-        class="microphone"
-        src={`parts/microphone-${Math.round(kind.value() - kind.range.min)}.webp`}
-        alt=""
-        draggable={false}
-        style={{
-          left: percent(cone().x + cone().radius * portion(position) + away() * 10 - 42, across),
-          top: percent(cone().y + away() * 26 - 30, down),
-          transform: `scale(${0.86 + away() * 0.5}) rotate(${angle.value() * -0.4}deg)`,
-        }}
-      />
+      <svg viewBox={`0 0 ${across} ${down}`} role="presentation">
+        <path class="rule" d={`M${front} ${middle}H${across - 12}M${front} ${middle + radius()}H${across - 12}`} />
+        <text x={across - 12} y={middle - 6} text-anchor="end">
+          Center: bright
+        </text>
+        <text x={across - 12} y={middle + radius() - 6} text-anchor="end">
+          Edge: dark
+        </text>
+        <path class="box" d={`M0 8H${front - 8}V${down - 28}H0`} />
+        <path
+          class="cone"
+          d={`M${front - 6} ${middle - radius()}L22 ${middle - 22}V${middle + 22}L${front - 6} ${middle + radius()}Z`}
+        />
+        <path class="cap" d={`M34 ${middle - 22}Q62 ${middle} 34 ${middle + 22}Z`} />
+        <path class="rim" d={`M${front - 6} ${middle - radius()}v-8M${front - 6} ${middle + radius()}v8`} />
+        <For each={[1, 10, 100]}>
+          {(centimeters) => (
+            <text x={place(centimeters)} y={down - 8} text-anchor={centimeters === 1 ? "start" : "middle"}>
+              {centimeters === 100 ? "1 m" : `${centimeters} cm`}
+            </text>
+          )}
+        </For>
+        <g style={{ transform: `translate(${at().x}px, ${at().y}px) rotate(${angle.value()}deg)` }}>
+          <Show when={model() === 0}>
+            <path class="body" d="M16 -8L64 -6V6L16 8Z" />
+            <rect class="head" y="-9" width="17" height="18" rx="4" />
+          </Show>
+          <Show when={model() === 1}>
+            <rect class="body" x="2" y="14" width="18" height="34" rx="4" />
+            <rect class="head" y="-16" width="22" height="31" rx="8" />
+          </Show>
+          <Show when={model() === 2}>
+            <rect class="body" x="4" y="16" width="12" height="26" rx="3" />
+            <rect class="head" y="-22" width="20" height="38" rx="3" />
+          </Show>
+        </g>
+      </svg>
     </div>
   );
 }

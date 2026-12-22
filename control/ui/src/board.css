@@ -53,7 +53,7 @@
   display: grid;
   grid-template-columns: 96px 1fr repeat(3, 56px);
   gap: 8px;
-  padding: 0 12px 10px;
+  padding: 0 var(--edge) 12px;
 }
 
 .dock > * {
@@ -62,6 +62,13 @@
   place-items: center;
   border-radius: 18px;
   background: var(--raised);
+}
+
+@media (width < 360px) {
+  .dock {
+    grid-template-columns: 76px minmax(0, 1fr) repeat(3, 44px);
+    gap: 6px;
+  }
 }
 
 .dock [aria-pressed="true"] {
@@ -96,7 +103,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.tempo i {
+.tempo i,
+.beat-pad i {
   flex: none;
   width: 9px;
   height: 9px;
@@ -187,13 +195,6 @@
   padding-bottom: 8px;
 }
 
-.tempo-sheet button {
-  height: 72px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.08);
-  font-size: 28px;
-}
-
 .tempo-sheet .beats {
   background: none;
   font-size: 64px;
@@ -203,7 +204,7 @@
 }
 
 .beats small {
-  margin-left: 6px;
+  display: block;
   color: var(--dim);
   font-size: 16px;
 }
@@ -211,7 +212,12 @@
 .tempo-sheet .beat-pad {
   grid-column: 1 / -1;
   height: 140px;
-  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 22px;
+  background: #282c31;
   font-size: 24px;
   font-weight: 600;
 }
@@ -227,7 +233,7 @@
 }
 
 .dock .add:active {
-  background: var(--accent);
+  background: #e09a35;
 }
 
 .board.unlinked > * {

@@ -1,0 +1,113 @@
+import { createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { words } from "./packs";
+import { Search } from "./parts";
+
+const few = 8;
+const order = new Intl.Collator("en", { numeric: true });
+
+/** A list of names, which a long one lets people narrow: by typing, and by the words that tell the names apart. */
+export function Narrow<Item>(properties: {
+  of: Item[];
+  name: (item: Item) => string;
+  title: string;
+  class: string;
+  start?: Item;
+  children: (item: Item) => JSX.Element;
+  foot?: (shown: Item[]) => JSX.Element;
+}) {
+  const [typed, setTyped] = createSignal("");
+  const [chosen, setChosen] = createSignal<{ word: string; title: string }[]>([]);
+  // the list begins with the one that plays in sight
+  const start = properties.start ? properties.of.indexOf(properties.start) : -1;
+  const [most, setMost] = createSignal(Math.max(60, start + 30));
+  const all = createMemo(() =>
+    properties.of.map((item) => {
+      const name = properties.name(item);
+      return { item, name: name.toLowerCase(), words: new Map(words(name).map((word) => [word.toLowerCase(), word])) };
+    }),
+  );
+  const matching = createMemo(() => {
+    const parts = typed().toLowerCase().trim().split(/\s+/);
+    return all().filter(
+      ({ name, words }) => chosen().every(({ word }) => words.has(word)) && parts.every((part) => name.includes(part)),
+    );
+  });
+  const shown = createMemo(() => matching().map(({ item }) => item));
+  const facets = createMemo(() => {
+    const counts = new Map<string, { title: string; count: number }>();
+    for (const { words } of matching())
+      for (const [word, title] of words) counts.set(word, { title, count: (counts.get(word)?.count ?? 0) + 1 });
+    return [...counts]
+      .filter(
+        ([word, { count }]) => count > 1 && count < matching().length && !chosen().some((one) => one.word === word),
+      )
+      .sort(([, one], [, other]) => other.count - one.count)
+      .slice(0, 30)
+      .sort(([one], [other]) => order.compare(one, other));
+  });
+  const choose = (next: { word: string; title: string }[]) => {
+    setChosen(next);
+    setMost(60);
+  };
+  const seen = new IntersectionObserver(
+    (entries) => entries.some((entry) => entry.isIntersecting) && setMost(most() + 120),
+    { rootMargin: "900px" },
+  );
+  onCleanup(() => seen.disconnect());
+  return (
+    <>
+      <Show when={properties.of.length > few}>
+        <Search
+          title={`Search ${properties.of.length} ${properties.title}`}
+          value={typed()}
+          input={(text) => {
+            setTyped(text);
+            setMost(60);
+          }}
+        />
+        <Show when={chosen().length || facets().length}>
+          <div class="chips row">
+            <For each={chosen()}>
+              {(one) => (
+                <button
+                  type="button"
+                  class="chip"
+                  aria-pressed="true"
+                  onClick={() => choose(chosen().filter((other) => other !== one))}
+                >
+                  {one.title}
+                </button>
+              )}
+            </For>
+            <For each={facets()}>
+              {([word, { title }]) => (
+                <button
+                  type="button"
+                  class="chip"
+                  aria-pressed="false"
+                  onClick={() => choose([...chosen(), { word, title }])}
+                >
+                  {title}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
+      </Show>
+      <div
+        class={properties.class}
+        ref={(list) =>
+          requestAnimationFrame(() => start > 3 && list.children[start]?.scrollIntoView({ block: "center" }))
+        }
+      >
+        <For each={shown().slice(0, most())} fallback={<p class="dim center">Nothing has that name.</p>}>
+          {properties.children}
+        </For>
+      </div>
+      <Show when={shown().length > most()}>
+        <div ref={(end) => seen.observe(end)} />
+      </Show>
+      {properties.foot?.(shown())}
+    </>
+  );
+}

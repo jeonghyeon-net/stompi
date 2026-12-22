@@ -28,13 +28,15 @@
   box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
 }
 
-.sorting .preset.lifted {
+.sorting .preset.lifted:not(.landing) {
   transition: none;
 }
 
 .preset .open {
   width: 100%;
   height: 100%;
+  display: flex;
+  flex-direction: column;
   padding: 4px 0 0;
   text-align: left;
 }
@@ -118,7 +120,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 12px;
-  padding: 0 20px;
+  padding: 0 var(--edge);
   text-align: center;
 }
 
@@ -136,6 +138,11 @@
 .stage .strip {
   height: 64px;
   margin-top: 12px;
+  justify-content: center;
+}
+
+.stage .strip .gear {
+  width: min(60px, 100% / var(--count));
 }
 
 .steps {
@@ -144,7 +151,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  padding: 0 12px calc(12px + var(--bottom));
+  padding: 0 var(--edge) calc(16px + var(--bottom));
 }
 
 .steps button {

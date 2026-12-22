@@ -62,6 +62,7 @@ const boards: Record<string, () => ReturnType<typeof block>[]> = {
   Captured: () => [
     block("wah", { mode: 2, pedal: 60 }),
     block("neural-amp-modeler", {}, true, "Bright crunch.nam"),
+    block("neural-amp-modeler", {}, true, files[7].name),
     block("impulse-response", {}, true, "4x12 V30.wav"),
     block("parametric-equalizer", { cut1: 80, gain1: 4, frequency2: 420, gain2: -6, gain3: 5, gain4: 3, cut2: 12000 }),
     block("looper"),
@@ -77,8 +78,8 @@ const rig = { chain: board(2), preset: 2, changed: true, tempo: 120, catalog: `m
 type Saved = { folder: string; name: string; size: number; source?: Source; presets: number[] };
 const source = (title: string, creator: string, from: string, to: string): Source =>
   ({
-    tone: 1,
-    model: 1,
+    tone: title.length,
+    model: title.length,
     title,
     name: "Channel 2, gain at noon",
     creator,
@@ -106,6 +107,23 @@ const files: Saved[] = [
     presets: [2],
   },
   { folder: "impulses", name: "1x12 open back.wav", size: 96000, presets: [] },
+  ...Array.from({ length: 240 }, (_, index) => {
+    const title = "Bass preamp with every knob in every position, all channels";
+    const name = `Gain ${1 + (index % 10)} Blend ${(Math.floor(index / 10) % 6) * 2} Treble ${index < 120 ? 3 : 7} ${index % 2 ? "STD" : "ESR low"}`;
+    return {
+      folder: "models",
+      name: `${title} - ${name}.nam`,
+      size: 296000,
+      source: {
+        ...source(title, "A creator with a rather long name", "#31507a", "#12181f"),
+        tone: 7,
+        model: 700 + index,
+        name,
+        gear: "pedal",
+      },
+      presets: index === 3 ? [4] : [],
+    };
+  }),
 ];
 const waiting: (() => void)[] = [];
 const wake = () => {

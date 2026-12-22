@@ -101,6 +101,7 @@
 
 .note sub {
   bottom: 10%;
+  left: calc(100% + 12px);
   font-size: 0.2em;
   opacity: 0.6;
 }
@@ -156,11 +157,12 @@
 }
 
 .settings {
-  align-self: stretch;
+  width: calc(100% - 32px);
+  max-width: 400px;
   display: grid;
   grid-template-columns: 1.25fr 1fr;
   gap: 10px;
-  padding: 20px 16px 0;
+  padding-top: 20px;
 }
 
 .stepper,
@@ -196,6 +198,6 @@
 }
 
 .silence[aria-pressed="true"] {
-  background: var(--danger);
-  color: #1c0503;
+  background: var(--text);
+  color: var(--background);
 }

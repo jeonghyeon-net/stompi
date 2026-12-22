@@ -1,12 +1,14 @@
 import { createEffect, createSignal, For, on, Show } from "solid-js";
 import { Strip } from "./gear";
-import { Icon, layer, setTuning, stayAwake } from "./parts";
+import { farewell, Icon, layer, setTuning, stayAwake } from "./parts";
 import { gear, near, setStage } from "./presets";
 import { presetName, rig, rigState, throttle } from "./state";
 
 /** One preset, to read from afar, and two buttons that cannot be missed. */
 export function Stage() {
+  let whole!: HTMLElement;
   layer(() => setStage(false));
+  farewell(() => whole);
   stayAwake();
   const [wanted, setWanted] = createSignal<number>(); // ahead of the pedal, for fast steps
   const place = () => wanted() ?? rigState()?.preset ?? -1;
@@ -24,7 +26,7 @@ export function Stage() {
     load(to);
   };
   return (
-    <section class="page over stage" role="dialog" aria-label="Stage view">
+    <section class="page over stage" ref={whole} role="dialog" aria-label="Stage view">
       <header>
         <button type="button" class="tool" aria-label="Close" onClick={() => setStage(false)}>
           <Icon name="close" />
