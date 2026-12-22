@@ -35,8 +35,8 @@ func newLSTM(config json.RawMessage, w []float32) (*lstm, error) {
 	if err := json.Unmarshal(config, &c); err != nil {
 		return nil, err
 	}
-	if c.HiddenSize < 1 || c.NumLayers < 1 || c.InputSize != c.In || c.In < 1 || c.Out < 1 {
-		return nil, errors.New("an LSTM without cells or inputs")
+	if c.HiddenSize < 1 || c.HiddenSize > 4096 || c.NumLayers < 1 || c.InputSize != c.In || c.In < 1 || c.Out < 1 {
+		return nil, errors.New("an LSTM without cells or inputs, or too large")
 	}
 	r := &weights{w: w}
 	l := &lstm{in: c.In, out: c.Out}

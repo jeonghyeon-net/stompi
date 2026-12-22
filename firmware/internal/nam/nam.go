@@ -190,7 +190,12 @@ type part struct {
 }
 
 // Load reads a .nam file and brings the model to rest, as after silence.
-func Load(data []byte) (*Model, error) {
+func Load(data []byte) (m *Model, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			m, err = nil, fmt.Errorf("a broken model: %v", r)
+		}
+	}()
 	data, lists, err := lift(data)
 	if err != nil {
 		return nil, err
@@ -200,7 +205,7 @@ func Load(data []byte) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Model{level: [2]*float32{f.Metadata.InputLevel, f.Metadata.OutputLevel}}
+	m = &Model{level: [2]*float32{f.Metadata.InputLevel, f.Metadata.OutputLevel}}
 	if f.Architecture == "Linear" && l.rate > 0 && l.rate != Rate {
 		// a response needs no rate of its own
 		n, err := newLinear(f.Config, lists[*f.Weights], l.rate/Rate)

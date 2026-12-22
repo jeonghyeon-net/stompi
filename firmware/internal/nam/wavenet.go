@@ -156,8 +156,8 @@ const (
 
 func (a *array) parse() error {
 	n := len(a.Dilations)
-	if n == 0 || a.Channels < 1 {
-		return errors.New("a layer array without layers")
+	if n == 0 || a.Channels < 1 || a.Channels > 4096 {
+		return errors.New("a layer array without layers, or too large")
 	}
 	if s := a.Slim; s != nil && s.Method != "" {
 		if s.Method != "slice_channels_uniform" {
@@ -643,7 +643,7 @@ func (n *graph) layer(a *array, l layer, x, in, out, sum *line, temp func(string
 		(slim.b+3)/4 == (slim.c+3)/4 && slim.b <= 8 {
 		first.y, first.c, first.sum, first.slope = out, x, sum, slope
 		q := multiply(first, taps(l.k, l.d), conv, mix, bias)
-		m.pack(slim.c, []run{{n: int32(slim.b)}}, res, resBias)
+		m.pack(slim.c, false, []run{{n: int32(slim.b)}}, res, resBias)
 		return q, nil
 	}
 	q := multiply(first, taps(l.k, l.d), conv, mix, bias)

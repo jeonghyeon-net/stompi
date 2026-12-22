@@ -14,6 +14,9 @@ type weights struct {
 }
 
 func (r *weights) take(n int) []float32 {
+	if n < 0 || n > most {
+		panic("it is too large")
+	}
 	if r.at+n > len(r.w) {
 		r.at = len(r.w) + 1
 		return make([]float32, n)
