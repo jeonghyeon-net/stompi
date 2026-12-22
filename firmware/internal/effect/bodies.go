@@ -2,7 +2,6 @@ package effect
 
 import (
 	"math"
-	"sync"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
@@ -37,7 +36,6 @@ type body struct {
 	high        float32    // what the highs lack, in dB
 	dying       [6]float32 // seconds to fall by 60 dB, at 200 Hz and at each octave above
 	loud        float32    // in dB
-	impulse     func() *impulse
 	recipe      *recipe
 }
 
@@ -56,7 +54,6 @@ var (
 
 func init() {
 	for _, body := range []*body{&resonatorGuitar, &banjo} {
-		body.impulse = sync.OnceValue(func() *impulse { return &impulse{channels: [][]float32{body.response()}} })
 		body.recipe = &recipe{
 			sides: 2,
 			knobs: []int{1, 3},
@@ -97,7 +94,7 @@ func (b *body) response() []float32 {
 			last = -last
 		}
 		first, second := 2*size*math.Cos(turn), -size*size
-		for i := range response {
+		for i := range min(taps, int(2.2*dying*Rate)) { // until it is 78 dB softer
 			sine, last = first*sine+second*last, sine
 			response[i] += float32(sine)
 		}
@@ -130,7 +127,11 @@ type strungBody struct {
 
 func newBody(body *body) *strungBody {
 	strung := &strungBody{body: body, struck: newStruck()}
-	strung.hold(body.impulse(), body.recipe)
+	// all that play share it
+	response, _ := impulses.Get(uint64(body.low), func() (*impulse, error) {
+		return &impulse{hash: uint64(body.low), channels: [][]float32{body.response()}}, nil
+	})
+	strung.hold(response, body.recipe)
 	return strung
 }
 

@@ -32,14 +32,14 @@ func (v *volumePedal) gains(gains, _, _, knobs []float32) {
 	bend := signal.Exp2(1 - knobs[3]/50)
 	for i := range gains {
 		at := v.at.next(knobs[0] / 100)
-		part := raised(at, v.bend.next(bend))
+		part := tapered(at, v.bend.next(bend))
 		from := v.heel.next(heel)
 		gains[i] = from + part*(v.toe.next(toe)-from)
 		v.highs[i] = 1 - v.dulling.next(knobs[4]/100)*(1-at*at)
 	}
 }
 
-func raised(base, power float32) float32 {
+func tapered(base, power float32) float32 {
 	if base < 1e-4 {
 		return 0
 	}

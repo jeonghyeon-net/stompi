@@ -27,9 +27,9 @@ func init() {
 	setup("passive-equalizer", "width", map[string]float32{"high-boost": 100})
 	setup("expander", "threshold", map[string]float32{"ratio": 8, "range": -40})
 	setup("expander", "range", map[string]float32{"threshold": -15, "ratio": 8})
-	byNature["bowed-strings"] = 25           // the bow hides the pick
-	measured["bowed-strings vibrato"] = true // TestBowedVibrato
-	measured["tamer boom"] = true
+	byNature["bowed-strings"] = 25                     // the bow hides the pick
+	unheard = append(unheard, "bowed-strings vibrato") // but in TestBowedVibrato
+	unheard = append(unheard, "tamer boom")            // but in TestTamer
 	for _, knob := range []string{"sensitivity", "depth", "width", "hold"} {
 		unheard = append(unheard, "feedback-stopper "+knob) // but in TestFeedbackStopper
 	}
