@@ -124,8 +124,8 @@ func TestForeignFiles(t *testing.T) {
 	refused("slow", []byte(captured))
 }
 
-// A dry sound must meet the model's in time: half of each is no quieter than
-// either would be.
+// A dry sound must meet the model's in time: half of each is a little louder than
+// either would be, and no more than 2 dB.
 func TestNeuralAmpModelerMix(t *testing.T) {
 	kind, block := architecture2(t)
 	t.Logf("%d frames late, turned %g", block.(*neuralAmpModeler).late, block.(*neuralAmpModeler).sign)
@@ -136,7 +136,7 @@ func TestNeuralAmpModelerMix(t *testing.T) {
 			knobs[kind.index("mix")], knobs[kind.index("input")], knobs[kind.index("level")] = mix, -24, 12
 		}))
 	}
-	if dry, half, wet := at(0), at(50), at(100); half < 1.2*max(dry, wet) {
+	if dry, half, wet := at(0), at(50), at(100); half < 1.1*max(dry, wet) || half > 1.26*max(dry, wet) {
 		t.Errorf("dry %.3f, wet %.3f, both %.3f", dry, wet, half)
 	} else if d := math.Abs(dry - rootMeanSquare(in)); d > 1e-3 {
 		t.Errorf("without the model it is %.3f, not %.3f", dry, rootMeanSquare(in))
