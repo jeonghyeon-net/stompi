@@ -16,12 +16,12 @@ func init() {
 var leadAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 30, high: 14000, up: 1.2, down: 1.8, cathode: 0.5, below: 100},
-		{gain: 10, low: 90, high: 5000, up: 1, down: 1.5, cathode: 0.6, below: 200, charge: 1},
-		{gain: 6, low: 90, high: 5000, up: 1, down: 1.5, cathode: 0.5, below: 200, charge: 1},
+		{gain: 18, low: 90, high: 7000, up: 1, down: 1.5, cathode: 0.6, below: 200, charge: 1},
+		{gain: 6, low: 90, high: 7000, up: 1, down: 1.5, cathode: 0.5, below: 200, charge: 1},
 		{gain: 1, low: 40, high: 10000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.01, recover: 0.12, low: 20, high: 3500, resonance: 95, voice: [3]float32{-2.1, -4.1, -11.9}, middle: 300, trim: -13.8,
+	sag: 0.01, recover: 0.12, low: 20, high: 5000, resonance: 95, voice: [3]float32{-2.1, 0, -5}, middle: 600, trim: -17.8,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		amplifier.presence(0.14*knobs[5] + 6*knobs[1])

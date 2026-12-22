@@ -19,13 +19,13 @@ func init() {
 // after them, from the tone stack and the depth of the power amp.
 var modernAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
-		{gain: 2, low: 60, high: 16000, up: 1, down: 1.5, cathode: 0.6, below: 200},
+		{gain: 2.4, low: 60, high: 16000, up: 1, down: 1.5, cathode: 0.6, below: 200},
 		{gain: 6, low: 100, high: 9000, up: 1, down: 1.2, cathode: 0.6, below: 250},
 		{gain: 5, low: 100, high: 8000, up: 1, down: 1.4, cathode: 0.4, below: 200},
 		{gain: 4, low: 30, high: 14000, up: 1.2, down: 1.2},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 47e3, 500e-12, 20e-9, 20e-9}, after: 3,
-	sag: 0.005, recover: 0.05, low: 20, high: 2600, resonance: 85, voice: [3]float32{4, -3.6, 6}, middle: 300, trim: -23.8,
+	sag: 0.005, recover: 0.05, low: 20, high: 2600, resonance: 85, voice: [3]float32{-0.5, -3.6, 5}, middle: 300, trim: -23.4,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, knobs[1], 0.7071, 0)
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])

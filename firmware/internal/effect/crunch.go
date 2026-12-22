@@ -25,6 +25,6 @@ var crunchAmplifier = amplifierCircuit{
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		amplifier.presence(0.14 * knobs[5])
 		return amplifierSettings{gain: taper(knobs[1], -24, 26), bright: taper(knobs[0], -26, 26), corner: 500, drive: taper(knobs[6], -16, 14),
-			sag: 0.6, depth: 0.8, level: knobs[7] + levelled(max(knobs[0], knobs[1]), 11.3, -2.5) + levelled(knobs[6], 8, -5.3)}
+			bias: 0.2, sag: 0.6, depth: 0.8, level: knobs[7] + levelled(max(knobs[0], knobs[1]), 11.3, -2.5) + levelled(knobs[6], 8, -5.3)}
 	},
 }

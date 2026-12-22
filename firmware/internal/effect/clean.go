@@ -25,6 +25,6 @@ var cleanAmplifier = amplifierCircuit{
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		amplifier.presence(0.14*knobs[5] - 9*(1-knobs[1]))
 		return amplifierSettings{gain: taper(knobs[0], -16, 26), bright: knobs[1] * taper(knobs[0], -17, 12), corner: 1200,
-			drive: 1, sag: 0.4, depth: 0.7, level: knobs[6] + levelled(knobs[0], 15.7, -12.9)}
+			drive: 1, bias: 0.06, sag: 0.4, depth: 0.7, level: knobs[6] + levelled(knobs[0], 15.7, -12.9)}
 	},
 }
