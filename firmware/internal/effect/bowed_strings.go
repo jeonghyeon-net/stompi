@@ -44,7 +44,7 @@ type bowedStrings struct {
 	bowed                        [MaxFrames]float32
 }
 
-// sureBow is for how many stretches a string has to ring until its bow sounds, 30 ms, as
+// sureBow is for how many stretches a string has to ring until its bow sounds, 50 ms, as
 // a pick has partials of all kinds.
 const sureBow = 75
 
