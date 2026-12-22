@@ -37,7 +37,8 @@
     "control/ui/src/faces.json",
     "control/ui/src/moving-parts.json",
     "control/ui/src/parts.json",
-    "control/ui/public"
+    "control/ui/public",
+    "**/*.pgo"
   ],
   "ignoreRegExpList": [
     "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
@@ -51,6 +52,7 @@
     "autowah",
     "Barberpole",
     "batchnorm",
+    "benchtime",
     "Bivic",
     "Blackman",
     "Blokas",
@@ -68,6 +70,8 @@
     "connecthttp",
     "connectrpc",
     "Constantinides",
+    "cpuprofile",
+    "trimpath",
     "crusher",
     "cyfmac",
     "Cytomic",

@@ -24,6 +24,12 @@ run = [
   "buf generate",
 ]
 
+[tasks.profile]
+description = "What the compiler should make fast in the pedal's program, from a run of all effects"
+dir = "firmware"
+env = { GOTMPDIR = "/tmp" }
+run = "go test ./internal/effect -trimpath -run '^$' -bench Kinds -benchtime 300ms -cpu 1 -o /tmp/effect.test -cpuprofile $PWD/cmd/entrypoint/default.pgo"
+
 [tasks.format]
 run = [
   "gofmt -w firmware",
