@@ -310,8 +310,13 @@ func (r *Rig) publish() {
 	for place, preset := range r.presets {
 		names[place], gear[place] = preset.GetName(), &proto.Gear{}
 		for _, block := range preset.GetChain() {
-			gear[place].Kinds = append(gear[place].Kinds, block.Kind)
-			if kind := effect.Find(block.Kind); kind != nil && kind.Files != "" && block.File != "" {
+			kind := effect.Find(block.Kind)
+			look := &proto.Look{Off: !block.On, File: block.File}
+			if kind != nil && len(kind.Parameters[0].Choices) > 0 && len(block.Values) > 0 {
+				look.Choice = uint32(block.Values[0])
+			}
+			gear[place].Kinds, gear[place].Looks = append(gear[place].Kinds, block.Kind), append(gear[place].Looks, look)
+			if kind != nil && kind.Files != "" && block.File != "" {
 				name := path.Join(kind.Files, block.File)
 				if !slices.Contains(users[name], uint32(place)) {
 					users[name] = append(users[name], uint32(place))

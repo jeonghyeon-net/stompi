@@ -83,6 +83,14 @@ message Library {
 
 message Gear {
   repeated string kinds = 1; // of the blocks
+  repeated Look looks = 2; // of the same blocks
+}
+
+// What a block looks like in a picture of its chain.
+message Look {
+  bool off = 1;
+  string file = 2; // that it plays
+  uint32 choice = 3; // of its first knob, if that is a list: which of the cabinets
 }
 
 message FollowLibraryRequest {

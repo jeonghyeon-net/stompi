@@ -82,6 +82,16 @@ func TestFollow(t *testing.T) {
 		change.Version != version(rig.library.Get()) {
 		t.Errorf("after a name changed came %v, %v", change, err)
 	}
+	// a preset tells what its blocks look like: which of the cabinets, and whether they are on
+	ok(rig.Add(background, &proto.AddRequest{Kind: "speaker-cabinet", Replace: 1}))
+	last := most - 1 // each one was put before the others
+	cabinet := rig.state.Get().Chain[last].Id
+	ok(rig.Set(background, &proto.SetRequest{Id: cabinet, Param: 0, Value: 4}))
+	ok(rig.Switch(background, &proto.SwitchRequest{Id: cabinet, On: false}))
+	ok(rig.Save(background, &proto.SaveRequest{Place: 7, Name: "Other"}))
+	if change, err = library.Receive(); err != nil || !protobuf.Equal(change.Presets[7].GetGear().GetLooks()[last], &proto.Look{Off: true, Choice: 4}) {
+		t.Errorf("a preset with another cabinet: %v, %v", change, err)
+	}
 	other, err := client.FollowLibrary(context, &proto.FollowLibraryRequest{Version: kept})
 	if err != nil {
 		t.Fatal(err)
