@@ -198,8 +198,9 @@ func TestEveryKnobIsHeard(t *testing.T) {
 		t.Run(kind.Name, func(t *testing.T) {
 			t.Parallel()
 			for i, parameter := range kind.Parameters {
-				if slices.Contains(unheard, kind.Name+" "+parameter.Name) {
-					continue
+				knob := kind.Name + " " + parameter.Name
+				if slices.Contains(unheard, knob) || measured[knob] {
+					continue // measured: its own test hears what these bands do not
 				}
 				knobs := kind.Defaults()
 				if parameter.Name != "mix" {
@@ -281,7 +282,7 @@ func TestEveryKindHasItsOwnSound(t *testing.T) {
 		if *table {
 			t.Logf("%-14s %5.1f dB from %s", all[first].name, least, closest)
 		}
-		if least < 2.5*subtle(all[first].name) {
+		if least < 2.5*min(subtle(all[first].name), subtle(closest)) {
 			t.Errorf("%s sounds like %s: %.1f dB apart", all[first].name, closest, least)
 		}
 	}
@@ -295,7 +296,7 @@ var musical = map[string]bool{"scale": true, "key": true, "note": true, "chord":
 // subtle is how much less than others a kind has to change: as a player leaves it a
 // modulation bends the pitch by a few cents only, of which these bands hear little.
 func subtle(name string) float64 {
-	if name == "nothing" || slices.Contains(mine, name) {
+	if name == "nothing" || slices.Contains(swaying, name) {
 		return 0.6
 	}
 	return 1

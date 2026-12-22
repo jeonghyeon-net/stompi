@@ -32,6 +32,7 @@ func init() {
 type flanger struct {
 	oscillator oscillator
 	knobs      eased
+	distance   distance
 	octave     creep // of the delay in frames
 	sides      [2]struct {
 		line     *signal.Delay
@@ -66,21 +67,26 @@ func (f *flanger) ProcessStereo(left, right, knobs []float32, context *Context) 
 		dry, wet := level*(1-mix), level*mix*(1-2*smoothed[6])
 		// a full sweep spans three octaves each way, less when it is fast, which would bend the pitch
 		swing := 3 * smoothed[2] / 100 / float32(math.Sqrt(float64(max(f.oscillator.frequency.Value, 1))))
+		spread := smoothed[7] / 100
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &f.sides[s]
-			d := signal.Exp2(octave + float32(s)*smoothed[7]/140 + swing*signal.Triangle(phase+float32(s)*smoothed[7]/200))
+			d := signal.Exp2(octave + float32(s)*spread/1.4 + swing*signal.Triangle(phase+0.5*float32(s)*spread))
 			// the line holds frames up to the last, one before this
 			side.at.to(min(d, longest)-1, count)
 			side.feedback.to(feedback, count)
 			side.mix.to(dry, wet, count)
 			side.split.Tune(smoothed[5])
+			// copies are quicker
+			line, at, split, block, back, mix := side.line, side.at, side.split, side.block, side.feedback, side.mix
 			for i, v := range samples {
-				low, high := side.split.Process(v)
-				y := side.line.Read(side.at.next())
-				side.line.Write(high + side.feedback.next()*signal.Tanh(side.block.Process(y)))
-				samples[i] = low + side.mix.next(high, y)
+				low, high := split.Process(v)
+				y := line.Read(at.next())
+				line.Write(high + back.next()*signal.Tanh(block.Process(y)))
+				samples[i] = low + mix.next(high, y)
 			}
+			side.at, side.split, side.block, side.feedback, side.mix = at, split, block, back, mix
 		}
+		f.distance.process(left[:count], right[:count], beyond(spread, 0.25))
 		left, right = left[count:], right[count:]
 	}
 }

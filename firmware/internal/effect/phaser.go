@@ -27,6 +27,7 @@ func init() {
 type phaser struct {
 	oscillator oscillator
 	knobs      eased
+	distance   distance
 	stages     crossfade
 	sides      [2]struct {
 		gain     slide
@@ -77,6 +78,7 @@ func (ph *phaser) ProcessStereo(left, right, knobs []float32, context *Context) 
 				samples[i] = side.mix.next(value, side.last)
 			}
 		}
+		ph.distance.process(left[:count], right[:count], beyond(smoothed[6]/100, 0.1))
 		left, right = left[count:], right[count:]
 	}
 }

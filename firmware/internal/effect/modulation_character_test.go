@@ -3,24 +3,45 @@ package effect
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 )
 
-// The defaults of the modulation are gentle, as a player leaves them: each knob is
-// heard best with others up.
+// Knobs of the modulation that need others: a tone or a cut of the wet sound needs a
+// mix, a rate a depth.
 func init() {
-	for name, up := range map[string]map[string]float32{
-		"chorus": {"mix": 100}, "dimension": {"mix": 100}, "ensemble": {"mix": 100}, "flanger": {"feedback": 80}, "jet": {"mix": 100},
-		"phaser": {"feedback": 60}, "vibe": {"depth": 100}, "rotary": {"speed": 1}, "tremolo": {"depth": 100}, "harmonic": {"depth": 100},
-		"vibrato": {"depth": 100}, "warble": {"wow": 100}, "ring": {"mix": 100, "depth": 50}, "frequency": {"shift": 100}, "barber": {"depth": 100, "resonance": 100},
+	wet := map[string]float32{"mix": 100}
+	for name, knobs := range map[string][]string{
+		"chorus": {"tone", "cut", "feedback"}, "dimension": {"mode", "tone", "cut", "spread"}, "ensemble": {"depth", "tone"},
+		"ring": {"fine", "wave", "rate", "sync", "depth", "tone", "spread"},
 	} {
-		for _, parameter := range Find(name).Parameters {
-			setup(name, parameter.Name, up)
+		for _, knob := range knobs {
+			setup(name, knob, wet)
 		}
 	}
+	deep := map[string]float32{"depth": 100}
+	for name, knobs := range map[string][]string{
+		"tremolo": {"rate", "mode"}, "harmonic": {"rate"}, "vibrato": {"sync", "mix"}, "barber": {"rate"},
+	} {
+		for _, knob := range knobs {
+			setup(name, knob, deep)
+		}
+	}
+	setup("barber", "width", map[string]float32{"depth": 100, "resonance": 100})
+	setup("warble", "rate", map[string]float32{"wow": 100})
+	setup("warble", "sync", map[string]float32{"wow": 100})
+	setup("ring", "rate", map[string]float32{"mix": 100, "depth": 50})
+	setup("ring", "sync", map[string]float32{"mix": 100, "depth": 50})
+	setup("vibe", "center", deep)
+	setup("rotary", "fast", map[string]float32{"speed": 1})
+	setup("frequency", "feedback", map[string]float32{"shift": 100})
+	setup("frequency", "mix", map[string]float32{"shift": 100})
 	setup("slicer", "rate", map[string]float32{"sync": 0})
-	setup("rotary", "slow", map[string]float32{"speed": 0})
 }
+
+// swaying are the kinds that move by a slow oscillator or a carrier.
+var swaying = []string{"chorus", "dimension", "ensemble", "flanger", "jet", "phaser", "vibe", "rotary", "tremolo",
+	"harmonic", "vibrato", "warble", "ring", "frequency", "barber"}
 
 // sidesOf plays a sound through a new block and returns its two sides.
 func sidesOf(t *testing.T, name string, left, right []float32, size int, set map[string]float32) ([]float32, []float32) {
@@ -156,5 +177,69 @@ func TestSlicerPattern(t *testing.T) {
 	samples := run(t, "slicer", steady(4), 120, map[string]float32{"pattern": 1, "spread": 0})[Rate:]
 	if got := period(samples); math.Abs(got-0.25) > 0.001 {
 		t.Errorf("eighths at 120 BPM every %.4f s", got)
+	}
+}
+
+// measured are the knobs that TestModulationBends and TestJetNotches look after.
+var measured = map[string]bool{"chorus rate": true, "chorus depth": true, "ensemble rate": true, "ensemble fast": true,
+	"ensemble shimmer": true, "vibrato depth": true, "jet mix": true}
+
+// bentBy is how far the first voice of a kind goes from its pitch, in cents, which is
+// how fast its delay changes. All other knobs are at their defaults.
+func bentBy(t *testing.T, name, parameter string, value float32) float64 {
+	kind := Find(name)
+	stereo, knobs := kind.New().(*widened).Stereo, kind.Defaults()
+	knobs[knob(t, kind, parameter)] = value
+	delay := map[string]func() float32{
+		"chorus":   func() float32 { return stereo.(*chorus).sides[0].at[0].now },
+		"ensemble": func() float32 { return stereo.(*ensemble).sides[0].at[0].now },
+		"vibrato":  func() float32 { return stereo.(*vibrato).sides[0].at.now },
+	}[name]
+	// the slowest take 20 s for a turn
+	var most, last float64
+	var left, right [span]float32
+	for at := 0; at < 25*Rate; at += span {
+		stereo.ProcessStereo(left[:], right[:], knobs, &Context{Tempo: 120})
+		now := float64(delay())
+		if at > Rate {
+			most = max(most, math.Abs(1200*math.Log2(1-(now-last)/span)))
+		}
+		last = now
+	}
+	return most
+}
+
+// An ear hears some 5 cents: each half of the way of these knobs bends the pitch by
+// more than that, and the whole by far more.
+func TestModulationBends(t *testing.T) {
+	for at := range measured {
+		name, parameter, _ := strings.Cut(at, " ")
+		if name == "jet" {
+			continue
+		}
+		p := Find(name).Parameters[knob(t, Find(name), parameter)]
+		middle := (p.Min + p.Max) / 2
+		if p.Log {
+			middle = float32(math.Sqrt(float64(p.Min * p.Max)))
+		}
+		low, average, high := bentBy(t, name, parameter, p.Min), bentBy(t, name, parameter, middle), bentBy(t, name, parameter, p.Max)
+		t.Logf("%-16s %5.1f, %5.1f and %5.1f cents", at, low, average, high)
+		if average-low < 6 || high-average < 12 || high-low < 25 {
+			t.Errorf("%s bends the pitch by %.1f, %.1f and %.1f cents only", at, low, average, high)
+		}
+	}
+}
+
+// The mix of the two tapes makes the notches of the comb deeper all the way.
+func TestJetNotches(t *testing.T) {
+	var deep [3]float64
+	for i, mix := range []float32{0, 50, 100} {
+		// 1.75 ms apart: notches every 571 Hz
+		decibels := response(t, "jet", map[string]float32{"depth": 0, "offset": 100, "spread": 0, "tone": 16000, "mix": mix}, []float64{1429, 1714, 2000, 2286, 2571, 2857})
+		deep[i] = slices.Max(decibels) - slices.Min(decibels)
+	}
+	t.Logf("%.1f, %.1f and %.1f dB deep", deep[0], deep[1], deep[2])
+	if deep[0] > 1 || deep[1] < 8 || deep[2] < deep[1]+8 {
+		t.Errorf("the notches are %.1f, %.1f and %.1f dB deep", deep[0], deep[1], deep[2])
 	}
 }

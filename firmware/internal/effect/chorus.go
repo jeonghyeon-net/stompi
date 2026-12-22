@@ -13,7 +13,7 @@ func init() {
 			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 7, Log: true},
 			toneKnob(7000),
 			lowCutKnob(150),
-			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -80, Max: 80},
+			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95},
 			spreadKnob(50),
 			percentKnob("mix", "Mix", 0, 50),
 		}})
@@ -27,6 +27,7 @@ func init() {
 type chorus struct {
 	oscillator oscillator
 	knobs      eased
+	distance   distance
 	delay      creep // in frames
 	sides      [2]struct {
 		line     *signal.Delay
@@ -53,8 +54,9 @@ func (c *chorus) ProcessStereo(left, right, knobs []float32, context *Context) {
 		count := min(len(left), span)
 		phase, smoothed := c.oscillator.span(frequency, count), c.knobs.span(knobs)
 		delay := c.delay.span(knobs[3] * Rate / 1000)
-		// no more than half a semitone each way, however fast
-		swing := smoothed[2] / 100 * min(0.003*Rate, 0.005*Rate/c.oscillator.frequency.Value, 0.8*delay)
+		// no more than a good semitone each way, however fast
+		depth := smoothed[2] / 100
+		swing := (depth + beyond(depth, 0.4)) * min(0.003*Rate, 0.006*Rate/c.oscillator.frequency.Value, 0.45*delay)
 		dry, wet := equal(smoothed[8] / 100)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &c.sides[s]
@@ -73,6 +75,7 @@ func (c *chorus) ProcessStereo(left, right, knobs []float32, context *Context) {
 				samples[i] = low + side.mix.next(high, 0.8*y)
 			}
 		}
+		c.distance.process(left[:count], right[:count], 1.5*beyond(smoothed[7]/100, 0.5))
 		left, right = left[count:], right[count:]
 	}
 }

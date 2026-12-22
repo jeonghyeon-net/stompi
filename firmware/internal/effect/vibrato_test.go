@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-// TestVibratoDepth wants depth 100% to bend one semitone each way at any rate.
+// TestVibratoDepth wants depth 100% to bend two semitones each way at any rate.
 func TestVibratoDepth(t *testing.T) {
 	for _, rate := range []float32{1, 5, 10} {
 		out := run(t, "vibrato", sine(1000, 0.5, 3*Rate), 120, map[string]float32{"rate": rate, "depth": 100, "throb": 0, "spread": 0})[Rate:]
 		down, up := bend(out, 1000)
-		if math.Abs(down+102) > 10 || math.Abs(up-97) > 10 {
+		if math.Abs(down+215) > 20 || math.Abs(up-195) > 20 {
 			t.Errorf("at %v Hz it bends from %.0f to %.0f cents", rate, down, up)
 		}
 	}

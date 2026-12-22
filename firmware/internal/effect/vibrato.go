@@ -18,8 +18,8 @@ func init() {
 }
 
 // vibrato bends the pitch up and down by reading the sound from a delay that
-// a slow oscillator sweeps, as a chorus does with nothing dry. Depth 100% is one
-// semitone each way at any rate. Throb makes the flat side darker and
+// a slow oscillator sweeps, as a chorus does with nothing dry. Depth 100% is two
+// semitones each way at any rate. Throb makes the flat side darker and
 // quieter, as the slower clock of a bucket brigade and a hand on a string do.
 type vibrato struct {
 	oscillator oscillator
@@ -49,8 +49,9 @@ func (v *vibrato) ProcessStereo(left, right, knobs []float32, context *Context) 
 	for len(left) > 0 {
 		count := min(len(left), span)
 		phase, smoothed := v.oscillator.span(frequency, count), v.knobs.span(knobs)
+		depth := knobs[2] / 100
 		// the pitch moves by 2π f A of the delay's swing A in seconds
-		swing := v.swing.span(1 + min(knobs[2]/100*semitone/(6.2831853*v.oscillator.frequency.Value), 0.02)*Rate)
+		swing := v.swing.span(1 + min((depth+beyond(depth, 0.3))*semitone/(6.2831853*v.oscillator.frequency.Value), 0.02)*Rate)
 		throb := smoothed[3] / 100 * min(smoothed[2]/30, 1)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &v.sides[s]

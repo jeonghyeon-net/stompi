@@ -49,8 +49,8 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 		count := min(len(left), span)
 		phase, smoothed := w.oscillator.span(frequency, count), w.knobs.span(knobs)
 		first, second := w.flutter[0].Next(6.3*float32(count)), w.flutter[1].Next(9.7*float32(count))
-		// at most half a semitone, whatever the rate
-		wow := smoothed[2] / 100 * min(0.008, 0.005/w.oscillator.frequency.Value) * Rate
+		// at most a semitone, whatever the rate
+		wow := (smoothed[2]/100 + beyond(smoothed[2]/100, 0.3)) * min(0.008, 0.005/w.oscillator.frequency.Value) * Rate
 		flutter := smoothed[3] / 100 * 0.0004 * Rate
 		age := smoothed[5] / 100
 		for s, samples := range [2][]float32{left[:count], right[:count]} {

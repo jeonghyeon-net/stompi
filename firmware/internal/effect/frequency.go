@@ -30,7 +30,7 @@ type frequency struct {
 		at       slide
 		hilbert  signal.Hilbert
 		way      slide
-		low      signal.OnePole
+		low      [2]signal.OnePole // of the dry sound, which is brighter, and the wet
 		block    signal.OffsetBlocker
 		mix      mixer
 		feedback slide
@@ -73,15 +73,17 @@ func (f *frequency) ProcessStereo(left, right, knobs []float32, context *Context
 			}
 			side.way.to(side.way.now+0.1*(way-side.way.now), count)
 			side.at.to(f.delay, count)
-			side.low.Tune(smoothed[5])
+			side.low[0].Tune(3 * smoothed[5])
+			side.low[1].Tune(smoothed[5])
 			side.feedback.to(0.85*smoothed[2]/100, count)
 			side.mix.to(dry, wet, count)
 			for i, value := range samples {
 				cosine, sine := side.hilbert.Process(value + side.feedback.next()*side.line.Read(side.at.next()))
 				spin.Next()
-				y, _ := side.low.Process(cosine*spin.Cosine - side.way.next()*sine*spin.Sine)
+				y, _ := side.low[1].Process(cosine*spin.Cosine - side.way.next()*sine*spin.Sine)
 				side.line.Write(signal.Tanh(side.block.Process(y)))
-				samples[i] = side.mix.next(value, y)
+				dry, _ := side.low[0].Process(value)
+				samples[i] = side.mix.next(dry, y)
 			}
 			f.spin = spin
 		}

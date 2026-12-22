@@ -7,10 +7,10 @@ func init() {
 		About: "The lush choir of a string machine",
 		New:   func() Block { return wide(newEnsemble()) },
 		Parameters: []Parameter{
-			sweepRate(0.1, 3, 0.6),
+			sweepRate(0.1, 6, 0.6),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 50),
-			{Name: "fast", Title: "Shimmer rate", Unit: "Hz", Min: 3, Max: 12, Default: 6, Log: true},
+			{Name: "fast", Title: "Shimmer rate", Unit: "Hz", Min: 2, Max: 18, Default: 6, Log: true},
 			percentKnob("shimmer", "Shimmer", 0, 30),
 			toneKnob(6000),
 			spreadKnob(25),
@@ -25,6 +25,7 @@ type ensemble struct {
 	oscillator oscillator
 	fast       signal.Oscillator
 	knobs      eased
+	distance   distance
 	sides      [2]struct {
 		line  *signal.Delay
 		at    [3]slide
@@ -49,27 +50,28 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 		count := min(len(left), span)
 		phase, smoothed := e.oscillator.span(frequency, count), e.knobs.span(knobs)
 		fast := e.fast.Next(smoothed[3] * float32(count))
-		slowly, quickly := 0.003*Rate*smoothed[2]/100, 0.0005*Rate*smoothed[4]/100
+		shimmer, spread := smoothed[4]/100, smoothed[6]/100
+		slowly, quickly := 0.003*Rate*smoothed[2]/100, 0.0005*Rate*(shimmer+1.5*beyond(shimmer, 0.3))
 		dry, wet := equal(smoothed[7] / 100)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &e.sides[s]
 			for i := range side.at {
-				at := float32(i)/3 + float32(s)*smoothed[6]/200
-				side.at[i].to(0.0042*Rate*(1+float32(s)*smoothed[6]/150)+slowly*signal.Sine(phase+at)+quickly*signal.Sine(fast+at), count)
+				at := float32(i)/3 + 0.5*float32(s)*spread
+				side.at[i].to(0.0042*Rate*(1+float32(s)*spread/1.5)+slowly*signal.Sine(phase+at)+quickly*signal.Sine(fast+at), count)
 			}
 			side.low.Tune(smoothed[5])
 			side.mix.to(dry, wet, count)
+			// copies are quicker
+			line, at, split, tone, mix := side.line, side.at, side.split, side.low, side.mix
 			for i, value := range samples {
-				low, high := side.split.Process(value)
-				side.line.Write(high)
-				var output float32
-				for j := range side.at {
-					output += side.line.Read(side.at[j].next())
-				}
-				output, _ = side.low.Process(0.65 * output)
-				samples[i] = low + side.mix.next(high, output)
+				low, high := split.Process(value)
+				line.Write(high)
+				output, _ := tone.Process(0.65 * (line.Read(at[0].next()) + line.Read(at[1].next()) + line.Read(at[2].next())))
+				samples[i] = low + mix.next(high, output)
 			}
+			side.at, side.split, side.low, side.mix = at, split, tone, mix
 		}
+		e.distance.process(left[:count], right[:count], 1.5*beyond(spread, 0.25))
 		left, right = left[count:], right[count:]
 	}
 }

@@ -206,5 +206,28 @@ func bent(phase, at float32) float32 {
 	return 0.5 + 0.5*(phase-at)/(1-at)
 }
 
+// beyond is what the end of a knob adds, from 0 to 1, to one that is as it was at
+// its default.
+func beyond(value, normal float32) float32 { return value * (value - normal) / (1 - normal) }
+
+// distance is how much more the sides differ than they do by themselves. Both of
+// them added up stay the same.
+type distance struct{ more slide }
+
+func (d *distance) process(left, right []float32, more float32) {
+	if max(more, -more, d.more.now, -d.more.now) < 1e-4 {
+		return // at the default there is nothing to do
+	}
+	d.more.to(more, len(left))
+	ramp := d.more // a copy is quicker
+	right = right[:len(left)]
+	for i, a := range left {
+		b := right[i]
+		side := 0.5 * ramp.next() * (a - b)
+		left[i], right[i] = a+side, b-side
+	}
+	d.more = ramp
+}
+
 // blend blends dry and wet, with mix from 0 to 1.
 func blend(dry, wet, mix float32) float32 { return dry + mix*(wet-dry) }

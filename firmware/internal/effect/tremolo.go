@@ -35,6 +35,7 @@ func init() {
 type tremolo struct {
 	oscillator oscillator
 	knobs      eased
+	distance   distance
 	sides      [2]struct {
 		lamp   lamp
 		edge   [2][2]float32
@@ -84,6 +85,7 @@ func (t *tremolo) ProcessStereo(left, right, knobs []float32, context *Context) 
 			}
 			side.halves.process(samples, 800)
 		}
+		t.distance.process(left[:count], right[:count], beyond(smoothed[5]/100, 0))
 		left, right = left[count:], right[count:]
 	}
 }
@@ -115,6 +117,7 @@ func swell(level, depth float32) float32 { return 1 - depth*(1-level)*0.5 }
 type harmonic struct {
 	oscillator oscillator
 	knobs      eased
+	distance   distance
 	sides      [2]halves
 }
 
@@ -131,6 +134,7 @@ func (h *harmonic) ProcessStereo(left, right, knobs []float32, context *Context)
 			halves.gain[1].to((1+0.004*smoothed[2])*swell(-wave, smoothed[2]/100)*min(1, 1+balance), count)
 			halves.process(samples, smoothed[3])
 		}
+		h.distance.process(left[:count], right[:count], beyond(smoothed[6]/100, 0.25))
 		left, right = left[count:], right[count:]
 	}
 }

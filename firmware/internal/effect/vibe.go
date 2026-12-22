@@ -27,6 +27,7 @@ var photocells = [...]float32{1, 3.3, 0.24, 9}
 type vibe struct {
 	oscillator oscillator
 	knobs      eased
+	distance   distance
 	sides      [2]struct {
 		lamp   lamp
 		gains  [len(photocells)]slide
@@ -40,15 +41,15 @@ func (v *vibe) ProcessStereo(left, right, knobs []float32, context *Context) {
 	for len(left) > 0 {
 		count := min(len(left), span)
 		phase, smoothed := v.oscillator.span(frequency, count), v.knobs.span(knobs)
-		depth, throb, dry := smoothed[2]/100, smoothed[5]/100, 1-smoothed[3]
+		depth, throb, spread, dry := smoothed[2]/100, smoothed[5]/100, smoothed[6]/100, 1-smoothed[3]
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &v.sides[s]
-			light := side.lamp.next(0.5+0.5*signal.Sine(phase+float32(s)*smoothed[6]/200), v.oscillator.frequency.Value*float32(count))
+			light := side.lamp.next(0.5+0.5*signal.Sine(phase+0.5*float32(s)*spread), v.oscillator.frequency.Value*float32(count))
 			at := smoothed[4] * signal.Exp2(2.6*depth*(2*light-1))
 			for i := range side.gains {
 				side.gains[i].to(signal.AllpassGain(at*photocells[i]), count)
 			}
-			level := 0.8 + 1.1*throb*(light-0.6)
+			level := 0.8 + (1.1*throb+0.15*beyond(throb, 0.35))*(light-0.6)
 			side.mix.to(level*dry, level*(1.2-0.35*dry), count)
 			for i, dry := range samples {
 				y := dry
@@ -58,6 +59,7 @@ func (v *vibe) ProcessStereo(left, right, knobs []float32, context *Context) {
 				samples[i] = side.mix.next(dry, y)
 			}
 		}
+		v.distance.process(left[:count], right[:count], beyond(spread, 0.2))
 		left, right = left[count:], right[count:]
 	}
 }

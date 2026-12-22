@@ -30,11 +30,12 @@ func init() {
 type jet struct {
 	oscillator oscillator
 	knobs      eased
+	distance   distance
 	sides      [2]struct {
 		line  *signal.Delay
 		split signal.OnePole
 		at    [2]slide
-		low   signal.OnePole
+		low   [2]signal.OnePole // of the tape that leads, which is brighter, and the other
 		mix   mixer
 	}
 }
@@ -56,26 +57,29 @@ func (j *jet) ProcessStereo(left, right, knobs []float32, context *Context) {
 		// no more than half a semitone, however fast
 		swing := min(0.0035*Rate, 0.005*Rate/j.oscillator.frequency.Value) * smoothed[2] / 100
 		mix := smoothed[7] / 100 * (1 - 2*smoothed[4])
+		spread := smoothed[6] / 100
 		level := 1 / float32(math.Sqrt(float64(1+mix*mix)))
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &j.sides[s]
-			wave := signal.Sine(phase + float32(s)*smoothed[6]/200)
+			wave := signal.Sine(phase + 0.5*float32(s)*spread)
 			// they pass each other slowly
 			apart := swing*wave*max(wave, -wave) + 0.00175*Rate*smoothed[3]/100
 			// a round corner, where one takes over from the other
 			first := 0.5 * (apart + float32(math.Sqrt(float64(apart*apart+4))))
 			side.at[0].to(1+first, count)
 			side.at[1].to(1+first-apart, count)
-			side.low.Tune(smoothed[5])
+			side.low[0].Tune(2 * smoothed[5])
+			side.low[1].Tune(smoothed[5])
 			side.mix.to(level, level*mix, count)
 			for i, v := range samples {
 				low, high := side.split.Process(v)
 				side.line.Write(high)
-				a := side.line.Read(side.at[0].next())
-				b, _ := side.low.Process(side.line.Read(side.at[1].next()))
+				a, _ := side.low[0].Process(side.line.Read(side.at[0].next()))
+				b, _ := side.low[1].Process(side.line.Read(side.at[1].next()))
 				samples[i] = low + side.mix.next(a, b)
 			}
 		}
+		j.distance.process(left[:count], right[:count], 1.5*beyond(spread, 0.15))
 		left, right = left[count:], right[count:]
 	}
 }
