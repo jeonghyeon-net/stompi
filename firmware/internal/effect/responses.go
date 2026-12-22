@@ -103,10 +103,14 @@ func (r *responses) load(data []byte, recipe *recipe) error {
 	if err != nil {
 		return err
 	}
+	r.hold(file, recipe)
+	return nil
+}
+
+func (r *responses) hold(file *impulse, recipe *recipe) {
 	makers()
 	r.recipe, r.file = recipe, file
 	r.plan = signal.NewPlan(recipe.room(len(file.channels[0])))
-	return nil
 }
 
 func (r *responses) variant() *variant {
