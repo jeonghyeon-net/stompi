@@ -1,9 +1,13 @@
 import { createSignal } from "solid-js";
 import type { File } from "./gen/rig_pb";
+import { setTab } from "./layers";
+import { flow } from "./names";
 import { bare, player } from "./packs";
-import { ask, setTab } from "./parts";
-import { act, library, rig, rigState, say, wifiState } from "./state";
+import { ask } from "./parts";
+import { news } from "./sorting";
+import { act, group, kind, library, rig, rigState, say, wifiState } from "./state";
 import { getModel, type Model, type Tone, token } from "./tone3000";
+import { chain } from "./turn";
 
 /** What TONE3000 has: how people call it, where the pedal keeps it, and how its files end. */
 export const formats: Record<string, { title: string; folder?: string; end?: string }> = {
@@ -17,21 +21,57 @@ export const formats: Record<string, { title: string; folder?: string; end?: str
 export const sort = (of: string) =>
   ({ "1": "A1", "2": "A2", custom: "Custom" })[of] ?? formats[of]?.title ?? formats.nam.title;
 
-/** Where on the board a tone is wanted, while the user looks for one: in place of a block, or between two. */
+/** Where on the board something is wanted: in place of a block, at a place, or where it usually goes. */
 export type Where = { place?: number; replace?: number };
 export const [waiting, setWaiting] = createSignal<Where>();
 /** The tones on top of each other: the last one shows, and back leads to the one before. */
 export const [trail, setTrail] = createSignal<number[]>([]);
+/** What the lists told of the tones that were opened. */
+export const glimpses = new Map<number, Tone>();
 export const [store, setStore] = createSignal(true); // or what the pedal has
 export const [arriving, setArriving] = createSignal<number[]>([]);
 
-/** Puts something on the board. A block that only plays another file keeps its settings. */
-export function put(kind: string, where: Where, file = "") {
-  const before = rigState()?.chain.find((block) => block.id === where.replace);
-  return before?.kind === kind && file ? rig.choose({ id: before.id, file }) : rig.add({ kind, file, ...where });
+const rank = (name: string) => flow.indexOf(group(kind(name)?.group ?? ""));
+
+/** Where players put a kind: with the fewest blocks on the wrong side of it, and as late as that allows. */
+function fitting(name: string) {
+  const mine = rank(name);
+  const wrong = (place: number) =>
+    chain.filter(({ kind }, index) => (index < place ? rank(kind) > mine : rank(kind) < mine)).length;
+  return Array.from({ length: chain.length + 1 }, (_, place) => place).reduce((best, place) =>
+    wrong(place) <= wrong(best) ? place : best,
+  );
 }
 
-export function open(tone: number) {
+/** The block that a hand just put on the board. */
+export const [fresh, setFresh] = createSignal<number>();
+
+/** Puts something on the board, and returns its block. One that only plays another file keeps its settings. */
+export async function add(kind: string, where: Where, file = "") {
+  const known = new Set(chain.map(({ id }) => id));
+  const before = chain.find(({ id }) => id === where.replace);
+  const { place = fitting(kind), replace } = where;
+  const done = await act(() =>
+    before?.kind === kind && file
+      ? rig.choose({ id: before.id, file })
+      : rig.add({ kind, file, ...(replace ? { replace } : { place }) }),
+  );
+  if (!done) return;
+  const arrived = () => chain.find(({ id }) => !known.has(id));
+  if (!arrived()) await news(rigState); // which may come after the answer
+  const block = arrived() ?? chain.find(({ id }) => id === before?.id);
+  setFresh(block?.id);
+  return block;
+}
+
+export const remove = (id: number) =>
+  act(async () => {
+    await rig.remove({ id });
+    say("Removed from the board.");
+  });
+
+export function open(tone: number, glimpse?: Tone) {
+  if (glimpse) glimpses.set(tone, glimpse);
   if (trail().at(-1) !== tone) setTrail([...trail(), tone]);
   setTab("tones");
 }
@@ -91,8 +131,8 @@ export async function download(tone: Tone, model: Model, now = true) {
   const done = await act(async () => rig.fetch({ file, url: model.model_url, token: await token() }));
   setArriving(arriving().filter((id) => id !== model.id));
   if (!done || !now) return done;
-  const where = waiting();
-  if (where) await play(saved(model.id) ?? { ...file, size: 0 }, where);
+  if (waiting()) await play(saved(model.id) ?? { ...file, size: 0 });
+  else say("Now on the pedal. Add it with + on the board.");
   return done;
 }
 
@@ -105,26 +145,12 @@ export const again = (file: File) =>
     say(`“${file.name}” is up to date.`);
   });
 
-async function play(file: Playable, where: Where) {
-  setWaiting();
-  if (await act(() => put(player(file), where, file.name))) setTab("board");
-}
-
 type Playable = Parameters<typeof player>[0] & { name: string };
 
-/** Asks where to play a file, unless a place waits for one. */
-export function use(file: Playable) {
+/** Plays a file in the place that waits for it. */
+export async function play(file: Playable) {
   const where = waiting();
-  if (where) return play(file, where);
-  const chain = rigState()?.chain ?? [];
-  ask(`Play “${bare(file.name)}”`, [
-    { label: "Add it to the board", icon: "plus", run: () => play(file, { place: chain.length }) },
-    ...chain
-      .filter((block) => block.file)
-      .map((block) => ({
-        label: `Instead of “${bare(block.file)}”`,
-        icon: "swap",
-        run: () => play(file, { replace: block.id }),
-      })),
-  ]);
+  if (!where) return;
+  setWaiting();
+  if (await add(player(file), where, file.name)) setTab("board");
 }

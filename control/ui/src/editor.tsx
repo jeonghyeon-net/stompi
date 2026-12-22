@@ -1,14 +1,17 @@
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
-import { Bar, Choice, Knob } from "./controls";
+import { Bar, Choice, isRow, Knob } from "./controls";
 import { light } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
-import { called, Look, plays, remove } from "./grid";
+import { Icon } from "./icons";
+import { farewell, layer } from "./layers";
+import { called, Look, plays } from "./look";
 import { Curve, Faders, Loop, Microphone, Tone } from "./machines";
 import {
   bands,
   foot,
   graphicEqualizer,
   looper,
+  orders,
   parameters,
   parametricEqualizer,
   response,
@@ -16,9 +19,10 @@ import {
   speakerCabinet,
 } from "./names";
 import { Files } from "./pack";
-import { type Action, Away, ask, farewell, Icon, layer } from "./parts";
-import { act, kind, rig, rigState } from "./state";
-import { chain, flip, type Hold, turn, value } from "./turn";
+import { type Action, Away, ask } from "./parts";
+import { act, format, kind, rig, rigState } from "./state";
+import { remove } from "./store";
+import { chain, flip, type Hold, knob, lasting, turn, value } from "./turn";
 import "./editor.css";
 
 /** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
@@ -31,7 +35,10 @@ export function Editor(properties: {
   become: (kind: string) => void;
 }) {
   const [listing, setListing] = createSignal(false);
-  layer(() => properties.close());
+  layer(
+    () => properties.close(),
+    () => whole,
+  );
   farewell(() => whole);
   const about = () => kind(properties.block.kind);
   const place = () => chain.findIndex((block) => block.id === properties.block.id);
@@ -64,7 +71,7 @@ export function Editor(properties: {
       { label: "Duplicate", icon: "copy", run: properties.copy },
       {
         label: "Back to the first settings",
-        icon: "update",
+        icon: "undo",
         run: () =>
           about()?.params.forEach(({ defaultValue }, index) => void turn(properties.block, index, defaultValue)),
       },
@@ -77,16 +84,15 @@ export function Editor(properties: {
       ref={whole}
       classList={{ off: !properties.block.on }}
       style={{ "--light": light(properties.block.kind) }}
+      role="dialog"
       aria-label={called(properties.block)}
+      tabindex="-1"
     >
       <header>
         <button type="button" class="tool" aria-label="Back to the board" onClick={() => properties.close()}>
           <Icon name="back" />
         </button>
-        <h1>{called(properties.block)}</h1>
-        <button type="button" class="tool" aria-label="Replace" onClick={() => properties.swap()}>
-          <Icon name="swap" />
-        </button>
+        <span class="space" />
         <button
           type="button"
           class="tool"
@@ -106,12 +112,38 @@ export function Editor(properties: {
       <main ref={page}>
         <Show when={rigState()} fallback={<Away />}>
           <div class="portrait" classList={{ low: properties.block.kind === speakerCabinet }}>
-            <Look block={properties.block} />
+            <button
+              type="button"
+              class="swap"
+              aria-label={`Replace ${called(properties.block)}`}
+              onClick={() => properties.swap()}
+            >
+              <Look block={properties.block} />
+              <span>
+                <b class="short">{called(properties.block)}</b>
+                <Icon name="swap" />
+              </span>
+            </button>
+            <button
+              type="button"
+              class="stomp"
+              aria-label="On"
+              aria-pressed={properties.block.on}
+              onClick={() => flip(properties.block)}
+            >
+              <Icon name="power" />
+              {properties.block.on ? "On" : "Off"}
+            </button>
           </div>
           <Show when={about()} keyed>
             {(kind) => (
               <Show when={properties.block.id} keyed>
-                <Controls block={properties.block} kind={kind} list={() => setListing(true)} />
+                <Controls
+                  block={properties.block}
+                  kind={kind}
+                  list={() => setListing(true)}
+                  swap={() => properties.swap()}
+                />
               </Show>
             )}
           </Show>
@@ -132,22 +164,11 @@ export function Editor(properties: {
             )}
           </For>
         </div>
-        <button
-          type="button"
-          class="stomp"
-          aria-label="On"
-          aria-pressed={properties.block.on}
-          disabled={!rigState()}
-          onClick={() => flip(properties.block)}
-        >
-          <Icon name="power" />
-          {properties.block.on ? "On" : "Off"}
-        </button>
       </footer>
-      <Show when={listing() && plays(properties.block)?.pack}>
+      <Show when={listing() && plays(properties.block)?.pack} keyed>
         {(pack) => (
           <Files
-            pack={pack()}
+            pack={pack}
             playing={properties.block.file}
             close={() => setListing(false)}
             choose={(file) => act(() => rig.choose({ id: properties.block.id, file: file.name }))}
@@ -158,96 +179,163 @@ export function Editor(properties: {
   );
 }
 
-const bass = /15|8x10|bass|tweeter/i; // cabinets whose speakers have a dome
-const placed = [parameters.speakers, parameters.microphone, parameters.position, parameters.distance];
+const domed = [4, 5, 14, 15, 16, 17]; // the cabinets whose speakers have a dome: those for a bass
 
-/** Everything of a block that changes its sound now. What does nothing is not there. */
-function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
+/** Everything of a block that changes its sound now. */
+function Controls(properties: { block: Block; kind: Kind; list: () => void; swap: () => void }) {
   const { kind } = properties;
+  const { id } = properties.block;
   const index = (name: string) => kind.params.findIndex((parameter) => parameter.name === name);
   const has = (...names: string[]) => names.every((name) => index(name) >= 0);
-  let last = ""; // what was turned
-  const hold = (name: string): Hold => ({
-    range: kind.params[index(name)],
-    value: () => value(properties.block, index(name)),
-    set: (to) => {
-      last = name;
-      turn(properties.block, index(name), to);
-    },
-  });
   const [band, setBand] = createSignal(1);
-  const choose = (band: number) => {
-    last = "";
-    setBand(band);
+  let last = ""; // what was turned
+  const hold = (name: string): Hold => {
+    const all = knob(id, index(name), kind.params[index(name)]);
+    const set = (to: number) => {
+      last = name;
+      all.set(to);
+    };
+    return { ...all, set };
+  };
+  /** A slider of the graphic equalizer, by its frequency: the pedal says "80" and "1.25k". */
+  const fader = ({ name, title }: Kind["params"][number]): Hold => {
+    const all = hold(name);
+    return {
+      ...all,
+      range: { ...all.range, title: title.endsWith("k") ? `${title.slice(0, -1)} kHz` : `${title} Hz` },
+    };
   };
   const curve = kind.name === parametricEqualizer && has(...bands.map((band) => band.frequency));
   const faders = kind.name === graphicEqualizer ? kind.params.filter(({ name }) => name.startsWith("band")) : [];
   const loop = kind.name === looper && has(parameters.loop, parameters.speed);
-  const microphone =
-    kind.name === speakerCabinet &&
-    has(parameters.speakers, parameters.microphone, parameters.position, parameters.distance);
-  const apart = [...faders.map(({ name }) => name), ...(loop ? [parameters.loop] : []), ...(microphone ? placed : [])];
-  const inBand = (name: string) => bands.findIndex((band) => [band.frequency, band.gain, band.width].includes(name));
+  const placed = [parameters.speakers, parameters.microphone, parameters.position, parameters.distance];
+  const microphone = kind.name === speakerCabinet && has(...placed);
+  const apart = [
+    ...faders.map(({ name }) => name),
+    ...(loop ? [parameters.loop] : []),
+    ...(microphone ? placed : []),
+    ...(curve ? bands.flatMap((band) => [band.frequency, band.gain, band.width]) : []),
+  ];
+  const order = [foot[kind.name], ...(orders[kind.name] ?? [])];
+  const rank = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
+
+  /** The control that sets this one by the tempo, right after it in the pedal. */
+  const partner = (name: string) => {
+    const next = kind.params[index(name) + 1]?.name ?? "";
+    return next.startsWith("sync") ? next : undefined;
+  };
+  const idle = (name: string) => properties.block.idle.includes(index(name));
+  const synced = (name: string) => {
+    const by = partner(name);
+    return by && idle(name) && !idle(by) ? hold(by) : undefined;
+  };
   const works = createMemo(
     () =>
       kind.params
-        .filter(({ name }, index) => !properties.block.idle.includes(index) && !apart.includes(name))
-        .filter(({ name }) => !curve || inBand(name) < 0 || inBand(name) === band())
         .map(({ name }) => name)
-        .sort((one, other) => +(other === foot[kind.name]) - +(one === foot[kind.name])),
+        .filter((name) => !apart.includes(name) && (!idle(name) || synced(name)))
+        .sort((one, other) => rank(one) - rank(other)),
     [],
     { equals: (before, after) => before.join() === after.join() },
   );
-  // Nothing moves under the finger: what stops to work leaves its place empty, and what begins to comes after what
-  // was turned.
-  const shown = createMemo<string[]>((before) => {
-    const here = before.filter((name) => !curve || inBand(name) < 0 || inBand(name) === band());
+  const wide = (name: string) => name === foot[kind.name] || isRow(kind.params[index(name)]);
+  /**
+   * The controls, in groups. A row on top may change everything below it. When another control does, nothing moves
+   * under the finger: what stops to work leaves its place to what begins to, and the rest of that comes after.
+   */
+  const groups = createMemo<string[][]>((before) => {
+    const here = before.flat();
+    if (!last || wide(last)) return [works()];
     const fresh = works().filter((name) => !here.includes(name));
-    const at = here.indexOf(last) + 1;
-    if (!at) return fresh.length ? works() : here;
-    return [...here.slice(0, at), ...fresh, ...here.slice(at)];
+    const filled = before.map((group) =>
+      group.map((name) => (works().includes(name) || wide(name) ? name : (fresh.shift() ?? name))),
+    );
+    return fresh.length ? [...filled, fresh] : filled;
   }, []);
-  const Control = ({ name }: { name: string }) => {
-    if (hold(name).range.choices.length) return <Choice hold={hold(name)} />;
-    return name === foot[kind.name] ? <Bar hold={hold(name)} tall /> : <Knob hold={hold(name)} />;
+
+  const Control = ({ name, alone }: { name: string; alone?: boolean }) => {
+    const mine = hold(name);
+    if (mine.range.choices.length) return <Choice hold={mine} />;
+    if (alone || wide(name)) return <Bar hold={mine} tall={wide(name)} />;
+    return (
+      <Show when={synced(name)} keyed fallback={<Knob hold={mine} />}>
+        {(sync) => {
+          const time = () => lasting(format(sync.range, sync.value()), rigState()?.tempo || 120);
+          const value = () => (mine.range.unit === "ms" ? 1000 * time() : 1 / time());
+          return (
+            <div class="synced" inert>
+              <Knob hold={{ ...mine, value }} />
+            </div>
+          );
+        }}
+      </Show>
+    );
+  };
+  const Group = ({ names }: { names: string[] }) => {
+    const first = names.findIndex((name) => !wide(name));
+    const cells = names.filter((name) => !wide(name));
+    const rows = names.filter(wide);
+    const top = rows.filter((name) => names.indexOf(name) < first);
+    // four stand two by two, so that no place is empty
+    const across = (place: number) => {
+      const rest = cells.length % 3;
+      if (cells.length === 1) return 6;
+      return (rest === 1 && place >= cells.length - 4) || (rest === 2 && place >= cells.length - 2) ? 3 : 2;
+    };
+    return (
+      <For each={[...top, ...cells, ...rows.filter((name) => !top.includes(name))]}>
+        {(name) => (
+          <div
+            class="slot"
+            classList={{ idle: !works().includes(name) }}
+            style={{ "grid-column": `span ${wide(name) ? 6 : across(cells.indexOf(name))}` }}
+          >
+            <Control name={name} alone={cells.length === 1} />
+          </div>
+        )}
+      </For>
+    );
   };
   return (
     <div class="controls">
       <Show when={kind.files}>
-        <Tone block={properties.block} list={() => properties.list()} />
+        <Tone block={properties.block} list={() => properties.list()} swap={() => properties.swap()} />
       </Show>
       <Show when={microphone}>
-        <Microphone hold={hold} dome={bass.test(called(properties.block))} />
-      </Show>
-      <Show when={loop}>
-        <Loop
-          hold={hold(parameters.loop)}
-          block={properties.block.id}
-          slow={value(properties.block, index(parameters.speed)) > 0.5}
+        <Microphone
+          hold={hold}
+          dome={domed.includes(Math.round(value(properties.block, index(parameters.speakers))))}
         />
       </Show>
+      <Show when={loop}>
+        <Loop hold={hold(parameters.loop)} block={id} slow={value(properties.block, index(parameters.speed)) > 0.5} />
+      </Show>
       <Show when={faders.length}>
-        <Faders holds={faders.map(({ name }) => hold(name))} />
+        <Faders holds={faders.map(fader)} />
       </Show>
       <Show when={curve}>
-        <Curve hold={hold} band={band()} choose={choose} />
+        <Curve hold={hold} band={band()} choose={setBand} />
         <div class="bands">
           <For each={bands}>
             {({ frequency }, index) => (
-              <button type="button" aria-pressed={band() === index()} onClick={() => choose(index())}>
+              <button type="button" aria-pressed={band() === index()} onClick={() => setBand(index())}>
                 {hold(frequency).range.title}
               </button>
             )}
           </For>
         </div>
+        {/* Always in the same three places */}
+        <For each={["Frequency", "Gain", "Width"] as const}>
+          {(title) => (
+            <div class="slot third">
+              <Show when={bands[band()][title.toLowerCase() as "frequency"]} keyed fallback={<div class="cell none" />}>
+                {(name) => <Knob hold={hold(name)} title={title} />}
+              </Show>
+            </div>
+          )}
+        </For>
       </Show>
-      <For each={shown()}>
-        {(name) => (
-          <div class="slot" classList={{ idle: !works().includes(name) }}>
-            <Control name={name} />
-          </div>
-        )}
-      </For>
+      <For each={groups()}>{(names) => <Group names={names} />}</For>
     </div>
   );
 }

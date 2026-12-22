@@ -32,8 +32,8 @@ const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(reso
  * The state of a service, while the pedal is there. A browser keeps at most six
  * connections to the pedal open and a stream holds one, so the streams that only
  * a page needs are open only while it shows: hold() keeps one open until the
- * component that called it goes. The others keep their state through a short break
- * in the connection.
+ * component that called it goes. All keep their state through a short break in the
+ * connection.
  */
 function watch<State>(open: (signal: AbortSignal) => AsyncIterable<State>, always = false) {
   const [state, setState] = createSignal<State>();
@@ -41,6 +41,7 @@ function watch<State>(open: (signal: AbortSignal) => AsyncIterable<State>, alway
   let stop: AbortController | undefined;
   let breaking: ReturnType<typeof setTimeout> | undefined;
   const clear = () => {
+    clearTimeout(breaking);
     breaking = undefined;
     setState(undefined);
   };
@@ -59,9 +60,10 @@ function watch<State>(open: (signal: AbortSignal) => AsyncIterable<State>, alway
         } catch (problem) {
           if (!mine.signal.aborted) setUnknown(ConnectError.from(problem).code === Code.Unauthenticated);
         }
-        if (always && state() && !unknown()) breaking ??= setTimeout(clear, 4000);
+        if (mine.signal.aborted) return; // what it told is still the best guess
+        if (state() && !unknown()) breaking ??= setTimeout(clear, 4000);
         else clear();
-        if (!mine.signal.aborted) await sleep(1000);
+        await sleep(1000);
       }
     })();
   };
@@ -159,22 +161,27 @@ export function say(text: string) {
   setTimeout(() => mine === shown && setToast(""), 4000);
 }
 
+/** What went wrong, for somebody who plays the guitar. */
+export function reason(problem: unknown) {
+  if (problem instanceof Error && !(problem instanceof ConnectError)) return problem.message;
+  const { code, rawMessage } = ConnectError.from(problem);
+  if (code === Code.Unavailable) return "The pedal does not answer.";
+  if (code !== Code.FailedPrecondition) return "The pedal could not do that."; // it refused nothing in words
+  return `${rawMessage.charAt(0).toUpperCase()}${rawMessage.slice(1)}.`.replace(/\.\.$/, ".");
+}
+
 export async function act(call: () => Promise<unknown>) {
   try {
     await call();
     return true;
   } catch (problem) {
-    say(
-      problem instanceof Error && !(problem instanceof ConnectError)
-        ? problem.message
-        : ConnectError.from(problem).rawMessage,
-    );
+    say(reason(problem));
     return false;
   }
 }
 
-/** Sends the newest value at most about 30 times a second, and the last one always. */
-export function throttle(send: (value: number) => Promise<unknown>) {
+/** Sends the newest value at most about 30 times a second, and the last one always, or takes it back. */
+export function throttle(send: (value: number) => Promise<unknown>, undo?: () => void) {
   let next: number | undefined;
   let busy = false;
   return (value: number) => {
@@ -185,11 +192,27 @@ export function throttle(send: (value: number) => Promise<unknown>) {
       while (next !== undefined) {
         const value = next;
         next = undefined;
-        await Promise.all([act(() => send(value)), sleep(33)]);
+        const [done] = await Promise.all([act(() => send(value)), sleep(33)]);
+        if (!done && next === undefined) undo?.();
       }
       busy = false;
     })();
   };
+}
+
+/** Settings that a hand turns ahead of the pedal, and that go back when it refuses them. */
+export function ahead<Settings extends object>(known: () => Settings, send: (settings: Settings) => Promise<unknown>) {
+  const [turned, setTurned] = createSignal<Settings>();
+  const now = () => turned() ?? known();
+  const sender = throttle(
+    () => send(now()),
+    () => setTurned(),
+  );
+  const set = (next: Partial<Settings>) => {
+    setTurned(() => ({ ...now(), ...next }));
+    sender(0);
+  };
+  return { now, set };
 }
 
 export type Range = Pick<Param, "title" | "unit" | "min" | "max" | "defaultValue" | "log" | "choices">;

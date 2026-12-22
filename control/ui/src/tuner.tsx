@@ -1,32 +1,39 @@
-import { createEffect, createMemo, createSignal, For } from "solid-js";
-import { away, farewell, Icon, layer, setTuning, stayAwake } from "./parts";
-import { act, throttle, tuner, tunerState } from "./state";
+import { createMemo, For } from "solid-js";
+import { Stepper } from "./controls";
+import { Icon } from "./icons";
+import { farewell, layer, setTuning, stayAwake } from "./layers";
+import { away } from "./parts";
+import { ahead, tuner, tunerState } from "./state";
 import "./tuner.css";
 
 const notes = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const close = 2; // cents that count as in tune
+const reference = {
+  title: "The pitch of A",
+  unit: "Hz for A",
+  min: 435,
+  max: 445,
+  defaultValue: 440,
+  log: false,
+  choices: [],
+};
 
 export function Tuner() {
-  const [reference, setReference] = createSignal(440);
-  const [mute, setMute] = createSignal(true);
-  const set = () => act(() => tuner.set({ reference: reference(), mute: mute() }));
-  const sendReference = throttle(set);
   tunerState.hold(); // the tuner runs while this stream is open, and stops when it closes
-  createEffect<boolean>((known) => {
-    const settings = tunerState()?.settings;
-    if (!settings) return known && !!tunerState();
-    if (!known) setReference(settings.reference || 440); // later ones may be older than a turn
-    setMute(settings.mute);
-    return true;
-  }, false);
+  const settings = ahead(
+    () => {
+      const known = tunerState()?.settings;
+      return { reference: known?.reference || 440, mute: known?.mute ?? true };
+    },
+    (next) => tuner.set(next),
+  );
   let whole!: HTMLElement;
-  layer(() => setTuning(false));
+  layer(
+    () => setTuning(false),
+    () => whole,
+  );
   farewell(() => whole);
   stayAwake();
-  const turn = (to: number) => {
-    setReference(Math.min(445, Math.max(435, to)));
-    sendReference(0);
-  };
   const heard = () => (tunerState()?.note ?? -1) >= 0;
   const cents = () => (heard() ? Math.max(-50, Math.min(50, tunerState()?.cents ?? 0)) : 0);
   // a little further out than in, so that it does not flicker at the edge
@@ -39,7 +46,7 @@ export function Tuner() {
   const name = () => notes[(tunerState()?.note ?? 0) % 12];
 
   return (
-    <section ref={whole} class={`page over tuner ${tune()}`} role="dialog" aria-label="Tuner">
+    <section ref={whole} class={`page over tuner ${tune()}`} role="dialog" aria-label="Tuner" tabindex="-1">
       <header>
         <h1>Tuner</h1>
         <button type="button" class="tool" aria-label="Close" onClick={() => setTuning(false)}>
@@ -76,40 +83,23 @@ export function Tuner() {
               : away().text}
         </p>
       </div>
-      <div class="settings">
-        <div class="stepper">
-          <button
-            type="button"
-            aria-label="Lower"
-            disabled={reference() <= 435}
-            onClick={() => turn(reference() - 0.5)}
-          >
-            <Icon name="minus" />
-          </button>
-          <button type="button" aria-label="Back to 440 Hz" onClick={() => turn(440)}>
-            <b>{reference().toFixed(1)}</b>
-            <small>Hz for A</small>
-          </button>
-          <button
-            type="button"
-            aria-label="Higher"
-            disabled={reference() >= 445}
-            onClick={() => turn(reference() + 0.5)}
-          >
-            <Icon name="plus" />
-          </button>
-        </div>
+      <div class="settings" inert={!tunerState()}>
+        <Stepper
+          hold={{
+            range: reference,
+            step: 0.5,
+            value: () => settings.now().reference,
+            set: (to) => settings.set({ reference: to }),
+          }}
+        />
         <button
           type="button"
           class="silence"
-          aria-pressed={mute()}
-          onClick={() => {
-            setMute(!mute());
-            set();
-          }}
+          aria-pressed={settings.now().mute}
+          onClick={() => settings.set({ mute: !settings.now().mute })}
         >
-          <Icon name={mute() ? "mute" : "sound"} />
-          {mute() ? "Muted" : "Sound on"}
+          <Icon name={settings.now().mute ? "mute" : "sound"} />
+          {settings.now().mute ? "Muted" : "Sound on"}
         </button>
       </div>
     </section>

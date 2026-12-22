@@ -1,9 +1,11 @@
 import { createSignal, For, Show } from "solid-js";
 import type { File as Saved } from "./gen/rig_pb";
+import { Icon } from "./icons";
+import { Sheet } from "./layers";
 import { bare } from "./packs";
-import { Icon, Sheet } from "./parts";
+import { Row } from "./parts";
 import { library, say } from "./state";
-import { open, use } from "./store";
+import { open } from "./store";
 import { Card } from "./tone";
 import { embed, embedding, type Similar, similar } from "./tone3000";
 
@@ -78,15 +80,18 @@ export function Match(properties: { close: () => void }) {
     setBusy(false);
   };
   const Pick = (pick: { title: string; file?: File; set: (file?: File) => void }) => (
-    <label class="item">
-      <Icon name={pick.file ? "check" : "wave"} />
-      <span>
-        {pick.title}
-        <small>{pick.file?.name ?? "Choose a sound file"}</small>
-        <input type="file" accept="audio/*" hidden onChange={(event) => pick.set(event.currentTarget.files?.[0])} />
-      </span>
-      <Icon name="next" />
-    </label>
+    <Row
+      label
+      picture={<Icon name={pick.file ? "check" : "wave"} />}
+      title={pick.title}
+      lines={[
+        <>
+          {pick.file?.name ?? "Choose a sound file"}
+          <input type="file" accept="audio/*" hidden onChange={(event) => pick.set(event.currentTarget.files?.[0])} />
+        </>,
+      ]}
+      end={<Icon name="next" />}
+    />
   );
   return (
     <Sheet title="Match a recording" close={properties.close} full>
@@ -108,12 +113,7 @@ export function Match(properties: { close: () => void }) {
         <h3>On the pedal</h3>
         <div class="box">
           <For each={own()}>
-            {({ file, alike }) => (
-              <button type="button" class="item" onClick={() => use(file)}>
-                <span>{bare(file.name)}</span>
-                <span class="dim">{Math.round(alike * 100)}%</span>
-              </button>
-            )}
+            {({ file, alike }) => <Row title={bare(file.name)} lines={[`${Math.round(alike * 100)}% alike`]} />}
           </For>
         </div>
       </Show>
@@ -124,10 +124,10 @@ export function Match(properties: { close: () => void }) {
             {(match) => (
               <Card
                 tone={match.tone}
-                note={`${Math.round(match.similarity * 100)} % alike · ${match.model.name}`}
+                note={`${Math.round(match.similarity * 100)}% alike · ${match.model.name}`}
                 open={() => {
                   properties.close();
-                  open(match.tone.id);
+                  open(match.tone.id, match.tone);
                 }}
               />
             )}

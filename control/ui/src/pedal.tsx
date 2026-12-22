@@ -1,8 +1,11 @@
 import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { Bar } from "./controls";
 import type { DebugReport } from "./gen/debug_pb";
-import { ask, away, Icon, Link, Sheet, Switch } from "./parts";
-import { act, debug, rigState, say, sound, soundState, throttle, update, updateState, wifi, wifiState } from "./state";
+import { Icon } from "./icons";
+import { Sheet } from "./layers";
+import { ask, away, Link, Row, Switch } from "./parts";
+import { power } from "./power";
+import { act, ahead, debug, rigState, say, sound, soundState, update, updateState, wifi, wifiState } from "./state";
 import "./pedal.css";
 
 const decibels = { unit: "dB", min: -24, max: 24, defaultValue: 0, log: false, choices: [] };
@@ -11,16 +14,13 @@ export const levels = { input: { ...decibels, title: "Input" }, output: { ...dec
 /** The levels of the pedal, the same for all presets. */
 export function Levels() {
   soundState.hold();
-  const [turned, setTurned] = createSignal<{ input: number; output: number; mono: boolean }>();
-  const now = () => {
-    const settings = turned() ?? soundState()?.settings;
-    return { input: settings?.input ?? 0, output: settings?.output ?? 0, mono: settings?.mono ?? false };
-  };
-  const send = throttle(() => sound.set(now()));
-  const set = (next: Partial<ReturnType<typeof now>>) => {
-    setTurned({ ...now(), ...next });
-    send(0);
-  };
+  const settings = ahead(
+    () => {
+      const known = soundState()?.settings;
+      return { input: known?.input ?? 0, output: known?.output ?? 0, mono: known?.mono ?? false };
+    },
+    (next) => sound.set(next),
+  );
   return (
     <>
       <div class="controls">
@@ -29,34 +29,24 @@ export function Levels() {
             <Bar
               hold={{
                 range: levels[name],
-                value: () => now()[name],
-                set: (to) => set({ [name]: Math.round(to * 10) / 10 }),
+                value: () => settings.now()[name],
+                set: (to) => settings.set({ [name]: Math.round(to * 10) / 10 }),
               }}
             />
           )}
         </For>
       </div>
       <div class="box">
-        <div class="item">
-          <Icon name="mono" />
-          <span>
-            Mono output
-            <small>For one amp or one cable</small>
-          </span>
-          <Switch on={now().mono} title="Mono output" set={(mono) => set({ mono })} />
-        </div>
-        <div class="item">
-          <Icon name="power" />
-          <span>
-            Bypass all
-            <small>Only the clean sound passes</small>
-          </span>
+        <Row picture={<Icon name="mono" />} title="Mono output" lines={["For one amp or one cable"]}>
+          <Switch on={settings.now().mono} title="Mono output" set={(mono) => settings.set({ mono })} />
+        </Row>
+        <Row picture={<Icon name="bypass" />} title="Bypass all" lines={["Only the clean sound passes"]}>
           <Switch
             on={soundState()?.bypass ?? false}
             title="Bypass all"
             set={(bypass) => act(() => sound.setBypass({ bypass }))}
           />
-        </div>
+        </Row>
       </div>
     </>
   );
@@ -75,12 +65,17 @@ export function Pedal() {
   onCleanup(() => clearInterval(timer));
 
   const Entry = (properties: { icon: string; title: string; value?: JSX.Element; open: () => void }) => (
-    <button type="button" class="item" onClick={properties.open}>
-      <Icon name={properties.icon} />
-      <span>{properties.title}</span>
-      <span class="dim end">{properties.value}</span>
-      <Icon name="next" />
-    </button>
+    <Row
+      picture={<Icon name={properties.icon} />}
+      title={properties.title}
+      end={
+        <>
+          <span class="dim end">{properties.value}</span>
+          <Icon name="next" />
+        </>
+      }
+      open={properties.open}
+    />
   );
   return (
     <section class="page">
@@ -98,25 +93,35 @@ export function Pedal() {
           </Show>
         </div>
         <Show when={rigState()}>
-          <div class="facts vitals">
-            <Vital title="Load" value={share(report()?.load)} />
-            <Vital title="Peak" value={share(report()?.mostLoad)} bad={(report()?.mostLoad ?? 0) > 0.8} />
+          <dl class="numbers vitals">
+            <Vital title="Power" value={`${Math.round(100 * power())}%`} bad={power() > 0.85} />
             <Vital
               title="Temperature"
               value={report()?.temperature.toFixed(0).concat(" °C")}
               bad={(report()?.temperature ?? 0) > 70}
             />
+            <Vital
+              title="Loudest input"
+              value={report() && `${Math.round(report()?.input ?? 0)} dBFS`.replace("-", "−")}
+              bad={(report()?.input ?? -99) > -1}
+            />
             <Vital title="Dropouts" value={report()?.dropouts.toString()} bad={(report()?.dropouts ?? 0n) > 0n} />
-          </div>
+            <Vital title="Faults" value={report()?.faults.toString()} bad={(report()?.faults ?? 0n) > 0n} />
+          </dl>
           <div class="box">
-            <Entry icon="wifi" title="Wi-Fi" value={wifiState()?.name || "Off"} open={() => setSheet("wifi")} />
+            <Entry
+              icon="wifi"
+              title="Wi-Fi"
+              value={wifiState() && (wifiState()?.name || "Off")}
+              open={() => setSheet("wifi")}
+            />
             <Show when={!updateState()?.ready}>
               <Entry icon="update" title="Updates" value={updateState()?.version} open={() => setSheet("update")} />
             </Show>
-            <Entry icon="wave" title="Measure the latency" open={measure} />
-            <Entry icon="chart" title="Log" open={() => setSheet("log")} />
+            <Entry icon="timer" title="Measure the latency" open={measure} />
+            <Entry icon="log" title="Log" open={() => setSheet("log")} />
             <Entry
-              icon="power"
+              icon="restart"
               title={updateState()?.ready ? "Restart to update" : "Restart"}
               value={updateState()?.ready && <span class="new">New version</span>}
               open={restart}
@@ -134,18 +139,17 @@ export function Pedal() {
         <Updates />
       </Show>
       <Show when={sheet() === "log"}>
-        <Log read={read} />
+        <Log report={report()} read={read} />
       </Show>
     </section>
   );
 }
 
-const share = (of?: number) => (of === undefined ? undefined : `${Math.round(of * 100)}%`);
 const Vital = (properties: { title: string; value?: string; bad?: boolean }) => (
-  <span>
-    <b classList={{ danger: properties.bad }}>{properties.value ?? "–"}</b>
-    <small>{properties.title}</small>
-  </span>
+  <div>
+    <dd classList={{ danger: properties.bad }}>{properties.value ?? "–"}</dd>
+    <dt>{properties.title}</dt>
+  </div>
 );
 
 const Device = () => (
@@ -184,13 +188,13 @@ function Network() {
             <Show
               when={network() === name}
               fallback={
-                <button type="button" class="item" onClick={() => setNetwork(name)}>
-                  <Icon name="wifi" />
-                  <span>{name}</span>
-                  <Show when={wifiState()?.name === name} fallback={<Icon name="next" />}>
-                    <span class="joined">Connected</span>
-                  </Show>
-                </button>
+                <Row
+                  picture={<Icon name="wifi" />}
+                  title={name}
+                  lines={[wifiState()?.name === name && <span class="joined">Connected</span>]}
+                  end={<Icon name="next" />}
+                  open={() => setNetwork(name)}
+                />
               }
             >
               <form class="ask join" onSubmit={join}>
@@ -267,46 +271,21 @@ function Updates() {
   );
 }
 
-function Log(properties: { read: () => void }) {
+function Log(properties: { report?: DebugReport; read: () => void }) {
+  const text = () => properties.report?.log ?? "";
+  const copy = async () => (await act(() => navigator.clipboard.writeText(text()))) && say("Copied.");
   return (
     <Sheet title="Log" close={() => setSheet()} full>
-      <Show when={report()} fallback={<div class="spinner" />}>
-        {(report) => (
-          <>
-            <div class="box">
-              <For
-                each={[
-                  ["Loudest input", `${report().input.toFixed(0)} dBFS`, report().input > -1],
-                  ["Faults since the start", String(report().faults), report().faults > 0n],
-                ]}
-              >
-                {([title, value, bad]) => (
-                  <div class="item">
-                    <span>{title}</span>
-                    <span class="dim" classList={{ danger: !!bad }}>
-                      {value}
-                    </span>
-                  </div>
-                )}
-              </For>
-            </div>
-            <pre class="log">{report().log}</pre>
-            <div class="pair">
-              <button type="button" class="wide" onClick={properties.read}>
-                Read again
-              </button>
-              <button
-                type="button"
-                class="wide"
-                onClick={() =>
-                  act(() => navigator.clipboard.writeText(report().log)).then((done) => done && say("Copied."))
-                }
-              >
-                Copy
-              </button>
-            </div>
-          </>
-        )}
+      <Show when={properties.report} fallback={<div class="spinner" />}>
+        <pre class="log">{text() || "Nothing happened yet."}</pre>
+        <div class="pair">
+          <button type="button" class="wide" onClick={properties.read}>
+            Read again
+          </button>
+          <button type="button" class="wide" onClick={copy}>
+            Copy
+          </button>
+        </div>
       </Show>
     </Sheet>
   );

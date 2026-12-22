@@ -1,12 +1,28 @@
 import { createMemo, createResource, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
-import { called, setSigning, short, Verified } from "./account";
+import { Name as Person, SignIn, short, Who } from "./account";
 import { gears } from "./filters";
+import { Icon } from "./icons";
+import { farewell, layer } from "./layers";
+import { neuralAmpModeler, response } from "./names";
 import { Narrow } from "./narrow";
 import { without } from "./packs";
-import { farewell, Icon, Link, layer, Missing, Photo, Picture } from "./parts";
-import { showCreator, showNamed } from "./search";
+import { Chip, Failed, Link, Photo, Row } from "./parts";
+import { showNamed } from "./search";
 import { act } from "./state";
-import { arriving, download, formats, open, saved, setTrail, sort, trail, unplayable, use, waiting } from "./store";
+import {
+  arriving,
+  download,
+  formats,
+  glimpses,
+  open,
+  play,
+  saved,
+  setTrail,
+  sort,
+  trail,
+  unplayable,
+  waiting,
+} from "./store";
 import { favorite, getTone, type Model, models, type Name, same, signedIn, similar, type Tone } from "./tone3000";
 
 const licenses: Record<string, string> = {
@@ -27,10 +43,8 @@ const terms = (license: string) =>
       : "https://www.tone3000.com/terms";
 
 const day = (date: string | null) => (date ? new Date(date).toLocaleDateString("en", { dateStyle: "medium" }) : "–");
-const sorts = (tone: Tone) =>
-  tone.format === "nam"
-    ? [tone.a2_models_count && "A2", tone.a1_models_count && "A1", tone.custom_models_count && "Custom"].filter(Boolean)
-    : [formats[tone.format]?.title ?? tone.format];
+/** What plays a tone, for those without a picture. */
+const player = (tone: Tone) => (tone.format === "ir" ? response : neuralAmpModeler);
 /** An A2 file holds both of its sizes, one of A1 has one of many. */
 const size = (tone: Tone, model: Model) =>
   model.architecture_version === "2"
@@ -43,16 +57,13 @@ export function Card(properties: { tone: Tone; open: () => void; note?: string }
   return (
     <button type="button" class="card" onClick={properties.open}>
       <span class="shot">
-        <Photo of={tone().images?.[0]} response={tone().format === "ir"} />
-        <span class="badges">
-          <For each={sorts(tone())}>{(title) => <i>{title}</i>}</For>
-          <i>{gears[tone().gear] ?? tone().gear}</i>
-        </span>
+        <Photo of={tone().images?.[0]} kind={player(tone())} />
+        <i class="badge">{gears[tone().gear] ?? tone().gear}</i>
       </span>
       <span class="text">
-        <b>{tone().title}</b>
-        <small class="who">
-          <span>{called(tone().user)}</span> <Verified who={tone().user} />
+        <b class="short">{tone().title}</b>
+        <small class="short who">
+          <Person who={tone().user} />
         </small>
         <small class="counts">
           <Show when={!properties.note} fallback={properties.note}>
@@ -77,14 +88,18 @@ export const Bone = () => (
 
 export function Detail(properties: { id: number }) {
   const [tone, { mutate, refetch }] = createResource(
-    () => [properties.id, signedIn()] as const,
-    ([id]) => getTone(id),
+    () => (signedIn() || !glimpses.has(properties.id)) && [properties.id, signedIn()],
+    () => getTone(properties.id),
+  );
+  // what the list told is there at once, and also without an account
+  const now = createMemo<Tone | undefined>(
+    (last) => (tone.error ? undefined : tone()) ?? last ?? glimpses.get(properties.id),
   );
   const [past, setPast] = createSignal(false); // the title
   let bar!: HTMLElement;
-  const back = () => setTrail(trail().slice(0, -1));
-  layer(back);
   let whole!: HTMLElement;
+  const back = () => setTrail(trail().slice(0, -1));
+  layer(back, () => whole);
   farewell(() => whole);
   const like = async (now: Tone) => {
     const on = !now.is_favorite;
@@ -92,21 +107,21 @@ export function Detail(properties: { id: number }) {
     if (!(await act(() => favorite(now, on)))) mutate(now);
   };
   return (
-    <section class="page over detail" ref={whole}>
+    <section class="page over detail" ref={whole} role="dialog" aria-label={now()?.title ?? "Tone"} tabindex="-1">
       <header ref={bar} classList={{ past: past() }}>
         <button type="button" class="tool" aria-label="Back" onClick={back}>
           <Icon name="back" />
         </button>
-        <span class="title">{tone.error ? "" : tone()?.title}</span>
-        <Show when={!tone.error && tone()}>
+        <span class="title short">{now()?.title}</span>
+        <Show when={signedIn() && now()} keyed>
           {(now) => (
             <button
               type="button"
-              class="tool"
-              classList={{ lit: now().is_favorite }}
-              aria-label="Favorite"
-              aria-pressed={now().is_favorite}
-              onClick={() => like(now())}
+              class="tool heart"
+              classList={{ lit: now.is_favorite }}
+              aria-label="Like"
+              aria-pressed={now.is_favorite}
+              onClick={() => like(now)}
             >
               <Icon name="heart" />
             </button>
@@ -119,27 +134,12 @@ export function Detail(properties: { id: number }) {
           setPast(!!title && title.offsetTop + title.offsetHeight < page.scrollTop + bar.offsetHeight);
         }}
       >
-        <Show
-          when={!tone.error}
-          fallback={
-            <Missing icon={signedIn() ? "tones" : "lock"} title={tone.error.message}>
-              <Show
-                when={signedIn()}
-                fallback={
-                  <button type="button" class="wide strong" onClick={() => setSigning(true)}>
-                    Sign in
-                  </button>
-                }
-              >
-                <button type="button" class="wide" onClick={refetch}>
-                  Try again
-                </button>
-              </Show>
-            </Missing>
-          }
-        >
-          <Show when={tone()} fallback={<Waiting />}>
-            {(now) => <Whole tone={now()} />}
+        <Show when={now()} fallback={!tone.error && <Waiting />}>
+          {(now) => <Whole tone={now()} />}
+        </Show>
+        <Show when={tone.error}>
+          <Show when={signedIn()} fallback={<SignIn title="Sign in to TONE3000" />}>
+            <Failed text={tone.error.message} again={refetch} />
           </Show>
         </Show>
       </main>
@@ -152,8 +152,8 @@ const Waiting = () => (
     <div class="gallery bone" />
     <div class="bone line" />
     <div class="bone line half" />
-    <div class="bone row" />
-    <div class="bone row" />
+    <div class="bone block" />
+    <div class="bone block" />
   </>
 );
 
@@ -166,8 +166,8 @@ function Gallery(properties: { tone: Tone }) {
         class="photos"
         onScroll={(event) => setAt(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
       >
-        <For each={images()} fallback={<Photo response={properties.tone.format === "ir"} />}>
-          {(image) => <Picture class="photo" of={image} icon="amplifier" />}
+        <For each={images()} fallback={<Photo kind={player(properties.tone)} />}>
+          {(image) => <Photo of={image} kind={player(properties.tone)} />}
         </For>
       </div>
       <Show when={images().length > 1}>
@@ -180,10 +180,7 @@ function Gallery(properties: { tone: Tone }) {
 }
 
 const Fact = (properties: { title: string; children: JSX.Element }) => (
-  <div class="item">
-    <span class="dim">{properties.title}</span>
-    <span>{properties.children}</span>
-  </div>
+  <Row title={<span class="dim">{properties.title}</span>} end={<span class="end">{properties.children}</span>} />
 );
 
 const Names = (properties: { title: string; of: Name[] | null; what: "makes" | "tags" }) => (
@@ -191,11 +188,7 @@ const Names = (properties: { title: string; of: Name[] | null; what: "makes" | "
     <h3>{properties.title}</h3>
     <div class="chips">
       <For each={properties.of}>
-        {(item) => (
-          <button type="button" class="chip" onClick={() => showNamed(properties.what, item.name)}>
-            {item.name}
-          </button>
-        )}
+        {(item) => <Chip choose={() => showNamed(properties.what, item.name)}>{item.name}</Chip>}
       </For>
     </div>
   </Show>
@@ -217,17 +210,8 @@ function Whole(properties: { tone: Tone }) {
     <>
       <Gallery tone={tone()} />
       <h1>{tone().title}</h1>
-      <button type="button" class="row" onClick={() => showCreator(tone().user)}>
-        <Picture class="avatar" of={tone().user.avatar_url} icon="person" />
-        <span class="text">
-          <b class="who">
-            <span>{called(tone().user)}</span> <Verified who={tone().user} />
-          </b>
-          <small>@{tone().user.username}</small>
-        </span>
-        <Icon name="next" />
-      </button>
-      <dl class="facts">
+      <Who who={tone().user} line={`@${tone().user.username}`} />
+      <dl class="numbers">
         <div>
           <dd>{gears[tone().gear] ?? tone().gear}</dd>
           <dt>Gear</dt>
@@ -238,7 +222,7 @@ function Whole(properties: { tone: Tone }) {
         </div>
         <div>
           <dd>{short(tone().favorites_count)}</dd>
-          <dt>Favorites</dt>
+          <dt>Likes</dt>
         </div>
       </dl>
 
@@ -270,8 +254,8 @@ function Whole(properties: { tone: Tone }) {
             {(near) => (
               <Card
                 tone={near.tone}
-                open={() => open(near.tone.id)}
-                note={`${Math.round(near.similarity * 100)} % alike · ${near.model.name}`}
+                open={() => open(near.tone.id, near.tone)}
+                note={`${Math.round(near.similarity * 100)}% alike · ${near.model.name}`}
               />
             )}
           </For>
@@ -296,7 +280,7 @@ function Whole(properties: { tone: Tone }) {
 /** The files of a tone. near gets one that others can be compared with. */
 function Models(properties: { tone: Tone; near: (id?: number) => void }) {
   const tone = () => properties.tone;
-  const [list] = createResource(
+  const [list, { refetch }] = createResource(
     () => signedIn() && tone().id,
     async () => {
       const all = await models(tone());
@@ -352,50 +336,39 @@ function Models(properties: { tone: Tone; near: (id?: number) => void }) {
           <div class="chips">
             <For each={versions()}>
               {(architecture) => (
-                <button
-                  type="button"
-                  class="chip"
-                  aria-pressed={architecture === chosen()}
-                  onClick={() => setVersion(architecture)}
-                >
+                <Chip on={architecture === chosen()} choose={() => setVersion(architecture)}>
                   {sort(architecture)}
-                </button>
+                </Chip>
               )}
             </For>
           </div>
         </Show>
       </div>
+      <Show when={versions().includes("1") && versions().includes("2")}>
+        <p class="dim">A2 is the newer kind of model, A1 the one before. The pedal plays both.</p>
+      </Show>
       <Show when={!formats[tone().format]?.folder}>
         <p class="dim">{unplayable(tone())}</p>
       </Show>
-      <Show when={signedIn()} fallback={<SignInFirst />}>
-        <Show when={list.error}>
-          <p class="dim">{list.error.message}</p>
-        </Show>
-        <Show when={list.loading}>
-          <div class="bone row" />
-        </Show>
-        <Show when={chosen() || "any"} keyed>
-          <Narrow
-            of={shown()}
-            name={(model) => without(tone().title, model.name)}
-            title={tone().format === "ir" ? "responses" : "models"}
-            class="box names"
-            foot={(narrowed) => <All of={narrowed} />}
-          >
-            {(model) => <One tone={tone()} model={model} />}
-          </Narrow>
+      <Show when={signedIn()} fallback={<SignIn title="Sign in to get it" />}>
+        <Show when={!list.error} fallback={<Failed text={list.error.message} again={refetch} />}>
+          <Show when={!list.loading} fallback={<div class="bone block" />}>
+            <Show when={chosen() || "any"} keyed>
+              <Narrow
+                of={shown()}
+                name={(model) => without(tone().title, model.name)}
+                title={tone().format === "ir" ? "responses" : "models"}
+                foot={(narrowed) => <All of={narrowed} />}
+              >
+                {(model) => <One tone={tone()} model={model} />}
+              </Narrow>
+            </Show>
+          </Show>
         </Show>
       </Show>
     </>
   );
 }
-
-const SignInFirst = () => (
-  <button type="button" class="wide strong" onClick={() => setSigning(true)}>
-    Sign in to get them
-  </button>
-);
 
 function One(properties: { tone: Tone; model: Model }) {
   const model = () => properties.model;
@@ -409,38 +382,44 @@ function One(properties: { tone: Tone; model: Model }) {
         .then((page) => page.data.filter((other) => other.tone_id !== model().tone_id))
         .catch(() => []),
   );
-  const go = () => {
+  const get = () => {
     const known = file();
-    if (known) use(known);
+    if (known) play(known);
     else download(properties.tone, model());
   };
+  const facts = () => (asked() ? Object.entries({ model: model().id, ...model().metadata }) : []);
   return (
     <div class="model">
-      <button type="button" class="text" aria-expanded={asked()} onClick={() => setAsked(!asked())}>
-        <b>{without(properties.tone.title, model().name)}</b>
-        <small>{size(properties.tone, model())}</small>
-        <Show when={asked()}>
-          <For each={[["Model", model().id], ...Object.entries(model().metadata ?? {})]}>
-            {([key, value]) => (
-              <small>
-                {String(key).replaceAll("_", " ")}: {String(value ?? "–")}
-              </small>
-            )}
-          </For>
+      <Row
+        title={without(properties.tone.title, model().name)}
+        lines={[
+          size(properties.tone, model()),
+          ...facts().map(([key, value]) => `${key.replaceAll("_", " ")}: ${value ?? "–"}`),
+        ]}
+        open={() => setAsked(!asked())}
+      >
+        <Show when={!busy()} fallback={<span class="tool spinner" role="status" aria-label="Saving" />}>
+          <Show
+            when={waiting() || !file()}
+            fallback={
+              <span class="tool kept" role="note" aria-label="On the pedal">
+                <Icon name="check" />
+              </span>
+            }
+          >
+            <button
+              type="button"
+              class="tool get"
+              classList={{ ready: !!waiting() }}
+              disabled={!formats[properties.tone.format]?.folder}
+              aria-label={`${waiting() ? "Play" : "Save"} ${model().name}`}
+              onClick={get}
+            >
+              <Icon name={waiting() ? "play" : "download"} />
+            </button>
+          </Show>
         </Show>
-      </button>
-      <Show when={!busy()} fallback={<div class="spinner" role="status" aria-label="Saving" />}>
-        <button
-          type="button"
-          class="tool get"
-          disabled={!formats[properties.tone.format]?.folder}
-          classList={{ ready: !!file() || !!waiting() }}
-          aria-label={`${file() || waiting() ? "Play" : "Save"} ${model().name}`}
-          onClick={go}
-        >
-          <Icon name={file() || waiting() ? "play" : "download"} />
-        </button>
-      </Show>
+      </Row>
       <For each={asked() && others()}>
         {(other) => (
           <button type="button" class="link" onClick={() => open(other.tone_id)}>

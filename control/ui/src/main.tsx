@@ -1,14 +1,18 @@
 import "./base.css";
 import { ErrorBoundary, For, type JSX, Match, Show, Switch, untrack } from "solid-js";
 import { render } from "solid-js/web";
-import { Board } from "./board";
+import { Board, clearBoard } from "./board";
 import { Asked } from "./controls";
-import { farewell, Icon, Missing, Questions, setTab, type Tab, tab, tuning } from "./parts";
+import { Icon } from "./icons";
+import { farewell, live, setTab, setTuning, type Tab, tab, tuning } from "./layers";
+import { forget, Missing, Questions } from "./parts";
 import { Pedal } from "./pedal";
 import { Presets, Saving } from "./presets";
 import { rigState, toast, unknown } from "./state";
+import { setTrail } from "./store";
 import { Tones } from "./tones";
 import { Tuner } from "./tuner";
+import { setAsked } from "./turn";
 
 const tabs: [Tab, string][] = [
   ["board", "Board"],
@@ -27,19 +31,38 @@ function Toast() {
   );
 }
 
+/** Closes whatever lies over the pages: what broke may be in there. */
+function clear() {
+  clearBoard();
+  setAsked();
+  forget();
+  setTuning(false);
+  setTrail([]);
+}
+
 /** Keeps what breaks to its page, and shows a way out. */
-const Safe = (properties: { page?: Tab; children: JSX.Element }) => (
+const Safe = (properties: { page: Tab; children: JSX.Element }) => (
   <ErrorBoundary
     fallback={(problem, again) => (
-      <section class="page" hidden={!!properties.page && tab() !== properties.page}>
-        <Missing icon="mute" title="This page stopped" text="The pedal plays on. Open the page again.">
-          <button type="button" class="wide strong" onClick={again}>
-            Open again
+      <section class="page" hidden={tab() !== properties.page}>
+        <Missing icon="restart" title="This page stopped" text="The pedal plays on.">
+          <button
+            type="button"
+            class="wide strong"
+            onClick={() => {
+              clear();
+              again();
+            }}
+          >
+            Open it again
           </button>
-          <button type="button" class="link" onClick={() => location.reload()}>
+          <button type="button" class="wide" onClick={() => location.reload()}>
             Start the app again
           </button>
-          <small class="dim">{String(problem?.message ?? problem)}</small>
+          <details>
+            <summary>Details</summary>
+            <small>{String(problem?.message ?? problem)}</small>
+          </details>
         </Missing>
       </section>
     )}
@@ -48,8 +71,23 @@ const Safe = (properties: { page?: Tab; children: JSX.Element }) => (
   </ErrorBoundary>
 );
 
+/** What lies over every page. When it breaks it goes, and the page under it stays. */
+const Over = (properties: { children: JSX.Element }) => (
+  <ErrorBoundary
+    fallback={(_, again) => {
+      queueMicrotask(() => {
+        clear();
+        again();
+      });
+      return null;
+    }}
+  >
+    {properties.children}
+  </ErrorBoundary>
+);
+
 const App = () => (
-  <Safe>
+  <>
     <Switch>
       <Match when={tab() === "board"}>
         <Safe page="board">
@@ -70,31 +108,35 @@ const App = () => (
     <Safe page="tones">
       <Tones />
     </Safe>
-    <nav>
-      <For each={tabs}>
-        {([name, title]) => (
-          <button type="button" aria-current={tab() === name ? "page" : undefined} onClick={() => setTab(name)}>
-            <Icon name={name} />
-            {title}
-            <Show when={name === "pedal" && !rigState()}>
-              <i class="dot" classList={{ bad: unknown() }} />
-            </Show>
-          </button>
-        )}
-      </For>
-    </nav>
-    <Show when={tuning()}>
-      <Tuner />
+    <Show when={!live()}>
+      <nav>
+        <For each={tabs}>
+          {([name, title]) => (
+            <button type="button" aria-current={tab() === name ? "page" : undefined} onClick={() => setTab(name)}>
+              <Icon name={name} />
+              {title}
+              <Show when={name === "pedal" && !rigState()}>
+                <i class="dot" classList={{ bad: unknown() }} />
+              </Show>
+            </button>
+          )}
+        </For>
+      </nav>
     </Show>
-    <Saving />
-    <Asked />
-    <Questions />
+    <Over>
+      <Show when={tuning()}>
+        <Tuner />
+      </Show>
+      <Saving />
+      <Asked />
+      <Questions />
+    </Over>
     <div role="status">
       <Show when={toast()} keyed>
         <Toast />
       </Show>
     </div>
-  </Safe>
+  </>
 );
 
 render(() => <App />, document.body);

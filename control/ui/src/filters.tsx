@@ -1,5 +1,6 @@
 import { createResource, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
-import { Search, Sheet, Switch } from "./parts";
+import { Sheet } from "./layers";
+import { Chip, Row, Search, Switch } from "./parts";
 import { change, feed, filter, nothing, setFilter, toggle } from "./search";
 import { formats } from "./store";
 import { names, type Search as Query, signedIn } from "./tone3000";
@@ -17,7 +18,7 @@ const one: Record<"format" | "architecture", [string, string][]> = {
   format: [["", "All"], ...Object.entries(formats).map(([name, now]): [string, string] => [name, now.title])],
   architecture: [
     ["", "All"],
-    ["2", "A2"],
+    ["2", "A2, the newest"],
     ["1", "A1"],
     ["custom", "Custom"],
   ],
@@ -52,11 +53,6 @@ export const chosen = (): { title: string; drop: Partial<Query> }[] => {
   ];
 };
 
-const Choice = (properties: { title: string; pressed: boolean; choose: () => void }) => (
-  <button type="button" class="chip" aria-pressed={properties.pressed} onClick={properties.choose}>
-    <span>{properties.title}</span>
-  </button>
-);
 const Part = (properties: { title: string; children: JSX.Element }) => (
   <section class="part">
     <h3>{properties.title}</h3>
@@ -67,11 +63,9 @@ const One = (properties: { title: string; key: One }) => (
   <Part title={properties.title}>
     <For each={one[properties.key]}>
       {([name, title]) => (
-        <Choice
-          title={title}
-          pressed={filter()[properties.key] === name}
-          choose={() => change({ [properties.key]: name })}
-        />
+        <Chip on={filter()[properties.key] === name} choose={() => change({ [properties.key]: name })}>
+          {title}
+        </Chip>
       )}
     </For>
   </Part>
@@ -80,17 +74,19 @@ const Many = (properties: { title: string; key: Many; of: [string, string][] }) 
   <Part title={properties.title}>
     <For each={properties.of}>
       {([name, title]) => (
-        <Choice
-          title={title}
-          pressed={filter()[properties.key].includes(name)}
+        <Chip
+          on={filter()[properties.key].includes(name)}
           choose={() => change({ [properties.key]: toggle(filter()[properties.key], name) })}
-        />
+        >
+          {title}
+        </Chip>
       )}
     </For>
   </Part>
 );
 
 export function Filters(properties: { close: () => void }) {
+  const [typed, setTyped] = createSignal("");
   const [words, setWords] = createSignal("");
   let timer = 0;
   onCleanup(() => clearTimeout(timer));
@@ -111,26 +107,26 @@ export function Filters(properties: { close: () => void }) {
   };
   return (
     <Sheet title="Filters" close={properties.close} full>
-      <One title="Kind of file" key="format" />
       <Many title="Gear" key="gears" of={Object.entries(gears)} />
-      <One title="Neural Amp Modeler architecture" key="architecture" />
+      <One title="Kind of file" key="format" />
+      <One title="Generation of models" key="architecture" />
       <Many title="Size of A1 models" key="sizes" of={Object.entries(sizes)} />
       <div class="box">
         <Show when={searching()}>
-          <div class="item">
-            <span>Calibrated models only</span>
+          <Row title="Calibrated models only">
             <Switch on={filter().calibrated} title="Calibrated only" set={(calibrated) => change({ calibrated })} />
-          </div>
+          </Row>
         </Show>
-        <div class="item">
-          <span>Verified creators only</span>
+        <Row title="Verified creators only">
           <Switch on={filter().verified} title="Verified only" set={(verified) => change({ verified })} />
-        </div>
+        </Row>
       </div>
       <Show when={signedIn()}>
         <Search
           title="Find makes and tags"
+          value={typed()}
           input={(text) => {
+            setTyped(text);
             clearTimeout(timer);
             timer = setTimeout(() => setWords(text), 400);
           }}

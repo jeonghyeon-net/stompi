@@ -1,11 +1,13 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
-import { About, Accounts, called, Me, setSigning, short, Verified } from "./account";
+import { About, Accounts, Me, SignIn, setSigning, short, Who } from "./account";
 import { chosen, Filters } from "./filters";
+import { Icon } from "./icons";
+import { tab } from "./layers";
 import { Saved } from "./library";
 import { Match } from "./match";
 import { Pages } from "./pages";
-import { Icon, Link, Missing, Picture, Search, tab } from "./parts";
-import { change, creator, feed, feeds, filter, show, showCreator } from "./search";
+import { Chip, Link, Missing, Row, Search } from "./parts";
+import { change, creator, feed, feeds, filter, show } from "./search";
 import { wifiState } from "./state";
 import { open, setStore, setWaiting, store, trail, waiting } from "./store";
 import { Bone, Card, Detail } from "./tone";
@@ -86,9 +88,7 @@ export function Tones() {
       <Show when={waiting()}>
         <div class="wanted">
           <span>Choose a tone for the board</span>
-          <button type="button" class="chip" onClick={() => setWaiting()}>
-            Cancel
-          </button>
+          <Chip choose={() => setWaiting()}>Cancel</Chip>
         </div>
       </Show>
       <main hidden={!store()}>
@@ -140,9 +140,14 @@ function Browse() {
   );
   let timer = 0;
   onCleanup(() => clearTimeout(timer));
+  const [typed, setTyped] = createSignal<string>(); // and not looked for yet
   const type = (query: string) => {
+    setTyped(query);
     clearTimeout(timer);
-    timer = setTimeout(() => change({ query }), 500);
+    timer = setTimeout(() => {
+      change({ query });
+      setTyped();
+    }, 500);
   };
   let seen = new Set<number>(); // a tone with A1 and A2 models is found twice
   const load = async (page: number) => {
@@ -163,7 +168,7 @@ function Browse() {
           <>
             <Search
               title={feed() === "creators" ? "Search creators" : "Search amps, pedals, cabinets"}
-              value={filter().query}
+              value={typed() ?? filter().query}
               input={type}
             >
               <Show when={feed() !== "creators"}>
@@ -178,12 +183,12 @@ function Browse() {
                 </button>
               </Show>
             </Search>
-            <div class="chips row feeds" ref={feedsRow}>
+            <div class="chips scrolling" ref={feedsRow}>
               <For each={Object.entries(feeds)}>
                 {([name, title]) => (
-                  <button type="button" class="chip" aria-pressed={feed() === name} onClick={() => show(name)}>
+                  <Chip on={feed() === name} choose={() => show(name)}>
                     {title}
-                  </button>
+                  </Chip>
                 )}
               </For>
             </div>
@@ -192,9 +197,11 @@ function Browse() {
       >
         {(who) => (
           <>
-            <button type="button" class="chip return" onClick={() => show("creators")}>
-              <Icon name="back" /> Creators
-            </button>
+            <div class="chips">
+              <Chip choose={() => show("creators")}>
+                <Icon name="back" /> Creators
+              </Chip>
+            </div>
             <About who={who()} />
           </>
         )}
@@ -209,14 +216,15 @@ function Browse() {
             </Show>
             <For each={chosen()}>
               {(one) => (
-                <button type="button" class="chip" aria-label={`Without ${one.title}`} onClick={() => change(one.drop)}>
+                <Chip label={`Without ${one.title}`} choose={() => change(one.drop)}>
                   {one.title} <Icon name="close" />
-                </button>
+                </Chip>
               )}
             </For>
           </div>
           <Pages
             key={JSON.stringify([feed(), filter(), signedIn()])}
+            still={!store()}
             load={load}
             class="grid spot"
             bone={<Bone />}
@@ -229,7 +237,7 @@ function Browse() {
             }
             icon={signedIn() && !chosen().length && !filter().query ? icons[feed()] : "search"}
           >
-            {(tone: Tone) => <Card tone={tone} open={() => open(tone.id)} />}
+            {(tone: Tone) => <Card tone={tone} open={() => open(tone.id, tone)} />}
           </Pages>
           <Show when={!signedIn()}>
             <Closed />
@@ -257,19 +265,12 @@ const Closed = () => (
     title="Sign in to TONE3000"
     text="With a free account you can search every tone, keep favorites, and get tones for the pedal."
   >
-    <button type="button" class="wide strong" onClick={() => setSigning(true)}>
-      Sign in
-    </button>
+    <SignIn title="Sign in" />
   </Missing>
 );
 
 const BoneRow = () => (
-  <div class="row">
-    <span class="avatar bone" />
-    <span class="text">
-      <span class="bone" />
-    </span>
-  </div>
+  <Row picture={<span class="avatar bone" />} title={<span class="bone" />} lines={[<span class="bone" />]} />
 );
 
 const Creators = () => (
@@ -279,25 +280,13 @@ const Creators = () => (
     </div>
     <Pages
       key={`${filter().query} ${creatorSort()}`}
+      still={!store()}
       load={(page) => creators(filter().query, creatorSort(), page)}
-      class="rows"
+      class="long"
       bone={<BoneRow />}
-      empty="Nobody has that name."
+      empty={filter().query ? "Nobody has that name." : "There is nobody here yet."}
     >
-      {(who: Creator) => (
-        <button type="button" class="row" onClick={() => showCreator(who)}>
-          <Picture class="avatar" of={who.avatar_url} icon="person" />
-          <span class="text">
-            <b class="who">
-              <span>{called(who)}</span> <Verified who={who} />
-            </b>
-            <small>
-              {who.tones_count} tones · {short(who.downloads_count)} downloads
-            </small>
-          </span>
-          <Icon name="next" />
-        </button>
-      )}
+      {(who: Creator) => <Who who={who} line={`${who.tones_count} tones · ${short(who.downloads_count)} downloads`} />}
     </Pages>
   </>
 );

@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { words } from "./packs";
-import { Search } from "./parts";
+import { Chip, Search } from "./parts";
 
 const few = 8;
 const order = new Intl.Collator("en", { numeric: true });
@@ -10,7 +10,6 @@ export function Narrow<Item>(properties: {
   of: Item[];
   name: (item: Item) => string;
   title: string;
-  class: string;
   start?: Item;
   children: (item: Item) => JSX.Element;
   foot?: (shown: Item[]) => JSX.Element;
@@ -66,41 +65,34 @@ export function Narrow<Item>(properties: {
           }}
         />
         <Show when={chosen().length || facets().length}>
-          <div class="chips row">
+          <div class="chips scrolling">
             <For each={chosen()}>
               {(one) => (
-                <button
-                  type="button"
-                  class="chip"
-                  aria-pressed="true"
-                  onClick={() => choose(chosen().filter((other) => other !== one))}
-                >
+                <Chip on choose={() => choose(chosen().filter((other) => other !== one))}>
                   {one.title}
-                </button>
+                </Chip>
               )}
             </For>
             <For each={facets()}>
               {([word, { title }]) => (
-                <button
-                  type="button"
-                  class="chip"
-                  aria-pressed="false"
-                  onClick={() => choose([...chosen(), { word, title }])}
-                >
+                <Chip on={false} choose={() => choose([...chosen(), { word, title }])}>
                   {title}
-                </button>
+                </Chip>
               )}
             </For>
           </div>
         </Show>
       </Show>
       <div
-        class={properties.class}
+        class="box long"
         ref={(list) =>
           requestAnimationFrame(() => start > 3 && list.children[start]?.scrollIntoView({ block: "center" }))
         }
       >
-        <For each={shown().slice(0, most())} fallback={<p class="dim center">Nothing has that name.</p>}>
+        <For
+          each={shown().slice(0, most())}
+          fallback={<p class="dim center none-found">Nothing here has that name.</p>}
+        >
           {properties.children}
         </For>
       </div>

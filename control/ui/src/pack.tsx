@@ -1,12 +1,13 @@
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { gears } from "./filters";
 import type { File } from "./gen/rig_pb";
+import { Icon } from "./icons";
+import { Sheet } from "./layers";
 import { Narrow } from "./narrow";
 import { bare, own, type Pack } from "./packs";
-import { type Action, ask, Icon, name, Sheet } from "./parts";
+import { type Action, ask, name, Row } from "./parts";
 import { act, presetName, rig, rigState } from "./state";
 import { again, formats, open, sort } from "./store";
-import "./pack.css";
 
 export const amount = (bytes: number) =>
   bytes < 1e6
@@ -49,82 +50,79 @@ function remove(title: string, files: File[]) {
   );
 }
 
-export function menu(file: File, alone: boolean) {
-  const title = bare(file.name);
-  const actions: Action[] = [
-    {
-      label: "Rename",
-      icon: "edit",
-      run: () =>
-        name("Rename", title, "Rename", (text) =>
-          act(() => rig.renameFile({ file, name: text + file.name.slice(title.length) })),
-        ),
-    },
-  ];
+/** What can be done with a file, and with its tone when that has no other. */
+function actions(file: File, alone: boolean): Action[] {
   const { source } = file;
-  if (source && alone) actions.push({ label: "Show on TONE3000", icon: "tones", run: () => open(source.tone) });
-  if (source) actions.push({ label: "Get it again", icon: "update", run: () => again(file) });
-  actions.push({ label: "Delete", icon: "trash", danger: true, run: () => remove(title, [file]) });
-  ask(title, actions);
+  const title = bare(file.name);
+  const rename = (text: string) => act(() => rig.renameFile({ file, name: text + file.name.slice(title.length) }));
+  return [
+    { label: "Rename", icon: "edit", run: () => name("Rename", title, "Rename", rename) },
+    ...(source ? [{ label: "Get it again", icon: "download", run: () => again(file) }] : []),
+    ...(source && alone ? [show(source.tone)] : []),
+    { label: "Delete", icon: "trash", danger: true, run: () => remove(title, [file]) },
+  ];
+}
+const show = (tone: number) => ({ label: "Show on TONE3000", icon: "tones", run: () => open(tone) });
+
+export function used(presets: number[]) {
+  const count = new Set(presets).size;
+  return count > 0 && `in ${count} preset${count > 1 ? "s" : ""}`;
 }
 
-export function packMenu(pack: Pack) {
-  const { source, title, files } = pack;
-  ask(title, [
-    ...(source ? [{ label: "Show on TONE3000", icon: "tones", run: () => open(source.tone) }] : []),
-    { label: `Delete all ${files.length}`, icon: "trash", danger: true, run: () => remove(title, files) },
-  ]);
-}
-
-/** Every file of a tone that is on the pedal. */
-export function Files(properties: {
-  pack: Pack;
-  playing?: string;
-  close: () => void;
-  choose: (file: File) => void;
-  manage?: boolean;
-}) {
+/** Every file of a tone that is on the pedal, to choose from, or to manage them. */
+export function Files(properties: { pack: Pack; playing?: string; close: () => void; choose?: (file: File) => void }) {
+  const files = () => properties.pack.files;
+  const source = () => properties.pack.source;
+  const alone = () => !properties.choose && files().length === 1;
+  const facts = (file: File) => [type(file), amount(file.size), used(file.presets)].filter(Boolean).join(" · ");
+  const mine = (): Action[] => {
+    const tone = source()?.tone;
+    if (properties.choose) return [];
+    if (alone()) return actions(files()[0], true);
+    const all = { label: `Delete all ${files().length}`, icon: "trash", danger: true };
+    return [...(tone ? [show(tone)] : []), { ...all, run: () => remove(properties.pack.title, files()) }];
+  };
   return (
-    <Sheet title={properties.pack.title} close={properties.close} full>
+    <Sheet title={properties.pack.title} close={properties.close} full={!alone()}>
       <p class="dim">
-        {[properties.pack.source?.creator, gears[properties.pack.source?.gear ?? ""]].filter(Boolean).join(" · ")}
+        {[source()?.creator, gears[source()?.gear ?? ""], alone() && facts(files()[0])].filter(Boolean).join(" · ")}
       </p>
-      <Narrow
-        start={properties.pack.files.find((file) => file.name === properties.playing)}
-        of={properties.pack.files}
-        name={own}
-        title={properties.pack.folder === "impulses" ? "responses" : "models"}
-        class="box names"
-      >
-        {(file) => (
-          <div class="named" classList={{ now: file.name === properties.playing }}>
-            <button
-              type="button"
-              aria-current={file.name === properties.playing}
-              onClick={() => properties.choose(file)}
-            >
-              <b>{own(file)}</b>
-              <small>
-                {[type(file), amount(file.size), file.presets.length && `in ${file.presets.length} presets`]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </small>
-            </button>
-            <Show
-              when={properties.manage}
-              fallback={
-                <Show when={file.name === properties.playing}>
-                  <Icon name="sound" />
+      <Show when={mine().length}>
+        <div class="box">
+          <For each={mine()}>
+            {(action) => (
+              <Row
+                picture={<Icon name={action.icon ?? ""} />}
+                title={action.label}
+                danger={action.danger}
+                open={() => action.run("")}
+              />
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show when={!alone()}>
+        <Narrow
+          start={files().find((file) => file.name === properties.playing)}
+          of={files()}
+          name={own}
+          title={properties.pack.folder === "impulses" ? "responses" : "models"}
+        >
+          {(file) => (
+            <Row
+              title={own(file)}
+              lines={[facts(file)]}
+              current={file.name === properties.playing}
+              end={
+                <Show when={!properties.choose || file.name === properties.playing}>
+                  <Icon name={properties.choose ? "sound" : "more"} />
                 </Show>
               }
-            >
-              <button type="button" class="tool" aria-label={`More for ${own(file)}`} onClick={() => menu(file, false)}>
-                <Icon name="more" />
-              </button>
-            </Show>
-          </div>
-        )}
-      </Narrow>
+              open={() => (properties.choose ? properties.choose(file) : ask(own(file), actions(file, false)))}
+            />
+          )}
+        </Narrow>
+      </Show>
     </Sheet>
   );
 }

@@ -30,6 +30,35 @@ export const bands = [
   { shape: "cut", frequency: "cut2", above: true },
 ];
 
+/** The controls that players look for side by side, where the pedal keeps them in another order. */
+export const orders: Record<string, string[]> = {
+  [neuralAmpModeler]: ["input", "gate", "tight", "bass", "middle", "treble", "presence", "mix", "level"],
+};
+
+/** From the guitar to the end: where a new block goes among the others. */
+export const flow = [
+  "filter",
+  "pitch",
+  "dynamics",
+  "drive",
+  "amplifier",
+  "cabinet",
+  "equalizer",
+  "modulation",
+  "delay",
+  "reverb",
+  "utility",
+];
+
+/** What TONE3000 has more of, by group: how to call it, and its gear there. */
+export const captured: Record<string, { title: string; gears: string[] }> = {
+  drive: { title: "pedals", gears: ["pedal"] },
+  amplifier: { title: "amps", gears: ["amp", "amp-cab"] },
+  cabinet: { title: "cabinets", gears: ["cab"] },
+  reverb: { title: "rooms", gears: ["space"] },
+  dynamics: { title: "studio gear", gears: ["outboard"] },
+};
+
 /** Boards to begin with. */
 export const starters = [
   { title: "Clean", kinds: ["compressor", "clean", "speaker-cabinet", "room"] },

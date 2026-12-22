@@ -2,7 +2,7 @@
   z-index: 7;
   align-items: center;
   padding-bottom: calc(16px + var(--bottom));
-  transition: background-color 120ms;
+  transition: background-color var(--quick);
 }
 
 .tuner.ok {
@@ -24,7 +24,7 @@
 }
 
 .meter .dial {
-  transition: opacity 300ms;
+  transition: opacity var(--quick);
 }
 
 .quiet .dial,
@@ -44,19 +44,19 @@
 .meter text {
   text-anchor: middle;
   dominant-baseline: middle;
-  font-size: 13px;
+  font-size: var(--small);
   font-weight: 600;
   fill: #2c2618;
 }
 
 .meter .sign {
-  font-size: 26px;
+  font-size: var(--headline);
   opacity: 0.6;
 }
 
 .needle {
   transform-origin: 180px 236px;
-  transition: transform 90ms linear;
+  transition: transform 140ms linear;
   fill: none;
   stroke: #1a1a1a;
   stroke-width: 2.5;
@@ -107,15 +107,9 @@
 }
 
 .says b {
-  font-size: 30px;
+  font-size: var(--headline);
   font-weight: 600;
   line-height: 1.2;
-}
-
-.stepper b {
-  font-size: 18px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .quiet .note b,
@@ -160,33 +154,35 @@
   width: calc(100% - 32px);
   max-width: 400px;
   display: grid;
-  grid-template-columns: 1.25fr 1fr;
+  grid-template-columns: 1.5fr 1fr;
   gap: 10px;
   padding-top: 20px;
 }
 
-.stepper,
+.settings[inert] {
+  opacity: 0.4;
+}
+
+.tuner .exact,
 .silence {
-  height: 60px;
-  border-radius: 999px;
+  min-height: var(--press);
+  border-radius: var(--round);
   background: var(--raised);
   color: var(--text);
 }
 
-.stepper {
-  display: grid;
+.tuner .exact {
+  gap: 0;
   grid-template-columns: 52px 1fr 52px;
 }
 
-.stepper button {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  line-height: 1.15;
+.tuner .exact label {
+  gap: 0;
 }
 
-.stepper small {
-  color: var(--dim);
+.tuner .exact input {
+  background: none;
+  font-size: var(--strong);
 }
 
 .silence {

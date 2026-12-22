@@ -1,15 +1,18 @@
-import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { Strip } from "./gear";
-import { type Action, Away, ask, Icon, Missing, name, Search, Sheet, setTab } from "./parts";
+import { Icon } from "./icons";
+import { Sheet, setTab } from "./layers";
+import { face, faces } from "./look";
+import { type Action, Away, ask, Missing, name, Search } from "./parts";
+import { createSorting, news } from "./sorting";
 import { act, library, presetName, rig, rigState, throttle } from "./state";
+import { chain, limit } from "./turn";
 import "./presets.css";
 
 const names = () => library()?.presets ?? [];
 const current = () => rigState()?.preset ?? -1;
 /** The places that have a preset. */
 const places = () => names().flatMap((text, place) => (text ? [place] : []));
-export const gear = (place: number) => library()?.gear[place]?.kinds ?? [];
-const now = () => rigState()?.chain.map((block) => block.kind) ?? [];
 
 const [wanted, setWanted] = createSignal<number>(); // ahead of the pedal, for fast steps
 export const playing = () => wanted() ?? current();
@@ -82,20 +85,24 @@ function menu(place: number) {
 export function Saving() {
   const [text, setText] = createSignal("");
   const [chosen, setPlace] = createSignal<number>();
+  const [busy, setBusy] = createSignal(false);
   const place = () => chosen() ?? Math.max(0, names().indexOf(""));
   const over = () => names()[place()];
-  const done = (at: number, called: string) => {
+  const done = async (at: number, called: string) => {
+    setBusy(true);
+    const kept = await keep(at, called);
+    setBusy(false);
+    if (!kept) return;
     setSaving(false);
     setText("");
     setPlace();
-    return keep(at, called);
   };
   return (
     <Show when={saving()}>
       <Sheet title="Save preset" close={() => setSaving(false)}>
-        <Strip kinds={now()} lit />
+        <Strip gear={chain.map(face)} lit />
         <Show when={current() >= 0}>
-          <button type="button" class="wide strong" onClick={() => done(current(), presetName())}>
+          <button type="button" class="wide strong" disabled={busy()} onClick={() => done(current(), presetName())}>
             Save “{presetName()}”
           </button>
           <p class="or">or keep it as another one</p>
@@ -131,7 +138,7 @@ export function Saving() {
             type="submit"
             class="wide"
             classList={{ strong: current() < 0, danger: !!over() }}
-            disabled={!text().trim()}
+            disabled={busy() || !text().trim()}
           >
             {over() ? `Replace “${over()}”` : "Save as new"}
           </button>
@@ -141,189 +148,100 @@ export function Saving() {
   );
 }
 
-const [drag, setDrag] = createSignal<{ from: number; to: number; y: number }>(); // in the order shown
-const [dropped, setDropped] = createSignal(false);
 let seenTo = 0; // how far the list was scrolled
+const gap = 12;
 
 export function Presets() {
   const [words, setWords] = createSignal("");
-  let list!: HTMLElement;
+  let page!: HTMLElement;
+  let list!: HTMLDivElement;
   const shown = () => places().filter((place) => names()[place].toLowerCase().includes(words().toLowerCase().trim()));
-  // The cards stay where they were dropped until the pedal has them there.
-  const settle = () => {
-    setDropped(false);
-    setDrag();
-  };
-  createEffect(on(library, () => dropped() && settle(), { defer: true }));
-  onCleanup(() => {
-    settle();
-    seenTo = list.scrollTop;
+  const stride = () => (list.firstElementChild?.clientHeight ?? 0) + gap;
+  const sorting = createSorting({
+    items: shown,
+    at: (index) => ({ x: 0, y: index * stride() }),
+    nearest: ({ y }) => limit(Math.round(y / stride()), 0, shown().length - 1),
+    drop: async (from, to) => {
+      const all = shown();
+      if (await act(() => rig.movePreset({ from: all[from], to: all[to] }))) await news(library);
+    },
+    page: () => page,
   });
-  onMount(() => list.scrollTo(0, seenTo));
-  const drop = async () => {
-    const moved = drag();
-    if (!moved || dropped()) return;
-    setDropped(true);
-    if (moved.to === moved.from) return setTimeout(settle, 150);
-    const all = shown();
-    if (!(await act(() => rig.movePreset({ from: all[moved.from], to: all[moved.to] })))) settle();
+  onMount(() => page.scrollTo(0, seenTo));
+  onCleanup(() => {
+    seenTo = page.scrollTop;
+  });
+  const shift = (place: number, index: number) => {
+    if (!sorting.lifted()) return;
+    const by = sorting.spot(place).y - index * stride();
+    return by ? `translateY(${by}px)` : undefined;
   };
   return (
     <section class="page">
       <header>
         <h1>Presets</h1>
       </header>
-      <main ref={list}>
+      <main ref={page}>
         <Search title="Search presets" value={words()} input={setWords} />
-        <div class="presets" classList={{ sorting: !!drag() }}>
+        <div class="presets" classList={{ sorting: !!sorting.lifted() }} ref={list}>
           <For
             each={shown()}
             fallback={
               <Show when={library()} fallback={<Away />}>
                 <Missing
-                  icon="presets"
+                  icon={words() ? "search" : "presets"}
                   title={words() ? "No preset has that name" : "No presets yet"}
                   text={words() ? undefined : "Build a sound on the board, then keep it here."}
                 />
               </Show>
             }
           >
-            {(place, at) => (
-              <Card
-                place={place}
-                at={at()}
-                count={shown().length}
-                list={list}
-                sortable={!words()}
-                drop={drop}
-                cancel={settle}
-              />
+            {(place, index) => (
+              <div
+                class="preset"
+                classList={{
+                  playing: place === current(),
+                  loose: sorting.lifted()?.item === place && sorting.lifted()?.loose,
+                }}
+                style={{ transform: shift(place, index()) }}
+              >
+                <button
+                  type="button"
+                  class="open"
+                  aria-current={place === current()}
+                  on:touchmove={{ passive: false, handleEvent: sorting.guard }}
+                  {...(words() ? {} : sorting.hand(place))}
+                  onClick={() => {
+                    if (!words() && !sorting.tapped()) return;
+                    if (place === current()) setTab("board");
+                    else load(place);
+                  }}
+                >
+                  <span class="line">
+                    <b>{place + 1}</b>
+                    <span class="short">{names()[place]}</span>
+                    <Show when={place === current() && rigState()?.changed}>
+                      <small>Edited</small>
+                    </Show>
+                  </span>
+                  <Strip gear={faces(library()?.gear[place])} lit={place === current()} />
+                </button>
+                <button
+                  type="button"
+                  class="tool"
+                  aria-label={`More for ${names()[place]}`}
+                  onClick={() => menu(place)}
+                >
+                  <Icon name="more" />
+                </button>
+              </div>
             )}
           </For>
         </div>
         <Show when={places().length > 1 && !words()}>
-          <p class="dim center credit">Hold a preset to move it.</p>
+          <p class="dim center credit">Hold a preset to move it</p>
         </Show>
       </main>
     </section>
-  );
-}
-
-/** A preset: tap to load it, hold to move it. */
-function Card(properties: {
-  place: number;
-  at: number;
-  count: number;
-  list: HTMLElement;
-  sortable: boolean;
-  drop: () => void;
-  cancel: () => void;
-}) {
-  let card!: HTMLDivElement;
-  let timer = 0;
-  let start = { x: 0, y: 0, scroll: 0 };
-  let finger = 0;
-  let held = false; // the click that ends it is none
-  const playing = () => properties.place === current();
-  const lifted = () => drag()?.from === properties.at;
-  const stride = () => card.offsetHeight + 12;
-  const follow = () => {
-    const y = finger - start.y + properties.list.scrollTop - start.scroll;
-    const to = Math.min(properties.count - 1, Math.max(0, properties.at + Math.round(y / stride())));
-    setDrag({ from: properties.at, to, y });
-  };
-  // A card held at an end of the list scrolls it.
-  const scroll = () => {
-    if (!held || dropped() || !lifted()) return;
-    const box = properties.list.getBoundingClientRect();
-    const [above, below] = [finger - box.top - 70, finger - box.bottom + 70];
-    const by = Math.min(0, above) || Math.max(0, below);
-    if (by) {
-      properties.list.scrollTop += by / 6;
-      follow();
-    }
-    requestAnimationFrame(scroll);
-  };
-  const down = (event: PointerEvent) => {
-    held = false;
-    if (!properties.sortable || drag() || (event.target as Element).closest(".tool")) return;
-    start = { x: event.clientX, y: event.clientY, scroll: properties.list.scrollTop };
-    finger = event.clientY;
-    timer = setTimeout(() => {
-      held = true;
-      card.setPointerCapture(event.pointerId);
-      navigator.vibrate?.(12);
-      follow();
-      requestAnimationFrame(scroll);
-    }, 350);
-  };
-  const move = (event: PointerEvent) => {
-    finger = event.clientY;
-    if (held && lifted()) follow();
-    else if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) clearTimeout(timer);
-  };
-  const up = () => {
-    clearTimeout(timer);
-    if (held) properties.drop();
-  };
-  const cancel = () => {
-    clearTimeout(timer);
-    if (held) properties.cancel();
-  };
-  onCleanup(() => clearTimeout(timer));
-  const shift = () => {
-    const moved = drag();
-    if (!moved) return;
-    if (lifted()) return `translateY(${dropped() ? (moved.to - moved.from) * stride() : moved.y}px) scale(1.02)`;
-    const by =
-      moved.from < properties.at && properties.at <= moved.to
-        ? -1
-        : moved.to <= properties.at && properties.at < moved.from
-          ? 1
-          : 0;
-    return by ? `translateY(${by * stride()}px)` : undefined;
-  };
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: only a finger moves it
-    <div
-      ref={card}
-      class="preset"
-      classList={{ playing: playing(), lifted: lifted(), landing: dropped() }}
-      style={{ transform: shift() }}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={cancel}
-      onContextMenu={(event) => event.preventDefault()}
-      on:touchmove={{ passive: false, handleEvent: (event) => held && event.preventDefault() }}
-    >
-      <button
-        type="button"
-        class="open"
-        aria-current={playing()}
-        onClick={() => {
-          if (held) return;
-          if (playing()) setTab("board");
-          else load(properties.place);
-        }}
-      >
-        <span class="line">
-          <b>{properties.place + 1}</b>
-          <span>{names()[properties.place]}</span>
-          <Show when={playing() && rigState()?.changed}>
-            <small>Edited</small>
-          </Show>
-        </span>
-        <Strip kinds={gear(properties.place)} lit={playing()} />
-      </button>
-      <button
-        type="button"
-        class="tool"
-        aria-label={`More for ${names()[properties.place]}`}
-        onClick={() => menu(properties.place)}
-      >
-        <Icon name="more" />
-      </button>
-    </div>
   );
 }

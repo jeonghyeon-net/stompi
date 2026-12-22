@@ -1,17 +1,39 @@
 import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
-import { ask, Icon, Link, Picture, Sheet } from "./parts";
+import { Icon } from "./icons";
+import { Sheet } from "./layers";
+import { ask, Face, Failed, Link, Row } from "./parts";
+import { showCreator } from "./search";
 import { act, say } from "./state";
 import { type Code, type Creator, me, signedIn, signIn, signOut } from "./tone3000";
 
 export const [signing, setSigning] = createSignal(false);
+export const SignIn = (properties: { title: string }) => (
+  <button type="button" class="wide strong" onClick={() => setSigning(true)}>
+    {properties.title}
+  </button>
+);
 const [account, setAccount] = createSignal(false);
 
 export const short = (count = 0) => Intl.NumberFormat("en", { notation: "compact" }).format(count);
 export const called = (who: Creator) => who.display_name || who.username;
-export const Verified = (properties: { who: Creator }) => (
-  <Show when={properties.who.is_verified}>
-    <Icon name="verified" />
-  </Show>
+/** The name of somebody, and whether TONE3000 knows them. */
+export const Name = (properties: { who: Creator }) => (
+  <>
+    {called(properties.who)}
+    <Show when={properties.who.is_verified}>
+      <Icon name="verified" />
+    </Show>
+  </>
+);
+/** Somebody in a list, and the way to what they made. */
+export const Who = (properties: { who: Creator; line: string }) => (
+  <Row
+    picture={<Face of={properties.who.avatar_url} />}
+    title={<Name who={properties.who} />}
+    lines={[properties.line]}
+    end={<Icon name="next" />}
+    open={() => showCreator(properties.who)}
+  />
 );
 
 export function Me() {
@@ -24,7 +46,7 @@ export function Me() {
       onClick={() => (signedIn() ? setAccount(true) : setSigning(true))}
     >
       <Show when={signedIn()} fallback={<Icon name="person" />}>
-        <Picture class="avatar" of={user()?.avatar_url} icon="person" />
+        <Face of={user()?.avatar_url} />
       </Show>
     </button>
   );
@@ -33,20 +55,20 @@ export function Me() {
 /** Who somebody is, and what they made. */
 export const About = (properties: { who: Creator }) => (
   <div class="about">
-    <Picture class="avatar" of={properties.who.avatar_url} icon="person" />
-    <h2 class="who">
-      <span>{called(properties.who)}</span> <Verified who={properties.who} />
+    <Face of={properties.who.avatar_url} />
+    <h2>
+      <Name who={properties.who} />
     </h2>
     <p class="dim">@{properties.who.username}</p>
     <Show when={properties.who.tones_count}>
-      <dl class="facts">
+      <dl class="numbers">
         <For
           each={
             [
               ["Tones", properties.who.tones_count],
               ["Models", properties.who.models_count],
               ["Downloads", properties.who.downloads_count],
-              ["Favorites", properties.who.favorites_count],
+              ["Likes", properties.who.favorites_count],
             ] as const
           }
         >
@@ -71,7 +93,7 @@ export const About = (properties: { who: Creator }) => (
 export const Accounts = () => (
   <>
     <Show when={signing()}>
-      <SignIn />
+      <Signing />
     </Show>
     <Show when={account()}>
       <Account />
@@ -79,7 +101,7 @@ export const Accounts = () => (
   </>
 );
 
-function SignIn() {
+function Signing() {
   const [code, setCode] = createSignal<Code>();
   const stop = new AbortController();
   onCleanup(() => stop.abort());
@@ -117,9 +139,7 @@ function Account() {
         when={user()}
         fallback={
           <Show when={!user.loading} fallback={<div class="spinner" />}>
-            <button type="button" class="wide" onClick={refetch}>
-              TONE3000 does not answer. Try again
-            </button>
+            <Failed text="TONE3000 does not answer." again={refetch} />
           </Show>
         }
       >

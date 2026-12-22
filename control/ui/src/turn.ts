@@ -1,4 +1,4 @@
-import { createEffect, createRoot, createSignal, on } from "solid-js";
+import { createEffect, createRoot, createSignal, on, untrack } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import type { Block } from "./gen/rig_pb";
 import { act, format, position, type Range, rig, rigState, throttle, valueAt } from "./state";
@@ -10,11 +10,73 @@ const [turned, setTurned] = createStore<Record<string, number | undefined>>({});
 const latest = new Map<string, number>(); // when each was turned
 const senders = new Map<string, (value: number) => void>();
 
+/** The pedal does not send the chain again when a knob turns, so the app keeps the value until it does. */
+export const value = (block: Block, parameter: number) =>
+  turned[`${block.id}:${parameter}`] ?? block.values[parameter] ?? 0;
+
+export function turn({ id }: { id: number }, parameter: number, to: number) {
+  const key = `${id}:${parameter}`;
+  latest.set(key, performance.now());
+  setTurned(key, to);
+  if (!senders.has(key))
+    senders.set(
+      key,
+      throttle(send(id, parameter), () => setTurned(key, undefined)),
+    );
+  senders.get(key)?.(to);
+}
+
+/** Once the pedal has a value, it is the one to come back to when it refuses the next. */
+const send = (id: number, param: number) => async (value: number) => {
+  try {
+    await rig.set({ id, param, value });
+    setChain((block) => block.id === id, "values", param, value);
+  } catch (problem) {
+    if (find(id)) throw problem; // or the block just went
+  }
+};
+
+const find = (id: number) => chain.find((block) => block.id === id);
+
+/** Turns a block on or off at once, and back if the pedal does not. */
+export async function flip({ id, on }: Block) {
+  const show = (to: boolean) => setChain((block) => block.id === id, "on", to);
+  knock(12);
+  show(!on);
+  if (!(await act(() => rig.switch({ id, on: !on })))) show(on);
+}
+
+/** Something that a hand can turn: of a block, or of the pedal. */
+export type Hold = {
+  range: Range;
+  value: () => number;
+  set: (to: number) => void;
+  block?: number;
+  ends?: [string, string]; // what its smallest and its largest value mean
+  step?: number;
+};
+
+/** A knob of a block, by the number of the block: it may be in a sheet when the block goes. */
+export const knob = (id: number, parameter: number, range: Range): Hold => ({
+  range,
+  block: id,
+  value: () => {
+    const block = find(id);
+    return block ? value(block, parameter) : range.defaultValue;
+  },
+  set: (to) => void (find(id) && turn({ id }, parameter, to)),
+});
+
+/** What is open to be set precisely, or chosen from a list. */
+export const [asked, setAsked] = createSignal<Hold>();
+
 createRoot(() =>
   createEffect(
     on(rigState, (state) => {
-      if (!state) return;
+      if (!state) return setAsked(); // nobody would hear it
       setChain(reconcile(state.chain, { key: "id" }));
+      const block = untrack(asked)?.block;
+      if (block !== undefined && !find(block)) setAsked();
       // a value on its way to the pedal is newer than the state
       for (const [key, time] of latest)
         if (performance.now() - time > 500) {
@@ -26,37 +88,6 @@ createRoot(() =>
   ),
 );
 
-/** The pedal does not send the chain again when a knob turns, so the app keeps the value until it does. */
-export const value = (block: Block, parameter: number) =>
-  turned[`${block.id}:${parameter}`] ?? block.values[parameter] ?? 0;
-
-export function turn(block: Block, parameter: number, to: number) {
-  const id = block.id;
-  const key = `${id}:${parameter}`;
-  latest.set(key, performance.now());
-  setTurned(key, to);
-  if (!senders.has(key))
-    senders.set(
-      key,
-      throttle((value) => rig.set({ id, param: parameter, value })),
-    );
-  senders.get(key)?.(to);
-}
-
-/** Turns a block on or off at once, and back if the pedal does not. */
-export async function flip({ id, on }: Block) {
-  const show = (to: boolean) => setChain((block) => block.id === id, "on", to);
-  knock(12);
-  show(!on);
-  if (!(await act(() => rig.switch({ id, on: !on })))) show(on);
-}
-
-/** Something that a hand can turn. */
-export type Hold = { range: Range; value: () => number; set: (to: number) => void };
-
-/** What is open to be set precisely, or chosen from a list. */
-export const [asked, setAsked] = createSignal<Hold>();
-
 export const limit = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** How far something is turned, from 0 to 1. */
@@ -66,23 +97,34 @@ export const portion = (hold: Hold) => limit(position(hold.range, hold.value()),
 export const move = (hold: Hold, by: number) => hold.set(valueAt(hold.range, portion(hold) + by));
 
 /** Turns something by the smallest step that people hear and read. */
-export function nudge({ range, value, set }: Hold, by: 1 | -1) {
+export function nudge({ range, value, set, step }: Hold, by: 1 | -1) {
   const span = range.log ? value() * 2 : range.max - range.min;
-  const step = 10 ** Math.floor(Math.log10(span / 50));
-  set(limit((Math.round(value() / step) + by) * step, range.min, range.max));
+  const size = step ?? 10 ** Math.floor(Math.log10(span / 50));
+  set(limit((Math.round(value() / size) + by) * size, range.min, range.max));
 }
 
 const notes: Record<string, string> = { ".": " dotted", t: " triplet" };
-export const noteName = (choice: string) => choice.replace(/(\/\d+)([.t])$/, (_, note, ending) => note + notes[ending]);
+export const noteName = (choice: string) =>
+  choice === "led" ? "LED" : choice.replace(/(\/\d+)([.t])$/, (_, note, ending) => note + notes[ending]);
+
+/** How long a note of the tempo is, in seconds: "1/8." has the dot of a dotted one. */
+export function lasting(note: string, tempo: number) {
+  const [, above, below, ending] = note.match(/^(\d+)\/(\d+)([.t]?)$/) ?? [];
+  return (240 / tempo) * (+above / +below) * (ending === "." ? 1.5 : ending === "t" ? 2 / 3 : 1);
+}
 
 /** A value as people read it, and its unit. */
 export function describe(range: Range, value: number): [string, string] {
-  if (range.choices.length) return [noteName(format(range, value)), ""];
+  if (range.choices.length) {
+    const choice = noteName(format(range, value));
+    const [, number, unit] = choice.match(/^([\d.]+) ?(Hz|%)$/) ?? [choice, choice, ""];
+    return [number, unit];
+  }
   const size = Math.abs(value);
   const text = (digits: number, unit = range.unit, over = 1): [string, string] => {
     const number = (size / over).toFixed(digits);
     const sign = +number === 0 ? "" : value < 0 ? "−" : range.min < 0 && range.max > 0 ? "+" : "";
-    return [sign + number, unit];
+    return [sign + number, +number === 1 ? unit.replace(/(\w{3})s$/, "$1") : unit];
   };
   switch (range.unit) {
     case "Hz":
@@ -95,6 +137,7 @@ export function describe(range: Range, value: number): [string, string] {
       return text(size >= 10 ? 1 : 2);
     case "dB":
     case "dBu":
+    case "Hz for A":
       return text(1);
     case "":
       return text(range.log || range.max - range.min <= 10 ? 1 : 0);
@@ -119,7 +162,63 @@ export const spoken = (hold: Hold) => ({
 /** A short knock in the hand, on the phones that can. */
 export const knock = (length: number) => navigator.vibrate?.(length);
 
+const steps: Record<string, number> = {
+  ArrowUp: 0.01,
+  ArrowRight: 0.01,
+  ArrowDown: -0.01,
+  ArrowLeft: -0.01,
+  PageUp: 0.1,
+  PageDown: -0.1,
+  Home: -1,
+  End: 1,
+};
+/** Turns something from a keyboard, and what lies across it with the arrows to the sides. */
+export const keys =
+  (hold: Hold, across = hold) =>
+  (event: KeyboardEvent) => {
+    const by = steps[event.key];
+    if (event.key === "Enter") setAsked(hold);
+    else if (by) move(/Left|Right/.test(event.key) ? across : hold, by);
+    else return;
+    event.preventDefault();
+  };
+
 type Touch = PointerEvent & { currentTarget: HTMLElement };
+
+/**
+ * Lets a finger draw in a field that sets several values. It begins once the finger moves, so that nobody changes
+ * a sound by touching it, and what the phone takes back leaves the values as they were.
+ */
+export function draw(holds: () => Hold[], go: (event: Touch, first: boolean) => void, tap = false) {
+  let start: { x: number; y: number } | undefined;
+  let before: number[] | undefined;
+  const begin = (event: Touch) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    before = holds().map((hold) => hold.value());
+    go(event, true);
+  };
+  const end = () => {
+    start = undefined;
+    before = undefined;
+  };
+  return {
+    onPointerDown: (event: Touch) => {
+      start = { x: event.clientX, y: event.clientY };
+    },
+    onPointerMove: (event: Touch) => {
+      if (before) go(event, false);
+      else if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) begin(event);
+    },
+    onPointerUp: (event: Touch) => {
+      if (tap && start && !before) begin(event);
+      end();
+    },
+    onPointerCancel: () => {
+      before?.forEach((value, index) => void holds()[index].set(value));
+      end();
+    },
+  };
+}
 
 const travel = 220; // points of a drag that turn a knob all the way
 
@@ -170,29 +269,13 @@ export function slide(hold: Hold, round = false) {
     state = "";
   };
   const up = (event: Touch) => {
-    if (state === "touched") setAsked(hold);
+    if (state === "touched" && !event.currentTarget.closest("[inert]")) setAsked(hold);
     leave(event);
   };
   // the page took the touch, to scroll
   const cancel = (event: Touch) => {
     if (state === "turning") hold.set(first);
     leave(event);
-  };
-  const key = (event: KeyboardEvent) => {
-    const by: Record<string, number> = {
-      ArrowUp: 0.01,
-      ArrowRight: 0.01,
-      ArrowDown: -0.01,
-      ArrowLeft: -0.01,
-      PageUp: 0.1,
-      PageDown: -0.1,
-      Home: -1,
-      End: 1,
-    };
-    if (event.key === "Enter") setAsked(hold);
-    else if (by[event.key]) go(portion(hold) + by[event.key]);
-    else return;
-    event.preventDefault();
   };
   return {
     role: "slider" as const,
@@ -201,6 +284,6 @@ export function slide(hold: Hold, round = false) {
     onPointerMove: drag,
     onPointerUp: up,
     onPointerCancel: cancel,
-    onKeyDown: key,
+    onKeyDown: keys(hold),
   };
 }

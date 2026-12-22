@@ -1,0 +1,65 @@
+const circle = (x: number, y: number, radius: number) =>
+  `M${x - radius} ${y}a${radius} ${radius} 0 1 0 ${2 * radius} 0a${radius} ${radius} 0 1 0 ${-2 * radius} 0`;
+const paths: Record<string, string> = {
+  board: `M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2${circle(9, 8, 1.6)}${circle(15, 8, 1.6)}${circle(12, 16, 2)}`,
+  presets: "M4 9.5h16v10H4zM6 6.5h12M8 3.5h8M8 13h.01M11 13h5M8 16h.01M11 16h5",
+  tones: "M3 8h18v11H3zM8 8V5.5h8V8M3 13h18M7 16h.01M10.5 16h.01M14 16h.01M17.5 16h.01",
+  pedal: `M3 7h18v11H3z${circle(8, 12.5, 2)}${circle(16, 12.5, 2)}M8 12.5v-2M16 12.5l1.4-1.4M7 4.5V7M17 4.5V7`,
+  tuner: "M12 21v-8M8 3v6a4 4 0 0 0 8 0V3",
+  adjust: `M4 7h9M17 7h3M4 17h3M11 17h9${circle(15, 7, 2)}${circle(9, 17, 2)}`,
+  power: "M12 3v8M7 6.5a7 7 0 1 0 10 0",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  copy: "M8 8h11v11H8zM5 15V5h10",
+  live: "M9 13V5.5a2 2 0 0 1 4 0V11l4.5 1.2a2 2 0 0 1 1.5 2.3L18 20h-7l-4.5-5a1.6 1.6 0 0 1 2.5-2M3 5.5a8 8 0 0 1 3-3M19 5.5a8 8 0 0 0-3-3",
+  back: "M15 5l-7 7 7 7",
+  next: "M9 5l7 7-7 7",
+  close: "M6 6l12 12M18 6L6 18",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  more: `${circle(6, 12, 0.5)}${circle(12, 12, 0.5)}${circle(18, 12, 0.5)}`,
+  play: "M8 5.5v13l10.5-6.5z",
+  outside: "M9 6h9v9M18 6L6 18",
+  edit: "M5 19l1-4L16 5l3 3L9 18z",
+  trash: "M5 7h14M9 7V4.5h6V7M7 7l1 13h8l1-13",
+  download: "M12 4v11M7.5 10.5L12 15l4.5-4.5M6 19.5h12",
+  search: `${circle(10.5, 10.5, 6)}M15 15l5 5`,
+  person: `${circle(12, 8, 4)}M4.5 20.5c0-4 3.5-6 7.5-6s7.5 2 7.5 6`,
+  star: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z",
+  list: "M7 10l5 5 5-5",
+  microphone: "M9 4h6v10H9zM5 11a7 7 0 0 0 14 0M12 18v3",
+  heart: "M12 20C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 15 12 20z",
+  verified:
+    "M12 3l2.5 2 3.2-.2.8 3.1 2.5 2-1.2 3 .4 3.2-3.1.9-1.9 2.6-3.2-1.1-3.2 1.1L7 17l-3.1-.9.4-3.2-1.2-3 2.5-2 .8-3.1 3.2.2zM8.5 12l2.5 2.5 4.5-5",
+  wave: "M3 12h2M8 7v10M12 4v16M16 8v8M19 12h2",
+  swap: "M4 8h14l-4-4M20 16H6l4 4",
+  levels: "M5 20v-6M5 10V4M12 20v-9M12 7V4M19 20v-4M19 12V4M3 12h4M10 9h4M17 14h4",
+  wifi: "M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.3a4.3 4.3 0 0 1 6 0M12 19.5h.01",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  update: `${circle(12, 12, 8.5)}M12 16V8M8.5 11.5L12 8l3.5 3.5`,
+  restart: "M20 12a8 8 0 1 1-2.5-5.8M20 4v4.5h-4.5",
+  undo: "M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4",
+  timer: `${circle(12, 13.5, 7)}M12 13.5V9.5M10 3h4M12 3v3.5`,
+  bypass: `${circle(12, 12, 8)}M6.3 6.3l11.4 11.4`,
+  log: "M5 6h14M5 10h14M5 14h9M5 18h6",
+  mono: `${circle(9, 12, 5)}${circle(15, 12, 5)}`,
+  sound: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11",
+  mute: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5",
+  dynamics: "M4 18h4l4-12 4 12h4",
+  drive: "M4 12h4l2-6 4 12 2-6h4",
+  amplifier: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M6 14h12",
+  cabinet: "M4 4h16v16H4zM12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
+  equalizer: "M6 4v16M12 4v16M18 4v16M4 14h4M10 8h4M16 12h4",
+  filter: "M3 8h8c4 0 5 10 10 10",
+  modulation: "M3 12c3-6 6-6 9 0s6 6 9 0",
+  pitch: "M9 18V6l10-2v12M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0M19 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+  delay: "M4 12h2M9 12h2M14 12h2M19 12h1M4 8v8",
+  reverb:
+    "M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16",
+  utility: "M4 8h10M18 8h2M4 16h2M10 16h10M16 6v4M8 14v4",
+};
+
+export const Icon = (properties: { name: string }) => (
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d={paths[properties.name] ?? paths.utility} />
+  </svg>
+);

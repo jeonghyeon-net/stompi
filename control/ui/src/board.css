@@ -1,53 +1,30 @@
 .board header {
-  height: calc(64px + var(--top));
-  padding-right: 16px;
+  min-height: calc(64px + var(--top));
+  padding-right: var(--edge);
   gap: 12px;
 }
 
 .preset-name {
   flex: 1;
-  height: 100%;
+  align-self: stretch;
   text-align: left;
 }
 
 .preset-name h1 {
-  font-size: 24px;
+  --lines: 1;
+  font-size: var(--headline);
   line-height: 1.15;
 }
 
-.preset-name small {
-  display: block;
-  color: var(--dim);
-}
-
-/* The board while the feet play. */
-
-.board .live {
-  height: calc(112px + var(--top));
-  align-items: center;
-}
-
-.live b {
-  font-size: 28px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--accent);
-}
-
-.live h1 {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-size: clamp(30px, 10vw, 44px);
-  line-height: 1.05;
-  white-space: normal;
+.preset-name .long {
+  --lines: 2;
+  font-size: var(--strong);
 }
 
 .save {
-  height: 44px;
+  min-height: var(--touch);
   padding: 0 20px;
-  border-radius: 999px;
+  border-radius: var(--round);
   background: var(--raised);
   color: var(--dim);
   font-weight: 600;
@@ -55,140 +32,208 @@
 
 .save.lit {
   background: var(--accent);
-  color: #15120a;
+  color: var(--ink);
 }
 
-.facts-line > .danger {
-  text-wrap: balance;
+/* The board while the feet play. */
+
+.board .live header,
+.board header.live {
+  min-height: calc(112px + var(--top));
 }
 
-.facts-line {
-  flex: none;
-  height: 44px;
-  margin: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  color: var(--dim);
-  font-size: 13px;
-  font-weight: 500;
+.live b {
+  font-size: var(--headline);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.live h1 {
+  font-size: var(--display);
+  line-height: 1.05;
+}
+
+.live h1.long {
+  font-size: var(--headline);
+}
+
+.board .power,
+.hint {
+  margin: 0 var(--edge) 8px;
+}
+
+.hint {
+  flex: none;
+  color: var(--dim);
+  font-size: var(--small);
+  text-align: center;
 }
 
 .dock {
   flex: none;
   display: grid;
-  grid-template-columns: 96px 1fr repeat(3, 56px);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
-  padding: 0 var(--edge) 12px;
+  padding: 4px var(--edge) 12px;
 }
 
 .dock > * {
-  height: 56px;
-  display: grid;
-  place-items: center;
-  border-radius: 18px;
+  min-height: var(--press);
+  border-radius: var(--radius);
   background: var(--raised);
 }
 
-@media (width < 360px) {
-  .dock {
-    grid-template-columns: 88px minmax(0, 1fr) repeat(3, 44px);
-    gap: 6px;
-  }
-
-  .dock:not(.feet) .tempo i {
-    display: none;
-  }
+.dock button:active {
+  background: #33383e;
 }
 
-.dock [aria-pressed="true"] {
-  background: var(--on);
-  color: #0c1a0c;
+.dock small {
+  font-size: var(--tiny);
+  line-height: 1.2;
 }
 
-.dock .steps-pair {
-  grid-template-columns: 1fr 1fr;
-  overflow: hidden;
-}
-
-.dock.feet {
-  grid-template-columns: 1fr repeat(2, 72px);
-}
-
-.feet .steps-pair {
-  grid-column: 1 / -1;
-  gap: 8px;
-  height: 116px;
-  border-radius: 0;
-  background: none;
-}
-
-/* What the feet need least gives way to a long chain. */
-.crowded .live {
-  height: calc(72px + var(--top));
-}
-
-.crowded .live h1 {
-  -webkit-line-clamp: 1;
-  font-size: 32px;
-}
-
-.crowded .feet .steps-pair {
-  height: 72px;
-}
-
-.crowded .feet .steps-pair .icon {
-  width: 24px;
-  height: 24px;
-}
-
-.crowded p.facts-line {
-  display: none;
-}
-
-.feet .steps-pair button {
-  align-content: center;
-  gap: 6px;
-  padding: 0 12px;
-  border-radius: 22px;
-  background: var(--raised);
-}
-
-.feet .steps-pair .icon {
-  width: 44px;
-  height: 44px;
-}
-
-.feet .steps-pair small {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--dim);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.steps-pair button {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-items: center;
-}
-
-.dock .add {
-  background: var(--accent);
-  color: #15120a;
-}
-
-.dock .tempo {
+.level,
+.tempo {
+  min-height: var(--touch);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 18px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.level {
+  grid-column: span 3;
+  gap: 10px;
+  font-size: var(--small);
+}
+
+.level .icon {
+  color: var(--dim);
+}
+
+.level.alarm,
+.level.alarm .icon {
+  color: var(--danger);
+}
+
+.dock .tempo {
+  grid-column: span 2;
+  font-size: var(--strong);
+}
+
+.tempo small {
+  margin-left: -3px;
+  color: var(--dim);
+}
+
+.word {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.word small {
+  color: var(--soft);
+}
+
+.steps {
+  position: relative;
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.steps button {
+  display: grid;
+  place-items: center;
+}
+
+.dock:not(.live) .steps button {
+  padding-bottom: 14px;
+}
+
+.steps > small {
+  position: absolute;
+  inset: auto 0 6px;
+  color: var(--soft);
+  text-align: center;
+  pointer-events: none;
+}
+
+.dock .add,
+.dock .done {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.dock .add small,
+.dock .done small {
+  color: inherit;
+}
+
+.dock .add:active,
+.dock .done:active {
+  background: #e09a35;
+}
+
+.dock.live {
+  grid-template-columns: repeat(3, 1fr);
+  padding-bottom: calc(12px + var(--bottom));
+}
+
+.live .steps {
+  grid-column: 1 / -1;
+  gap: 8px;
+  background: none;
+}
+
+.live .steps button {
+  min-height: 116px;
+  align-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: var(--bend);
+  background: var(--raised);
+}
+
+.live .steps .icon {
+  width: var(--touch);
+  height: var(--touch);
+}
+
+.live .steps small {
+  --lines: 1;
+  color: var(--soft);
+  font-size: var(--body);
+}
+
+.live .tempo {
+  grid-column: auto;
+}
+
+/* What the feet need least gives way to a long chain, and on a small phone. */
+.crowded .live h1 {
+  --lines: 1;
+  font-size: var(--headline);
+}
+
+.board.crowded header.live {
+  min-height: calc(var(--press) + var(--top));
+}
+
+.crowded .live .steps button {
+  min-height: 72px;
+  gap: 0;
+}
+
+.crowded .live .steps .icon {
+  width: 24px;
+  height: 24px;
 }
 
 .tempo i,
@@ -211,12 +256,28 @@
   }
 }
 
+.beat-pad {
+  min-height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: var(--bend);
+  background: var(--raised);
+  font-size: var(--headline);
+  font-weight: 600;
+}
+
+.beat-pad:active {
+  background: rgb(255 181 71 / 0.35);
+}
+
 /* Without blocks */
 
 .empty {
   flex: 1;
   min-height: 0;
-  padding: 0 16px;
+  padding: 0 var(--edge);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -229,95 +290,55 @@
 .empty > p {
   max-width: 20rem;
   color: var(--dim);
+  text-wrap: balance;
 }
 
 .starters {
   width: 100%;
-  margin-top: 16px;
+  margin-top: 8px;
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
 .starters button {
-  height: 72px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  padding: 10px 8px 14px;
+  display: grid;
+  gap: 4px;
   border-radius: var(--radius);
   background: var(--surface);
 }
 
-.starters span {
-  order: 1;
-  display: flex;
-}
-
-.starters .gear {
-  width: 40px;
-  height: 52px;
-}
-
 .starters b {
-  font-size: 17px;
   font-weight: 600;
 }
 
-/* The tempo */
+@media (height < 640px) {
+  .board header.live {
+    min-height: calc(72px + var(--top));
+  }
 
-.tempo-sheet {
-  display: grid;
-  grid-template-columns: 72px 1fr 72px;
-  align-items: center;
-  gap: 16px;
-  padding-bottom: 8px;
-}
+  .live h1 {
+    font-size: var(--headline);
+  }
 
-.tempo-sheet .beats {
-  background: none;
-  font-size: min(64px, 17vw);
-  font-weight: 600;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
+  .live .steps button {
+    min-height: 88px;
+  }
 
-.beats small {
-  display: block;
-  color: var(--dim);
-  font-size: 16px;
-}
+  .starters button {
+    padding: 6px 8px 8px;
+  }
 
-.tempo-sheet .beat-pad {
-  grid-column: 1 / -1;
-  height: 140px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  border-radius: 22px;
-  background: #282c31;
-  font-size: 24px;
-  font-weight: 600;
-}
-
-.tempo-sheet .beat-pad:active {
-  background: rgb(255 181 71 / 0.35);
-}
-
-/* Last, as they are stronger than what is before. */
-
-.dock button:active {
-  background: #33383e;
-}
-
-.dock .add:active {
-  background: #e09a35;
+  .starters .strip {
+    height: 48px;
+  }
 }
 
 @media (width >= 600px) {
   .dock {
-    width: calc(100% - 2 * var(--edge));
-    max-width: 600px;
+    width: 100%;
+    max-width: 632px;
     margin-inline: auto;
   }
 }

@@ -1,34 +1,31 @@
 .presets {
   display: grid;
+  grid-auto-rows: 1fr;
   gap: 12px;
 }
 
 .preset {
   position: relative;
-  height: 104px;
   border-radius: var(--radius);
-  background: linear-gradient(#1a1d20, #131518);
+  background: var(--panel);
   box-shadow: inset 0 1px rgb(255 255 255 / 0.05);
   content-visibility: auto;
-  contain-intrinsic-height: 104px;
+  contain-intrinsic-height: auto 112px;
 }
 
 .preset.playing {
-  background: linear-gradient(#26231d, #16171a);
-  box-shadow: inset 0 0 0 1px rgb(255 181 71 / 0.5);
+  background: linear-gradient(#2a261d, #17181b);
+  box-shadow: inset 0 0 0 1.5px rgb(255 181 71 / 0.6);
 }
 
 .sorting .preset {
   transition: transform var(--quick);
 }
 
-.preset.lifted {
+.sorting .preset.loose {
   z-index: 1;
   background: var(--raised);
   box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
-}
-
-.sorting .preset.lifted:not(.landing) {
   transition: none;
 }
 
@@ -37,7 +34,8 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 4px 0 0;
+  justify-content: space-between;
+  padding: 4px 0 6px;
   text-align: left;
 }
 
@@ -45,23 +43,18 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 44px;
+  min-height: var(--touch);
   padding: 0 52px 0 16px;
-  font-size: 17px;
+  font-size: var(--strong);
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.15;
 }
 
 .preset .line b {
   min-width: 18px;
-  font-size: 13px;
+  font-size: var(--small);
   font-variant-numeric: tabular-nums;
   color: var(--dim);
-}
-
-.preset .line span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .preset .line small,
@@ -81,19 +74,9 @@
   color: var(--dim);
 }
 
-.preset .strip {
-  margin: 0 12px;
-}
-
-.ask {
-  display: grid;
-  gap: 12px;
-}
-
 .or {
-  margin-top: 4px;
-  text-align: center;
   color: var(--dim);
+  text-align: center;
 }
 
 .place {

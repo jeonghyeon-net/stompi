@@ -41,7 +41,7 @@ export function Gear(properties: { kind: string; on?: boolean; photo?: string })
   const source = () => {
     if (properties.photo && there(properties.photo)) return properties.photo;
     const own = `gear/${properties.kind}.webp`;
-    // a cabinet without a picture of its own looks like any cabinet
+    // a cabinet that nobody knows looks like any cabinet
     return there(own) === false ? own.replace(/-\d+\.webp$/, ".webp") : own;
   };
   return (
@@ -55,9 +55,9 @@ export function Gear(properties: { kind: string; on?: boolean; photo?: string })
   );
 }
 
-/** The gear of a chain in a row, which glows with the signal of the one that plays. */
-export const Strip = (properties: { kinds: string[]; lit?: boolean }) => (
-  <div class="strip" classList={{ lit: properties.lit }} style={{ "--count": properties.kinds.length }}>
-    <For each={properties.kinds}>{(kind) => <Gear kind={kind} />}</For>
+/** The gear of a chain in a row, on a cable that glows for the one that plays. */
+export const Strip = (properties: { gear: { kind: string; on?: boolean; photo?: string }[]; lit?: boolean }) => (
+  <div class="strip" classList={{ lit: properties.lit }}>
+    <For each={properties.gear}>{(face) => <Gear {...face} />}</For>
   </div>
 );

@@ -8,32 +8,33 @@
     opacity var(--quick);
 }
 
-/* The pictures have a shadow around the gear. */
+/* The pictures have a shadow around the gear. All have their jacks as high, so that one cable fits them. */
 .gear > img {
   position: absolute;
   inset: -5%;
   width: 110%;
   height: 110%;
   object-fit: contain;
+  object-position: 50% 38%;
   pointer-events: none;
 }
 
 /* A photograph: all are as large as each other. */
 .gear.shot > img {
-  inset: auto 0 2%;
+  inset: 0;
   width: auto;
   max-width: 90%;
-  height: 94%;
-  margin: 0 auto;
+  height: 90%;
+  margin: auto;
   aspect-ratio: 1;
-  border-radius: 8px;
+  border-radius: var(--corner);
   object-fit: cover;
 }
 
 .gear > i {
   width: 70%;
   height: 86%;
-  border-radius: 14%;
+  border-radius: var(--corner);
   box-shadow: inset 0 1px rgb(255 255 255 / 0.25);
 }
 
@@ -41,19 +42,54 @@
   filter: grayscale(0.8) brightness(0.5);
 }
 
+/* What stands for a photograph is as large as one. */
+.photo {
+  flex: none;
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--corner);
+  background: var(--raised);
+}
+
+.photo > .gear {
+  width: 80%;
+  height: 80%;
+  place-self: center;
+}
+
+.photo > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo > img,
+.avatar > img {
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+
+.photo > .shown,
+.avatar > .shown {
+  opacity: 1;
+}
+
 .strip {
   position: relative;
   display: flex;
-  height: 44px;
+  justify-content: space-evenly;
+  gap: 5px;
+  height: 60px;
+  padding: 0 10px;
 }
 
 /* The cable behind the gear. */
 .strip::before {
   content: "";
   position: absolute;
-  inset: calc(50% - 1px) 0 auto;
+  inset: 37% 0 auto;
   height: 2px;
-  background: #30353b;
+  background: var(--track);
 }
 
 .strip.lit::before {
@@ -61,6 +97,6 @@
 }
 
 .strip .gear {
-  width: min(44px, 100% / var(--count));
+  flex: 0 1 64px;
   height: 100%;
 }

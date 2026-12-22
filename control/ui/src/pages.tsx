@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
-import { Missing } from "./parts";
+import { Failed, Missing } from "./parts";
 import type { Page } from "./tone3000";
 
 /** A list that gets its next page before its end comes into sight. */
@@ -11,12 +11,14 @@ export function Pages<Item>(properties: {
   bone: JSX.Element;
   empty: string;
   icon?: string;
+  still?: boolean; // out of sight, where nothing is asked for
 }) {
   const [items, setItems] = createSignal<Item[]>([]);
   const [state, setState] = createSignal<"busy" | "more" | "end" | "failed">("busy");
   const [problem, setProblem] = createSignal("");
   let next = 1;
   let turn = 0;
+  let shown: unknown = Symbol();
   const load = async () => {
     const mine = turn;
     setState("busy");
@@ -34,8 +36,10 @@ export function Pages<Item>(properties: {
   };
   createEffect(
     on(
-      () => properties.key,
-      () => {
+      () => (properties.still ? shown : properties.key),
+      (key) => {
+        if (key === shown) return;
+        shown = key;
         turn++;
         next = 1;
         setItems([]);
@@ -62,11 +66,7 @@ export function Pages<Item>(properties: {
         <Missing icon={properties.icon ?? "search"} text={properties.empty} />
       </Show>
       <Show when={state() === "failed"}>
-        <Missing icon="tones" text={problem()}>
-          <button type="button" class="wide" onClick={load}>
-            Try again
-          </button>
-        </Missing>
+        <Failed text={problem()} again={load} />
       </Show>
       <Show when={state() === "more"}>
         <div ref={(end) => seen.observe(end)} />

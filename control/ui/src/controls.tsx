@@ -1,5 +1,7 @@
 import { createEffect, createSignal, For, on, Show } from "solid-js";
-import { Icon, Sheet, Switch } from "./parts";
+import { Icon } from "./icons";
+import { Sheet } from "./layers";
+import { Switch } from "./parts";
 import {
   asked,
   describe,
@@ -66,19 +68,14 @@ const arc = (start: number, end: number) =>
   `M${spot(start, 28)}A28 28 0 ${(end - start) * sweep > 180 ? 1 : 0} 1 ${spot(end, 28)}`;
 
 /** A knob, with its value above it where no finger covers it. */
-export function Knob(properties: { hold: Hold }) {
+export function Knob(properties: { hold: Hold; title?: string }) {
   const { hold } = properties;
   const { range } = hold;
   const middle = range.min < 0 && range.max > 0 ? -range.min / (range.max - range.min) : 0;
   const now = () => portion(hold);
   return (
-    <div
-      class="control cell knob"
-      classList={{ long: range.title.length > 13 }}
-      {...slide(hold, true)}
-      {...spoken(hold)}
-    >
-      <span>{range.title}</span>
+    <div class="control cell knob" {...slide(hold, true)} {...spoken(hold)}>
+      <span>{properties.title ?? range.title}</span>
       <Value hold={hold} />
       <svg viewBox="0 0 64 64" aria-hidden="true">
         <path d={arc(0, 1)} />
@@ -92,6 +89,10 @@ export function Knob(properties: { hold: Hold }) {
   );
 }
 
+/** Whether a control takes a whole row: a few words side by side. */
+export const isRow = ({ choices }: Hold["range"]) =>
+  choices.length > 1 && choices.length < 7 && choices.length !== 5 && choices.join() !== "off,on";
+
 /** A switch, a few words side by side, or one of many from a list. */
 export function Choice(properties: { hold: Hold }) {
   const { hold } = properties;
@@ -103,11 +104,11 @@ export function Choice(properties: { hold: Hold }) {
         <Switch title={title} on={chosen(hold) === 1} set={(on) => choose(hold, +on)} />
       </div>
     );
-  if (choices.length <= 6 && choices.length !== 5)
+  if (isRow(hold.range))
     return (
       <div
         class="control words"
-        classList={{ short: `${title}${choices.join("")}`.length < 28 && choices.length < 4 }}
+        classList={{ beside: `${title}${choices.join("")}`.length < 28 && choices.length < 4 }}
         style={{
           "--across":
             choices.length === 4 && (choices.join().length > 28 || choices.some((choice) => choice.length > 8))
@@ -128,7 +129,7 @@ export function Choice(properties: { hold: Hold }) {
                 aria-checked={index() === chosen(hold)}
                 onClick={() => choose(hold, index())}
               >
-                {choice}
+                {noteName(choice)}
               </button>
             )}
           </For>
@@ -136,12 +137,7 @@ export function Choice(properties: { hold: Hold }) {
       </div>
     );
   return (
-    <button
-      type="button"
-      class="control cell many"
-      classList={{ long: title.length > 13 }}
-      onClick={() => setAsked(hold)}
-    >
+    <button type="button" class="control cell many" onClick={() => setAsked(hold)}>
       <span>{title}</span>
       <Value hold={hold} />
       <Icon name="list" />
@@ -179,6 +175,22 @@ export const Asked = () => (
 
 function Exact(properties: { hold: Hold }) {
   const { hold } = properties;
+  const { range, ends } = hold;
+  const [least, most] = [said(range, range.min), said(range, range.max)];
+  return (
+    <>
+      <Stepper hold={hold} done={() => setAsked()} />
+      <p class="dim center">{ends ? `${least} ${ends[0]}, ${most} ${ends[1]}` : `${least} to ${most}`}</p>
+      <button type="button" class="wide" onClick={() => hold.set(range.defaultValue)}>
+        Back to {said(range, range.defaultValue)}
+      </button>
+    </>
+  );
+}
+
+/** A number to type, or to step up and down. */
+export function Stepper(properties: { hold: Hold; done?: () => void }) {
+  const { hold } = properties;
   const { range } = hold;
   const [text, setText] = createSignal("");
   // as it is shown, but always in its own unit
@@ -188,46 +200,45 @@ function Exact(properties: { hold: Hold }) {
   };
   createEffect(on(hold.value, (value) => setText(plain(value))));
   const keep = () => {
-    const to = Number.parseFloat(text().replace(",", "."));
-    if (Number.isFinite(to)) hold.set(limit(to, range.min, range.max));
+    const to = Number.parseFloat(text().replace(",", ".").replace("−", "-"));
+    if (Number.isFinite(to) && text() !== plain(hold.value())) hold.set(limit(to, range.min, range.max));
     setText(plain(hold.value()));
   };
+  const Step = (properties: { by: 1 | -1 }) => (
+    <button
+      type="button"
+      class="round"
+      aria-label={properties.by < 0 ? "Less" : "More"}
+      onClick={() => nudge(hold, properties.by)}
+    >
+      <Icon name={properties.by < 0 ? "minus" : "plus"} />
+    </button>
+  );
   return (
-    <>
-      <form
-        class="exact"
-        onSubmit={(event) => {
-          event.preventDefault();
-          keep();
-          setAsked();
-        }}
-      >
-        <button type="button" class="round" aria-label="Less" onClick={() => nudge(hold, -1)}>
-          <Icon name="minus" />
-        </button>
-        <label>
-          <input
-            inputmode={range.min < 0 ? "text" : "decimal"}
-            enterkeyhint="done"
-            autocomplete="off"
-            aria-label={range.title}
-            value={text()}
-            onFocus={(event) => event.currentTarget.select()}
-            onInput={(event) => setText(event.currentTarget.value)}
-            onBlur={keep}
-          />
-          <small>{range.unit || " "}</small>
-        </label>
-        <button type="button" class="round" aria-label="More" onClick={() => nudge(hold, 1)}>
-          <Icon name="plus" />
-        </button>
-      </form>
-      <p class="dim center">
-        {said(range, range.min)} to {said(range, range.max)}
-      </p>
-      <button type="button" class="wide" onClick={() => hold.set(range.defaultValue)}>
-        Back to {said(range, range.defaultValue)}
-      </button>
-    </>
+    <form
+      class="exact"
+      onSubmit={(event) => {
+        event.preventDefault();
+        keep();
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        properties.done?.();
+      }}
+    >
+      <Step by={-1} />
+      <label>
+        <input
+          inputmode={range.min < 0 ? "text" : "decimal"}
+          enterkeyhint="done"
+          autocomplete="off"
+          aria-label={range.title}
+          value={text()}
+          onFocus={(event) => event.currentTarget.select()}
+          onInput={(event) => setText(event.currentTarget.value)}
+          onBlur={keep}
+        />
+        <small>{range.unit || " "}</small>
+      </label>
+      <Step by={1} />
+    </form>
   );
 }

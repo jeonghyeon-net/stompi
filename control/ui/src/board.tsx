@@ -1,42 +1,37 @@
-import { createEffect, createSignal, For, on, Show } from "solid-js";
-import { boxPlace } from "./boxes";
-import { tooMuch } from "./capacity";
+import { create } from "@bufbuild/protobuf";
+import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { boxPlace, firstBox } from "./boxes";
+import { Stepper } from "./controls";
 import { Editor } from "./editor";
-import { Gear } from "./gear";
-import type { Block } from "./gen/rig_pb";
-import { Grid, plays } from "./grid";
+import { Strip } from "./gear";
+import { type Block, BlockSchema } from "./gen/rig_pb";
+import { Grid } from "./grid";
+import { Icon } from "./icons";
+import { layer, live, Sheet, setLive, setTab, setTuning, stayAwake } from "./layers";
+import { cased, plays } from "./look";
 import { starters } from "./names";
-import { Away, Icon, Sheet, setTab, setTuning, stayAwake } from "./parts";
+import { Away } from "./parts";
 import { Levels, levels } from "./pedal";
 import { Picker } from "./picker";
+import { Power, power } from "./power";
 import { arrived, near, playing, save, step } from "./presets";
 import { find } from "./search";
 import { act, kind, presetName, rig, rigState, soundState, throttle } from "./state";
-import { put, type Where } from "./store";
-import { chain, flip, type Hold, limit, said, setAsked, turn, value } from "./turn";
+import { add } from "./store";
+import { chain, describe, flip, type Hold, limit, turn, value } from "./turn";
 import "./board.css";
 
 const [chosen, setChosen] = createSignal<number>();
-const [fresh, setFresh] = createSignal<number>(); // the one that lands now
 const [editing, setEditing] = createSignal(false);
-const [feet, setFeet] = createSignal(false); // the blocks are foot switches
-const [picking, setPicking] = createSignal<{ place: number; replace?: Block }>();
-const [tempo, setTempo] = createSignal(false);
-const [leveling, setLeveling] = createSignal(false);
-const target = ({ place, replace }: { place: number; replace?: Block }): Where =>
-  replace ? { replace: replace.id } : { place };
+const [picking, setPicking] = createSignal<{ replace?: Block }>();
+const [open, setOpen] = createSignal<"tempo" | "levels">();
 const place = () => chain.findIndex((block) => block.id === chosen());
 
-// The next block that comes into the chain is the one that the hand just put there.
-let welcome: ((block?: Block) => void) | undefined;
-async function add(kind: string, where: Where, file?: string) {
-  const coming = new Promise<Block | undefined>((done) => {
-    welcome = done;
-    setTimeout(done, 3000);
-  });
-  const block = (await act(() => put(kind, where, file))) ? await coming : undefined;
-  welcome = undefined;
-  return block;
+/** The board as it is without anything over it. */
+export function clearBoard() {
+  setEditing(false);
+  setPicking();
+  setOpen();
 }
 
 async function copy(block: Block) {
@@ -44,96 +39,97 @@ async function copy(block: Block) {
   const values = block.values.map((_, index) => value(block, index));
   const twin = await add(kind, { place: chain.indexOf(block) + 1 }, file);
   if (!twin) return;
+  setChosen(twin.id);
   values.forEach((to, index) => {
     if (to !== value(twin, index)) turn(twin, index, to);
   });
   if (!on) act(() => rig.switch({ id: twin.id, on }));
 }
 
+const sorted = "sorted the board";
 export function Board() {
-  let ids: number[] = [];
+  const [known, setKnown] = createSignal(!!localStorage.getItem(sorted)); // how to move a block
   createEffect(on(rigState, arrived));
   createEffect(
     on(
       () => chain.map((block) => block.id),
-      (next) => {
-        const newest = chain.find((block) => !ids.includes(block.id));
-        if (newest && welcome) {
-          setChosen(newest.id);
-          setFresh(newest.id);
-          setTimeout(setFresh, 500);
-          welcome(newest);
-        } else if (place() < 0) {
-          const was = ids.indexOf(chosen() ?? -1);
-          // a block that got another file is a new one in the same place
-          if (was < 0 || next.length !== ids.length) setEditing(false);
-          setChosen(next[Math.min(Math.max(0, was), next.length - 1)]);
-        }
-        ids = next;
+      (next, before = []) => {
+        if (place() >= 0) return;
+        const was = before.indexOf(chosen() ?? -1);
+        // a block that got another file is a new one in the same place
+        const same =
+          was >= 0 && next.length === before.length && next.filter((id) => !before.includes(id)).length === 1;
+        if (!same) setEditing(false);
+        setChosen(next[limit(was, 0, next.length - 1)]);
       },
     ),
   );
+  // the last one stays while its page leaves
+  const block = createMemo<Block>((last) => chain[place()] ?? last, create(BlockSchema));
 
   const choose = (block: Block) => {
-    if (!feet()) {
-      setChosen(block.id);
-      return setEditing(true);
-    }
-    flip(block);
+    if (live()) return flip(block);
+    setChosen(block.id);
+    setEditing(true);
   };
   return (
     <>
       <section class="page board" classList={{ crowded: chain.length > 24 }}>
         <Show when={rigState()} fallback={<Away />}>
-          <Show when={feet()} fallback={<Head />}>
+          <Show when={live()} fallback={<Head />}>
             <Live />
           </Show>
           <Show when={chain.length} fallback={<Empty />}>
-            <Grid choose={choose} feet={feet()} fresh={fresh()} />
+            <Grid
+              choose={choose}
+              moved={() => {
+                localStorage.setItem(sorted, "yes");
+                setKnown(true);
+              }}
+            />
           </Show>
-          <Facts />
+          <Power />
+          <Show when={!known() && !live() && chain.length > 1 && power() <= 0.7}>
+            <p class="hint">Hold a block to move it</p>
+          </Show>
           <Dock />
         </Show>
       </section>
-      <Show when={editing() && chain[place()]}>
-        {(block) => (
-          <Editor
-            block={block()}
-            close={() => setEditing(false)}
-            choose={setChosen}
-            swap={() => setPicking({ place: place(), replace: block() })}
-            copy={() => copy(block())}
-            become={(kind) => add(kind, { replace: block().id }, block().file)}
-          />
-        )}
+      <Show when={editing() && place() >= 0}>
+        <Editor
+          block={block()}
+          close={() => setEditing(false)}
+          choose={setChosen}
+          swap={() => setPicking({ replace: block() })}
+          copy={() => copy(block())}
+          become={(kind) => add(kind, { replace: block().id }, block().file)}
+        />
       </Show>
-      <Show when={picking()}>
-        {(where) => (
+      <Show when={picking()} keyed>
+        {({ replace }) => (
           <Picker
-            title={where().replace ? "Replace" : "Add"}
-            start={plays(where().replace)?.pack.group ?? kind(where().replace?.kind ?? "")?.group}
+            title={replace ? "Replace" : "Add"}
+            start={plays(replace)?.pack.group ?? kind(replace?.kind ?? "")?.group}
             close={() => setPicking()}
-            choose={async (kind, file, wanted) => {
-              const to = target(where());
-              const now = where().replace;
+            choose={async (kind, file, box) => {
               setPicking();
               // another cabinet keeps its microphone
-              const block = wanted !== undefined && now?.kind === kind ? now : await add(kind, to, file);
-              if (block && wanted !== undefined) turn(block, boxPlace(), wanted);
+              const stays = box !== undefined && replace?.kind === kind;
+              const block = stays ? replace : await add(kind, { replace: replace?.id }, file);
+              if (block && box !== undefined) turn(block, boxPlace(), box);
             }}
             explore={(gears, query) => {
-              const to = target(where());
               setPicking();
-              find(to, gears, query);
+              find({ replace: replace?.id }, gears, query);
             }}
           />
         )}
       </Show>
-      <Show when={tempo()}>
+      <Show when={rigState() && open() === "tempo"}>
         <Tempo />
       </Show>
-      <Show when={leveling()}>
-        <Sheet title="Levels" close={() => setLeveling(false)}>
+      <Show when={rigState() && open() === "levels"}>
+        <Sheet title="Levels" close={() => setOpen()}>
           <Levels />
         </Sheet>
       </Show>
@@ -149,8 +145,10 @@ function Head() {
   return (
     <header>
       <button type="button" class="preset-name" onClick={() => setTab("presets")}>
-        <h1>{presetName(playing())}</h1>
-        <small>{state().filter(Boolean).join(", ")}</small>
+        <h1 class="short" classList={{ long: presetName(playing()).length > 20 }}>
+          {presetName(playing())}
+        </h1>
+        <small class="dim">{state().filter(Boolean).join(", ")}</small>
       </button>
       <button type="button" class="save" classList={{ lit: rigState()?.changed }} onClick={() => save()}>
         Save
@@ -162,73 +160,95 @@ function Head() {
 /** The preset, to read from afar while the feet play. */
 function Live() {
   stayAwake();
+  layer(() => setLive(false));
   return (
     <header class="live" aria-live="polite">
       <b>{playing() < 0 ? "–" : playing() + 1}</b>
-      <h1>{presetName(playing())}</h1>
+      <h1 class="short" classList={{ long: presetName(playing()).length > 24 }}>
+        {presetName(playing())}
+      </h1>
     </header>
   );
 }
 
-/** What there is to know at a glance, and the way to the levels. */
-function Facts() {
-  soundState.hold();
-  const percent = () => Math.round(100 * (rigState()?.full ?? 0));
-  return (
-    <Show when={!feet()} fallback={<p class="facts-line">Tap a block to turn it on or off</p>}>
-      <button type="button" class="facts-line" onClick={() => setLeveling(true)}>
-        <Show when={!rigState()?.late}>
-          <span>In {said(levels.input, soundState()?.settings?.input ?? 0)}</span>
-          <span>Out {said(levels.output, soundState()?.settings?.output ?? 0)}</span>
-        </Show>
-        <Show when={soundState()?.bypass}>
-          <span class="danger">Bypassed</span>
-        </Show>
-        <span classList={{ danger: rigState()?.late || percent() > 85 }}>
-          {rigState()?.late ? tooMuch : `Power ${percent()}%`}
-        </span>
-      </button>
+const Steps = () => (
+  <span class="steps">
+    <For each={[-1, 1] as const}>
+      {(by) => (
+        <button
+          type="button"
+          aria-label={by < 0 ? "Previous preset" : "Next preset"}
+          disabled={near(by) === undefined}
+          onClick={() => step(by, live())}
+        >
+          <Icon name={by < 0 ? "back" : "next"} />
+          <Show when={live()}>
+            <small class="short">{presetName(near(by))}</small>
+          </Show>
+        </button>
+      )}
+    </For>
+    <Show when={!live()}>
+      <small aria-hidden="true">Preset</small>
     </Show>
-  );
-}
+  </span>
+);
+
+const beat = (tempo: number) => ({ "animation-duration": `${60 / tempo}s` });
 
 /** What the thumb reaches for. */
-const Dock = () => (
-  <div class="dock" classList={{ feet: feet() }}>
-    <span class="steps-pair">
-      <For each={[-1, 1] as const}>
-        {(by) => (
-          <button
-            type="button"
-            aria-label={by < 0 ? "Previous preset" : "Next preset"}
-            disabled={near(by) === undefined}
-            onClick={() => step(by, feet())}
-          >
-            <Icon name={by < 0 ? "back" : "next"} />
-            <Show when={feet()}>
-              <small>{presetName(near(by))}</small>
-            </Show>
-          </button>
-        )}
-      </For>
-    </span>
-    <button type="button" class="tempo" aria-label="Tempo" onClick={() => setTempo(true)}>
-      <i style={{ "animation-duration": `${60 / (rigState()?.tempo || 120)}s` }} />
-      {(rigState()?.tempo ?? 120).toFixed(0)}
+function Dock() {
+  soundState.hold();
+  const level = (of: "input" | "output") => describe(levels[of], soundState()?.settings?.[of] ?? 0)[0];
+  const Word = (properties: { icon: string; title: string; class?: string; press: () => void }) => (
+    <button type="button" class={`word ${properties.class ?? ""}`} onClick={() => properties.press()}>
+      <Icon name={properties.icon} />
+      <small>{properties.title}</small>
     </button>
-    <button type="button" aria-label="Tuner" onClick={() => setTuning(true)}>
-      <Icon name="tuner" />
-    </button>
-    <button type="button" aria-label="Play live" aria-pressed={feet()} onClick={() => setFeet(!feet())}>
-      <Icon name="foot" />
-    </button>
-    <Show when={!feet()}>
-      <button type="button" class="add" aria-label="Add" onClick={() => setPicking({ place: chain.length })}>
-        <Icon name="plus" />
+  );
+  const Tune = () => <Word icon="tuner" title="Tuner" press={() => setTuning(true)} />;
+  return (
+    <div class="dock" classList={{ live: live() }}>
+      <Show when={live()}>
+        <Steps />
+      </Show>
+      <Show when={!live()}>
+        <button
+          type="button"
+          class="level"
+          classList={{ alarm: soundState()?.bypass }}
+          aria-label="Levels"
+          onClick={() => setOpen("levels")}
+        >
+          <Icon name="levels" />
+          <Show when={!soundState()?.bypass} fallback="Bypassed">
+            <span>In {level("input")}</span>
+            <span>Out {level("output")}</span>
+          </Show>
+        </button>
+      </Show>
+      <button type="button" class="tempo" aria-label="Tempo" onClick={() => setOpen("tempo")}>
+        <i style={beat(rigState()?.tempo || 120)} />
+        {(rigState()?.tempo ?? 120).toFixed(0)}
+        <small>BPM</small>
       </button>
-    </Show>
-  </div>
-);
+      <Show
+        when={!live()}
+        fallback={
+          <>
+            <Tune />
+            <Word icon="check" title="Done" class="done" press={() => setLive(false)} />
+          </>
+        }
+      >
+        <Steps />
+        <Tune />
+        <Word icon="live" title="Live" press={() => setLive(true)} />
+        <Word icon="plus" title="Add" class="add" press={() => setPicking({})} />
+      </Show>
+    </div>
+  );
+}
 
 const beats = {
   title: "Tempo",
@@ -243,7 +263,10 @@ const beats = {
 function Tempo() {
   const [mine, setMine] = createSignal<number>();
   createEffect(on(rigState, () => setMine(), { defer: true }));
-  const send = throttle((tempo) => rig.setTempo({ tempo }));
+  const send = throttle(
+    (tempo) => rig.setTempo({ tempo }),
+    () => setMine(),
+  );
   const hold: Hold = {
     range: beats,
     value: () => mine() ?? rigState()?.tempo ?? 120,
@@ -254,23 +277,12 @@ function Tempo() {
     },
   };
   return (
-    <Sheet title="Tempo" close={() => setTempo(false)}>
-      <div class="tempo-sheet">
-        <button type="button" class="round" aria-label="Slower" onClick={() => hold.set(hold.value() - 1)}>
-          <Icon name="minus" />
-        </button>
-        <button type="button" class="beats" onClick={() => setAsked(hold)}>
-          {hold.value().toFixed(0)}
-          <small>BPM</small>
-        </button>
-        <button type="button" class="round" aria-label="Faster" onClick={() => hold.set(hold.value() + 1)}>
-          <Icon name="plus" />
-        </button>
-        <button type="button" class="beat-pad" onPointerDown={() => act(() => rig.tap({}))}>
-          <i style={{ "animation-duration": `${60 / hold.value()}s` }} />
-          Tap
-        </button>
-      </div>
+    <Sheet title="Tempo" close={() => setOpen()}>
+      <Stepper hold={hold} />
+      <button type="button" class="beat-pad" onPointerDown={() => act(() => rig.tap({}))}>
+        <i style={beat(hold.value())} />
+        Tap
+      </button>
     </Sheet>
   );
 }
@@ -285,15 +297,13 @@ function Empty() {
   return (
     <div class="empty">
       <h2>Nothing on the board</h2>
-      <p>The guitar goes straight through. Tap + to add a pedal or an amp, or start with one of these.</p>
+      <p>The guitar goes straight through. Add something, or start with one of these.</p>
       <div class="starters">
         <For each={starters}>
           {({ title, kinds }) => (
             <button type="button" disabled={busy()} onClick={() => start(kinds)}>
-              <span>
-                <For each={kinds}>{(kind) => <Gear kind={kind} />}</For>
-              </span>
               <b>{title}</b>
+              <Strip gear={kinds.map((kind) => ({ kind: cased(kind, firstBox()) }))} />
             </button>
           )}
         </For>
