@@ -6,6 +6,7 @@ import (
 	"context"
 	"math"
 	"runtime/metrics"
+	"slices"
 
 	"github.com/jeonghyeon-net/go-raspi5/board"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
@@ -17,7 +18,8 @@ func (d *Debug) Get(context.Context, *emptypb.Empty) (*proto.DebugReport, error)
 	defer d.mu.Unlock()
 	mean, most := d.sound.Load()
 	alone, held := d.sound.Crew()
-	memory := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/gc/cycles/total:gc-cycles"}}
+	memory := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/gc/cycles/total:gc-cycles"},
+		{Name: "/sched/pauses/total/gc:seconds"}}
 	metrics.Read(memory)
 	return &proto.DebugReport{
 		Log:         string(d.log[max(0, len(d.log)-16<<10):]),
@@ -31,5 +33,15 @@ func (d *Debug) Get(context.Context, *emptypb.Empty) (*proto.DebugReport, error)
 		Held:        held,
 		Memory:      memory[0].Value.Uint64(),
 		Collections: memory[1].Value.Uint64(),
+		Pause:       longest(memory[2].Value.Float64Histogram()) * 1000,
 	}, nil
+}
+
+func longest(pauses *metrics.Float64Histogram) float32 {
+	for i, count := range slices.Backward(pauses.Counts) {
+		if count > 0 {
+			return float32(pauses.Buckets[i])
+		}
+	}
+	return 0
 }

@@ -29,6 +29,8 @@ type RigState struct {
 	Changed       bool                   `protobuf:"varint,3,opt,name=changed,proto3" json:"changed,omitempty"` // since it was loaded or saved
 	Tempo         float32                `protobuf:"fixed32,4,opt,name=tempo,proto3" json:"tempo,omitempty"`    // beats a minute
 	Catalog       string                 `protobuf:"bytes,5,opt,name=catalog,proto3" json:"catalog,omitempty"`  // changes with the kinds, so that the app may keep them
+	Full          float32                `protobuf:"fixed32,6,opt,name=full,proto3" json:"full,omitempty"`      // how much of the pedal the chain takes with all its blocks on, from 0 to 1
+	Late          bool                   `protobuf:"varint,7,opt,name=late,proto3" json:"late,omitempty"`       // the pedal cannot keep up with the chain, and the sound breaks off
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -96,6 +98,20 @@ func (x *RigState) GetCatalog() string {
 		return x.Catalog
 	}
 	return ""
+}
+
+func (x *RigState) GetFull() float32 {
+	if x != nil {
+		return x.Full
+	}
+	return 0
+}
+
+func (x *RigState) GetLate() bool {
+	if x != nil {
+		return x.Late
+	}
+	return false
 }
 
 type Block struct {
@@ -1576,13 +1592,15 @@ var File_rig_proto protoreflect.FileDescriptor
 
 const file_rig_proto_rawDesc = "" +
 	"\n" +
-	"\trig.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\x91\x01\n" +
+	"\trig.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\xb9\x01\n" +
 	"\bRigState\x12#\n" +
 	"\x05chain\x18\x01 \x03(\v2\r.stompi.BlockR\x05chain\x12\x16\n" +
 	"\x06preset\x18\x02 \x01(\x05R\x06preset\x12\x18\n" +
 	"\achanged\x18\x03 \x01(\bR\achanged\x12\x14\n" +
 	"\x05tempo\x18\x04 \x01(\x02R\x05tempo\x12\x18\n" +
-	"\acatalog\x18\x05 \x01(\tR\acatalog\"g\n" +
+	"\acatalog\x18\x05 \x01(\tR\acatalog\x12\x12\n" +
+	"\x04full\x18\x06 \x01(\x02R\x04full\x12\x12\n" +
+	"\x04late\x18\a \x01(\bR\x04late\"g\n" +
 	"\x05Block\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x0e\n" +

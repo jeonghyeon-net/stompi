@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"path"
+	"runtime"
 	"slices"
 	"time"
 
@@ -88,14 +89,21 @@ func (r *Rig) Set(_ context.Context, q *proto.SetRequest) (*emptypb.Empty, error
 	if s == nil || int(q.Param) >= len(s.Kind.Params) {
 		return service.Answer(errors.New("no such knob"))
 	}
+	before := s.Get(int(q.Param))
 	s.Set(int(q.Param), q.Value)
+	full := r.chain.Full() // which the size of a model changes
+	if err := r.fits(r.chain); err != nil {
+		s.Set(int(q.Param), before)
+		return service.Answer(err)
+	}
+	now := r.state.Get()
 	change := r.state.Quietly
-	if !r.state.Get().Changed {
+	if !now.Changed || now.Full != full {
 		change = r.state.Change
 	}
 	change(func(n *proto.RigState) {
 		n.Chain[find(n.Chain, q.Id)].Values[q.Param] = s.Get(int(q.Param))
-		n.Changed = true
+		n.Changed, n.Full = true, full
 	})
 	return service.Answer(nil)
 }
@@ -118,7 +126,10 @@ func (r *Rig) Choose(_ context.Context, q *proto.ChooseRequest) (*emptypb.Empty,
 // change plays another chain, with the slots of the blocks that stay. With dip
 // it fades out and in, for a chain that changes too much to fade blocks.
 func (r *Rig) change(blocks []*proto.Block, dip bool) error {
-	chain, err := r.build(blocks, r.chain)
+	chain, err := r.build(blocks, r.chain, runtime.Gosched)
+	if err == nil {
+		err = r.fits(chain)
+	}
 	if err != nil {
 		return err
 	}
@@ -126,15 +137,43 @@ func (r *Rig) change(blocks []*proto.Block, dip bool) error {
 	return nil
 }
 
+// fits refuses a chain that is too much for the pedal, unless it takes no more
+// than the one that plays.
+func (r *Rig) fits(chain *effect.Chain) error {
+	if full := chain.Full(); full > 1 && full > r.state.Get().Full {
+		return errors.New("too much for the pedal: remove a block, or choose a smaller model")
+	}
+	return nil
+}
+
+// Guard tells the app while more than a tenth of the blocks come too late.
+func (r *Rig) Guard() {
+	before := r.engine.Late()
+	for range time.Tick(3 * time.Second) {
+		now := r.engine.Late()
+		r.judge(now-before > 3*effect.Rate/effect.Frames/10)
+		before = now
+	}
+}
+
+func (r *Rig) judge(late bool) {
+	if r.state.Get().Late != late {
+		r.state.Change(func(n *proto.RigState) { n.Late = late })
+	}
+}
+
 func (r *Rig) play(chain *effect.Chain, dip bool, change func(*proto.RigState)) {
 	r.engine.Use(chain, dip)
 	r.chain = chain
-	r.state.Change(change)
+	r.state.Change(func(n *proto.RigState) {
+		n.Full = chain.Full()
+		change(n)
+	})
 }
 
 // build makes a chain that is ready to play, with the slots that it shares with
-// another one. It changes nothing that sounds.
-func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain) (*effect.Chain, error) {
+// another one. It changes nothing that sounds, and rests after each block.
+func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain, rest func()) (*effect.Chain, error) {
 	chain := &effect.Chain{}
 	for _, b := range blocks {
 		s := shared.Slot(b.Id)
@@ -143,17 +182,20 @@ func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain) (*effect.Chain,
 			if s, err = r.slot(b); err != nil {
 				return nil, err
 			}
+			rest()
 		}
 		chain.Slots = append(chain.Slots, s)
 	}
 	for _, s := range chain.Twins() {
 		if s.Twin == nil {
 			s.Twin = r.block(s.Kind, blocks[slices.Index(chain.Slots, s)].File)
+			rest()
 		}
 	}
 	for _, s := range chain.Slots {
 		if shared.Slot(s.ID) == nil {
 			s.Warm()
+			rest()
 		}
 	}
 	return chain, nil
