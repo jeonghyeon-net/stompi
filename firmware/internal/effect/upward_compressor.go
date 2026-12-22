@@ -10,7 +10,7 @@ func init() {
 		Parameters: []Parameter{
 			percentKnob("lift", "Lift", 0, 70),
 			percentKnob("squeeze", "Squeeze", 0, 50),
-			timeKnob("speed", "Speed", 10, 1000, 90),
+			timeKnob("speed", "Speed", 10, 1500, 90),
 			gain("low", "Low"), gain("middle", "Middle"), gain("high", "High"),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
@@ -37,18 +37,23 @@ func (u *upward) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		u.sides[1].tune(180, 2000)
 		u.ready = true
 	}
-	release, slow, smooth := pace(knobs[2]), pace(150), pace(4)
+	slow, up, down := pace(35), pace(6), pace(0.4)                                           // a pick finds the gain down at once
+	releases := [3]float32{pace(max(knobs[2], 30)), pace(max(knobs[2], 15)), pace(knobs[2])} // no faster than the waves
 	for i := range left {
 		parts := [2][3]float32{u.sides[0].parts(left[i]), u.sides[1].parts(right[i])}
-		up, down := u.lift.next(0.9*knobs[0]/100), u.squeeze.next(0.9*knobs[1]/100)
-		whole, wet := awake(ride(&u.whole, louder(left[i], right[i]), slow)), u.wet.next(knobs[6]/100)
+		lift, squeeze := u.lift.next(0.9*knobs[0]/100), u.squeeze.next(0.9*knobs[1]/100)
+		playing, wet := min(max((ride(&u.whole, louder(left[i], right[i]), slow)+58)/12, 0), 1), u.wet.next(knobs[6]/100)
 		var out [2]float32
 		for b := range u.peaks {
-			away := upwardLevels[b] - ride(&u.peaks[b], louder(parts[0][b], parts[1][b]), release)
+			away := upwardLevels[b] - ride(&u.peaks[b], louder(parts[0][b], parts[1][b]), releases[b])
 			if away > 0 {
-				away = up * whole * min(away, 30)
+				away = lift * playing * min(away, 30)
 			} else {
-				away *= down
+				away *= squeeze
+			}
+			smooth := up
+			if away < u.turned[b] {
+				smooth = down
 			}
 			u.turned[b] += smooth * (away - u.turned[b])
 			gain := fromDecibels(u.turned[b] + u.gains[b].next(knobs[3+b]))

@@ -8,7 +8,7 @@ import (
 )
 
 // tones are the kinds of this file.
-var tones = []string{"passive-equalizer", "pickup", "volume-pedal", "expander", "tamer", "resonator-guitar", "banjo", "muted-strings", "vocoder", "bowed-strings", "feedback-stopper", "upward-compressor"}
+var tones = []string{"pickup", "expander", "tamer", "resonator-guitar", "banjo", "muted-strings", "vocoder", "bowed-strings", "feedback-stopper", "upward-compressor"}
 
 // The kinds that shape the tone, and the knobs of theirs that need others.
 func init() {
@@ -16,67 +16,56 @@ func init() {
 	for _, knob := range []string{"ratio", "range", "attack", "release", "low-cut", "high-cut"} {
 		setup("expander", knob, open)
 	}
-	for _, knob := range []string{"heel", "curve", "dulling"} {
-		setup("volume-pedal", knob, map[string]float32{"position": 30})
-	}
 	for _, knob := range []string{"boom", "harshness", "fizz"} {
 		setup("tamer", knob+"-frequency", map[string]float32{knob: 100})
 	}
-	setup("passive-equalizer", "low", map[string]float32{"low-boost": 100})
-	setup("passive-equalizer", "high", map[string]float32{"high-boost": 100})
-	setup("passive-equalizer", "width", map[string]float32{"high-boost": 100})
+	unheard = append(unheard, "tamer boom", "tamer boom-frequency", "tamer fizz") // but in TestTamer
 	setup("expander", "threshold", map[string]float32{"ratio": 8, "range": -40})
 	setup("expander", "range", map[string]float32{"threshold": -15, "ratio": 8})
 	byNature["bowed-strings"] = 25                     // the bow hides the pick
 	unheard = append(unheard, "bowed-strings vibrato") // but in TestBowedVibrato
-	unheard = append(unheard, "tamer boom")            // but in TestTamer
 	for _, knob := range []string{"sensitivity", "depth", "width", "hold"} {
 		unheard = append(unheard, "feedback-stopper "+knob) // but in TestFeedbackStopper
 	}
 	neutral["feedback-stopper"] = true
-	neutral["volume-pedal"], neutral["tamer"], neutral["expander"], neutral["passive-equalizer"] = true, true, true, true
+	neutral["tamer"], neutral["expander"] = true, true
 }
 
-// The tamer takes a thump away that covers the body of a sound, the more the
-// further its knob is turned, and leaves the same thump alone under a louder body.
+// The tamer takes what covers the body of a sound away, evenly the more the further its
+// knob is turned but by 12 dB at most, and leaves the same alone under a louder body.
 func TestTamer(t *testing.T) {
 	kind := Find("tamer")
-	left := func(boom float32, body float64) float64 {
-		in := sine(110, 0.3, Rate)
+	lost := func(frequency, loud, body float64, knobs map[string]float32) float64 {
+		in := sine(frequency, loud, Rate)
 		for i, v := range sine(600, body, Rate) {
 			in[i] += v
 		}
-		out := play(kind.New(), kind, in, with(kind, map[string]float32{"boom": boom}))
-		return at(out[Rate/2:], 110) - 20*math.Log10(0.3)
-	}
-	little, half, most := left(0, 0.1), left(50, 0.1), left(100, 0.1)
-	if math.Abs(little) > 0.5 || half > little-3 || most > half-3 {
-		t.Errorf("a thump changes by %.1f, %.1f and %.1f dB", little, half, most)
-	}
-	if rest := left(35, 0.5); rest < -1 {
-		t.Errorf("a full sound loses %.1f dB of its lows", -rest)
-	}
-}
-
-// The passive equalizer against its circuit worked out by the laws of Kirchhoff,
-// each frequency against 1 kHz.
-func TestPassiveEqualizer(t *testing.T) {
-	for _, test := range []struct {
-		set       map[string]float32
-		frequency []float64
-		want      []float64
-	}{
-		{map[string]float32{"low": 60, "low-boost": 100, "low-cut": 100}, []float64{30, 80, 200, 500}, []float64{18, 14.2, 6.8, -2.9}},
-		{map[string]float32{"low": 80, "low-boost": 45, "low-cut": 35, "high": 3500, "high-boost": 50, "width": 60}, []float64{30, 200, 3500, 8000}, []float64{7.5, 5.7, 2.0, 1.4}},
-		{map[string]float32{"high-cut": 100}, []float64{200, 3500, 8000}, []float64{1.9, -7, -12.7}},
-	} {
-		test.set["warmth"] = 0
-		middle := equalizerGain(Find("passive-equalizer"), 1000, test.set)
-		for i, frequency := range test.frequency {
-			if got := equalizerGain(Find("passive-equalizer"), frequency, test.set) - middle; math.Abs(got-test.want[i]) > 1.3 {
-				t.Errorf("%v at %v Hz: %.1f dB, not %v", test.set, frequency, got, test.want[i])
+		for _, name := range []string{"boom", "harshness", "fizz"} {
+			if _, set := knobs[name]; !set {
+				knobs[name] = 0
 			}
 		}
+		out := play(kind.New(), kind, in, with(kind, knobs))
+		return 20*math.Log10(loud) - at(out[Rate/2:], frequency)
+	}
+	for _, part := range []struct {
+		name            string
+		frequency, loud float64
+	}{{"boom", 110, 0.3}, {"harshness", 2800, 0.12}, {"fizz", 9000, 0.05}} {
+		last := 0.0
+		for i, amount := range []float32{0, 25, 50, 75, 100} {
+			less := lost(part.frequency, part.loud, 0.17, map[string]float32{part.name: amount})
+			if i == 0 && less > 0.2 || i > 0 && less < last+0.5 || i%2 == 0 && i > 0 && less < float64(i)*2 || less > 12.5 {
+				t.Errorf("%s %v takes %.1f dB away, after %.1f", part.name, amount, less, last)
+			}
+			last = less
+		}
+		if less := lost(part.frequency, part.loud, 1, map[string]float32{part.name: 30}); less > 1 {
+			t.Errorf("a full sound loses %.1f dB of its %s", less, part.name)
+		}
+	}
+	if there, beside := lost(110, 0.3, 0.17, map[string]float32{"boom": 100}), lost(110, 0.3, 0.17, map[string]float32{"boom": 100, "boom-frequency": 250}); beside > there-6 {
+		t.Errorf("a boom loses %.1f dB, and %.1f beside it", there, beside)
 	}
 }
 
