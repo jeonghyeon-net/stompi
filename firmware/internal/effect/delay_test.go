@@ -25,8 +25,8 @@ func playWith(k *Kind, b Block, in []float32, tempo float32, set map[string]floa
 	}
 	out := slices.Clone(in)
 	ctx := Context{Tempo: tempo}
-	for n := 0; n+64 <= len(out); n += 64 {
-		b.Process(out[n:n+64], p, &ctx)
+	for n := 0; n+Frames <= len(out); n += Frames {
+		b.Process(out[n:n+Frames], p, &ctx)
 	}
 	return out
 }
@@ -100,9 +100,9 @@ func TestDelayKnobsDoNotClick(t *testing.T) {
 		rough := func(turn func(odd bool, p []float32, c *Context)) float64 {
 			b, p, ctx := k.New(), k.Defaults(), Context{Tempo: 120}
 			out := slices.Clone(in)
-			for n := 0; n+64 <= len(out); n += 64 {
+			for n := 0; n+Frames <= len(out); n += Frames {
 				turn(n/(Rate/3)%2 == 1, p, &ctx)
-				b.Process(out[n:n+64], p, &ctx)
+				b.Process(out[n:n+Frames], p, &ctx)
 			}
 			return roughness(out[Rate/2:])
 		}
@@ -210,8 +210,8 @@ func TestDelayPatterns(t *testing.T) {
 		l, r := make([]float32, Rate*9/10), make([]float32, Rate*9/10)
 		l[0], r[0] = 1, 1
 		b := k.New().(Stereo)
-		for n := 0; n+64 <= len(l); n += 64 {
-			b.ProcessStereo(l[n:n+64], r[n:n+64], p, &Context{Tempo: 120})
+		for n := 0; n+Frames <= len(l); n += Frames {
+			b.ProcessStereo(l[n:n+Frames], r[n:n+Frames], p, &Context{Tempo: 120})
 		}
 		for side, want := range [2][]int{c.left, c.right} {
 			got := echoAt([][]float32{l, r}[side])
@@ -316,8 +316,8 @@ func TestDelaysInMono(t *testing.T) {
 		p := k.Defaults()
 		p[knobIndex(k, "mix")] = 100
 		l, r := slices.Clone(in), slices.Clone(in)
-		for n := 0; n+64 <= len(l); n += 64 {
-			b.ProcessStereo(l[n:n+64], r[n:n+64], p, &Context{Tempo: 120})
+		for n := 0; n+Frames <= len(l); n += Frames {
+			b.ProcessStereo(l[n:n+Frames], r[n:n+Frames], p, &Context{Tempo: 120})
 		}
 		var sides, sum, left, right float64
 		for i := range l {
@@ -378,7 +378,7 @@ func TestTimeBlocksDoNotAllocate(t *testing.T) {
 	for _, name := range append(echoes, "stutter", "looper", "reverb", "octaver") {
 		k := Find(name)
 		b, p := k.New(), k.Defaults()
-		x := guitar(0.1, 110)[:64]
+		x := guitar(0.1, 110)[:Frames]
 		ctx := Context{Tempo: 120}
 		if n := testing.AllocsPerRun(100, func() { b.Process(x, p, &ctx) }); n != 0 {
 			t.Errorf("%s allocates %v times a block", name, n)

@@ -65,10 +65,10 @@ func TestGate(t *testing.T) {
 	g := b.(*link).leveller.(*gate)
 	play(b, k, in, func(n int, p []float32) {
 		set(n, p)
-		switch n / 64 {
-		case (quiet + int(0.04*Rate)) / 64:
+		switch n / Frames {
+		case (quiet + int(0.04*Rate)) / Frames:
 			level[0] = g.level
-		case (quiet + int(0.16*Rate)) / 64:
+		case (quiet + int(0.16*Rate)) / Frames:
 			level[1] = g.level
 		}
 	})

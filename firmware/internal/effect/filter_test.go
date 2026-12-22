@@ -65,8 +65,8 @@ func TestFilterSides(t *testing.T) {
 		mono := run(t, name, in, 120, nil)
 		for _, silent := range []bool{false, true} {
 			b := k.New().(Stereo)
-			for n := 0; n+64 <= len(in); n += 64 {
-				l, r := make([]float32, 64), make([]float32, 64)
+			for n := 0; n+Frames <= len(in); n += Frames {
+				l, r := make([]float32, Frames), make([]float32, Frames)
 				copy(l, in[n:])
 				if !silent {
 					copy(r, l)
@@ -82,7 +82,7 @@ func TestFilterSides(t *testing.T) {
 				}
 			}
 		}
-		p, x := k.Defaults(), make([]float32, 64)
+		p, x := k.Defaults(), make([]float32, Frames)
 		if n := testing.AllocsPerRun(100, func() { copy(x, in); b.Process(x, p, &c) }); n != 0 {
 			t.Errorf("%s allocates %v times a block", name, n)
 		}
@@ -170,7 +170,7 @@ func TestRing(t *testing.T) {
 			r.tune(float32(math.Log2(note)))
 			out := make([]float32, 2*Rate)
 			for i := range out {
-				if i%64 == 0 {
+				if i%Frames == 0 {
 					r.aim(1, damping)
 				}
 				in := float32(0)

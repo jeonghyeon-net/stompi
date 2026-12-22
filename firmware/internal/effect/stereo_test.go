@@ -21,7 +21,7 @@ func TestStereo(t *testing.T) {
 		t.Fatalf("twins %v", twins)
 	}
 	after.Twin = gain{}
-	l, r := make([]float32, 64), make([]float32, 64)
+	l, r := make([]float32, Frames), make([]float32, Frames)
 	for range 20 {
 		for i := range l {
 			l[i], r[i] = 0.1, 9
@@ -30,8 +30,8 @@ func TestStereo(t *testing.T) {
 			t.Fatal("not stereo")
 		}
 	}
-	if d := l[63] - 0.6; d > 1e-6 || d < -1e-6 || r[63] != -l[63] {
-		t.Errorf("left %v, right %v", l[63], r[63])
+	if d := l[Frames-1] - 0.6; d > 1e-6 || d < -1e-6 || r[Frames-1] != -l[Frames-1] {
+		t.Errorf("left %v, right %v", l[Frames-1], r[Frames-1])
 	}
 	c.Slots = c.Slots[:1]
 	if c.Process(l, r, &Context{}) {
@@ -47,7 +47,7 @@ func TestEngineMono(t *testing.T) {
 	last := func() []int32 {
 		var b []int32
 		for range 20 {
-			b = block(64, &phase, 0.2)
+			b = block(Frames, &phase, 0.2)
 			e.Run(b, func([]float32) {})
 		}
 		return b

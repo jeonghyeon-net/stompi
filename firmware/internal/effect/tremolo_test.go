@@ -42,11 +42,11 @@ func TestTremoloTempo(t *testing.T) {
 	p[knob(t, k, "depth")] = 100
 	x := steady(2)
 	ctx := Context{Tempo: 120}
-	for n := 0; n+64 <= len(x); n += 64 {
+	for n := 0; n+Frames <= len(x); n += Frames {
 		if n == Rate {
 			ctx.Tempo = 97
 		}
-		b.Process(x[n:n+64], p, &ctx)
+		b.Process(x[n:n+Frames], p, &ctx)
 	}
 	if got := period(x[Rate*3/2:]); math.Abs(got-0.25*60/97) > 0.001 {
 		t.Errorf("at 97 BPM a period of %.4f s", got)

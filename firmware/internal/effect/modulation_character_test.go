@@ -42,7 +42,7 @@ func toneIn(x []float32, hz float64) float64 {
 func TestModulationStereo(t *testing.T) {
 	in, none := guitar(2, 110, 196), make([]float32, 2*Rate)
 	for name := range swept {
-		l, r := sidesOf(t, name, in, in, 64, nil)
+		l, r := sidesOf(t, name, in, in, Frames, nil)
 		d := make([]float32, len(l))
 		for i := range d {
 			d[i] = l[i] - r[i]
@@ -50,7 +50,7 @@ func TestModulationStereo(t *testing.T) {
 		if wide := rms(d) / rms(l); name != "tremolo" && wide < 0.1 {
 			t.Errorf("%s: the sides differ by %.3f only", name, wide)
 		}
-		if _, r = sidesOf(t, name, in, none, 64, nil); peak(r) > 1e-6 {
+		if _, r = sidesOf(t, name, in, none, Frames, nil); peak(r) > 1e-6 {
 			t.Errorf("%s: the left leaks into the right", name)
 		}
 	}
@@ -60,7 +60,7 @@ func TestModulationStereo(t *testing.T) {
 func TestModulationSizes(t *testing.T) {
 	in := guitar(0.5, 110)
 	for _, name := range mine[6:] {
-		want, _ := sidesOf(t, name, in, in, 64, nil)
+		want, _ := sidesOf(t, name, in, in, Frames, nil)
 		for _, size := range []int{1, 7, 100, 256} {
 			got, _ := sidesOf(t, name, in, in, size, nil)
 			if a, b := rms(got), rms(want); peak(got) > 4 || a > 1.5*b || a < b/1.5 {

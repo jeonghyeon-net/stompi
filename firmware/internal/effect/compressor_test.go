@@ -48,9 +48,9 @@ func TestCompressorTimes(t *testing.T) {
 	})
 	final := float32(19)
 	crossing := func(from int, above bool, level float32) float64 {
-		for n := from / 64; n < len(cut); n++ {
+		for n := from / Frames; n < len(cut); n++ {
 			if cut[n] >= level == above {
-				return float64(n*64-from) / Rate * 1000
+				return float64(n*Frames-from) / Rate * 1000
 			}
 		}
 		return math.Inf(1)

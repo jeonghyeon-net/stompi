@@ -59,7 +59,7 @@ func TestEngineDoesNotClick(t *testing.T) {
 		case 140:
 			e.Mute(true)
 		}
-		b := block(64, &phase, 0.2)
+		b := block(Frames, &phase, 0.2)
 		e.Run(b, func([]float32) {})
 		out = append(out, b)
 	}
@@ -77,7 +77,7 @@ func TestEngineLimits(t *testing.T) {
 	e.Use(&Chain{Slots: []*Slot{NewSlot(1, gainKind, gain{}, true, []float32{8})}}, false)
 	var phase float64
 	for range 10 {
-		b := block(64, &phase, 0.9)
+		b := block(Frames, &phase, 0.9)
 		e.Run(b, func([]float32) {})
 		for _, v := range b {
 			if v == math.MaxInt32 || v == math.MinInt32 {
@@ -99,7 +99,7 @@ func TestEngineSilencesNaN(t *testing.T) {
 	e := NewEngine()
 	e.Use(&Chain{Slots: []*Slot{NewSlot(1, &Kind{Name: "broken"}, broken{}, true, nil)}}, false)
 	var phase float64
-	b := block(64, &phase, 0.5)
+	b := block(Frames, &phase, 0.5)
 	e.Run(b, func([]float32) {})
 	if e.Faults() != 1 {
 		t.Errorf("%d faults", e.Faults())
@@ -111,7 +111,7 @@ func TestEngineLoad(t *testing.T) {
 	e.Use(&Chain{Slots: []*Slot{NewSlot(1, gainKind, gain{}, true, nil)}}, false)
 	var phase float64
 	for range 100 {
-		e.Run(block(64, &phase, 0.1), func([]float32) {})
+		e.Run(block(Frames, &phase, 0.1), func([]float32) {})
 	}
 	mean, most := e.Load()
 	if mean <= 0 || most < mean || most > 1 {
@@ -124,7 +124,7 @@ func TestEngineMute(t *testing.T) {
 	var phase float64
 	loudest := func(n int) (most int32) {
 		for range n {
-			b := block(64, &phase, 0.5)
+			b := block(Frames, &phase, 0.5)
 			e.Run(b, func([]float32) {})
 			for _, v := range b {
 				most = max(most, v, -v)

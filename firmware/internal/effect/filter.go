@@ -168,3 +168,30 @@ func (l *ladder) process(x float32, r rung) float32 {
 	}
 	return x
 }
+
+// retune changes the notes of a block while its sound is out, over 5 ms.
+type retune struct {
+	now   int
+	level float32
+	ready bool
+}
+
+// next moves one frame towards a choice and returns the choice to play, the
+// level to play it at, and whether it has just changed.
+func (s *retune) next(want int) (int, float32, bool) {
+	const step = 1.0 / (Rate / 200)
+	if !s.ready {
+		s.now, s.level, s.ready = want, 1, true
+		return want, 1, true
+	}
+	changed := false
+	if want != s.now {
+		s.level -= step
+		if s.level <= 0 {
+			s.level, s.now, changed = 0, want, true
+		}
+	} else if s.level < 1 {
+		s.level = min(s.level+step, 1)
+	}
+	return s.now, s.level, changed
+}

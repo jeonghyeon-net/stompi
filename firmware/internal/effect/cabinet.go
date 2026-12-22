@@ -36,7 +36,7 @@ func (c *cabinet) Load(_ string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	c.convolver = dsp.NewConvolver(h, 64)
+	c.convolver = dsp.NewConvolver(h, Frames)
 	return nil
 }
 

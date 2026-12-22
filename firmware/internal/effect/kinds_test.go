@@ -37,7 +37,7 @@ func guitar(seconds float64, notes ...float64) []float32 {
 	return out
 }
 
-// play sends a sound through a block in blocks of 64 frames; turn may
+// play sends a sound through a block in blocks of Frames; turn may
 // change the knobs before each.
 func play(b Block, k *Kind, in []float32, turn func(n int, p []float32)) []float32 {
 	out := make([]float32, len(in))
@@ -45,11 +45,11 @@ func play(b Block, k *Kind, in []float32, turn func(n int, p []float32)) []float
 	p := k.Defaults()
 	var ctx Context
 	ctx.Tempo = 120
-	for n := 0; n+64 <= len(out); n += 64 {
+	for n := 0; n+Frames <= len(out); n += Frames {
 		if turn != nil {
 			turn(n, p)
 		}
-		b.Process(out[n:n+64], p, &ctx)
+		b.Process(out[n:n+Frames], p, &ctx)
 	}
 	return out
 }
@@ -101,7 +101,7 @@ func TestKinds(t *testing.T) {
 			// knobs turned anywhere, every 20 ms
 			r := rand.New(rand.NewPCG(3, 4))
 			turn := func(n int, p []float32) {
-				if n%(Rate/50) < 64 {
+				if n%(Rate/50) < Frames {
 					for i, param := range k.Params {
 						p[i] = param.Min + r.Float32()*(param.Max-param.Min)
 					}
@@ -128,7 +128,7 @@ func TestKinds(t *testing.T) {
 	}
 }
 
-// BenchmarkKinds measures the time a block of 64 frames takes, against 1333 µs.
+// BenchmarkKinds measures the time a block takes, against 667 µs.
 func BenchmarkKinds(b *testing.B) {
 	in := guitar(1, 110)
 	var ctx Context
@@ -139,13 +139,13 @@ func BenchmarkKinds(b *testing.B) {
 		}
 		b.Run(k.Name, func(b *testing.B) {
 			block, p := k.New(), k.Defaults()
-			x := make([]float32, 64)
+			x := make([]float32, Frames)
 			start := time.Now()
 			for i := range b.N {
-				copy(x, in[(i*64)%(len(in)-64):])
+				copy(x, in[(i*Frames)%(len(in)-Frames):])
 				block.Process(x, p, &ctx)
 			}
-			b.ReportMetric(100*float64(time.Since(start))/float64(b.N)/float64(1333*time.Microsecond), "%block")
+			b.ReportMetric(100*float64(time.Since(start))/float64(b.N)/float64(667*time.Microsecond), "%block")
 		})
 	}
 }

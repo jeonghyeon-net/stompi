@@ -31,7 +31,7 @@ type comb struct {
 	strings [4]resonator
 	low     dsp.OnePole
 	wet, in dsp.Smooth
-	swap    swap
+	retune  retune
 	sign    float32
 }
 
@@ -70,7 +70,7 @@ func (b *comb) ProcessStereo(l, r, p []float32, _ *Context) {
 	// the longer it rings the more gathers up
 	in := 0.6 * float32(math.Sqrt(float64(1-b.strings[0].want)))
 	for i := range l {
-		now, level, changed := b.swap.next(want)
+		now, level, changed := b.retune.next(want)
 		if changed {
 			b.tune(now)
 			b.aim(p)

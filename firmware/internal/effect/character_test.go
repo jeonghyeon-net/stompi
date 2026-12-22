@@ -117,8 +117,8 @@ func through(k *Kind, p []float32) sound {
 	c.Slots[0].level = 1
 	n := len(testSound)
 	both := append(slices.Clone(testSound), testSound...)
-	for at := 0; at < n; at += 64 {
-		to := min(at+64, n)
+	for at := 0; at < n; at += Frames {
+		to := min(at+Frames, n)
 		if l, r := both[at:to], both[n+at:n+to]; !c.Process(l, r, &Context{Tempo: 120}) {
 			copy(r, l)
 		}

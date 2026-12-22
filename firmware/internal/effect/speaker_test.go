@@ -58,13 +58,13 @@ func TestAmpBlocks(t *testing.T) {
 			b.Process(got[n:n+m], p, &ctx)
 			n += m
 		}
-		for i := range want[:len(want)/64*64] {
+		for i := range want[:len(want)/Frames*Frames] {
 			if d := math.Abs(float64(got[i] - want[i])); d > 1e-4 {
 				t.Errorf("%s: frame %d is %.5f off", name, i, d)
 				break
 			}
 		}
-		x := make([]float32, 64)
+		x := make([]float32, Frames)
 		if n := testing.AllocsPerRun(100, func() {
 			for i, param := range k.Params {
 				p[i] = param.Min + r.Float32()*(param.Max-param.Min)

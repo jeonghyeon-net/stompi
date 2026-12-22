@@ -18,8 +18,8 @@ func tailOf(name string, in []float32, set map[string]float32) (l, r []float32) 
 		p[k.index(knob)] = v
 	}
 	l, r = append(l, in...), append(r, in...)
-	for n := 0; n+64 <= len(l); n += 64 {
-		b.ProcessStereo(l[n:n+64], r[n:n+64], p, &Context{Tempo: 120})
+	for n := 0; n+Frames <= len(l); n += Frames {
+		b.ProcessStereo(l[n:n+Frames], r[n:n+Frames], p, &Context{Tempo: 120})
 	}
 	return l, r
 }

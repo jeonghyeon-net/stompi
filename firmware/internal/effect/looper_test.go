@@ -22,13 +22,13 @@ func loopWith(in []float32, set map[string]float32, steps ...press) []float32 {
 	for name, v := range set {
 		p[knobIndex(k, name)] = v
 	}
-	b.Process(make([]float32, 64), p, &ctx)
+	b.Process(make([]float32, Frames), p, &ctx)
 	out := slices.Clone(in)
 	n := 0
 	for _, s := range steps {
 		p[0] = float32(s.loop)
-		for to := n + int(s.seconds*Rate); n+64 <= min(to, len(out)); n += 64 {
-			b.Process(out[n:n+64], p, &ctx)
+		for to := n + int(s.seconds*Rate); n+Frames <= min(to, len(out)); n += Frames {
+			b.Process(out[n:n+Frames], p, &ctx)
 		}
 	}
 	for i := range out {
@@ -47,7 +47,7 @@ func only(x []float32, from, to float64) []float32 {
 func TestLooperRepeats(t *testing.T) {
 	in := only(guitar(4, 110, 146.8, 196), 0, 1.024)
 	out := loopWith(in, nil, press{loopRecord, 1.024}, press{loopPlay, 2.9})
-	length := int(1.024*Rate) / 64 * 64
+	length := int(1.024*Rate) / Frames * Frames
 	for i := 2 * fade; i < length-fade; i += 7 {
 		for _, round := range []int{1, 2} {
 			if d := out[round*length+i] - in[i]; d > 1e-5 || d < -1e-5 {
@@ -78,14 +78,14 @@ func TestLooperTurnsSpeedSmoothly(t *testing.T) {
 	b, p, ctx := newLooper(), k.Defaults(), Context{Tempo: 120}
 	in := only(sine(220, 0.3, 6*Rate), 0, 1)
 	out := slices.Clone(in)
-	for n := 0; n+64 <= len(out); n += 64 {
+	for n := 0; n+Frames <= len(out); n += Frames {
 		if p[0] = loopRecord; n == 0 {
 			p[0] = loopStop
 		} else if n > Rate {
 			p[0] = loopPlay
 			p[3], p[4] = float32(n/(Rate/3)%2), float32(n/(Rate/2)%2)
 		}
-		b.Process(out[n:n+64], p, &ctx)
+		b.Process(out[n:n+Frames], p, &ctx)
 	}
 	if r := roughness(out[Rate+fade:]); r > 0.002 {
 		t.Errorf("a roughness of %.4f", r)

@@ -30,7 +30,7 @@ var scales = [3][6]float32{{0, 4, 7, 9, 12, 16}, {0, 3, 7, 10, 12, 15}, {-12, 0,
 type sitar struct {
 	follower
 	strings                 [6]resonator
-	swap                    swap
+	retune                  retune
 	low                     dsp.OnePole
 	soft                    dsp.OnePole
 	nasal                   dsp.SVF
@@ -49,8 +49,8 @@ func newSitar() *sitar {
 	return s
 }
 
-// touch is what the bridge adds to a wave whose top is near 1.
-func touch(x float32) float32 {
+// bridge is what the bridge adds to a wave whose top is near 1.
+func bridge(x float32) float32 {
 	x = min(max(x-0.35, 0), 1)
 	return x * x * (3 - 2*x)
 }
@@ -66,7 +66,7 @@ func (s *sitar) ProcessStereo(l, r, p []float32, _ *Context) {
 	s.aim(p)
 	in := 0.7 * float32(math.Sqrt(float64(1-s.strings[0].want)))
 	for i := range l {
-		now, up, changed := s.swap.next(want)
+		now, up, changed := s.retune.next(want)
 		if changed {
 			for j, half := range scales[now/12] {
 				s.strings[j].tune(c2 + 1 + (float32(now%12)+half)/12)
@@ -76,7 +76,7 @@ func (s *sitar) ProcessStereo(l, r, p []float32, _ *Context) {
 		x := 0.5 * (l[i] + r[i])
 		level := s.follower.next(x)
 		y, _ := s.soft.Process(x)
-		y = level * touch(2*y/(level+0.002))
+		y = level * bridge(2*y/(level+0.002))
 		// two octaves down for each 48 dB
 		slide := float32(math.Sqrt(math.Sqrt(float64(level) + 1e-4)))
 		s.nasal.Tune(1.6*s.at.Next(p[1])*slide, 3)

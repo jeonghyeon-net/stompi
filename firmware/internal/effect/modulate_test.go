@@ -72,8 +72,8 @@ func runBlock(t *testing.T, k *Kind, b Block, in []float32, tempo float32, set m
 	}
 	out := append([]float32(nil), in...)
 	ctx := Context{Tempo: tempo}
-	for n := 0; n+64 <= len(out); n += 64 {
-		b.Process(out[n:n+64], p, &ctx)
+	for n := 0; n+Frames <= len(out); n += Frames {
+		b.Process(out[n:n+Frames], p, &ctx)
 	}
 	return out
 }
@@ -135,13 +135,13 @@ func switchClicks(t *testing.T, name, param string, set map[string]float32) {
 	out := append([]float32(nil), in...)
 	ctx := Context{Tempo: 120}
 	choices := len(k.Params[i].Choices)
-	for n := 0; n+64 <= len(out); n += 64 {
+	for n := 0; n+Frames <= len(out); n += Frames {
 		if step := n / (Rate / 20); step%2 == 1 {
 			p[i] = float32(step / 2 % choices)
 		} else {
 			p[i] = float32((step/2 + 1) % choices)
 		}
-		b.Process(out[n:n+64], p, &ctx)
+		b.Process(out[n:n+Frames], p, &ctx)
 	}
 	if r := roughness(out[Rate/4:]); r > 2*steady {
 		t.Errorf("%s: switching the %s is %.1f times as rough as holding it", name, param, r/steady)
@@ -151,7 +151,7 @@ func switchClicks(t *testing.T, name, param string, set map[string]float32) {
 func TestModulationAllocs(t *testing.T) {
 	for _, name := range mine {
 		k := Find(name)
-		b, p, x := k.New(), k.Defaults(), sine(220, 0.5, 64)
+		b, p, x := k.New(), k.Defaults(), sine(220, 0.5, Frames)
 		ctx := Context{Tempo: 120}
 		if n := testing.AllocsPerRun(100, func() { b.Process(x, p, &ctx) }); n != 0 {
 			t.Errorf("%s allocates %v times a block", name, n)
@@ -265,12 +265,12 @@ func TestModulationKnobs(t *testing.T) {
 			b, p := k.New(), k.Defaults()
 			out := append([]float32(nil), in...)
 			ctx := Context{Tempo: 120}
-			for n := 0; n+64 <= len(out); n += 64 {
+			for n := 0; n+Frames <= len(out); n += Frames {
 				p[i] = param.Min
 				if n/(Rate/10)%2 == 1 {
 					p[i] = param.Max
 				}
-				b.Process(out[n:n+64], p, &ctx)
+				b.Process(out[n:n+Frames], p, &ctx)
 			}
 			// no rougher than it is with the knob at rest at an end
 			held := 0.02

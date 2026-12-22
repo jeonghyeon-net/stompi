@@ -45,8 +45,8 @@ func both(b Block, k *Kind, l, r []float32, values map[string]float32) ([]float3
 	for name, v := range values {
 		p[k.index(name)] = v
 	}
-	for n := 0; n+64 <= len(l); n += 64 {
-		b.(Stereo).ProcessStereo(l[n:n+64], r[n:n+64], p, &ctx)
+	for n := 0; n+Frames <= len(l); n += Frames {
+		b.(Stereo).ProcessStereo(l[n:n+Frames], r[n:n+Frames], p, &ctx)
 	}
 	return l, r
 }
@@ -334,7 +334,7 @@ func TestDynamicsAllocs(t *testing.T) {
 	ctx := Context{Tempo: 120}
 	for _, name := range []string{"gate", "compressor", "opto", "fet", "sustainer", "multiband", "limiter", "swell", "transient", "tilt", "exciter", "hum", "widener", "stereo"} {
 		k := Find(name)
-		b, p, l, r := k.New(), k.Defaults(), sine(220, 0.5, 64), sine(220, 0.5, 64)
+		b, p, l, r := k.New(), k.Defaults(), sine(220, 0.5, Frames), sine(220, 0.5, Frames)
 		if n := testing.AllocsPerRun(100, func() {
 			b.Process(l, p, &ctx)
 			if s, ok := b.(Stereo); ok {

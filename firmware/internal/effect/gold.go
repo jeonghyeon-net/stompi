@@ -4,8 +4,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "gold", Title: "Clear Drive", Group: "drive", New: newGold,
-		Params: []Param{percentKnob("gain", "Gain", 0, 55), {Name: "treble", Title: "Treble", Unit: "dB", Min: -12, Max: 12, Default: 5},
-			percentKnob("clean", "Clean", 0, 45), levelParam}})
+		Params: []Param{percentKnob("gain", "Gain", 0, 55), {Name: "treble", Title: "Treble", Unit: "dB", Min: -12, Max: 12, Default: 7},
+			percentKnob("clean", "Clean", 0, 60), levelParam}})
 }
 
 // gold keeps a clean path beside the one that clips: the whole guitar goes
