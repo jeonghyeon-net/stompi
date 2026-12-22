@@ -39,7 +39,7 @@ function arrange(blocks: number, { width, height: room, line }: Room, { word, ha
         const label = (name ? lines * line * size + 8 : 0) + lamp;
         const gap = Math.min(name ? 16 : 10, height / rows / 10);
         const tall = Math.min(height / rows - label - gap, inner * 0.8, height * 0.6);
-        const high = Math.min(tall, (wide - 8) * usual);
+        const high = Math.min(tall + lamp, (wide - 8) * usual); // the same rows with lamps and without
         return { side, rows, wide, big, name, lines, label, gap, tall: Math.min(tall, (wide - 8) * 1.45), high };
       })
       .reduce((best, next) => (next.high > best.high + 1 ? next : best));
