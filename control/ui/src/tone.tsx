@@ -131,7 +131,7 @@ export function Detail(properties: { id: number }) {
       <main
         onScroll={({ currentTarget: page }) => {
           const title = page.querySelector("h1");
-          setPast(!!title && title.offsetTop + title.offsetHeight < page.scrollTop + bar.offsetHeight);
+          setPast(!!title && title.offsetTop < page.scrollTop + bar.offsetHeight);
         }}
       >
         <Show when={now()} fallback={!tone.error && <Waiting />}>

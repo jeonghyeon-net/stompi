@@ -125,6 +125,7 @@
 }
 
 .tempo small {
+  font-size: min(var(--tiny), 3.8vw);
   margin-left: -3px;
   color: var(--dim);
 }
@@ -214,6 +215,8 @@
 
 .live .tempo {
   grid-column: auto;
+  gap: 6px;
+  font-size: min(var(--strong), 5.4vw);
 }
 
 /* What the feet need least gives way to a long chain, and on a small phone. */

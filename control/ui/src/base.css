@@ -19,7 +19,7 @@
   --dim: #8d949c;
   --accent: #ffb547;
   --on: #7be27b;
-  --danger: #ff5a4f;
+  --danger: #ff6b61;
   --ink: #111315;
 
   /* Three corners, seven sizes of text, two heights of what is touched. */
@@ -511,7 +511,7 @@ nav .dot {
 }
 
 .row .end {
-  max-width: 50%;
+  max-width: 66%;
   text-align: right;
 }
 
@@ -607,7 +607,7 @@ nav .dot {
 }
 
 .numbers dt {
-  font-size: var(--tiny);
+  font-size: min(var(--tiny), 4vw);
   font-weight: 500;
   color: var(--dim);
 }
@@ -831,7 +831,7 @@ main > :has(> .missing) {
 
 .sheet .top h2 {
   flex: 1;
-  padding: 9px 0;
+  padding: calc(var(--touch) / 2 - 0.6em) 0; /* its first line beside the button */
   overflow-wrap: anywhere;
 }
 

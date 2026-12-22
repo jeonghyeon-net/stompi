@@ -125,13 +125,14 @@
 }
 
 .faders b {
+  font-size: min(var(--body), 3.9vw);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .faders small {
   color: var(--dim);
-  font-size: var(--tiny);
+  font-size: min(var(--tiny), 3.6vw);
   line-height: 1.2;
 }
 
@@ -336,10 +337,6 @@
 }
 
 @media (width < 360px) {
-  .faders b {
-    font-size: var(--small);
-  }
-
   .microphones button {
     min-width: 0;
     padding-inline: 1px;
