@@ -7,8 +7,10 @@ import (
 )
 
 var (
-	boxNames        = []string{"1x8", "1x12 open", "2x12", "4x12 closed", "1x15", "8x10"}
-	microphoneNames = []string{"dynamic", "condenser", "ribbon"}
+	boxNames = []string{"1x8", "1x12 open", "2x12 closed", "4x12 bright", "1x15 bass", "8x10 bass",
+		"1x10", "1x12 closed", "2x12 open", "2x12 alnico", "2x10 open", "4x10 open", "4x12 scooped", "4x12 vintage",
+		"2x10 tweeter", "4x10 horn", "2x15 bass", "1x18 bass"}
+	microphoneNames = []string{"dynamic", "condenser", "ribbon", "broadcast", "kick drum"}
 )
 
 func init() {
@@ -44,7 +46,7 @@ type speakerBox struct {
 }
 
 // The bells bring each box, with a dynamic microphone close to the cone, to what
-// was measured of real cabinets of its size.
+// was measured of real cabinets of its size. Saved sounds know them by their number.
 var boxes = [...]speakerBox{
 	{speakerBell{210, 0.9, 0}, [3]speakerBell{{130, 1, 3.1}, {340, 1, 7}, {1860, 1.3, 5.4}}, 2300, 2, 4000, 0, -5.8},
 	{speakerBell{120, 1.2, 0}, [3]speakerBell{{120, 0.7, -9}, {440, 1.8, -1.5}, {2290, 0.8, -9}}, 1900, 2, 4500, 0, 2.9},
@@ -52,6 +54,18 @@ var boxes = [...]speakerBox{
 	{speakerBell{100, 0.6, 0}, [3]speakerBell{{120, 1.8, 3.7}, {550, 0.6, -2.2}, {1260, 1.3, -3.5}}, 1600, 2, 4800, 30, 0.2},
 	{speakerBell{50, 1.1, 0}, [3]speakerBell{{80, 1.8, -3.1}, {280, 0.5, -6.4}, {3500, 0.5, -6.9}}, 1100, 3, 2810, 0, 3.0},
 	{speakerBell{60, 1.6, 0}, [3]speakerBell{{170, 0.5, -3.8}, {440, 1.2, -4.4}, {2420, 0.5, -9}}, 1900, 2, 3740, 26, 1.4},
+	{speakerBell{210, 0.5, 0}, [3]speakerBell{{80, 0.5, -7.3}, {900, 0.7, -6.2}, {1940, 1, -9}}, 2300, 2, 3320, 0, 8.0},
+	{speakerBell{120, 1.8, 0}, [3]speakerBell{{90, 1.8, -12}, {420, 0.5, -1.8}, {1640, 1.5, -12}}, 1700, 3, 3250, 0, -0.4},
+	{speakerBell{50, 1, 0}, [3]speakerBell{{80, 0.9, -5.4}, {340, 1.4, 4}, {2190, 1.8, -12}}, 1800, 4, 4550, 34, -2.0},
+	{speakerBell{40, 0.7, 0}, [3]speakerBell{{110, 0.7, -10.1}, {900, 0.6, -8.9}, {3600, 1.8, -8.1}}, 1500, 3, 3360, 32, 5.6},
+	{speakerBell{70, 1.8, 0}, [3]speakerBell{{170, 1.2, -6.1}, {250, 0.8, 5.4}, {1370, 1.8, -5.4}}, 2300, 2, 5410, 28, -3.6},
+	{speakerBell{100, 0.5, 0}, [3]speakerBell{{160, 1.1, -12}, {590, 1.8, -5.2}, {1650, 0.6, -10.1}}, 2600, 2, 4730, 28, 7.6},
+	{speakerBell{90, 0.7, 0}, [3]speakerBell{{170, 1.8, -3.7}, {580, 1, -5.7}, {1310, 0.6, -11.5}}, 1700, 2, 3350, 30, 3.3},
+	{speakerBell{80, 0.5, 0}, [3]speakerBell{{110, 1.8, -12}, {620, 1.8, -6}, {1610, 1, -12}}, 2300, 4, 3400, 30, 4.6},
+	{speakerBell{90, 1.2, 0}, [3]speakerBell{{300, 1, 1.3}, {540, 1.4, -1.4}, {2320, 0.5, 3.3}}, 2600, 2, 10630, 27, -3.6},
+	{speakerBell{70, 1.4, 0}, [3]speakerBell{{300, 0.5, 1.6}, {900, 0.5, -5.7}, {3830, 1.8, 4.7}}, 2300, 2, 10590, 27, -2.9},
+	{speakerBell{50, 1.8, 0}, [3]speakerBell{{140, 0.5, 6.2}, {370, 0.9, -3}, {1820, 1.8, 7.1}}, 1200, 4, 4820, 42, -6.6},
+	{speakerBell{40, 1.8, 0}, [3]speakerBell{{80, 1.6, 2.6}, {900, 0.5, -7.6}, {2360, 0.8, -12}}, 900, 3, 2000, 0, -1.3},
 }
 
 // capsule is a microphone: its bells, and how much closer lows swell.
@@ -67,6 +81,8 @@ var capsules = [...]capsule{
 	{speakerBell{250, 0.7, 0}, speakerBell{5000, 0.9, 0}, 0, 1, 0},
 	{speakerBell{300, 0.5, -5}, speakerBell{4500, 0.8, -1}, 5, 0.4, 4},
 	{speakerBell{200, 0.7, 4.5}, speakerBell{4000, 0.7, -7}, -9, 1.3, -3.5},
+	{speakerBell{300, 0.6, 1}, speakerBell{3000, 0.6, -6}, 11, 0, 3},
+	{speakerBell{100, 0.8, 5}, speakerBell{500, 0.6, -6.5}, 4, 1.1, 0.8},
 }
 
 // microphoneSpot is where the sound is caught: a box, a microphone and its place.

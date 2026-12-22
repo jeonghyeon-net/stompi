@@ -31,6 +31,8 @@ func TestSpeaker(t *testing.T) {
 		{"lows swell close to the microphone", 110, map[string]float32{"distance": 1}, map[string]float32{"distance": 50}, 6},
 		{"a condenser hears more highs than a ribbon", 8000, map[string]float32{"microphone": 1}, map[string]float32{"microphone": 2}, 6},
 		{"a 1x15 goes deeper than a 1x8", 60, map[string]float32{"type": 4}, map[string]float32{"type": 0}, 12},
+		{"a horn plays the highs that cones do not", 8000, map[string]float32{"type": 15}, map[string]float32{"type": 5}, 12},
+		{"a broadcast microphone does not swell", 110, map[string]float32{"distance": 1}, map[string]float32{"distance": 1, "microphone": 3}, 6},
 	} {
 		if d := level(test.frequency, test.loud) - level(test.frequency, test.quiet); d < test.by {
 			t.Errorf("%s: only by %.1f dB", test.what, d)
