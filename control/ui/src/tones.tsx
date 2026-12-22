@@ -227,6 +227,7 @@ function Browse() {
                   ? nothingIn.search
                   : nothingIn[feed()]
             }
+            icon={signedIn() && !chosen().length && !filter().query ? icons[feed()] : "search"}
           >
             {(tone: Tone) => <Card tone={tone} open={() => open(tone.id)} />}
           </Pages>
@@ -242,6 +243,7 @@ function Browse() {
   );
 }
 
+const icons: Record<string, string> = { favorited: "heart", downloaded: "download", created: "person" };
 const nothingIn: Record<string, string> = {
   search: "Nothing found. Try other words or fewer filters.",
   favorited: "Tones that you give a heart on TONE3000 are here.",

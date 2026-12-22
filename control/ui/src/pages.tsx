@@ -10,6 +10,7 @@ export function Pages<Item>(properties: {
   class: string;
   bone: JSX.Element;
   empty: string;
+  icon?: string;
 }) {
   const [items, setItems] = createSignal<Item[]>([]);
   const [state, setState] = createSignal<"busy" | "more" | "end" | "failed">("busy");
@@ -58,7 +59,7 @@ export function Pages<Item>(properties: {
         </Show>
       </div>
       <Show when={state() === "end" && !items().length}>
-        <Missing icon="search" text={properties.empty} />
+        <Missing icon={properties.icon ?? "search"} text={properties.empty} />
       </Show>
       <Show when={state() === "failed"}>
         <Missing icon="tones" text={problem()}>

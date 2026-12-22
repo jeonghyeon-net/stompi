@@ -382,11 +382,13 @@ nav .dot {
 .chip {
   flex: none;
   position: relative;
+  min-width: 44px;
   max-width: 100%;
   overflow: clip;
   overflow-clip-margin: 4px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 36px;
   padding: 0 14px;

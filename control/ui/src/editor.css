@@ -147,3 +147,9 @@
   background: var(--on);
   color: #0c1a0c;
 }
+
+@media (width >= 600px) {
+  .editor .low {
+    height: 260px;
+  }
+}

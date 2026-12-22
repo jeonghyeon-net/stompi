@@ -48,6 +48,7 @@
 }
 
 .tile > span:last-child {
+  position: relative; /* over the shadow of the gear */
   max-width: calc(100% - 2px);
   overflow-wrap: anywhere;
   display: -webkit-box;

@@ -309,3 +309,11 @@
 .dock .add:active {
   background: #e09a35;
 }
+
+@media (width >= 600px) {
+  .dock {
+    width: calc(100% - 2 * var(--edge));
+    max-width: 600px;
+    margin-inline: auto;
+  }
+}

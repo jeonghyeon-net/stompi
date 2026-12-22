@@ -61,7 +61,7 @@ const models = (tone: Tone, architecture: string | null) =>
   Array.from({ length: tone.models_count === 240 ? 240 : 4 }, (_, index) => ({
     id: tone.id * 1000 + index,
     name: `${tone.title} ${["Clean", "Edge", "Crunch", "Lead"][index % 4]}${index > 3 ? ` Gain ${index >> 2}` : ""}`,
-    size: "standard",
+    size: tone.format === "nam" ? "standard" : null,
     tone_id: tone.id,
     model_url: `https://www.tone3000.com/api/v1/models/${tone.id * 1000 + index}/file.nam`,
     architecture_version: architecture,

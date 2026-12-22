@@ -378,7 +378,7 @@ function Models(properties: { tone: Tone; near: (id?: number) => void }) {
         <Show when={list.loading}>
           <div class="bone row" />
         </Show>
-        <Show when={chosen() ?? "none"} keyed>
+        <Show when={chosen() || "any"} keyed>
           <Narrow
             of={shown()}
             name={(model) => without(tone().title, model.name)}

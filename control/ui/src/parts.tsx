@@ -315,7 +315,7 @@ export function Picture(properties: { of?: string | null; icon: string; class: s
 export const Link = (properties: { to: string; class?: string; children?: JSX.Element }) => (
   <Show when={/^https?:/.test(properties.to)}>
     <a class={properties.class ?? "link"} href={properties.to} target="_blank" rel="noreferrer">
-      {properties.children ?? properties.to.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+      {properties.children ?? properties.to.replace(/^https?:\/\/(www\.)?/, "").replace(/\/?(\?.*)?$/, "")}
     </a>
   </Show>
 );
