@@ -139,16 +139,16 @@ func (a *amp) play(x, r, p []float32) {
 		db += p[12] - level
 	}
 	input := dsp.DB(db)
-	a.tight.aim(highPass, p[9], math.Sqrt2/2, 0)
-	cut := p[9] > 20 || a.tight.moving
+	a.tight.aim(dsp.HighPass, p[9], math.Sqrt2/2, 0)
 	for i, v := range x {
 		if v != v || v > 1e4 || v < -1e4 {
 			v = 0 // the model would remember it for its whole receptive field
 		}
 		a.dry.Write(v)
-		if x[i] = v * a.input.next(input); cut {
-			x[i] = a.tight.process(x[i])
-		}
+		x[i] = v * a.input.next(input)
+	}
+	if p[9] > 20 || a.tight.moving {
+		filtered(x, &a.tight)
 	}
 	dry := a.late + len(x)
 
@@ -177,24 +177,18 @@ func (a *amp) play(x, r, p []float32) {
 			continue
 		}
 		t := &a.tone[side]
-		t[0].aim(lowShelf, 150, 0.707, 4*(p[4]-5))
+		t[0].aim(dsp.LowShelf, 150, 0.707, 4*(p[4]-5))
 		q := float32(0.7)
 		if p[5] < 5 {
 			q = 1.5
 		}
-		t[1].aim(bell, 425, q, 3*(p[5]-5))
-		t[2].aim(highShelf, 1800, 0.707, 2*(p[6]-5))
-		t[3].aim(highShelf, 4500, 0.707, 2.4*(p[7]-5))
+		t[1].aim(dsp.Bell, 425, q, 3*(p[5]-5))
+		t[2].aim(dsp.HighShelf, 1800, 0.707, 2*(p[6]-5))
+		t[3].aim(dsp.HighShelf, 4500, 0.707, 2.4*(p[7]-5))
 		for i, v := range y {
 			y[i] = a.dc[side].Process(v)
 		}
-		for i := range t {
-			if t[i].moving || t[i].to[2] != 0 {
-				for j, v := range y {
-					y[j] = t[i].process(v)
-				}
-			}
-		}
+		filtered(y, &t[0], &t[1], &t[2], &t[3])
 	}
 	wet, through := balance(p[10])
 	for i := range x {

@@ -82,6 +82,48 @@ func TestShapers(t *testing.T) {
 	follow("rectify", func(v []float32) { (&Rectify{amount: Smooth{1}}).Process(v, 1) }, math.Abs)
 }
 
+// The kernels do what their curves say, in steps of any size.
+func TestShapersAsPlain(t *testing.T) {
+	x := hiss(4000)
+	for i := range x {
+		switch size := float32(int(4) << (i / 1000)); {
+		case i%400 > 300:
+			x[i] = x[i-1] // still
+		default:
+			x[i] *= size
+		}
+	}
+	bent := func(from, to float32) float32 { return (from + to) / (Root(from) + Root(to)) }
+	clipped := func(from, to float32) float32 {
+		return 0.5*(from+to) - above(from-1, to-1) + above(-1-from, -1-to)
+	}
+	for name, shaper := range map[string]struct {
+		process func([]float32)
+		mean    func(from, to float32) float32
+	}{"bend": {new(Bend).Process, bent}, "clip": {new(Clip).Process, clipped}} {
+		got := append([]float32(nil), x...)
+		for i := 0; i < len(got); i += 80 {
+			shaper.process(got[i : i+80])
+		}
+		var plain halfway
+		if name == "bend" {
+			got = got[2:] // it has no root of its first frame yet
+		}
+		for i, v := range got {
+			to := x[i+len(x)-len(got)]
+			if i == 0 && name == "bend" {
+				plain.x = x[1]
+				plain.last = bent(0.5*(x[0]+x[1]), x[1])
+			}
+			middle := 0.5 * (plain.x + to)
+			want := plain.join(shaper.mean(plain.x, middle), shaper.mean(middle, to))
+			if plain.x = to; !same(v, want) {
+				t.Fatalf("%s: frame %d is %v, not %v", name, i, v, want)
+			}
+		}
+	}
+}
+
 func BenchmarkShapers(b *testing.B) {
 	var q Quad
 	var bend Bend

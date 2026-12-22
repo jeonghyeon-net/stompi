@@ -27,24 +27,6 @@ func near(t *testing.T, what string, got, want, within float64) {
 	}
 }
 
-func TestBiquad(t *testing.T) {
-	var f Biquad
-	f.LowPass(1000, 1/math.Sqrt2)
-	near(t, "low pass at 100 Hz", gain(100, f.Process), 0, 0.05)
-	f.Reset()
-	near(t, "low pass at 1 kHz", gain(1000, f.Process), -3, 0.1)
-	f.Reset()
-	if g := gain(10000, f.Process); g > -38 {
-		t.Errorf("low pass at 10 kHz: %.1f dB", g)
-	}
-	f.Peak(800, 1, 6)
-	near(t, "peak", gain(800, f.Process), 6, 0.1)
-	f.HighShelf(3000, -9)
-	near(t, "high shelf", gain(15000, f.Process), -9, 0.3)
-	f.LowShelf(200, 5)
-	near(t, "low shelf", gain(30, f.Process), 5, 0.3)
-}
-
 func TestSVF(t *testing.T) {
 	var f SVF
 	f.Tune(1000, 1/math.Sqrt2)
@@ -96,26 +78,43 @@ func TestDelay(t *testing.T) {
 	}
 }
 
-func TestOversampler(t *testing.T) {
-	var o Oversampler
-	var o4 Oversampler4
-	same := func(x float32) float32 { return o.Process(x, func(v float32) float32 { return v }) }
-	same4 := func(x float32) float32 { return o4.Process(x, func(v float32) float32 { return v }) }
+func TestOversampling(t *testing.T) {
+	// one runs a curve on a frame at twice the rate, or at four times it
+	one := func(up func(v, x []float32), down func(x, v []float32), times int, curve func(float32) float32) func(float32) float32 {
+		return func(x float32) float32 {
+			frame, v := []float32{x}, make([]float32, times)
+			up(v, frame)
+			for i := range v {
+				v[i] = curve(v[i])
+			}
+			down(frame, v)
+			return frame[0]
+		}
+	}
+	twice := func(curve func(float32) float32) func(float32) float32 {
+		t := new(Twice)
+		return one(t.Up, t.Down, 2, curve)
+	}
+	quad := func(curve func(float32) float32) func(float32) float32 {
+		q := new(Quad)
+		return one(q.Up, q.Down, 4, curve)
+	}
+	same := func(v float32) float32 { return v }
 	for _, hz := range []float64{100, 1000, 10000, 18000} {
-		near(t, "passes", gain(hz, same), 0, 0.05)
-		near(t, "passes at 4x", gain(hz, same4), 0, 0.05)
+		near(t, "passes", gain(hz, twice(same)), 0, 0.05)
+		near(t, "passes at 4x", gain(hz, quad(same)), 0, 0.05)
 	}
 	// a soft clipper driven by 5 kHz makes a 7th harmonic at 35 kHz, which
 	// folds to 13 kHz without oversampling
 	clip := func(v float32) float32 { return Tanh(4 * v) }
 	plain := alias(clip, 0.5, 13000)
-	if over := alias(func(x float32) float32 { return o.Process(x, clip) }, 0.5, 13000); plain-over < 40 {
+	if over := alias(twice(clip), 0.5, 13000); plain-over < 40 {
 		t.Errorf("the alias at 13 kHz is %.1f dB plain and %.1f dB oversampled", plain, over)
 	}
 	// a hard clipper makes harmonics far above: the 19th, at 95 kHz, folds to
 	// 1 kHz at four times the rate
 	hard := func(v float32) float32 { return min(max(8*v, -1), 1) }
-	if over := alias(func(x float32) float32 { return o4.Process(x, hard) }, 0.5, 1000); over > -50 {
+	if over := alias(quad(hard), 0.5, 1000); over > -50 {
 		t.Errorf("the alias at 1 kHz of a hard clipper at 4x is %.1f dB", over)
 	}
 }
@@ -132,9 +131,7 @@ func alias(f func(float32) float32, amplitude, hz float64) float64 {
 }
 
 func TestClippers(t *testing.T) {
-	var soft SoftClip
-	soft.Knees(1, 0.5)
-	var hard HardClip
+	soft := SoftClip{Up: 1, Down: 0.5}
 	var rectifier Rectifier
 	// slowly, they follow their curves, half a frame late
 	for i := range 2000 {
@@ -144,16 +141,7 @@ func TestClippers(t *testing.T) {
 			continue
 		}
 		near(t, "soft", float64(soft.Process(float32(x))), float64(soft.Curve(float32(mid))), 1e-4)
-		near(t, "hard", float64(hard.Process(float32(x))), max(min(mid, 1), -1), 1e-4)
 		near(t, "rectifier", float64(rectifier.Process(float32(x))), math.Abs(mid), 1e-4)
-	}
-	// at 5 kHz, the 7th harmonic of a hard clip folds to 13 kHz: the
-	// antiderivative takes some 8 dB off it, before any oversampling
-	var clip HardClip
-	plain := alias(func(x float32) float32 { return min(max(4*x, -1), 1) }, 0.5, 13000)
-	smooth := alias(func(x float32) float32 { return clip.Process(4 * x) }, 0.5, 13000)
-	if plain-smooth < 6 {
-		t.Errorf("the alias at 13 kHz is %.1f dB plain and %.1f dB with the antiderivative", plain, smooth)
 	}
 }
 

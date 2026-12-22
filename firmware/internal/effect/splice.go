@@ -172,7 +172,7 @@ func (h *pitchHead) down(t *pitchTape, drift float32) {
 	}
 	back, alike := t.search(int(h.at), 0, nearest-int(h.at), -int(short))
 	if h.reach < farthest && (alike < 0.99 || back < nearest+coarse-h.at) {
-		h.reach += Rate / 200 // a longer jump may fit better
+		h.reach = max(h.reach+Rate/200, h.at-nearest) // a longer jump may fit better
 		return
 	}
 	h.reach = min(max(-back+2*coarse, Rate/250), farthest)
@@ -183,47 +183,60 @@ func (h *pitchHead) down(t *pitchTape, drift float32) {
 // is most like that of at frames ago and up to ahead later.
 func (t *pitchTape) search(at, ahead, least, most int) (back, alike float32) {
 	end := max(at-min(ahead, compared), 0)
-	const n = compared / coarse
+	const n = compared / coarse &^ 3
 	i := (t.at+1)/coarse + tapeSize/coarse - end/coarse
-	here := t.small[i-n : i]
-	best, top := 0, float32(-2)
-	for lag := least / coarse; lag <= most/coarse; lag++ {
-		if c := likeness(here, t.small[i-n-lag:i-lag], 1); c > top {
-			best, top = lag*coarse, c
-		}
-	}
+	i -= compared/coarse - n
+	var room [(tapeSize + farthest) / coarse]float32
+	all := room[:most/coarse-least/coarse+1]
+	likeness(all, t.small[i-n:i], t.small[:i-least/coarse], 1)
+	best := (least/coarse + loudest(all)) * coarse
 	// then between frames around it
 	i = t.at + tapeSize + 1 - end
-	stretch := t.frames[i-compared : i]
 	from := min(max(best-coarse, least), most-2*coarse)
-	var c [2*coarse + 1]float32
-	k := 0
-	for j := range c {
-		c[j] = likeness(stretch, t.frames[i-compared-from-j:i-from-j], 4)
-		if c[j] > c[k] {
-			k = j
-		}
+	var few [compared / 4]float32
+	for j := range few {
+		few[j] = t.frames[i-compared+4*j]
 	}
+	around := room[:2*coarse+1]
+	likeness(around, few[:], t.frames[:i-from], 4)
+	k := loudest(around)
 	back = float32(from + k)
 	if k > 0 && k < 2*coarse {
-		back += vertex(-c[k-1], -c[k], -c[k+1])
+		back += vertex(-around[k-1], -around[k], -around[k+1])
 	}
-	return back, max(c[k], 0)
+	return back, max(around[k], 0)
 }
 
-// likeness is the correlation of two stretches, from -1 to 1, by every step
-// frames.
-func likeness(a, b []float32, step int) float32 {
-	b = b[:len(a)]
-	var c, d, e float32
-	for i := 0; i+3*step < len(a); i += 4 * step { // four at once, which is quicker
-		v0, v1, v2, v3 := a[i], a[i+step], a[i+2*step], a[i+3*step]
-		w0, w1, w2, w3 := b[i], b[i+step], b[i+2*step], b[i+3*step]
-		c += v0*w0 + v1*w1 + v2*w2 + v3*w3
-		d += v0*v0 + v1*v1 + v2*v2 + v3*v3
-		e += w0*w0 + w1*w1 + w2*w2 + w3*w3
+// likeness puts in out the correlation, from -1 to 1, of a sound with the end of
+// the past, then with what lies a frame earlier, and so on. The past goes on by
+// step frames for each of the sound.
+func likeness(out, sound, past []float32, step int) {
+	var size float32
+	for _, v := range sound {
+		size += v * v
 	}
-	return c / (float32(math.Sqrt(float64(d)*float64(e))) + 1e-9)
+	past = past[len(past)-len(sound)*step-len(out)-dsp.Lags:]
+	at := len(out) + 1
+	for len(out) > 0 {
+		var products, squares [dsp.Lags]float32
+		dsp.Correlate(&products, &squares, sound, past[at:], step)
+		n := min(len(out), dsp.Lags)
+		for i := range n {
+			lag := dsp.Lags - 1 - i
+			out[i] = products[lag] / (float32(math.Sqrt(float64(size*squares[lag]))) + 1e-9)
+		}
+		out, at = out[n:], at-n
+	}
+}
+
+// loudest returns where x is greatest.
+func loudest(x []float32) (at int) {
+	for i, v := range x {
+		if v > x[at] {
+			at = i
+		}
+	}
+	return at
 }
 
 // ratio returns how much faster a sound plays that is semitones higher.

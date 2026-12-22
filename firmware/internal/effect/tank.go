@@ -1,10 +1,6 @@
 package effect
 
-import (
-	"math"
-
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
-)
+import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 // slab is how many frames the reverbs work on at a time. No loop in them is
 // shorter, so each step runs over a whole block at once, which is what makes
@@ -24,14 +20,11 @@ type tank struct {
 	smear   [8]int
 	size    float32
 	sweep   float32
-	bright  [8]float32 // the damping filters
-	low     [8]float32
+	network dsp.Network
 	y       [8][slab]float32 // what comes out of the lines
-	n       int
 	tuning
-	level  float32
-	louder float32 // a frame
-	swirl  swirl
+	level float32
+	swirl swirl
 }
 
 // tuning is what the knobs make of a tank.
@@ -85,7 +78,7 @@ func (t *tank) read(n int, u tuning) {
 	}
 	const fastest = 0.3 * slab / (0.3 * Rate) // so that a turned size bends the pitch by little
 	t.size += min(max(0.02*(u.size-t.size), -fastest), fastest)
-	t.n, t.tuning = n, u
+	t.tuning = u
 	// ten turns, after which every line is where it began
 	t.sweep = 10 * cycle(t.sweep/10, u.rate*float32(n)/Rate/10)
 	for c, l := range t.lines {
@@ -95,12 +88,13 @@ func (t *tank) read(n int, u tuning) {
 		t.at[c] = to
 	}
 	// long tails pile up: keep most of that away from the level
-	once := float64(pass(0.5*(t.lengths[0]+t.lengths[3])*t.size, u.decay))
-	level := 0.9 * float32(math.Pow(1-once*once, 0.3))
+	once := pass(0.5*(t.lengths[0]+t.lengths[3])*t.size, u.decay)
+	level := 0.9 * dsp.Exp2(0.3*dsp.Log2(1-once*once))
 	if t.level == 0 {
 		t.level = level
 	}
-	t.louder = (level - t.level) / float32(n)
+	t.network.Level, t.network.Louder = t.level, (level-t.level)/float32(n)
+	t.level = level
 }
 
 // pass is the gain with which a sound that comes round every so many frames
@@ -113,40 +107,20 @@ func smoothing(hz float32) float32 { return 1 - dsp.Exp2(-9.064720*hz/Rate) }
 // write mixes the lines, damps them and puts them back with l and r, and
 // then puts what came out of the tank in l and r.
 func (t *tank) write(l, r []float32) {
-	y, n := &t.y, t.n
-	var out [2][slab]float32
-	const scale = 0.35355339 // 1/√8
-	for i := range n {
-		a, b, c, d := y[0][i], y[1][i], y[2][i], y[3][i]
-		e, f, g, h := y[4][i], y[5][i], y[6][i], y[7][i]
-		t.level += t.louder
-		out[0][i], out[1][i] = t.level*(a-c+e-g), t.level*(b-d+f-h)
-		a, b, c, d, e, f, g, h = a+b, a-b, c+d, c-d, e+f, e-f, g+h, g-h
-		a, b, c, d, e, f, g, h = a+c, b+d, a-c, b-d, e+g, f+h, e-g, f-h
-		y[0][i], y[1][i], y[2][i], y[3][i] = scale*(a+e), scale*(b+f), scale*(c+g), scale*(d+h)
-		y[4][i], y[5][i], y[6][i], y[7][i] = scale*(a-e), scale*(b-f), scale*(c-g), scale*(d-h)
-	}
-	damp, split := smoothing(t.damp), smoothing(400)
-	for c, line := range t.lines {
-		in, v := l, y[c][:n]
-		if c&1 == 1 {
-			in = r
-		}
+	const scale = 0.35355339 // 1/√8, by which the matrix is too loud
+	w := &t.network
+	w.Damp, w.Split = smoothing(t.damp), smoothing(400)
+	for c := range t.lines {
 		frames := t.at[c] + float32(t.smear[c])
 		gain := pass(frames, t.decay)
-		lows := pass(frames, t.decay*t.bass) - gain
-		bright, low := t.bright[c], t.low[c]
-		for i := range v {
-			bright += damp * (v[i] - bright)
-			low += split * (bright - low)
-			v[i] = gain*bright + lows*low + in[i]
-		}
-		t.bright[c], t.low[c] = bright, low
+		w.Gain[c], w.Lows[c] = scale*gain, scale*(pass(frames, t.decay*t.bass)-gain)
+	}
+	w.Mix(&t.y, l, r)
+	for c, line := range t.lines {
+		v := t.y[c][:len(l)]
 		t.smears[c].Allpass(v, t.smear[c], t.blur)
 		line.Write(v)
 	}
-	copy(l, out[0][:n])
-	copy(r, out[1][:n])
 	t.swirl.play(l, r, t.depth/deepest, t.rate)
 }
 

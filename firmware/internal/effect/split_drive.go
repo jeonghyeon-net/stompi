@@ -28,11 +28,11 @@ type splitDrive struct {
 func newSplitDrive() Block { return &splitDrive{between: pole(150, 4), dull: pole(6000, 4)} }
 
 func (b *splitDrive) Process(x, p []float32, _ *Context) {
-	b.presence.aim(bell, 3000, 0.7, p[3])
-	b.scoop.aim(bell, 600, 0.7, -10)
-	b.speaker.aim(lowPass, 5500, 0.8, 0)
-	b.low.aim(lowShelf, 120, 0.7071, p[1])
-	b.high.aim(highShelf, 2000, 0.7071, p[2])
+	b.presence.aim(dsp.Bell, 3000, 0.7, p[3])
+	b.scoop.aim(dsp.Bell, 600, 0.7, -10)
+	b.speaker.aim(dsp.LowPass, 5500, 0.8, 0)
+	b.low.aim(dsp.LowShelf, 120, 0.7071, p[1])
+	b.high.aim(dsp.HighShelf, 2000, 0.7071, p[2])
 	b.part(x, p)
 	filtered(x, &b.presence)
 	b.gain.Scale(x, turned(p[0], 1, 80))

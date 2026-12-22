@@ -28,8 +28,8 @@ func newFace() Block {
 }
 
 func (f *face) Process(x, p []float32, _ *Context) {
-	f.tone.aim(lowPass, turned(p[3], 700, 9000), 0.6, 0)
-	f.round.aim(bell, 160, 0.7, 7)
+	f.tone.aim(dsp.LowPass, turned(p[3], 700, 9000), 0.6, 0)
+	f.round.aim(dsp.Bell, 160, 0.7, 7)
 	f.part(x, p)
 	f.coupling.HighPass(x)
 	input, gain, off := dsp.DB(p[1]), turned(p[0], 2, 120), 0.015*(100-p[2])

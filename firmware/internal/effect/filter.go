@@ -132,12 +132,21 @@ func (f *typed) tune(hz, q float32, kind int) {
 	// a high peak stands out, but does not get louder and louder
 	f.level = 1.2 / float32(math.Sqrt(float64(q)))
 	f.sides[0].Tune(hz, q)
-	f.sides[1].Tune(hz, q)
+	f.sides[1].Follow(&f.sides[0])
 }
 
 func (f *typed) process(side int, x float32) float32 {
 	low, band, high := f.sides[side].Process(x)
 	return f.level * (f.parts[0].Value*low + f.parts[1].Value*band + f.parts[2].Value*high)
+}
+
+// mixDown brings a sound back from twice the rate, and blends it with the dry.
+func mixDown(t *dsp.Twice, x, doubled, wets []float32) {
+	var out [MaxFrames]float32
+	t.Down(out[:len(x)], doubled)
+	for i, v := range x {
+		x[i] = blend(v, out[i], wets[i])
+	}
 }
 
 // ladder is four low passes in a row with the last fed back into the first,
@@ -147,26 +156,30 @@ func (f *typed) process(side int, x float32) float32 {
 type ladder struct{ s [4]float32 }
 
 // rung is how a ladder is tuned.
-type rung struct{ g, feedback, scale float32 }
+type rung struct {
+	g, rest         float32 // and 1 - g
+	g2, g3, g4      float32 // its powers
+	feedback, scale float32
+}
 
 // tuneLadder tunes a ladder that runs at twice the rate.
 func tuneLadder(hz, feedback float32) rung {
 	g := dsp.AllpassGain(0.5 * min(max(hz, 30), 16000))
 	g2 := g * g
-	return rung{g, feedback, 1 / (1 + feedback*g2*g2)}
+	return rung{g, 1 - g, g2, g2 * g, g2 * g2, feedback, 1 / (1 + feedback*g2*g2)}
 }
 
 func (l *ladder) process(x float32, r rung) float32 {
-	g := r.g
-	rest := (1 - g) * (g*(g*(g*l.s[0]+l.s[1])+l.s[2]) + l.s[3])
+	// what each filter gives by itself, and with it what comes from those before
+	a := r.rest * l.s[0]
+	b := r.g*a + r.rest*l.s[1]
+	c := r.g*b + r.rest*l.s[2]
+	d := r.g*c + r.rest*l.s[3]
 	// the feedback takes from the lows, and half of it more gives them back
-	x = dsp.Tanh((x*(1+0.5*r.feedback) - r.feedback*rest) * r.scale)
-	for i := range l.s {
-		v := g * (x - l.s[i])
-		x = v + l.s[i]
-		l.s[i] = x + v
-	}
-	return x
+	x = dsp.Tanh((x*(1+0.5*r.feedback) - r.feedback*d) * r.scale)
+	a, b, c, d = a+r.g*x, b+r.g2*x, c+r.g3*x, d+r.g4*x
+	l.s = [4]float32{2*a - l.s[0], 2*b - l.s[1], 2*c - l.s[2], 2*d - l.s[3]}
+	return d
 }
 
 // retune changes the notes of a block while its sound is out, over 5 ms.

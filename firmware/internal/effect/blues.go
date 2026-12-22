@@ -27,9 +27,9 @@ func newBlues() Block {
 }
 
 func (b *blues) Process(x, p []float32, _ *Context) {
-	b.body.aim(lowShelf, 250, 0.7071, p[2])
-	b.tone.aim(highShelf, 1600, 0.6, (p[3]-50)*0.36)
-	b.scoop.aim(bell, 550, 0.6, -9)
+	b.body.aim(dsp.LowShelf, 250, 0.7071, p[2])
+	b.tone.aim(dsp.HighShelf, 1600, 0.6, (p[3]-50)*0.36)
+	b.scoop.aim(dsp.Bell, 550, 0.6, -9)
 	b.part(x, p)
 	gain := turned(p[0], 1.5, 30)
 	for i, v := range x {

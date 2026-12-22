@@ -13,9 +13,21 @@ type tracker struct {
 	past   [2 * trackSize]float32
 	at     int
 	frames int
-	hz     float32 // the note, which stays when it cannot tell
-	sure   bool    // whether it hears a note now
-	guess  float32 // the last reading, which the next must confirm
+	look
+	hz    float32 // the note, which stays when it cannot tell
+	sure  bool    // whether it hears a note now
+	guess float32 // the last reading, which the next must confirm
+}
+
+// look is one reading. Long periods take the most work, so it goes on from one
+// frame of the copy to the next, up to 1.5 ms for the lowest notes.
+type look struct {
+	busy   bool
+	sound  []float32
+	energy [trackSize]float32     // of the last frames, by their number
+	unlike [trackLong + 2]float32 // of each period
+	lag    int                    // the next one
+	least  float32
 }
 
 const (
@@ -24,6 +36,7 @@ const (
 	trackHop   = 24
 	trackLong  = Rate / trackEvery / 30
 	trackShort = Rate / trackEvery / 1400
+	trackWork  = 3000 // frames that it compares at a time
 )
 
 func newTracker() tracker {
@@ -42,11 +55,17 @@ func (t *tracker) next(x float32) bool {
 	}
 	t.at = (t.at + 1) % trackSize
 	t.past[t.at], t.past[t.at+trackSize] = x, x
-	if t.frames < trackHop*trackEvery {
+	if !t.busy {
+		if t.frames < trackHop*trackEvery {
+			return false
+		}
+		t.frames = 0
+		t.begin(t.past[t.at+1:][:trackSize])
+	}
+	if t.busy = !t.compare(); t.busy {
 		return false
 	}
-	t.frames = 0
-	hz := t.look()
+	hz := t.note()
 	if r := hz / t.guess; r > 0.97 && r < 1.03 {
 		t.hz, t.sure = hz, true
 	} else {
@@ -56,56 +75,64 @@ func (t *tracker) next(x float32) bool {
 	return true
 }
 
-// unlike is how much the last frames differ from those lag before, against
-// their energy: 0 for a period, 1 for noise.
-func unlike(s []float32, lag, width int) float32 {
-	a := s[len(s)-width:]
-	b := s[len(s)-width-lag : len(s)-lag]
-	var d, e float32
-	for len(a) >= 4 && len(b) >= 4 {
-		d0, d1, d2, d3 := a[0]-b[0], a[1]-b[1], a[2]-b[2], a[3]-b[3]
-		d += d0*d0 + d1*d1 + d2*d2 + d3*d3
-		e += a[0]*a[0] + a[1]*a[1] + a[2]*a[2] + a[3]*a[3]
-		e += b[0]*b[0] + b[1]*b[1] + b[2]*b[2] + b[3]*b[3]
-		a, b = a[4:], b[4:]
+func (l *look) begin(sound []float32) {
+	l.sound, l.lag, l.least = sound, trackShort-1, 1
+	for i := range l.energy[1:] {
+		v := sound[trackSize-1-i]
+		l.energy[i+1] = l.energy[i] + v*v
 	}
-	return d / (e + 1e-9)
+	if l.energy[trackLong] < 1e-6*trackLong { // -60 dB
+		l.lag = len(l.unlike)
+	}
 }
 
-func (t *tracker) look() float32 {
-	s := t.past[t.at+1 : t.at+1+trackSize]
-	var energy float32
-	for _, v := range s[trackSize-trackLong:] {
-		energy += v * v
-	}
-	if energy < 1e-6*trackLong { // -60 dB
-		return 0
-	}
-	var d [trackLong + 2]float32
-	// the bottom of a dip lies between frames
-	bottom := func(lag int) (at, depth float32) {
-		v := vertex(d[lag-1], d[lag], d[lag+1])
-		return float32(lag) + v, d[lag] - 0.25*(d[lag-1]-d[lag+1])*v
-	}
-	least := float32(1)
-	for lag := trackShort - 1; lag < len(d); lag++ {
-		d[lag] = unlike(s, lag, max((lag+lag/4)&^3, 24))
+// difference is how much the last frames differ from those lag before, against
+// their energy: 0 for a period, 1 for noise.
+func (l *look) difference(lag, width int) float32 {
+	end := l.sound[trackSize-width:]
+	return dsp.Differ(end, l.sound[trackSize-width-lag:]) / (l.energy[width] + l.energy[width+lag] - l.energy[lag] + 1e-9)
+}
+
+// bottom returns where the bottom of a dip lies, between frames.
+func (l *look) bottom(lag int) (at, depth float32) {
+	d := l.unlike[lag-1 : lag+2]
+	v := vertex(d[0], d[1], d[2])
+	return float32(lag) + v, d[1] - 0.25*(d[0]-d[2])*v
+}
+
+// compare goes on with the periods, and reports whether it is done.
+func (l *look) compare() bool {
+	d := &l.unlike
+	for work := 0; l.lag < len(d); l.lag++ {
+		if work > trackWork {
+			return false
+		}
+		lag := l.lag
+		width := max((lag+lag/4)&^3, 24)
+		d[lag] = l.difference(lag, width)
+		work += width
 		if i := lag - 1; i >= trackShort && d[i] <= d[i-1] && d[i] <= d[lag] {
-			_, depth := bottom(i)
-			if least = min(least, max(depth, 0)); least < 0.01 {
+			_, depth := l.bottom(i)
+			if l.least = min(l.least, max(depth, 0)); l.least < 0.01 {
 				break // no longer period can be much better
 			}
 		}
 	}
-	if least > 0.15 {
+	return true
+}
+
+// note returns the pitch that the periods tell, or 0.
+func (l *look) note() float32 {
+	if l.least > 0.15 {
 		return 0
 	}
-	for lag := trackShort; lag <= trackLong; lag++ {
+	d := &l.unlike
+	for lag := trackShort; lag <= min(l.lag-1, trackLong); lag++ {
 		if d[lag] > d[lag-1] || d[lag] > d[lag+1] {
 			continue
 		}
-		at, depth := bottom(lag)
-		if depth > least+0.05+0.7/float32(lag*lag) {
+		at, depth := l.bottom(lag)
+		if depth > l.least+0.05+0.7/float32(lag*lag) {
 			continue
 		}
 		// a few periods tell it more exactly, and many more so
@@ -116,7 +143,7 @@ func (t *tracker) look() float32 {
 			}
 			m := int(far + 0.5)
 			w := max(m/2&^3, 24)
-			a, b, c := unlike(s, m-1, w), unlike(s, m, w), unlike(s, m+1, w)
+			a, b, c := l.difference(m-1, w), l.difference(m, w), l.difference(m+1, w)
 			if v := vertex(a, b, c); v > -1 && v < 1 && b < 0.1 {
 				at = (float32(m) + v) / float32(n)
 			}

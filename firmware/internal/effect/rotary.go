@@ -30,7 +30,7 @@ func init() {
 // Doppler effect, DAFx-02.
 type rotary struct {
 	knobs  eased
-	drive  [2]dsp.Oversampler
+	drive  [2]dsp.Twice
 	gain   [2]mixer // before and after the drive
 	split  [2]dsp.SVF
 	rotors [2]struct { // the horn and the drum
@@ -89,9 +89,17 @@ func (t *rotary) ProcessStereo(l, r, p []float32, _ *Context) {
 			horn, drum := &t.rotors[0].sides[s], &t.rotors[1].sides[s]
 			gain := &t.gain[s]
 			gain.to(drive, level, n)
+			var doubled [2 * span]float32
+			for i := range x {
+				x[i] *= gain.dry.next()
+			}
+			t.drive[s].Up(doubled[:], x)
+			for i, v := range doubled[:2*n] {
+				doubled[i] = dsp.Tanh(v)
+			}
+			t.drive[s].Down(x, doubled[:])
 			for i, v := range x {
-				a, b := t.drive[s].Up(v * gain.dry.next())
-				v = gain.wet.next() * t.drive[s].Down(dsp.Tanh(a), dsp.Tanh(b))
+				v *= gain.wet.next()
 				low, _, high := t.split[s].Process(v)
 				horn.line.Write(-high)
 				drum.line.Write(low)

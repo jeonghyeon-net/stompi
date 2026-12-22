@@ -76,7 +76,7 @@ type micSpot struct {
 // micResponse is all that a spot does to the sound: filters, and the paths from
 // the next speaker and from the floor, which come later.
 type micResponse struct {
-	filters [19]dsp.Biquad
+	filters [19]dsp.Section
 	delay   [2]float32 // frames
 	gain    [2]float32
 	level   float32
@@ -87,30 +87,34 @@ type micResponse struct {
 // rings, of which the microphone hears more or less from where it stands,
 // and beams its highs to the front; and lows swell close to a microphone.
 func (r *micResponse) design(s micSpot) {
+	const flat = math.Sqrt2 / 2
 	b, m := &boxes[s.box], &capsules[s.capsule]
-	f := r.filters[:0]
-	add := func() *dsp.Biquad { f = f[:len(f)+1]; return &f[len(f)-1] }
-	bell := func(p speakerBell) { add().Peak(p.hz, p.q, p.db) }
-	add().HighPass(b.resonance.hz, b.resonance.q)
+	n := 0
+	add := func(shape dsp.Shape, hz, q, db float64) {
+		r.filters[n].Set(shape.At(float32(hz), float32(q), float32(db)))
+		n++
+	}
+	bell := func(p speakerBell) { add(dsp.Bell, p.hz, p.q, p.db) }
+	add(dsp.HighPass, b.resonance.hz, b.resonance.q, 0)
 	for _, p := range b.body {
 		bell(p)
 	}
 	for i := range 5 {
-		n := float64(i + 1)
+		ring := float64(i + 1)
 		sign := 1 - 2*float64(i%2)
-		bell(speakerBell{b.cone * math.Pow(n, 0.7), 2.5 + n, sign * b.rings * math.Cos(1.3*n*s.position)})
+		bell(speakerBell{b.cone * math.Pow(ring, 0.7), 2.5 + ring, sign * b.rings * math.Cos(1.3*ring*s.position)})
 	}
-	add().LowPass(b.edge, 1.2)
-	add().LowPass(b.edge*1.25, 0.6)
+	add(dsp.LowPass, b.edge, 1.2, 0)
+	add(dsp.LowPass, b.edge*1.25, 0.6, 0)
 	bell(m.low)
 	bell(m.high)
-	add().HighShelf(6000, m.shelf)
-	add().HighShelf(1800, 3-18*s.position)
+	add(dsp.HighShelf, 6000, flat, m.shelf)
+	add(dsp.HighShelf, 1800, flat, 3-18*s.position)
 	bell(speakerBell{5200 - 3200*s.angle, 0.9, -14 * s.angle})
 	near := math.Log(s.distance/10) / math.Log(10) // -1 at 1 cm, 1 at 1 m
-	add().LowShelf(200, (-3-11*near)*m.proximity)
-	add().HighPass(s.low, math.Sqrt2/2)
-	add().LowPass(s.high, math.Sqrt2/2)
+	add(dsp.LowShelf, 200, flat, (-3-11*near)*m.proximity)
+	add(dsp.HighPass, s.low, flat, 0)
+	add(dsp.LowPass, s.high, flat, 0)
 	r.level = dsp.DB(b.trim + m.trim)
 	for i, way := range [2]float64{b.spread, 70} {
 		r.delay[i], r.gain[i] = 1, 0
@@ -178,9 +182,11 @@ func (r *micResponse) paths(v float32, past *dsp.Delay) float32 {
 }
 
 func (r *micResponse) filter(x []float32) {
-	for i := range r.filters {
-		r.filters[i].Run(x)
+	var all [len(r.filters)]*dsp.Section
+	for i := range all {
+		all[i] = &r.filters[i]
 	}
+	dsp.Filter(x, all[:]...)
 }
 
 // speakerCone is a speaker driven hard: as the lows push it out of its magnet, it

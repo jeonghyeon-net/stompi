@@ -5,95 +5,24 @@ import "math"
 // Rate is the number of frames a second.
 const Rate = 48000
 
-// Biquad is a filter of second order, with the designs of Robert
-// Bristow-Johnson's Audio EQ Cookbook. Its coefficients may change between
-// frames without a click when they change by little: change them once a
-// block, towards a smoothed target.
-type Biquad struct {
-	b0, b1, b2, a1, a2 float32
-	z1, z2             float32
-}
-
-// Process filters one frame (transposed direct form II).
-func (f *Biquad) Process(x float32) float32 {
-	y := f.b0*x + f.z1
-	f.z1 = f.b1*x - f.a1*y + f.z2
-	f.z2 = f.b2*x - f.a2*y
-	return y
-}
-
-// Reset forgets the past.
-func (f *Biquad) Reset() { f.z1, f.z2 = 0, 0 }
-
-func (f *Biquad) set(b0, b1, b2, a0, a1, a2 float64) {
-	f.b0, f.b1, f.b2 = float32(b0/a0), float32(b1/a0), float32(b2/a0)
-	f.a1, f.a2 = float32(a1/a0), float32(a2/a0)
-}
-
-func shape(hz, q float64) (cos, alpha float64) {
-	w := 2 * math.Pi * min(hz, Rate*0.49) / Rate
-	return math.Cos(w), math.Sin(w) / (2 * q)
-}
-
-func (f *Biquad) LowPass(hz, q float64) {
-	c, a := shape(hz, q)
-	f.set((1-c)/2, 1-c, (1-c)/2, 1+a, -2*c, 1-a)
-}
-
-func (f *Biquad) HighPass(hz, q float64) {
-	c, a := shape(hz, q)
-	f.set((1+c)/2, -(1 + c), (1+c)/2, 1+a, -2*c, 1-a)
-}
-
-// BandPass has a gain of 1 at hz.
-func (f *Biquad) BandPass(hz, q float64) {
-	c, a := shape(hz, q)
-	f.set(a, 0, -a, 1+a, -2*c, 1-a)
-}
-
-func (f *Biquad) Notch(hz, q float64) {
-	c, a := shape(hz, q)
-	f.set(1, -2*c, 1, 1+a, -2*c, 1-a)
-}
-
-func (f *Biquad) Peak(hz, q, db float64) {
-	c, a := shape(hz, q)
-	g := math.Pow(10, db/40)
-	f.set(1+a*g, -2*c, 1-a*g, 1+a/g, -2*c, 1-a/g)
-}
-
-// LowShelf and HighShelf have a slope of 1, the steepest without a bump.
-func (f *Biquad) LowShelf(hz, db float64) {
-	c, a := shape(hz, 1/math.Sqrt2)
-	g := math.Pow(10, db/40)
-	s := 2 * math.Sqrt(g) * a
-	f.set(g*((g+1)-(g-1)*c+s), 2*g*((g-1)-(g+1)*c), g*((g+1)-(g-1)*c-s),
-		(g+1)+(g-1)*c+s, -2*((g-1)+(g+1)*c), (g+1)+(g-1)*c-s)
-}
-
-func (f *Biquad) HighShelf(hz, db float64) {
-	c, a := shape(hz, 1/math.Sqrt2)
-	g := math.Pow(10, db/40)
-	s := 2 * math.Sqrt(g) * a
-	f.set(g*((g+1)+(g-1)*c+s), -2*g*((g-1)+(g+1)*c), g*((g+1)+(g-1)*c-s),
-		(g+1)-(g-1)*c+s, 2*((g-1)-(g+1)*c), (g+1)-(g-1)*c-s)
-}
-
 // SVF is a state variable filter in the topology-preserving form of Vadim
 // Zavalishin's "The Art of VA Filter Design", which stays stable and quiet
 // while its frequency moves at audio rate, as in a wah or a phaser.
 type SVF struct {
-	g, k, a1, a2, a3 float32
-	s1, s2           float32
+	k, a1, a2, a3 float32
+	s1, s2        float32
 }
 
 // Tune sets the frequency and the resonance (q 0.5 to 20).
 func (f *SVF) Tune(hz, q float32) {
-	f.g = Tan(math.Pi * min(hz, Rate*0.49) / Rate)
-	f.k = 1 / q
-	f.a1 = 1 / (1 + f.g*(f.g+f.k))
-	f.a2 = f.g * f.a1
-	f.a3 = f.g * f.a2
+	g, k := Tan(math.Pi/Rate*min(hz, Rate*0.49)), 1/q
+	a := 1 / (1 + g*(g+k))
+	f.k, f.a1, f.a2, f.a3 = k, a, g*a, g*g*a
+}
+
+// Follow takes the frequency and the resonance of another filter.
+func (f *SVF) Follow(other *SVF) {
+	f.k, f.a1, f.a2, f.a3 = other.k, other.a1, other.a2, other.a3
 }
 
 // Process filters a frame and returns its low, band and high pass outputs.

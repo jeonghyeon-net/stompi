@@ -26,7 +26,7 @@ func newOctafuzz() Block {
 }
 
 func (o *octafuzz) Process(x, p []float32, _ *Context) {
-	o.tone.aim(lowPass, turned(p[2], 900, 9000), 0.6, 0)
+	o.tone.aim(dsp.LowPass, turned(p[2], 900, 9000), 0.6, 0)
 	o.part(x, p)
 	o.coupling.HighPass(x)
 	o.smooth.LowPass(x)

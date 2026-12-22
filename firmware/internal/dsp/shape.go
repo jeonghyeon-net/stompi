@@ -22,26 +22,17 @@ func (h *halfway) join(a, b float32) float32 {
 // Bend is the soft x/√(1+x²), which goes towards 1 and -1. Its integral is
 // √(1+x²), and the mean from a to b comes to (a+b)/(√(1+a²)+√(1+b²)).
 type Bend struct {
-	halfway
-	root float32
+	halfway         //nolint:unused // the kernel keeps both
+	root    float32 //nolint:unused
 }
 
-func (b *Bend) Process(v []float32) {
-	h, x, root := b.halfway, b.x, b.root
-	for i, to := range v {
-		mid := 0.5 * (x + to)
-		r1, r2 := Root(mid), Root(to)
-		v[i] = h.join((x+mid)/(root+r1), (mid+to)/(r1+r2))
-		x, root = to, r2
-	}
-	h.x = x
-	b.halfway, b.root = h, root
-}
+// Process bends a block at four times the rate.
+func (b *Bend) Process(v []float32) { bend(&v[0], len(v)/4, b) }
 
 // Half is Bend for what is above 0, and lets nothing below it through.
 type Half struct {
-	halfway
-	root float32
+	halfway         //nolint:unused // the kernel keeps both
+	root    float32 //nolint:unused
 }
 
 func (c *Half) Process(v []float32) {
@@ -63,29 +54,20 @@ func Root(x float32) float32 { return float32(math.Sqrt(float64(1 + x*x))) }
 func Bent(x float32) float32 { return x / Root(x) }
 
 // Clip is straight up to 1 and -1, and flat beyond.
-type Clip struct{ halfway }
-
-func (c *Clip) Process(v []float32) {
-	h, x := c.halfway, c.x
-	for i, to := range v {
-		mid := 0.5 * (x + to)
-		v[i] = h.join(Clipped(x, mid), Clipped(mid, to))
-		x = to
-	}
-	h.x = x
-	c.halfway = h
+type Clip struct {
+	halfway //nolint:unused // the kernel keeps it
 }
 
-// Clipped is the mean of the curve of Clip over the way from a to b.
-func Clipped(a, b float32) float32 {
-	if a >= 1 && b >= 1 {
-		return 1
-	}
-	if a <= -1 && b <= -1 {
-		return -1
-	}
-	return 0.5*(a+b) - above(a-1, b-1) + above(-1-a, -1-b)
-}
+// Process clips a block at four times the rate.
+func (c *Clip) Process(v []float32) { clip(&v[0], len(v)/4, c) }
+
+// These are in shape_arm64.s.
+
+//go:noescape
+func bend(v *float32, fours int, state *Bend)
+
+//go:noescape
+func clip(v *float32, fours int, state *Clip)
 
 // above is the mean of the part above 0 of the way from a to b.
 func above(a, b float32) float32 {

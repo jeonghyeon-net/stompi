@@ -87,7 +87,9 @@ func (e *echo) asleep(l, r, p []float32, c *Context) bool {
 // the next b, which keeps aliases away as the clippers of dsp do, is
 // (a+b)/(√(1+a²)+√(1+b²)). A bias bends one side more than the other.
 type preamp struct {
-	twice     dsp.Oversampler
+	twice     dsp.Twice
+	doubled   [2 * MaxFrames]float32
+	driven    [MaxFrames]float32
 	gain      dsp.Smooth
 	bias      float32
 	was, root float32
@@ -99,18 +101,28 @@ func newPreamp(bias float32) preamp {
 
 func root(x float32) float32 { return float32(math.Sqrt(float64(1 + x*x))) }
 
-func (a *preamp) bend(x float32) float32 {
-	x += a.bias
-	r := root(x)
-	y := (x + a.was) / (r + a.root)
-	a.was, a.root = x, r
-	return y - a.bias/root(a.bias)
-}
-
-func (a *preamp) next(x, gain float32) float32 {
-	g := a.gain.Next(gain)
-	u, v := a.twice.Up(g * x)
-	return a.twice.Down(a.bend(u), a.bend(v)) * (0.4 + 0.6/g)
+// drive returns a block, driven.
+func (a *preamp) drive(x []float32, gain float32) []float32 {
+	driven, doubled := a.driven[:len(x)], a.doubled[:2*len(x)]
+	var levels [MaxFrames]float32
+	for i, v := range x {
+		g := a.gain.Next(gain)
+		driven[i], levels[i] = g*v, 0.4+0.6/g
+	}
+	a.twice.Up(doubled, driven)
+	was, last, rest := a.was, a.root, a.bias/root(a.bias)
+	for i, v := range doubled {
+		v += a.bias
+		r := root(v)
+		doubled[i] = (v+was)/(r+last) - rest
+		was, last = v, r
+	}
+	a.was, a.root = was, last
+	a.twice.Down(driven, doubled)
+	for i := range driven {
+		driven[i] *= levels[i]
+	}
+	return driven
 }
 
 // back returns the gain of the feedback, a frame on.

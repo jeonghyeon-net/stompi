@@ -31,14 +31,14 @@ type tilt struct {
 func (t *tilt) Process(x, p []float32, _ *Context) {
 	const flat = 0.7071
 	t.lean.aim(p[0], p[1])
-	t.low.aim(lowShelf, 130, flat, p[2])
-	t.high.aim(highShelf, 2500, flat, p[3])
-	t.air.aim(highShelf, 7000, 0.5, p[4])
+	t.low.aim(dsp.LowShelf, 130, flat, p[2])
+	t.high.aim(dsp.HighShelf, 2500, flat, p[3])
+	t.air.aim(dsp.HighShelf, 7000, 0.5, p[4])
 	level := dsp.DB(p[5])
 	for i := range x {
-		y := t.low.process(t.lean.process(x[i]))
-		x[i] = t.air.process(t.high.process(y)) * t.level.next(level)
+		x[i] = t.lean.process(x[i]) * t.level.next(level)
 	}
+	filtered(x, &t.low, &t.high, &t.air)
 }
 
 // tilter is a filter of first order that turns the lows down by as many dB

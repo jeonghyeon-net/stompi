@@ -19,7 +19,9 @@ func init() {
 // it by up to four octaves.
 type ladderFilter struct {
 	motion
-	over                              [2]dsp.Oversampler
+	over                              [2]dsp.Twice
+	doubled                           [2][2 * MaxFrames]float32
+	wets                              [MaxFrames]float32
 	sides                             [2]ladder
 	cutoff, feedback, drive, out, wet dsp.Smooth
 }
@@ -36,14 +38,22 @@ func (f *ladderFilter) play(sides [][]float32, p []float32, c *Context) {
 	rate := f.aim(p[4:], c)
 	cutoff, feedback, drive := dsp.Log2(p[0]), 3.9*p[1]/100, dsp.DB(p[2])
 	level := makeup(drive)
+	for s, x := range sides {
+		f.over[s].Up(f.doubled[s][:], x)
+	}
 	for i := range sides[0] {
 		at := f.cutoff.Next(cutoff) + 4*f.next(center(sides, i), p[4:], rate)
 		tuned := tuneLadder(dsp.Exp2(at), f.feedback.Next(feedback))
-		in, out, wet := f.drive.Next(drive), f.out.Next(level), f.wet.Next(p[3]/100)
-		for s, x := range sides {
-			u, v := f.over[s].Up(x[i])
-			u, v = f.sides[s].process(in*u, tuned), f.sides[s].process(in*v, tuned)
-			x[i] = blend(x[i], 1.7*out*f.over[s].Down(u, v), wet)
+		in, out := f.drive.Next(drive), 1.7*f.out.Next(level)
+		for s := range sides {
+			pair := f.doubled[s][2*i : 2*i+2]
+			for j, v := range pair {
+				pair[j] = out * f.sides[s].process(in*v, tuned)
+			}
 		}
+		f.wets[i] = f.wet.Next(p[3] / 100)
+	}
+	for s, x := range sides {
+		mixDown(&f.over[s], x, f.doubled[s][:], f.wets[:])
 	}
 }

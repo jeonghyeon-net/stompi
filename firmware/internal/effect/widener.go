@@ -24,9 +24,9 @@ func init() {
 type widener struct {
 	line   *dsp.Delay
 	stir   [4]dsp.Allpass
-	cut    [2]dsp.SVF
+	cut    dsp.SVF
 	hz     glide
-	spread glide
+	spread float32 // log2 ms
 	width  ease
 }
 
@@ -35,22 +35,24 @@ var stirs = [4]float32{dsp.AllpassGain(250), dsp.AllpassGain(800), dsp.AllpassGa
 
 func (w *widener) ProcessStereo(l, r, p []float32, _ *Context) {
 	first := w.hz.aim(p[2])
-	w.spread.aim(p[1])
+	spread := dsp.Log2(p[1])
+	if first {
+		w.spread = spread
+	}
 	for i := range l {
 		if w.hz.next() || first {
 			first = false
-			w.cut[0].Tune(w.hz.hz(), math.Sqrt2/2)
-			w.cut[1].Tune(w.hz.hz(), math.Sqrt2/2)
+			w.cut.Tune(w.hz.hz(), math.Sqrt2/2)
 		}
-		w.spread.next()
 		mid, side := 0.5*(l[i]+r[i]), 0.5*(l[i]-r[i])
 		w.line.Write(mid)
-		late := w.line.Read(dsp.Exp2(w.spread.now) * (Rate / 1000))
+		w.spread += 0.001 * (spread - w.spread)
+		late := w.line.Read(dsp.Exp2(w.spread) * (Rate / 1000))
 		for n := range w.stir {
 			late = w.stir[n].Process(late, stirs[n])
 		}
 		width := w.width.next(p[0] / 70)
-		_, _, side = w.cut[0].Process(side + width*late)
+		_, _, side = w.cut.Process(side + width*late)
 		// as loud as it came in
 		g := 1 / (1 + 0.25*width*width)
 		l[i], r[i] = g*(mid+side), g*(mid-side)

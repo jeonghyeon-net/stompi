@@ -27,13 +27,15 @@ type crusher struct {
 	held, clock, jitter float32
 	seed                uint32
 	filter              section
+	crushed             [MaxFrames]float32
 	mix, level          dsp.Smooth
 }
 
 func (c *crusher) Process(x, p []float32, _ *Context) {
-	c.filter.aim(lowPass, p[3], 0.9, 0)
+	c.filter.aim(dsp.LowPass, p[3], 0.9, 0)
 	steps := dsp.Exp2(p[0] - 1)
 	level := dsp.DB(p[5])
+	crushed := c.crushed[:len(x)]
 	for i, v := range x {
 		c.clock += p[1] / Rate * c.jitter
 		if c.clock >= 1 {
@@ -42,6 +44,10 @@ func (c *crusher) Process(x, p []float32, _ *Context) {
 			c.seed = c.seed*1664525 + 1013904223
 			c.jitter = dsp.Exp2(p[2] / 100 * (float32(c.seed>>16)/32768 - 1) * 2)
 		}
-		x[i] = blend(v, c.filter.process(c.held), c.mix.Next(p[4]/100)) * c.level.Next(level)
+		crushed[i] = c.held
+	}
+	filtered(crushed, &c.filter)
+	for i, v := range x {
+		x[i] = blend(v, crushed[i], c.mix.Next(p[4]/100)) * c.level.Next(level)
 	}
 }

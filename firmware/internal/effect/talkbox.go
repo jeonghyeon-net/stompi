@@ -40,8 +40,7 @@ func newTalkbox() *talkbox {
 	for i := range t.from {
 		t.from[i].Value, t.to[i].Value = dsp.Log2(vowels[4][i]), dsp.Log2(vowels[1][i])
 	}
-	t.clip[0].Knees(1, 0.7)
-	t.clip[1].Knees(1, 0.7)
+	t.clip = [2]dsp.SoftClip{{Up: 1, Down: 0.7}, {Up: 1, Down: 0.7}}
 	return t
 }
 
@@ -69,8 +68,9 @@ func (t *talkbox) play(sides [][]float32, p []float32, c *Context) {
 		for f := range formantLevels {
 			a := t.from[f].Next(from[f])
 			hz := dsp.Exp2(a + at*(t.to[f].Next(to[f])-a) + voice)
+			t.mouth[0][f].Tune(hz, q)
+			t.mouth[1][f].Follow(&t.mouth[0][f])
 			for s := range sides {
-				t.mouth[s][f].Tune(hz, q)
 				_, band, _ := t.mouth[s][f].Process(driven[s])
 				sum[s] += formantLevels[f] * band
 			}

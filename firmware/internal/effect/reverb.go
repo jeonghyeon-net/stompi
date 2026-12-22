@@ -46,7 +46,8 @@ type reverb struct {
 
 	line     [2]*dsp.Ring
 	at       float32 // frames of the pre-delay
-	cuts     [2][2]dsp.SVF
+	cuts     [2][2]dsp.Section
+	cut      [2]float32 // Hz
 	wet, dry dsp.Smooth
 	left     [slab]float32
 	right    [slab]float32
@@ -118,19 +119,25 @@ func (r *reverb) next(l, right, p []float32, c *Context) {
 		r.at = to
 	}
 	r.play(a, b, r.knobs, c)
-	for i, x := range [2][]float32{a, b} {
-		low, high := &r.cuts[i][0], &r.cuts[i][1]
-		low.Tune(r.knobs[r.low], 0.707)
-		high.Tune(r.knobs[r.high], 0.707)
-		for j, v := range x {
-			_, _, v = low.Process(v)
-			v, _, _ = high.Process(v)
-			r.last = max(r.last, v, -v)
-			x[j] = v
+	for i, hz := range [2]float32{r.knobs[r.low], r.knobs[r.high]} {
+		if hz == r.cut[i] {
+			continue
 		}
+		curve := [2]dsp.Shape{dsp.HighPass, dsp.LowPass}[i].At(hz, 0.707, 0)
+		for side := range r.cuts {
+			if r.cut[i] == 0 {
+				r.cuts[side][i].Set(curve)
+			} else {
+				r.cuts[side][i].Move(curve, n)
+			}
+		}
+		r.cut[i] = hz
 	}
+	dsp.Filter(a, &r.cuts[0][0], &r.cuts[0][1])
+	dsp.Filter(b, &r.cuts[1][0], &r.cuts[1][1])
 	for i := range a {
 		w, d := r.wet.Next(wet), r.dry.Next(dry)
+		r.last = max(r.last, a[i], -a[i], b[i], -b[i])
 		l[i] = d*l[i] + w*a[i]
 		right[i] = d*right[i] + w*b[i]
 	}

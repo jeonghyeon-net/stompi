@@ -47,7 +47,7 @@ func newDistortion() Block {
 func (d *distortion) Process(x, p []float32, _ *Context) {
 	want := choice(p[2], len(clips))
 	c := clips[d.swap.turn(want)]
-	d.push.aim(bell, 1800, 0.5, 9)
+	d.push.aim(dsp.Bell, 1800, 0.5, 9)
 	d.part(x, p)
 	d.coupling.HighPass(x)
 	filtered(x, &d.push)

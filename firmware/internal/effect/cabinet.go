@@ -102,12 +102,12 @@ func (c *cabinet) process(p []float32, sides ...[]float32) {
 	c.convolve(sides...)
 	for s, x := range sides {
 		dry := c.dry[s][:n]
-		c.low[s].aim(highPass, p[1], math.Sqrt2/2, 0)
-		c.high[s].aim(lowPass, p[2], math.Sqrt2/2, 0)
-		c.resonance[s].aim(bell, 90, 1, p[4])
-		c.presence[s].aim(highShelf, 3500, 0.707, p[5])
-		c.near[s].aim(lowShelf, 250, 0.6, -0.12*p[6])
-		c.air[s].aim(highShelf, 3000, 0.5, -0.18*p[6])
+		c.low[s].aim(dsp.HighPass, p[1], math.Sqrt2/2, 0)
+		c.high[s].aim(dsp.LowPass, p[2], math.Sqrt2/2, 0)
+		c.resonance[s].aim(dsp.Bell, 90, 1, p[4])
+		c.presence[s].aim(dsp.HighShelf, 3500, 0.707, p[5])
+		c.near[s].aim(dsp.LowShelf, 250, 0.6, -0.12*p[6])
+		c.air[s].aim(dsp.HighShelf, 3000, 0.5, -0.18*p[6])
 		c.low[s].filter(x, p[1] > 20)
 		c.high[s].filter(x, p[2] < 20000)
 		c.resonance[s].filter(x, p[4] != 0)
@@ -122,10 +122,7 @@ func (c *cabinet) process(p []float32, sides ...[]float32) {
 
 // filter runs over a block, unless it would change nothing.
 func (s *section) filter(x []float32, on bool) {
-	if !on && !s.moving {
-		return
-	}
-	for i, v := range x {
-		x[i] = s.process(v)
+	if on || s.moving {
+		filtered(x, s)
 	}
 }

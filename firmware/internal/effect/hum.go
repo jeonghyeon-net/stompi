@@ -26,39 +26,53 @@ const notches = 24
 // than another. Hiss goes with it, by a low pass that closes as the
 // note dies away.
 type hum struct {
-	notch              [notches]dsp.SVF
-	q                  [notches]float32
-	mains, width       glide
-	count, depth, hiss ease
-	peak               float32
-	top                dsp.SVF
+	notch [notches]dsp.Section
+	knobs [4]float32 // Hz, how many, how deep, Hz wide
+	hiss  ease
+	peak  float32
+	top   dsp.SVF
+}
+
+// tune moves the notches a slab on to where the knobs are.
+func (h *hum) tune(to [4]float32, frames int) {
+	first, part := h.knobs[0] == 0, settle(0.002, frames)
+	for i, v := range to {
+		if d := v - h.knobs[i]; !first && max(d, -d) > 1e-4*v {
+			to[i] = h.knobs[i] + part*d
+		}
+	}
+	if to == h.knobs {
+		return
+	}
+	h.knobs = to
+	for n := range h.notch {
+		hz := to[0] * float32(n+1)
+		curve := dsp.Notch(hz, hz/to[3], to[2]*min(max(to[1]-float32(n), 0), 1))
+		if first {
+			h.notch[n].Set(curve)
+		} else {
+			h.notch[n].Move(curve, frames)
+		}
+	}
 }
 
 func (h *hum) Process(x, p []float32, _ *Context) {
-	first := h.mains.aim(50 + 10*float32(choice(p[0], 2)))
-	h.width.aim(p[3])
-	depth := p[2] / 100
+	var all [notches]*dsp.Section
+	for n := range all {
+		all[n] = &h.notch[n]
+	}
+	for rest := x; len(rest) > 0; {
+		n := min(len(rest), slab)
+		h.tune([4]float32{50 + 10*float32(choice(p[0], 2)), p[1], p[2] / 100, p[3]}, n)
+		dsp.Filter(rest[:n], all[:min(int(h.knobs[1])+1, notches)]...)
+		rest = rest[n:]
+	}
 	release := pace(60)
 	hiss := 0.6*p[4] - 50
 	if p[4] == 0 {
 		hiss = -120
 	}
 	for i, y := range x {
-		moved := h.mains.next()
-		if h.width.next() || moved || first {
-			first = false
-			mains, width := h.mains.hz(), h.width.hz()
-			for n := range h.notch {
-				at := mains * float32(n+1)
-				h.q[n] = width / at
-				h.notch[n].Tune(at, 1/h.q[n])
-			}
-		}
-		count, d := h.count.next(p[1]), h.depth.next(depth)
-		for n := range min(int(count)+1, notches) {
-			_, band, _ := h.notch[n].Process(y)
-			y -= d * min(count-float32(n), 1) * h.q[n] * band
-		}
 		// from 23 kHz down to 700 Hz, an octave for every 3 dB
 		open := 14.5 + (ride(&h.peak, louder(y, y), release)-h.hiss.next(hiss))/3
 		h.top.Tune(dsp.Exp2(min(max(open, 9.5), 14.5)), math.Sqrt2/2)

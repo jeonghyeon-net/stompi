@@ -53,7 +53,7 @@ type amplifier struct {
 	front, back        [4]section // before the tubes and after the power amp, for those that aim them
 	treble             dsp.OnePole
 	gain, bright       dsp.Smooth
-	over               dsp.Oversampler4
+	over               dsp.Quad
 	stages             []tubeStage
 	pots               [3]float32 // treble, mid, bass, from 0 to 1
 	tone               toneStack
@@ -88,21 +88,21 @@ func onePole(hz float32) float32 {
 // clip. The pot of the bass turns in ratios.
 func (a *amplifier) eq(bass, mid, treble float32) {
 	a.pots = [3]float32{treble / 100, mid / 100, dsp.Exp2(5 * (bass/100 - 1))}
-	a.back[0].aim(lowShelf, 200, 0.7071, a.voice[0]+0.18*(bass-50))
-	a.back[1].aim(bell, 650, 0.6, a.voice[1]+0.14*(mid-50))
-	a.back[2].aim(highShelf, 2200, 0.7071, a.voice[2]+0.12*(treble-50))
+	a.back[0].aim(dsp.LowShelf, 200, 0.7071, a.voice[0]+0.18*(bass-50))
+	a.back[1].aim(dsp.Bell, 650, 0.6, a.voice[1]+0.14*(mid-50))
+	a.back[2].aim(dsp.HighShelf, 2200, 0.7071, a.voice[2]+0.12*(treble-50))
 }
 
 // presence leaves the highs of the power amp less in its hands.
-func (a *amplifier) presence(db float32) { a.back[3].aim(highShelf, 3500, 0.7071, db) }
+func (a *amplifier) presence(db float32) { a.back[3].aim(dsp.HighShelf, 3500, 0.7071, db) }
 
 func (a *amplifier) Process(x, p []float32, _ *Context) {
 	// the knobs glide, by the block, since what one adds here another takes away
 	// there; the gains follow them by the frame
 	knobs := a.knobs[:len(p)]
 	for i, v := range p {
-		if a.ready {
-			knobs[i] += min(0.001*float32(len(x)), 1) * (v - knobs[i])
+		if away := v - knobs[i]; a.ready && (away > 1e-3 || away < -1e-3) {
+			knobs[i] += min(0.001*float32(len(x)), 1) * away
 		} else {
 			knobs[i] = v
 		}
@@ -120,9 +120,9 @@ func (a *amplifier) Process(x, p []float32, _ *Context) {
 	buf := a.buf[:4*len(x)]
 	for i, v := range x {
 		_, high := a.treble.Process(v)
-		v = v*a.gain.Next(s.gain) + high*a.bright.Next(s.bright)
-		*(*[4]float32)(buf[4*i:]) = a.over.Up(v)
+		x[i] = v*a.gain.Next(s.gain) + high*a.bright.Next(s.bright)
 	}
+	a.over.Up(buf, x)
 	for i := range a.stages {
 		if i == a.after && a.stack != nil {
 			a.tone.run(buf, a.pots)
@@ -130,37 +130,27 @@ func (a *amplifier) Process(x, p []float32, _ *Context) {
 		a.stages[i].run(buf)
 	}
 	a.power.run(buf, &s)
-	for i := range x {
-		y := a.over.Down(*(*[4]float32)(buf[4*i:]))
-		_, y = a.transformer.Process(y)
-		y, _ = a.width.Process(y)
+	a.over.Down(x, buf)
+	a.transformer.HighPass(x)
+	a.width.LowPass(x)
+	for i, y := range x {
 		_, band, _ := a.load.Process(y)
 		x[i] = (y + a.depth.Next(s.depth)*band) * a.level.Next(level)
 	}
 	runSections(&a.back, x)
 }
 
-func runSections(sections *[4]section, x []float32) {
-	for i := range sections {
-		s := &sections[i]
-		if !s.ready {
-			continue
+// runSections runs a block through those that are aimed.
+func runSections(all *[4]section, x []float32) {
+	var ready [4]*section
+	n := 0
+	for i := range all {
+		if all[i].ready {
+			ready[n] = &all[i]
+			n++
 		}
-		if s.moving {
-			for j, v := range x {
-				x[j] = s.process(v)
-			}
-			continue
-		}
-		a1, a2, a3, m0, m1, m2, s1, s2 := s.a1, s.a2, s.a3, s.m0, s.m1, s.m2, s.s1, s.s2
-		for j, v := range x {
-			band := a1*s1 + a2*(v-s2)
-			low := s2 + a2*s1 + a3*(v-s2)
-			s1, s2 = 2*band-s1, 2*low-s2
-			x[j] = m0*v + m1*band + m2*low
-		}
-		s.s1, s.s2 = s1, s2
 	}
+	filtered(x, ready[:n]...)
 }
 
 // tubeStage is a tube at work. Its curve is x/√(1+x²/k²), whose mean between two

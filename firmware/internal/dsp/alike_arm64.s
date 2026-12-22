@@ -1,0 +1,82 @@
+#include "textflag.h"
+
+// func correlate(products, squares *[16]float32, sound, past *float32, frames, step int)
+TEXT ·correlate(SB), NOSPLIT, $0-48
+	MOVD products+0(FP), R0
+	MOVD squares+8(FP), R1
+	MOVD sound+16(FP), R2
+	MOVD past+24(FP), R3
+	MOVD frames+32(FP), R4
+	MOVD step+40(FP), R5
+	LSL  $2, R5
+	VEOR V0.B16, V0.B16, V0.B16
+	VEOR V1.B16, V1.B16, V1.B16
+	VEOR V2.B16, V2.B16, V2.B16
+	VEOR V3.B16, V3.B16, V3.B16
+	VEOR V4.B16, V4.B16, V4.B16
+	VEOR V5.B16, V5.B16, V5.B16
+	VEOR V6.B16, V6.B16, V6.B16
+	VEOR V7.B16, V7.B16, V7.B16
+
+frame:
+	VLD1R.P 4(R2), [V16.S4]
+	VLD1.P  (R3)(R5), [V20.S4, V21.S4, V22.S4, V23.S4]
+	VFMLA   V20.S4, V16.S4, V0.S4
+	VFMLA   V21.S4, V16.S4, V1.S4
+	VFMLA   V22.S4, V16.S4, V2.S4
+	VFMLA   V23.S4, V16.S4, V3.S4
+	VFMLA   V20.S4, V20.S4, V4.S4
+	VFMLA   V21.S4, V21.S4, V5.S4
+	VFMLA   V22.S4, V22.S4, V6.S4
+	VFMLA   V23.S4, V23.S4, V7.S4
+	SUBS    $1, R4
+	BNE     frame
+	VST1    [V0.S4, V1.S4, V2.S4, V3.S4], (R0)
+	VST1    [V4.S4, V5.S4, V6.S4, V7.S4], (R1)
+	RET
+
+// func differ(first, second *float32, fours int) float32
+TEXT ·differ(SB), NOSPLIT, $0-28
+	MOVD first+0(FP), R0
+	MOVD second+8(FP), R1
+	MOVD fours+16(FP), R2
+	VEOR V0.B16, V0.B16, V0.B16
+	VEOR V1.B16, V1.B16, V1.B16
+	VEOR V2.B16, V2.B16, V2.B16
+	VEOR V3.B16, V3.B16, V3.B16
+
+sixteen:
+	SUBS   $4, R2
+	BLT    rest
+	VLD1.P 64(R0), [V4.S4, V5.S4, V6.S4, V7.S4]
+	VLD1.P 64(R1), [V16.S4, V17.S4, V18.S4, V19.S4]
+	VFSUB  V16.S4, V4.S4, V4.S4
+	VFSUB  V17.S4, V5.S4, V5.S4
+	VFSUB  V18.S4, V6.S4, V6.S4
+	VFSUB  V19.S4, V7.S4, V7.S4
+	VFMLA  V4.S4, V4.S4, V0.S4
+	VFMLA  V5.S4, V5.S4, V1.S4
+	VFMLA  V6.S4, V6.S4, V2.S4
+	VFMLA  V7.S4, V7.S4, V3.S4
+	B      sixteen
+
+rest:
+	ADDS $4, R2
+	BEQ  add
+
+four:
+	VLD1.P 16(R0), [V4.S4]
+	VLD1.P 16(R1), [V16.S4]
+	VFSUB  V16.S4, V4.S4, V4.S4
+	VFMLA  V4.S4, V4.S4, V0.S4
+	SUBS   $1, R2
+	BNE    four
+
+add:
+	VFADD  V1.S4, V0.S4, V0.S4
+	VFADD  V3.S4, V2.S4, V2.S4
+	VFADD  V2.S4, V0.S4, V0.S4
+	VFADDP V0.S4, V0.S4, V0.S4
+	VFADDP V0.S4, V0.S4, V0.S4
+	FMOVS  F0, ret+24(FP)
+	RET

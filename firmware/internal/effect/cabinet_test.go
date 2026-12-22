@@ -15,14 +15,17 @@ import (
 func cabinetIR(rate int, bright float64, seconds float64) []float64 {
 	r := rand.New(rand.NewPCG(11, uint64(bright)))
 	h := make([]float64, int(seconds*float64(rate)))
-	var low, high, high2 dsp.Biquad
-	scale := float64(Rate) / float64(rate) // the filters think at 48 kHz
-	low.HighPass(90*scale, 0.7)
-	high.LowPass(bright*scale, 0.9)
-	high2.LowPass(bright*scale, 0.6)
+	var low, high, high2 dsp.SVF
+	scale := Rate / float32(rate) // the filters think at 48 kHz
+	low.Tune(90*scale, 0.7)
+	high.Tune(float32(bright)*scale, 0.9)
+	high2.Tune(float32(bright)*scale, 0.6)
 	for i := 100; i < len(h); i++ {
 		v := float32((r.Float64()*2 - 1) * math.Exp(-float64(i-100)/(0.004*float64(rate))))
-		h[i] = 0.3 * float64(high2.Process(high.Process(low.Process(v))))
+		_, _, v = low.Process(v)
+		v, _, _ = high.Process(v)
+		v, _, _ = high2.Process(v)
+		h[i] = 0.3 * float64(v)
 	}
 	return h
 }

@@ -128,8 +128,8 @@ func (s *place) ProcessStereo(l, r, p []float32, _ *Context) {
 	s.convolve(s.out[0][:n], s.out[1][:n])
 	for i := range s.out {
 		out := s.out[i][:n]
-		s.low[i].aim(highPass, p[5], math.Sqrt2/2, 0)
-		s.high[i].aim(lowPass, p[6], math.Sqrt2/2, 0)
+		s.low[i].aim(dsp.HighPass, p[5], math.Sqrt2/2, 0)
+		s.high[i].aim(dsp.LowPass, p[6], math.Sqrt2/2, 0)
 		s.low[i].filter(out, true)
 		s.high[i].filter(out, true)
 	}

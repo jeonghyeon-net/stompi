@@ -34,9 +34,9 @@ func newTube() Block {
 }
 
 func (t *tube) Process(x, p []float32, _ *Context) {
-	t.body.aim(bell, 350, 0.6, 9)
-	t.top.aim(lowPass, 5000, 0.7071, 0)
-	t.tone.aim(highShelf, 1200, 0.5, 0.3*(p[3]-50))
+	t.body.aim(dsp.Bell, 350, 0.6, 9)
+	t.top.aim(dsp.LowPass, 5000, 0.7071, 0)
+	t.tone.aim(dsp.HighShelf, 1200, 0.5, 0.3*(p[3]-50))
 	t.part(x, p)
 	gain := turned(p[0], 1, 60)
 	for i, v := range x {

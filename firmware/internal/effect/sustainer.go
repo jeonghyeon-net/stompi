@@ -24,8 +24,9 @@ type sustainer struct {
 	cut              detector
 	most, dry, level ease
 	blends, levels   [MaxFrames]float32
+	doubled          [2 * MaxFrames]float32
 	sides            [2]struct {
-		over dsp.Oversampler
+		over dsp.Twice
 		tone tilter
 	}
 }
@@ -48,10 +49,15 @@ func (s *sustainer) gains(g, l, r, p []float32) {
 func (s *sustainer) voice(side int, x, g, p []float32) {
 	v := &s.sides[side]
 	v.tone.aim(p[3], 900/2) // at twice the rate
-	for i, dry := range x {
-		a, b := v.over.Up(dry)
-		a = blend(dsp.Tanh(v.tone.process(a*g[i])), a, s.blends[i])
-		b = blend(dsp.Tanh(v.tone.process(b*g[i])), b, s.blends[i])
-		x[i] = v.over.Down(a, b) * s.levels[i]
+	v.over.Up(s.doubled[:], x)
+	for i := range x {
+		pair := s.doubled[2*i : 2*i+2]
+		for j, dry := range pair {
+			pair[j] = blend(dsp.Tanh(v.tone.process(dry*g[i])), dry, s.blends[i])
+		}
+	}
+	v.over.Down(x, s.doubled[:])
+	for i := range x {
+		x[i] *= s.levels[i]
 	}
 }

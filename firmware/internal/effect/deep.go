@@ -1,5 +1,7 @@
 package effect
 
+import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+
 func init() {
 	register(&Kind{Name: "deep", Title: "Deep Amp", Group: "amp",
 		About: "Huge lows that growl when pushed",
@@ -23,11 +25,11 @@ var deepAmp = ampCircuit{
 	},
 	sag: 0.02, recover: 0.15, low: 22, high: 6000, resonance: 60, trim: -14,
 	set: func(a *amplifier, p []float32) ampSettings {
-		a.front[0].aim(lowShelf, 120, 0.7071, 0.2*(p[3]-50))
-		a.front[1].aim(highShelf, 2000, 0.7071, 0.3*(p[6]-50)+10*p[2])
-		a.back[0].aim(bell, deepMids[choice(p[5], len(deepMids))], 1.4, 0.36*(p[4]-50))
-		a.back[1].aim(lowShelf, 120, 0.7071, 8+0.2*(p[3]-50)+8*p[1])
-		a.back[2].aim(bell, 500, 0.8, -12*p[1])
+		a.front[0].aim(dsp.LowShelf, 120, 0.7071, 0.2*(p[3]-50))
+		a.front[1].aim(dsp.HighShelf, 2000, 0.7071, 0.3*(p[6]-50)+10*p[2])
+		a.back[0].aim(dsp.Bell, deepMids[choice(p[5], len(deepMids))], 1.4, 0.36*(p[4]-50))
+		a.back[1].aim(dsp.LowShelf, 120, 0.7071, 8+0.2*(p[3]-50)+8*p[1])
+		a.back[2].aim(dsp.Bell, 500, 0.8, -12*p[1])
 		return ampSettings{gain: taper(p[0], -18, 24), drive: taper(p[7], -16, 14), sag: 0.8, depth: 1,
 			level: p[8] + between(p[0], 10, -11) + between(p[7], 7, -7)}
 	},

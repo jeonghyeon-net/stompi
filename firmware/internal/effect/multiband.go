@@ -88,11 +88,13 @@ type threeBand struct {
 }
 
 func (t *threeBand) tune(low, high float32) {
+	t.a[0].Tune(low, math.Sqrt2/2)
+	t.b[0].Tune(high, math.Sqrt2/2)
 	for i := range t.a {
-		t.a[i].Tune(low, math.Sqrt2/2)
-		t.b[i].Tune(high, math.Sqrt2/2)
+		t.a[i].Follow(&t.a[0])
+		t.b[i].Follow(&t.b[0])
 	}
-	t.turn.Tune(high, math.Sqrt2/2)
+	t.turn.Follow(&t.b[0])
 }
 
 func (t *threeBand) parts(x float32) (out [3]float32) {

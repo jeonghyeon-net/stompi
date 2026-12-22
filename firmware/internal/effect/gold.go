@@ -26,7 +26,7 @@ type gold struct {
 func newGold() Block { return &gold{low: pole(350, 4), high: pole(2200, 4)} }
 
 func (g *gold) Process(x, p []float32, _ *Context) {
-	g.treble.aim(highShelf, 1800, 0.7071, p[1])
+	g.treble.aim(dsp.HighShelf, 1800, 0.7071, p[1])
 	gain, clean := turned(p[0], 4, 250), p[2]/100*(1.3-p[0]/100)
 	v := g.up(x)
 	m := g.mids[:len(v)]

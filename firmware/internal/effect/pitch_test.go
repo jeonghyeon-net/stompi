@@ -291,7 +291,8 @@ func TestDetuneSides(t *testing.T) {
 	for i := 0; i+64 <= len(l); i += 64 {
 		b.ProcessStereo(l[i:i+64], r[i:i+64], k.Defaults(), &Context{})
 	}
-	if likeness(l, r, 1) > 0.95 {
+	var alike [1]float32
+	if likeness(alike[:], l, append(make([]float32, 17), r...), 1); alike[0] > 0.95 {
 		t.Error("both sides sound alike")
 	}
 	for i := range l {

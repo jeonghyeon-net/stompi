@@ -24,8 +24,8 @@ type folder struct {
 }
 
 func (f *folder) Process(x, p []float32, _ *Context) {
-	f.tone.aim(highShelf, 2500, 0.6, 0.36*p[3]-12)
-	f.pure.aim(lowPass, 2600, 0.7071, 0)
+	f.tone.aim(dsp.HighShelf, 2500, 0.6, 0.36*p[3]-12)
+	f.pure.aim(dsp.LowPass, 2600, 0.7071, 0)
 	f.part(x, p)
 	filtered(x, &f.pure)
 	f.gain.Scale(x, turned(p[0], 1.5, 27))
