@@ -38,7 +38,12 @@ const Unit = (properties: { of: string }) => (
 );
 
 const Value = (properties: { hold: Hold }) => (
-  <b classList={{ tight: "%°".includes(describe(properties.hold.range, properties.hold.value())[1]) }}>
+  <b
+    classList={{
+      said: !!properties.hold.range.choices.length,
+      tight: "%°".includes(describe(properties.hold.range, properties.hold.value())[1]),
+    }}
+  >
     {describe(properties.hold.range, properties.hold.value())[0]}
     <Show when={describe(properties.hold.range, properties.hold.value())[1]}>{(unit) => <Unit of={unit()} />}</Show>
   </b>

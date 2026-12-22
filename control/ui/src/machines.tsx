@@ -255,15 +255,19 @@ export function Microphone(properties: {
 }) {
   const [wide, setWide] = createSignal(358);
   const [word, setWord] = createSignal(54); // the widest of the names, more with large text
+  const [large, setLarge] = createSignal(false); // text, with no room for the readings beside the speaker
   let area!: HTMLDivElement;
   let names!: SVGGElement;
+  let reading!: HTMLElement;
   onMount(() => {
     const measure = () => {
       setWide(area.clientWidth);
       setWord(Math.max(...[...names.querySelectorAll("text")].map((name) => name.getComputedTextLength())));
+      setLarge(reading.offsetHeight > 18);
     };
     const watch = new ResizeObserver(() => requestAnimationFrame(measure));
     watch.observe(area);
+    watch.observe(reading);
     onCleanup(() => watch.disconnect());
   });
   const speaker = () => {
@@ -284,7 +288,6 @@ export function Microphone(properties: {
   const scale = () => at()[0].y + 30; // of the distances
   const tight = () => right() - left() < 90;
   const high = () => speaker().top + speaker().height;
-  const large = () => word() > 64; // text, with no room for the readings beside the speaker
   const across = (part: number) => left() + (right() - left()) * part;
   // the heights are not all as far from each other: how many of them something is up, and back
   const count = (part: number) => {
@@ -439,7 +442,7 @@ export function Microphone(properties: {
           style={large() ? {} : { left: `${beside() - 8}px`, height: `${high() - scale() - 14}px` }}
         >
           <button type="button" onClick={() => setAsked(mine().place)}>
-            <small>Position</small>
+            <small ref={reading}>Position</small>
             <b>{mine().named()}</b>
           </button>
           <button type="button" onClick={() => setAsked(mine().distance)}>

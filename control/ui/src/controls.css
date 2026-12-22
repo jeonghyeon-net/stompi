@@ -26,8 +26,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cell b {
+.cell b:not(.said) {
   white-space: nowrap;
+}
+
+.cell .said {
+  max-width: 100%;
+  text-wrap: balance;
 }
 
 .control b::first-letter {

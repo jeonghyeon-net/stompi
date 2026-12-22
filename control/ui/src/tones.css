@@ -216,6 +216,7 @@
   gap: 6px;
   color: var(--soft);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .matching span::first-letter {
