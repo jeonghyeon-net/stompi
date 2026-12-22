@@ -24,7 +24,8 @@ export function Tone(properties: { block: Block; list: () => void }) {
   };
   const about = (): string[] => {
     const known = now();
-    if (!known) return [bare(properties.block.file) || "No tone yet", "Not on the pedal. Replace it with another"];
+    if (!properties.block.file) return ["No tone yet", "Replace it to choose one"];
+    if (!known) return [bare(properties.block.file), "Not on the pedal. Replace it with another"];
     const { file, pack } = known;
     const more = [files().length > 1 && `${place() + 1} of ${files().length}`, type(file), file.source?.creator];
     const all = [own(file) !== pack.title && own(file), ...more].filter(Boolean) as string[];
@@ -39,7 +40,7 @@ export function Tone(properties: { block: Block; list: () => void }) {
     </>
   );
   return (
-    <div class="tone" classList={{ lost: !now() && !!library() }}>
+    <div class="tone" classList={{ lost: !!properties.block.file && !now() && !!library() }}>
       <Show when={files().length > 1}>
         <button type="button" class="tool" aria-label="Previous model" onClick={() => step(-1)}>
           <Icon name="back" />
