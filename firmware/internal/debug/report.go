@@ -16,6 +16,7 @@ import (
 func (d *Debug) Get(context.Context, *emptypb.Empty) (*proto.DebugReport, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	input := d.sound.Input() // Load starts it again
 	mean, most := d.sound.Load()
 	alone, held, fetches := d.sound.Crew()
 	memory := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/gc/cycles/total:gc-cycles"},
@@ -28,7 +29,7 @@ func (d *Debug) Get(context.Context, *emptypb.Empty) (*proto.DebugReport, error)
 		Load:        mean,
 		MostLoad:    most,
 		Faults:      d.sound.Faults(),
-		Input:       float32(20 * math.Log10(max(float64(d.sound.Input()), 1e-6))),
+		Input:       float32(20 * math.Log10(max(float64(input), 1e-6))),
 		Alone:       alone,
 		Held:        held,
 		Memory:      memory[0].Value.Uint64(),

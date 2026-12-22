@@ -70,11 +70,13 @@ func (c *Chain) slowest(plan plan) (longest time.Duration) {
 // more than the caches hold, 3.5 MB for three cores: measured with 12 to 21
 // models, the slowest stage takes 37.5 % of a block's time for each MB over 1.76.
 // 13 models of 286 KB play, and 14 have blocks that take longer than they last.
+// Each model costs some more, whatever its size: 37 of 106 KB were far too much.
 // What streams by is never in the caches, so it counts more than its size: 12
 // reverbs of 10 s play, and 16 are too much.
 const (
-	caches    = 15 << 18
-	streaming = 2.5
+	caches    = 4200 << 10
+	apiece    = 74 << 10
+	streaming = 2.8
 	allowed   = 3 * Frames * time.Second / Rate / 4
 )
 
@@ -91,7 +93,7 @@ func (c *Chain) Full() float32 {
 			for _, part := range large.memory(slot.Get) {
 				if len(part) > 0 && !shared[&part[0]] {
 					shared[&part[0]] = true
-					memory += 4 * len(part) * blocks
+					memory += (4*len(part) + apiece) * blocks
 				}
 			}
 		}

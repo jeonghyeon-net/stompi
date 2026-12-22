@@ -63,12 +63,12 @@ func TestFull(t *testing.T) {
 	two := NewSlot(3, kind, heavy{}, false, []float32{1})
 	one.quick, two.quick = 50*time.Microsecond, 100*time.Microsecond
 	chain := &Chain{Slots: []*Slot{one, two, maker}}
-	if full := chain.Full(); full != 2.5/3.75 {
+	if full := chain.Full(); full != float32(5<<19+2*apiece)/caches {
 		t.Errorf("2.5 MB are %v", full)
 	}
 	// behind a block that makes stereo, though it is off now, each needs a twin
 	chain.Slots = []*Slot{maker, one, two}
-	if full := chain.Full(); full != 5./3.75 {
+	if full := chain.Full(); full != float32(5<<20+4*apiece)/caches {
 		t.Errorf("5 MB are %v", full)
 	}
 	// more than three quarters of the time of a block, which no core can share
