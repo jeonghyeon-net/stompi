@@ -1,0 +1,53 @@
+package effect
+
+func init() {
+	registerSpace("room", "Room", newRoom,
+		percentKnob("size", "Size", 0, 40),
+		secondsKnob("decay", "Decay", 0.1, 3, 0.6),
+		percentKnob("walls", "Hard walls", 0, 60),
+		percentKnob("balance", "Early to late", 0, 50),
+		percentKnob("diffusion", "Diffusion", 0, 50),
+		preKnob(0), lowKnob(100), highKnob(10000), mixKnob(55))
+}
+
+// A room is heard by its walls: single reflections first, from another place
+// on each side, and a short dense tail behind them. Hard walls throw the
+// highs back, soft ones swallow them.
+type room struct {
+	walls *crowd
+	first *diffuser
+	tank  *tank
+	dull  [2]float32
+	near  float32 // levels of the walls and of the tail
+	far   float32
+}
+
+func newRoom() space {
+	return &room{walls: newCrowd(9, 0.12), first: newDiffuser(17), tank: newTank(9, 37)}
+}
+
+func (r *room) play(left, right, p []float32, _ *Context) {
+	size, hard := p[0]/100, p[2]/100
+	var a, b [slab]float32
+	early := [2][]float32{a[:len(left)], b[:len(left)]}
+	r.walls.turn((0.012 + 0.1*size) * Rate)
+	r.walls.write(left, right, 0)
+	r.walls.play(early[0], early[1], func(at float32) float32 { return (0.35 + 0.65*hard) * (1.1 - 0.8*at) })
+
+	damp := 500 + 15000*hard*hard
+	r.first.play(left, right, 0.0078*p[4])
+	r.tank.play(left, right, tuning{size: 0.2 + 0.8*size, decay: p[1], bass: 1, damp: damp,
+		depth: 0.0002 * Rate, rate: 0.5, blur: 0.0065 * p[4]})
+	near, far, k := min(1, 2-p[3]/50), min(1, p[3]/50), smoothing(damp)
+	ramp(left, right, r.far, far)
+	ramp(early[0], early[1], r.near, near)
+	r.near, r.far = near, far
+	for side, x := range [2][]float32{left, right} {
+		dull := r.dull[side]
+		for i, v := range early[side] {
+			dull += k * (v - dull)
+			x[i] += dull
+		}
+		r.dull[side] = dull
+	}
+}
