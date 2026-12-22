@@ -32,7 +32,7 @@ func newLinear(config json.RawMessage, w []float32, step float64) (*linear, erro
 	if err := json.Unmarshal(config, &c); err != nil {
 		return nil, err
 	}
-	if c.Field < 1 || c.In < 1 || c.Out < 1 || c.In != c.Out && c.In != 1 && c.Out != 1 {
+	if c.Field < 1 || c.In < 1 || c.Out < 1 || max(c.In, c.Out) > 64 || c.In != c.Out && c.In != 1 && c.Out != 1 {
 		return nil, errors.New("a Linear model without a response")
 	}
 	r := &weights{w: w}

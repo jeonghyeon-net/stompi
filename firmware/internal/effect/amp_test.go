@@ -75,8 +75,19 @@ func withLevel(t *testing.T, more string) Block {
 	return b
 }
 
+// captured is a model with two knobs: the first turns down the sound and the
+// second its highs.
+const captured = `{"in_shape":[null,null,3],"layers":[{"type":"conv1d","activation":"tanh","shape":[null,null,4],
+	"kernel_size":[2],"dilation":[1],"weights":[[[[0,0,-9,9],[0,0,0,0],[0,0,0,0]],[[1,-1,9,-9],[1.5,1.5,0,0],[0,0,1.5,1.5]]],[0,0,0,0]]},
+	{"type":"dense","activation":"","shape":[null,null,1],"weights":[[[1],[-1],[1],[-1]],[0]]}]}`
+
 func TestNAMKnobs(t *testing.T) {
-	knobs(t, Find("amp"), func(string) Block { return withLevel(t, `"output_level_dbu": 12.3, `) }, map[string]map[string]float32{
+	knobs(t, Find("amp"), func(knob string) Block {
+		if knob == "drive" || knob == "tone" {
+			return load(t, "amp", []byte(captured))
+		}
+		return withLevel(t, `"output_level_dbu": 12.3, `)
+	}, map[string]map[string]float32{
 		"dbu": {"calibrate": 1, "normalize": 0},
 	}, "size")
 }

@@ -12,6 +12,7 @@ import (
 type lstm struct {
 	in, out int
 	layers  []*layerLSTM
+	exact   bool      // it plays with the real tanh and sigmoid
 	head    []float32 // for each output, a weight for each cell, then a bias
 }
 
@@ -37,6 +38,9 @@ func newLSTM(config json.RawMessage, w []float32) (*lstm, error) {
 	}
 	if c.HiddenSize < 1 || c.HiddenSize > 4096 || c.NumLayers < 1 || c.InputSize != c.In || c.In < 1 || c.Out < 1 {
 		return nil, errors.New("an LSTM without cells or inputs, or too large")
+	}
+	if len(w) > mostWeights {
+		return nil, errTooBig
 	}
 	r := &weights{w: w}
 	l := &lstm{in: c.In, out: c.Out}
@@ -90,7 +94,11 @@ func (l *lstm) run(x []float32, xs int, y []float32, ys, n int) {
 				copy(c.x[1:1+c.inputs], before.x[1+before.inputs:])
 			}
 			gates(&c.y[0], &c.w[0], &c.x[0], len(c.y), 1+c.inputs+c.hidden)
-			cells(&c.y[0], &c.c[0], &c.x[1+c.inputs], c.cells, tanhConstants)
+			if l.exact {
+				c.exactCells()
+			} else {
+				cells(&c.y[0], &c.c[0], &c.x[1+c.inputs], c.cells, tanhConstants)
+			}
 		}
 		last := l.layers[len(l.layers)-1]
 		h := last.x[1+last.inputs:][:last.hidden]
@@ -102,6 +110,22 @@ func (l *lstm) run(x []float32, xs int, y []float32, ys, n int) {
 			}
 			y[o*ys+t] = sum
 		}
+	}
+}
+
+// exactCells is cells without its approximation.
+func (l *layerLSTM) exactCells() {
+	n := l.cells
+	tanh(&l.y[0], 4*n)
+	input, forget, candidate, output := l.y[:n], l.y[n:2*n], l.y[2*n:3*n], l.y[3*n:]
+	for i, state := range l.c {
+		l.c[i] = (0.5+0.5*forget[i])*state + (0.5+0.5*input[i])*candidate[i]
+	}
+	state := l.x[1+l.inputs:]
+	copy(state, l.c)
+	tanh(&state[0], n)
+	for i, v := range output {
+		state[i] *= 0.5 + 0.5*v
 	}
 }
 
