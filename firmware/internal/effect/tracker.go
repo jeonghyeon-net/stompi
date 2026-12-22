@@ -222,7 +222,7 @@ func (m *melody) next(sample float32, picks int) {
 	case same && (there || clear && near(low, m.note, 0.2)):
 		m.note, m.moved = m.frequency, 0
 		return
-	case there && (clear || low > 0.92*m.frequency):
+	case there && (clear || low > 0.92*m.frequency) && (m.fresh || !m.chord || low < 1.5*m.frequency):
 		if m.moved++; m.fresh && clear || m.moved > 1 && (clear || !m.chord) || m.moved > 5 {
 			m.note, m.fresh, m.chord, m.agreed = m.frequency, false, false, 0
 		}
@@ -286,7 +286,7 @@ func (s *spectrum) hear(sound []float32, width int) {
 // seven times as much, where the strings of a common chord have nothing.
 func (s *spectrum) has(frequency float32) bool {
 	at := frequency / spectrumStep
-	return s.about(at, s.faint(at, 0.004, 0.06)) || 7*at < float32(len(s.size)-3) && s.about(5*at, 0.004) && s.about(7*at, 0.004)
+	return at > float32(len(s.size)-3) || s.about(at, s.faint(at, 0.004, 0.06)) > 0 || s.about(5*at, 0.004) > 0 && s.about(7*at, 0.004) > 0
 }
 
 // faint returns how faint a partial may be: more so once it has heard enough of
@@ -307,8 +307,17 @@ func (s *spectrum) lowest() float32 {
 		}
 		at := s.exact(k)
 		two, three := s.about(2*at, 0.02), s.about(3*at, 0.02)
-		if two && three && s.top(k, s.faint(at, 0.004, 0.1)) || (two || three) && s.top(k, 0.1) {
-			return spectrumStep * at
+		if two > 0 && three > 0 && s.top(k, s.faint(at, 0.004, 0.1)) || (two > 0 || three > 0) && s.top(k, 0.1) {
+			// while it has heard little, the higher ones tell it more exactly
+			short := 1 - float32(s.width)/trackSize
+			sum, weight := at, float32(1)
+			if two > 0 {
+				sum, weight = sum+2*short*two, weight+4*short
+			}
+			if three > 0 {
+				sum, weight = sum+3*short*three, weight+9*short
+			}
+			return spectrumStep * sum / weight
 		}
 	}
 	return 0
@@ -317,17 +326,18 @@ func (s *spectrum) lowest() float32 {
 // top reports whether a partial lies at a bin or next to it, and is no fainter
 // than a part of the loudest.
 func (s *spectrum) top(bin int, part float32) bool {
-	return bin >= len(s.size)-1 || s.size[bin] > part*s.most && s.size[bin] >= s.size[bin-1] && s.size[bin] > s.size[bin+1]
+	return s.size[bin] > part*s.most && s.size[bin] >= s.size[bin-1] && s.size[bin] > s.size[bin+1]
 }
 
-func (s *spectrum) about(at, part float32) bool {
+// about returns where near a place the first top lies, or 0.
+func (s *spectrum) about(at, part float32) float32 {
 	bin, reach := int(at+0.5), 1+340/s.width
-	for k := max(bin-reach, 1); k <= bin+reach; k++ {
+	for k := max(bin-reach, 1); k <= min(bin+reach, len(s.size)-2); k++ {
 		if s.top(k, part) {
-			return true
+			return s.exact(k)
 		}
 	}
-	return false
+	return 0
 }
 
 // exact returns where between the bins the top at one of them lies.
