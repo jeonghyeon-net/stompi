@@ -257,7 +257,7 @@ func (d *drift) next() float32 {
 	return d.from + (d.to-d.from)*curve(d.part)
 }
 
-// random is a xor shift generator: cheap and enough for wandering.
+// random is an xor shift generator: cheap and enough for wandering.
 func (d *drift) random() float32 {
 	d.seed ^= d.seed << 13
 	d.seed ^= d.seed >> 17

@@ -44,7 +44,7 @@ func open(t testing.TB, folder string) (*Rig, *effect.Engine, *int) {
 	t.Helper()
 	var files [2]*os.File
 	for i := range files {
-		file, err := os.OpenFile(filepath.Join(folder, []string{"db", "db2"}[i]), os.O_RDWR|os.O_CREATE, 0o644)
+		file, err := os.OpenFile(filepath.Join(folder, []string{"first", "second"}[i]), os.O_RDWR|os.O_CREATE, 0o644)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -245,7 +245,7 @@ func TestTempo(t *testing.T) {
 	}
 	rig.Receive(midi.Message{Status: 0xb0, Data: [2]byte{80, 127}})
 	if *bypassed != 1 {
-		t.Error("a footswitch did not switch the bypass")
+		t.Error("a foot switch did not switch the bypass")
 	}
 }
 

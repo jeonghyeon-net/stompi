@@ -93,8 +93,8 @@ func (a *panner) ProcessStereo(left, right, knobs []float32, context *Context) {
 	}
 }
 
-// dice makes numbers from -1 to 1 that nobody can foresee, by George
-// Marsaglia's xorshift.
+// dice makes numbers from -1 to 1 that nobody can foresee, by the xor shift of
+// George Marsaglia.
 type dice uint32
 
 func (z *dice) next() float32 {

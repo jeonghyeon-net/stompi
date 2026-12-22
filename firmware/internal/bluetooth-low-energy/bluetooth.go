@@ -1,7 +1,7 @@
 //go:build tamago
 
 // Package bluetooth_low_energy lets the phones the pedal knows call it, and
-// connects to a MIDI controller with footswitches.
+// connects to a MIDI controller with foot switches.
 package bluetooth_low_energy
 
 import (

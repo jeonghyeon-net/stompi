@@ -9,7 +9,7 @@ import (
 )
 
 // The models have random weights. The references are what RTNeural, PyTorch and,
-// for the older WaveNet, its definition in numpy play, with the knobs halfway.
+// for the older WaveNet, its definition in Python play, with the knobs halfway.
 func TestForeignModels(t *testing.T) {
 	for name, knobs := range map[string]int{
 		"aida_x_lstm": 2, "aida_x_gru": 0, "aida_x_layers": 0, "proteus_lstm": 1, "proteus_gru": 0, "older_wavenet": 0,

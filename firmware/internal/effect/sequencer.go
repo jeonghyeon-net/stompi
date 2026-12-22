@@ -49,7 +49,7 @@ func newSequencer() *sequencer {
 	return sequencer
 }
 
-// roll returns a random number from 0 to 1 (xorshift, G. Marsaglia).
+// roll returns a random number from 0 to 1 (xor shift, G. Marsaglia).
 func (s *sequencer) roll() float32 {
 	s.seed ^= s.seed << 13
 	s.seed ^= s.seed >> 17

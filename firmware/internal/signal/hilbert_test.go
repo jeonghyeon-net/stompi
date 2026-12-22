@@ -18,7 +18,7 @@ func TestHilbert(t *testing.T) {
 			}
 			c, s := hilbert.Process(float32(math.Sin(2 * math.Pi * frequency * float64(i) / Rate)))
 			spin.Next()
-			turned := float64(c*spin.Cos - s*spin.Sin)
+			turned := float64(c*spin.Cosine - s*spin.Sine)
 			if i < frames {
 				continue
 			}

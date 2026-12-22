@@ -129,7 +129,7 @@ func (s *spring) play(left, right, knobs []float32, _ *Context) {
 		}
 		var heard [slab/4 + 1][4]float32
 		signal.Swing(s.modes[i][:], heard[:count], in[:count])
-		// each side hears the far end of one spring, where neighbours swing
+		// each side hears the far end of one spring, where neighbors swing
 		// against each other, and the middle of another, where every other mode
 		// stands still
 		near, far := s.out[i&1][old:], s.out[1-i&1][old:]

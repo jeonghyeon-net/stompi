@@ -1,6 +1,6 @@
 package signal
 
-// The halfband low passes here are pairs of chains of allpass
+// The half-band low passes here are pairs of chains of allpass
 // sections, as in Valenzuela and Constantinides, "Digital signal processing
 // schemes for efficient interpolation and decimation" (IEE Proceedings,
 // 1983): elliptic designs, whose coefficients alternate between the two

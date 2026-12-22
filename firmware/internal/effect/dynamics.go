@@ -68,7 +68,7 @@ func louder(left, right float32) float32 { return max(left, -left, right, -right
 // decibels returns a level in dB, -120 at the least.
 func decibels(sample float32) float32 { return 6.0206 * signal.Log2(max(sample, 1e-6)) }
 
-// fromDecibels is signal.DB, cheap enough for every frame.
+// fromDecibels is signal.Gain, cheap enough for every frame.
 func fromDecibels(decibels float32) float32 { return signal.Exp2(decibels * (1 / 6.0206)) }
 
 // ride follows the peaks of a wave, down at the release, and returns them in dB.

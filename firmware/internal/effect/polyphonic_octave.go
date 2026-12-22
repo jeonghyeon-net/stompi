@@ -56,7 +56,7 @@ func newPolyphonicOctave() Block {
 		polyphonicOctave.bands.Add(i, [2]float32{float32(r * math.Cos(w)), float32(r * math.Sin(w))},
 			[2]float32{float32(g * math.Cos(turn)), float32(g * math.Sin(turn))})
 		next := frequency + width
-		// turned so that neighbours agree on the phase of a wave between them
+		// turned so that neighbors agree on the phase of a wave between them
 		turn -= 2 * (next - frequency) / width
 		frequency = next
 	}

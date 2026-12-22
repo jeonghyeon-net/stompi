@@ -7,7 +7,7 @@ import "math/bits"
 // E. Thuillier, "Real-Time Polyphonic Octave Doubling for the Guitar" (2016).
 type Octaves []bands
 
-// bands are four neighbours.
+// bands are four neighbors.
 type bands struct {
 	pole, gain [2][4]float32 // of a complex resonator, twice over
 	//nolint:unused // the first and the slow are for the kernel alone
@@ -48,7 +48,7 @@ func (o Octaves) Next(sample, rise float32) (down, up float32) {
 }
 
 // turn puts a band whose half phase is past a quarter turn, where it is silent,
-// on the side where it agrees with a louder neighbour, or on the other one if
+// on the side where it agrees with a louder neighbor, or on the other one if
 // there is none. It reports whether that is a new side.
 func (o Octaves) turn(index int) bool {
 	four, place := &o[index/4], index%4

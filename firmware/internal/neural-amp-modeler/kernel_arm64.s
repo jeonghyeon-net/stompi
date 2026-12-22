@@ -383,7 +383,7 @@ layer:
 	VFMLA V22.S4, m.S4, V6.S4 \
 	VFMLA V23.S4, m.S4, V7.S4
 
-// PAIRS is the sums of neighbours in n, then in m.
+// PAIRS is the sums of neighbors in n, then in m.
 #define PAIRS(d, n, m) WORD $(0x6e20d400 | m<<16 | n<<5 | d)
 
 // func dots(output *float32, outputStep int, numbers *float32, at *int32, shape *run, runs int, weights, biases *float32)

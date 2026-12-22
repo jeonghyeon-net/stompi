@@ -286,7 +286,7 @@ func Load(data []byte) (model *Model, err error) {
 	return model, nil
 }
 
-var errUnknown = errors.New("the pedal plays the models of NAM, AIDA-X and Proteus, and this is none of them: " +
+var errUnknown = errors.New("the pedal plays the models of Neural Amp Modeler, AIDA-X and Proteus, and this is none of them: " +
 	"a snapshot, say, plays only in the program that made it")
 
 // foreign makes the network of a file that is no .nam file, which what it

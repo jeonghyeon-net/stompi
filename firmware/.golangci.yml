@@ -4,4 +4,4 @@ linters:
     presets: [std-error-handling]
   settings:
     govet:
-      disable: [unsafeptr] # update.go reads the loaded program
+      disable: [unsafeptr] # boot.go reads the loaded program

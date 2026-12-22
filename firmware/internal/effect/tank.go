@@ -55,7 +55,7 @@ func scatter(count int, least, most float32, seed uint32) []float32 {
 // newTank makes a tank with lines between two lengths in milliseconds.
 func newTank(shortest, longest float32) *tank {
 	tank := &tank{}
-	// neighbours in length go to different sides
+	// neighbors in length go to different sides
 	for i, milliseconds := range scatter(8, shortest, longest, 7) {
 		c := i * 3 % 8
 		tank.lengths[c] = milliseconds * Rate / 1000

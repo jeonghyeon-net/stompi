@@ -41,7 +41,7 @@ type Plan struct {
 // size is partitions of one length, the first of them twice that into the response.
 type size struct{ length, parts int }
 
-// Response is an impulse response made ready for any number of convolvers.
+// Response is an impulse response made ready, for as many as play it.
 type Response struct {
 	sizes  []size // with as many partitions as it needs of the past
 	head   []float32

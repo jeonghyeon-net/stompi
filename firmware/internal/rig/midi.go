@@ -8,8 +8,8 @@ import (
 )
 
 // Receive does what MIDI asks: Program Change loads that preset, Control
-// Change 64 taps the tempo, MIDI clock sets it, and the other presses of a
-// footswitch switch the bypass.
+// Change 64 taps the tempo, MIDI clock sets it, and any other press of a
+// foot switch turns the bypass on or off.
 func (r *Rig) Receive(message midi.Message) {
 	switch {
 	case message.Status&0xf0 == 0xc0:

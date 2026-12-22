@@ -11,7 +11,7 @@ type Message struct {
 // Channel is 0 to 15, for the channel messages.
 func (m Message) Channel() int { return int(m.Status & 0x0f) }
 
-// Pressed reports whether a footswitch went down: a Program Change, a Note On
+// Pressed reports whether a foot switch went down: a Program Change, a Note On
 // or a Control Change to 64 or more. A Note On with velocity 0 is a Note Off.
 func (m Message) Pressed() bool {
 	switch m.Status & 0xf0 {

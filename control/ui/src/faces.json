@@ -2,7 +2,7 @@
  "chime": {
   "title": "Chime Amp",
   "shape": "head",
-  "finish": "tolex",
+  "finish": "vinyl",
   "body": "#6e1f24",
   "panel": "#c9a24b",
   "ink": "#2a1a10",
@@ -76,7 +76,7 @@
  "clean": {
   "title": "Clean Amp",
   "shape": "head",
-  "finish": "tolex",
+  "finish": "vinyl",
   "body": "#1b1b1d",
   "panel": "#c9ccd0",
   "ink": "#15171a",
@@ -157,7 +157,7 @@
  "crunch": {
   "title": "Crunch Amp",
   "shape": "head",
-  "finish": "tolex",
+  "finish": "vinyl",
   "body": "#17171a",
   "panel": "#c79b3f",
   "ink": "#1d1408",
@@ -245,7 +245,7 @@
  "deep": {
   "title": "Deep Amp",
   "shape": "head",
-  "finish": "tolex",
+  "finish": "vinyl",
   "body": "#22303c",
   "panel": "#1a1b1d",
   "ink": "#dfe5ea",
@@ -340,7 +340,7 @@
  "lead": {
   "title": "Lead Amp",
   "shape": "head",
-  "finish": "tolex",
+  "finish": "vinyl",
   "body": "#d9cdb0",
   "panel": "#1b1a19",
   "ink": "#f0e4c4",
@@ -523,7 +523,7 @@
  "solid": {
   "title": "Solid-State Amp",
   "shape": "head",
-  "finish": "tolex",
+  "finish": "vinyl",
   "body": "#3a3d42",
   "panel": "#b9bec4",
   "ink": "#0e2c4d",
@@ -814,7 +814,7 @@
  "speaker-cabinet": {
   "title": "Speaker Cabinet",
   "shape": "cabinet",
-  "finish": "tolex",
+  "finish": "vinyl",
   "body": "#1a1a1c",
   "panel": "#2a2b2e",
   "ink": "#e6e2d8",
@@ -8864,7 +8864,7 @@
  "spring": {
   "title": "Spring",
   "shape": "wide",
-  "finish": "tolex",
+  "finish": "vinyl",
   "body": "#2b2320",
   "panel": "#b08a4a",
   "ink": "#2a1a0c",

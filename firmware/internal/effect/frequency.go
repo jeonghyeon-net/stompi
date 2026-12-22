@@ -79,7 +79,7 @@ func (f *frequency) ProcessStereo(left, right, knobs []float32, context *Context
 			for i, value := range samples {
 				cosine, sine := side.hilbert.Process(value + side.feedback.next()*side.line.Read(side.at.next()))
 				spin.Next()
-				y, _ := side.low.Process(cosine*spin.Cos - side.way.next()*sine*spin.Sin)
+				y, _ := side.low.Process(cosine*spin.Cosine - side.way.next()*sine*spin.Sine)
 				side.line.Write(signal.Tanh(side.block.Process(y)))
 				samples[i] = side.mix.next(value, y)
 			}

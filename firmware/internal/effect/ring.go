@@ -51,7 +51,7 @@ func (g *ring) ProcessStereo(left, right, knobs []float32, context *Context) {
 			side.square.to(smoothed[2], count)
 			for i, value := range samples {
 				side.carrier.Next()
-				w := side.carrier.Sin
+				w := side.carrier.Sine
 				w += side.square.next() * (signal.Tanh(hard*w) - w)
 				y, _ := side.low.Process(1.7 * value * w)
 				samples[i] = side.mix.next(value, y)

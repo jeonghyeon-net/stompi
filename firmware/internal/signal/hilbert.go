@@ -36,21 +36,21 @@ func (h *Hilbert) Process(sample float32) (cosine, sine float32) {
 }
 
 // Spin is a pure sine and cosine, cheap enough for a carrier.
-type Spin struct{ Cos, Sin, stepCos, stepSin float32 }
+type Spin struct{ Cosine, Sine, stepCosine, stepSine float32 }
 
 // Tune sets how fast it turns. Call it every few hundred frames at least,
 // which also keeps its level at 1.
 func (o *Spin) Tune(frequency float32) {
 	s, c := math.Sincos(2 * math.Pi * float64(frequency) / Rate)
-	o.stepSin, o.stepCos = float32(s), float32(c)
-	size := o.Cos*o.Cos + o.Sin*o.Sin
+	o.stepSine, o.stepCosine = float32(s), float32(c)
+	size := o.Cosine*o.Cosine + o.Sine*o.Sine
 	if size == 0 {
-		o.Cos, size = 1, 1
+		o.Cosine, size = 1, 1
 	}
-	o.Cos *= 1.5 - 0.5*size
-	o.Sin *= 1.5 - 0.5*size
+	o.Cosine *= 1.5 - 0.5*size
+	o.Sine *= 1.5 - 0.5*size
 }
 
 func (o *Spin) Next() {
-	o.Cos, o.Sin = o.Cos*o.stepCos-o.Sin*o.stepSin, o.Cos*o.stepSin+o.Sin*o.stepCos
+	o.Cosine, o.Sine = o.Cosine*o.stepCosine-o.Sine*o.stepSine, o.Cosine*o.stepSine+o.Sine*o.stepCosine
 }
