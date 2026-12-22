@@ -107,10 +107,25 @@ const rig = {
   tempo: 120,
   catalog: "mock",
 };
-const presets = Array.from(
-  { length: 128 },
-  (_, i) => ["Clean", "Edge of breakup", "Crunch", "", "Lead", "Ambient"][i] ?? "",
-);
+const named: [string, string][] = [
+  ["Sunday clean", "opto clean speaker room"],
+  ["Edge of breakup", "compressor blues chime speaker spring"],
+  ["Crunch", "gate overdrive amp cabinet delay reverb"],
+  ["", ""],
+  ["Lead", "gate tube lead speaker eq tape plate"],
+  ["Slow ambient swells", "swell shimmer dream cloud-reverb widener"],
+  ["Funk", "fet autowah solid speaker phaser"],
+  ["Doom", "gate octafuzz modern cabinet eq"],
+  ["", ""],
+  ["Surf", "treble tweed speaker tremolo spring"],
+  ["Eighties chorus", "compressor clean dimension chorus pingpong reverb"],
+  [
+    "Everything at once",
+    "gate wah compressor overdrive fuzz amp cabinet eq chorus phaser delay tape spring plate widener level",
+  ],
+];
+const presets = Array.from({ length: 128 }, (_, i) => named[i]?.[0] ?? (i < 40 ? `Song ${i + 1}` : ""));
+const gear = presets.map((name, i) => ({ kinds: name ? (named[i] ?? named[i % 3])[1].split(" ") : [] }));
 type Saved = { folder: string; name: string; size: number; source?: Source; presets: number[] };
 const files: Saved[] = [
   { folder: "models", name: "Bright crunch.nam", size: 296000, presets: [2, 4] },
@@ -145,7 +160,7 @@ let network = "Home";
 export const transport = createRouterTransport((router) => {
   router.service(Rig, {
     watch: () => stream(() => ({ ...rig, chain: rig.chain.map((b) => ({ ...b, values: [...b.values] })) })),
-    watchLibrary: () => stream(() => ({ presets, files })),
+    watchLibrary: () => stream(() => ({ presets, files, gear })),
     kinds: async () => ({ kinds }),
     add: (q) =>
       edit(() =>
@@ -176,13 +191,31 @@ export const transport = createRouterTransport((router) => {
     save: (q) =>
       edit(() => {
         presets[q.place] = q.name;
+        gear[q.place] = { kinds: rig.chain.map((b) => b.kind) };
         rig.preset = q.place;
         rig.changed = false;
       }),
     delete: (q) =>
       edit(() => {
         presets[q.place] = "";
+        if (rig.preset === q.place) rig.preset = -1;
       }),
+    renamePreset: (q) => {
+      presets[q.place] = q.name;
+      return wake();
+    },
+    movePreset: (q) => {
+      const by = q.to < q.from ? -1 : 1;
+      let free = q.from;
+      for (let i = q.from + by; i !== q.to + by; i += by) {
+        if (!presets[i]) continue;
+        [presets[free], presets[i]] = [presets[i], presets[free]];
+        [gear[free], gear[i]] = [gear[i], gear[free]];
+        rig.preset = rig.preset === i ? free : rig.preset === free ? i : rig.preset;
+        free = i;
+      }
+      return wake();
+    },
     tap: () =>
       edit(() => {
         rig.tempo = 60 + Math.round(Math.random() * 100);

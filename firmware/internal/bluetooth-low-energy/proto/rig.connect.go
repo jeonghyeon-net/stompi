@@ -48,6 +48,10 @@ const (
 	RigSaveProcedure = "/stompi.Rig/Save"
 	// RigDeleteProcedure is the procedure name of the Rig's Delete RPC.
 	RigDeleteProcedure = "/stompi.Rig/Delete"
+	// RigRenamePresetProcedure is the procedure name of the Rig's RenamePreset RPC.
+	RigRenamePresetProcedure = "/stompi.Rig/RenamePreset"
+	// RigMovePresetProcedure is the procedure name of the Rig's MovePreset RPC.
+	RigMovePresetProcedure = "/stompi.Rig/MovePreset"
 	// RigTapProcedure is the procedure name of the Rig's Tap RPC.
 	RigTapProcedure = "/stompi.Rig/Tap"
 	// RigSetTempoProcedure is the procedure name of the Rig's SetTempo RPC.
@@ -145,6 +149,20 @@ var (
 			Procedure:  RigDeleteProcedure,
 		}
 	})
+	rigRenamePresetSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     File_rig_proto.Services().ByName("Rig").Methods().ByName("RenamePreset"),
+			Procedure:  RigRenamePresetProcedure,
+		}
+	})
+	rigMovePresetSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     File_rig_proto.Services().ByName("Rig").Methods().ByName("MovePreset"),
+			Procedure:  RigMovePresetProcedure,
+		}
+	})
 	rigTapSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -206,6 +224,11 @@ type RigClient interface {
 	// Keeps the chain as the preset at a place.
 	Save(context.Context, *SaveRequest) (*emptypb.Empty, error)
 	Delete(context.Context, *PresetRequest) (*emptypb.Empty, error)
+	// Renames a preset, and leaves the chain as it is.
+	RenamePreset(context.Context, *SaveRequest) (*emptypb.Empty, error)
+	// Moves a preset to the place of another one. Those between them move one
+	// on, and the empty places stay empty.
+	MovePreset(context.Context, *MovePresetRequest) (*emptypb.Empty, error)
 	// A tap of the tempo, which MIDI Control Change 64 also is.
 	Tap(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	SetTempo(context.Context, *SetTempoRequest) (*emptypb.Empty, error)
@@ -286,6 +309,11 @@ type RigHandler interface {
 	// Keeps the chain as the preset at a place.
 	Save(context.Context, *SaveRequest) (*emptypb.Empty, error)
 	Delete(context.Context, *PresetRequest) (*emptypb.Empty, error)
+	// Renames a preset, and leaves the chain as it is.
+	RenamePreset(context.Context, *SaveRequest) (*emptypb.Empty, error)
+	// Moves a preset to the place of another one. Those between them move one
+	// on, and the empty places stay empty.
+	MovePreset(context.Context, *MovePresetRequest) (*emptypb.Empty, error)
 	// A tap of the tempo, which MIDI Control Change 64 also is.
 	Tap(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	SetTempo(context.Context, *SetTempoRequest) (*emptypb.Empty, error)
@@ -312,6 +340,8 @@ func RegisterRigHandler(server *connect.Server, svc RigHandler) {
 		connect.Method{Spec: rigLoadSpec(), Handler: adapter.load},
 		connect.Method{Spec: rigSaveSpec(), Handler: adapter.save},
 		connect.Method{Spec: rigDeleteSpec(), Handler: adapter.delete},
+		connect.Method{Spec: rigRenamePresetSpec(), Handler: adapter.renamePreset},
+		connect.Method{Spec: rigMovePresetSpec(), Handler: adapter.movePreset},
 		connect.Method{Spec: rigTapSpec(), Handler: adapter.tap},
 		connect.Method{Spec: rigSetTempoSpec(), Handler: adapter.setTempo},
 		connect.Method{Spec: rigFetchSpec(), Handler: adapter.fetch},
@@ -399,6 +429,14 @@ func (UnimplementedRigHandler) Save(context.Context, *SaveRequest) (*emptypb.Emp
 
 func (UnimplementedRigHandler) Delete(context.Context, *PresetRequest) (*emptypb.Empty, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Rig.Delete is not implemented")
+}
+
+func (UnimplementedRigHandler) RenamePreset(context.Context, *SaveRequest) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Rig.RenamePreset is not implemented")
+}
+
+func (UnimplementedRigHandler) MovePreset(context.Context, *MovePresetRequest) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Rig.MovePreset is not implemented")
 }
 
 func (UnimplementedRigHandler) Tap(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
@@ -516,6 +554,22 @@ func (c *rigClient) Save(ctx context.Context, req *SaveRequest) (*emptypb.Empty,
 func (c *rigClient) Delete(ctx context.Context, req *PresetRequest) (*emptypb.Empty, error) {
 	var res emptypb.Empty
 	if err := c.client.CallUnary(ctx, rigDeleteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *rigClient) RenamePreset(ctx context.Context, req *SaveRequest) (*emptypb.Empty, error) {
+	var res emptypb.Empty
+	if err := c.client.CallUnary(ctx, rigRenamePresetSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *rigClient) MovePreset(ctx context.Context, req *MovePresetRequest) (*emptypb.Empty, error) {
+	var res emptypb.Empty
+	if err := c.client.CallUnary(ctx, rigMovePresetSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -693,6 +747,30 @@ func (h rigHandler) delete(ctx context.Context, _ connect.Spec, stream connect.S
 		return err
 	}
 	res, err := h.svc.Delete(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h rigHandler) renamePreset(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req SaveRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RenamePreset(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h rigHandler) movePreset(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req MovePresetRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MovePreset(ctx, &req)
 	if err != nil {
 		return err
 	}

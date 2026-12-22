@@ -33,7 +33,9 @@
     "control/*.iml",
     "**/go.mod",
     "**/package.json",
-    "firmware/internal/nam/testdata/**"
+    "firmware/internal/nam/testdata/**",
+    "control/ui/src/faces.json",
+    "control/ui/public"
   ],
   "ignoreRegExpList": [
     "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
@@ -107,6 +109,7 @@
     "JAES",
     "JASA",
     "jeonghyeon",
+    "Jost",
     "Järveläinen",
     "Karjalainen",
     "Karplus",

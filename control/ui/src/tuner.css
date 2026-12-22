@@ -1,0 +1,201 @@
+.tuner {
+  z-index: 7;
+  align-items: center;
+  padding-bottom: calc(16px + var(--bottom));
+  transition: background-color 120ms;
+}
+
+.tuner.ok {
+  background: #6fe06f;
+  color: #06210a;
+}
+
+.tuner header {
+  align-self: stretch;
+}
+
+.meter {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: calc(100% - 32px);
+  max-width: 400px;
+  margin-top: 4px;
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.45));
+}
+
+.meter .dial {
+  transition: opacity 300ms;
+}
+
+.quiet .dial,
+.away .dial {
+  opacity: 0.4;
+}
+
+.meter .scale {
+  fill: none;
+  stroke: #2c2618;
+}
+
+.meter .good {
+  fill: #2f9e44;
+}
+
+.meter text {
+  text-anchor: middle;
+  dominant-baseline: middle;
+  font-size: 13px;
+  font-weight: 600;
+  fill: #2c2618;
+}
+
+.meter .sign {
+  font-size: 26px;
+  opacity: 0.6;
+}
+
+.needle {
+  transform-origin: 180px 236px;
+  transition: transform 90ms linear;
+  fill: none;
+  stroke: #1a1a1a;
+  stroke-width: 2.5;
+}
+
+.needle .shadow {
+  stroke: rgb(0 0 0 / 0.25);
+  stroke-width: 4;
+}
+
+.note {
+  flex: 1 1 0;
+  min-height: 130px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+  padding: 0 12px;
+}
+
+.note b {
+  position: relative;
+  font-size: clamp(130px, 28vh, 230px);
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+
+.note sup,
+.note sub {
+  position: absolute;
+  left: calc(100% + 6px);
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.note sup {
+  top: 8%;
+  font-size: 0.4em;
+}
+
+.note sub {
+  bottom: 10%;
+  font-size: 0.2em;
+  opacity: 0.6;
+}
+
+.quiet .note b,
+.away .note b {
+  color: #3a4047;
+}
+
+.arrow {
+  width: 44px;
+  fill: #22262a;
+}
+
+.arrow:last-child {
+  transform: scaleX(-1);
+}
+
+.low .arrow:first-child,
+.high .arrow:last-child {
+  fill: var(--accent);
+  filter: drop-shadow(0 0 12px rgb(255 181 71 / 0.6));
+}
+
+.ok .arrow {
+  fill: #06210a;
+}
+
+.says {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.says b {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.says p {
+  opacity: 0.65;
+}
+
+.low .says b,
+.high .says b {
+  color: var(--accent);
+}
+
+.settings {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+  padding: 20px 16px 0;
+}
+
+.stepper,
+.silence {
+  height: 60px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: 52px 1fr 52px;
+}
+
+.stepper button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  line-height: 1.15;
+}
+
+.stepper b {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepper small {
+  color: var(--dim);
+}
+
+.silence {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.silence[aria-pressed="true"] {
+  background: var(--danger);
+  color: #1c0503;
+}

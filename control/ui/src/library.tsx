@@ -1,107 +1,123 @@
 import { createSignal, For, Show } from "solid-js";
+import { gears } from "./filters";
 import type { File } from "./gen/rig_pb";
-import { type Action, ask, Icon, name, Picture } from "./parts";
+import { type Action, Away, ask, Icon, Missing, name, Picture, Search } from "./parts";
 import { act, library, presetName, rig, rigState } from "./state";
-import { again, open, use, waiting } from "./store";
-import { gears } from "./tone";
+import { again, bare, open, sort, use, waiting } from "./store";
 
-const titles: Record<string, string> = { "": "All", models: "NAM models", impulses: "Impulse responses" };
+const folders: Record<string, string> = { "": "All", models: "Models", impulses: "Impulse responses" };
 const size = (bytes: number) => (bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} kB` : `${(bytes / 1e6).toFixed(1)} MB`);
 
-function menu(f: File) {
-  const end = f.name.slice(f.name.lastIndexOf("."));
+function menu(file: File) {
   const actions: Action[] = [
-    { label: "Play", run: () => use(f) },
+    { label: "Play", icon: "play", run: () => use(file) },
     {
-      label: "Rename…",
+      label: "Rename",
+      icon: "edit",
       run: () =>
-        name("Rename", f.name.slice(0, -end.length), "Rename", (text) =>
-          act(() => rig.renameFile({ file: f, name: text + end })),
+        name("Rename", bare(file.name), "Rename", (text) =>
+          act(() => rig.renameFile({ file: file, name: text + file.name.slice(bare(file.name).length) })),
         ),
     },
   ];
-  const source = f.source;
+  const source = file.source;
   if (source)
     actions.push(
-      { label: "Show on TONE3000", run: () => open(source.tone) },
-      { label: "Download again", run: () => again(f) },
+      { label: "Show on TONE3000", icon: "tones", run: () => open(source.tone) },
+      { label: "Get it again", icon: "update", run: () => again(file) },
     );
   const users = [
-    ...f.presets.map((place) => `“${presetName(place)}”`),
-    ...(rigState()?.chain.some((b) => b.file === f.name) ? ["the rig"] : []),
+    ...file.presets.map((place) => `“${presetName(place)}”`),
+    ...(rigState()?.chain.some((block) => block.file === file.name) ? ["the board"] : []),
   ];
   actions.push({
     label: "Delete",
+    icon: "trash",
     danger: true,
     run: () =>
       ask(
-        `Delete “${f.name}”?`,
-        [{ label: "Delete", danger: true, run: () => act(() => rig.deleteFile(f)) }],
-        users.length ? `${users.join(", ")} will play without it.` : undefined,
+        `Delete “${bare(file.name)}”?`,
+        [{ label: "Delete", danger: true, run: () => act(() => rig.deleteFile(file)) }],
+        users.length ? `${users.join(", ")} will play without it.` : "Nothing plays it now.",
       ),
   });
-  ask(f.name, actions);
+  ask(bare(file.name), actions);
 }
 
 /** The files on the pedal. */
 export function Saved() {
   const [words, setWords] = createSignal("");
   const [folder, setFolder] = createSignal("");
+  const all = () => library()?.files ?? [];
   const files = () => {
     const wanted = waiting()?.folder ?? folder();
-    const text = words().toLowerCase();
-    return (library()?.files ?? []).filter(
-      (f) =>
-        (!wanted || f.folder === wanted) &&
-        `${f.name} ${f.source?.title} ${f.source?.creator}`.toLowerCase().includes(text),
+    const text = words().toLowerCase().trim();
+    return all().filter(
+      (file) =>
+        (!wanted || file.folder === wanted) &&
+        `${file.name} ${file.source?.title} ${file.source?.creator}`.toLowerCase().includes(text),
     );
   };
   return (
     <>
-      <div class="search">
-        <Icon name="search" />
-        <input type="search" placeholder="Search the pedal" onInput={(e) => setWords(e.currentTarget.value)} />
-      </div>
+      <Search title="Search the pedal" input={setWords} />
       <Show when={!waiting()}>
-        <div class="scroller">
-          <For each={Object.entries(titles)}>
+        <div class="chips row">
+          <For each={Object.entries(folders)}>
             {([name, title]) => (
-              <button type="button" class="pill" aria-pressed={folder() === name} onClick={() => setFolder(name)}>
+              <button type="button" class="chip" aria-pressed={folder() === name} onClick={() => setFolder(name)}>
                 {title}
               </button>
             )}
           </For>
         </div>
       </Show>
-      <div class="list">
+      <div class="rows">
         <For
           each={files()}
-          fallback={<p class="dim center">Nothing here yet. Tones that you save from TONE3000 show up here.</p>}
+          fallback={
+            <Show when={library()} fallback={<Away />}>
+              <Missing
+                icon="download"
+                title={all().length ? "Nothing found" : "Nothing here yet"}
+                text="Tones that you save under Explore stay on the pedal, and show up here."
+              />
+            </Show>
+          }
         >
-          {(f) => (
-            <div class="tone">
-              <button type="button" class="open" onClick={() => use(f)}>
-                <Picture class="cover" of={f.source?.image} icon={f.folder === "impulses" ? "cabinet" : "amp"} />
+          {(file) => (
+            <div class="row">
+              <button type="button" class="open" onClick={() => use(file)}>
+                <Picture class="photo" of={file.source?.image} icon={file.folder === "impulses" ? "cabinet" : "amp"} />
                 <span class="text">
-                  <b>{f.name.replace(/\.(nam|wav)$/i, "")}</b>
-                  <small>{[f.source?.creator, gears[f.source?.gear ?? ""]].filter(Boolean).join(" · ")}</small>
+                  <b>{bare(file.name)}</b>
                   <small>
-                    <i class="badge">
-                      {f.folder === "impulses" ? "IR" : f.source?.architecture ? `A${f.source.architecture}` : "NAM"}
-                    </i>
-                    {size(f.size)}
-                    {f.presets.length ? ` · in ${f.presets.length} preset${f.presets.length > 1 ? "s" : ""}` : ""}
+                    {[file.source?.creator, gears[file.source?.gear ?? ""]].filter(Boolean).join(" · ") ||
+                      "Your own file"}
+                  </small>
+                  <small>
+                    {[
+                      file.folder === "impulses" ? "IR" : sort(file.source?.architecture ?? ""),
+                      size(file.size),
+                      file.presets.length && `in ${file.presets.length} preset${file.presets.length > 1 ? "s" : ""}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </small>
                 </span>
               </button>
-              <button type="button" class="tool" aria-label="More" onClick={() => menu(f)}>
+              <button type="button" class="tool" aria-label={`More for ${bare(file.name)}`} onClick={() => menu(file)}>
                 <Icon name="more" />
               </button>
             </div>
           )}
         </For>
       </div>
-      <p class="dim center small">{size(files().reduce((sum, f) => sum + f.size, 0))} on the pedal's card</p>
+      <Show when={files().length}>
+        <p class="dim center credit">
+          {files().length} files, {size(files().reduce((sum, file) => sum + file.size, 0))} on the pedal's card
+        </p>
+      </Show>
     </>
   );
 }
