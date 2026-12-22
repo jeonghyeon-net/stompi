@@ -8,6 +8,24 @@
   pointer-events: none;
 }
 
+.over header.past {
+  background: var(--bar);
+}
+
+.over .title {
+  --lines: 1;
+  flex: 1;
+  padding: 0 8px;
+  text-align: center;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+
+.past .title {
+  opacity: 1;
+}
+
 .editor header .tool {
   background: rgb(11 12 14 / 0.6);
   pointer-events: auto;
@@ -38,7 +56,7 @@
   width: 100%;
   min-height: 100px;
   max-height: 320px;
-  margin-top: auto;
+  margin: auto 0;
 }
 
 /* Beside the buttons only while there is no room under them. */
@@ -68,7 +86,6 @@
 .swap > span {
   flex: none;
   min-height: var(--press);
-  margin-bottom: auto;
   padding: 6px 0 6px 92px;
   display: flex;
   align-items: center;

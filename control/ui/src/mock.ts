@@ -187,6 +187,14 @@ function rest(block: (typeof rig.chain)[number]) {
   const all = kinds.find((kind) => kind.name === block.kind)?.params ?? [];
   const index = (name: string) => all.findIndex((parameter) => parameter.name === name);
   const synced = all.flatMap(({ name }, index) => (name.startsWith("sync") && block.values[index] ? [index - 1] : []));
+  if (block.kind === "wah") {
+    const rests = [
+      ["rate", "sync", "pedal"],
+      ["sensitivity", "attack", "release", "pedal"],
+    ];
+    const mode = block.values[index("mode")] ?? 0;
+    return [...synced, ...(rests[mode] ?? ["sensitivity", "attack", "release", "rate", "sync"]).map(index)];
+  }
   if (block.kind !== "neural-amp-modeler") return synced;
   const level = block.values[index("calibrate")] ? [] : ["full-scale"];
   return [...synced, ...["size", "drive", "tone", ...level].map(index)];

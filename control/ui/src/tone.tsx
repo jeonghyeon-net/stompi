@@ -209,7 +209,7 @@ function Whole(properties: { tone: Tone }) {
   return (
     <>
       <Gallery tone={tone()} />
-      <h1>{tone().title}</h1>
+      <h1>{tone().title.replaceAll(" - ", "\u00a0- ")}</h1>
       <Who who={tone().user} line={`@${tone().user.username}`} />
       <dl class="numbers">
         <div>

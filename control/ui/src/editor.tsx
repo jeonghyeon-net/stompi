@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Bar, Choice, isRow, Knob } from "./controls";
 import { light } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
@@ -35,6 +35,8 @@ export function Editor(properties: {
   become: (kind: string) => void;
 }) {
   const [listing, setListing] = createSignal(false);
+  const [past, setPast] = createSignal(false); // the name
+  const [tall, setTall] = createSignal<number>();
   layer(
     () => properties.close(),
     () => whole,
@@ -45,11 +47,23 @@ export function Editor(properties: {
   let whole!: HTMLElement;
   let page!: HTMLElement;
   let strip!: HTMLDivElement;
+  let portrait: HTMLDivElement | undefined;
+  /** The gear takes the room that the controls leave, and keeps it when they get more or fewer. */
+  const fit = () => {
+    setTall();
+    requestAnimationFrame(() => innerWidth < 700 && setTall(portrait?.offsetHeight)); // or beside them
+  };
+  onMount(() => {
+    const watch = new ResizeObserver(fit);
+    watch.observe(page);
+    onCleanup(() => watch.disconnect());
+  });
   createEffect(
     on(
       () => properties.block.id,
       (_, before) => {
         page.scrollTop = 0;
+        fit();
         const mine = strip.children[place()] as HTMLElement | undefined;
         const left = (mine?.offsetLeft ?? 0) - strip.offsetLeft + ((mine?.offsetWidth ?? 0) - strip.clientWidth) / 2;
         strip.scrollTo({ left, behavior: before ? "smooth" : "instant" });
@@ -88,11 +102,11 @@ export function Editor(properties: {
       aria-label={called(properties.block)}
       tabindex="-1"
     >
-      <header>
+      <header classList={{ past: past() }}>
         <button type="button" class="tool" aria-label="Back to the board" onClick={() => properties.close()}>
           <Icon name="back" />
         </button>
-        <span class="space" />
+        <span class="title short">{called(properties.block)}</span>
         <button
           type="button"
           class="tool"
@@ -109,9 +123,14 @@ export function Editor(properties: {
           <Icon name="more" />
         </button>
       </header>
-      <main ref={page}>
+      <main ref={page} onScroll={() => setPast(page.scrollTop > (portrait?.offsetHeight ?? 0) - 108)}>
         <Show when={rigState()} fallback={<Away />}>
-          <div class="portrait" classList={{ low: properties.block.kind === speakerCabinet }}>
+          <div
+            ref={portrait}
+            class="portrait"
+            classList={{ low: properties.block.kind === speakerCabinet }}
+            style={tall() ? { flex: "none", height: `${tall()}px` } : {}}
+          >
             <button
               type="button"
               class="swap"
@@ -216,7 +235,9 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void; swap
     ...(microphone ? placed : []),
     ...(curve ? bands.flatMap((band) => [band.frequency, band.gain, band.width]) : []),
   ];
-  const order = [foot[kind.name], ...(orders[kind.name] ?? [])];
+  // what chooses the others comes before them
+  const first = isRow(kind.params[0]) ? [kind.params[0].name] : [];
+  const order = [...first, foot[kind.name], ...(orders[kind.name] ?? [])];
   const rank = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
 
   /** The control that sets this one by the tempo, right after it in the pedal. */

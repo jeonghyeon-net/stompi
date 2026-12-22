@@ -108,7 +108,7 @@
 
 .words > div {
   display: grid;
-  grid-template-columns: repeat(var(--across), 1fr);
+  grid-template-columns: repeat(var(--across), minmax(min-content, 1fr));
   gap: 3px;
   padding: 3px;
   border-radius: var(--radius);
@@ -140,13 +140,18 @@
   color: var(--ink);
 }
 
+/* Large text gives the words their own line. */
 .words.beside {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.beside > span {
+  flex: 1000 0 auto;
 }
 
 .beside > div {
-  flex: 0 0 64%;
+  flex: 1 0 68%;
 }
 
 /* A knob, a switch or a list: the values and the knobs of a row are as high, however long the names. */
@@ -203,14 +208,13 @@
 }
 
 /* As high as a knob */
-.cell > .icon,
-.cell > .switch {
-  margin-block: 18px;
+.cell > .icon:last-child {
+  margin: 24px 0 18px;
   color: var(--dim);
 }
 
-.cell > .switch {
-  margin-block: 8px;
+.cell > .switch:last-child {
+  margin: 14px 0 8px;
 }
 
 /* The sheet of one of them */

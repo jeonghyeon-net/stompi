@@ -66,7 +66,7 @@ const show = (tone: number) => ({ label: "Show on TONE3000", icon: "tones", run:
 
 export function used(presets: number[]) {
   const count = new Set(presets).size;
-  return count > 0 && `in ${count} preset${count > 1 ? "s" : ""}`;
+  return count > 0 && `in\u00a0${count}\u00a0preset${count > 1 ? "s" : ""}`;
 }
 
 /** Every file of a tone that is on the pedal, to choose from, or to manage them. */

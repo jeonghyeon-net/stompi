@@ -164,7 +164,7 @@
   position: absolute;
   inset: 35% 0 0;
   border-radius: 0 0 var(--radius) var(--radius);
-  background: linear-gradient(transparent, rgb(6 7 8 / 0.92));
+  background: linear-gradient(transparent, rgb(6 7 8 / 0.85) 60%, rgb(6 7 8 / 0.95));
 }
 
 .spot .card:first-child .text {
@@ -308,24 +308,6 @@
   background: rgb(11 12 14 / 0.6);
 }
 
-.detail .title {
-  --lines: 1;
-  flex: 1;
-  padding: 0 8px;
-  text-align: center;
-  font-weight: 600;
-  opacity: 0;
-  transition: opacity var(--quick);
-}
-
-.detail header.past {
-  background: var(--surface);
-}
-
-.past .title {
-  opacity: 1;
-}
-
 .gallery {
   position: relative;
   height: min(100vw, 512px, 50vh);
@@ -373,6 +355,10 @@
   font-size: var(--headline);
   line-height: 1.15;
   text-wrap: balance;
+}
+
+.detail .numbers {
+  grid-auto-columns: auto;
 }
 
 .detail h3 {

@@ -336,6 +336,19 @@
 }
 
 @media (width < 360px) {
+  .faders b {
+    font-size: var(--small);
+  }
+
+  .microphones button {
+    min-width: 0;
+    padding-inline: 1px;
+  }
+
+  .microphones img {
+    width: 48px;
+  }
+
   .looper .loop {
     width: 124px;
     height: 124px;

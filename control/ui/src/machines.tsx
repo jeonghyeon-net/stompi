@@ -190,7 +190,7 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
           {(frequency) => (
             <>
               <path class="grid-line" d={`M${across(frequency)} 0V${height}`} />
-              <text x={across(frequency) + 4} y={height - 6}>
+              <text x={across(frequency) - 5} y={height - 6} text-anchor="end">
                 {frequency < 1000 ? `${frequency} Hz` : `${frequency / 1000} kHz`}
               </text>
             </>
@@ -232,7 +232,12 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
   });
   // all lengths are of a phone that shows it 358 wide
   const zoom = () => limit(wide() / 358, 0.8, 1.4);
-  const speaker = () => ({ width: 178 * zoom(), height: 312 * zoom(), left: -18 * zoom(), top: -8 * zoom() });
+  const speaker = () => ({
+    width: 178 * zoom(),
+    height: 312 * zoom(),
+    left: Math.min(-18 * zoom(), left() - 70 - 178 * zoom()),
+    top: -8 * zoom(),
+  });
   const [left, right] = [() => wide() - 126 * zoom(), () => wide() - 18];
   const free = () => left() - 22; // left of it the page scrolls
   const last = heights.length - 1;

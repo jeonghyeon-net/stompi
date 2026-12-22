@@ -127,7 +127,7 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
               <Show when={layout().label}>
                 <span class="short">
                   <Show when={live()}>
-                    <i class="lamp" />
+                    <i class="lamp" classList={{ alone: layout().label <= 12 }} />
                   </Show>
                   {layout().label > 12 && called(block)}
                 </span>

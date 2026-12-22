@@ -110,12 +110,12 @@
 /* Each block is a foot switch: a lamp beside its name says whether it is on. */
 .lamp {
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 5px;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
   border-radius: 50%;
   background: var(--on);
-  box-shadow: 0 0 8px 1px rgb(123 226 123 / 0.6);
+  box-shadow: 0 0 6px rgb(123 226 123 / 0.7);
 }
 
 .tile.off .lamp {
@@ -123,6 +123,6 @@
   box-shadow: none;
 }
 
-.lamp:last-child {
+.lamp.alone {
   margin: 0;
 }

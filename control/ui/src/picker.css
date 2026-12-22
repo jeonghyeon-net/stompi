@@ -101,3 +101,28 @@
 .kinds .missing {
   padding: 48px 20px;
 }
+
+@media (width < 360px) {
+  .groups {
+    min-width: 0;
+  }
+
+  .groups button {
+    padding: 0 6px 0 10px;
+  }
+
+  .kinds .open {
+    gap: 8px;
+  }
+
+  .kinds .gear,
+  .kinds .photo {
+    width: 48px;
+    height: 48px;
+  }
+
+  .kinds .row > .tool {
+    width: 40px;
+    margin: 0;
+  }
+}
