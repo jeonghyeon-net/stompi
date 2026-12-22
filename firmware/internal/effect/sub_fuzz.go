@@ -21,7 +21,7 @@ type subFuzz struct {
 	one, two             divider
 	frequency            float32 // log2 Hz
 	single               float32 // 1 for a note, 0 for a chord
-	loud                 touch
+	loud                 signal.Envelope
 	gain, under, deepest signal.Smooth
 	bend                 signal.Bend
 	levels, subs         [MaxFrames]float32
@@ -29,7 +29,8 @@ type subFuzz struct {
 }
 
 func newSubFuzz() Block {
-	fuzz := &subFuzz{hiss: pole(2000, 1), rectified: pole(20, 1), melody: newMelody(), frequency: octaves(110), loud: newTouch(0.002, 0.06)}
+	fuzz := &subFuzz{hiss: pole(2000, 1), rectified: pole(20, 1), melody: newMelody(), frequency: octaves(110)}
+	fuzz.loud.Times(0.0003, 0.08)
 	fuzz.one.init()
 	fuzz.two.init()
 	return fuzz
@@ -52,7 +53,7 @@ func (s *subFuzz) Process(samples, knobs []float32, _ *Context) {
 		}
 		s.single += 0.002 * (target - s.single)
 		_, half := s.rectified.Process(max(value, 0))
-		level := s.loud.next(value)
+		level := s.loud.Next(value)
 		s.one.next(half, 0, level)
 		s.two.next(s.one.flip, 0, level)
 		s.levels[i] = level
@@ -67,5 +68,5 @@ func (s *subFuzz) Process(samples, knobs []float32, _ *Context) {
 		samples[i] = s.levels[i] * (0.6*value + 1.2*s.subs[i])
 	}
 	filtered(samples, &s.tone)
-	s.join(samples, knobs, 1)
+	s.join(samples, knobs, -1.2)
 }
