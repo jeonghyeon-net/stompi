@@ -178,7 +178,9 @@ type Library struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Presets       []string               `protobuf:"bytes,1,rep,name=presets,proto3" json:"presets,omitempty"` // their names, by place: "" for an empty one
 	Files         []*File                `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty"`
-	Gear          []*Gear                `protobuf:"bytes,3,rep,name=gear,proto3" json:"gear,omitempty"` // of the presets, by place
+	Gear          []*Gear                `protobuf:"bytes,3,rep,name=gear,proto3" json:"gear,omitempty"`  // of the presets, by place
+	Free          uint64                 `protobuf:"varint,4,opt,name=free,proto3" json:"free,omitempty"` // bytes on the card for more files
+	Total         uint64                 `protobuf:"varint,5,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -232,6 +234,20 @@ func (x *Library) GetGear() []*Gear {
 		return x.Gear
 	}
 	return nil
+}
+
+func (x *Library) GetFree() uint64 {
+	if x != nil {
+		return x.Free
+	}
+	return 0
+}
+
+func (x *Library) GetTotal() uint64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 type Gear struct {
@@ -329,6 +345,8 @@ type LibraryChange struct {
 	Presets       map[uint32]*PresetSummary `protobuf:"bytes,3,rep,name=presets,proto3" json:"presets,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // by place, without a name for one that is gone
 	Files         []*File                   `protobuf:"bytes,4,rep,name=files,proto3" json:"files,omitempty"`                                                                                // new and changed ones
 	Gone          []*File                   `protobuf:"bytes,5,rep,name=gone,proto3" json:"gone,omitempty"`                                                                                  // only their folders and names
+	Free          uint64                    `protobuf:"varint,6,opt,name=free,proto3" json:"free,omitempty"`                                                                                 // as in Library
+	Total         uint64                    `protobuf:"varint,7,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -396,6 +414,20 @@ func (x *LibraryChange) GetGone() []*File {
 		return x.Gone
 	}
 	return nil
+}
+
+func (x *LibraryChange) GetFree() uint64 {
+	if x != nil {
+		return x.Free
+	}
+	return 0
+}
+
+func (x *LibraryChange) GetTotal() uint64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 type PresetSummary struct {
@@ -1588,21 +1620,25 @@ const file_rig_proto_rawDesc = "" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x0e\n" +
 	"\x02on\x18\x03 \x01(\bR\x02on\x12\x16\n" +
 	"\x06values\x18\x04 \x03(\x02R\x06values\x12\x12\n" +
-	"\x04file\x18\x05 \x01(\tR\x04file\"i\n" +
+	"\x04file\x18\x05 \x01(\tR\x04file\"\x93\x01\n" +
 	"\aLibrary\x12\x18\n" +
 	"\apresets\x18\x01 \x03(\tR\apresets\x12\"\n" +
 	"\x05files\x18\x02 \x03(\v2\f.stompi.FileR\x05files\x12 \n" +
-	"\x04gear\x18\x03 \x03(\v2\f.stompi.GearR\x04gear\"\x1c\n" +
+	"\x04gear\x18\x03 \x03(\v2\f.stompi.GearR\x04gear\x12\x12\n" +
+	"\x04free\x18\x04 \x01(\x04R\x04free\x12\x14\n" +
+	"\x05total\x18\x05 \x01(\x04R\x05total\"\x1c\n" +
 	"\x04Gear\x12\x14\n" +
 	"\x05kinds\x18\x01 \x03(\tR\x05kinds\"0\n" +
 	"\x14FollowLibraryRequest\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\tR\aversion\"\x96\x02\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\"\xc0\x02\n" +
 	"\rLibraryChange\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x14\n" +
 	"\x05whole\x18\x02 \x01(\bR\x05whole\x12<\n" +
 	"\apresets\x18\x03 \x03(\v2\".stompi.LibraryChange.PresetsEntryR\apresets\x12\"\n" +
 	"\x05files\x18\x04 \x03(\v2\f.stompi.FileR\x05files\x12 \n" +
-	"\x04gone\x18\x05 \x03(\v2\f.stompi.FileR\x04gone\x1aQ\n" +
+	"\x04gone\x18\x05 \x03(\v2\f.stompi.FileR\x04gone\x12\x12\n" +
+	"\x04free\x18\x06 \x01(\x04R\x04free\x12\x14\n" +
+	"\x05total\x18\a \x01(\x04R\x05total\x1aQ\n" +
 	"\fPresetsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\rR\x03key\x12+\n" +
 	"\x05value\x18\x02 \x01(\v2\x15.stompi.PresetSummaryR\x05value:\x028\x01\"E\n" +

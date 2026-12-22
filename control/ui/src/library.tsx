@@ -6,7 +6,12 @@ import { act, library, presetName, rig, rigState } from "./state";
 import { again, bare, open, sort, use, waiting } from "./store";
 
 const folders: Record<string, string> = { "": "All", models: "Models", impulses: "Impulse responses" };
-const size = (bytes: number) => (bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} kB` : `${(bytes / 1e6).toFixed(1)} MB`);
+const size = (bytes: number) =>
+  bytes < 1e6
+    ? `${Math.ceil(bytes / 1e3)} kB`
+    : bytes < 1e9
+      ? `${(bytes / 1e6).toFixed(1)} MB`
+      : `${(bytes / 1e9).toFixed(1)} GB`;
 
 function menu(file: File) {
   const actions: Action[] = [
@@ -116,6 +121,7 @@ export function Saved() {
       <Show when={files().length}>
         <p class="dim center credit">
           {files().length} files, {size(files().reduce((sum, file) => sum + file.size, 0))} on the pedal's card
+          <Show when={library()?.total}>, {size(Number(library()?.free))} free</Show>
         </p>
       </Show>
     </>

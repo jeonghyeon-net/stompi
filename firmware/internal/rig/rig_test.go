@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,7 +24,8 @@ import (
 // card is a folder that stands for the SD card.
 type card struct {
 	fs.ReadDirFS
-	dir string
+	dir  string
+	free int64
 }
 
 func (c card) Create(name string) (io.WriteCloser, error) {
@@ -36,6 +38,10 @@ func (c card) MkdirAll(name string, p fs.FileMode) error {
 	return os.MkdirAll(filepath.Join(c.dir, name), p)
 }
 func (c card) Remove(name string) error { return os.Remove(filepath.Join(c.dir, name)) }
+
+func (c card) Space() (free, total int64, err error) { return c.free, 1 << 30, nil }
+
+func folder(dir string, free int64) card { return card{os.DirFS(dir).(fs.ReadDirFS), dir, free} }
 
 func open(t testing.TB, dir string) (*Rig, *effect.Engine, *int) {
 	t.Helper()
@@ -55,7 +61,7 @@ func open(t testing.TB, dir string) (*Rig, *effect.Engine, *int) {
 	e := effect.NewEngine()
 	bypassed := new(int)
 	r := New(e, func() { *bypassed++ })
-	if err := r.Start(db, card{os.DirFS(dir).(fs.ReadDirFS), dir}); err != nil {
+	if err := r.Start(db, folder(dir, 1<<20)); err != nil {
 		t.Fatal(err)
 	}
 	return r, e, bypassed
@@ -269,6 +275,30 @@ func TestFiles(t *testing.T) {
 }
 
 // A preset may be from before a kind got more knobs.
+// A full card says so, and the rig finds its files on another one.
+func TestChangeCard(t *testing.T) {
+	ctx := context.Background()
+	r, _, _ := open(t, t.TempDir())
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, impulse) }))
+	defer server.Close()
+	fetch := &proto.FetchRequest{File: &proto.File{Folder: "impulses", Name: "a.wav"}, Url: server.URL}
+	for _, free := range []int64{0, int64(len(impulse)) - 1, int64(len(impulse))} {
+		dir := t.TempDir()
+		check(t)(nil, os.MkdirAll(filepath.Join(dir, "models"), 0o755))
+		check(t)(nil, os.WriteFile(filepath.Join(dir, "models", "old.nam"), nil, 0o644))
+		check(t)(nil, r.ChangeCard(func(use func(Card)) error { use(folder(dir, free)); return nil }))
+		_, err := r.Fetch(ctx, fetch)
+		if fits := free == int64(len(impulse)); (err == nil) != fits || !fits && !strings.Contains(err.Error(), "full") {
+			t.Errorf("%d bytes on %d: %v", len(impulse), free, err)
+		}
+		files := r.library.Get().Files
+		left, _ := r.card.ReadDir("impulses")
+		if fetched := int(free) / len(impulse); len(files) != 1+fetched || files[fetched].Name != "old.nam" || len(left) != fetched {
+			t.Errorf("%d bytes free: files %v and on the card %v", free, files, left)
+		}
+	}
+}
+
 func TestOldPreset(t *testing.T) {
 	r := New(effect.NewEngine(), func() {})
 	b := &proto.Block{Id: 1, Kind: "amp", Values: []float32{3}}

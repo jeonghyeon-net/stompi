@@ -27,6 +27,7 @@ type Card interface {
 	Rename(from, to string) error
 	MkdirAll(name string, perm fs.FileMode) error
 	Remove(name string) error
+	Space() (free, total int64, err error)
 }
 
 type Rig struct {
@@ -36,6 +37,7 @@ type Rig struct {
 	later  service.Later
 	card   Card
 	shelf  shelf
+	filing sync.RWMutex // locked while the files move to another card
 
 	mu      sync.Mutex // one change at a time
 	state   *service.State[*proto.RigState]
@@ -80,6 +82,23 @@ func (r *Rig) Start(db *kv.DB, card Card) error {
 	r.readFiles()
 	r.publish()
 	return err
+}
+
+// ChangeCard has the files stay as they are while move copies them to another
+// card and calls use with it. The sound does not wait, and neither do presets.
+func (r *Rig) ChangeCard(move func(use func(Card)) error) error {
+	r.filing.Lock()
+	defer r.filing.Unlock()
+	return move(func(card Card) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.shelf.mutex.Lock()
+		r.card, r.shelf.card = card, card
+		r.shelf.mutex.Unlock()
+		r.files = nil
+		r.readFiles()
+		r.publish()
+	})
 }
 
 func (r *Rig) Watch(ctx context.Context, _ *emptypb.Empty, stream proto.RigWatchServerStream) error {
