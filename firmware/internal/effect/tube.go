@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "tube", Title: "Tube Preamp", Group: "drive",
 		About: "A tube stage to bias from warm to starved",
 		New:   newTube,
-		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 75), percentKnob("bias", "Bias", 0, 40), percentKnob("sag", "Sag", 0, 60),
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 50), percentKnob("bias", "Bias", 0, 40), percentKnob("sag", "Sag", 0, 60),
 			percentKnob("tone", "Tone", 0, 50))})
 }
 
@@ -34,11 +34,11 @@ func newTube() Block {
 }
 
 func (t *tube) Process(samples, knobs []float32, _ *Context) {
-	t.body.aim(signal.Bell, 350, 0.6, 9)
-	t.top.aim(signal.LowPass, 5000, 0.7071, 0)
+	t.body.aim(signal.Bell, 350, 0.6, 3)
+	t.top.aim(signal.LowPass, 6500, 0.7071, 0)
 	t.tone.aim(signal.HighShelf, 1200, 0.5, 0.3*(knobs[3]-50))
 	t.part(samples, knobs)
-	gain := turned(knobs[0], 1, 60)
+	gain := turned(knobs[0], 6, 60)
 	for i, value := range samples {
 		g := t.gain.Next(gain)
 		supply := 1 / (1 + t.sag.Next(knobs[2]/100)*30*t.load.Next(value))
@@ -55,10 +55,10 @@ func (t *tube) Process(samples, knobs []float32, _ *Context) {
 	t.between.HighPass(values)
 	t.miller.LowPass(values)
 	for i := range values {
-		values[i] *= -3
+		values[i] *= 3
 	}
-	t.last.process(values, -0.4)
+	t.last.process(values, 0.4)
 	t.down(samples, values)
 	filtered(samples, &t.body, &t.top, &t.tone)
-	t.join(samples, knobs, -13.5)
+	t.join(samples, knobs, -8-0.1*knobs[1])
 }

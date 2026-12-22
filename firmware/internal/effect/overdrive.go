@@ -10,7 +10,7 @@ func init() {
 	register(&Kind{Name: "overdrive", Title: "Overdrive", Group: "drive",
 		About:      "A smooth push in the middles that stays clear",
 		New:        newOverdrive,
-		Parameters: driveParameters(percentKnob("drive", "Drive", 0, 70), percentKnob("tone", "Tone", 0, 55))})
+		Parameters: driveParameters(percentKnob("drive", "Drive", 0, 50), percentKnob("tone", "Tone", 0, 55))})
 }
 
 // overdrive is the clipping stage of the classic green overdrive as Yeh, Abel
@@ -31,7 +31,7 @@ type overdrive struct {
 	bent        [4 * MaxFrames]float32
 }
 
-func newOverdrive() Block { return &overdrive{coupling: pole(200, 1), hump: pole(720, 4)} }
+func newOverdrive() Block { return &overdrive{coupling: pole(40, 1), hump: pole(720, 4)} }
 
 // diode is the level of the diodes against full scale, for a guitar that
 // peaks at -12 dBFS.

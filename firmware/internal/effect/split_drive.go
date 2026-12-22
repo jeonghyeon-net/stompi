@@ -6,7 +6,7 @@ func init() {
 	equalizer := func(name, title string, normal float32) Parameter {
 		return Parameter{Name: name, Title: title, Unit: "dB", Min: -15, Max: 15, Default: normal}
 	}
-	parameters := driveParameters(percentKnob("drive", "Drive", 0, 60), equalizer("bass", "Bass", 4), equalizer("treble", "Treble", 2), equalizer("presence", "Presence", 6))
+	parameters := driveParameters(percentKnob("drive", "Drive", 0, 45), equalizer("bass", "Bass", 4), equalizer("treble", "Treble", 2), equalizer("presence", "Presence", 6))
 	parameters[len(parameters)-2].Default = 200
 	register(&Kind{Name: "split", Title: "Split Drive", Group: "drive",
 		About:      "Drives the highs and leaves the lows clean and firm",
@@ -29,23 +29,23 @@ func newSplitDrive() Block { return &splitDrive{between: pole(150, 4), dull: pol
 
 func (b *splitDrive) Process(samples, knobs []float32, _ *Context) {
 	b.presence.aim(signal.Bell, 3000, 0.7, knobs[3])
-	b.scoop.aim(signal.Bell, 600, 0.7, -10)
+	b.scoop.aim(signal.Bell, 600, 0.7, -4)
 	b.speaker.aim(signal.LowPass, 5500, 0.8, 0)
 	b.low.aim(signal.LowShelf, 120, 0.7071, knobs[1])
 	b.high.aim(signal.HighShelf, 2000, 0.7071, knobs[2])
 	b.part(samples, knobs)
 	filtered(samples, &b.presence)
-	b.gain.Scale(samples, turned(knobs[0], 1, 80))
+	b.gain.Scale(samples, turned(knobs[0], 3, 80))
 	values := b.up(samples)
 	b.first.process(values, 0.5)
 	b.between.HighPass(values)
 	b.dull.LowPass(values)
 	for i := range values {
-		values[i] *= -3
+		values[i] *= 3
 	}
-	b.last.process(values, 0.3)
+	b.last.process(values, -0.3)
 	b.down(samples, values)
 	filtered(samples, &b.scoop, &b.speaker)
-	b.join(samples, knobs, -20)
+	b.join(samples, knobs, -20.5)
 	filtered(samples, &b.low, &b.high)
 }

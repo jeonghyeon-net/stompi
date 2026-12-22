@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "gold", Title: "Clear Drive", Group: "drive",
 		About: "Adds some grit and keeps every note clear",
 		New:   newGold,
-		Parameters: []Parameter{percentKnob("gain", "Gain", 0, 55), {Name: "treble", Title: "Treble", Unit: "dB", Min: -12, Max: 12, Default: 7},
+		Parameters: []Parameter{percentKnob("gain", "Gain", 0, 55), {Name: "treble", Title: "Treble", Unit: "dB", Min: -12, Max: 12, Default: 2},
 			percentKnob("clean", "Clean", 0, 60), levelParameter}})
 }
 
@@ -17,13 +17,14 @@ func init() {
 type gold struct {
 	clipping
 	low, high   signal.OnePole
+	dull        signal.OnePole
 	treble      section
 	gain, clean signal.Smooth
 	bend        signal.Bend
 	middles     [4 * MaxFrames]float32
 }
 
-func newGold() Block { return &gold{low: pole(350, 4), high: pole(2200, 4)} }
+func newGold() Block { return &gold{low: pole(350, 4), high: pole(2200, 4), dull: pole(3500, 4)} }
 
 func (g *gold) Process(samples, knobs []float32, _ *Context) {
 	g.treble.aim(signal.HighShelf, 1800, 0.7071, knobs[1])
@@ -39,6 +40,7 @@ func (g *gold) Process(samples, knobs []float32, _ *Context) {
 		}
 	}
 	g.bend.Process(middles)
+	g.dull.LowPass(middles)
 	for i := range samples {
 		c := g.clean.Next(clean)
 		for j := 4 * i; j < 4*i+4; j++ {
@@ -47,5 +49,5 @@ func (g *gold) Process(samples, knobs []float32, _ *Context) {
 	}
 	g.down(samples, values)
 	filtered(samples, &g.treble)
-	g.out(samples, knobs[3]-17)
+	g.out(samples, knobs[3]-15)
 }

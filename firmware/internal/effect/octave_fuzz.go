@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "octave-fuzz", Title: "Octave Fuzz", Group: "drive",
 		About:      "Fuzz with a ringing octave above",
 		New:        newOctaveFuzz,
-		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 70), percentKnob("octave", "Octave", 0, 100), percentKnob("tone", "Tone", 0, 60))})
+		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 55), percentKnob("octave", "Octave", 0, 100), percentKnob("tone", "Tone", 0, 60))})
 }
 
 // octaveFuzz folds the wave over with a rectifier, which doubles the pitch of a
@@ -22,7 +22,7 @@ type octaveFuzz struct {
 }
 
 func newOctaveFuzz() Block {
-	return &octaveFuzz{coupling: pole(150, 1), smooth: pole(1800, 1), between: pole(150, 4), dull: pole(3000, 4)}
+	return &octaveFuzz{coupling: pole(80, 1), smooth: pole(1800, 1), between: pole(150, 4), dull: pole(3000, 4)}
 }
 
 func (o *octaveFuzz) Process(samples, knobs []float32, _ *Context) {
@@ -36,7 +36,7 @@ func (o *octaveFuzz) Process(samples, knobs []float32, _ *Context) {
 	o.fold.Process(values, knobs[1]/100)
 	o.between.HighPass(values)
 	o.dull.LowPass(values)
-	o.gain2.Scale(values, turned(knobs[0], 2, 40))
+	o.gain2.Scale(values, turned(knobs[0], 3, 40))
 	o.last.Process(values)
 	o.down(samples, values)
 	filtered(samples, &o.tone)

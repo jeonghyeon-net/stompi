@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "rodent", Title: "Hard Distortion", Group: "drive",
 		About:      "Hard, thick and growling, darker as the filter turns",
 		New:        newRodent,
-		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 70), percentKnob("filter", "Filter", 0, 25), percentKnob("slew", "Slew", 0, 20))})
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 55), percentKnob("filter", "Filter", 0, 35), percentKnob("slew", "Slew", 0, 20))})
 }
 
 // rodent is an old op-amp with far too much gain and diodes to ground, after
@@ -43,12 +43,12 @@ func (r *rodent) Process(samples, knobs []float32, _ *Context) {
 	values := r.up(samples)
 	r.clip.Process(values)
 	r.dull.LowPass(values)
-	most := turned(knobs[2], 1, 0.006)
+	most := turned(knobs[2], 1, 0.01)
 	for i, to := range values {
 		r.at += r.slew.Next(most) * signal.Bent(to-r.at)
 		values[i] = r.at
 	}
 	r.down(samples, values)
 	filtered(samples, &r.filter)
-	r.join(samples, knobs, -23)
+	r.join(samples, knobs, -25)
 }

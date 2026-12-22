@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "chainsaw", Title: "Chainsaw", Group: "drive",
 		About: "The buzzing wall of death metal",
 		New:   newChainsaw,
-		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 85), percentKnob("low", "Low", 0, 80), percentKnob("high", "High", 0, 80),
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 70), percentKnob("low", "Low", 0, 80), percentKnob("high", "High", 0, 80),
 			percentKnob("buzz", "Buzz", 0, 50))})
 }
 
@@ -29,12 +29,12 @@ func newChainsaw() Block {
 
 func (c *chainsaw) Process(samples, knobs []float32, _ *Context) {
 	c.low.aim(signal.Bell, 100, 0.7, 0.36*knobs[1]-16)
-	c.high.aim(signal.Bell, 960, 1.8, 0.28*knobs[2]-8)
-	c.higher.aim(signal.Bell, 1300, 1.8, 0.28*knobs[2]-8)
+	c.high.aim(signal.Bell, 960, 1.4, 0.2*knobs[2]-6)
+	c.higher.aim(signal.Bell, 1300, 1.4, 0.2*knobs[2]-6)
 	c.fizz.aim(signal.LowPass, turned(knobs[3], 1500, 13000), 1, 0)
 	c.part(samples, knobs)
 	c.coupling.HighPass(samples)
-	c.gain.Scale(samples, turned(knobs[0], 1, 100))
+	c.gain.Scale(samples, turned(knobs[0], 4, 100))
 	values := c.up(samples)
 	c.first.process(values, 0.5)
 	c.between.HighPass(values)
@@ -45,5 +45,5 @@ func (c *chainsaw) Process(samples, knobs []float32, _ *Context) {
 	c.last.Process(values)
 	c.down(samples, values)
 	filtered(samples, &c.low, &c.high, &c.higher, &c.fizz)
-	c.join(samples, knobs, -40)
+	c.join(samples, knobs, -36)
 }

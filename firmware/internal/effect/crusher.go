@@ -9,12 +9,12 @@ import (
 func init() {
 	register(&Kind{Name: "crusher", Title: "Bit Crusher", Group: "drive",
 		About: "Fewer bits and a slower clock, from grain to ruin",
-		New:   func() Block { return &crusher{seed: 1, jitter: 1} },
+		New:   func() Block { return newCrusher() },
 		Parameters: []Parameter{
-			{Name: "bits", Title: "Bits", Min: 1, Max: 8, Default: 4},
-			{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 300, Max: 24000, Default: 5000, Log: true},
+			{Name: "bits", Title: "Bits", Min: 1, Max: 6, Default: 3},
+			{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 300, Max: 24000, Default: 6000, Log: true},
 			percentKnob("jitter", "Jitter", 0, 0),
-			{Name: "filter", Title: "Filter", Unit: "Hz", Min: 300, Max: 16000, Default: 9000, Log: true},
+			{Name: "filter", Title: "Filter", Unit: "Hz", Min: 300, Max: 16000, Default: 5000, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
 			levelParameter,
 		}})
@@ -25,10 +25,17 @@ func init() {
 // Jitter makes the clock stumble, and the filter takes the edges off.
 type crusher struct {
 	held, clock, jitter float32
+	size                signal.Envelope
 	seed                uint32
 	filter              section
 	crushed             [MaxFrames]float32
 	mix, level          signal.Smooth
+}
+
+func newCrusher() Block {
+	crusher := &crusher{seed: 1, jitter: 1}
+	crusher.size.Times(0.001, 0.1)
+	return crusher
 }
 
 func (c *crusher) Process(samples, knobs []float32, _ *Context) {
@@ -37,10 +44,12 @@ func (c *crusher) Process(samples, knobs []float32, _ *Context) {
 	level := signal.Gain(knobs[5])
 	crushed := c.crushed[:len(samples)]
 	for i, v := range samples {
+		size := c.size.Next(v)
 		c.clock += knobs[1] / Rate * c.jitter
 		if c.clock >= 1 {
 			c.clock -= 1
-			c.held = float32(math.Floor(float64(2*v*steps+0.5))) / steps / 2
+			size := max(size, 0.003)
+			c.held = float32(math.Floor(float64(v/size*steps+0.5))) / steps * size
 			c.seed = c.seed*1664525 + 1013904223
 			c.jitter = signal.Exp2(knobs[2] / 100 * (float32(c.seed>>16)/32768 - 1) * 2)
 		}

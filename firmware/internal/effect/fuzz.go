@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "fuzz", Title: "Sustain Fuzz", Group: "drive",
 		About:      "Endless singing sustain with a scoop in the middles",
 		New:        newFuzz,
-		Parameters: driveParameters(percentKnob("fuzz", "Sustain", 0, 70), percentKnob("tone", "Tone", 0, 50), percentKnob("middles", "Middles", 0, 15))})
+		Parameters: driveParameters(percentKnob("fuzz", "Sustain", 0, 40), percentKnob("tone", "Tone", 0, 50), percentKnob("middles", "Middles", 0, 15))})
 }
 
 // fuzz is the wall of sound of four transistors, after the model in Yeh's
@@ -18,6 +18,7 @@ type fuzz struct {
 	coupling, between, round, lows, highs signal.OnePole
 	gain, gain2, tone, middles            signal.Smooth
 	first, last                           signal.Bend
+	top                                   section
 }
 
 func newFuzz() Block {
@@ -25,9 +26,10 @@ func newFuzz() Block {
 }
 
 func (f *fuzz) Process(samples, knobs []float32, _ *Context) {
+	f.top.aim(signal.LowPass, 3500, 0.6, 0)
 	f.part(samples, knobs)
 	f.coupling.HighPass(samples)
-	gain := turned(knobs[0], 2, 64)
+	gain := turned(knobs[0], 5, 64)
 	f.gain.Scale(samples, gain)
 	values := f.up(samples)
 	f.first.Process(values)
@@ -42,5 +44,6 @@ func (f *fuzz) Process(samples, knobs []float32, _ *Context) {
 		_, h := f.highs.Process(y)
 		samples[i] = 1.5*((1-m)*l+m*h) + middles*(y-l-h)
 	}
+	filtered(samples, &f.top)
 	f.join(samples, knobs, -19)
 }

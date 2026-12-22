@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "distortion", Title: "Distortion", Group: "drive",
 		About: "Tight clipping with a choice of diodes",
 		New:   newDistortion,
-		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 60), percentKnob("tone", "Tone", 0, 50),
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 45), percentKnob("tone", "Tone", 0, 50),
 			switchKnob("clip", "Clip", 0, "silicon", "germanium", "led", "none"))})
 }
 
@@ -22,9 +22,9 @@ var clips = [4]struct {
 	trim float32
 }{
 	{0.5, true, 0, 0, -17.5},
-	{0.08, true, 2, -10, -16},
-	{1.6, false, 0, 7, -22},
-	{6, false, 0, 0, -15},
+	{0.08, true, 2, -7, -18},
+	{1.1, false, 0, 4, -16.5},
+	{3, false, 0, 0, -10},
 }
 
 // distortion is an op-amp distortion modelled by its blocks, as in Yeh's
@@ -35,7 +35,7 @@ var clips = [4]struct {
 type distortion struct {
 	drive
 	coupling, lows, highs signal.OnePole
-	push, lean            section
+	push, lean, top       section
 	gain, tone            signal.Smooth
 	bend                  uneven
 	hard                  signal.Clip
@@ -43,7 +43,7 @@ type distortion struct {
 }
 
 func newDistortion() Block {
-	return &distortion{coupling: pole(320, 1), lows: pole(700, 1), highs: pole(900, 1)}
+	return &distortion{coupling: pole(180, 1), lows: pole(700, 1), highs: pole(900, 1)}
 }
 
 func (d *distortion) Process(samples, knobs []float32, _ *Context) {
@@ -62,7 +62,8 @@ func (d *distortion) Process(samples, knobs []float32, _ *Context) {
 	}
 	d.down(samples, values)
 	d.lean.aim(signal.HighShelf, 1500, 0.7, clip.lean)
-	filtered(samples, &d.lean)
+	d.top.aim(signal.LowPass, 4500, 0.6, 0)
+	filtered(samples, &d.lean, &d.top)
 	d.swap.fade(samples, want, clip.trim)
 	for i, y := range samples {
 		m := d.tone.Next(knobs[1] / 100)

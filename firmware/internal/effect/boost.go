@@ -7,19 +7,19 @@ func init() {
 		About: "More level, flat or with more middle or top",
 		New:   func() Block { return &boost{} },
 		Parameters: []Parameter{
-			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 24, Default: 6},
-			switchKnob("voicing", "Voicing", 2, "flat", "treble", "middle"),
-			{Name: "tight", Title: "Low cut", Unit: "Hz", Min: 40, Max: 1000, Default: 60, Log: true},
+			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 24, Default: 3},
+			switchKnob("voicing", "Voicing", 0, "flat", "treble", "middle"),
+			{Name: "tight", Title: "Low cut", Unit: "Hz", Min: 20, Max: 1000, Default: 20, Log: true},
 		}})
 }
 
 // boosts are the choices of voicing, as the gains in dB of a high shelf from
 // 1.5 kHz, of a wide bell at 800 Hz and of all, so that each is about as loud;
 // they glide from one to another.
-var boosts = [3][3]float32{{0, 0, 0}, {12, 0, -9}, {0, 12, -9}}
+var boosts = [3][3]float32{{0, 0, 0}, {10, 0, -4}, {0, 8, -5}}
 
-// boost makes the sound louder, clean, to push what follows. Past full
-// scale it bends softly rather than clip.
+// boost makes the sound louder, clean, to push what follows. Towards most it
+// bends softly rather than clip.
 type boost struct {
 	clipping
 	shelf, bell, cut section
@@ -33,9 +33,9 @@ func (b *boost) Process(samples, knobs []float32, _ *Context) {
 	b.bell.aim(signal.Bell, 800, 0.7, voice[1])
 	b.cut.aim(signal.HighPass, knobs[2], 0.7071, 0)
 	filtered(samples, &b.shelf, &b.bell, &b.cut)
-	b.gain.Scale(samples, signal.Gain(knobs[0]+voice[2])/2)
+	b.gain.Scale(samples, signal.Gain(knobs[0]+voice[2]+1))
 	weights := b.up(samples)
 	b.bend.Process(weights)
 	b.down(samples, weights)
-	b.out(samples, 2)
+	b.out(samples, -1)
 }

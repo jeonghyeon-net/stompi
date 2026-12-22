@@ -6,8 +6,8 @@ func init() {
 	register(&Kind{Name: "face", Title: "Round Fuzz", Group: "drive",
 		About: "Round, woolly fuzz that cleans up with your volume",
 		New:   newFace,
-		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 75), Parameter{Name: "input", Title: "Input", Unit: "dB", Min: -30, Max: 6},
-			percentKnob("bias", "Bias", 0, 65), percentKnob("tone", "Tone", 0, 35))})
+		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 60), Parameter{Name: "input", Title: "Input", Unit: "dB", Min: -30, Max: 6},
+			percentKnob("bias", "Bias", 0, 65), percentKnob("tone", "Tone", 0, 60))})
 }
 
 // face is two transistors in a loop. Its input draws on the guitar, so that
@@ -29,14 +29,14 @@ func newFace() Block {
 
 func (f *face) Process(samples, knobs []float32, _ *Context) {
 	f.tone.aim(signal.LowPass, turned(knobs[3], 700, 9000), 0.6, 0)
-	f.round.aim(signal.Bell, 160, 0.7, 7)
+	f.round.aim(signal.Bell, 160, 0.7, 3)
 	f.part(samples, knobs)
 	f.coupling.HighPass(samples)
-	input, gain, off := signal.Gain(knobs[1]), turned(knobs[0], 2, 120), 0.015*(100-knobs[2])
+	input, gain, off := signal.Gain(knobs[1]), turned(knobs[0], 8, 120), 0.015*(100-knobs[2])
 	for i, v := range samples {
 		v *= f.input.Next(input)
 		e := f.envelope.next(v)
-		g := f.gain.Next(gain) * e / (e + 0.05)
+		g := f.gain.Next(gain) * e / (e + 0.02)
 		samples[i] = g*v - f.off.Next(off)*min(g*e, 2)
 	}
 	values := f.up(samples)
@@ -49,5 +49,5 @@ func (f *face) Process(samples, knobs []float32, _ *Context) {
 	f.last.process(values, 0.5)
 	f.down(samples, values)
 	filtered(samples, &f.tone, &f.round)
-	f.join(samples, knobs, -18)
+	f.join(samples, knobs, -20.5-knobs[1]/2)
 }
