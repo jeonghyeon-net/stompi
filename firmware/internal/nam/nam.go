@@ -1,7 +1,9 @@
 // Package nam plays models of Neural Amp Modeler: the .nam files of versions
 // 0.5 to 0.7, as NeuralAmpModelerCore reads them. It plays WaveNets (the A1
-// and A2 models with every option of their files), LSTMs, ConvNets, Linear
-// filters and slimmable containers of them, at 48 kHz.
+// and A2 models with every option of their files, and those that can be made
+// slimmer), LSTMs, ConvNets, Linear filters, and sequences and slimmable
+// containers of them, of one or two outputs. Those made for another rate than
+// 48 kHz play at theirs.
 package nam
 
 import (
@@ -10,21 +12,25 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 )
 
-// Rate is the only rate that models may be made for.
+// Rate is the rate that Process plays at.
 const Rate = 48000
 
 // net is a network over blocks of frames.
 type net interface {
-	// run makes y, rows ys apart, of the frames of x, MaxFrames at most.
-	run(x, y []float32, ys int)
+	// run makes n frames of y of those of x, MaxFrames at most. Rows of x are
+	// xs apart and those of y ys. x and y may be the same when there is one row
+	// of each.
+	run(x []float32, xs int, y []float32, ys, n int)
+	inputs() int
 	outputs() int
-	// warmup is the frames of silence that bring it to rest.
-	warmup() int
-	// settle takes the state it is in, after the silence, as the state of rest.
-	settle()
-	// reset brings it to rest.
+	// settle brings it to rest, as after a long time of x, one number for each
+	// input, and returns what it plays then.
+	settle(x []float32) []float32
+	// reset brings back the state of rest that settle found.
 	reset()
 }
 
@@ -33,48 +39,118 @@ type file struct {
 	Version      string          `json:"version"`
 	Architecture string          `json:"architecture"`
 	Config       json.RawMessage `json:"config"`
-	Weights      []float64       `json:"weights"`
-	SampleRate   *float64        `json:"sample_rate"`
+	Weights      *int            `json:"weights"` // which of the lists
+	SampleRate   float64         `json:"sample_rate"`
 	Metadata     struct {
-		Loudness    *float64 `json:"loudness"`
-		InputLevel  *float64 `json:"input_level_dbu"`
-		OutputLevel *float64 `json:"output_level_dbu"`
+		Loudness    *float32 `json:"loudness"`
+		InputLevel  *float32 `json:"input_level_dbu"`
+		OutputLevel *float32 `json:"output_level_dbu"`
 	} `json:"metadata"`
 }
 
-func parseFile(data []byte) (net, *file, error) {
+// loader is what the files within a file share.
+type loader struct {
+	lists [][]float32
+	rate  float64 // of all of them, or 0 while none has told
+}
+
+func (l *loader) parse(data []byte) (*file, error) {
 	var f file
 	if err := json.Unmarshal(data, &f); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if err := version(f.Version); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	if r := f.SampleRate; r != nil && *r != Rate && *r != -1 {
-		return nil, nil, fmt.Errorf("the model is made for %g Hz, and the pedal plays at %d Hz", *r, Rate)
+	if f.Weights == nil || *f.Weights < 0 || *f.Weights >= len(l.lists) {
+		return nil, errors.New("a model without weights")
 	}
-	w := make([]float32, len(f.Weights))
-	for i, v := range f.Weights {
-		w[i] = float32(v)
+	if f.SampleRate > 0 {
+		if l.rate > 0 && l.rate != f.SampleRate {
+			return nil, fmt.Errorf("a model for %g Hz within one for %g Hz", f.SampleRate, l.rate)
+		}
+		l.rate = f.SampleRate
 	}
-	var n net
-	var err error
+	return &f, nil
+}
+
+// build makes the network of a file in each of its sizes, the smallest first.
+func (l *loader) build(f *file) ([]part, error) {
+	parts, err := l.sizes(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", f.Architecture, err)
+	}
+	for i := range parts {
+		if parts[i].loudness == nil {
+			parts[i].loudness = f.Metadata.Loudness
+		}
+	}
+	return parts, nil
+}
+
+func (l *loader) sizes(f *file) ([]part, error) {
+	w := l.lists[*f.Weights]
+	one := func(n net, err error) ([]part, error) { return []part{{net: n, most: 1}}, err }
 	switch f.Architecture {
 	case "WaveNet":
-		n, err = newWaveNet(f.Config, w)
+		return l.waveNet(f.Config, w)
 	case "LSTM":
-		n, err = newLSTM(f.Config, w)
+		return one(newLSTM(f.Config, w))
 	case "ConvNet":
-		n, err = newConvNet(f.Config, w)
+		return one(newConvNet(f.Config, w))
 	case "Linear":
-		n, err = newLinear(f.Config, w)
-	default:
-		return nil, nil, fmt.Errorf("models of the architecture %q are not supported", f.Architecture)
+		return one(newLinear(f.Config, w, 1))
+	case "Sequential":
+		return one(l.sequence(f.Config))
+	case "SlimmableContainer":
+		return l.container(f.Config)
 	}
+	return nil, errors.New("not an architecture that is known")
+}
+
+// whole makes the network of a file within another, which plays in full.
+func (l *loader) whole(data []byte) (net, error) {
+	f, err := l.parse(data)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", f.Architecture, err)
+		return nil, err
 	}
-	return n, &f, nil
+	parts, err := l.build(f)
+	if err != nil {
+		return nil, err
+	}
+	return parts[len(parts)-1].net, nil
+}
+
+func (l *loader) container(config json.RawMessage) (parts []part, err error) {
+	var c struct {
+		Models []struct {
+			MaxValue float64         `json:"max_value"`
+			Model    json.RawMessage `json:"model"`
+		} `json:"submodels"`
+	}
+	if err := json.Unmarshal(config, &c); err != nil {
+		return nil, err
+	}
+	if len(c.Models) == 0 {
+		return nil, errors.New("a container without models")
+	}
+	for i, s := range c.Models {
+		if i > 0 && s.MaxValue <= c.Models[i-1].MaxValue || i == len(c.Models)-1 && s.MaxValue < 1 {
+			return nil, errors.New("the models of the container are out of order")
+		}
+		f, err := l.parse(s.Model)
+		if err != nil {
+			return nil, fmt.Errorf("model %d of the container: %w", i, err)
+		}
+		all, err := l.build(f)
+		if err != nil {
+			return nil, fmt.Errorf("model %d of the container: %w", i, err)
+		}
+		p := all[len(all)-1]
+		p.most = s.MaxValue
+		parts = append(parts, p)
+	}
+	return parts, nil
 }
 
 func version(v string) error {
@@ -98,158 +174,168 @@ func version(v string) error {
 // Model is a model loaded from a .nam file. Process and SetSize run in the
 // audio loop: they do not allocate, wait or lock.
 type Model struct {
-	parts  []part // the sizes of a slimmable container, smallest first
+	parts  []part // its sizes, smallest first
 	active int
-	level  [2]float32 // dBu of full scale at the input and the output
-	levels [2]bool
+	level  [2]*float32    // dBu of full scale at the input and the output
+	in     *dsp.Converter // to the rate of the model, or nil
+	out    [2]*dsp.Converter
+	buffer [2][]float32
 }
 
 type part struct {
 	net      net
 	most     float64 // of the size that chooses it
-	loudness float32
-	loud     bool
-	rest     float32
+	loudness *float32
+	rest     []float32
 }
 
 // Load reads a .nam file and brings the model to rest, as after silence.
 func Load(data []byte) (*Model, error) {
-	var head struct {
-		Architecture string          `json:"architecture"`
-		Version      string          `json:"version"`
-		SampleRate   *float64        `json:"sample_rate"`
-		Config       json.RawMessage `json:"config"`
-	}
-	if err := json.Unmarshal(data, &head); err != nil {
+	data, lists, err := lift(data)
+	if err != nil {
 		return nil, err
 	}
-	m := &Model{}
-	var top *file
-	if head.Architecture == "SlimmableContainer" {
-		if err := version(head.Version); err != nil {
-			return nil, err
-		}
-		var c struct {
-			Models []struct {
-				MaxValue float64         `json:"max_value"`
-				Model    json.RawMessage `json:"model"`
-			} `json:"submodels"`
-		}
-		if err := json.Unmarshal(head.Config, &c); err != nil {
-			return nil, err
-		}
-		if len(c.Models) == 0 {
-			return nil, errors.New("a container without models")
-		}
-		for i, s := range c.Models {
-			if i > 0 && s.MaxValue <= c.Models[i-1].MaxValue || i == len(c.Models)-1 && s.MaxValue < 1 {
-				return nil, errors.New("the models of the container are out of order")
-			}
-			n, f, err := parseFile(s.Model)
-			if err != nil {
-				return nil, fmt.Errorf("model %d of the container: %w", i, err)
-			}
-			m.parts = append(m.parts, newPart(n, f, s.MaxValue))
-		}
-		top = &file{}
-		if err := json.Unmarshal(data, top); err != nil {
-			return nil, err
-		}
-		if r := top.SampleRate; r != nil && *r != Rate && *r != -1 {
-			return nil, fmt.Errorf("the model is made for %g Hz, and the pedal plays at %d Hz", *r, Rate)
-		}
-	} else {
-		n, f, err := parseFile(data)
+	l := &loader{lists: lists}
+	f, err := l.parse(data)
+	if err != nil {
+		return nil, err
+	}
+	m := &Model{level: [2]*float32{f.Metadata.InputLevel, f.Metadata.OutputLevel}}
+	if f.Architecture == "Linear" && l.rate > 0 && l.rate != Rate {
+		// a response needs no rate of its own
+		n, err := newLinear(f.Config, lists[*f.Weights], l.rate/Rate)
 		if err != nil {
 			return nil, err
 		}
-		m.parts = []part{newPart(n, f, 1)}
-		top = f
+		m.parts = []part{{net: n, most: 1, loudness: f.Metadata.Loudness}}
+		l.rate = Rate
+	} else if m.parts, err = l.build(f); err != nil {
+		return nil, err
+	}
+	if l.rate > 0 && l.rate != Rate {
+		if m.in, err = dsp.NewConverter(Rate, int(l.rate)); err != nil {
+			return nil, err
+		}
 	}
 	for i, p := range m.parts {
-		if p.net.outputs() != 1 {
-			return nil, errors.New("only models of one output channel are supported")
+		if p.net.inputs() != 1 || p.net.outputs() > 2 || p.net.outputs() != m.parts[0].net.outputs() {
+			return nil, errors.New("only models of one input and one or two outputs are supported")
 		}
-		if !p.loud && top.Metadata.Loudness != nil {
-			m.parts[i].loudness, m.parts[i].loud = float32(*top.Metadata.Loudness), true
-		}
-		m.parts[i].rest = warm(p.net)
+		m.parts[i].rest = p.net.settle(make([]float32, 1))
 	}
-	for i, v := range []*float64{top.Metadata.InputLevel, top.Metadata.OutputLevel} {
-		if v != nil {
-			m.level[i], m.levels[i] = float32(*v), true
+	if m.in != nil {
+		for i := range m.Outputs() {
+			m.buffer[i] = make([]float32, chunk*int(l.rate)/Rate+1)
+			m.out[i], _ = dsp.NewConverter(int(l.rate), Rate)
 		}
 	}
 	m.active = len(m.parts) - 1
+	m.Reset()
 	return m, nil
 }
 
-func newPart(n net, f *file, most float64) part {
-	p := part{net: n, most: most}
-	if l := f.Metadata.Loudness; l != nil {
-		p.loudness, p.loud = float32(*l), true
-	}
-	return p
-}
+// chunk is the frames that a model of another rate gets at a time.
+const chunk = 64
 
-// warm plays silence through a network, in blocks of 64 frames as the plugin
-// does, until it is at rest, and returns what it plays then.
-func warm(n net) float32 {
-	var x [64]float32
-	for done := 0; done < n.warmup(); done += len(x) {
-		clear(x[:])
-		n.run(x[:], x[:], 0)
-	}
-	n.settle()
-	return x[len(x)-1]
-}
-
-// Process puts a block of frames through the model, in place.
-func (m *Model) Process(x []float32) {
+// Process puts a block of frames through the model, in place. A model of two
+// outputs puts the second in right, which is nil for the others.
+func (m *Model) Process(x, right []float32) {
 	n := m.parts[m.active].net
-	for len(x) > 0 {
-		b := x[:min(len(x), MaxFrames)]
-		n.run(b, b, 0)
-		x = x[len(b):]
+	if m.in == nil {
+		for len(x) > 0 {
+			b := min(len(x), MaxFrames)
+			play(n, x[:b], x[:b], right)
+			if x = x[b:]; right != nil {
+				right = right[b:]
+			}
+		}
+		return
 	}
+	for len(x) > 0 {
+		b := min(len(x), chunk)
+		all := m.buffer[0][:m.in.Process(m.buffer[0], x[:b])]
+		for at := 0; at < len(all); at += MaxFrames {
+			some := all[at:min(at+MaxFrames, len(all))]
+			if right != nil {
+				play(n, some, some, m.buffer[1][at:])
+			} else {
+				play(n, some, some, nil)
+			}
+		}
+		m.out[0].Process(x[:b], all)
+		if x = x[b:]; right != nil {
+			m.out[1].Process(right[:b], m.buffer[1][:len(all)])
+			right = right[b:]
+		}
+	}
+}
+
+func play(n net, x, y, right []float32) {
+	if right == nil {
+		n.run(x, 0, y, 0, len(x))
+		return
+	}
+	var both [2 * MaxFrames]float32
+	n.run(x, 0, both[:], MaxFrames, len(x))
+	copy(y, both[:len(x)])
+	copy(right, both[MaxFrames:MaxFrames+len(x)])
 }
 
 // Reset brings the model to rest, as after silence.
-func (m *Model) Reset() { m.parts[m.active].net.reset() }
-
-// Sizes is the number of sizes of a slimmable container, or 1.
-func (m *Model) Sizes() int { return len(m.parts) }
-
-// SetSize chooses the size of a slimmable container, from 0 for the
-// smallest to 1 for the largest, as the Slim knob of the plugin does. A
-// size that comes in starts at rest.
-func (m *Model) SetSize(v float64) {
-	i := len(m.parts) - 1
-	for j, p := range m.parts {
-		if v < p.most {
-			i = j
-			break
+func (m *Model) Reset() {
+	p := m.parts[m.active]
+	p.net.reset()
+	if m.in != nil {
+		m.in.Settle(0)
+		for i, v := range p.rest {
+			m.out[i].Settle(v)
 		}
 	}
-	if i != m.active {
+}
+
+// Outputs is 1, or 2 for a model in stereo.
+func (m *Model) Outputs() int { return m.parts[0].net.outputs() }
+
+// Sizes is how many sizes the model plays in.
+func (m *Model) Sizes() int { return len(m.parts) }
+
+// SetSize chooses the size of a model that is slimmable, from 0 for the
+// smallest to 1 for the largest. A size that comes in starts at rest.
+func (m *Model) SetSize(v float64) {
+	if i := m.Size(v); i != m.active {
 		m.active = i
-		m.parts[i].net.reset()
+		m.Reset()
 	}
+}
+
+// Size returns which of the Sizes SetSize would choose.
+func (m *Model) Size(v float64) int {
+	for i, p := range m.parts {
+		if v < p.most {
+			return i
+		}
+	}
+	return len(m.parts) - 1
 }
 
 // Loudness is how loud the model plays, in dB, if its file says. The models
 // of a container may each say: then the one playing does.
-func (m *Model) Loudness() (float32, bool) {
-	p := m.parts[m.active]
-	return p.loudness, p.loud
-}
+func (m *Model) Loudness() (float32, bool) { return known(m.parts[m.active].loudness) }
 
-// Rest is what the model plays at rest: its biases make it other than 0.
-func (m *Model) Rest() float32 { return m.parts[m.active].rest }
+// Rest is what an output of the model plays at rest: its biases make it other
+// than 0.
+func (m *Model) Rest(output int) float32 { return m.parts[m.active].rest[output] }
 
 // InputLevel is the level in dBu of a full scale input when the model was
 // made, if its file says.
-func (m *Model) InputLevel() (float32, bool) { return m.level[0], m.levels[0] }
+func (m *Model) InputLevel() (float32, bool) { return known(m.level[0]) }
 
 // OutputLevel is the level in dBu of a full scale output.
-func (m *Model) OutputLevel() (float32, bool) { return m.level[1], m.levels[1] }
+func (m *Model) OutputLevel() (float32, bool) { return known(m.level[1]) }
+
+func known(v *float32) (float32, bool) {
+	if v == nil {
+		return 0, false
+	}
+	return *v, true
+}

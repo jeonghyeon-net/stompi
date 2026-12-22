@@ -6,7 +6,7 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "amp", Title: "Amp", Group: "amp", Files: "models", New: func() Block { return &amp{} },
+	register(&Kind{Name: "amp", Title: "NAM", Group: "amp", Files: "models", New: func() Block { return &amp{} },
 		Params: []Param{
 			{Name: "input", Title: "Input", Unit: "dB", Min: -24, Max: 24},
 			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 24},
@@ -25,7 +25,8 @@ type amp struct {
 	input, level dsp.Smooth
 	dc           dsp.DCBlocker
 	lite         bool
-	fade         float32 // of the output, which dips while the size changes and rises after Load
+	right        [MaxFrames]float32 // of a model in stereo, whose left side plays
+	fade         float32            // of the output, which dips while the size changes and rises after Load
 }
 
 func (a *amp) Load(_ string, data []byte) error {
@@ -34,7 +35,7 @@ func (a *amp) Load(_ string, data []byte) error {
 		return err
 	}
 	a.model, a.lite = m, false
-	a.dc.Settle(m.Rest())
+	a.dc.Settle(m.Rest(0))
 	return nil
 }
 
@@ -50,7 +51,11 @@ func (a *amp) Process(x, p []float32, _ *Context) {
 		}
 		x[i] = v
 	}
-	a.model.Process(x)
+	if a.model.Outputs() == 1 {
+		a.model.Process(x, nil)
+	} else {
+		a.model.Process(x, a.right[:len(x)])
+	}
 	gain := dsp.DB(p[1])
 	if loudness, ok := a.model.Loudness(); ok && p[2] >= 0.5 {
 		gain *= dsp.DB(-18 - loudness)
@@ -71,6 +76,6 @@ func (a *amp) Process(x, p []float32, _ *Context) {
 			size = 0
 		}
 		a.model.SetSize(size)
-		a.dc.Settle(a.model.Rest())
+		a.dc.Settle(a.model.Rest(0))
 	}
 }

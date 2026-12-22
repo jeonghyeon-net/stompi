@@ -1,215 +1,491 @@
-//go:build !purego
-
 #include "textflag.h"
 
-// func gemm(y *float32, ys int, c *float32, cs int, a *float32, src *int, sources int, w, b *float32, groups, tiles int)
+// TANH is fastTanh, with its constants in V24 to V28.
+#define TANH(x, a, b, c, d) \
+	VFABS x.S4, a.S4 \
+	VFMUL x.S4, x.S4, b.S4 \
+	VORR  V24.B16, V24.B16, c.B16 \
+	VFMLA a.S4, V24.S4, c.S4 \
+	VORR  V25.B16, V25.B16, d.B16 \
+	VFMLA a.S4, V26.S4, d.S4 \
+	VFMLA b.S4, d.S4, c.S4 \
+	VFMUL c.S4, x.S4, c.S4 \
+	VFMUL x.S4, V28.S4, d.S4 \
+	VFMLA a.S4, d.S4, x.S4 \
+	VFABS x.S4, x.S4 \
+	VFADD b.S4, V27.S4, b.S4 \
+	VORR  V27.B16, V27.B16, d.B16 \
+	VFMLA x.S4, b.S4, d.S4 \
+	VFDIV d.S4, c.S4, x.S4
+
+// FMLA is d += n·m[lane], over four numbers.
+#define FMLA(d, n, m, lane) WORD $(0x4f801000 | (m)<<16 | (lane&1)<<21 | (lane>>1)<<11 | (n)<<5 | (d))
+
+// LANE adds a lane of the eight frames in the registers from x, times the
+// weights in register w, to those from d.
+#define LANE(d, w, x, lane) \
+	FMLA(d+0, w, x+0, lane) \
+	FMLA(d+1, w, x+1, lane) \
+	FMLA(d+2, w, x+2, lane) \
+	FMLA(d+3, w, x+3, lane) \
+	FMLA(d+4, w, x+4, lane) \
+	FMLA(d+5, w, x+5, lane) \
+	FMLA(d+6, w, x+6, lane) \
+	FMLA(d+7, w, x+7, lane)
+
+#define EIGHT(r, step) \
+	VLD1.P (r)(step), [V16.S4] \
+	VLD1.P (r)(step), [V17.S4] \
+	VLD1.P (r)(step), [V18.S4] \
+	VLD1.P (r)(step), [V19.S4] \
+	VLD1.P (r)(step), [V20.S4] \
+	VLD1.P (r)(step), [V21.S4] \
+	VLD1.P (r)(step), [V22.S4] \
+	VLD1.P (r)(step), [V23.S4]
+
+#define SAME(v, a, b, c, d, e, f, g, h) \
+	VORR v.B16, v.B16, a.B16 \
+	VORR v.B16, v.B16, b.B16 \
+	VORR v.B16, v.B16, c.B16 \
+	VORR v.B16, v.B16, d.B16 \
+	VORR v.B16, v.B16, e.B16 \
+	VORR v.B16, v.B16, f.B16 \
+	VORR v.B16, v.B16, g.B16 \
+	VORR v.B16, v.B16, h.B16
+
+#define SUM(a, b, c, d, e, f, g, h) \
+	VFADD V16.S4, a.S4, a.S4 \
+	VFADD V17.S4, b.S4, b.S4 \
+	VFADD V18.S4, c.S4, c.S4 \
+	VFADD V19.S4, d.S4, d.S4 \
+	VFADD V20.S4, e.S4, e.S4 \
+	VFADD V21.S4, f.S4, f.S4 \
+	VFADD V22.S4, g.S4, g.S4 \
+	VFADD V23.S4, h.S4, h.S4
+
+#define STORE(r, a, b, c, d, e, f, g, h) \
+	VST1.P [a.S4], (r)(R1) \
+	VST1.P [b.S4], (r)(R1) \
+	VST1.P [c.S4], (r)(R1) \
+	VST1.P [d.S4], (r)(R1) \
+	VST1.P [e.S4], (r)(R1) \
+	VST1.P [f.S4], (r)(R1) \
+	VST1.P [g.S4], (r)(R1) \
+	VST1.P [h.S4], (r)(R1)
+
+// LEAKY is max(x, V31·x).
+#define LEAKY(a, b, c, d) \
+	VFMUL a.S4, V31.S4, V16.S4 \
+	VFMUL b.S4, V31.S4, V17.S4 \
+	VFMUL c.S4, V31.S4, V18.S4 \
+	VFMUL d.S4, V31.S4, V19.S4 \
+	VFMAX V16.S4, a.S4, a.S4 \
+	VFMAX V17.S4, b.S4, b.S4 \
+	VFMAX V18.S4, c.S4, c.S4 \
+	VFMAX V19.S4, d.S4, d.S4
+
+// HEAD applies LEAKY and adds to the numbers at R24.
+#define HEAD(a, b, c, d) \
+	LEAKY(a, b, c, d) \
+	VLD1 (R24), [V16.S4, V17.S4, V18.S4, V19.S4] \
+	VFADD a.S4, V16.S4, V16.S4 \
+	VFADD b.S4, V17.S4, V17.S4 \
+	VFADD c.S4, V18.S4, V18.S4 \
+	VFADD d.S4, V19.S4, V19.S4 \
+	VST1.P [V16.S4, V17.S4, V18.S4, V19.S4], 64(R24)
+
+// PASS adds the frames of c, at R2, to V16 to V23, and stores them at R0.
+#define ONE(v) \
+	VLD1.P (R2)(R3), [V28.S4] \
+	VFADD V28.S4, v.S4, v.S4 \
+	VST1.P [v.S4], (R0)(R1)
+#define PASS \
+	ONE(V16) \
+	ONE(V17) \
+	ONE(V18) \
+	ONE(V19) \
+	ONE(V20) \
+	ONE(V21) \
+	ONE(V22) \
+	ONE(V23)
+
+// WEIGHTS takes those of four inputs, eight rows each, for four of the rows.
+#define WEIGHTS \
+	VLD1.P (R20)(R21), [V24.S4] \
+	VLD1.P (R20)(R21), [V25.S4] \
+	VLD1.P (R20)(R21), [V26.S4] \
+	VLD1.P (R20)(R21), [V27.S4]
+
+// MIX is the 1x1 convolution of eight frames, V0 to V15, for four rows.
+#define MIX(bias) \
+	SAME(bias, V16, V17, V18, V19, V20, V21, V22, V23) \
+	WEIGHTS \
+	LANE(16, 24, 0, 0) \
+	LANE(16, 25, 0, 1) \
+	LANE(16, 26, 0, 2) \
+	LANE(16, 27, 0, 3) \
+	WEIGHTS \
+	LANE(16, 24, 8, 0) \
+	LANE(16, 25, 8, 1) \
+	LANE(16, 26, 8, 2) \
+	LANE(16, 27, 8, 3)
+
+// func gemm(y *float32, ys int, c *float32, cs int, f *float32, at, ahead *int32, shape *run, runs int, w, b *float32, rows int, sum *float32, slope float32)
 //
-// A tile is four rows by sixteen frames, in V0 to V15; the frames of a
-// source go in V16 to V19 and its four weights in V20.
-TEXT ·gemm(SB), NOSPLIT, $0-88
+// V0 to V15 are the sums: eight rows of eight frames, the first four of each
+// frame in V0 to V7, or four rows of sixteen frames.
+TEXT ·gemm(SB), NOSPLIT, $0-108
 	MOVD y+0(FP), R0
 	MOVD ys+8(FP), R1
 	MOVD c+16(FP), R2
 	MOVD cs+24(FP), R3
-	MOVD a+32(FP), R4
-	MOVD src+40(FP), R5
-	MOVD sources+48(FP), R6
-	MOVD w+56(FP), R7
-	MOVD b+64(FP), R8
-	MOVD groups+72(FP), R9
-	MOVD tiles+80(FP), R10
+	MOVD f+32(FP), R4
+	MOVD at+40(FP), R5
+	MOVD ahead+48(FP), R6
+	MOVD shape+56(FP), R7
+	MOVD runs+64(FP), R8
+	MOVD w+72(FP), R9
+	MOVD b+80(FP), R10
+	MOVD rows+88(FP), R11
 	LSL  $2, R1
 	LSL  $2, R3
+	MOVD sum+96(FP), R24
+	FMOVS slope+104(FP), F31
+	VDUP V31.S[0], V31.S4
 
-group:
-	VLD1.P 16(R8), [V21.S4]
-	MOVD   R10, R11
+rows:
+	CMP    $4, R11
+	BLE    narrow
+	VLD1.P 32(R10), [V29.S4, V30.S4]
 	MOVD   $0, R12
 
-tile:
-	VDUP V21.S[0], V0.S4
-	VDUP V21.S[0], V1.S4
-	VDUP V21.S[0], V2.S4
-	VDUP V21.S[0], V3.S4
-	VDUP V21.S[1], V4.S4
-	VDUP V21.S[1], V5.S4
-	VDUP V21.S[1], V6.S4
-	VDUP V21.S[1], V7.S4
-	VDUP V21.S[2], V8.S4
-	VDUP V21.S[2], V9.S4
-	VDUP V21.S[2], V10.S4
-	VDUP V21.S[2], V11.S4
-	VDUP V21.S[3], V12.S4
-	VDUP V21.S[3], V13.S4
-	VDUP V21.S[3], V14.S4
-	VDUP V21.S[3], V15.S4
+half:
+	SAME(V29, V0, V1, V2, V3, V4, V5, V6, V7)
+	SAME(V30, V8, V9, V10, V11, V12, V13, V14, V15)
 	MOVD R5, R13
 	MOVD R6, R14
 	MOVD R7, R15
-	ADD  R12, R4, R19
+	MOVD R8, R16
+	MOVD R9, R17
 
-source:
-	MOVD.P 8(R13), R20
-	ADD    R20<<2, R19, R20
-	VLD1   (R20), [V16.S4, V17.S4, V18.S4, V19.S4]
-	VLD1.P 16(R15), [V20.S4]
-	WORD   $0x4f941200 // FMLA V0.S4, V16.S4, V20.S[0]
-	WORD   $0x4f941221 // FMLA V1.S4, V17.S4, V20.S[0]
-	WORD   $0x4f941242 // FMLA V2.S4, V18.S4, V20.S[0]
-	WORD   $0x4f941263 // FMLA V3.S4, V19.S4, V20.S[0]
-	WORD   $0x4fb41204 // FMLA V4.S4, V16.S4, V20.S[1]
-	WORD   $0x4fb41225 // FMLA V5.S4, V17.S4, V20.S[1]
-	WORD   $0x4fb41246 // FMLA V6.S4, V18.S4, V20.S[1]
-	WORD   $0x4fb41267 // FMLA V7.S4, V19.S4, V20.S[1]
-	WORD   $0x4f941a08 // FMLA V8.S4, V16.S4, V20.S[2]
-	WORD   $0x4f941a29 // FMLA V9.S4, V17.S4, V20.S[2]
-	WORD   $0x4f941a4a // FMLA V10.S4, V18.S4, V20.S[2]
-	WORD   $0x4f941a6b // FMLA V11.S4, V19.S4, V20.S[2]
-	WORD   $0x4fb41a0c // FMLA V12.S4, V16.S4, V20.S[3]
-	WORD   $0x4fb41a2d // FMLA V13.S4, V17.S4, V20.S[3]
-	WORD   $0x4fb41a4e // FMLA V14.S4, V18.S4, V20.S[3]
-	WORD   $0x4fb41a6f // FMLA V15.S4, V19.S4, V20.S[3]
-	SUBS   $1, R14
-	BNE    source
+wideRun:
+	MOVWU.P 4(R13), R19
+	MOVWU.P 4(R14), R20
+	MOVWU.P 4(R15), R21
+	MOVWU.P 4(R15), R22
+	ADD     R19<<2, R4, R19
+	ADD     R20<<2, R4, R20
+	MUL     R12, R21, R23
+	ADD     R23, R19
+	ADD     R23, R20
+	PRFM    (R20), PLDL1KEEP
 
-	CBZ R2, store
-	ADD R12, R2, R21
-	VLD1 (R21), [V16.S4, V17.S4, V18.S4, V19.S4]
-	VFADD V16.S4, V0.S4, V0.S4
-	VFADD V17.S4, V1.S4, V1.S4
-	VFADD V18.S4, V2.S4, V2.S4
-	VFADD V19.S4, V3.S4, V3.S4
-	ADD R3, R21
-	VLD1 (R21), [V16.S4, V17.S4, V18.S4, V19.S4]
-	VFADD V16.S4, V4.S4, V4.S4
-	VFADD V17.S4, V5.S4, V5.S4
-	VFADD V18.S4, V6.S4, V6.S4
-	VFADD V19.S4, V7.S4, V7.S4
-	ADD R3, R21
-	VLD1 (R21), [V16.S4, V17.S4, V18.S4, V19.S4]
-	VFADD V16.S4, V8.S4, V8.S4
-	VFADD V17.S4, V9.S4, V9.S4
-	VFADD V18.S4, V10.S4, V10.S4
-	VFADD V19.S4, V11.S4, V11.S4
-	ADD R3, R21
-	VLD1 (R21), [V16.S4, V17.S4, V18.S4, V19.S4]
-	VFADD V16.S4, V12.S4, V12.S4
-	VFADD V17.S4, V13.S4, V13.S4
-	VFADD V18.S4, V14.S4, V14.S4
-	VFADD V19.S4, V15.S4, V15.S4
-	ADD R3, R21
+wideInputs:
+	PRFM   64(R20), PLDL1KEEP
+	PRFM   128(R20), PLDL1KEEP
+	ADD    $128, R20
+	MOVD   R19, R23
+	ADD    $16, R19
+	EIGHT(R23, R21)
+	VLD1.P 32(R17), [V24.S4, V25.S4]
+	LANE(0, 24, 16, 0)
+	LANE(8, 25, 16, 0)
+	SUBS   $1, R22
+	BEQ    wideNext
+	VLD1.P 32(R17), [V26.S4, V27.S4]
+	LANE(0, 26, 16, 1)
+	LANE(8, 27, 16, 1)
+	SUBS   $1, R22
+	BEQ    wideNext
+	VLD1.P 32(R17), [V24.S4, V25.S4]
+	LANE(0, 24, 16, 2)
+	LANE(8, 25, 16, 2)
+	SUBS   $1, R22
+	BEQ    wideNext
+	VLD1.P 32(R17), [V26.S4, V27.S4]
+	LANE(0, 26, 16, 3)
+	LANE(8, 27, 16, 3)
+	SUBS   $1, R22
+	BNE    wideInputs
 
-store:
-	ADD  R12, R0, R21
-	VST1 [V0.S4, V1.S4, V2.S4, V3.S4], (R21)
-	ADD  R1, R21
-	VST1 [V4.S4, V5.S4, V6.S4, V7.S4], (R21)
-	ADD  R1, R21
-	VST1 [V8.S4, V9.S4, V10.S4, V11.S4], (R21)
-	ADD  R1, R21
-	VST1 [V12.S4, V13.S4, V14.S4, V15.S4], (R21)
-	ADD  $64, R12
-	SUBS $1, R11
-	BNE  tile
+wideNext:
+	SUBS $1, R16
+	BNE  wideRun
+	CBNZ R24, wideLayer
 
-	MOVD R15, R7
-	ADD  R1<<2, R0
-	CBZ  R2, next
-	ADD  R3<<2, R2
+	CBZ  R2, wideStore
+	MADD R3, R2, R12, R23
+	ADD  $16, R23, R25
+	EIGHT(R23, R3)
+	SUM(V0, V1, V2, V3, V4, V5, V6, V7)
+	EIGHT(R25, R3)
+	SUM(V8, V9, V10, V11, V12, V13, V14, V15)
 
-next:
-	SUBS $1, R9
-	BNE  group
+wideStore:
+	MADD R1, R0, R12, R23
+	ADD  $16, R23, R25
+	STORE(R23, V0, V1, V2, V3, V4, V5, V6, V7)
+	STORE(R25, V8, V9, V10, V11, V12, V13, V14, V15)
+	ADD $8, R12
+	CMP $16, R12
+	BNE half
+
+	MOVD R17, R9
+	ADD  $32, R0
+	SUBS $8, R11
+	BLE  end
+	CBZ  R2, rows
+	ADD  $32, R2
+	B    rows
+
+end:
 	RET
 
-// func activate(z *float32, zs int, s *float32, ss int, rows, tiles int, k *[8]float32, tanh bool)
-//
-// k holds the slope of the leaky ReLU, then the constants of fastTanh.
-TEXT ·activate(SB), NOSPLIT, $0-57
-	MOVD  z+0(FP), R0
-	MOVD  zs+8(FP), R1
-	MOVD  s+16(FP), R2
-	MOVD  ss+24(FP), R3
-	MOVD  rows+32(FP), R4
-	MOVD  tiles+40(FP), R5
-	MOVD  k+48(FP), R6
-	MOVBU tanh+56(FP), R7
-	LSL   $2, R1
-	LSL   $2, R3
-	VLD1R (R6), [V29.S4]
-	ADD   $4, R6
-	VLD1R (R6), [V24.S4]
-	ADD   $4, R6
-	VLD1R (R6), [V25.S4]
-	ADD   $4, R6
-	VLD1R (R6), [V26.S4]
-	ADD   $4, R6
-	VLD1R (R6), [V27.S4]
-	ADD   $4, R6
-	VLD1R (R6), [V28.S4]
+	// the rest of a layer
+wideLayer:
+	HEAD(V0, V8, V1, V9)
+	HEAD(V2, V10, V3, V11)
+	HEAD(V4, V12, V5, V13)
+	HEAD(V6, V14, V7, V15)
+	CBZ    R0, wideMore
+	MOVD   $32, R21
+	VLD1   (R17), [V28.S4]
+	ADD    $32, R17, R20
+	MOVD   R0, R19
+	MOVD   R2, R23
+	MIX(V28)
+	PASS
+	ADD    $16, R17, R20
+	VLD1.P (R20)(R21), [V28.S4]
+	ADD    $16, R19, R0
+	ADD    $16, R23, R2
+	MIX(V28)
+	PASS
+	SUB    $16, R0
+	SUB    $16, R2
 
-row:
-	MOVD R0, R8
-	MOVD R2, R9
-	LSL  $1, R5, R10
+wideMore:
+	ADD $8, R12
+	CMP $16, R12
+	BNE half
+	RET
+
+narrow:
+	VLD1 (R10), [V30.S4]
+	SAME(V30, V0, V1, V2, V3, V4, V5, V6, V7)
+	SAME(V30, V8, V9, V10, V11, V12, V13, V14, V15)
+
+run:
+	MOVWU.P 4(R5), R19
+	MOVWU.P 4(R6), R20
+	MOVWU.P 4(R7), R21
+	MOVWU.P 4(R7), R22
+	ADD     R19<<2, R4, R19
+	ADD     R20<<2, R4, R20
+
+inputs:
+	PRFM (R20), PLDL1KEEP
+	PRFM 64(R20), PLDL1KEEP
+	PRFM 128(R20), PLDL1KEEP
+	PRFM 192(R20), PLDL1KEEP
+	ADD  $256, R20
+	MOVD R19, R23
+	ADD  $16, R19
+	EIGHT(R23, R21)
+	CMP  $2, R22
+	BLT  one
+	BEQ  two
+	CMP  $3, R22
+	BEQ  three
+	VLD1.P 64(R9), [V24.S4, V25.S4, V26.S4, V27.S4]
+	LANE(0, 24, 16, 0)
+	LANE(0, 25, 16, 1)
+	LANE(0, 26, 16, 2)
+	LANE(0, 27, 16, 3)
+	EIGHT(R23, R21)
+	LANE(8, 24, 16, 0)
+	LANE(8, 25, 16, 1)
+	LANE(8, 26, 16, 2)
+	LANE(8, 27, 16, 3)
+	SUBS $4, R22
+	BNE  inputs
+	B    next
+
+three:
+	VLD1.P 48(R9), [V24.S4, V25.S4, V26.S4]
+	LANE(0, 24, 16, 0)
+	LANE(0, 25, 16, 1)
+	LANE(0, 26, 16, 2)
+	EIGHT(R23, R21)
+	LANE(8, 24, 16, 0)
+	LANE(8, 25, 16, 1)
+	LANE(8, 26, 16, 2)
+	B    next
+
+two:
+	VLD1.P 32(R9), [V24.S4, V25.S4]
+	LANE(0, 24, 16, 0)
+	LANE(0, 25, 16, 1)
+	EIGHT(R23, R21)
+	LANE(8, 24, 16, 0)
+	LANE(8, 25, 16, 1)
+	B    next
+
+one:
+	VLD1.P 16(R9), [V24.S4]
+	LANE(0, 24, 16, 0)
+	EIGHT(R23, R21)
+	LANE(8, 24, 16, 0)
+
+next:
+	SUBS $1, R8
+	BNE  run
+	CBNZ R24, layer
+
+	CBZ R2, store
+	EIGHT(R2, R3)
+	SUM(V0, V1, V2, V3, V4, V5, V6, V7)
+	EIGHT(R2, R3)
+	SUM(V8, V9, V10, V11, V12, V13, V14, V15)
+
+store:
+	STORE(R0, V0, V1, V2, V3, V4, V5, V6, V7)
+	STORE(R0, V8, V9, V10, V11, V12, V13, V14, V15)
+	RET
+
+layer:
+	HEAD(V0, V1, V2, V3)
+	HEAD(V4, V5, V6, V7)
+	HEAD(V8, V9, V10, V11)
+	HEAD(V12, V13, V14, V15)
+	CBZ    R0, end
+	VLD1.P 16(R9), [V29.S4]
+	VLD1   (R9), [V24.S4, V25.S4, V26.S4, V27.S4]
+	SAME(V29, V16, V17, V18, V19, V20, V21, V22, V23)
+	LANE(16, 24, 0, 0)
+	LANE(16, 25, 0, 1)
+	LANE(16, 26, 0, 2)
+	LANE(16, 27, 0, 3)
+	PASS
+	SAME(V29, V16, V17, V18, V19, V20, V21, V22, V23)
+	LANE(16, 24, 8, 0)
+	LANE(16, 25, 8, 1)
+	LANE(16, 26, 8, 2)
+	LANE(16, 27, 8, 3)
+	PASS
+	RET
+
+// func activate(z, s *float32, n int, k *constants, tanh bool)
+TEXT ·activate(SB), NOSPLIT, $0-33
+	MOVD    z+0(FP), R0
+	MOVD    s+8(FP), R1
+	MOVD    n+16(FP), R2
+	MOVD    k+24(FP), R6
+	MOVBU   tanh+32(FP), R7
+	VLD1R.P 4(R6), [V29.S4]
+	VLD1R.P 4(R6), [V24.S4]
+	VLD1R.P 4(R6), [V25.S4]
+	VLD1R.P 4(R6), [V26.S4]
+	VLD1R.P 4(R6), [V27.S4]
+	VLD1R   (R6), [V28.S4]
 
 part:
-	VLD1 (R8), [V0.S4, V1.S4]
-	CBNZ R7, tanh
+	VLD1  (R0), [V0.S4, V1.S4]
+	CBNZ  R7, tanh
 	VFMUL V0.S4, V29.S4, V2.S4
 	VFMUL V1.S4, V29.S4, V3.S4
 	VFMAX V2.S4, V0.S4, V0.S4
 	VFMAX V3.S4, V1.S4, V1.S4
-	B     done
+	B     sum
 
 tanh:
-	VFABS V0.S4, V4.S4
-	VFMUL V0.S4, V0.S4, V5.S4
-	VORR  V24.B16, V24.B16, V6.B16
-	VFMLA V4.S4, V24.S4, V6.S4
-	VORR  V25.B16, V25.B16, V7.B16
-	VFMLA V4.S4, V26.S4, V7.S4
-	VFMLA V5.S4, V7.S4, V6.S4
-	VFMUL V6.S4, V0.S4, V6.S4
-	VFMUL V0.S4, V28.S4, V7.S4
-	VFMLA V4.S4, V7.S4, V0.S4
-	VFABS V0.S4, V0.S4
-	VFADD V5.S4, V27.S4, V5.S4
-	VORR  V27.B16, V27.B16, V7.B16
-	VFMLA V0.S4, V5.S4, V7.S4
-	VFDIV V7.S4, V6.S4, V0.S4
-	VFABS V1.S4, V8.S4
-	VFMUL V1.S4, V1.S4, V9.S4
-	VORR  V24.B16, V24.B16, V10.B16
-	VFMLA V8.S4, V24.S4, V10.S4
-	VORR  V25.B16, V25.B16, V11.B16
-	VFMLA V8.S4, V26.S4, V11.S4
-	VFMLA V9.S4, V11.S4, V10.S4
-	VFMUL V10.S4, V1.S4, V10.S4
-	VFMUL V1.S4, V28.S4, V11.S4
-	VFMLA V8.S4, V11.S4, V1.S4
-	VFABS V1.S4, V1.S4
-	VFADD V9.S4, V27.S4, V9.S4
-	VORR  V27.B16, V27.B16, V11.B16
-	VFMLA V1.S4, V9.S4, V11.S4
-	VFDIV V11.S4, V10.S4, V1.S4
+	TANH(V0, V4, V5, V6, V7)
+	TANH(V1, V8, V9, V10, V11)
 
-done:
-	VST1.P [V0.S4, V1.S4], 32(R8)
-	CBZ    R9, end
-	VLD1   (R9), [V2.S4, V3.S4]
+sum:
+	VST1.P [V0.S4, V1.S4], 32(R0)
+	CBZ    R1, more
+	VLD1   (R1), [V2.S4, V3.S4]
 	VFADD  V0.S4, V2.S4, V2.S4
 	VFADD  V1.S4, V3.S4, V3.S4
-	VST1.P [V2.S4, V3.S4], 32(R9)
-
-end:
-	SUBS $1, R10
-	BNE  part
-	ADD  R1, R0
-	CBZ  R2, more
-	ADD  R3, R2
+	VST1.P [V2.S4, V3.S4], 32(R1)
 
 more:
-	SUBS $1, R4
-	BNE  row
+	SUBS $8, R2
+	BNE  part
+	RET
+
+// func gates(y, w, x *float32, rows, columns int)
+TEXT ·gates(SB), NOSPLIT, $0-40
+	MOVD y+0(FP), R0
+	MOVD w+8(FP), R1
+	MOVD x+16(FP), R2
+	MOVD rows+24(FP), R3
+	MOVD columns+32(FP), R4
+
+rows:
+	VEOR V0.B16, V0.B16, V0.B16
+	VEOR V1.B16, V1.B16, V1.B16
+	VEOR V2.B16, V2.B16, V2.B16
+	VEOR V3.B16, V3.B16, V3.B16
+	MOVD R2, R5
+	MOVD R4, R6
+
+column:
+	VLD1R.P 4(R5), [V4.S4]
+	VLD1.P  64(R1), [V16.S4, V17.S4, V18.S4, V19.S4]
+	VFMLA   V4.S4, V16.S4, V0.S4
+	VFMLA   V4.S4, V17.S4, V1.S4
+	VFMLA   V4.S4, V18.S4, V2.S4
+	VFMLA   V4.S4, V19.S4, V3.S4
+	SUBS    $1, R6
+	BNE     column
+	VST1.P  [V0.S4, V1.S4, V2.S4, V3.S4], 64(R0)
+	SUBS    $16, R3
+	BNE     rows
+	RET
+
+// func cells(y, c, h *float32, n int, k *[8]float32)
+TEXT ·cells(SB), NOSPLIT, $0-40
+	MOVD  y+0(FP), R0
+	MOVD  c+8(FP), R1
+	MOVD  h+16(FP), R2
+	MOVD  n+24(FP), R3
+	MOVD  k+32(FP), R6
+	ADD   R3<<2, R0, R4
+	ADD   R3<<2, R4, R5
+	ADD   R3<<2, R5, R7
+	ADD   $4, R6
+	VLD1R.P 4(R6), [V24.S4]
+	VLD1R.P 4(R6), [V25.S4]
+	VLD1R.P 4(R6), [V26.S4]
+	VLD1R.P 4(R6), [V27.S4]
+	VLD1R (R6), [V28.S4]
+	FMOVS $0.5, F29
+	VDUP  V29.S[0], V29.S4
+
+cell:
+	VLD1.P 16(R0), [V0.S4]
+	VLD1.P 16(R4), [V1.S4]
+	VLD1.P 16(R5), [V2.S4]
+	VLD1.P 16(R7), [V3.S4]
+	VLD1   (R1), [V16.S4]
+	TANH(V0, V4, V5, V6, V7)
+	TANH(V1, V4, V5, V6, V7)
+	TANH(V2, V4, V5, V6, V7)
+	TANH(V3, V4, V5, V6, V7)
+	VORR   V29.B16, V29.B16, V17.B16
+	VFMLA  V29.S4, V0.S4, V17.S4
+	VORR   V29.B16, V29.B16, V18.B16
+	VFMLA  V29.S4, V1.S4, V18.S4
+	VORR   V29.B16, V29.B16, V19.B16
+	VFMLA  V29.S4, V3.S4, V19.S4
+	VFMUL  V18.S4, V16.S4, V16.S4
+	VFMLA  V17.S4, V2.S4, V16.S4
+	VST1.P [V16.S4], 16(R1)
+	TANH(V16, V4, V5, V6, V7)
+	VFMUL  V19.S4, V16.S4, V16.S4
+	VST1.P [V16.S4], 16(R2)
+	SUBS   $4, R3
+	BNE    cell
 	RET

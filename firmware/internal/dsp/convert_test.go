@@ -1,0 +1,51 @@
+package dsp
+
+import (
+	"math"
+	"testing"
+)
+
+// There and back again: as loud, no noise, and a delay of a few frames.
+func TestConverter(t *testing.T) {
+	for _, rate := range []int{22050, 32000, 44100, 88200, 96000, 192000} {
+		there, err := NewConverter(Rate, rate)
+		if err != nil {
+			t.Fatal(err)
+		}
+		back, err := NewConverter(rate, Rate)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, hz := range []float64{100, 1000, 8000} {
+			there.Settle(0)
+			back.Settle(0)
+			var sin, cos, power float64
+			other := make([]float32, 1024)
+			const settled, frames = 4800, 48000
+			var out []float32
+			for at := 0; at < settled+frames; at += 32 {
+				x := make([]float32, 32)
+				for i := range x {
+					x[i] = float32(math.Sin(2 * math.Pi * hz * float64(at+i) / Rate))
+				}
+				if n := back.Process(x, other[:there.Process(other, x)]); n != len(x) {
+					t.Fatalf("%d Hz: %d frames of %d", rate, n, len(x))
+				}
+				out = append(out, x...)
+			}
+			for i, v := range out[settled:] {
+				s, c := math.Sincos(2 * math.Pi * hz * float64(settled+i) / Rate)
+				sin += float64(v) * s / frames * 2
+				cos += float64(v) * c / frames * 2
+				power += float64(v) * float64(v) / frames * 2
+			}
+			gain := math.Hypot(sin, cos)
+			rest := math.Sqrt(math.Abs(power-gain*gain)) / gain
+			delay := -math.Atan2(cos, sin) / (2 * math.Pi * hz) * Rate
+			t.Logf("%6d Hz, %4.0f Hz: %+.3f dB, the rest %.0f dB, %.1f frames late", rate, hz, 20*math.Log10(gain), 20*math.Log10(rest+1e-9), delay)
+			if math.Abs(20*math.Log10(gain)) > 0.05 || rest > 3e-4 || hz < 200 && delay > 20 {
+				t.Errorf("%d Hz, %g Hz: gain %g, the rest %g, %g frames late", rate, hz, gain, rest, delay)
+			}
+		}
+	}
+}

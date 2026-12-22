@@ -32,7 +32,7 @@ func TestAmpWithoutModel(t *testing.T) {
 		}
 	}
 	if err := k.New().(Loader).Load("bad.nam", []byte(`{"version":"0.5.4","architecture":"WaveNet","sample_rate":44100}`)); err == nil {
-		t.Error("it loads a model of 44.1 kHz")
+		t.Error("it loads a model without weights")
 	}
 }
 

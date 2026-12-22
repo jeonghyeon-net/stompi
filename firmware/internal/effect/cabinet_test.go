@@ -90,6 +90,18 @@ func loaded(t testing.TB, file []byte) *cabinet {
 	return c
 }
 
+func resampled(x []float64, step float64) []float64 {
+	y := make([]float32, len(x))
+	for i, v := range x {
+		y[i] = float32(v)
+	}
+	var out []float64
+	for _, v := range dsp.Resample(y, step) {
+		out = append(out, float64(v))
+	}
+	return out
+}
+
 func rms(x []float32) float64 {
 	var s float64
 	for _, v := range x {
@@ -115,7 +127,7 @@ func TestCabinetFormats(t *testing.T) {
 		{88200, 1, 32, 2, true}, {192000, 3, 32, 2, true}, {48000, 3, 64, 1, false}, {48000, 1, 24, 1, true},
 	} {
 		name := strconv.Itoa(f.rate) + "/" + strconv.Itoa(f.format) + "/" + strconv.Itoa(f.bits) + "/" + strconv.Itoa(f.channels)
-		file := encode(dsp.Resample(ir, 192000, f.rate), f.rate, f.format, f.bits, f.channels, f.extensible)
+		file := encode(resampled(ir, 192000/float64(f.rate)), f.rate, f.format, f.bits, f.channels, f.extensible)
 		b := loaded(t, file)
 		r := rand.New(rand.NewPCG(3, 4))
 		out := play(b, k, in, func(n int, p []float32) {
@@ -138,8 +150,7 @@ func TestCabinetFormats(t *testing.T) {
 			break
 		}
 	}
-	for _, bad := range [][]byte{nil, []byte("RIFF\x04\x00\x00\x00WAVE"), encode(make([]float64, 100), 48000, 1, 16, 1, false),
-		encode(cabinetIR(22050, 5000, 0.1), 22050, 1, 16, 1, false), encode(cabinetIR(48000, 5000, 0.1), 48000, 1, 8, 1, false)} {
+	for _, bad := range [][]byte{nil, []byte("RIFF\x04\x00\x00\x00WAVE"), encode(make([]float64, 100), 48000, 1, 16, 1, false)} {
 		if err := k.New().(Loader).Load("bad.wav", bad); err == nil {
 			t.Errorf("loads a bad file of %d bytes", len(bad))
 		}
@@ -150,10 +161,11 @@ func TestCabinetFormats(t *testing.T) {
 // response it loaded, through the same filters.
 func TestCabinetConvolves(t *testing.T) {
 	file := encode(cabinetIR(48000, 4000, 0.5), 48000, 3, 32, 1, false)
-	h, err := dsp.Impulse(file, taps)
+	all, err := dsp.ReadImpulse(file)
 	if err != nil {
 		t.Fatal(err)
 	}
+	h := all[0]
 	k := Find("cabinet")
 	in := guitar(1, 110, 220)
 	got := play(loaded(t, file), k, in, nil)

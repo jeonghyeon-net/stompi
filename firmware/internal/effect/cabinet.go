@@ -6,11 +6,8 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 )
 
-// taps is the longest impulse response a cabinet plays, about 341 ms.
-const taps = 16384
-
 func init() {
-	register(&Kind{Name: "cabinet", Title: "Cabinet", Group: "cabinet", Files: "impulses",
+	register(&Kind{Name: "cabinet", Title: "IR", Group: "cabinet", Files: "impulses",
 		New: func() Block { return &cabinet{} },
 		Params: []Param{
 			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12, Default: 0},
@@ -32,11 +29,11 @@ type cabinet struct {
 }
 
 func (c *cabinet) Load(_ string, data []byte) error {
-	h, err := dsp.Impulse(data, taps)
+	h, err := dsp.ReadImpulse(data)
 	if err != nil {
 		return err
 	}
-	c.convolver = dsp.NewConvolver(h, 64)
+	c.convolver = dsp.NewConvolver(h[0], 0)
 	return nil
 }
 

@@ -1,17 +1,23 @@
 package nam
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+	"time"
 )
 
 // The references in testdata are what NeuralAmpModelerCore makes of a chirp
 // in blocks of 64 frames after its prewarm. The core_example models come with
-// it, under the MIT license in testdata/LICENSE.
+// it, under the MIT license in testdata/LICENSE; slimmable and sequential have
+// random weights and nearly every option between them.
 
 func samples(t testing.TB, name string) []float32 {
 	b, err := os.ReadFile(filepath.Join("testdata", name))
@@ -79,6 +85,15 @@ func TestReferences(t *testing.T) {
 		{"convolution.nam", "convolution.f32", 1, 64},
 		{"convolution_plain.nam", "convolution_plain.f32", 1, 64},
 		{"linear.nam", "linear.f32", 1, 64},
+		{"core_example_condition_dsp.nam", "core_example_condition_dsp.f32", 1, 64},
+		{"core_example_slimmable.nam", "core_example_slimmable.slim0.f32", 0, 64},
+		{"core_example_slimmable.nam", "core_example_slimmable.slim0.5.f32", 0.5, 64},
+		{"core_example_slimmable.nam", "core_example_slimmable.slim1.f32", 1, 64},
+		{"slimmable.nam", "slimmable.slim0.f32", 0, 64},
+		{"slimmable.nam", "slimmable.slim0.5.f32", 0.5, 64},
+		{"slimmable.nam", "slimmable.slim1.f32", 1, 64},
+		{"sequential.nam", "sequential.f32", 1, 64},
+		{"sequential.nam", "sequential.f32", 1, 16},
 	} {
 		t.Run(c.reference, func(t *testing.T) {
 			var m *Model
@@ -93,8 +108,21 @@ func TestReferences(t *testing.T) {
 			m.SetSize(c.size)
 			x := samples(t, "chirp2048.f32")
 			want := samples(t, c.reference)
+			var right []float32
+			if m.Outputs() == 2 {
+				right = make([]float32, len(x))
+			}
 			for i := 0; i < len(x); i += c.block {
-				m.Process(x[i:min(i+c.block, len(x))])
+				end := min(i+c.block, len(x))
+				if right != nil {
+					m.Process(x[i:end], right[i:end])
+				} else {
+					m.Process(x[i:end], nil)
+				}
+			}
+			x = append(x, right...)
+			if len(x) != len(want) {
+				t.Fatalf("%d frames, not %d", len(x), len(want))
 			}
 			peak, most := 0.0, 0.0
 			for i := range want {
@@ -135,39 +163,106 @@ func a1(t testing.TB, c1, c2 int, d1, d2 []int) []byte {
 	return b
 }
 
-// BenchmarkModels measures a block of 64 frames, against the 1333 µs it lasts.
+// BenchmarkModels measures the quickest blocks, against the time that they last.
 func BenchmarkModels(b *testing.B) {
-	d10 := []int{1, 2, 4, 8, 16, 32, 64, 128, 256, 512}
-	d7, d13 := d10[:7], append([]int{128, 256, 512}, d10...)
-	files := map[string]func() []byte{
-		"a1-standard": func() []byte { return a1(b, 16, 8, d10, d10) },
-		"a1-lite":     func() []byte { return a1(b, 12, 6, d7, d13) },
-		"a1-feather":  func() []byte { return a1(b, 8, 4, d7, d13) },
-		"a1-nano":     func() []byte { return a1(b, 4, 2, d7, d13) },
-	}
-	for _, name := range []string{"a2_full", "a2_lite", "lstm_feather"} {
-		files[name] = func() []byte {
-			data, err := os.ReadFile(filepath.Join("testdata", name+".nam"))
-			if err != nil {
-				b.Fatal(err)
-			}
-			return data
+	files := models(b)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		for _, frames := range []int{16, 32, 64} {
+			b.Run(fmt.Sprintf("%s/%d", name, frames), func(b *testing.B) {
+				m, err := Load(files[name])
+				if err != nil {
+					b.Fatal(err)
+				}
+				in := samples(b, "chirp2048.f32")
+				x := make([]float32, frames)
+				best := time.Hour // the machine does other things too
+				for b.Loop() {
+					start := time.Now()
+					for i := range 50 {
+						copy(x, in[i*frames%(len(in)-frames):])
+						m.Process(x, nil)
+					}
+					best = min(best, time.Since(start))
+				}
+				b.ReportMetric(2*best.Seconds()*Rate/float64(frames), "%block")
+			})
 		}
 	}
-	for _, name := range []string{"a1-standard", "a1-lite", "a1-feather", "a1-nano", "a2_full", "a2_lite", "lstm_feather"} {
+}
+
+func BenchmarkLoad(b *testing.B) {
+	files := models(b)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
 		b.Run(name, func(b *testing.B) {
-			m, err := Load(files[name]())
-			if err != nil {
-				b.Fatal(err)
+			b.SetBytes(int64(len(files[name])))
+			for b.Loop() {
+				if _, err := Load(files[name]); err != nil {
+					b.Fatal(err)
+				}
 			}
-			in := samples(b, "chirp2048.f32")
-			x := make([]float32, 64)
-			b.ResetTimer()
-			for i := range b.N {
-				copy(x, in[(i*64)%(len(in)-64):])
-				m.Process(x)
-			}
-			b.ReportMetric(100*b.Elapsed().Seconds()/float64(b.N)/1333e-6, "%block")
 		})
+	}
+}
+
+func models(b testing.TB) map[string][]byte {
+	d10 := []int{1, 2, 4, 8, 16, 32, 64, 128, 256, 512}
+	d7, d13 := d10[:7], append([]int{128, 256, 512}, d10...)
+	files := map[string][]byte{
+		"a1-standard": a1(b, 16, 8, d10, d10),
+		"a1-lite":     a1(b, 12, 6, d7, d13),
+		"a1-feather":  a1(b, 8, 4, d7, d13),
+		"a1-nano":     a1(b, 4, 2, d7, d13),
+	}
+	for _, name := range []string{"a2_full", "a2_lite", "lstm_feather", "core_example_A2"} {
+		data, err := os.ReadFile(filepath.Join("testdata", name+".nam"))
+		if err != nil {
+			b.Fatal(err)
+		}
+		files[name] = data
+	}
+	files["a2-full-44100"] = bytes.Replace(files["a2_full"], []byte("48000"), []byte("44100"), 1)
+	return files
+}
+
+// Many models play at once, so what one goes through in the caches of the
+// processor counts for more than what it computes.
+func TestFootprint(t *testing.T) {
+	files := models(t)
+	for name, most := range map[string]int{
+		"a2_full": 300, "a2_lite": 110, "a1-standard": 310, "a1-lite": 210, "a1-feather": 112, "a1-nano": 60, "lstm_feather": 20,
+	} {
+		m, err := Load(files[name])
+		if err != nil {
+			t.Fatal(err)
+		}
+		size := 0
+		switch n := m.parts[m.active].net.(type) {
+		case *graph:
+			size = 4 * (len(n.m.f) + len(n.m.w))
+			for _, p := range n.m.products {
+				size += 4 * (len(p.at) + len(p.taps) + 2*len(p.shape))
+			}
+		case *lstm:
+			for _, l := range n.layers {
+				size += 4 * (len(l.w) + len(l.x) + len(l.y) + len(l.c))
+			}
+		}
+		t.Logf("%s: %.0f KB", name, float64(size)/1024)
+		if size > most*1024 {
+			t.Errorf("%s goes through %d KB, more than %d", name, size/1024, most)
+		}
+	}
+}
+
+// Models of the same file share their weights.
+func TestShared(t *testing.T) {
+	data := models(t)["a2_lite"]
+	a, err := Load(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := Load(data)
+	if &a.parts[0].net.(*graph).m.w[0] != &b.parts[0].net.(*graph).m.w[0] {
+		t.Error("the weights are there twice")
 	}
 }

@@ -3,7 +3,8 @@ package nam
 import (
 	"encoding/json"
 	"fmt"
-	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 )
 
 // activation is a function that a network applies to each number, as
@@ -84,13 +85,11 @@ func (a *activation) kernel() (ok, tanh bool, slope float32) {
 	return false, false, 0
 }
 
-// apply works on n frames of a row.
-func (a *activation) apply(x []float32, row int) {
+// apply works on a tile of so many rows.
+func (a *activation) apply(x []float32, rows int) {
 	switch a.kind {
 	case "Tanh", "Fasttanh":
-		for i, v := range x {
-			x[i] = fastTanh(v)
-		}
+		activate(&x[0], nil, len(x), tanhConstants, true)
 	case "Hardtanh":
 		for i, v := range x {
 			x[i] = min(max(v, -1), 1)
@@ -102,10 +101,9 @@ func (a *activation) apply(x []float32, row int) {
 			}
 		}
 	case "LeakyReLU", "PReLU":
-		s := a.slopes[row%len(a.slopes)]
 		for i, v := range x {
 			if !(v > 0) {
-				x[i] = s * v
+				x[i] = a.slopes[i%rows%len(a.slopes)] * v
 			}
 		}
 	case "Sigmoid":
@@ -122,7 +120,7 @@ func (a *activation) apply(x []float32, row int) {
 		}
 	case "Softsign":
 		for i, v := range x {
-			x[i] = v / (1 + abs(v))
+			x[i] = v / (1 + max(v, -v))
 		}
 	case "LeakyHardtanh":
 		for i, v := range x {
@@ -135,7 +133,4 @@ func (a *activation) apply(x []float32, row int) {
 	}
 }
 
-func sigmoid(x float32) float32 { return 1 / (1 + float32(math.Exp(float64(-x)))) }
-
-// fastSigmoid goes with fastTanh, in the LSTM.
-func fastSigmoid(x float32) float32 { return 0.5 * (fastTanh(x*0.5) + 1) }
+func sigmoid(x float32) float32 { return 1 / (1 + dsp.Exp2(-1.442695*x)) }

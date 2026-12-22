@@ -5,66 +5,46 @@ package nam
 const tile = 16
 
 // constants holds the slope of a leaky ReLU and the constants of fastTanh,
-// for the kernel that applies them.
+// for the kernels that apply them.
 type constants [8]float32
 
 func newConstants(slope float32) *constants {
 	return &constants{slope, 2.45550750702956, 0.893229853513558, 0.821226666969744, 2.44506634652299, 0.814642734961073}
 }
 
-// fastTanh is the rational tanh that NeuralAmpModelerCore uses when its
-// plugin turns fast tanh on, as it does, so models sound as they do there.
-func fastTanh(x float32) float32 {
-	ax := abs(x)
-	x2 := x * x
-	return x * (2.45550750702956 + 2.45550750702956*ax + (0.893229853513558+0.821226666969744*ax)*x2) /
-		(2.44506634652299 + (2.44506634652299+x2)*abs(x+0.814642734961073*x*ax))
-}
+var tanhConstants = newConstants(0)
 
-func abs(x float32) float32 {
-	if x < 0 {
-		return -x
-	}
-	return x
-}
+// gemm does a product over a tile: frame t of y, ys rows from the one before,
+// is b + W·x, plus that of c when it is not nil. x comes in runs, which start
+// at f[at] and are as shape says. For eight rows of y at a time, or the last
+// four or fewer, w has the weights of each input in turn. ahead is the runs of
+// the product after this one, which it fetches into the cache. It may write four
+// rows where there are fewer.
+//
+// When sum is not nil, it does a whole layer of eight rows or fewer without
+// leaving the registers: the product goes through a leaky ReLU and is added to
+// sum, and y, when it is not nil, is a product of that, with the biases and
+// weights that follow in w, plus c.
+//
+//go:noescape
+func gemm(y *float32, ys int, c *float32, cs int, f *float32, at, ahead *int32, shape *run, runs int, w, b *float32, rows int, sum *float32, slope float32)
 
-// mulGo is what the kernel gemm does: rows in groups of four, each
-// f[y+r*ys+t] = b[r] + Σ w·f[a+src[j]+t], plus f[c+r*cs+t] when c >= 0.
-// The weights of a group go source by source, four rows at a time.
-func mulGo(f []float32, y, ys, c, cs, a int, src []int, w, b []float32, groups, tiles int) {
-	for g := range groups {
-		for i := range 4 {
-			r := g*4 + i
-			for t := range tiles * tile {
-				acc := b[r]
-				for j, s := range src {
-					acc += w[(g*len(src)+j)*4+i] * f[a+s+t]
-				}
-				if c >= 0 {
-					acc += f[c+r*cs+t]
-				}
-				f[y+r*ys+t] = acc
-			}
-		}
-	}
-}
+// activate applies a leaky ReLU, as max(x, slope·x) for slopes from 0 to 1, or
+// fastTanh to n numbers of z, a multiple of 8, and adds them to those of s when
+// it is not nil.
+//
+//go:noescape
+func activate(z, s *float32, n int, k *constants, tanh bool)
 
-// activateGo is what the kernel activate does: a leaky ReLU, as
-// max(x, slope·x) for slopes from 0 to 1, or fastTanh on rows of z, which
-// it then adds to the rows of s when s >= 0.
-func activateGo(f []float32, z, zs, s, ss, rows, tiles int, tanh bool, k *constants) {
-	for r := range rows {
-		for t := range tiles * tile {
-			v := f[z+r*zs+t]
-			if tanh {
-				v = fastTanh(v)
-			} else {
-				v = max(v, k[0]*v)
-			}
-			f[z+r*zs+t] = v
-			if s >= 0 {
-				f[s+r*ss+t] += v
-			}
-		}
-	}
-}
+// gates puts w·x in y, rows a multiple of 16. The weights go sixteen rows at a
+// time, column by column.
+//
+//go:noescape
+func gates(y, w, x *float32, rows, columns int)
+
+// cells moves n cells of an LSTM on, a multiple of 4: y holds their input,
+// forget, candidate and output gates before the activations, n of each, those
+// of the sigmoids halved.
+//
+//go:noescape
+func cells(y, c, h *float32, n int, k *constants)

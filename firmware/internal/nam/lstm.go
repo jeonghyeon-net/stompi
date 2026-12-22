@@ -3,129 +3,127 @@ package nam
 import (
 	"encoding/json"
 	"errors"
-	"math"
+	"slices"
 )
 
 // lstm is the LSTM of NeuralAmpModelerCore, with the fast tanh and sigmoid
 // of its plugin.
 // https://github.com/sdatkinson/NeuralAmpModelerCore/blob/main/NAM/lstm.cpp
 type lstm struct {
-	cells []*cell
-	head  []float32
-	bias  float32
+	in, out int
+	layers  []*layerLSTM
+	head    []float32 // for each output, a weight for each cell, then a bias
 }
 
-// cell keeps [input, hidden] together, as the weights take them, and the
-// state of rest.
-type cell struct {
-	inputs, hidden int
-	w, b, gates    []float32
-	xh, c          []float32
-	rest           []float32
+// layerLSTM is a layer of cells, their number rounded up to a multiple of 4.
+type layerLSTM struct {
+	inputs, hidden, cells int
+	w, y                  []float32
+	x                     []float32 // 1 for the biases, the input, and what the cells put out
+	c                     []float32
+	restX, restC          []float32
 }
 
 func newLSTM(config json.RawMessage, w []float32) (*lstm, error) {
-	var c struct {
-		InputSize  int  `json:"input_size"`
-		HiddenSize int  `json:"hidden_size"`
-		NumLayers  int  `json:"num_layers"`
-		In         *int `json:"in_channels"`
-		Out        *int `json:"out_channels"`
-	}
+	c := struct {
+		InputSize  int `json:"input_size"`
+		HiddenSize int `json:"hidden_size"`
+		NumLayers  int `json:"num_layers"`
+		In         int `json:"in_channels"`
+		Out        int `json:"out_channels"`
+	}{In: 1, Out: 1}
 	if err := json.Unmarshal(config, &c); err != nil {
 		return nil, err
 	}
-	if c.InputSize != 1 || c.In != nil && *c.In != 1 || c.Out != nil && *c.Out != 1 {
-		return nil, errors.New("only LSTMs of one input and one output are supported")
-	}
-	if c.HiddenSize < 1 || c.NumLayers < 1 {
-		return nil, errors.New("an LSTM without cells")
+	if c.HiddenSize < 1 || c.NumLayers < 1 || c.InputSize != c.In || c.In < 1 || c.Out < 1 {
+		return nil, errors.New("an LSTM without cells or inputs")
 	}
 	r := &weights{w: w}
-	l := &lstm{}
-	h := c.HiddenSize
-	for i := range c.NumLayers {
-		in := h
-		if i == 0 {
-			in = c.InputSize
+	l := &lstm{in: c.In, out: c.Out}
+	h, inputs := c.HiddenSize, c.In
+	for range c.NumLayers {
+		x := &layerLSTM{inputs: inputs, hidden: h, cells: (h + 3) &^ 3}
+		x.y, x.c, x.x = make([]float32, 4*x.cells), make([]float32, x.cells), make([]float32, 1+inputs+x.cells)
+		columns := 1 + inputs + h
+		x.w = make([]float32, 4*x.cells*columns)
+		put := func(g, column int, v float32) {
+			if g/h != 2 { // a sigmoid
+				v *= 0.5
+			}
+			row := g/h*x.cells + g%h
+			x.w[(row/16*columns+column)*16+row%16] = v
 		}
-		x := &cell{inputs: in, hidden: h, gates: make([]float32, 4*h), xh: make([]float32, in+h), c: make([]float32, h)}
-		x.w = r.take(4 * h * (in + h))
-		x.b = r.take(4 * h)
-		copy(x.xh[in:], r.take(h))
+		raw, bias := r.take(4*h*(inputs+h)), r.take(4*h)
+		for g := range 4 * h {
+			put(g, 0, bias[g])
+			for i := range inputs + h {
+				put(g, 1+i, raw[g*(inputs+h)+i])
+			}
+		}
+		x.x[0] = 1
+		copy(x.x[1+inputs:], r.take(h))
 		copy(x.c, r.take(h))
-		x.rest = make([]float32, 2*h)
-		l.cells = append(l.cells, x)
+		l.layers = append(l.layers, x)
+		inputs = h
 	}
-	l.head = r.take(h)
-	l.bias = r.take(1)[0]
+	heads := r.take(c.Out * h)
+	biases := r.take(c.Out)
+	for o := range c.Out {
+		l.head = append(append(l.head, heads[o*h:(o+1)*h]...), biases[o])
+	}
 	return l, r.check()
 }
 
-func (c *cell) step() {
-	n := len(c.xh)
-	xh := c.xh
-	for g := range c.gates {
-		w := c.w[g*n : g*n+n]
-		w = w[:len(xh)]
-		var a, b float32
-		j := 0
-		for ; j+1 < len(w); j += 2 {
-			a += w[j] * xh[j]
-			b += w[j+1] * xh[j+1]
-		}
-		if j < len(w) {
-			a += w[j] * xh[j]
-		}
-		c.gates[g] = a + b + c.b[g]
-	}
-	h := c.hidden
-	for i := range h {
-		c.c[i] = fastSigmoid(c.gates[h+i])*c.c[i] + fastSigmoid(c.gates[i])*fastTanh(c.gates[2*h+i])
-	}
-	for i := range h {
-		c.xh[c.inputs+i] = fastSigmoid(c.gates[3*h+i]) * fastTanh(c.c[i])
-	}
-}
-
-func (l *lstm) run(x, y []float32, _ int) {
-	for t, v := range x {
-		in := v
-		if in != in || math.IsInf(float64(in), 0) {
-			in = 0
-		}
-		l.cells[0].xh[0] = in
-		for i, c := range l.cells {
-			if i > 0 {
-				copy(c.xh[:c.inputs], l.cells[i-1].xh[l.cells[i-1].inputs:])
+func (l *lstm) run(x []float32, xs int, y []float32, ys, n int) {
+	for t := range n {
+		first := l.layers[0]
+		for i := range l.in {
+			v := x[i*xs+t]
+			if v-v != 0 {
+				v = 0 // it would never forget it
 			}
-			c.step()
+			first.x[1+i] = v
 		}
-		last := l.cells[len(l.cells)-1]
-		out := float32(0)
-		for i, w := range l.head {
-			out += w * last.xh[last.inputs+i]
+		for i, c := range l.layers {
+			if i > 0 {
+				before := l.layers[i-1]
+				copy(c.x[1:1+c.inputs], before.x[1+before.inputs:])
+			}
+			gates(&c.y[0], &c.w[0], &c.x[0], len(c.y), 1+c.inputs+c.hidden)
+			cells(&c.y[0], &c.c[0], &c.x[1+c.inputs], c.cells, tanhConstants)
 		}
-		y[t] = out + l.bias
+		last := l.layers[len(l.layers)-1]
+		h := last.x[1+last.inputs:][:last.hidden]
+		for o := range l.out {
+			w := l.head[o*(len(h)+1):][:len(h)+1]
+			sum := w[len(h)]
+			for i, v := range h {
+				sum += w[i] * v
+			}
+			y[o*ys+t] = sum
+		}
 	}
 }
 
-func (l *lstm) outputs() int { return 1 }
+func (l *lstm) inputs() int  { return l.in }
+func (l *lstm) outputs() int { return l.out }
 
-// warmup is half a second, as in NeuralAmpModelerCore: an LSTM comes to
-// rest only slowly.
-func (l *lstm) warmup() int { return Rate / 2 }
-
-func (l *lstm) settle() {
-	for _, c := range l.cells {
-		copy(c.rest, c.xh[c.inputs:])
-		copy(c.rest[c.hidden:], c.c)
-	}
+// settle takes up to half a second, as in NeuralAmpModelerCore: an LSTM comes
+// to rest only slowly.
+func (l *lstm) settle(x []float32) []float32 {
+	return hold(l, x, Rate/2, func() bool {
+		still := true
+		for _, c := range l.layers {
+			still = still && slices.Equal(c.c, c.restC) && slices.Equal(c.x, c.restX)
+			c.restX, c.restC = append(c.restX[:0], c.x...), append(c.restC[:0], c.c...)
+		}
+		return still
+	})
 }
 
 func (l *lstm) reset() {
-	for _, c := range l.cells {
-		copy(c.xh[c.inputs:], c.rest)
-		copy(c.c, c.rest[c.hidden:])
+	for _, c := range l.layers {
+		copy(c.x, c.restX)
+		copy(c.c, c.restC)
 	}
 }

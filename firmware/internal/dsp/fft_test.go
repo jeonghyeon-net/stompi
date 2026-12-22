@@ -39,7 +39,7 @@ func dft(x []complex128) []complex128 {
 
 func TestFFT(t *testing.T) {
 	r := rand.New(rand.NewPCG(5, 6))
-	for n := 64; n <= 32768; n *= 2 {
+	for n := 64; n <= 1<<17; n *= 2 {
 		x, z := make([]float32, n), make([]complex128, n)
 		for i := range x {
 			x[i] = r.Float32()*2 - 1
