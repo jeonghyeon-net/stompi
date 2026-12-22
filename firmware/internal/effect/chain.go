@@ -30,7 +30,7 @@ type Slot struct {
 	level  float32 // of the block against its input, going towards on
 	gone   atomic.Bool
 
-	cost, spent time.Duration // of a block of frames, on average and in the one being measured
+	cost time.Duration // that it takes to play a block while it is on
 }
 
 // NewSlot makes a slot for a block, with values for its knobs.
@@ -46,6 +46,21 @@ func NewSlot(id uint32, k *Kind, b Block, on bool, values []float32) *Slot {
 	}
 	s.on.Store(on)
 	return s
+}
+
+// Warm plays a moment of silence before the slot joins a chain, and learns
+// from it how long the block takes.
+func (s *Slot) Warm() {
+	var l, r [MaxFrames]float32
+	ctx := &Context{Tempo: 120}
+	for i := range s.values {
+		s.values[i] = s.Get(i)
+	}
+	for range 8 {
+		start := time.Now()
+		s.play(l[:Frames], r[:Frames], s.Twin != nil, ctx)
+		s.cost = time.Since(start)
+	}
 }
 
 // Set turns a knob, within its range.
@@ -105,8 +120,8 @@ func (c *Chain) process(from, to int, l, r []float32, ctx *Context, timed bool) 
 			stereo = true
 		}
 		s.process(l, r, stereo, ctx)
-		if timed {
-			s.spent += time.Since(start)
+		if timed && !s.gone.Load() {
+			s.cost += (time.Since(start) - s.cost) / 4
 		}
 	}
 }

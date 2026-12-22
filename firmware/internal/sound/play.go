@@ -6,11 +6,13 @@ import (
 	"log"
 	"time"
 
+	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/pisound"
 )
 
-// frames is the size of a block: 64 frames, 1.3 ms.
-const frames = 64
+// frames is the size of a block. The sound comes out two blocks after it went
+// in, so 32 make 1.3 ms. The converters take no less.
+const frames = effect.Frames
 
 // Play runs the sound, block by block.
 func (s *Sound) Play() error {

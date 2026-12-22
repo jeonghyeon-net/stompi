@@ -5,47 +5,75 @@ import (
 	"time"
 )
 
-// A long chain is worked on by up to most cores at once, without any delay for
-// it: the block of frames is cut into slices, and while one core has a slice
-// go through the first slots, the next one has the slice before it go through
-// the slots after them.
+// A chain that is too much for one core goes to up to most of them. Each has
+// a stage, some slots in a row, and all work at the same time: the first on
+// the block that just came in, the next on what the first made of the block
+// before. So every core more adds the time of one block to the delay.
 const (
-	most   = 3 // the fourth core is for everything that is not sound
-	pieces = 4
+	most = 3    // the fourth core is for everything that is not sound
+	full = 0.55 // the share of a block's time that a core is planned for
 )
+
+// plan is how the slots of a chain go to the cores.
+type plan struct {
+	stages int
+	from   [most + 1]int // the first slot of each stage
+}
+
+// plan shares out the slots, each core about the same work.
+func (c *Chain) plan(block time.Duration) (p plan) {
+	var all time.Duration
+	for _, s := range c.Slots {
+		all += s.cost
+	}
+	p.stages = min(1+int(float64(all)/float64(block)/full), most, max(len(c.Slots), 1))
+	var sum time.Duration
+	stage := 1
+	for i, s := range c.Slots {
+		for stage < p.stages && sum+s.cost/2 >= all*time.Duration(stage)/time.Duration(p.stages) {
+			p.from[stage] = i
+			stage++
+		}
+		sum += s.cost
+	}
+	for ; stage <= most; stage++ {
+		p.from[stage] = len(c.Slots)
+	}
+	return p
+}
 
 // crew is the cores that work on a chain.
 type crew struct {
-	wake  [most]chan struct{}
-	ready [most]atomic.Bool  // a stage of the block that nobody has taken yet
-	done  [most]atomic.Int32 // the slices that went through a stage
-
+	plan
 	chain  *Chain
-	stages int
-	from   [most + 1]int // the first slot of each stage
-	blocks int           // that the chain has played
-	timed  bool          // whether the slots measure this one
+	blocks int
+	ctx    *Context
+	sound  [most][2][MaxFrames]float32 // the block in each stage
+	n      int                         // its frames
 
-	l, r []float32
-	ctx  *Context
+	wake  [most]chan struct{}
+	ready [most]atomic.Bool // a stage that nobody has begun
+	done  [most]atomic.Bool
+}
+
+// take makes a chain the one that plays. Unless everything that sounds goes on
+// as before, the sound must have been faded out.
+func (c *crew) take(chain *Chain, p plan) {
+	if c.stages > 1 || p.stages > 1 {
+		c.sound = [most][2][MaxFrames]float32{}
+	}
+	c.chain, c.plan = chain, p
 }
 
 // process sends a block of frames through the chain, and reports whether r
 // has any sound.
-func (c *crew) process(chain *Chain, l, r []float32, ctx *Context) (stereo bool) {
-	if c.chain != chain {
-		c.chain, c.blocks = chain, 0
-	}
-	if c.blocks <= 1 || c.blocks%512 == 1 {
-		c.plan(time.Duration(len(l)) * time.Second / Rate)
-	}
-	c.timed = c.blocks%64 == 0
+func (c *crew) process(l, r []float32, ctx *Context) (stereo bool) {
+	c.n, c.ctx = len(l), ctx
 	c.blocks++
-	c.l, c.r, c.ctx = l, r, ctx
-	for s := range c.stages {
-		c.done[s].Store(0)
-	}
-	for s := 1; s < c.stages; s++ {
+	last := c.stages - 1
+	for s := last; s > 0; s-- {
+		c.sound[s] = c.sound[s-1]
+		c.done[s].Store(false)
 		c.ready[s].Store(true)
 		if c.wake[s] == nil {
 			c.wake[s] = make(chan struct{}, 1)
@@ -56,49 +84,20 @@ func (c *crew) process(chain *Chain, l, r []float32, ctx *Context) (stereo bool)
 		default:
 		}
 	}
+	copy(c.sound[0][0][:], l)
 	c.stage(0)
-	for s := 1; s < c.stages; s++ {
+	for s := 1; s <= last; s++ {
 		if c.ready[s].CompareAndSwap(true, false) {
 			c.stage(s) // its core has something else to do
 		}
 	}
-	for c.stages > 1 && c.done[c.stages-1].Load() < pieces {
-	}
-	if c.timed {
-		for _, s := range chain.Slots {
-			if s.cost == 0 || c.blocks == 1 {
-				s.cost = s.spent
-			}
-			s.cost += (s.spent - s.cost) / 4
-			s.spent = 0
+	for s := 1; s <= last; s++ {
+		for !c.done[s].Load() {
 		}
 	}
-	return chain.stereo(len(chain.Slots))
-}
-
-// plan shares the slots out to as few cores as the time they take needs, each
-// with about the same work. A slot that is new counts as a heavy one.
-func (c *crew) plan(block time.Duration) {
-	var all time.Duration
-	for _, s := range c.chain.Slots {
-		if s.cost == 0 {
-			s.cost = block / 16
-		}
-		all += s.cost
-	}
-	c.stages = 1 + min(int(all*4/block), most-1)
-	var sum time.Duration
-	stage := 1
-	for i, s := range c.chain.Slots {
-		for stage < c.stages && sum+s.cost/2 >= all*time.Duration(stage)/time.Duration(c.stages) {
-			c.from[stage] = i
-			stage++
-		}
-		sum += s.cost
-	}
-	for ; stage <= most; stage++ {
-		c.from[stage] = len(c.chain.Slots)
-	}
+	copy(l, c.sound[last][0][:])
+	copy(r, c.sound[last][1][:])
+	return c.chain.stereo(len(c.chain.Slots))
 }
 
 func (c *crew) help(s int) {
@@ -109,21 +108,8 @@ func (c *crew) help(s int) {
 	}
 }
 
-// stage has every slice go through the slots of a stage.
 func (c *crew) stage(s int) {
-	n := pieces
-	if c.stages == 1 {
-		n = 1
-	}
-	size := len(c.l) / n
-	for i := range n {
-		for s > 0 && int(c.done[s-1].Load()) <= i {
-		}
-		to := (i + 1) * size
-		if i == n-1 {
-			to = len(c.l)
-		}
-		c.chain.process(c.from[s], c.from[s+1], c.l[i*size:to], c.r[i*size:to], c.ctx, c.timed)
-		c.done[s].Add(1)
-	}
+	sound := &c.sound[s]
+	c.chain.process(c.from[s], c.from[s+1], sound[0][:c.n], sound[1][:c.n], c.ctx, c.blocks%64 == 0)
+	c.done[s].Store(true)
 }

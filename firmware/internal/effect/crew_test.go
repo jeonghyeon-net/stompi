@@ -6,12 +6,11 @@ import (
 	"time"
 )
 
-// Several cores make the same sound as one, also when the stages move.
+// Several cores make the same sound as one, a block later for each more.
 func TestCrew(t *testing.T) {
-	kinds := []string{"compressor", "overdrive", "eq", "chorus", "phaser", "delay", "reverb", "level"}
 	chain := func() *Chain {
 		c := &Chain{}
-		for i, name := range kinds {
+		for i, name := range []string{"compressor", "overdrive", "eq", "chorus", "phaser", "delay", "reverb", "level"} {
 			k := Find(name)
 			c.Slots = append(c.Slots, NewSlot(uint32(i+1), k, k.New(), true, nil))
 		}
@@ -20,32 +19,28 @@ func TestCrew(t *testing.T) {
 		}
 		return c
 	}
-	one, many := chain(), chain()
-	var c crew
-	ctx := &Context{Tempo: 120}
-	guitar := testSound
-	const n = 64
-	var worst float64
-	for at := 0; at+n <= len(guitar); at += n {
-		var l, r, l2, r2 [n]float32
-		copy(l[:], guitar[at:])
-		copy(l2[:], guitar[at:])
-		for from := 0; from < n; from += n / pieces {
-			one.Process(l[from:from+n/pieces], r[from:from+n/pieces], ctx)
+	for stages := 1; stages <= most; stages++ {
+		one, many := chain(), chain()
+		for _, s := range many.Slots {
+			s.cost = 100 * time.Microsecond
 		}
-		for i, s := range many.Slots {
-			s.cost = time.Duration(1+(at/n/50+i)%5) * 100 * time.Microsecond
+		var c crew
+		c.take(many, many.plan(1550*time.Microsecond/time.Duration(stages)))
+		if c.stages != stages {
+			t.Fatalf("%d stages, not %d", c.stages, stages)
 		}
-		c.blocks = 1 // plan again
-		if c.process(many, l2[:], r2[:], ctx); c.stages != most {
-			t.Fatalf("%d stages", c.stages)
+		ctx, late := &Context{Tempo: 120}, (stages-1)*Frames
+		want := make([]float32, len(testSound)+late)
+		for at := 0; at+Frames <= len(testSound); at += Frames {
+			var l, r, r2 [Frames]float32
+			copy(l[:], testSound[at:])
+			one.Process(l[:], r2[:], ctx)
+			copy(want[at+late:], l[:])
+			copy(l[:], testSound[at:])
+			if c.process(l[:], r[:], ctx); l != [Frames]float32(want[at:]) {
+				t.Fatalf("differs with %d stages at frame %d", stages, at)
+			}
 		}
-		for i := range l {
-			worst = max(worst, math.Abs(float64(l[i]-l2[i])), math.Abs(float64(r[i]-r2[i])))
-		}
-	}
-	if worst != 0 {
-		t.Errorf("differs by %g", worst)
 	}
 }
 

@@ -137,6 +137,11 @@ func (r *Rig) play(chain []*proto.Block, dip bool) error {
 			s.Twin = r.block(s.Kind, chain[slices.Index(next.Slots, s)].File)
 		}
 	}
+	for _, s := range next.Slots {
+		if r.slots[s.ID] == nil {
+			s.Warm()
+		}
+	}
 	r.engine.Use(next, dip)
 	r.slots = slots
 	r.state.Change(func(n *proto.RigState) {

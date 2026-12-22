@@ -32,6 +32,9 @@ type Param struct {
 	Log      bool     // a knob for Hz or ms, which turns in ratios
 }
 
+// Frames is how many frames the audio loop takes at a time.
+const Frames = 32
+
 // Block changes the sound. Process runs in the audio loop: it may not
 // allocate, wait, or take a lock. p holds the values of the Params.
 type Block interface {
