@@ -74,7 +74,7 @@
    "role": "frames",
    "note": "the whole window with its slats; put it at `window` of rotary and show frame k = turn / 15 mod 12",
    "step": 15.0,
-   "bytes": 44544
+   "bytes": 60270
   },
   "hub": {
    "w": 22,
@@ -225,14 +225,14 @@
    "h": 844,
    "px": 2.0,
    "role": "picture",
-   "bytes": 7270
+   "bytes": 7318
   },
   "stompi": {
    "w": 340,
    "h": 200,
    "px": 3.0,
    "role": "picture",
-   "bytes": 33368
+   "bytes": 66228
   },
   "treadle": {
    "w": 214,
