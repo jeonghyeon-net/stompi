@@ -87,6 +87,7 @@ func (t *tank) read(count int, tuning tuning) {
 		t.at[c] = to
 	}
 	level := 0.9 * evened(pass(0.5*(t.lengths[0]+t.lengths[3])*t.size, tuning.decay))
+	level = risen(t.level, level, count)
 	if t.level == 0 {
 		t.level = level
 	}
@@ -107,6 +108,15 @@ func again(knob, frames, seconds float32) float32 {
 // evened keeps most of what piles up in a loop away from its level: a long
 // tail is a little louder than a short one.
 func evened(gain float32) float32 { return signal.Exp2(0.35 * signal.Log2(1-gain*gain)) }
+
+// risen lets the level of a loop rise to a new one in about half a second, or a
+// long tail would burst out as its decay is turned down.
+func risen(from, to float32, count int) float32 {
+	if from == 0 || to < from {
+		return to
+	}
+	return from + min(float32(count)/(0.4*Rate), 1)*(to-from)
+}
 
 // smoothing is the gain of a low pass y += pole (x - y).
 func smoothing(frequency float32) float32 { return 1 - signal.Exp2(-9.064720*frequency/Rate) }
@@ -139,6 +149,7 @@ func (t *tank) play(left, right []float32, tuning tuning) {
 type diffuser struct {
 	rings  [2][6]*signal.Ring
 	frames [2][6]int
+	gain   float32 // on its way to where it should be
 }
 
 // newDiffuser makes one whose echoes are up to so many milliseconds apart.
@@ -156,10 +167,14 @@ func newDiffuser(longest float32) *diffuser {
 // play smears left and right. No echo of its own lasts longer than a decay in
 // seconds, or it would ring on alone behind a short tail.
 func (d *diffuser) play(left, right []float32, gain, decay float32) {
+	if d.gain == 0 {
+		d.gain = gain
+	}
+	d.gain += 0.06 * (gain - d.gain)
 	for side, samples := range [2][]float32{left, right} {
 		for i, ring := range d.rings[side] {
 			frames := d.frames[side][i]
-			ring.Allpass(samples, frames, min(gain, pass(float32(frames), decay)), 1)
+			ring.Allpass(samples, frames, min(d.gain, pass(float32(frames), decay)), 1)
 		}
 	}
 }

@@ -82,12 +82,12 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 	for i := range s.filter {
 		s.filter[i].Tune(0.4*clock, 0.707)
 	}
-	drive := signal.Gain(knobs[3])
+	drive, level := signal.Gain(knobs[3]), signal.Gain(-0.75*knobs[3])
 	var gain [4]float32
 	for i, n := range lowFidelityLengths {
 		gain[i] = 0.5 * pass(float32(n+lowFidelityTurns[i])*Rate/knobs[0], knobs[2])
 	}
-	out := 1.3 * signal.Gain(-0.75*knobs[3]) * evened(2*gain[1])
+	out := 1.3 * evened(2*gain[1])
 	// the loudness falls as the knob has it, whatever the tail does, so that
 	// no tail stays stuck on a step
 	s.loud *= pass(frames, knobs[2])
@@ -98,7 +98,7 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 		if s.phase += clock / Rate; s.phase >= 1 {
 			s.phase--
 			s.was = s.is
-			in := [2]float32{signal.Tanh(drive * tone), signal.Tanh(drive * b)}
+			in := [2]float32{level * signal.Tanh(drive*tone), level * signal.Tanh(drive*b)}
 			for side := range in {
 				s.loud = max(s.loud, in[side], -in[side])
 				for j := range s.smears[side] {

@@ -17,6 +17,7 @@ func init() {
 // feed each other, with his lengths and taps. Each side comes in at the half
 // that it is heard from first.
 type plate struct {
+	level  float32
 	first  *diffuser
 	halves [2]plateHalf
 	sweep  float32
@@ -97,7 +98,8 @@ func (s *plate) play(left, right, knobs []float32, _ *Context) {
 	}
 	clear(left)
 	clear(right)
-	level := 1.25 * evened(loop)
+	level := risen(s.level, 1.25*evened(loop), count)
+	s.level = level
 	for i, samples := range [2][]float32{left, right} {
 		own, other, at := &s.halves[i], &s.halves[1-i], plateTaps[i]
 		for j, frames := range at {
