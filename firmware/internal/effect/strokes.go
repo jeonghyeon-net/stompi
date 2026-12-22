@@ -3,18 +3,18 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 // strokes tells when strings are struck, also when they are struck again and again
-// while they ring, which picks does not hear. A pick first damps a string and then sets it
-// free, in all of its overtones at once; strings that beat against each other come and go
-// in one band now and in another then. So it is the mean of eight bands, in octaves, that
-// has to rise. It runs at half the rate.
+// while they ring, which picks does not hear. A stroke makes the high overtones louder,
+// all at once; strings that beat against each other come and go in one band now and in
+// another then. So it is the mean of the three highest of eight bands, in octaves, that
+// has to rise, or that of all by more, as a dull guitar has few highs. It runs at half
+// the rate.
 type strokes struct {
 	waiting float32
 	half    bool
 	bands   [8]signal.StateVariable
 	sums    [9]float32     // of the power in this millisecond, by band and at last of all
-	powers  [10][9]float32 // of the last milliseconds
-	means   [40]float32    // of the bands, in octaves
-	rise    float32        // of their mean over the least of late
+	powers  [5][9]float32  // of the last milliseconds
+	means   [40][2]float32 // of all bands and of the highest, in octaves of power
 	whole   float32        // how loud everything was at most of late
 	frames  int
 	at      int
@@ -23,6 +23,9 @@ type strokes struct {
 }
 
 const strokeFrames = Rate / 2000 // a millisecond
+
+// strokeRises is by how much each of the means has to rise, 8.5 and 4.2 dB.
+var strokeRises = [2]float32{2.8, 1.4}
 
 func newStrokes() (strokes strokes) {
 	frequency := float32(600)
@@ -61,17 +64,20 @@ func (s *strokes) listen() {
 		}
 	}
 	s.whole = max(0.995*s.whole, powers[8])
-	var mean float32
-	for _, power := range powers[:8] {
-		mean += signal.Log2(power+0.008*s.whole+2e-6) / 16
+	var means [2]float32
+	for k, power := range powers[:8] {
+		level := signal.Log2(power + 0.004*s.whole + 8e-6)
+		means[0] += level / 8
+		if k > 4 {
+			means[1] += level / 3
+		}
 	}
-	least := mean
-	for _, before := range s.means {
-		least = min(least, before)
+	least := means
+	for i := range s.means {
+		least[0], least[1] = min(least[0], s.means[i][0]), min(least[1], s.means[i][1])
 	}
-	s.means[s.at%len(s.means)] = mean
-	s.rise = mean - least
-	if s.gap++; s.rise > 0.75 && s.gap > 70 {
+	s.means[s.at%len(s.means)] = means
+	if s.gap++; s.gap > 70 && (means[0]-least[0] > strokeRises[0] || means[1]-least[1] > strokeRises[1]) {
 		s.gap = 0
 		s.onsets++
 	}

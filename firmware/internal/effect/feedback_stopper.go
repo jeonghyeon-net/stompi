@@ -135,9 +135,14 @@ func (f *feedbackStopper) listen(knobs []float32) {
 	f.found = most
 	f.looks++
 	f.grown = f.grown || f.grows(most, next) > 9-6*sensitivity
-	if patience := 5 - int(4*sensitivity); f.stays(most, 3) && (f.grown && f.looks > patience || f.looks > 180-int(120*sensitivity)) {
+	// a note that dies slowly is no howl, but a howl that a filter holds already may sink
+	frequency, patience, sinking := exact*howlRate/howlSize, 9-int(6*sensitivity), float32(0.05)
+	if f.stopping(frequency, knobs[2]) {
+		patience, sinking = 5-int(4*sensitivity), 0.5
+	}
+	if f.stays(most, 3, sinking) && f.stays(most, 5, sinking) && (f.grown && f.looks > patience || f.looks > 180-int(120*sensitivity)) {
 		f.looks -= 3
-		f.stop(exact*howlRate/howlSize, knobs)
+		f.stop(frequency, knobs)
 	}
 }
 
@@ -151,10 +156,20 @@ func (f *feedbackStopper) grows(bin int, rest float32) (most float32) {
 	return most
 }
 
-// stays reports whether a tone has not become softer in some looks.
-func (f *feedbackStopper) stays(bin, looks int) bool {
+// stopping reports whether a filter turns a tone down already.
+func (f *feedbackStopper) stopping(frequency, width float32) bool {
+	for i := range f.filters {
+		if filter := &f.filters[i]; filter.decibels < 0 && near(filter.frequency, frequency, 0.03*width) {
+			return true
+		}
+	}
+	return false
+}
+
+// stays reports whether a tone has not become softer in some looks, but for some dB.
+func (f *feedbackStopper) stays(bin, looks int, sinking float32) bool {
 	past := &f.levels[(f.look+howlMemory-looks)%howlMemory]
-	return max(past[bin-1], past[bin], past[bin+1]) < f.levels[f.look%howlMemory][bin]+0.5
+	return max(past[bin-1], past[bin], past[bin+1]) < f.levels[f.look%howlMemory][bin]+sinking
 }
 
 // peakAbout returns the loudest of the bins around a place.

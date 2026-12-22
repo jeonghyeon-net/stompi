@@ -79,6 +79,9 @@ func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 	// what rings on longer is louder
 	long := float32(math.Pow(float64(60/knobs[4]), 0.14))
 	root := octave + c2 + 2 + float32(note)/12
+	if note < 12 { // whose overtones miss those of the guitar
+		long *= 1.7
+	}
 	for i, sample := range samples {
 		if note == 12 {
 			v.picks.next(sample)
@@ -108,7 +111,7 @@ func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 				v.chord[j] += quick * away
 				v.steps[j] = signal.Exp2(v.root+v.chord[j]/12) / Rate
 			}
-			step := v.steps[j]
+			step := 0.998 * v.steps[j]
 			for k := range 2 { // two a few cents apart
 				phase := &v.phases[2*j+k]
 				step *= 1 + 0.004*float32(k)
@@ -168,7 +171,7 @@ func (v *vocoder) semitone() float32 {
 		patience *= 5
 	}
 	if v.other > patience {
-		v.held = float32(math.Round(float64(heard)))
+		v.held = float32(math.Round(float64(heard-12*c2))) + 12*c2
 	}
 	return v.held
 }
