@@ -55,8 +55,8 @@ func (o *organ) sing(chord *chordVoices) (left, right float32) {
 	var sum float32
 	for _, k := range chord.playing[:chord.count] {
 		voice := &chord.voices[k]
-		fifth := voice.half.times(voice.wave) // one and a half times the pitch
-		sum += voice.gain * (o.bars[0]*voice.half.sine + o.bars[1]*fifth.sine + voice.sing(&wheels))
+		fifth := voice.under.times(voice.wave) // one and a half times the pitch
+		sum += voice.gain * (o.bars[0]*voice.under.sine + o.bars[1]*fifth.sine + voice.sing(&wheels))
 	}
 	sum *= 1.9 * chord.lift
 	sum = blend(sum, 0.2*signal.Tanh(10*sum), o.drive)
@@ -72,7 +72,7 @@ func (o *organ) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		count := min(len(left), span)
 		smoothed := o.knobs.span(knobs)
 		bar := func(at int, level float32) float32 { return level * raised(smoothed[at]/100) }
-		o.bars = [2]float32{bar(0, 1), bar(1, 1.8)}
+		o.bars = [2]float32{bar(0, 0.85), bar(1, 1.8)}
 		o.wheels = [8]float32{bar(2, 1), bar(3, 1), bar(4, 1.4), bar(5, 1), bar(5, 0.5), bar(5, 0.6), 0, bar(5, 0.8)}
 		o.drive = smoothed[8] / 100
 		phase := o.scanner.Next(6.9 * float32(count))

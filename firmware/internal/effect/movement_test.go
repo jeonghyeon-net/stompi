@@ -160,6 +160,29 @@ func TestChordVoices(t *testing.T) {
 	}
 }
 
+// A sub octave never silences a string that plays the same note, however both are struck.
+func TestSubOctaveStays(t *testing.T) {
+	in, turned := strum(0.25, 220), float32(1)
+	low := strum(0.25, 110)
+	for len(in) < 3*Rate {
+		for i, v := range in[:len(low)] {
+			in = append(in, v+turned*low[i])
+		}
+		turned = -turned
+	}
+	for _, name := range []string{"organ", "chord-synthesizer"} {
+		output := playWith(Find(name), Find(name).New(), in, 120, nil)
+		least, most := math.Inf(1), 0.0
+		for at := Rate; at < len(in); at += Rate / 4 {
+			level := toneIn(output[at+Rate/20:at+Rate/4], 110)
+			least, most = min(least, level), max(most, level)
+		}
+		if most > 1.6*least {
+			t.Errorf("%s: the lowest note is %.1f dB louder in some strokes than in others", name, 20*math.Log10(most/least))
+		}
+	}
+}
+
 // Strings that ring on and beat against each other do not strike a bell again, and one
 // that a finger hammers on without a pick does.
 func TestBellsAreStruckOnce(t *testing.T) {

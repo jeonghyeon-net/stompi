@@ -81,7 +81,7 @@ func (c *choir) sing(chord *chordVoices) (left, right float32) {
 			voice.part = buzzing(0.5*voice.frequency, c.bright)
 		}
 		part, wave := voice.part, voice.wave
-		throats += voice.gain * (wave.buzz(part*part) + c.low*voice.half.buzz(part) + c.high*wave.times(wave).buzz(part*part*part*part))
+		throats += voice.gain * (wave.buzz(part*part) + c.low*voice.under.buzz(part) + c.high*wave.times(wave).buzz(part*part*part*part))
 	}
 	throats *= chord.lift
 	var sum float32

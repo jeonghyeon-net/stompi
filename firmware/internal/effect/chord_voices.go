@@ -64,6 +64,8 @@ type chordVoice struct {
 	wave        circle  // where in its period it is
 	turn        circle  // how far it goes in a frame
 	half        circle  // the wave an octave lower
+	under       circle  // that, turned over where it would silence a string that plays it
+	side, over  float32 // 1 or -1 for that, eased, and where it goes
 	gain, slope float32
 	part        float32 // see buzz
 	age         int     // frames since its note began
@@ -88,6 +90,7 @@ func newChordVoices() chordVoices {
 		chord.bands[k].pole, chord.bands[k].gain = circled(w).scaled(float32(r)), circled(turn).scaled(float32(2*g))
 		voice := &chord.voices[k]
 		voice.frequency, voice.wave, voice.half = float32(frequency), circled(0), circled(0)
+		voice.side, voice.over = 1, 1
 		for i := range voice.below {
 			voice.below[i] = -1
 			for j := range k {
@@ -181,6 +184,8 @@ func (c *chordVoices) hear(sample float32, touch *chordTouch) {
 		// half the angle lies in the middle of the last half and what it leaves of the whole
 		rest := voice.wave.times(circle{voice.half.cosine, -voice.half.sine})
 		voice.half = circle{0.5 * (voice.half.cosine + rest.cosine), 0.5 * (voice.half.sine + rest.sine)}.round()
+		voice.side += 0.004 * (voice.over - voice.side)
+		voice.under = voice.half.scaled(voice.side)
 		voice.gain += voice.slope
 		voice.age++
 	}
@@ -219,6 +224,17 @@ func (c *chordVoices) listen(touch *chordTouch) {
 			voice.turn = circled(2 * math.Pi * float64(voice.frequency) / chordRate)
 		}
 		voice.heard = heard
+		if octave := voice.below[0]; heard && octave > 0 {
+			low := &c.voices[octave]
+			for _, beside := range [2]int{octave - 1, octave + 1} {
+				if c.voices[beside].level > low.level {
+					low = &c.voices[beside]
+				}
+			}
+			if low.heard && voice.over*(low.wave.cosine*voice.half.cosine+low.wave.sine*voice.half.sine) < -0.2 {
+				voice.over = -voice.over
+			}
+		}
 		now := max(voice.gain, 0)
 		pace := touch.fall
 		if target > now {
