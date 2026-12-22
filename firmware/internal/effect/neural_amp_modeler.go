@@ -245,7 +245,7 @@ func (a *neuralAmpModeler) play(samples, right, knobs []float32) {
 		}
 		filtered(side, &tone[0], &tone[1], &tone[2], &tone[3])
 	}
-	wet, through := balance(knobs[10])
+	wet, through := blendOf(knobs[10])
 	for i := range samples {
 		a.fade = towards(a.fade, target, 1.0/fade)
 		g := a.output.next(loud) * curve(a.fade) * gains[i] * a.wet.next(wet)
