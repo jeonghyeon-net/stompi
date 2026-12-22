@@ -7,7 +7,7 @@ func init() {
 		About: "A tube and a transformer straight into the desk",
 		New:   func() Block { return newAmplifier(&studioChannel) },
 		Parameters: []Parameter{
-			percentKnob("gain", "Gain", 0, 30), switchKnob("tone", "Tone", 2, "flat", "wide", "hollow", "smooth", "lean"),
+			percentKnob("gain", "Gain", 0, 30), switchKnob("tone", "Tone", 3, "flat", "wide", "hollow", "smooth", "lean"),
 			percentKnob("iron", "Iron", 0, 40), percentKnob("squeeze", "Squeeze", 0, 50), percentKnob("air", "Air", 0, 50), levelParameter,
 		}})
 }
@@ -19,7 +19,7 @@ var studioTones = [...]struct{ low, frequency, quality, bell, high, level float3
 	{0, 700, 0.5, 0, 0, 0.8},
 	{3, 700, 0.35, -10, 3, 4},
 	{2, 700, 0.7, -24, 0, 5.5},
-	{3, 3500, 0.8, -11, 6, 0.7},
+	{3, 3500, 0.8, -11, 4, 0.2},
 	{-16, 700, 0.5, 0, 1, 6},
 }
 
