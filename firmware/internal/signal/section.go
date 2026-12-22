@@ -113,6 +113,23 @@ func Filter(samples []float32, sections ...*Section) {
 	}
 }
 
+// Answer is what sections make of a steady wave that turns by an angle every frame, given
+// as a point on the unit circle.
+func Answer(turn complex128, sections []Section) complex128 {
+	above, below := complex128(1), complex128(1)
+	for i := range sections {
+		var c [6]complex128
+		for j, v := range sections[i].now {
+			c[j] = complex(float64(v), 0)
+		}
+		first := turn - c[3]
+		whole := first*(turn-1+c[5]) + c[4]*c[4]
+		above *= c[0]*whole + c[1]*c[4]*(turn-1) + c[2]*(c[4]*c[4]+c[5]*first)
+		below *= whole
+	}
+	return above / below
+}
+
 func (s *Section) run(samples []float32) {
 	first, second, now := s.state[0], s.state[1], s.now
 	for i, v := range samples {

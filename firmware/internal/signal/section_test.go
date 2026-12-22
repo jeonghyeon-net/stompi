@@ -2,6 +2,7 @@ package signal
 
 import (
 	"math"
+	"math/cmplx"
 	"testing"
 )
 
@@ -28,6 +29,8 @@ func TestSectionShapes(t *testing.T) {
 			return one[0]
 		})
 		near(t, "a section", got, test.want, 0.1)
+		answer := Answer(cmplx.Rect(1, 2*math.Pi*test.at/Rate), []Section{section})
+		near(t, "the answer of a section", 20*math.Log10(cmplx.Abs(answer)), test.want, 0.1)
 	}
 }
 

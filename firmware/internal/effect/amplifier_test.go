@@ -182,6 +182,7 @@ func TestAmplifierClicks(t *testing.T) {
 		for i, parameter := range kind.Parameters {
 			for _, ends := range [][2]float32{{parameter.Min, parameter.Max}, {parameter.Max, parameter.Min}} {
 				out := play(kind.New(), kind, sine(220, 0.1, int(1.5*Rate)), func(frame int, knobs []float32) {
+					with(kind, map[string]float32{"second": 3})(0, knobs)
 					knobs[i] = ends[0]
 					if frame >= Rate/2 {
 						knobs[i] = ends[1]

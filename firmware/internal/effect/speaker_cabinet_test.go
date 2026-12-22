@@ -6,6 +6,16 @@ import (
 	"testing"
 )
 
+// The second microphone is heard once it is on, and best alone, away from where the first is.
+func init() {
+	setup("speaker-cabinet", "second", map[string]float32{"second-position": 100, "second-angle": 30, "balance": 100})
+	for _, knob := range []string{"second-position", "second-distance", "second-angle"} {
+		setup("speaker-cabinet", knob, map[string]float32{"second": 1, "balance": 100})
+	}
+	setup("speaker-cabinet", "second-delay", map[string]float32{"second": 1})
+	setup("speaker-cabinet", "balance", map[string]float32{"second": 4})
+}
+
 // recorded makes plucked strings as dark as a guitar comes out of its pickups.
 func recorded(samples []float32) []float32 {
 	low := pole(500, 1)
@@ -50,6 +60,59 @@ func TestSpeaker(t *testing.T) {
 				t.Errorf("%s with a %s is %.1f dB louder than the guitar", name, microphone, d)
 			}
 		}
+	}
+}
+
+// While the second microphone is off, or again off, nothing of it is heard, and the
+// knobs that presets know by their place stay where they were.
+func TestSecondMicrophoneOff(t *testing.T) {
+	kind, in := Find("speaker-cabinet"), recorded(guitar(2, 110, 196))
+	for i, name := range []string{"type", "microphone", "position", "distance", "angle", "drive", "room", "low", "high", "level"} {
+		if kind.Parameters[i].Name != name {
+			t.Errorf("knob %d is %s, not %s", i, kind.Parameters[i].Name, name)
+		}
+	}
+	want := play(kind.New(), kind, in, nil)
+	got := play(kind.New(), kind, in, func(frame int, knobs []float32) {
+		if knobs[10] = 0; frame >= Rate/8 && frame < Rate/2 {
+			knobs[10] = 3
+		}
+	})
+	for i, v := range want {
+		if d := math.Abs(float64(got[i] - v)); d > 0 && i < Rate/8 || d > 1e-5 && i > Rate {
+			t.Fatalf("frame %d is %.6f off", i, d)
+		}
+	}
+}
+
+// A second microphone makes the sound neither louder nor hollow, wherever it stands,
+// until its delay does.
+func TestSecondMicrophone(t *testing.T) {
+	kind, in := Find("speaker-cabinet"), recorded(guitar(2, 82.4, 146.8, 246.9))
+	loud := func(values map[string]float32) float64 {
+		return 20 * math.Log10(rootMeanSquare(play(kind.New(), kind, in, with(kind, values))))
+	}
+	for box, name := range boxNames {
+		alone := loud(map[string]float32{"type": float32(box)})
+		for second, microphone := range microphoneNames {
+			for _, balance := range []float64{0, 50, 100} {
+				values := map[string]float32{"type": float32(box), "second": float32(second + 1), "balance": float32(balance)}
+				if d := loud(values) - alone; math.Abs(d) > 0.6+balance/100 {
+					t.Errorf("%s with %v %% of a %s is %.1f dB louder", name, balance, microphone, d)
+				}
+			}
+		}
+	}
+	level := func(frequency float64, balance, delay float32) float64 {
+		return at(settled(kind, frequency, 0.01, map[string]float32{"second": 1, "second-distance": 40, "second-delay": delay, "balance": balance, "room": 0}), frequency)
+	}
+	for frequency := 100.0; frequency < 5000; frequency *= 1.2 {
+		if d := min(level(frequency, 0, 0), level(frequency, 100, 0)) - level(frequency, 50, 0); d > 2 {
+			t.Errorf("both leave a hole of %.1f dB at %.0f Hz", d, frequency)
+		}
+	}
+	if d := level(1000, 50, 0) - level(1000, 50, 0.5); d < 10 {
+		t.Errorf("a delay of half a wave takes only %.1f dB away", d)
 	}
 }
 

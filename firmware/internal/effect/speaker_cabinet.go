@@ -2,6 +2,7 @@ package effect
 
 import (
 	"math"
+	"math/cmplx"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
@@ -15,7 +16,7 @@ var (
 
 func init() {
 	register(&Kind{Name: "speaker-cabinet", Title: "Speaker Cabinet", Group: "cabinet",
-		About: "Speakers, a microphone and a room to place freely",
+		About: "Speakers, two microphones and a room to place freely",
 		New:   func() Block { return newSpeaker() },
 		Parameters: []Parameter{
 			switchKnob("type", "Speakers", 3, boxNames...),
@@ -28,6 +29,12 @@ func init() {
 			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 40, Max: 800, Default: 70, Log: true},
 			{Name: "high", Title: "High cut", Unit: "Hz", Min: 1000, Max: 16000, Default: 9000, Log: true},
 			levelParameter,
+			switchKnob("second", "Second microphone", 0, append([]string{"off"}, microphoneNames...)...),
+			percentKnob("second-position", "Second position", 0, 0).with("second", 1, 2, 3, 4, 5),
+			Parameter{Name: "second-distance", Title: "Second distance", Unit: "cm", Min: 1, Max: 100, Default: 4, Log: true}.with("second", 1, 2, 3, 4, 5),
+			Parameter{Name: "second-angle", Title: "Second angle", Unit: "°", Min: 0, Max: 60}.with("second", 1, 2, 3, 4, 5),
+			Parameter{Name: "second-delay", Title: "Second delay", Unit: "ms", Min: 0, Max: 1}.with("second", 1, 2, 3, 4, 5),
+			percentKnob("balance", "Balance", 0, 50).with("second", 1, 2, 3, 4, 5),
 		}})
 }
 
@@ -90,12 +97,14 @@ type microphoneSpot struct {
 	box, capsule        int
 	position, angle     float64 // from 0 to 1
 	distance, low, high float64
+	late                float64 // ms after a microphone that hears the speaker at once
 }
 
 // microphoneResponse is all that a spot does to the sound: filters, and the
 // paths from the next speaker and from the floor, which come later.
 type microphoneResponse struct {
 	filters [19]signal.Section
+	late    float32    // frames
 	delay   [2]float32 // frames
 	gain    [2]float32
 	level   float32
@@ -135,6 +144,10 @@ func (r *microphoneResponse) design(place microphoneSpot) {
 	add(signal.LowShelf, 200, flat, (1-10*near)*capsule.proximity)
 	add(signal.HighPass, place.low, flat, 0)
 	add(signal.LowPass, place.high, flat, 0)
+	r.late = 0
+	if place.late > 0 {
+		r.late = max(1, float32(place.late*Rate/1000))
+	}
 	power := 1.0
 	for i, way := range [2]float64{box.spread, 70} {
 		r.delay[i], r.gain[i] = 1, 0
@@ -148,6 +161,32 @@ func (r *microphoneResponse) design(place microphoneSpot) {
 	r.level = signal.Gain(box.trim+capsule.trim) / float32(math.Sqrt(power))
 }
 
+// coloring is what a response makes of waves from 80 Hz to 5 kHz, each as strong as in a guitar.
+type coloring [16]complex128
+
+func (r *microphoneResponse) coloring() (all coloring) {
+	for i := range all {
+		frequency := 80 * math.Pow(62.5, float64(i)/float64(len(all)-1))
+		turn := 2 * math.Pi * frequency / Rate
+		wave := func(frames float32) complex128 { return cmplx.Rect(1, -turn*float64(frames)) }
+		paths := 1 + complex(float64(r.gain[0]), 0)*wave(r.delay[0]) + complex(float64(r.gain[1]), 0)*wave(r.delay[1])
+		strength := float64(r.level) / math.Hypot(1, frequency/1400)
+		all[i] = complex(strength, 0) * wave(r.late) * paths * signal.Answer(cmplx.Rect(1, turn), r.filters[:])
+	}
+	return all
+}
+
+// match is the gain that makes a blend with another as loud as the first alone.
+func (first *coloring) match(second *coloring, balance float32) float32 {
+	var alone, both float64
+	for i, v := range first {
+		blend := v + complex(float64(balance), 0)*(second[i]-v)
+		alone += real(v * cmplx.Conj(v))
+		both += real(blend * cmplx.Conj(blend))
+	}
+	return float32(math.Sqrt(alone / both))
+}
+
 // microphone plays a sound through a response, and fades to another over 10 ms
 // while both run, when the spot moves.
 type microphone struct {
@@ -159,6 +198,12 @@ type microphone struct {
 }
 
 func newMicrophone() *microphone { return &microphone{past: signal.NewDelay(256), part: 1} }
+
+// forget has the next sound begin as the first did.
+func (c *microphone) forget() {
+	c.past.Clear()
+	*c = microphone{past: c.past, part: 1}
+}
 
 func (c *microphone) run(samples []float32, place microphoneSpot) {
 	if place != c.spot && c.part >= 1 {
@@ -195,9 +240,12 @@ func (c *microphone) run(samples []float32, place microphoneSpot) {
 }
 
 func (r *microphoneResponse) paths(value float32, past *signal.Delay) float32 {
+	if r.late > 0 {
+		value = past.Read(r.late)
+	}
 	for i, g := range r.gain {
 		if g > 0 {
-			value += g * past.Read(r.delay[i])
+			value += g * past.Read(r.late+r.delay[i])
 		}
 	}
 	return value * r.level
@@ -282,28 +330,65 @@ func (c *speakerRoom) next(left, right float32) (float32, float32) {
 	return backLeft, backRight
 }
 
+// speakerCabinet has two microphones. However far they stand, both hear the speaker
+// at the same moment, as players line them up, or one would hollow the other out:
+// only a knob moves them apart.
 type speakerCabinet struct {
-	cone        speakerCone
-	microphone  *microphone
-	walls       *speakerRoom
-	room, level signal.Smooth
-	ready       bool
+	cone          speakerCone
+	first, second *microphone
+	place         microphoneSpot // of the second
+	heard         [MaxFrames]float32
+	walls         *speakerRoom
+	spots         [2]microphoneSpot // that the colorings are of
+	colorings     [2]coloring
+	balance       signal.Smooth
+	match         signal.Smooth
+	room, level   signal.Smooth
+	ready         bool
 }
 
 func newSpeaker() *speakerCabinet {
-	return &speakerCabinet{microphone: newMicrophone(), walls: newSpeakerRoom()}
+	return &speakerCabinet{first: newMicrophone(), second: newMicrophone(), walls: newSpeakerRoom(), match: signal.Smooth{Value: 1}}
 }
 
 func (s *speakerCabinet) Process(samples, knobs []float32, _ *Context) {
-	// the further the microphone, the more it hears of the room
-	room, level := knobs[6]/100*(0.7+0.3*signal.Log2(knobs[3])/3.3), signal.Gain(knobs[9])
+	spot := func(capsule int, position, distance, angle, late float32) microphoneSpot {
+		return microphoneSpot{choice(knobs[0], len(boxes)), capsule, float64(position) / 100, float64(angle) / 60,
+			float64(distance), float64(knobs[7]), float64(knobs[8]), float64(late)}
+	}
+	second, balance, far := choice(knobs[10], len(capsules)+1), float32(0), signal.Log2(knobs[3])
+	if second > 0 {
+		balance = knobs[15] / 100
+		far += balance * (signal.Log2(knobs[12]) - far)
+		s.place = spot(second-1, knobs[11], knobs[12], knobs[13], knobs[14])
+	}
+	// the further the microphones, the more they hear of the room
+	room, level := knobs[6]/100*(0.7+0.3*far/3.3), signal.Gain(knobs[9])
 	level /= float32(math.Sqrt(float64(1 + 6.5*room*room))) // the walls make it no louder
 	if !s.ready {
-		s.ready, s.room.Value, s.level.Value = true, room, level
+		s.ready, s.balance.Value, s.room.Value, s.level.Value = true, balance, room, level
 	}
 	s.cone.run(samples, knobs[5])
-	s.microphone.run(samples, microphoneSpot{choice(knobs[0], len(boxes)), choice(knobs[1], len(capsules)), float64(knobs[2]) / 100, float64(knobs[4]) / 60,
-		float64(knobs[3]), float64(knobs[7]), float64(knobs[8])})
+	heard, both := s.heard[:len(samples)], second > 0 || s.balance.Value > 1e-4
+	if both {
+		copy(heard, samples)
+	}
+	s.first.run(samples, spot(choice(knobs[1], len(capsules)), knobs[2], knobs[3], knobs[4], 0))
+	if both {
+		s.second.run(heard, s.place)
+		for i, microphone := range [2]*microphone{s.first, s.second} {
+			if s.spots[i] != microphone.spot {
+				s.spots[i], s.colorings[i] = microphone.spot, microphone.next.coloring()
+			}
+		}
+		match := s.colorings[0].match(&s.colorings[1], balance)
+		for i, v := range heard {
+			samples[i] = s.match.Next(match) * (samples[i] + s.balance.Next(balance)*(v-samples[i]))
+		}
+	} else if s.balance.Value > 0 {
+		s.balance.Value, s.match.Value = 0, 1
+		s.second.forget()
+	}
 	s.walls.add(samples, &s.room, room)
 	s.level.Scale(samples, level)
 }
