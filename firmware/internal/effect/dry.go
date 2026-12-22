@@ -26,8 +26,8 @@ var dryAmplifier = amplifierCircuit{
 	sag: 0.004, recover: 0.04, low: 20, high: 7400, resonance: 110, voice: [3]float32{15, 14.5, 0.9}, middle: 1160, trim: -33.8,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, 160, 0.7071, 0)
-		amplifier.equalizer(knobs[2]+0.4*(100-knobs[2])*knobs[1], knobs[3]*(1-knobs[1]), knobs[4])
-		amplifier.presence(0.14*knobs[5] + 5*knobs[1])
+		amplifier.equalizer(knobs[2]+0.5*(100-knobs[2])*knobs[1], knobs[3]*(1-0.7*knobs[1]), knobs[4])
+		amplifier.presence(0.14*knobs[5] + 7*knobs[1])
 		gain := taper(knobs[0], -18, 30)
 		return amplifierSettings{gain: gain, bright: 0.6 * gain, corner: 900, drive: taper(knobs[6], -16, 20),
 			depth: 0.2 + 2*knobs[6]/100, level: knobs[7] + levelled(knobs[0], 4.9, -0.9) + levelled(knobs[6], 11.6, -4.9)}

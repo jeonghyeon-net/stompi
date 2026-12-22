@@ -22,9 +22,9 @@ var smoothLeadAmplifier = amplifierCircuit{
 	stack: &stackParts{250e3, 250e3, 25e3, 150e3, 330e-12, 100e-9, 50e-9}, after: 1,
 	sag: 0.015, recover: 0.2, low: 120, high: 2600, resonance: 95, voice: [3]float32{-1.8, -8.4, -10}, middle: 860, trim: -8.7,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
-		amplifier.equalizer(knobs[2], knobs[3]+knobs[1]*(100-knobs[3]), knobs[4])
+		amplifier.equalizer(knobs[2], knobs[3]+0.6*knobs[1]*(100-knobs[3]), knobs[4])
 		amplifier.presence(0.14 * knobs[5])
 		return amplifierSettings{gain: taper(knobs[0], -14, 26) * (1 + 2*knobs[1]), corner: 1000, drive: taper(knobs[6], -16, 14),
-			bias: 0.1, sag: 0.8, depth: 0.8, level: knobs[7] + levelled(knobs[0], 13, -6.6) + levelled(knobs[6], 7.9, -5.2)}
+			bias: 0.1, sag: 0.8, depth: 0.8, level: knobs[7] - 2.5*knobs[1] + levelled(knobs[0], 13, -6.6) + levelled(knobs[6], 7.9, -5.2)}
 	},
 }
