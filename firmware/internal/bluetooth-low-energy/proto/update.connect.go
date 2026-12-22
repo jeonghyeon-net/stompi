@@ -26,8 +26,6 @@ const (
 const (
 	// UpdateWatchProcedure is the procedure name of the Update's Watch RPC.
 	UpdateWatchProcedure = "/stompi.Update/Watch"
-	// UpdateUploadProcedure is the procedure name of the Update's Upload RPC.
-	UpdateUploadProcedure = "/stompi.Update/Upload"
 	// UpdateDownloadProcedure is the procedure name of the Update's Download RPC.
 	UpdateDownloadProcedure = "/stompi.Update/Download"
 	// UpdateRestartProcedure is the procedure name of the Update's Restart RPC.
@@ -40,13 +38,6 @@ var (
 			StreamType: connect.StreamTypeServer,
 			Schema:     File_update_proto.Services().ByName("Update").Methods().ByName("Watch"),
 			Procedure:  UpdateWatchProcedure,
-		}
-	})
-	updateUploadSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     File_update_proto.Services().ByName("Update").Methods().ByName("Upload"),
-			Procedure:  UpdateUploadProcedure,
 		}
 	})
 	updateDownloadSpec = sync.OnceValue(func() connect.Spec {
@@ -69,8 +60,6 @@ var (
 type UpdateClient interface {
 	// The state now, and again after every change.
 	Watch(context.Context, *emptypb.Empty) (UpdateWatchClientStream, error)
-	// Sends the next piece of an update file.
-	Upload(context.Context, *UploadRequest) (*emptypb.Empty, error)
 	// Gets the newest release from GitHub, if it is another one, or the file
 	// at url.
 	Download(context.Context, *DownloadRequest) (*emptypb.Empty, error)
@@ -108,8 +97,6 @@ func (s UpdateWatchClientStream) Close() error {
 type UpdateHandler interface {
 	// The state now, and again after every change.
 	Watch(context.Context, *emptypb.Empty, UpdateWatchServerStream) error
-	// Sends the next piece of an update file.
-	Upload(context.Context, *UploadRequest) (*emptypb.Empty, error)
 	// Gets the newest release from GitHub, if it is another one, or the file
 	// at url.
 	Download(context.Context, *DownloadRequest) (*emptypb.Empty, error)
@@ -122,7 +109,6 @@ func RegisterUpdateHandler(server *connect.Server, svc UpdateHandler) {
 	adapter := updateHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: updateWatchSpec(), Handler: adapter.watch},
-		connect.Method{Spec: updateUploadSpec(), Handler: adapter.upload},
 		connect.Method{Spec: updateDownloadSpec(), Handler: adapter.download},
 		connect.Method{Spec: updateRestartSpec(), Handler: adapter.restart},
 	)
@@ -150,10 +136,6 @@ func (UnimplementedUpdateHandler) Watch(context.Context, *emptypb.Empty, UpdateW
 	return connect.NewError(connect.CodeUnimplemented, "stompi.Update.Watch is not implemented")
 }
 
-func (UnimplementedUpdateHandler) Upload(context.Context, *UploadRequest) (*emptypb.Empty, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Update.Upload is not implemented")
-}
-
 func (UnimplementedUpdateHandler) Download(context.Context, *DownloadRequest) (*emptypb.Empty, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Update.Download is not implemented")
 }
@@ -172,14 +154,6 @@ func (c *updateClient) Watch(ctx context.Context, req *emptypb.Empty) (UpdateWat
 		return UpdateWatchClientStream{}, err
 	}
 	return UpdateWatchClientStream{stream: stream}, nil
-}
-
-func (c *updateClient) Upload(ctx context.Context, req *UploadRequest) (*emptypb.Empty, error) {
-	var res emptypb.Empty
-	if err := c.client.CallUnary(ctx, updateUploadSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
 }
 
 func (c *updateClient) Download(ctx context.Context, req *DownloadRequest) (*emptypb.Empty, error) {
@@ -206,18 +180,6 @@ func (h updateHandler) watch(ctx context.Context, _ connect.Spec, stream connect
 		return err
 	}
 	return h.svc.Watch(ctx, &req, UpdateWatchServerStream{stream: stream})
-}
-
-func (h updateHandler) upload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req UploadRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.Upload(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
 }
 
 func (h updateHandler) download(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

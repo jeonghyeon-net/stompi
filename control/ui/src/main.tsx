@@ -1,18 +1,18 @@
 import { For, Match, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
-import { Library } from "./library";
 import { Icon, Questions, setTab, tab, tuning } from "./parts";
 import { Pedal } from "./pedal";
 import { Presets } from "./presets";
 import { Rig } from "./rig";
 import { rigState, toast, unknown } from "./state";
+import { Tones } from "./tones";
 import { Tuner } from "./tuner";
 import "./style.css";
 
 const tabs = [
   { name: "rig", title: "Rig" },
   { name: "presets", title: "Presets" },
-  { name: "library", title: "Library" },
+  { name: "tones", title: "Tones" },
   { name: "pedal", title: "Pedal" },
 ];
 
@@ -26,8 +26,8 @@ function App() {
         <Match when={tab() === "presets"}>
           <Presets />
         </Match>
-        <Match when={tab() === "library"}>
-          <Library />
+        <Match when={tab() === "tones"}>
+          <Tones />
         </Match>
         <Match when={tab() === "pedal"}>
           <Pedal />

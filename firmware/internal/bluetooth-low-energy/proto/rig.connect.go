@@ -52,8 +52,10 @@ const (
 	RigTapProcedure = "/stompi.Rig/Tap"
 	// RigSetTempoProcedure is the procedure name of the Rig's SetTempo RPC.
 	RigSetTempoProcedure = "/stompi.Rig/SetTempo"
-	// RigUploadProcedure is the procedure name of the Rig's Upload RPC.
-	RigUploadProcedure = "/stompi.Rig/Upload"
+	// RigFetchProcedure is the procedure name of the Rig's Fetch RPC.
+	RigFetchProcedure = "/stompi.Rig/Fetch"
+	// RigRenameFileProcedure is the procedure name of the Rig's RenameFile RPC.
+	RigRenameFileProcedure = "/stompi.Rig/RenameFile"
 	// RigDeleteFileProcedure is the procedure name of the Rig's DeleteFile RPC.
 	RigDeleteFileProcedure = "/stompi.Rig/DeleteFile"
 )
@@ -157,11 +159,18 @@ var (
 			Procedure:  RigSetTempoProcedure,
 		}
 	})
-	rigUploadSpec = sync.OnceValue(func() connect.Spec {
+	rigFetchSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     File_rig_proto.Services().ByName("Rig").Methods().ByName("Upload"),
-			Procedure:  RigUploadProcedure,
+			Schema:     File_rig_proto.Services().ByName("Rig").Methods().ByName("Fetch"),
+			Procedure:  RigFetchProcedure,
+		}
+	})
+	rigRenameFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     File_rig_proto.Services().ByName("Rig").Methods().ByName("RenameFile"),
+			Procedure:  RigRenameFileProcedure,
 		}
 	})
 	rigDeleteFileSpec = sync.OnceValue(func() connect.Spec {
@@ -200,8 +209,10 @@ type RigClient interface {
 	// A tap of the tempo, which MIDI Control Change 64 also is.
 	Tap(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	SetTempo(context.Context, *SetTempoRequest) (*emptypb.Empty, error)
-	// Sends the next piece of a file.
-	Upload(context.Context, *FileUpload) (*emptypb.Empty, error)
+	// Gets a file from the internet, over the pedal's Wi-Fi.
+	Fetch(context.Context, *FetchRequest) (*emptypb.Empty, error)
+	// Renames a file, also in the presets that play it.
+	RenameFile(context.Context, *RenameFileRequest) (*emptypb.Empty, error)
 	DeleteFile(context.Context, *File) (*emptypb.Empty, error)
 }
 
@@ -278,8 +289,10 @@ type RigHandler interface {
 	// A tap of the tempo, which MIDI Control Change 64 also is.
 	Tap(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	SetTempo(context.Context, *SetTempoRequest) (*emptypb.Empty, error)
-	// Sends the next piece of a file.
-	Upload(context.Context, *FileUpload) (*emptypb.Empty, error)
+	// Gets a file from the internet, over the pedal's Wi-Fi.
+	Fetch(context.Context, *FetchRequest) (*emptypb.Empty, error)
+	// Renames a file, also in the presets that play it.
+	RenameFile(context.Context, *RenameFileRequest) (*emptypb.Empty, error)
 	DeleteFile(context.Context, *File) (*emptypb.Empty, error)
 }
 
@@ -301,7 +314,8 @@ func RegisterRigHandler(server *connect.Server, svc RigHandler) {
 		connect.Method{Spec: rigDeleteSpec(), Handler: adapter.delete},
 		connect.Method{Spec: rigTapSpec(), Handler: adapter.tap},
 		connect.Method{Spec: rigSetTempoSpec(), Handler: adapter.setTempo},
-		connect.Method{Spec: rigUploadSpec(), Handler: adapter.upload},
+		connect.Method{Spec: rigFetchSpec(), Handler: adapter.fetch},
+		connect.Method{Spec: rigRenameFileSpec(), Handler: adapter.renameFile},
 		connect.Method{Spec: rigDeleteFileSpec(), Handler: adapter.deleteFile},
 	)
 }
@@ -395,8 +409,12 @@ func (UnimplementedRigHandler) SetTempo(context.Context, *SetTempoRequest) (*emp
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Rig.SetTempo is not implemented")
 }
 
-func (UnimplementedRigHandler) Upload(context.Context, *FileUpload) (*emptypb.Empty, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Rig.Upload is not implemented")
+func (UnimplementedRigHandler) Fetch(context.Context, *FetchRequest) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Rig.Fetch is not implemented")
+}
+
+func (UnimplementedRigHandler) RenameFile(context.Context, *RenameFileRequest) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Rig.RenameFile is not implemented")
 }
 
 func (UnimplementedRigHandler) DeleteFile(context.Context, *File) (*emptypb.Empty, error) {
@@ -519,9 +537,17 @@ func (c *rigClient) SetTempo(ctx context.Context, req *SetTempoRequest) (*emptyp
 	return &res, nil
 }
 
-func (c *rigClient) Upload(ctx context.Context, req *FileUpload) (*emptypb.Empty, error) {
+func (c *rigClient) Fetch(ctx context.Context, req *FetchRequest) (*emptypb.Empty, error) {
 	var res emptypb.Empty
-	if err := c.client.CallUnary(ctx, rigUploadSpec(), req, &res); err != nil {
+	if err := c.client.CallUnary(ctx, rigFetchSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *rigClient) RenameFile(ctx context.Context, req *RenameFileRequest) (*emptypb.Empty, error) {
+	var res emptypb.Empty
+	if err := c.client.CallUnary(ctx, rigRenameFileSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -697,12 +723,24 @@ func (h rigHandler) setTempo(ctx context.Context, _ connect.Spec, stream connect
 	return stream.Send(res)
 }
 
-func (h rigHandler) upload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req FileUpload
+func (h rigHandler) fetch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req FetchRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Upload(ctx, &req)
+	res, err := h.svc.Fetch(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h rigHandler) renameFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req RenameFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RenameFile(ctx, &req)
 	if err != nil {
 		return err
 	}

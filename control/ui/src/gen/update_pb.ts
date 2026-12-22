@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file update.proto.
  */
 export const file_update: GenFile = /*@__PURE__*/
-  fileDesc("Cgx1cGRhdGUucHJvdG8SBnN0b21waSItCgtVcGRhdGVTdGF0ZRIPCgd2ZXJzaW9uGAEgASgJEg0KBXJlYWR5GAIgASgIIjsKDVVwbG9hZFJlcXVlc3QSDgoGb2Zmc2V0GAEgASgNEgwKBGRhdGEYAiABKAwSDAoEbGFzdBgDIAEoCCIeCg9Eb3dubG9hZFJlcXVlc3QSCwoDdXJsGAEgASgJMvEBCgZVcGRhdGUSNgoFV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaEy5zdG9tcGkuVXBkYXRlU3RhdGUwARI3CgZVcGxvYWQSFS5zdG9tcGkuVXBsb2FkUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI7CghEb3dubG9hZBIXLnN0b21waS5Eb3dubG9hZFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOQoHUmVzdGFydBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUKgAQoKY29tLnN0b21waUILVXBkYXRlUHJvdG9QAVpNZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvaW50ZXJuYWwvYmx1ZXRvb3RoLWxvdy1lbmVyZ3kvcHJvdG+iAgNTWFiqAgZTdG9tcGnKAgZTdG9tcGniAhJTdG9tcGlcR1BCTWV0YWRhdGHqAgZTdG9tcGliBnByb3RvMw", [file_google_protobuf_empty]);
+  fileDesc("Cgx1cGRhdGUucHJvdG8SBnN0b21waSItCgtVcGRhdGVTdGF0ZRIPCgd2ZXJzaW9uGAEgASgJEg0KBXJlYWR5GAIgASgIIh4KD0Rvd25sb2FkUmVxdWVzdBILCgN1cmwYASABKAkyuAEKBlVwZGF0ZRI2CgVXYXRjaBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoTLnN0b21waS5VcGRhdGVTdGF0ZTABEjsKCERvd25sb2FkEhcuc3RvbXBpLkRvd25sb2FkUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI5CgdSZXN0YXJ0EhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5QqABCgpjb20uc3RvbXBpQgtVcGRhdGVQcm90b1ABWk1naXRodWIuY29tL2plb25naHllb24tbmV0L3N0b21waS9maXJtd2FyZS9pbnRlcm5hbC9ibHVldG9vdGgtbG93LWVuZXJneS9wcm90b6ICA1NYWKoCBlN0b21wacoCBlN0b21waeICElN0b21waVxHUEJNZXRhZGF0YeoCBlN0b21waWIGcHJvdG8z", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.UpdateState
@@ -39,33 +39,6 @@ export const UpdateStateSchema: GenMessage<UpdateState> = /*@__PURE__*/
   messageDesc(file_update, 0);
 
 /**
- * @generated from message stompi.UploadRequest
- */
-export type UploadRequest = Message<"stompi.UploadRequest"> & {
-  /**
-   * @generated from field: uint32 offset = 1;
-   */
-  offset: number;
-
-  /**
-   * @generated from field: bytes data = 2;
-   */
-  data: Uint8Array;
-
-  /**
-   * @generated from field: bool last = 3;
-   */
-  last: boolean;
-};
-
-/**
- * Describes the message stompi.UploadRequest.
- * Use `create(UploadRequestSchema)` to create a new message.
- */
-export const UploadRequestSchema: GenMessage<UploadRequest> = /*@__PURE__*/
-  messageDesc(file_update, 1);
-
-/**
  * @generated from message stompi.DownloadRequest
  */
 export type DownloadRequest = Message<"stompi.DownloadRequest"> & {
@@ -82,7 +55,7 @@ export type DownloadRequest = Message<"stompi.DownloadRequest"> & {
  * Use `create(DownloadRequestSchema)` to create a new message.
  */
 export const DownloadRequestSchema: GenMessage<DownloadRequest> = /*@__PURE__*/
-  messageDesc(file_update, 2);
+  messageDesc(file_update, 1);
 
 /**
  * New versions of the pedal's program.
@@ -99,16 +72,6 @@ export const Update: GenService<{
     methodKind: "server_streaming";
     input: typeof EmptySchema;
     output: typeof UpdateStateSchema;
-  },
-  /**
-   * Sends the next piece of an update file.
-   *
-   * @generated from rpc stompi.Update.Upload
-   */
-  upload: {
-    methodKind: "unary";
-    input: typeof UploadRequestSchema;
-    output: typeof EmptySchema;
   },
   /**
    * Gets the newest release from GitHub, if it is another one, or the file

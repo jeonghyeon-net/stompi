@@ -48,7 +48,7 @@ deps:
     canUse: [protobuf]
   sound:
     mayDependOn: [effect, pisound, service, proto]
-    canUse: [protobuf]
+    canUse: [go-raspi5, protobuf]
   effect:
     mayDependOn: [dsp, nam]
   debug:

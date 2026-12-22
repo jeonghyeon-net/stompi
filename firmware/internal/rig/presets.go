@@ -54,10 +54,7 @@ func (r *Rig) Save(_ context.Context, q *proto.SaveRequest) (*emptypb.Empty, err
 		return service.Answer(errors.New("a preset needs a place and a name"))
 	}
 	now := r.state.Get()
-	b, err := protobuf.Marshal(&proto.Preset{Name: q.Name, Chain: now.Chain, Tempo: now.Tempo})
-	if err == nil {
-		err = r.db.Put(key(place), b)
-	}
+	err := r.put(place, &proto.Preset{Name: q.Name, Chain: now.Chain, Tempo: now.Tempo})
 	if err == nil {
 		err = r.db.Put("preset", []byte{byte(place)})
 	}
@@ -65,8 +62,7 @@ func (r *Rig) Save(_ context.Context, q *proto.SaveRequest) (*emptypb.Empty, err
 		return service.Answer(err)
 	}
 	r.state.Change(func(n *proto.RigState) { n.Preset, n.Changed = int32(place), false })
-	r.library.Change(func(n *proto.Library) { n.Presets[place] = q.Name })
-	return service.Answer(nil)
+	return service.Answer(r.list())
 }
 
 func (r *Rig) Delete(_ context.Context, q *proto.PresetRequest) (*emptypb.Empty, error) {
@@ -82,13 +78,20 @@ func (r *Rig) Delete(_ context.Context, q *proto.PresetRequest) (*emptypb.Empty,
 	if r.state.Get().Preset == int32(place) {
 		r.state.Change(func(n *proto.RigState) { n.Preset = -1 })
 	}
-	r.library.Change(func(n *proto.Library) { n.Presets[place] = "" })
-	return service.Answer(nil)
+	return service.Answer(r.list())
 }
 
-// names reads the names of the presets.
-func (r *Rig) names() ([]string, error) {
-	names := make([]string, places)
+func (r *Rig) put(place int, p *proto.Preset) error {
+	b, err := protobuf.Marshal(p)
+	if err != nil {
+		return err
+	}
+	return r.db.Put(key(place), b)
+}
+
+// presets reads them all, by place: nil for an empty one.
+func (r *Rig) presets() ([]*proto.Preset, error) {
+	all := make([]*proto.Preset, places)
 	for k := range r.db.Keys("preset/") {
 		var place int
 		if _, err := fmt.Sscanf(k, "preset/%d", &place); err != nil || place >= places {
@@ -98,11 +101,10 @@ func (r *Rig) names() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		var p proto.Preset
-		if err := protobuf.Unmarshal(b, &p); err != nil {
+		all[place] = &proto.Preset{}
+		if err := protobuf.Unmarshal(b, all[place]); err != nil {
 			return nil, err
 		}
-		names[place] = p.Name
 	}
-	return names, nil
+	return all, nil
 }

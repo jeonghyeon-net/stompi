@@ -28,6 +28,8 @@ const (
 	SoundWatchProcedure = "/stompi.Sound/Watch"
 	// SoundSetBypassProcedure is the procedure name of the Sound's SetBypass RPC.
 	SoundSetBypassProcedure = "/stompi.Sound/SetBypass"
+	// SoundSetProcedure is the procedure name of the Sound's Set RPC.
+	SoundSetProcedure = "/stompi.Sound/Set"
 )
 
 var (
@@ -45,6 +47,13 @@ var (
 			Procedure:  SoundSetBypassProcedure,
 		}
 	})
+	soundSetSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     File_sound_proto.Services().ByName("Sound").Methods().ByName("Set"),
+			Procedure:  SoundSetProcedure,
+		}
+	})
 )
 
 // SoundClient is a client for the stompi.Sound service.
@@ -52,6 +61,8 @@ type SoundClient interface {
 	// The state now, and again after every change.
 	Watch(context.Context, *emptypb.Empty) (SoundWatchClientStream, error)
 	SetBypass(context.Context, *SetBypassRequest) (*emptypb.Empty, error)
+	// Sets the levels and the output, and remembers them.
+	Set(context.Context, *SoundSettings) (*emptypb.Empty, error)
 }
 
 // NewSoundClient constructs a client for the stompi.Sound service. Multiple service clients may
@@ -85,6 +96,8 @@ type SoundHandler interface {
 	// The state now, and again after every change.
 	Watch(context.Context, *emptypb.Empty, SoundWatchServerStream) error
 	SetBypass(context.Context, *SetBypassRequest) (*emptypb.Empty, error)
+	// Sets the levels and the output, and remembers them.
+	Set(context.Context, *SoundSettings) (*emptypb.Empty, error)
 }
 
 // RegisterSoundHandler registers svc as the stompi.Sound implementation on server.
@@ -93,6 +106,7 @@ func RegisterSoundHandler(server *connect.Server, svc SoundHandler) {
 	server.Register(
 		connect.Method{Spec: soundWatchSpec(), Handler: adapter.watch},
 		connect.Method{Spec: soundSetBypassSpec(), Handler: adapter.setBypass},
+		connect.Method{Spec: soundSetSpec(), Handler: adapter.set},
 	)
 }
 
@@ -122,6 +136,10 @@ func (UnimplementedSoundHandler) SetBypass(context.Context, *SetBypassRequest) (
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Sound.SetBypass is not implemented")
 }
 
+func (UnimplementedSoundHandler) Set(context.Context, *SoundSettings) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Sound.Set is not implemented")
+}
+
 type soundClient struct {
 	client *connect.Client
 }
@@ -137,6 +155,14 @@ func (c *soundClient) Watch(ctx context.Context, req *emptypb.Empty) (SoundWatch
 func (c *soundClient) SetBypass(ctx context.Context, req *SetBypassRequest) (*emptypb.Empty, error) {
 	var res emptypb.Empty
 	if err := c.client.CallUnary(ctx, soundSetBypassSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *soundClient) Set(ctx context.Context, req *SoundSettings) (*emptypb.Empty, error) {
+	var res emptypb.Empty
+	if err := c.client.CallUnary(ctx, soundSetSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -158,6 +184,18 @@ func (h soundHandler) setBypass(ctx context.Context, _ connect.Spec, stream conn
 		return err
 	}
 	res, err := h.svc.SetBypass(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h soundHandler) set(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req SoundSettings
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Set(ctx, &req)
 	if err != nil {
 		return err
 	}

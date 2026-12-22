@@ -21,6 +21,7 @@ func start(s *sound.Sound, r *rig.Rig, d *debug.Debug, b *bluetooth_low_energy.B
 	if err != nil {
 		return err
 	}
+	s.Start(db)
 	w, u := wifi.New(db), update.New(version, card, db)
 	offline := w.Open(card)
 	if err := r.Start(db, card); err != nil {

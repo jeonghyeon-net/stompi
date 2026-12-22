@@ -36,8 +36,10 @@ service Rig {
   rpc Tap(google.protobuf.Empty) returns (google.protobuf.Empty);
   rpc SetTempo(SetTempoRequest) returns (google.protobuf.Empty);
 
-  // Sends the next piece of a file.
-  rpc Upload(FileUpload) returns (google.protobuf.Empty);
+  // Gets a file from the internet, over the pedal's Wi-Fi.
+  rpc Fetch(FetchRequest) returns (google.protobuf.Empty);
+  // Renames a file, also in the presets that play it.
+  rpc RenameFile(RenameFileRequest) returns (google.protobuf.Empty);
   rpc DeleteFile(File) returns (google.protobuf.Empty);
 }
 
@@ -46,6 +48,7 @@ message RigState {
   int32 preset = 2; // the place of the preset loaded, -1 for none
   bool changed = 3; // since it was loaded or saved
   float tempo = 4; // beats a minute
+  string catalog = 5; // changes with the kinds, so that the app may keep them
 }
 
 message Block {
@@ -64,6 +67,35 @@ message Library {
 message File {
   string folder = 1; // a kind's files: models or impulses
   string name = 2;
+  uint32 size = 3; // bytes on the card
+  Source source = 4; // where it came from, if the app said so
+  repeated uint32 presets = 5; // the places of those that play it
+}
+
+// The tone on TONE3000 that a file came from.
+message Source {
+  uint32 tone = 1;
+  uint32 model = 2;
+  string title = 3; // of the tone
+  string name = 4; // of the model
+  string creator = 5;
+  string gear = 6;
+  string size = 7; // of the model, such as standard
+  string architecture = 8;
+  string license = 9;
+  string image = 10; // its address, for the phone
+  string url = 11; // of the tone's page
+}
+
+message FetchRequest {
+  File file = 1;
+  string url = 2;
+  string token = 3; // for the Authorization header
+}
+
+message RenameFileRequest {
+  File file = 1;
+  string name = 2;
 }
 
 message Catalog {
@@ -76,6 +108,7 @@ message Kind {
   string group = 3;
   repeated Param params = 4;
   string files = 5; // the folder of files it plays, or empty
+  string about = 6; // what it does, in a line
 }
 
 message Param {
@@ -92,6 +125,8 @@ message Param {
 message AddRequest {
   string kind = 1;
   uint32 place = 2;
+  string file = 3; // that it plays
+  uint32 replace = 4; // the block it takes the place of, instead of place
 }
 
 message BlockRequest {
@@ -130,13 +165,6 @@ message SaveRequest {
 
 message SetTempoRequest {
   float tempo = 1;
-}
-
-message FileUpload {
-  File file = 1;
-  uint32 offset = 2;
-  bytes data = 3;
-  bool last = 4;
 }
 
 // A preset as the pedal keeps it.

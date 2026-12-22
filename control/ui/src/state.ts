@@ -1,8 +1,9 @@
+import { fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { createSignal, onCleanup } from "solid-js";
 import { Debug } from "./gen/debug_pb";
-import { type Catalog, type Param, Rig } from "./gen/rig_pb";
+import { type Catalog, CatalogSchema, type Param, Rig } from "./gen/rig_pb";
 import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
@@ -23,7 +24,6 @@ export const debug = createClient(Debug, transport);
 export const [unknown, setUnknown] = createSignal(false);
 export const [catalog, setCatalog] = createSignal<Catalog>();
 export const [toast, setToast] = createSignal("");
-export const [progress, setProgress] = createSignal<{ name: string; done: number }>();
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -65,9 +65,26 @@ function watch<T>(open: (signal: AbortSignal) => AsyncIterable<T>, always = fals
   return Object.assign(state, { hold });
 }
 
+// The kinds change only with the pedal's program, and are long for Bluetooth.
+async function learn(version: string, signal: AbortSignal) {
+  if (catalog() && version === learned) return;
+  const kept = localStorage.getItem(`kinds ${version}`);
+  if (kept) setCatalog(fromJsonString(CatalogSchema, kept));
+  else {
+    const kinds = await rig.kinds({}, { signal });
+    for (const key of Object.keys(localStorage)) if (key.startsWith("kinds ")) localStorage.removeItem(key);
+    localStorage.setItem(`kinds ${version}`, toJsonString(CatalogSchema, kinds));
+    setCatalog(kinds);
+  }
+  learned = version;
+}
+let learned = "";
+
 export const rigState = watch(async function* (signal) {
-  setCatalog(await rig.kinds({}, { signal }));
-  yield* rig.watch({}, { signal });
+  for await (const state of rig.watch({}, { signal })) {
+    await learn(state.catalog, signal);
+    yield state;
+  }
 }, true);
 export const library = watch((signal) => rig.watchLibrary({}, { signal }), true);
 export const soundState = watch((signal) => sound.watch({}, { signal }));
@@ -86,7 +103,7 @@ export async function act(call: () => Promise<unknown>) {
     await call();
     return true;
   } catch (e) {
-    say(ConnectError.from(e).rawMessage);
+    say(e instanceof Error && !(e instanceof ConnectError) ? e.message : ConnectError.from(e).rawMessage);
     return false;
   }
 }
@@ -108,25 +125,6 @@ export function throttle(send: (value: number) => Promise<unknown>) {
       busy = false;
     })();
   };
-}
-
-const piece = 16 * 1024;
-
-/** Sends a file in pieces, showing how far it is. */
-export async function send(
-  file: Blob,
-  name: string,
-  call: (offset: number, data: Uint8Array, last: boolean) => Promise<unknown>,
-) {
-  const data = new Uint8Array(await file.arrayBuffer());
-  const done = await act(async () => {
-    for (let offset = 0; offset < data.length || offset === 0; offset += piece) {
-      setProgress({ name, done: offset / Math.max(data.length, 1) });
-      await call(offset, data.subarray(offset, offset + piece), offset + piece >= data.length);
-    }
-  });
-  setProgress(undefined);
-  return done;
 }
 
 export type Range = Pick<Param, "title" | "unit" | "min" | "max" | "defaultValue" | "log" | "choices">;

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file rig.proto.
  */
 export const file_rig: GenFile = /*@__PURE__*/
-  fileDesc("CglyaWcucHJvdG8SBnN0b21waSJYCghSaWdTdGF0ZRIcCgVjaGFpbhgBIAMoCzINLnN0b21waS5CbG9jaxIOCgZwcmVzZXQYAiABKAUSDwoHY2hhbmdlZBgDIAEoCBINCgV0ZW1wbxgEIAEoAiJLCgVCbG9jaxIKCgJpZBgBIAEoDRIMCgRraW5kGAIgASgJEgoKAm9uGAMgASgIEg4KBnZhbHVlcxgEIAMoAhIMCgRmaWxlGAUgASgJIjcKB0xpYnJhcnkSDwoHcHJlc2V0cxgBIAMoCRIbCgVmaWxlcxgCIAMoCzIMLnN0b21waS5GaWxlIiQKBEZpbGUSDgoGZm9sZGVyGAEgASgJEgwKBG5hbWUYAiABKAkiJgoHQ2F0YWxvZxIbCgVraW5kcxgBIAMoCzIMLnN0b21waS5LaW5kImAKBEtpbmQSDAoEbmFtZRgBIAEoCRINCgV0aXRsZRgCIAEoCRINCgVncm91cBgDIAEoCRIdCgZwYXJhbXMYBCADKAsyDS5zdG9tcGkuUGFyYW0SDQoFZmlsZXMYBSABKAkigQEKBVBhcmFtEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEdW5pdBgDIAEoCRILCgNtaW4YBCABKAISCwoDbWF4GAUgASgCEhUKDWRlZmF1bHRfdmFsdWUYBiABKAISDwoHY2hvaWNlcxgHIAMoCRILCgNsb2cYCCABKAgiKQoKQWRkUmVxdWVzdBIMCgRraW5kGAEgASgJEg0KBXBsYWNlGAIgASgNIhoKDEJsb2NrUmVxdWVzdBIKCgJpZBgBIAEoDSIoCgtNb3ZlUmVxdWVzdBIKCgJpZBgBIAEoDRINCgVwbGFjZRgCIAEoDSInCg1Td2l0Y2hSZXF1ZXN0EgoKAmlkGAEgASgNEgoKAm9uGAIgASgIIjYKClNldFJlcXVlc3QSCgoCaWQYASABKA0SDQoFcGFyYW0YAiABKA0SDQoFdmFsdWUYAyABKAIiKQoNQ2hvb3NlUmVxdWVzdBIKCgJpZBgBIAEoDRIMCgRmaWxlGAIgASgJIh4KDVByZXNldFJlcXVlc3QSDQoFcGxhY2UYASABKA0iKgoLU2F2ZVJlcXVlc3QSDQoFcGxhY2UYASABKA0SDAoEbmFtZRgCIAEoCSIgCg9TZXRUZW1wb1JlcXVlc3QSDQoFdGVtcG8YASABKAIiVAoKRmlsZVVwbG9hZBIaCgRmaWxlGAEgASgLMgwuc3RvbXBpLkZpbGUSDgoGb2Zmc2V0GAIgASgNEgwKBGRhdGEYAyABKAwSDAoEbGFzdBgEIAEoCCJDCgZQcmVzZXQSDAoEbmFtZRgBIAEoCRIcCgVjaGFpbhgCIAMoCzINLnN0b21waS5CbG9jaxINCgV0ZW1wbxgDIAEoAjLvBgoDUmlnEjMKBVdhdGNoEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhAuc3RvbXBpLlJpZ1N0YXRlMAESOQoMV2F0Y2hMaWJyYXJ5EhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Gg8uc3RvbXBpLkxpYnJhcnkwARIwCgVLaW5kcxIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoPLnN0b21waS5DYXRhbG9nEjEKA0FkZBISLnN0b21waS5BZGRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjYKBlJlbW92ZRIULnN0b21waS5CbG9ja1JlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSMwoETW92ZRITLnN0b21waS5Nb3ZlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI3CgZTd2l0Y2gSFS5zdG9tcGkuU3dpdGNoUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIxCgNTZXQSEi5zdG9tcGkuU2V0UmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI3CgZDaG9vc2USFS5zdG9tcGkuQ2hvb3NlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI1CgRMb2FkEhUuc3RvbXBpLlByZXNldFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSMwoEU2F2ZRITLnN0b21waS5TYXZlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI3CgZEZWxldGUSFS5zdG9tcGkuUHJlc2V0UmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI1CgNUYXASFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOwoIU2V0VGVtcG8SFy5zdG9tcGkuU2V0VGVtcG9SZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjQKBlVwbG9hZBISLnN0b21waS5GaWxlVXBsb2FkGhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjIKCkRlbGV0ZUZpbGUSDC5zdG9tcGkuRmlsZRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUKdAQoKY29tLnN0b21waUIIUmlnUHJvdG9QAVpNZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvaW50ZXJuYWwvYmx1ZXRvb3RoLWxvdy1lbmVyZ3kvcHJvdG+iAgNTWFiqAgZTdG9tcGnKAgZTdG9tcGniAhJTdG9tcGlcR1BCTWV0YWRhdGHqAgZTdG9tcGliBnByb3RvMw", [file_google_protobuf_empty]);
+  fileDesc("CglyaWcucHJvdG8SBnN0b21waSJpCghSaWdTdGF0ZRIcCgVjaGFpbhgBIAMoCzINLnN0b21waS5CbG9jaxIOCgZwcmVzZXQYAiABKAUSDwoHY2hhbmdlZBgDIAEoCBINCgV0ZW1wbxgEIAEoAhIPCgdjYXRhbG9nGAUgASgJIksKBUJsb2NrEgoKAmlkGAEgASgNEgwKBGtpbmQYAiABKAkSCgoCb24YAyABKAgSDgoGdmFsdWVzGAQgAygCEgwKBGZpbGUYBSABKAkiNwoHTGlicmFyeRIPCgdwcmVzZXRzGAEgAygJEhsKBWZpbGVzGAIgAygLMgwuc3RvbXBpLkZpbGUiYwoERmlsZRIOCgZmb2xkZXIYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRzaXplGAMgASgNEh4KBnNvdXJjZRgEIAEoCzIOLnN0b21waS5Tb3VyY2USDwoHcHJlc2V0cxgFIAMoDSKyAQoGU291cmNlEgwKBHRvbmUYASABKA0SDQoFbW9kZWwYAiABKA0SDQoFdGl0bGUYAyABKAkSDAoEbmFtZRgEIAEoCRIPCgdjcmVhdG9yGAUgASgJEgwKBGdlYXIYBiABKAkSDAoEc2l6ZRgHIAEoCRIUCgxhcmNoaXRlY3R1cmUYCCABKAkSDwoHbGljZW5zZRgJIAEoCRINCgVpbWFnZRgKIAEoCRILCgN1cmwYCyABKAkiRgoMRmV0Y2hSZXF1ZXN0EhoKBGZpbGUYASABKAsyDC5zdG9tcGkuRmlsZRILCgN1cmwYAiABKAkSDQoFdG9rZW4YAyABKAkiPQoRUmVuYW1lRmlsZVJlcXVlc3QSGgoEZmlsZRgBIAEoCzIMLnN0b21waS5GaWxlEgwKBG5hbWUYAiABKAkiJgoHQ2F0YWxvZxIbCgVraW5kcxgBIAMoCzIMLnN0b21waS5LaW5kIm8KBEtpbmQSDAoEbmFtZRgBIAEoCRINCgV0aXRsZRgCIAEoCRINCgVncm91cBgDIAEoCRIdCgZwYXJhbXMYBCADKAsyDS5zdG9tcGkuUGFyYW0SDQoFZmlsZXMYBSABKAkSDQoFYWJvdXQYBiABKAkigQEKBVBhcmFtEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEdW5pdBgDIAEoCRILCgNtaW4YBCABKAISCwoDbWF4GAUgASgCEhUKDWRlZmF1bHRfdmFsdWUYBiABKAISDwoHY2hvaWNlcxgHIAMoCRILCgNsb2cYCCABKAgiSAoKQWRkUmVxdWVzdBIMCgRraW5kGAEgASgJEg0KBXBsYWNlGAIgASgNEgwKBGZpbGUYAyABKAkSDwoHcmVwbGFjZRgEIAEoDSIaCgxCbG9ja1JlcXVlc3QSCgoCaWQYASABKA0iKAoLTW92ZVJlcXVlc3QSCgoCaWQYASABKA0SDQoFcGxhY2UYAiABKA0iJwoNU3dpdGNoUmVxdWVzdBIKCgJpZBgBIAEoDRIKCgJvbhgCIAEoCCI2CgpTZXRSZXF1ZXN0EgoKAmlkGAEgASgNEg0KBXBhcmFtGAIgASgNEg0KBXZhbHVlGAMgASgCIikKDUNob29zZVJlcXVlc3QSCgoCaWQYASABKA0SDAoEZmlsZRgCIAEoCSIeCg1QcmVzZXRSZXF1ZXN0Eg0KBXBsYWNlGAEgASgNIioKC1NhdmVSZXF1ZXN0Eg0KBXBsYWNlGAEgASgNEgwKBG5hbWUYAiABKAkiIAoPU2V0VGVtcG9SZXF1ZXN0Eg0KBXRlbXBvGAEgASgCIkMKBlByZXNldBIMCgRuYW1lGAEgASgJEhwKBWNoYWluGAIgAygLMg0uc3RvbXBpLkJsb2NrEg0KBXRlbXBvGAMgASgCMrEHCgNSaWcSMwoFV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaEC5zdG9tcGkuUmlnU3RhdGUwARI5CgxXYXRjaExpYnJhcnkSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaDy5zdG9tcGkuTGlicmFyeTABEjAKBUtpbmRzEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Gg8uc3RvbXBpLkNhdGFsb2cSMQoDQWRkEhIuc3RvbXBpLkFkZFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSNgoGUmVtb3ZlEhQuc3RvbXBpLkJsb2NrUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIzCgRNb3ZlEhMuc3RvbXBpLk1vdmVSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjcKBlN3aXRjaBIVLnN0b21waS5Td2l0Y2hSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjEKA1NldBISLnN0b21waS5TZXRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjcKBkNob29zZRIVLnN0b21waS5DaG9vc2VSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjUKBExvYWQSFS5zdG9tcGkuUHJlc2V0UmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIzCgRTYXZlEhMuc3RvbXBpLlNhdmVSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjcKBkRlbGV0ZRIVLnN0b21waS5QcmVzZXRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjUKA1RhcBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI7CghTZXRUZW1wbxIXLnN0b21waS5TZXRUZW1wb1JlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSNQoFRmV0Y2gSFC5zdG9tcGkuRmV0Y2hSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Ej8KClJlbmFtZUZpbGUSGS5zdG9tcGkuUmVuYW1lRmlsZVJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSMgoKRGVsZXRlRmlsZRIMLnN0b21waS5GaWxlGhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Qp0BCgpjb20uc3RvbXBpQghSaWdQcm90b1ABWk1naXRodWIuY29tL2plb25naHllb24tbmV0L3N0b21waS9maXJtd2FyZS9pbnRlcm5hbC9ibHVldG9vdGgtbG93LWVuZXJneS9wcm90b6ICA1NYWKoCBlN0b21wacoCBlN0b21waeICElN0b21waVxHUEJNZXRhZGF0YeoCBlN0b21waWIGcHJvdG8z", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.RigState
@@ -43,6 +43,13 @@ export type RigState = Message<"stompi.RigState"> & {
    * @generated from field: float tempo = 4;
    */
   tempo: number;
+
+  /**
+   * changes with the kinds, so that the app may keep them
+   *
+   * @generated from field: string catalog = 5;
+   */
+  catalog: string;
 };
 
 /**
@@ -130,6 +137,27 @@ export type File = Message<"stompi.File"> & {
    * @generated from field: string name = 2;
    */
   name: string;
+
+  /**
+   * bytes on the card
+   *
+   * @generated from field: uint32 size = 3;
+   */
+  size: number;
+
+  /**
+   * where it came from, if the app said so
+   *
+   * @generated from field: stompi.Source source = 4;
+   */
+  source?: Source | undefined;
+
+  /**
+   * the places of those that play it
+   *
+   * @generated from field: repeated uint32 presets = 5;
+   */
+  presets: number[];
 };
 
 /**
@@ -138,6 +166,136 @@ export type File = Message<"stompi.File"> & {
  */
 export const FileSchema: GenMessage<File> = /*@__PURE__*/
   messageDesc(file_rig, 3);
+
+/**
+ * The tone on TONE3000 that a file came from.
+ *
+ * @generated from message stompi.Source
+ */
+export type Source = Message<"stompi.Source"> & {
+  /**
+   * @generated from field: uint32 tone = 1;
+   */
+  tone: number;
+
+  /**
+   * @generated from field: uint32 model = 2;
+   */
+  model: number;
+
+  /**
+   * of the tone
+   *
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * of the model
+   *
+   * @generated from field: string name = 4;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string creator = 5;
+   */
+  creator: string;
+
+  /**
+   * @generated from field: string gear = 6;
+   */
+  gear: string;
+
+  /**
+   * of the model, such as standard
+   *
+   * @generated from field: string size = 7;
+   */
+  size: string;
+
+  /**
+   * @generated from field: string architecture = 8;
+   */
+  architecture: string;
+
+  /**
+   * @generated from field: string license = 9;
+   */
+  license: string;
+
+  /**
+   * its address, for the phone
+   *
+   * @generated from field: string image = 10;
+   */
+  image: string;
+
+  /**
+   * of the tone's page
+   *
+   * @generated from field: string url = 11;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message stompi.Source.
+ * Use `create(SourceSchema)` to create a new message.
+ */
+export const SourceSchema: GenMessage<Source> = /*@__PURE__*/
+  messageDesc(file_rig, 4);
+
+/**
+ * @generated from message stompi.FetchRequest
+ */
+export type FetchRequest = Message<"stompi.FetchRequest"> & {
+  /**
+   * @generated from field: stompi.File file = 1;
+   */
+  file?: File | undefined;
+
+  /**
+   * @generated from field: string url = 2;
+   */
+  url: string;
+
+  /**
+   * for the Authorization header
+   *
+   * @generated from field: string token = 3;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message stompi.FetchRequest.
+ * Use `create(FetchRequestSchema)` to create a new message.
+ */
+export const FetchRequestSchema: GenMessage<FetchRequest> = /*@__PURE__*/
+  messageDesc(file_rig, 5);
+
+/**
+ * @generated from message stompi.RenameFileRequest
+ */
+export type RenameFileRequest = Message<"stompi.RenameFileRequest"> & {
+  /**
+   * @generated from field: stompi.File file = 1;
+   */
+  file?: File | undefined;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message stompi.RenameFileRequest.
+ * Use `create(RenameFileRequestSchema)` to create a new message.
+ */
+export const RenameFileRequestSchema: GenMessage<RenameFileRequest> = /*@__PURE__*/
+  messageDesc(file_rig, 6);
 
 /**
  * @generated from message stompi.Catalog
@@ -154,7 +312,7 @@ export type Catalog = Message<"stompi.Catalog"> & {
  * Use `create(CatalogSchema)` to create a new message.
  */
 export const CatalogSchema: GenMessage<Catalog> = /*@__PURE__*/
-  messageDesc(file_rig, 4);
+  messageDesc(file_rig, 7);
 
 /**
  * @generated from message stompi.Kind
@@ -186,6 +344,13 @@ export type Kind = Message<"stompi.Kind"> & {
    * @generated from field: string files = 5;
    */
   files: string;
+
+  /**
+   * what it does, in a line
+   *
+   * @generated from field: string about = 6;
+   */
+  about: string;
 };
 
 /**
@@ -193,7 +358,7 @@ export type Kind = Message<"stompi.Kind"> & {
  * Use `create(KindSchema)` to create a new message.
  */
 export const KindSchema: GenMessage<Kind> = /*@__PURE__*/
-  messageDesc(file_rig, 5);
+  messageDesc(file_rig, 8);
 
 /**
  * @generated from message stompi.Param
@@ -247,7 +412,7 @@ export type Param = Message<"stompi.Param"> & {
  * Use `create(ParamSchema)` to create a new message.
  */
 export const ParamSchema: GenMessage<Param> = /*@__PURE__*/
-  messageDesc(file_rig, 6);
+  messageDesc(file_rig, 9);
 
 /**
  * @generated from message stompi.AddRequest
@@ -262,6 +427,20 @@ export type AddRequest = Message<"stompi.AddRequest"> & {
    * @generated from field: uint32 place = 2;
    */
   place: number;
+
+  /**
+   * that it plays
+   *
+   * @generated from field: string file = 3;
+   */
+  file: string;
+
+  /**
+   * the block it takes the place of, instead of place
+   *
+   * @generated from field: uint32 replace = 4;
+   */
+  replace: number;
 };
 
 /**
@@ -269,7 +448,7 @@ export type AddRequest = Message<"stompi.AddRequest"> & {
  * Use `create(AddRequestSchema)` to create a new message.
  */
 export const AddRequestSchema: GenMessage<AddRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 7);
+  messageDesc(file_rig, 10);
 
 /**
  * @generated from message stompi.BlockRequest
@@ -286,7 +465,7 @@ export type BlockRequest = Message<"stompi.BlockRequest"> & {
  * Use `create(BlockRequestSchema)` to create a new message.
  */
 export const BlockRequestSchema: GenMessage<BlockRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 8);
+  messageDesc(file_rig, 11);
 
 /**
  * @generated from message stompi.MoveRequest
@@ -308,7 +487,7 @@ export type MoveRequest = Message<"stompi.MoveRequest"> & {
  * Use `create(MoveRequestSchema)` to create a new message.
  */
 export const MoveRequestSchema: GenMessage<MoveRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 9);
+  messageDesc(file_rig, 12);
 
 /**
  * @generated from message stompi.SwitchRequest
@@ -330,7 +509,7 @@ export type SwitchRequest = Message<"stompi.SwitchRequest"> & {
  * Use `create(SwitchRequestSchema)` to create a new message.
  */
 export const SwitchRequestSchema: GenMessage<SwitchRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 10);
+  messageDesc(file_rig, 13);
 
 /**
  * @generated from message stompi.SetRequest
@@ -357,7 +536,7 @@ export type SetRequest = Message<"stompi.SetRequest"> & {
  * Use `create(SetRequestSchema)` to create a new message.
  */
 export const SetRequestSchema: GenMessage<SetRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 11);
+  messageDesc(file_rig, 14);
 
 /**
  * @generated from message stompi.ChooseRequest
@@ -379,7 +558,7 @@ export type ChooseRequest = Message<"stompi.ChooseRequest"> & {
  * Use `create(ChooseRequestSchema)` to create a new message.
  */
 export const ChooseRequestSchema: GenMessage<ChooseRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 12);
+  messageDesc(file_rig, 15);
 
 /**
  * @generated from message stompi.PresetRequest
@@ -396,7 +575,7 @@ export type PresetRequest = Message<"stompi.PresetRequest"> & {
  * Use `create(PresetRequestSchema)` to create a new message.
  */
 export const PresetRequestSchema: GenMessage<PresetRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 13);
+  messageDesc(file_rig, 16);
 
 /**
  * @generated from message stompi.SaveRequest
@@ -418,7 +597,7 @@ export type SaveRequest = Message<"stompi.SaveRequest"> & {
  * Use `create(SaveRequestSchema)` to create a new message.
  */
 export const SaveRequestSchema: GenMessage<SaveRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 14);
+  messageDesc(file_rig, 17);
 
 /**
  * @generated from message stompi.SetTempoRequest
@@ -435,39 +614,7 @@ export type SetTempoRequest = Message<"stompi.SetTempoRequest"> & {
  * Use `create(SetTempoRequestSchema)` to create a new message.
  */
 export const SetTempoRequestSchema: GenMessage<SetTempoRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 15);
-
-/**
- * @generated from message stompi.FileUpload
- */
-export type FileUpload = Message<"stompi.FileUpload"> & {
-  /**
-   * @generated from field: stompi.File file = 1;
-   */
-  file?: File | undefined;
-
-  /**
-   * @generated from field: uint32 offset = 2;
-   */
-  offset: number;
-
-  /**
-   * @generated from field: bytes data = 3;
-   */
-  data: Uint8Array;
-
-  /**
-   * @generated from field: bool last = 4;
-   */
-  last: boolean;
-};
-
-/**
- * Describes the message stompi.FileUpload.
- * Use `create(FileUploadSchema)` to create a new message.
- */
-export const FileUploadSchema: GenMessage<FileUpload> = /*@__PURE__*/
-  messageDesc(file_rig, 16);
+  messageDesc(file_rig, 18);
 
 /**
  * A preset as the pedal keeps it.
@@ -496,7 +643,7 @@ export type Preset = Message<"stompi.Preset"> & {
  * Use `create(PresetSchema)` to create a new message.
  */
 export const PresetSchema: GenMessage<Preset> = /*@__PURE__*/
-  messageDesc(file_rig, 17);
+  messageDesc(file_rig, 19);
 
 /**
  * The blocks that the sound goes through, the presets that keep them, and
@@ -640,13 +787,23 @@ export const Rig: GenService<{
     output: typeof EmptySchema;
   },
   /**
-   * Sends the next piece of a file.
+   * Gets a file from the internet, over the pedal's Wi-Fi.
    *
-   * @generated from rpc stompi.Rig.Upload
+   * @generated from rpc stompi.Rig.Fetch
    */
-  upload: {
+  fetch: {
     methodKind: "unary";
-    input: typeof FileUploadSchema;
+    input: typeof FetchRequestSchema;
+    output: typeof EmptySchema;
+  },
+  /**
+   * Renames a file, also in the presets that play it.
+   *
+   * @generated from rpc stompi.Rig.RenameFile
+   */
+  renameFile: {
+    methodKind: "unary";
+    input: typeof RenameFileRequestSchema;
     output: typeof EmptySchema;
   },
   /**

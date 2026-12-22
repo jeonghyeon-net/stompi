@@ -1,6 +1,6 @@
 import { createRouterTransport } from "@connectrpc/connect";
 import { Debug } from "./gen/debug_pb";
-import { Rig } from "./gen/rig_pb";
+import { Rig, type Source } from "./gen/rig_pb";
 import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
@@ -34,14 +34,14 @@ const kinds = [
   },
   {
     name: "amp",
-    title: "Amp model",
+    title: "NAM",
     group: "amp",
     files: "models",
     params: [knob("Input", "dB", -20, 20, 0), knob("Output", "dB", -40, 12, 0)],
   },
   {
     name: "cabinet",
-    title: "Cabinet",
+    title: "IR",
     group: "cabinet",
     files: "impulses",
     params: [knob("Low cut", "Hz", 20, 500, 80, true), knob("High cut", "Hz", 2000, 20000, 8000, true)],
@@ -75,6 +75,13 @@ const kinds = [
     group: "reverb",
     params: [knob("Decay", "s", 0.2, 10, 2.5, true), mix, choice("Space", ["Room", "Hall", "Plate"])],
   },
+  {
+    name: "speaker",
+    title: "Speaker",
+    group: "cabinet",
+    about: "Speakers and microphones to choose from",
+    params: [choice("Size", ["1x12", "2x12", "4x12"]), knob("Distance", "cm", 0, 50, 5)],
+  },
   { name: "level", title: "Level", group: "utility", params: [knob("Level", "dB", -60, 12, 0)] },
 ];
 
@@ -98,17 +105,18 @@ const rig = {
   preset: 2,
   changed: true,
   tempo: 120,
+  catalog: "mock",
 };
 const presets = Array.from(
   { length: 128 },
   (_, i) => ["Clean", "Edge of breakup", "Crunch", "", "Lead", "Ambient"][i] ?? "",
 );
-const files = [
-  { folder: "models", name: "Bright crunch.nam" },
-  { folder: "models", name: "Clean twin.nam" },
-  { folder: "models", name: "High gain lead.nam" },
-  { folder: "impulses", name: "4x12 V30.wav" },
-  { folder: "impulses", name: "1x12 open back.wav" },
+type Saved = { folder: string; name: string; size: number; source?: Source; presets: number[] };
+const files: Saved[] = [
+  { folder: "models", name: "Bright crunch.nam", size: 296000, presets: [2, 4] },
+  { folder: "models", name: "Clean twin.nam", size: 58000, presets: [] },
+  { folder: "impulses", name: "4x12 V30.wav", size: 144000, presets: [2] },
+  { folder: "impulses", name: "1x12 open back.wav", size: 96000, presets: [] },
 ];
 const waiting: (() => void)[] = [];
 const wake = () => {
@@ -131,14 +139,20 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let tuner = { on: false, reference: 440, mute: true };
 let watchers = 0;
 let bypass = false;
+let settings = { input: 0, output: 0, mono: false };
 let network = "Home";
 
 export const transport = createRouterTransport((router) => {
   router.service(Rig, {
     watch: () => stream(() => ({ ...rig, chain: rig.chain.map((b) => ({ ...b, values: [...b.values] })) })),
     watchLibrary: () => stream(() => ({ presets, files })),
-    kinds: () => ({ kinds }),
-    add: (q) => edit(() => rig.chain.splice(q.place, 0, block(q.kind))),
+    kinds: async () => ({ kinds }),
+    add: (q) =>
+      edit(() =>
+        q.replace
+          ? rig.chain.splice(find(q.replace), 1, block(q.kind, q.file))
+          : rig.chain.splice(q.place, 0, block(q.kind, q.file)),
+      ),
     remove: (q) => edit(() => rig.chain.splice(find(q.id), 1)),
     move: (q) => edit(() => rig.chain.splice(q.place, 0, ...rig.chain.splice(find(q.id), 1))),
     switch: (q) =>
@@ -177,11 +191,17 @@ export const transport = createRouterTransport((router) => {
       edit(() => {
         rig.tempo = q.tempo;
       }),
-    upload: async (q) => {
-      await sleep(100);
-      if (q.last && q.file) files.push({ folder: q.file.folder, name: q.file.name });
+    fetch: async (q) => {
+      await sleep(1500);
+      const file = q.file;
+      if (file && !files.some((f) => f.name === file.name)) files.push({ ...file, size: 296000, presets: [] });
       return wake();
     },
+    renameFile: (q) =>
+      edit(() => {
+        for (const f of files) if (f.name === q.file?.name) f.name = q.name;
+        for (const b of rig.chain) if (b.file === q.file?.name) b.file = q.name;
+      }),
     deleteFile: (q) =>
       edit(() =>
         files.splice(
@@ -208,7 +228,11 @@ export const transport = createRouterTransport((router) => {
     },
   });
   router.service(Sound, {
-    watch: () => stream(() => ({ bypass })),
+    watch: () => stream(() => ({ bypass, settings })),
+    set: (q) => {
+      settings = { input: q.input, output: q.output, mono: q.mono };
+      return wake();
+    },
     setBypass: (q) => {
       bypass = q.bypass;
       return wake();
@@ -228,7 +252,6 @@ export const transport = createRouterTransport((router) => {
   });
   router.service(Update, {
     watch: () => stream(() => ({ version: "0.9.0", ready: false })),
-    upload: () => sleep(50).then(() => ({})),
     download: () => sleep(1000).then(() => ({})),
     restart: () => ({}),
   });

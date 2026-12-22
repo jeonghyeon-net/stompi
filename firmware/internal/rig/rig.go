@@ -5,6 +5,8 @@ package rig
 
 import (
 	"context"
+	"fmt"
+	"hash/crc32"
 	"io/fs"
 	"sync"
 	"time"
@@ -13,6 +15,7 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/service"
+	protobuf "google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
@@ -37,16 +40,16 @@ type Rig struct {
 	last    uint32 // the id given last
 	taps    []time.Time
 	ticks   []time.Time // of MIDI clock
-	upload  []byte
 }
 
 // New makes a rig that plays through engine. bypass switches the bypass for
 // MIDI. It only answers MIDI until Start.
 func New(engine *effect.Engine, bypass func()) *Rig {
+	catalog, _ := protobuf.MarshalOptions{Deterministic: true}.Marshal(catalog())
 	return &Rig{
 		engine:  engine,
 		bypass:  bypass,
-		state:   service.NewState(&proto.RigState{Preset: -1, Tempo: 120}),
+		state:   service.NewState(&proto.RigState{Preset: -1, Tempo: 120, Catalog: fmt.Sprintf("%08x", crc32.ChecksumIEEE(catalog))}),
 		library: service.NewState(&proto.Library{Presets: make([]string, places)}),
 		slots:   map[uint32]*effect.Slot{},
 	}
@@ -76,15 +79,17 @@ func (r *Rig) WatchLibrary(ctx context.Context, _ *emptypb.Empty, stream proto.R
 	return r.library.Watch(ctx, stream.Send)
 }
 
-func (r *Rig) Kinds(context.Context, *emptypb.Empty) (*proto.Catalog, error) {
+func (r *Rig) Kinds(context.Context, *emptypb.Empty) (*proto.Catalog, error) { return catalog(), nil }
+
+func catalog() *proto.Catalog {
 	c := &proto.Catalog{}
 	for _, k := range effect.Kinds() {
-		kind := &proto.Kind{Name: k.Name, Title: k.Title, Group: k.Group, Files: k.Files}
+		kind := &proto.Kind{Name: k.Name, Title: k.Title, Group: k.Group, Files: k.Files, About: k.About}
 		for _, p := range k.Params {
 			kind.Params = append(kind.Params, &proto.Param{Name: p.Name, Title: p.Title, Unit: p.Unit,
 				Min: p.Min, Max: p.Max, DefaultValue: p.Default, Choices: p.Choices, Log: p.Log})
 		}
 		c.Kinds = append(c.Kinds, kind)
 	}
-	return c, nil
+	return c
 }

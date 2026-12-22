@@ -1,13 +1,10 @@
 //go:build tamago
 
-// Package update installs new versions of the program, from the phone or from
-// the web.
+// Package update installs new versions of the program, from the web.
 package update
 
 import (
-	"bytes"
 	"context"
-	"fmt"
 	"sync"
 	"time"
 
@@ -24,8 +21,7 @@ type Update struct {
 	db    *kv.DB
 	state *service.State[*proto.UpdateState]
 
-	mu     sync.Mutex // one update at a time
-	upload bytes.Buffer
+	mu sync.Mutex // one update at a time
 }
 
 func New(version string, card *disk.FS, db *kv.DB) *Update {
@@ -34,23 +30,6 @@ func New(version string, card *disk.FS, db *kv.DB) *Update {
 
 func (u *Update) Watch(ctx context.Context, _ *emptypb.Empty, stream proto.UpdateWatchServerStream) error {
 	return u.state.Watch(ctx, stream.Send)
-}
-
-// Upload takes an update in pieces, in order.
-func (u *Update) Upload(_ context.Context, r *proto.UploadRequest) (*emptypb.Empty, error) {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if r.Offset == 0 {
-		u.upload.Reset()
-	}
-	if int(r.Offset) != u.upload.Len() {
-		return service.Answer(fmt.Errorf("expected byte %d", u.upload.Len()))
-	}
-	u.upload.Write(r.Data)
-	if !r.Last {
-		return service.Answer(nil)
-	}
-	return service.Answer(u.install(&u.upload))
 }
 
 // Download takes the update at the URL, or the newest release without one.

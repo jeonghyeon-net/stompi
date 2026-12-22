@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sound.proto.
  */
 export const file_sound: GenFile = /*@__PURE__*/
-  fileDesc("Cgtzb3VuZC5wcm90bxIGc3RvbXBpIhwKClNvdW5kU3RhdGUSDgoGYnlwYXNzGAEgASgIIiIKEFNldEJ5cGFzc1JlcXVlc3QSDgoGYnlwYXNzGAEgASgIMn0KBVNvdW5kEjUKBVdhdGNoEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhIuc3RvbXBpLlNvdW5kU3RhdGUwARI9CglTZXRCeXBhc3MSGC5zdG9tcGkuU2V0QnlwYXNzUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUKfAQoKY29tLnN0b21waUIKU291bmRQcm90b1ABWk1naXRodWIuY29tL2plb25naHllb24tbmV0L3N0b21waS9maXJtd2FyZS9pbnRlcm5hbC9ibHVldG9vdGgtbG93LWVuZXJneS9wcm90b6ICA1NYWKoCBlN0b21wacoCBlN0b21waeICElN0b21waVxHUEJNZXRhZGF0YeoCBlN0b21waWIGcHJvdG8z", [file_google_protobuf_empty]);
+  fileDesc("Cgtzb3VuZC5wcm90bxIGc3RvbXBpIkUKClNvdW5kU3RhdGUSDgoGYnlwYXNzGAEgASgIEicKCHNldHRpbmdzGAIgASgLMhUuc3RvbXBpLlNvdW5kU2V0dGluZ3MiPAoNU291bmRTZXR0aW5ncxINCgVpbnB1dBgBIAEoAhIOCgZvdXRwdXQYAiABKAISDAoEbW9ubxgDIAEoCCIiChBTZXRCeXBhc3NSZXF1ZXN0Eg4KBmJ5cGFzcxgBIAEoCDKzAQoFU291bmQSNQoFV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaEi5zdG9tcGkuU291bmRTdGF0ZTABEj0KCVNldEJ5cGFzcxIYLnN0b21waS5TZXRCeXBhc3NSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjQKA1NldBIVLnN0b21waS5Tb3VuZFNldHRpbmdzGhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Qp8BCgpjb20uc3RvbXBpQgpTb3VuZFByb3RvUAFaTWdpdGh1Yi5jb20vamVvbmdoeWVvbi1uZXQvc3RvbXBpL2Zpcm13YXJlL2ludGVybmFsL2JsdWV0b290aC1sb3ctZW5lcmd5L3Byb3RvogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.SoundState
@@ -22,6 +22,11 @@ export type SoundState = Message<"stompi.SoundState"> & {
    * @generated from field: bool bypass = 1;
    */
   bypass: boolean;
+
+  /**
+   * @generated from field: stompi.SoundSettings settings = 2;
+   */
+  settings?: SoundSettings | undefined;
 };
 
 /**
@@ -30,6 +35,39 @@ export type SoundState = Message<"stompi.SoundState"> & {
  */
 export const SoundStateSchema: GenMessage<SoundState> = /*@__PURE__*/
   messageDesc(file_sound, 0);
+
+/**
+ * @generated from message stompi.SoundSettings
+ */
+export type SoundSettings = Message<"stompi.SoundSettings"> & {
+  /**
+   * dB, before the chain
+   *
+   * @generated from field: float input = 1;
+   */
+  input: number;
+
+  /**
+   * dB, after it
+   *
+   * @generated from field: float output = 2;
+   */
+  output: number;
+
+  /**
+   * the same sound on both sides of the output
+   *
+   * @generated from field: bool mono = 3;
+   */
+  mono: boolean;
+};
+
+/**
+ * Describes the message stompi.SoundSettings.
+ * Use `create(SoundSettingsSchema)` to create a new message.
+ */
+export const SoundSettingsSchema: GenMessage<SoundSettings> = /*@__PURE__*/
+  messageDesc(file_sound, 1);
 
 /**
  * @generated from message stompi.SetBypassRequest
@@ -46,7 +84,7 @@ export type SetBypassRequest = Message<"stompi.SetBypassRequest"> & {
  * Use `create(SetBypassRequestSchema)` to create a new message.
  */
 export const SetBypassRequestSchema: GenMessage<SetBypassRequest> = /*@__PURE__*/
-  messageDesc(file_sound, 1);
+  messageDesc(file_sound, 2);
 
 /**
  * What the pedal does to the sound.
@@ -70,6 +108,16 @@ export const Sound: GenService<{
   setBypass: {
     methodKind: "unary";
     input: typeof SetBypassRequestSchema;
+    output: typeof EmptySchema;
+  },
+  /**
+   * Sets the levels and the output, and remembers them.
+   *
+   * @generated from rpc stompi.Sound.Set
+   */
+  set: {
+    methodKind: "unary";
+    input: typeof SoundSettingsSchema;
     output: typeof EmptySchema;
   },
 }> = /*@__PURE__*/
