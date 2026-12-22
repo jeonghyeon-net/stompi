@@ -104,7 +104,7 @@ export function front(face: Face): Front {
   };
 }
 
-const [bright, dark, lever, slider] = [0, 1, 2, 3]; // or a window with a word
+const [bright, dark, lever, slider, , keys] = [0, 1, 2, 3, 4, 5]; // or a window with a word
 
 /** Where a knob, a switch or a slider stands. The pictures leave that to the app, so that they are never wrong. */
 function Pointer(properties: { of: Control; range: Param; value: number }) {
@@ -123,11 +123,24 @@ function Pointer(properties: { of: Control; range: Param; value: number }) {
     return <path d={`M${x} ${y}V${y + to * (1 - 2 * at())}`} stroke="#e4e6e8" stroke-width={to * 0.42} />;
   if (how === slider)
     return <rect x={x - 15} y={y + to - 2 * to * at() - 9} width="30" height="18" rx="4" fill="#f2f3f4" />;
-  const word = () => properties.range.choices[Math.round(properties.value - properties.range.min)] ?? "";
+  const choice = () => Math.round(properties.value - properties.range.min);
+  const word = () => properties.range.choices[choice()] ?? "";
+  const size = (wide: number, high: number) => `${Math.min(high, (1.5 * wide) / word().length)}`;
+  if (how !== keys)
+    return (
+      <text class="word" x={x} y={y} font-size={size(2 * from, to * 0.6)}>
+        {word()}
+      </text>
+    );
+  const wide = (2 * from) / properties.range.choices.length;
+  const middle = () => x - from + wide * (choice() + 0.5);
   return (
-    <text class="word" x={x} y={y} font-size={`${to * 0.6}`}>
-      {word().replace("free", "–")}
-    </text>
+    <>
+      <rect class="key" x={middle() - wide / 2 + 3} y={y - to} width={wide - 6} height={2 * to} rx="4" />
+      <text class="word pressed" x={middle()} y={y} font-size={size(wide - 6, to)}>
+        {word()}
+      </text>
+    </>
   );
 }
 

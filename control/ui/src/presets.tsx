@@ -5,7 +5,7 @@ import { setTab } from "./layers";
 import { face, faces } from "./look";
 import { type Action, Away, ask, Missing, name, PedalSheet, Search } from "./parts";
 import { createSorting, news } from "./sorting";
-import { act, library, presetName, rig, rigState, throttle } from "./state";
+import { act, library, presetName, rig, rigState, say, throttle } from "./state";
 import { chain, limit } from "./turn";
 import "./presets.css";
 
@@ -95,6 +95,18 @@ export function step(by: 1 | -1, live: boolean) {
   jump(to);
 }
 
+/** Loads a preset and keeps it at the next free place too, to make another of it. */
+function copy(place: number) {
+  const free = names().indexOf("");
+  const title = presetName(place);
+  if (free < 0) return say("Every place is taken. Delete a preset first.");
+  instead("Duplicate", `“${title}”`, async () => {
+    if (!(await act(() => rig.load({ place })))) return;
+    leave();
+    if (await keep(free, `${title.slice(0, 55)} copy`)) say(`“${title} copy” is preset ${free + 1}, and on the board.`);
+  });
+}
+
 function menu(place: number) {
   const title = presetName(place);
   const actions: Action[] = [
@@ -103,6 +115,7 @@ function menu(place: number) {
       icon: "edit",
       run: () => name("Rename", title, "Rename", (text) => act(() => rig.renamePreset({ place, name: text }))),
     },
+    { label: "Duplicate", icon: "copy", run: () => copy(place) },
     {
       label: "Delete",
       icon: "trash",

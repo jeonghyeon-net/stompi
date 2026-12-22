@@ -6,6 +6,7 @@ import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
 import kinds from "./mock-kinds.json";
+import photograph from "./mock-photograph.webp";
 import { mode, much, sleep, states } from "./mock-states";
 
 type Values = Record<string, number>;
@@ -103,10 +104,6 @@ const rig = {
   catalog: `mock ${JSON.stringify(kinds).length}`,
 };
 type Saved = { folder: string; name: string; size: number; source?: Source; presets: number[] };
-/** What one of the tones has for a photograph. The others have none. */
-const photograph = `data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><linearGradient id="a" x2="1" y2="1"><stop stop-color="#31507a"/><stop offset="1" stop-color="#12181f"/></linearGradient><rect width="400" height="300" fill="url(#a)"/><rect x="60" y="70" width="280" height="160" rx="10" fill="#111"/><rect x="72" y="120" width="256" height="98" fill="#333"/></svg>',
-)}`;
 const source = (title: string, creator: string, image?: string): Source =>
   ({
     tone: title.length,

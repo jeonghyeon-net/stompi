@@ -53,7 +53,7 @@
 /* Over the shadow of the gear, and never cut inside of a word. */
 .tile > .short {
   position: relative;
-  max-width: calc(100% - 6px);
+  max-width: calc(100% - 4px);
   margin-top: 6px;
   text-align: center;
   text-wrap: balance;
@@ -64,12 +64,7 @@
 }
 
 .tile .short > span {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-  vertical-align: bottom;
 }
 
 .sample {

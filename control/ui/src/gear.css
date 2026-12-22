@@ -75,9 +75,18 @@
   text-anchor: middle;
 }
 
+.front .key {
+  fill: var(--accent);
+}
+
 .front .word {
+  text-transform: uppercase;
   fill: var(--accent);
   dominant-baseline: central;
+}
+
+.front .pressed {
+  fill: #14110a;
 }
 
 /* What stands for a photograph is as large as one. */
