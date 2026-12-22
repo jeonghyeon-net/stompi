@@ -53,7 +53,7 @@ func (a *autoWah) play(sides [][]float32, knobs []float32) {
 		a.over[s].Up(a.doubled[s][:], samples)
 	}
 	for i := range sides[0] {
-		t := signal.Tanh(a.sensitivity.Next(sensitivity) * a.next(center(sides, i)))
+		t := signal.Tanh(a.sensitivity.Next(sensitivity) * a.smoothly(center(sides, i)))
 		t += a.direction.Next(knobs[1]) * (1 - 2*t)
 		frequency := signal.Exp2(a.base.Next(base) + t*a.span.Next(knobs[4]))
 		// at twice the rate, half the frequency

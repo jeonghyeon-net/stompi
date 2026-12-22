@@ -35,6 +35,8 @@ type follower struct {
 	listen          signal.OnePole
 	envelope        signal.Envelope
 	attack, release float32
+	even            float32
+	picked          int // frames to go in which the level may jump
 }
 
 func newFollower() (follower follower) {
@@ -53,6 +55,22 @@ func (f *follower) times(attack, release float32) {
 func (f *follower) next(sample float32) float32 {
 	_, heard := f.listen.Process(sample)
 	return f.envelope.Next(heard)
+}
+
+// smoothly returns the level without the beats between the strings of a chord,
+// which would shake a filter, but jumps with a pick.
+func (f *follower) smoothly(sample float32) float32 {
+	level := f.next(sample)
+	if level > 1.5*f.even {
+		f.picked = Rate / 16
+	}
+	pace := float32(0.0005)
+	if f.picked > 0 {
+		f.picked--
+		pace = 0.02
+	}
+	f.even += pace * (level - f.even)
+	return f.even
 }
 
 // window is the range of levels, in octaves of amplitude, that opened spans:
