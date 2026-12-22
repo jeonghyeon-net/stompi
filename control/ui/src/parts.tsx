@@ -1,5 +1,4 @@
 import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
-import { format, group, position, type Range, valueAt } from "./state";
 
 const circle = (x: number, y: number, radius: number) =>
   `M${x - radius} ${y}a${radius} ${radius} 0 1 0 ${2 * radius} 0a${radius} ${radius} 0 1 0 ${-2 * radius} 0`;
@@ -292,79 +291,4 @@ export const Link = (properties: { to: string; class?: string; children?: JSX.El
       {properties.children ?? properties.to.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
     </a>
   </Show>
-);
-
-// Only for the old rig, until the board takes its place.
-export const color = (name: string) => ({ "--color": `var(--${group(name)})` });
-
-/** A knob, a slider or a fader: drag to turn, tap twice for the default. */
-export function Dial(properties: {
-  range: Range;
-  value: number;
-  set: (value: number) => void;
-  look: "knob" | "slider" | "fader";
-}) {
-  const at = () => Math.min(1, Math.max(0, position(properties.range, properties.value)));
-  let start = { x: 0, y: 0, at: 0 };
-  let tapped = 0;
-  const down = (event: PointerEvent & { currentTarget: HTMLElement }) => {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    start = { x: event.clientX, y: event.clientY, at: at() };
-    if (event.timeStamp - tapped < 300) {
-      properties.set(properties.range.defaultValue);
-      start.at = position(properties.range, properties.range.defaultValue);
-    }
-    tapped = event.timeStamp;
-  };
-  const move = (event: PointerEvent & { currentTarget: HTMLElement }) => {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const moved =
-      properties.look === "slider"
-        ? (event.clientX - start.x) / box.width
-        : (start.y - event.clientY) / (properties.look === "knob" ? 200 : box.height);
-    if (Math.abs(moved) > 0.005) tapped = 0;
-    properties.set(valueAt(properties.range, start.at + moved));
-  };
-  const arc = (to: number) => {
-    const angle = (a: number) => ((135 + 270 * a) * Math.PI) / 180;
-    const x = (a: number) => 24 + 18 * Math.cos(angle(a));
-    const y = (a: number) => 24 + 18 * Math.sin(angle(a));
-    return `M${x(0)} ${y(0)}A18 18 0 ${to > 2 / 3 ? 1 : 0} 1 ${x(to)} ${y(to)}`;
-  };
-  return (
-    <div
-      class={properties.look}
-      role="slider"
-      tabindex="0"
-      aria-label={properties.range.title}
-      aria-valuenow={properties.value}
-      aria-valuetext={format(properties.range, properties.value)}
-      onPointerDown={down}
-      onPointerMove={move}
-      style={{ "--at": at() }}
-    >
-      <Show when={properties.look === "knob"}>
-        <svg viewBox="0 0 48 48" aria-hidden="true">
-          <path class="track" d={arc(1)} />
-          <path class="fill" d={arc(Math.max(at(), 0.001))} />
-          <line x1="24" y1="24" x2="24" y2="12" style={{ transform: `rotate(${270 * at() - 135}deg)` }} />
-        </svg>
-      </Show>
-      <span class="title">{properties.range.title}</span>
-      <span class="value">{format(properties.range, properties.value)}</span>
-    </div>
-  );
-}
-
-export const Chips = (properties: { choices: string[]; chosen: number; choose: (index: number) => void }) => (
-  <div class="chips">
-    <For each={properties.choices}>
-      {(choice, i) => (
-        <button type="button" classList={{ chosen: i() === properties.chosen }} onClick={() => properties.choose(i())}>
-          {choice}
-        </button>
-      )}
-    </For>
-  </div>
 );

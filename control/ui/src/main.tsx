@@ -1,11 +1,10 @@
 import "./base.css";
-import "./style.css";
 import { For, Match, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
+import { Board } from "./board";
 import { Icon, Questions, setTab, type Tab, tab, tuning } from "./parts";
 import { Pedal } from "./pedal";
 import { Presets, Saving, stage } from "./presets";
-import { Rig } from "./rig";
 import { Stage } from "./stage";
 import { rigState, toast, unknown } from "./state";
 import { Tones } from "./tones";
@@ -22,9 +21,7 @@ const App = () => (
   <>
     <Switch>
       <Match when={tab() === "board"}>
-        <div class="page old">
-          <Rig />
-        </div>
+        <Board />
       </Match>
       <Match when={tab() === "presets"}>
         <Presets />
