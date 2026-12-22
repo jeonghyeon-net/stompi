@@ -80,7 +80,7 @@
 
 .note b {
   position: relative;
-  font-size: clamp(130px, 28vh, 230px);
+  font-size: clamp(120px, min(28vh, 50vw), 230px);
   font-weight: 600;
   line-height: 0.9;
   letter-spacing: -0.03em;

@@ -2,7 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import { gears } from "./filters";
 import { amount, Files, menu, packMenu, things, type } from "./pack";
 import { packs } from "./packs";
-import { Away, Icon, Missing, Picture, Search } from "./parts";
+import { Away, Icon, Missing, Photo, Search } from "./parts";
 import { library } from "./state";
 import { use } from "./store";
 
@@ -54,11 +54,7 @@ export function Saved() {
             return (
               <div class="row">
                 <button type="button" class="open" onClick={() => (only ? use(only) : setOpened(pack.key))}>
-                  <Picture
-                    class="photo"
-                    of={pack.source?.image}
-                    icon={pack.folder === "impulses" ? "cabinet" : "amplifier"}
-                  />
+                  <Photo of={pack.source?.image} response={pack.folder === "impulses"} />
                   <span class="text">
                     <b>{pack.title}</b>
                     <small>

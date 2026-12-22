@@ -311,6 +311,11 @@ export function Picture(properties: { of?: string | null; icon: string; class: s
   );
 }
 
+/** The picture of a tone. */
+export const Photo = (properties: { of?: string | null; response: boolean }) => (
+  <Picture class="photo" of={properties.of} icon={properties.response ? "cabinet" : "amplifier"} />
+);
+
 /** A page for the phone's browser. */
 export const Link = (properties: { to: string; class?: string; children?: JSX.Element }) => (
   <Show when={/^https?:/.test(properties.to)}>

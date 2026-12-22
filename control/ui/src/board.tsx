@@ -177,8 +177,10 @@ function Facts() {
   return (
     <Show when={!feet()} fallback={<p class="facts-line">Tap a block to turn it on or off</p>}>
       <button type="button" class="facts-line" onClick={() => setLeveling(true)}>
-        <span>In {said(levels.input, soundState()?.settings?.input ?? 0)}</span>
-        <span>Out {said(levels.output, soundState()?.settings?.output ?? 0)}</span>
+        <Show when={!rigState()?.late}>
+          <span>In {said(levels.input, soundState()?.settings?.input ?? 0)}</span>
+          <span>Out {said(levels.output, soundState()?.settings?.output ?? 0)}</span>
+        </Show>
         <Show when={soundState()?.bypass}>
           <span class="danger">Bypassed</span>
         </Show>

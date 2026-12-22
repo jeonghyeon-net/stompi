@@ -3,7 +3,7 @@ import { called, setSigning, short, Verified } from "./account";
 import { gears } from "./filters";
 import { Narrow } from "./narrow";
 import { without } from "./packs";
-import { farewell, Icon, Link, layer, Missing, Picture } from "./parts";
+import { farewell, Icon, Link, layer, Missing, Photo, Picture } from "./parts";
 import { showCreator, showNamed } from "./search";
 import { act } from "./state";
 import { arriving, download, formats, open, saved, setTrail, sort, trail, unplayable, use, waiting } from "./store";
@@ -43,7 +43,7 @@ export function Card(properties: { tone: Tone; open: () => void; note?: string }
   return (
     <button type="button" class="card" onClick={properties.open}>
       <span class="shot">
-        <Picture class="photo" of={tone().images?.[0]} icon={tone().format === "ir" ? "cabinet" : "amplifier"} />
+        <Photo of={tone().images?.[0]} response={tone().format === "ir"} />
         <span class="badges">
           <For each={sorts(tone())}>{(title) => <i>{title}</i>}</For>
           <i>{gears[tone().gear] ?? tone().gear}</i>
@@ -166,10 +166,7 @@ function Gallery(properties: { tone: Tone }) {
         class="photos"
         onScroll={(event) => setAt(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
       >
-        <For
-          each={images()}
-          fallback={<Picture class="photo" icon={properties.tone.format === "ir" ? "cabinet" : "amplifier"} />}
-        >
+        <For each={images()} fallback={<Photo response={properties.tone.format === "ir"} />}>
           {(image) => <Picture class="photo" of={image} icon="amplifier" />}
         </For>
       </div>

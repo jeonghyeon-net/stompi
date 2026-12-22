@@ -58,6 +58,10 @@
   color: #15120a;
 }
 
+.facts-line > .danger {
+  text-wrap: balance;
+}
+
 .facts-line {
   flex: none;
   height: 44px;

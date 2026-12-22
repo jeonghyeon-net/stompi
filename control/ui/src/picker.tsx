@@ -6,7 +6,7 @@ import type { Kind } from "./gen/rig_pb";
 import { speakerCabinet } from "./names";
 import { about, Files } from "./pack";
 import { type Pack, packs, player } from "./packs";
-import { Icon, Missing, Picture, Search, Sheet } from "./parts";
+import { Icon, Missing, Photo, Search, Sheet } from "./parts";
 import { toggle } from "./search";
 import { catalog, group, groups } from "./state";
 import "./picker.css";
@@ -162,11 +162,7 @@ export function Picker(properties: {
                     properties.choose(player(file), file.name);
                   }}
                 >
-                  <Picture
-                    class="photo"
-                    of={pack.source?.image}
-                    icon={pack.folder === "impulses" ? "cabinet" : "amplifier"}
-                  />
+                  <Photo of={pack.source?.image} response={pack.folder === "impulses"} />
                 </Line>
               )}
             </For>
