@@ -28,7 +28,7 @@ var chords = [6][4]float32{{0, 0.08, -0.08, 0}, {-12, 0, 12, 24}, {-12, 0, 7, 19
 // Hollow turns the feedback over, which leaves the odd harmonics only, as in
 // a pipe closed at one end.
 type comb struct {
-	strings [4]ring
+	strings [4]resonator
 	low     dsp.OnePole
 	wet, in dsp.Smooth
 	swap    swap
@@ -39,7 +39,7 @@ func newComb() *comb {
 	b := &comb{wet: dsp.Smooth{Value: 0.75}}
 	b.low.Tune(60)
 	for i := range b.strings {
-		b.strings[i] = newRing()
+		b.strings[i] = newResonator()
 	}
 	return b
 }

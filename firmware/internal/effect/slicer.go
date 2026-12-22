@@ -15,8 +15,8 @@ func init() {
 		}})
 }
 
-// patterns are the steps of each pattern that sound, the first on the left.
-var patterns = [...]uint16{
+// rhythms are the steps of each pattern that sound, the first on the left.
+var rhythms = [...]uint16{
 	0b1111111111111111,
 	0b1010101010101010,
 	0b1011101110111011,
@@ -42,7 +42,7 @@ type slicer struct {
 
 func (z *slicer) ProcessStereo(l, r, p []float32, c *Context) {
 	hz := sweepTarget(p[0], p[1], c)
-	pattern := patterns[choice(p[2], len(patterns))]
+	pattern := rhythms[choice(p[2], len(rhythms))]
 	for len(l) > 0 {
 		n := min(len(l), span)
 		k := z.knobs.span(p)

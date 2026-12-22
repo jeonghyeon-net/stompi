@@ -19,7 +19,7 @@ func init() {
 // pick that gets through bends softly.
 type sustainer struct {
 	peak             float32
-	cut              follower
+	cut              detector
 	most, dry, level ease
 	blends, levels   [MaxFrames]float32
 	sides            [2]struct {

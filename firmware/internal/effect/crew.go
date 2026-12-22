@@ -10,8 +10,8 @@ import (
 // go through the first slots, the next one has the slice before it go through
 // the slots after them.
 const (
-	most = 3 // the fourth core is for everything that is not sound
-	cuts = 4
+	most   = 3 // the fourth core is for everything that is not sound
+	pieces = 4
 )
 
 // crew is the cores that work on a chain.
@@ -62,7 +62,7 @@ func (c *crew) process(chain *Chain, l, r []float32, ctx *Context) (stereo bool)
 			c.stage(s) // its core has something else to do
 		}
 	}
-	for c.stages > 1 && c.done[c.stages-1].Load() < cuts {
+	for c.stages > 1 && c.done[c.stages-1].Load() < pieces {
 	}
 	if c.timed {
 		for _, s := range chain.Slots {
@@ -111,7 +111,7 @@ func (c *crew) help(s int) {
 
 // stage has every slice go through the slots of a stage.
 func (c *crew) stage(s int) {
-	n := cuts
+	n := pieces
 	if c.stages == 1 {
 		n = 1
 	}

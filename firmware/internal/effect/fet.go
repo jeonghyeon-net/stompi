@@ -24,7 +24,7 @@ var fetRatios = [3]struct{ slope, threshold, drive float32 }{{0.75, -28, 0.9}, {
 // quick enough to bend single waves, whose transistor adds grit the more it
 // turns down.
 type fet struct {
-	cut                                   follower
+	cut                                   detector
 	input, slope, threshold, output, dirt ease
 	blend                                 ease
 	drives, outputs, blends               [MaxFrames]float32

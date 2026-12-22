@@ -58,7 +58,7 @@ func (a *analog) Process(x, p []float32, c *Context) {
 			// the filter breathes with the clock
 			a.steep[0].Tune(min(top*dsp.Exp2(-3*a.depth.Next(depth)*wave), 14000), 0.6)
 		}
-		y := ago(a.line, at+ease(&a.bend, bend)*(1+wave))
+		y := ago(a.line, at+follow(&a.bend, bend)*(1+wave))
 		y, _, _ = a.steep[0].Process(y)
 		// what was squeezed on the way in opens up on the way out
 		y = a.still.Process(y * a.let.Next(y))

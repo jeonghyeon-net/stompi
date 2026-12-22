@@ -52,7 +52,7 @@ func (f *lofi) Process(x, p []float32, c *Context) {
 	wow := p[8] / 100
 	for i, in := range x {
 		at := f.reel.next(f.time)
-		sway := ease(&f.wow, wow) * (0.4*dsp.Sine(f.slow.Next(1.3)) + 0.6*f.drift.next())
+		sway := follow(&f.wow, wow) * (0.4*dsp.Sine(f.slow.Next(1.3)) + 0.6*f.drift.next())
 		y := ago(f.line, at+min(0.1*at, 0.024*Rate)*(1+sway))
 		s, _, _ := f.soft[0].Process(f.cut(in + f.back()*y))
 		level := float32(math.Sqrt(float64(f.level.Next(s) + 1e-5)))

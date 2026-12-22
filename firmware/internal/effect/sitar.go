@@ -26,10 +26,10 @@ var scales = [3][6]float32{{0, 4, 7, 9, 12, 16}, {0, 3, 7, 10, 12, 15}, {-12, 0,
 // sitar lets a string buzz against a flat bridge: only the top of each wave
 // touches it, which makes a spray of harmonics, and what is heard of them
 // slides down as the note dies away. Six more strings lie below, tuned to a
-// scale, and ring with every note that is in it.
+// scale, and resonator with every note that is in it.
 type sitar struct {
 	follower
-	strings                 [6]ring
+	strings                 [6]resonator
 	swap                    swap
 	low                     dsp.OnePole
 	soft                    dsp.OnePole
@@ -44,7 +44,7 @@ func newSitar() *sitar {
 	s.soft.Tune(3000)
 	s.times(1, 200)
 	for i := range s.strings {
-		s.strings[i] = newRing()
+		s.strings[i] = newResonator()
 	}
 	return s
 }

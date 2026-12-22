@@ -62,7 +62,7 @@ func (t *tape) Process(x, p []float32, c *Context) {
 	}
 	drive := dsp.DB(p[10])
 	for i, in := range x {
-		w, f := ease(&t.wow, wow), ease(&t.flutter, flutter)
+		w, f := follow(&t.wow, wow), follow(&t.flutter, flutter)
 		at := t.reel.next(t.time)
 		// both wander more on a long tape than on a short one, which they
 		// must not outrun

@@ -98,13 +98,13 @@ func overshoot(over, slope, knee float32) float32 {
 	return 0
 }
 
-// follower follows a level or a cut up at the attack and down at the release,
+// detector follows a level or a cut up at the attack and down at the release,
 // each on its own: the "smooth decoupled" peak detector of Giannoulis,
 // Massberg and Reiss, "Digital dynamic range compressor design: a tutorial
 // and analysis" (Journal of the AES, 2012).
-type follower struct{ held, now float32 }
+type detector struct{ held, now float32 }
 
-func (f *follower) next(x, attack, release float32) float32 {
+func (f *detector) next(x, attack, release float32) float32 {
 	f.held = max(x, f.held+release*(x-f.held))
 	f.now += attack * (f.held - f.now)
 	return f.now

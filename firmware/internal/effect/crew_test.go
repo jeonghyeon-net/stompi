@@ -30,8 +30,8 @@ func TestCrew(t *testing.T) {
 		var l, r, l2, r2 [n]float32
 		copy(l[:], guitar[at:])
 		copy(l2[:], guitar[at:])
-		for from := 0; from < n; from += n / cuts {
-			one.Process(l[from:from+n/cuts], r[from:from+n/cuts], ctx)
+		for from := 0; from < n; from += n / pieces {
+			one.Process(l[from:from+n/pieces], r[from:from+n/pieces], ctx)
 		}
 		for i, s := range many.Slots {
 			s.cost = time.Duration(1+(at/n/50+i)%5) * 100 * time.Microsecond
@@ -68,12 +68,12 @@ func TestBlockSize(t *testing.T) {
 			return out
 		}
 		whole, cut := play(64), play(16)
-		var sound, error float64
-		for i := range whole {
+		var sound, off float64
+		for i := Rate / 2; i < len(whole); i++ { // smoothed knobs have arrived
 			sound += float64(whole[i] * whole[i])
-			error += float64((whole[i] - cut[i]) * (whole[i] - cut[i]))
+			off += float64((whole[i] - cut[i]) * (whole[i] - cut[i]))
 		}
-		if dB := 10 * math.Log10(error/sound+1e-20); dB > -40 {
+		if dB := 10 * math.Log10(off/sound+1e-20); dB > -40 {
 			t.Errorf("%s differs by %.0f dB in blocks of 16", k.Name, dB)
 		}
 	}

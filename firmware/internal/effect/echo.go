@@ -210,8 +210,8 @@ func (r *reel) next(target float32) float32 {
 	return r.at
 }
 
-// ease is a slower dsp.Smooth, for what pulls at a time and so at the pitch.
-func ease(s *dsp.Smooth, target float32) float32 {
+// follow is a slower dsp.Smooth, for what pulls at a time and so at the pitch.
+func follow(s *dsp.Smooth, target float32) float32 {
 	s.Value += 0.0002 * (target - s.Value)
 	return s.Value
 }

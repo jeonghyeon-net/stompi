@@ -125,7 +125,7 @@ func TestAmpsApart(t *testing.T) {
 		all := map[string]picture{}
 		for name := range gains {
 			k := Find(name)
-			x := through(k, k.Defaults())
+			x := play(k.New(), k, testSound, nil)
 			if into {
 				x = play(cabinet.New(), cabinet, x, nil)
 			}

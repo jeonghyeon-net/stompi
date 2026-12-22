@@ -26,7 +26,7 @@ func init() {
 type compressor struct {
 	low                             [2]dsp.SVF
 	hz                              glide
-	cut                             follower
+	cut                             detector
 	threshold, slope, makeup, blend ease
 }
 

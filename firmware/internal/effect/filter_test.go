@@ -162,11 +162,11 @@ func TestTalkboxVowels(t *testing.T) {
 	}
 }
 
-// The strings of the resonators ring at their notes, for as long as they say.
+// The strings of the resonators resonator at their notes, for as long as they say.
 func TestRing(t *testing.T) {
 	for _, note := range []float64{82.41, 220, 659.26} {
 		for _, damping := range []float32{3000, 6000, 16000} {
-			r := newRing()
+			r := newResonator()
 			r.tune(float32(math.Log2(note)))
 			out := make([]float32, 2*Rate)
 			for i := range out {

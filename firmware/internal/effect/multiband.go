@@ -32,7 +32,7 @@ func init() {
 type multiband struct {
 	sides          [2]threeBand
 	low, high      glide
-	cuts           [3]follower
+	cuts           [3]detector
 	thresholds     [3]ease
 	gains          [3]ease
 	slope, blended ease

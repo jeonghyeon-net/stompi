@@ -110,9 +110,9 @@ func (m *mean) add(v float64) { m.sum += v; m.count++ }
 func (m *mean) value() float64 { return m.sum / max(m.count, 1) }
 
 // through plays the test sound through a new block of a kind: chords and single
-// notes, loud and quiet, with a gap at the end in which it rings on. The left
-// side of what comes out is followed by the right one.
-func through(k *Kind, p []float32) []float32 {
+// notes, loud and quiet, with a gap at the end in which it rings on. What comes
+// out is heard from between the speakers, and side by side as in headphones.
+func through(k *Kind, p []float32) sound {
 	c := &Chain{Slots: []*Slot{NewSlot(1, k, k.New(), true, p)}}
 	c.Slots[0].level = 1
 	n := len(testSound)
@@ -123,8 +123,24 @@ func through(k *Kind, p []float32) []float32 {
 			copy(r, l)
 		}
 	}
-	return both
+	return hear(both)
 }
+
+// sound is both sides added up, and one after the other.
+type sound [2]picture
+
+func hear(both []float32) sound {
+	l, r := both[:len(both)/2], both[len(both)/2:]
+	sum := make([]float32, len(l))
+	for i := range sum {
+		sum[i] = (l[i] + r[i]) / 2
+	}
+	return sound{listen(sum), listen(both)}
+}
+
+func (a sound) apart(b sound) float64 { return max(apart(a[0], b[0]), apart(a[1], b[1])) }
+
+func (a sound) alike(b sound) float64 { return max(alike(a[0], b[0]), alike(a[1], b[1])) }
 
 var testSound = func() []float32 {
 	loud := guitar(2, 82.4, 196, 329.6, 659.3)
@@ -159,33 +175,36 @@ func setup(kind, knob string, values map[string]float32) {
 // must sound different from every other.
 func TestEveryKnobIsHeard(t *testing.T) {
 	for _, k := range Kinds() {
-		if k.Files != "" {
-			continue
+		if k.Files != "" || k.Name == "looper" || k.Name == "stereo" {
+			continue // these have tests of their own
 		}
 		t.Run(k.Name, func(t *testing.T) {
 			t.Parallel()
 			for i, param := range k.Params {
+				if param.Name == "phase" {
+					continue // not heard without another sound beside it
+				}
 				p := k.Defaults()
 				for name, v := range setups[k.Name+"."+param.Name] {
 					p[k.index(name)] = v
 				}
-				at := func(v float32) picture { p[i] = v; return listen(through(k, p)) }
+				at := func(v float32) sound { p[i] = v; return through(k, p) }
 				if param.Name == "sync" {
 					// the times are what they say; that they are followed is enough
-					if d := apart(at(5), at(11)); d < 1.5 {
+					if d := at(5).apart(at(11)); d < 1.5 {
 						t.Errorf("sync: 1/4 and 1/16 are only %.1f dB apart", d)
 					}
 					continue
 				}
 				if len(param.Choices) > 0 {
-					var all []picture
+					var all []sound
 					for c := range param.Choices {
 						all = append(all, at(float32(c)))
 					}
 					least, pair := math.Inf(1), ""
 					for a := range all {
 						for b := range a {
-							if d := alike(all[a], all[b]); d < least {
+							if d := all[a].alike(all[b]); d < least {
 								least, pair = d, fmt.Sprintf("%s and %s", param.Choices[b], param.Choices[a])
 							}
 						}
@@ -203,7 +222,7 @@ func TestEveryKnobIsHeard(t *testing.T) {
 					middle = float32(math.Sqrt(float64(param.Min) * float64(param.Max)))
 				}
 				low, mid, high := at(param.Min), at(middle), at(param.Max)
-				whole, first, second := apart(low, high), apart(low, mid), apart(mid, high)
+				whole, first, second := low.apart(high), low.apart(mid), mid.apart(high)
 				if *table {
 					t.Logf("%-12s %5.1f dB, by halves %.1f and %.1f", param.Name, whole, first, second)
 				}
@@ -217,20 +236,20 @@ func TestEveryKnobIsHeard(t *testing.T) {
 
 // No two kinds may sound alike as they come, nor like nothing at all.
 func TestEveryKindHasItsOwnSound(t *testing.T) {
-	type sound struct {
+	type own struct {
 		name string
-		picture
+		sound
 	}
-	all := []sound{{"nothing", listen(append(slices.Clone(testSound), testSound...))}}
+	all := []own{{"nothing", hear(append(slices.Clone(testSound), testSound...))}}
 	for _, k := range Kinds() {
 		if k.Files == "" && !neutral[k.Name] {
-			all = append(all, sound{k.Name, listen(through(k, k.Defaults()))})
+			all = append(all, own{k.Name, through(k, k.Defaults())})
 		}
 	}
 	for a := range all {
 		least, closest := math.Inf(1), ""
 		for b := range all {
-			if d := alike(all[a].picture, all[b].picture); a != b && d < least {
+			if d := all[a].alike(all[b].sound); a != b && d < least {
 				least, closest = d, all[b].name
 			}
 		}

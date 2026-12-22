@@ -62,7 +62,7 @@ func (d *dream) ProcessStereo(l, r, p []float32, c *Context) {
 	sway := depth * min(0.2*d.time, 0.01*Rate/max(p[7], 0.5))
 	for i := range l {
 		at := d.reel.next(d.time)
-		sway, deep := ease(&d.sway, sway), d.depth.Next(depth)
+		sway, deep := follow(&d.sway, sway), d.depth.Next(depth)
 		phase := d.lfo.next(p[7])
 		waves := [2]float32{dsp.Sine(phase), dsp.Sine(phase + 0.2)}
 		left, right := ago(d.lines[0], at+sway*(1+waves[0])), ago(d.lines[1], at+sway*(1+waves[1]))

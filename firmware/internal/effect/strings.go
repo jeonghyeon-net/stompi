@@ -16,9 +16,9 @@ var (
 // c2 is the pitch of a low C, in octaves above 1 Hz.
 const c2 = 6.0313597
 
-// ring is a string that whatever sounds at its pitch makes ring: a delay as
+// resonator is a string that whatever sounds at its pitch makes ring: a delay as
 // long as a period, fed back through a low pass, after Karplus and Strong.
-type ring struct {
+type resonator struct {
 	line           *dsp.Delay
 	soft           dsp.OnePole
 	hz             float32
@@ -28,10 +28,10 @@ type ring struct {
 	back           float32
 }
 
-func newRing() ring { return ring{line: dsp.NewDelay(Rate / 25), hz: 440} }
+func newResonator() resonator { return resonator{line: dsp.NewDelay(Rate / 25), hz: 440} }
 
 // tune stops the string and tunes it to a pitch, in octaves above 1 Hz.
-func (r *ring) tune(pitch float32) {
+func (r *resonator) tune(pitch float32) {
 	r.hz = dsp.Exp2(pitch)
 	r.line.Clear()
 	r.soft.Reset()
@@ -40,7 +40,7 @@ func (r *ring) tune(pitch float32) {
 
 // aim sets the time to die out by 60 dB, in seconds, and the low pass, at the
 // start of a block.
-func (r *ring) aim(decay, damping float32) {
+func (r *resonator) aim(decay, damping float32) {
 	r.back += 0.12 * (r.want - r.back)
 	if decay == r.decay && damping == r.damping {
 		return
@@ -56,7 +56,7 @@ func (r *ring) aim(decay, damping float32) {
 
 // next sends a frame in and returns what rings. With sign -1 the wave comes
 // back upside down.
-func (r *ring) next(x, sign float32) float32 {
+func (r *resonator) next(x, sign float32) float32 {
 	y, _ := r.soft.Process(r.line.Read(r.period))
 	r.line.Write(x + sign*r.back*y)
 	return y
