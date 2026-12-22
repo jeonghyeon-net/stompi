@@ -57,5 +57,8 @@ func (s *Sound) Input() float32 { return s.engine.Input() }
 // the longest that it waited for one, in blocks.
 func (s *Sound) Crew() (alone uint64, held float32) { return s.engine.Crew() }
 
+// Silence is for how long the guitar has not been played.
+func (s *Sound) Silence() time.Duration { return s.engine.Silence() }
+
 // Faults counts the blocks in which the effects made a number that is not one.
 func (s *Sound) Faults() uint64 { return s.engine.Faults() }

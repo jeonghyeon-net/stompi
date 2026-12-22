@@ -41,5 +41,5 @@ func start(s *sound.Sound, r *rig.Rig, d *debug.Debug, b *bluetooth_low_energy.B
 	if err != nil {
 		return err
 	}
-	return u.Daily(link)
+	return u.Daily(link, s.Silence)
 }

@@ -20,6 +20,7 @@ type Engine struct {
 	load   atomic.Uint64 // the mean and the most, in ten-thousandths of the time a block lasts
 	read   atomic.Bool   // the most was read, so it starts again
 	input  atomic.Uint32 // the loudest input since then, as float32 bits
+	silent atomic.Uint64 // frames since the guitar was last played
 	mono   atomic.Bool
 	gains  [2]atomic.Uint32 // of the input and the output, float32 bits
 
@@ -90,9 +91,14 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 		l[i] = float32(frames[2*i]) * (1.0 / (1 << 31))
 	}
 	listen(l)
+	var peak float32
 	for i, v := range l {
-		e.loudest = max(e.loudest, v, -v)
+		peak = max(peak, v, -v)
 		l[i] *= e.gain[0].Next(in)
+	}
+	e.loudest = max(e.loudest, peak)
+	if e.silent.Add(uint64(n)); peak > played {
+		e.silent.Store(0)
 	}
 	copy(dry, l)
 	target := float32(1)
@@ -170,6 +176,14 @@ func (e *Engine) Load() (mean, most float32) {
 // longest that it waited for one since the last call, in blocks.
 func (e *Engine) Crew() (alone uint64, held float32) {
 	return e.crew.alone.Load(), float32(e.crew.held.Swap(0)) * Rate / Frames / 1e9
+}
+
+// played is the input of a guitar that is played, however softly: -50 dBFS.
+const played = 0.003
+
+// Silence returns for how long the guitar has not been played.
+func (e *Engine) Silence() time.Duration {
+	return time.Duration(e.silent.Load()) * time.Second / Rate
 }
 
 // Input returns the loudest input since Load was last read, from 0 to 1.

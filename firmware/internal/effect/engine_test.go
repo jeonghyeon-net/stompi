@@ -121,6 +121,22 @@ func TestEngineLoad(t *testing.T) {
 	}
 }
 
+func TestEngineSilence(t *testing.T) {
+	e := NewEngine()
+	run := func(blocks int, amplitude float64) {
+		var phase float64
+		for range blocks {
+			e.Run(block(Frames, &phase, amplitude), func([]float32) {})
+		}
+	}
+	if run(Rate/Frames, 0.001); e.Silence() != time.Second {
+		t.Errorf("a second of hum is %v of silence", e.Silence())
+	}
+	if run(2, 0.1); e.Silence() != 0 {
+		t.Errorf("a note is %v of silence", e.Silence())
+	}
+}
+
 func TestEngineMute(t *testing.T) {
 	e := NewEngine()
 	var phase float64
