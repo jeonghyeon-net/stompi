@@ -1,0 +1,115 @@
+.sheet:has(.gear-picker) {
+  overflow: hidden;
+}
+
+.sheet > .gear-picker {
+  min-height: 0;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.groups {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+.groups button {
+  flex: none;
+  min-width: 74px;
+  height: 72px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 14px;
+  color: #8d949c;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.groups button[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.1);
+  color: #f2f3f4;
+}
+
+.cards {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -16px;
+  padding: 0 16px 24px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: max-content;
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.gear-card {
+  height: 206px;
+  padding: 14px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 14px;
+  background: radial-gradient(80% 60% at 50% 35%, #2b2f34, #17191c);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 206px;
+}
+
+.gear-card:active {
+  background: #2b2f34;
+}
+
+.gear-card b {
+  max-width: 100%;
+  margin-top: auto;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gear-card small {
+  height: 32px;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: #8d949c;
+  font-size: 12px;
+  line-height: 16px;
+  text-wrap: balance;
+}
+
+.tone-photo {
+  width: 100%;
+  height: 112px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #0b0c0e;
+}
+
+.tone-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.none {
+  grid-column: 1 / -1;
+  color: #8d949c;
+  text-align: center;
+}

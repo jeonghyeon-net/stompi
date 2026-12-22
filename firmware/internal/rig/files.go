@@ -1,10 +1,11 @@
 package rig
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
-	"io/fs"
 	"net/http"
 	"path"
 	"slices"
@@ -23,8 +24,8 @@ const biggest = 64 << 20
 
 var web = http.Client{Timeout: 5 * time.Minute}
 
-// Fetch takes a file from the internet. The sound plays on, and so may the
-// app do other things meanwhile.
+// Fetch takes a file from the internet, once a block can play it. The sound
+// plays on, and so may the app do other things meanwhile.
 func (r *Rig) Fetch(ctx context.Context, q *proto.FetchRequest) (*emptypb.Empty, error) {
 	r.mu.Lock()
 	name, err := r.path(q.File)
@@ -45,38 +46,59 @@ func (r *Rig) Fetch(ctx context.Context, q *proto.FetchRequest) (*emptypb.Empty,
 	if answer.StatusCode != http.StatusOK {
 		return service.Answer(errors.New(answer.Status))
 	}
-	data, err := io.ReadAll(io.LimitReader(answer.Body, biggest+1))
-	if err == nil && len(data) > biggest {
-		err = errors.New("the file is too big")
+	data, err := r.write(name+unfinished, answer.Body, answer.ContentLength)
+	if err == nil {
+		err = playable(q.File, data)
 	}
+	if err != nil {
+		_ = r.card.Remove(name + unfinished) // there may be none
+		return service.Answer(err)
+	}
+	if err := r.remember(name, q.File.Source); err != nil {
+		return service.Answer(err)
+	}
+	err = r.shelf.put(name, data, func() error { return r.card.Rename(name+unfinished, name) })
 	if err != nil {
 		return service.Answer(err)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return service.Answer(r.keep(q.File, name, data))
+	r.replace(q.File, &proto.File{Folder: q.File.Folder, Name: q.File.Name, Size: uint32(len(data)), Source: q.File.Source})
+	return service.Answer(nil)
 }
 
-// keep writes a file, once a block can play it, with where it came from.
-func (r *Rig) keep(f *proto.File, name string, data []byte) error {
+// unfinished ends the name of a file that is still being written.
+const unfinished = ".part"
+
+// write puts a file on the card as it comes, and returns it.
+func (r *Rig) write(name string, from io.Reader, size int64) ([]byte, error) {
+	if err := r.card.MkdirAll(path.Dir(name), 0o755); err != nil {
+		return nil, err
+	}
+	file, err := r.card.Create(name)
+	if err != nil {
+		return nil, err
+	}
+	var data bytes.Buffer
+	data.Grow(int(min(max(size, 0), biggest) + bytes.MinRead)) // it is not told for all
+	_, err = io.Copy(io.MultiWriter(&data, file), io.LimitReader(from, biggest+1))
+	if err == nil && data.Len() > biggest {
+		err = errors.New("the file is too big")
+	}
+	return data.Bytes(), errors.Join(err, file.Close())
+}
+
+// playable reports what keeps a block from playing a file.
+func playable(f *proto.File, data []byte) error {
 	for _, k := range effect.Kinds() {
-		if l, ok := k.New().(effect.Loader); ok && k.Files == f.Folder {
-			if err := l.Load(f.Name, data); err != nil {
-				return err
-			}
-			break
+		if k.Files != f.Folder {
+			continue
+		}
+		if l, ok := k.New().(effect.Loader); ok {
+			return l.Load(f.Name, data)
 		}
 	}
-	if err := r.card.MkdirAll(f.Folder, 0o755); err != nil {
-		return err
-	}
-	if err := r.card.WriteFile(name, data, 0o644); err != nil {
-		return err
-	}
-	if err := r.remember(name, f.Source); err != nil {
-		return err
-	}
-	return r.list()
+	return nil
 }
 
 // remember notes where a file came from.
@@ -117,17 +139,21 @@ func (r *Rig) rename(f *proto.File, to string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := fs.Stat(r.card, name); err == nil {
+	if r.file(f.Folder, to) != nil {
 		return errors.New("a file has that name already")
 	}
-	data, err := fs.ReadFile(r.card, from)
+	old := r.file(f.Folder, f.Name)
+	if old == nil {
+		return errors.New("no such file")
+	}
+	data, err := r.shelf.read(from)
 	if err != nil {
 		return err
 	}
-	if err := r.card.WriteFile(name, data, 0o644); err != nil {
+	if _, err := r.write(name, bytes.NewReader(data), int64(len(data))); err != nil {
 		return err
 	}
-	if err := r.remember(name, r.source(from)); err != nil {
+	if err := r.remember(name, old.Source); err != nil {
 		return err
 	}
 	change := func(chain []*proto.Block) (changed bool) {
@@ -138,26 +164,24 @@ func (r *Rig) rename(f *proto.File, to string) error {
 		}
 		return changed
 	}
-	presets, err := r.presets()
-	if err != nil {
+	changed := map[int]*proto.Preset{}
+	for place, p := range r.presets {
+		if p = protobuf.CloneOf(p); p != nil && change(p.Chain) {
+			changed[place] = p
+		}
+	}
+	if err := r.put(changed); err != nil {
 		return err
 	}
-	for place, p := range presets {
-		if p == nil || !change(p.Chain) {
-			continue
-		}
-		if err := r.put(place, p); err != nil {
-			return err
-		}
-	}
 	r.state.Change(func(n *proto.RigState) { change(n.Chain) })
-	if err := r.card.Remove(from); err != nil {
+	if err := r.shelf.put(from, nil, func() error { return r.card.Remove(from) }); err != nil {
 		return err
 	}
 	if err := r.remember(from, nil); err != nil {
 		return err
 	}
-	return r.list()
+	r.replace(f, &proto.File{Folder: f.Folder, Name: to, Size: old.Size, Source: old.Source})
+	return nil
 }
 
 func (r *Rig) DeleteFile(_ context.Context, q *proto.File) (*emptypb.Empty, error) {
@@ -165,7 +189,7 @@ func (r *Rig) DeleteFile(_ context.Context, q *proto.File) (*emptypb.Empty, erro
 	defer r.mu.Unlock()
 	name, err := r.path(q)
 	if err == nil {
-		err = r.card.Remove(name)
+		err = r.shelf.put(name, nil, func() error { return r.card.Remove(name) })
 	}
 	if err == nil {
 		err = r.remember(name, nil)
@@ -173,7 +197,8 @@ func (r *Rig) DeleteFile(_ context.Context, q *proto.File) (*emptypb.Empty, erro
 	if err != nil {
 		return service.Answer(err)
 	}
-	return service.Answer(r.list())
+	r.replace(q, nil)
+	return service.Answer(nil)
 }
 
 // path checks that a file is in a folder of a kind's files, by a plain name.
@@ -195,19 +220,59 @@ func folders() (all []string) {
 	return all
 }
 
-// list reads the presets and the files into the library.
-func (r *Rig) list() error {
-	presets, err := r.presets()
-	if err != nil {
-		return err
-	}
-	names, users := make([]string, places), map[string][]uint32{}
-	for place, p := range presets {
-		if p == nil {
-			continue
+// file finds a file on the card, where names ignore case.
+func (r *Rig) file(folder, name string) *proto.File {
+	for _, f := range r.files {
+		if f.Folder == folder && strings.EqualFold(f.Name, name) {
+			return f
 		}
-		names[place] = p.Name
-		for _, b := range p.Chain {
+	}
+	return nil
+}
+
+// replace lists a file, or none, in the place of another.
+func (r *Rig) replace(old, file *proto.File) {
+	listed := r.file(old.Folder, old.Name)
+	files := slices.DeleteFunc(slices.Clone(r.files), func(f *proto.File) bool { return f == listed })
+	if file != nil {
+		files = append(files, file)
+	}
+	r.files = slices.SortedFunc(slices.Values(files), func(a, b *proto.File) int {
+		return cmp.Or(cmp.Compare(a.Folder, b.Folder), cmp.Compare(a.Name, b.Name))
+	})
+	clear(r.ahead) // they may play it
+	r.publish()
+}
+
+func (r *Rig) readFiles() {
+	for _, folder := range folders() {
+		entries, _ := r.card.ReadDir(folder) // none yet
+		for _, e := range entries {
+			name := path.Join(folder, e.Name())
+			if strings.HasSuffix(name, unfinished) { // the power failed
+				_ = r.card.Remove(name)
+				continue
+			}
+			if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+				continue
+			}
+			f := &proto.File{Folder: folder, Name: e.Name(), Source: r.source(name)}
+			if info, err := e.Info(); err == nil {
+				f.Size = uint32(info.Size())
+			}
+			r.files = append(r.files, f)
+		}
+	}
+}
+
+// publish tells the app the presets and the files, with the presets that play
+// each. What was prepared may be out of date then.
+func (r *Rig) publish() {
+	names, gear, users := make([]string, places), make([]*proto.Gear, places), map[string][]uint32{}
+	for place, p := range r.presets {
+		names[place], gear[place] = p.GetName(), &proto.Gear{}
+		for _, b := range p.GetChain() {
+			gear[place].Kinds = append(gear[place].Kinds, b.Kind)
 			if k := effect.Find(b.Kind); k != nil && k.Files != "" && b.File != "" {
 				name := path.Join(k.Files, b.File)
 				if !slices.Contains(users[name], uint32(place)) {
@@ -216,21 +281,10 @@ func (r *Rig) list() error {
 			}
 		}
 	}
-	var files []*proto.File
-	for _, folder := range folders() {
-		entries, _ := r.card.ReadDir(folder) // none yet
-		for _, e := range entries {
-			if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
-				continue
-			}
-			name := path.Join(folder, e.Name())
-			f := &proto.File{Folder: folder, Name: e.Name(), Source: r.source(name), Presets: users[name]}
-			if info, err := e.Info(); err == nil {
-				f.Size = uint32(info.Size())
-			}
-			files = append(files, f)
-		}
+	files := make([]*proto.File, len(r.files))
+	for i, f := range r.files {
+		files[i] = &proto.File{Folder: f.Folder, Name: f.Name, Size: f.Size, Source: f.Source, Presets: users[path.Join(f.Folder, f.Name)]}
 	}
-	r.library.Change(func(n *proto.Library) { n.Presets, n.Files = names, files })
-	return nil
+	r.library.Change(func(n *proto.Library) { n.Presets, n.Gear, n.Files = names, gear, files })
+	r.lookAheadSoon()
 }

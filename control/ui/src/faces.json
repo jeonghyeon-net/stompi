@@ -1,0 +1,9453 @@
+{
+ "chime": {
+  "title": "Chime Amp",
+  "shape": "head",
+  "finish": "tolex",
+  "body": "#6e1f24",
+  "panel": "#c9a24b",
+  "ink": "#2a1a10",
+  "knob": "pointer",
+  "led": "red",
+  "font": "Limelight",
+  "motif": "diamond grille cloth in brown and gold",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 66.7,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "bass",
+    "type": "knob",
+    "x": 176.0,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "treble",
+    "type": "knob",
+    "x": 285.3,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "cut",
+    "type": "knob",
+    "x": 66.7,
+    "y": 183.0,
+    "size": 62
+   },
+   {
+    "param": "master",
+    "type": "knob",
+    "x": 176.0,
+    "y": 183.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 285.3,
+    "y": 183.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 428,
+  "area": [
+   34,
+   238
+  ],
+  "name": [
+   176.0,
+   330
+  ],
+  "lamp": [
+   40,
+   402
+  ],
+  "switch": [
+   308,
+   402
+  ]
+ },
+ "clean": {
+  "title": "Clean Amp",
+  "shape": "head",
+  "finish": "tolex",
+  "body": "#1b1b1d",
+  "panel": "#c9ccd0",
+  "ink": "#15171a",
+  "knob": "skirt",
+  "led": "blue",
+  "font": "Yellowtail",
+  "motif": "silver sparkle grille cloth",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 53.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "bright",
+    "type": "toggle",
+    "x": 135.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "bass",
+    "type": "knob",
+    "x": 217.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "mid",
+    "type": "knob",
+    "x": 299.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "treble",
+    "type": "knob",
+    "x": 66.7,
+    "y": 171.0,
+    "size": 54
+   },
+   {
+    "param": "presence",
+    "type": "knob",
+    "x": 176.0,
+    "y": 171.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 285.3,
+    "y": 171.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 412,
+  "area": [
+   34,
+   222
+  ],
+  "name": [
+   176.0,
+   314
+  ],
+  "lamp": [
+   40,
+   386
+  ],
+  "switch": [
+   308,
+   386
+  ]
+ },
+ "crunch": {
+  "title": "Crunch Amp",
+  "shape": "head",
+  "finish": "tolex",
+  "body": "#17171a",
+  "panel": "#c79b3f",
+  "ink": "#1d1408",
+  "knob": "cap",
+  "led": "red",
+  "font": "Playfair Display",
+  "motif": "black basket weave grille cloth, gold piping",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 53.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "normal",
+    "type": "knob",
+    "x": 135.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "bass",
+    "type": "knob",
+    "x": 217.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "mid",
+    "type": "knob",
+    "x": 299.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "treble",
+    "type": "knob",
+    "x": 53.0,
+    "y": 171.0,
+    "size": 54
+   },
+   {
+    "param": "presence",
+    "type": "knob",
+    "x": 135.0,
+    "y": 171.0,
+    "size": 54
+   },
+   {
+    "param": "master",
+    "type": "knob",
+    "x": 217.0,
+    "y": 171.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 299.0,
+    "y": 171.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 412,
+  "area": [
+   34,
+   222
+  ],
+  "name": [
+   176.0,
+   314
+  ],
+  "lamp": [
+   40,
+   386
+  ],
+  "switch": [
+   308,
+   386
+  ]
+ },
+ "deep": {
+  "title": "Deep Amp",
+  "shape": "head",
+  "finish": "tolex",
+  "body": "#22303c",
+  "panel": "#1a1b1d",
+  "ink": "#dfe5ea",
+  "knob": "alu",
+  "led": "white",
+  "font": "Oswald",
+  "motif": "blue line grille cloth, metal corners",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 66.7,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "toggle",
+    "x": 176.0,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "toggle",
+    "x": 285.3,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "bass",
+    "type": "knob",
+    "x": 66.7,
+    "y": 183.0,
+    "size": 62
+   },
+   {
+    "param": "mid",
+    "type": "knob",
+    "x": 176.0,
+    "y": 183.0,
+    "size": 62
+   },
+   {
+    "param": "frequency",
+    "type": "select",
+    "x": 285.3,
+    "y": 183.0,
+    "size": 62
+   },
+   {
+    "param": "treble",
+    "type": "knob",
+    "x": 66.7,
+    "y": 285.0,
+    "size": 62
+   },
+   {
+    "param": "master",
+    "type": "knob",
+    "x": 176.0,
+    "y": 285.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 285.3,
+    "y": 285.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 530,
+  "area": [
+   34,
+   340
+  ],
+  "name": [
+   176.0,
+   432
+  ],
+  "lamp": [
+   40,
+   504
+  ],
+  "switch": [
+   308,
+   504
+  ]
+ },
+ "lead": {
+  "title": "Lead Amp",
+  "shape": "head",
+  "finish": "tolex",
+  "body": "#d9cdb0",
+  "panel": "#1b1a19",
+  "ink": "#f0e4c4",
+  "knob": "dome",
+  "led": "amber",
+  "font": "Racing Sans One",
+  "motif": "wicker grille",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 53.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "bright",
+    "type": "toggle",
+    "x": 135.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "bass",
+    "type": "knob",
+    "x": 217.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "mid",
+    "type": "knob",
+    "x": 299.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "treble",
+    "type": "knob",
+    "x": 53.0,
+    "y": 171.0,
+    "size": 54
+   },
+   {
+    "param": "presence",
+    "type": "knob",
+    "x": 135.0,
+    "y": 171.0,
+    "size": 54
+   },
+   {
+    "param": "master",
+    "type": "knob",
+    "x": 217.0,
+    "y": 171.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 299.0,
+    "y": 171.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 412,
+  "area": [
+   34,
+   222
+  ],
+  "name": [
+   176.0,
+   314
+  ],
+  "lamp": [
+   40,
+   386
+  ],
+  "switch": [
+   308,
+   386
+  ]
+ },
+ "modern": {
+  "title": "Modern Amp",
+  "shape": "head",
+  "finish": "tread",
+  "body": "#2a2c2f",
+  "panel": "#0f1012",
+  "ink": "#d8dcdf",
+  "knob": "matte",
+  "led": "red",
+  "font": "Black Ops One",
+  "motif": "steel mesh with tubes glowing behind it",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 66.7,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "tight",
+    "type": "knob",
+    "x": 176.0,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "bass",
+    "type": "knob",
+    "x": 285.3,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "mid",
+    "type": "knob",
+    "x": 66.7,
+    "y": 183.0,
+    "size": 62
+   },
+   {
+    "param": "treble",
+    "type": "knob",
+    "x": 176.0,
+    "y": 183.0,
+    "size": 62
+   },
+   {
+    "param": "presence",
+    "type": "knob",
+    "x": 285.3,
+    "y": 183.0,
+    "size": 62
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 66.7,
+    "y": 285.0,
+    "size": 62
+   },
+   {
+    "param": "master",
+    "type": "knob",
+    "x": 176.0,
+    "y": 285.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 285.3,
+    "y": 285.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 530,
+  "area": [
+   34,
+   340
+  ],
+  "name": [
+   176.0,
+   432
+  ],
+  "lamp": [
+   40,
+   504
+  ],
+  "switch": [
+   308,
+   504
+  ]
+ },
+ "solid": {
+  "title": "Solid-State Amp",
+  "shape": "head",
+  "finish": "tolex",
+  "body": "#3a3d42",
+  "panel": "#b9bec4",
+  "ink": "#0e2c4d",
+  "knob": "soft",
+  "led": "blue",
+  "font": "Michroma",
+  "motif": "plain grey grille cloth, thin blue line",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 53.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "bright",
+    "type": "toggle",
+    "x": 135.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "bass",
+    "type": "knob",
+    "x": 217.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "mid",
+    "type": "knob",
+    "x": 299.0,
+    "y": 77.0,
+    "size": 54
+   },
+   {
+    "param": "treble",
+    "type": "knob",
+    "x": 66.7,
+    "y": 171.0,
+    "size": 54
+   },
+   {
+    "param": "distortion",
+    "type": "knob",
+    "x": 176.0,
+    "y": 171.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 285.3,
+    "y": 171.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 412,
+  "area": [
+   34,
+   222
+  ],
+  "name": [
+   176.0,
+   314
+  ],
+  "lamp": [
+   40,
+   386
+  ],
+  "switch": [
+   308,
+   386
+  ]
+ },
+ "tweed": {
+  "title": "Tweed Amp",
+  "shape": "head",
+  "finish": "tweed",
+  "body": "#c49a5a",
+  "panel": "#5a3a22",
+  "ink": "#f1dfb4",
+  "knob": "pointer",
+  "led": "red",
+  "font": "Lobster",
+  "motif": "oxblood grille cloth",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 66.7,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 176.0,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "sag",
+    "type": "knob",
+    "x": 285.3,
+    "y": 81.0,
+    "size": 62
+   },
+   {
+    "param": "bias",
+    "type": "knob",
+    "x": 120.0,
+    "y": 183.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 232.0,
+    "y": 183.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 428,
+  "area": [
+   34,
+   238
+  ],
+  "name": [
+   176.0,
+   330
+  ],
+  "lamp": [
+   40,
+   402
+  ],
+  "switch": [
+   308,
+   402
+  ]
+ },
+ "amp": {
+  "title": "NAM",
+  "shape": "unit",
+  "finish": "anodized",
+  "body": "#202327",
+  "panel": "#0a0b0c",
+  "ink": "#e9ecef",
+  "knob": "alu",
+  "led": "green",
+  "font": "Jost",
+  "motif": "fine horizontal grooves",
+  "controls": [
+   {
+    "param": "input",
+    "type": "knob",
+    "x": 44.8,
+    "y": 185.0,
+    "size": 46
+   },
+   {
+    "param": "gate",
+    "type": "knob",
+    "x": 110.4,
+    "y": 185.0,
+    "size": 46
+   },
+   {
+    "param": "tight",
+    "type": "knob",
+    "x": 176.0,
+    "y": 185.0,
+    "size": 46
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 241.6,
+    "y": 185.0,
+    "size": 46
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 307.2,
+    "y": 185.0,
+    "size": 46
+   },
+   {
+    "param": "bass",
+    "type": "knob",
+    "x": 53.0,
+    "y": 271.0,
+    "size": 46
+   },
+   {
+    "param": "middle",
+    "type": "knob",
+    "x": 135.0,
+    "y": 271.0,
+    "size": 46
+   },
+   {
+    "param": "treble",
+    "type": "knob",
+    "x": 217.0,
+    "y": 271.0,
+    "size": 46
+   },
+   {
+    "param": "presence",
+    "type": "knob",
+    "x": 299.0,
+    "y": 271.0,
+    "size": 46
+   },
+   {
+    "param": "size",
+    "type": "select",
+    "x": 53.0,
+    "y": 357.0,
+    "size": 46
+   },
+   {
+    "param": "normalize",
+    "type": "toggle",
+    "x": 135.0,
+    "y": 357.0,
+    "size": 46
+   },
+   {
+    "param": "calibrate",
+    "type": "toggle",
+    "x": 217.0,
+    "y": 357.0,
+    "size": 46
+   },
+   {
+    "param": "dbu",
+    "type": "knob",
+    "x": 299.0,
+    "y": 357.0,
+    "size": 46
+   }
+  ],
+  "w": 352,
+  "h": 500,
+  "area": [
+   146,
+   404
+  ],
+  "name": [
+   119.7,
+   450
+  ],
+  "lamp": [
+   248,
+   450
+  ],
+  "switch": [
+   294,
+   450
+  ],
+  "screen": [
+   16,
+   16,
+   320,
+   114
+  ]
+ },
+ "speaker": {
+  "title": "Speaker Cabinet",
+  "shape": "cab",
+  "finish": "tolex",
+  "body": "#1a1a1c",
+  "panel": "#2a2b2e",
+  "ink": "#e6e2d8",
+  "knob": "skirt",
+  "led": "white",
+  "font": "Jost",
+  "motif": "salt and pepper grille cloth",
+  "controls": [
+   {
+    "param": "type",
+    "type": "select",
+    "x": 53.0,
+    "y": 365.0,
+    "size": 54
+   },
+   {
+    "param": "microphone",
+    "type": "toggle",
+    "x": 135.0,
+    "y": 365.0,
+    "size": 54
+   },
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 217.0,
+    "y": 365.0,
+    "size": 54
+   },
+   {
+    "param": "room",
+    "type": "knob",
+    "x": 299.0,
+    "y": 365.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 66.7,
+    "y": 459.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 176.0,
+    "y": 459.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 285.3,
+    "y": 459.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 526,
+  "area": [
+   322,
+   510
+  ],
+  "name": [
+   176.0,
+   292
+  ],
+  "lamp": [
+   40,
+   292
+  ],
+  "switch": [
+   308,
+   292
+  ],
+  "grille": [
+   14,
+   14,
+   324,
+   252
+  ],
+  "microphone": {
+   "position": "position",
+   "distance": "distance",
+   "angle": "angle"
+  }
+ },
+ "cabinet": {
+  "title": "IR",
+  "shape": "unit",
+  "finish": "anodized",
+  "body": "#3b2f26",
+  "panel": "#0a0b0c",
+  "ink": "#f0e6d8",
+  "knob": "alu",
+  "led": "amber",
+  "font": "Jost",
+  "motif": "fine horizontal grooves",
+  "controls": [
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 53.0,
+    "y": 189.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 135.0,
+    "y": 189.0,
+    "size": 54
+   },
+   {
+    "param": "resonance",
+    "type": "knob",
+    "x": 217.0,
+    "y": 189.0,
+    "size": 54
+   },
+   {
+    "param": "presence",
+    "type": "knob",
+    "x": 299.0,
+    "y": 189.0,
+    "size": 54
+   },
+   {
+    "param": "distance",
+    "type": "knob",
+    "x": 53.0,
+    "y": 283.0,
+    "size": 54
+   },
+   {
+    "param": "delay",
+    "type": "knob",
+    "x": 135.0,
+    "y": 283.0,
+    "size": 54
+   },
+   {
+    "param": "length",
+    "type": "knob",
+    "x": 217.0,
+    "y": 283.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 299.0,
+    "y": 283.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 66.7,
+    "y": 377.0,
+    "size": 54
+   },
+   {
+    "param": "phase",
+    "type": "toggle",
+    "x": 176.0,
+    "y": 377.0,
+    "size": 54
+   },
+   {
+    "param": "polarity",
+    "type": "toggle",
+    "x": 285.3,
+    "y": 377.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 524,
+  "area": [
+   146,
+   428
+  ],
+  "name": [
+   119.7,
+   474
+  ],
+  "lamp": [
+   248,
+   474
+  ],
+  "switch": [
+   294,
+   474
+  ],
+  "screen": [
+   16,
+   16,
+   320,
+   114
+  ]
+ },
+ "analog": {
+  "title": "Analog Delay",
+  "shape": "box",
+  "finish": "hammered",
+  "body": "#5b2b6b",
+  "panel": null,
+  "ink": "#f3e3c0",
+  "knob": "cream",
+  "led": "red",
+  "font": "Righteous",
+  "motif": "three fading circles",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 59.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 153.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 247.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 462,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "crystals": {
+  "title": "Crystal Echoes",
+  "shape": "box",
+  "finish": "sparkle",
+  "body": "#7fc6d8",
+  "panel": "#10232b",
+  "ink": "#e8fbff",
+  "knob": "dome",
+  "led": "blue",
+  "font": "Poiret One",
+  "motif": "crystal of thin lines",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "pitch",
+    "type": "select",
+    "x": 59.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "direction",
+    "type": "toggle",
+    "x": 153.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "grain",
+    "type": "knob",
+    "x": 247.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 462,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "delay": {
+  "title": "Digital Delay",
+  "shape": "pad",
+  "finish": "powder",
+  "body": "#e8eaec",
+  "panel": null,
+  "ink": "#1d2a33",
+  "knob": "matte",
+  "led": "blue",
+  "font": "Rajdhani",
+  "motif": "four bars, each shorter",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 59.0,
+    "y": 67.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 153.0,
+    "y": 67.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 247.0,
+    "y": 67.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 59.0,
+    "y": 169.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 153.0,
+    "y": 169.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 247.0,
+    "y": 169.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 400,
+  "area": [
+   20,
+   224
+  ],
+  "name": [
+   153.0,
+   244
+  ],
+  "lamp": [
+   153.0,
+   270
+  ],
+  "switch": [
+   153.0,
+   336
+  ]
+ },
+ "dream": {
+  "title": "Dream Delay",
+  "shape": "box",
+  "finish": "satin",
+  "body": "#c6b4e6",
+  "panel": null,
+  "ink": "#3b2a63",
+  "knob": "soft",
+  "led": "purple",
+  "font": "Pacifico",
+  "motif": "soft clouds and a moon",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "diffusion",
+    "type": "knob",
+    "x": 59.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 153.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 247.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 462,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "dual": {
+  "title": "Dual Delay",
+  "shape": "desk",
+  "finish": "powder",
+  "body": "#20343a",
+  "panel": "#142428",
+  "ink": "#d9f1ec",
+  "knob": "alu",
+  "led": "green",
+  "font": "Michroma",
+  "motif": "two mirrored arrows",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 72.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 176.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 280.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 72.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 176.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 280.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "right",
+    "type": "knob",
+    "x": 72.0,
+    "y": 275.0,
+    "size": 62
+   },
+   {
+    "param": "syncright",
+    "type": "sync",
+    "x": 176.0,
+    "y": 275.0,
+    "size": 62
+   },
+   {
+    "param": "cross",
+    "type": "knob",
+    "x": 280.0,
+    "y": 275.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 430,
+  "area": [
+   24,
+   330
+  ],
+  "name": [
+   119.7,
+   380
+  ],
+  "lamp": [
+   248,
+   380
+  ],
+  "switch": [
+   294,
+   380
+  ]
+ },
+ "ducking": {
+  "title": "Ducking Delay",
+  "shape": "box",
+  "finish": "gloss",
+  "body": "#f2b632",
+  "panel": null,
+  "ink": "#2b1c05",
+  "knob": "fluted",
+  "led": "green",
+  "font": "Bowlby One",
+  "motif": "a wave dipping under another",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "duck",
+    "type": "knob",
+    "x": 59.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "threshold",
+    "type": "knob",
+    "x": 153.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "release",
+    "type": "knob",
+    "x": 247.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 462,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "filterdelay": {
+  "title": "Filter Delay",
+  "shape": "desk",
+  "finish": "brushed",
+  "body": "#8d9196",
+  "panel": "#17191b",
+  "ink": "#f0a03c",
+  "knob": "cap",
+  "led": "amber",
+  "font": "Audiowide",
+  "motif": "a resonant curve",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 72.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 176.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 280.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 72.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "filter",
+    "type": "toggle",
+    "x": 176.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "frequency",
+    "type": "knob",
+    "x": 280.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "resonance",
+    "type": "knob",
+    "x": 72.0,
+    "y": 275.0,
+    "size": 62
+   },
+   {
+    "param": "sweep",
+    "type": "knob",
+    "x": 176.0,
+    "y": 275.0,
+    "size": 62
+   },
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 280.0,
+    "y": 275.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 430,
+  "area": [
+   24,
+   330
+  ],
+  "name": [
+   119.7,
+   380
+  ],
+  "lamp": [
+   248,
+   380
+  ],
+  "switch": [
+   294,
+   380
+  ]
+ },
+ "lofi": {
+  "title": "Lo-Fi Delay",
+  "shape": "box",
+  "finish": "plastic",
+  "body": "#c9c3ae",
+  "panel": "#2f3230",
+  "ink": "#33d17a",
+  "knob": "soft",
+  "led": "green",
+  "font": "VT323",
+  "motif": "pixels",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "bits",
+    "type": "knob",
+    "x": 59.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 153.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "wow",
+    "type": "knob",
+    "x": 247.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 462,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "multitap": {
+  "title": "Multi-Tap Delay",
+  "shape": "box",
+  "finish": "anodized",
+  "body": "#15605a",
+  "panel": null,
+  "ink": "#eafff8",
+  "knob": "alu",
+  "led": "green",
+  "font": "Syncopate",
+  "motif": "seven dots of falling size",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "pattern",
+    "type": "select",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "shape",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "pingpong": {
+  "title": "Ping-Pong Delay",
+  "shape": "box",
+  "finish": "gloss",
+  "body": "#d8432f",
+  "panel": null,
+  "ink": "#fff3e6",
+  "knob": "fluted",
+  "led": "white",
+  "font": "Shrikhand",
+  "motif": "a bouncing dotted line",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 66.7,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 176.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "width",
+    "type": "knob",
+    "x": 285.3,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "reverse": {
+  "title": "Reverse Delay",
+  "shape": "box",
+  "finish": "powder",
+  "body": "#16181b",
+  "panel": null,
+  "ink": "#e8b8c8",
+  "knob": "dome",
+  "led": "purple",
+  "font": "Megrim",
+  "motif": "an arrow turning back",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 66.7,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 176.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "swell",
+    "type": "knob",
+    "x": 285.3,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "stutter": {
+  "title": "Stutter",
+  "shape": "desk",
+  "finish": "powder",
+  "body": "#2c2c34",
+  "panel": "#1b1b21",
+  "ink": "#ff5d73",
+  "knob": "soft",
+  "led": "red",
+  "font": "Rubik Mono One",
+  "motif": "sliced letters",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 59.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 137.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "mode",
+    "type": "select",
+    "x": 215.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "repeats",
+    "type": "select",
+    "x": 293.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "gate",
+    "type": "knob",
+    "x": 72.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "fade",
+    "type": "knob",
+    "x": 176.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 280.0,
+    "y": 161.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 312,
+  "area": [
+   24,
+   212
+  ],
+  "name": [
+   119.7,
+   262
+  ],
+  "lamp": [
+   248,
+   262
+  ],
+  "switch": [
+   294,
+   262
+  ]
+ },
+ "tape": {
+  "title": "Tape Echo",
+  "shape": "tape",
+  "finish": "wrinkle",
+  "body": "#31493a",
+  "panel": "#c8b98a",
+  "ink": "#1d1b12",
+  "knob": "skirt",
+  "led": "amber",
+  "font": "Playfair Display",
+  "motif": "two reels seen through a window",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 59.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 137.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 215.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 293.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 59.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 137.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "heads",
+    "type": "select",
+    "x": 215.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "wow",
+    "type": "knob",
+    "x": 293.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "flutter",
+    "type": "knob",
+    "x": 72.0,
+    "y": 373.0,
+    "size": 54
+   },
+   {
+    "param": "age",
+    "type": "knob",
+    "x": 176.0,
+    "y": 373.0,
+    "size": 54
+   },
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 280.0,
+    "y": 373.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 520,
+  "area": [
+   142,
+   424
+  ],
+  "name": [
+   119.7,
+   470
+  ],
+  "lamp": [
+   248,
+   470
+  ],
+  "switch": [
+   294,
+   470
+  ],
+  "window": [
+   20,
+   18,
+   312,
+   112
+  ]
+ },
+ "crusher": {
+  "title": "Bit Crusher",
+  "shape": "box",
+  "finish": "bare",
+  "body": "#a9adb1",
+  "panel": null,
+  "ink": "#c81e1e",
+  "knob": "soft",
+  "led": "red",
+  "font": "Press Start 2P",
+  "motif": "a staircase wave",
+  "controls": [
+   {
+    "param": "bits",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "jitter",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "filter",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "blues": {
+  "title": "Blues Breakup",
+  "shape": "fold",
+  "finish": "gloss",
+  "body": "#2f6fb4",
+  "panel": null,
+  "ink": "#f6f1e4",
+  "knob": "cream",
+  "led": "amber",
+  "font": "Yellowtail",
+  "motif": "a crescent",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "touch",
+    "type": "knob",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "body",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 66.7,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 176.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 285.3,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 360,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "boost": {
+  "title": "Boost",
+  "shape": "mini",
+  "finish": "sparkle",
+  "body": "#c8202c",
+  "panel": null,
+  "ink": "#fff6ea",
+  "knob": "alu",
+  "led": "red",
+  "font": "Righteous",
+  "motif": "one upward arrow",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 58.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "voicing",
+    "type": "toggle",
+    "x": 151.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "tight",
+    "type": "knob",
+    "x": 105.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 210,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   105.0,
+   248
+  ],
+  "lamp": [
+   105.0,
+   276
+  ],
+  "switch": [
+   105.0,
+   318
+  ]
+ },
+ "chainsaw": {
+  "title": "Chainsaw",
+  "shape": "box",
+  "finish": "powder",
+  "body": "#d96a10",
+  "panel": "#141414",
+  "ink": "#f5f0e8",
+  "knob": "fluted",
+  "led": "red",
+  "font": "Metal Mania",
+  "motif": "saw teeth along both sides",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "buzz",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 66.7,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 176.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 285.3,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "gold": {
+  "title": "Clear Drive",
+  "shape": "box",
+  "finish": "satin",
+  "body": "#b98a3c",
+  "panel": null,
+  "ink": "#4a1f0c",
+  "knob": "cream",
+  "led": "red",
+  "font": "Cinzel",
+  "motif": "a rising sun of fine lines",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 65.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "treble",
+    "type": "knob",
+    "x": 165.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "clean",
+    "type": "knob",
+    "x": 65.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 165.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 230,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   115.0,
+   248
+  ],
+  "lamp": [
+   115.0,
+   276
+  ],
+  "switch": [
+   115.0,
+   318
+  ]
+ },
+ "distortion": {
+  "title": "Distortion",
+  "shape": "fold",
+  "finish": "gloss",
+  "body": "#e0701a",
+  "panel": null,
+  "ink": "#1a120a",
+  "knob": "matte",
+  "led": "red",
+  "font": "Bebas Neue",
+  "motif": "two thick stripes",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "clip",
+    "type": "select",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 376,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "gated": {
+  "title": "Gated Fuzz",
+  "shape": "box",
+  "finish": "wrinkle",
+  "body": "#4b5320",
+  "panel": null,
+  "ink": "#f0e7c0",
+  "knob": "pointer",
+  "led": "red",
+  "font": "Special Elite",
+  "motif": "torn stripes",
+  "controls": [
+   {
+    "param": "fuzz",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "starve",
+    "type": "knob",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "gate",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "squeal",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "pitch",
+    "type": "knob",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "rodent": {
+  "title": "Hard Distortion",
+  "shape": "box",
+  "finish": "powder",
+  "body": "#141414",
+  "panel": null,
+  "ink": "#f4f4f2",
+  "knob": "matte",
+  "led": "red",
+  "font": "Permanent Marker",
+  "motif": "a scratched frame",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "filter",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "slew",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "metal": {
+  "title": "Metal",
+  "shape": "fold",
+  "finish": "gloss",
+  "body": "#1b1c20",
+  "panel": "#2a2c31",
+  "ink": "#ff7a1a",
+  "knob": "matte",
+  "led": "red",
+  "font": "Black Ops One",
+  "motif": "angular chevrons",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "tight",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "mid",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "midfreq",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 59.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 153.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 247.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 478,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "octafuzz": {
+  "title": "Octave Fuzz",
+  "shape": "box",
+  "finish": "hammered",
+  "body": "#2b8f86",
+  "panel": null,
+  "ink": "#fff4d6",
+  "knob": "dome",
+  "led": "amber",
+  "font": "Monoton",
+  "motif": "two circles, one half the other",
+  "controls": [
+   {
+    "param": "fuzz",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "octave",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "overdrive": {
+  "title": "Overdrive",
+  "shape": "pad",
+  "finish": "gloss",
+  "body": "#2e8a4a",
+  "panel": null,
+  "ink": "#f4f6ee",
+  "knob": "fluted",
+  "led": "red",
+  "font": "Jost",
+  "motif": "a thin double frame",
+  "controls": [
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 59.0,
+    "y": 67.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 153.0,
+    "y": 67.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 247.0,
+    "y": 67.0,
+    "size": 62
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 97.0,
+    "y": 169.0,
+    "size": 62
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 209.0,
+    "y": 169.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 400,
+  "area": [
+   20,
+   224
+  ],
+  "name": [
+   153.0,
+   244
+  ],
+  "lamp": [
+   153.0,
+   270
+  ],
+  "switch": [
+   153.0,
+   336
+  ]
+ },
+ "face": {
+  "title": "Round Fuzz",
+  "shape": "box",
+  "finish": "hammered",
+  "body": "#2759a8",
+  "panel": null,
+  "ink": "#e9edf2",
+  "knob": "cap",
+  "led": "red",
+  "font": "Fascinate",
+  "motif": "a spiral",
+  "controls": [
+   {
+    "param": "fuzz",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "input",
+    "type": "knob",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "bias",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 66.7,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 176.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 285.3,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "split": {
+  "title": "Split Drive",
+  "shape": "desk",
+  "finish": "brushed",
+  "body": "#33363a",
+  "panel": "#0f1113",
+  "ink": "#78d6e8",
+  "knob": "alu",
+  "led": "blue",
+  "font": "Michroma",
+  "motif": "a line splitting in two",
+  "controls": [
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 59.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "bass",
+    "type": "knob",
+    "x": 137.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "treble",
+    "type": "knob",
+    "x": 215.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "presence",
+    "type": "knob",
+    "x": 293.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 72.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 176.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 280.0,
+    "y": 161.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 312,
+  "area": [
+   24,
+   212
+  ],
+  "name": [
+   119.7,
+   262
+  ],
+  "lamp": [
+   248,
+   262
+  ],
+  "switch": [
+   294,
+   262
+  ]
+ },
+ "fuzz": {
+  "title": "Sustain Fuzz",
+  "shape": "wide",
+  "finish": "bare",
+  "body": "#b4b7ba",
+  "panel": null,
+  "ink": "#b3122a",
+  "knob": "matte",
+  "led": "red",
+  "font": "Shrikhand",
+  "motif": "thick rounded bands",
+  "controls": [
+   {
+    "param": "fuzz",
+    "type": "knob",
+    "x": 66.7,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 176.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "mids",
+    "type": "knob",
+    "x": 285.3,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 66.7,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 176.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 285.3,
+    "y": 173.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 356,
+  "area": [
+   24,
+   228
+  ],
+  "name": [
+   176.0,
+   250
+  ],
+  "lamp": [
+   176.0,
+   278
+  ],
+  "switch": [
+   176.0,
+   320
+  ]
+ },
+ "treble": {
+  "title": "Treble Booster",
+  "shape": "mini",
+  "finish": "gloss",
+  "body": "#e7dcc0",
+  "panel": null,
+  "ink": "#8a1c1c",
+  "knob": "pointer",
+  "led": "red",
+  "font": "Limelight",
+  "motif": "a small crown of rays",
+  "controls": [
+   {
+    "param": "boost",
+    "type": "knob",
+    "x": 58.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "range",
+    "type": "toggle",
+    "x": 151.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "bias",
+    "type": "knob",
+    "x": 58.5,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 151.5,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 210,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   105.0,
+   248
+  ],
+  "lamp": [
+   105.0,
+   276
+  ],
+  "switch": [
+   105.0,
+   318
+  ]
+ },
+ "tube": {
+  "title": "Tube Preamp",
+  "shape": "desk",
+  "finish": "gloss",
+  "body": "#5c1f1f",
+  "panel": "#d9c9a0",
+  "ink": "#2b0f0f",
+  "knob": "skirt",
+  "led": "amber",
+  "font": "Abril Fatface",
+  "motif": "a tube glowing behind a round window",
+  "controls": [
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 59.0,
+    "y": 141.0,
+    "size": 54
+   },
+   {
+    "param": "bias",
+    "type": "knob",
+    "x": 137.0,
+    "y": 141.0,
+    "size": 54
+   },
+   {
+    "param": "sag",
+    "type": "knob",
+    "x": 215.0,
+    "y": 141.0,
+    "size": 54
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 293.0,
+    "y": 141.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 72.0,
+    "y": 235.0,
+    "size": 54
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 176.0,
+    "y": 235.0,
+    "size": 54
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 280.0,
+    "y": 235.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 386,
+  "area": [
+   98,
+   286
+  ],
+  "name": [
+   119.7,
+   336
+  ],
+  "lamp": [
+   248,
+   336
+  ],
+  "switch": [
+   294,
+   336
+  ],
+  "window": [
+   138.0,
+   16,
+   76,
+   76
+  ]
+ },
+ "folder": {
+  "title": "Wavefolder",
+  "shape": "box",
+  "finish": "anodized",
+  "body": "#6b2fa0",
+  "panel": null,
+  "ink": "#f3e8ff",
+  "knob": "dome",
+  "led": "purple",
+  "font": "Major Mono Display",
+  "motif": "a folded sine",
+  "controls": [
+   {
+    "param": "fold",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "symmetry",
+    "type": "knob",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "stages",
+    "type": "toggle",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 66.7,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 176.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 285.3,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "swell": {
+  "title": "Auto Swell",
+  "shape": "mini",
+  "finish": "satin",
+  "body": "#5d7f9c",
+  "panel": null,
+  "ink": "#f5fbff",
+  "knob": "alu",
+  "led": "blue",
+  "font": "Poiret One",
+  "motif": "a line that rises softly",
+  "controls": [
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 58.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sensitivity",
+    "type": "knob",
+    "x": 151.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "curve",
+    "type": "knob",
+    "x": 58.5,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 151.5,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 210,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   105.0,
+   248
+  ],
+  "lamp": [
+   105.0,
+   276
+  ],
+  "switch": [
+   105.0,
+   318
+  ]
+ },
+ "fet": {
+  "title": "Fast Compressor",
+  "shape": "rack",
+  "finish": "brushed",
+  "body": "#1b1c1e",
+  "panel": "#101112",
+  "ink": "#e8eaec",
+  "knob": "alu",
+  "led": "red",
+  "font": "Jost",
+  "motif": "a level meter",
+  "controls": [
+   {
+    "param": "input",
+    "type": "knob",
+    "x": 59.0,
+    "y": 219.0,
+    "size": 54
+   },
+   {
+    "param": "ratio",
+    "type": "toggle",
+    "x": 137.0,
+    "y": 219.0,
+    "size": 54
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 215.0,
+    "y": 219.0,
+    "size": 54
+   },
+   {
+    "param": "release",
+    "type": "knob",
+    "x": 293.0,
+    "y": 219.0,
+    "size": 54
+   },
+   {
+    "param": "grit",
+    "type": "knob",
+    "x": 72.0,
+    "y": 313.0,
+    "size": 54
+   },
+   {
+    "param": "output",
+    "type": "knob",
+    "x": 176.0,
+    "y": 313.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 280.0,
+    "y": 313.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 386,
+  "area": [
+   176,
+   364
+  ],
+  "name": [
+   126.7,
+   32
+  ],
+  "lamp": [
+   260,
+   32
+  ],
+  "switch": [
+   302,
+   32
+  ],
+  "meter": [
+   96.0,
+   62,
+   160,
+   100
+  ]
+ },
+ "limiter": {
+  "title": "Limiter",
+  "shape": "mini",
+  "finish": "brushed",
+  "body": "#a4a8ad",
+  "panel": null,
+  "ink": "#111417",
+  "knob": "matte",
+  "led": "red",
+  "font": "Oswald",
+  "motif": "a line that hits a ceiling",
+  "controls": [
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 58.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "ceiling",
+    "type": "knob",
+    "x": 151.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "release",
+    "type": "knob",
+    "x": 105.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 210,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   105.0,
+   248
+  ],
+  "lamp": [
+   105.0,
+   276
+  ],
+  "switch": [
+   105.0,
+   318
+  ]
+ },
+ "multiband": {
+  "title": "Multiband Compressor",
+  "shape": "rack",
+  "finish": "anodized",
+  "body": "#1e3148",
+  "panel": "#121f2f",
+  "ink": "#cfe3ff",
+  "knob": "soft",
+  "led": "blue",
+  "font": "Michroma",
+  "motif": "three bands in three blues",
+  "controls": [
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 59.0,
+    "y": 105.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 137.0,
+    "y": 105.0,
+    "size": 54
+   },
+   {
+    "param": "threshold1",
+    "type": "knob",
+    "x": 215.0,
+    "y": 105.0,
+    "size": 54
+   },
+   {
+    "param": "gain1",
+    "type": "knob",
+    "x": 293.0,
+    "y": 105.0,
+    "size": 54
+   },
+   {
+    "param": "threshold2",
+    "type": "knob",
+    "x": 59.0,
+    "y": 199.0,
+    "size": 54
+   },
+   {
+    "param": "gain2",
+    "type": "knob",
+    "x": 137.0,
+    "y": 199.0,
+    "size": 54
+   },
+   {
+    "param": "threshold3",
+    "type": "knob",
+    "x": 215.0,
+    "y": 199.0,
+    "size": 54
+   },
+   {
+    "param": "gain3",
+    "type": "knob",
+    "x": 293.0,
+    "y": 199.0,
+    "size": 54
+   },
+   {
+    "param": "ratio",
+    "type": "knob",
+    "x": 59.0,
+    "y": 293.0,
+    "size": 54
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 137.0,
+    "y": 293.0,
+    "size": 54
+   },
+   {
+    "param": "release",
+    "type": "knob",
+    "x": 215.0,
+    "y": 293.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 293.0,
+    "y": 293.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 366,
+  "area": [
+   62,
+   344
+  ],
+  "name": [
+   126.7,
+   32
+  ],
+  "lamp": [
+   260,
+   32
+  ],
+  "switch": [
+   302,
+   32
+  ]
+ },
+ "gate": {
+  "title": "Noise Gate",
+  "shape": "mini",
+  "finish": "powder",
+  "body": "#2a2d31",
+  "panel": null,
+  "ink": "#b8f04a",
+  "knob": "fluted",
+  "led": "green",
+  "font": "Bebas Neue",
+  "motif": "two closing brackets",
+  "controls": [
+   {
+    "param": "threshold",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "hysteresis",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "hold",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "release",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "range",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "opto": {
+  "title": "Optical Compressor",
+  "shape": "rack",
+  "finish": "powder",
+  "body": "#7b8b8f",
+  "panel": "#5f6d71",
+  "ink": "#f7f3e6",
+  "knob": "cap",
+  "led": "amber",
+  "font": "Playfair Display",
+  "motif": "a big level meter",
+  "controls": [
+   {
+    "param": "reduction",
+    "type": "knob",
+    "x": 72.0,
+    "y": 223.0,
+    "size": 62
+   },
+   {
+    "param": "mode",
+    "type": "toggle",
+    "x": 176.0,
+    "y": 223.0,
+    "size": 62
+   },
+   {
+    "param": "emphasis",
+    "type": "knob",
+    "x": 280.0,
+    "y": 223.0,
+    "size": 62
+   },
+   {
+    "param": "warmth",
+    "type": "knob",
+    "x": 72.0,
+    "y": 325.0,
+    "size": 62
+   },
+   {
+    "param": "gain",
+    "type": "knob",
+    "x": 176.0,
+    "y": 325.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 280.0,
+    "y": 325.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 402,
+  "area": [
+   176,
+   380
+  ],
+  "name": [
+   126.7,
+   32
+  ],
+  "lamp": [
+   260,
+   32
+  ],
+  "switch": [
+   302,
+   32
+  ],
+  "meter": [
+   96.0,
+   62,
+   160,
+   100
+  ]
+ },
+ "compressor": {
+  "title": "Studio Compressor",
+  "shape": "fold",
+  "finish": "gloss",
+  "body": "#2c7fb8",
+  "panel": null,
+  "ink": "#f6fbff",
+  "knob": "alu",
+  "led": "blue",
+  "font": "Jost",
+  "motif": "a bent line",
+  "controls": [
+   {
+    "param": "threshold",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "ratio",
+    "type": "knob",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "knee",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "release",
+    "type": "knob",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "lowcut",
+    "type": "knob",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "makeup",
+    "type": "knob",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 360,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "sustainer": {
+  "title": "Sustainer",
+  "shape": "box",
+  "finish": "gloss",
+  "body": "#c43b52",
+  "panel": null,
+  "ink": "#fff0e8",
+  "knob": "cream",
+  "led": "red",
+  "font": "Righteous",
+  "motif": "one long tapered line",
+  "controls": [
+   {
+    "param": "sustain",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "release",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "blend",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "transient": {
+  "title": "Transient Shaper",
+  "shape": "mini",
+  "finish": "anodized",
+  "body": "#c0502a",
+  "panel": null,
+  "ink": "#fff2e2",
+  "knob": "dome",
+  "led": "amber",
+  "font": "Syncopate",
+  "motif": "a spike",
+  "controls": [
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 58.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "length",
+    "type": "knob",
+    "x": 151.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sustain",
+    "type": "knob",
+    "x": 58.5,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 151.5,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 210,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   105.0,
+   248
+  ],
+  "lamp": [
+   105.0,
+   276
+  ],
+  "switch": [
+   105.0,
+   318
+  ]
+ },
+ "exciter": {
+  "title": "Exciter",
+  "shape": "box",
+  "finish": "sparkle",
+  "body": "#e3b23a",
+  "panel": null,
+  "ink": "#4b2c00",
+  "knob": "dome",
+  "led": "amber",
+  "font": "Shrikhand",
+  "motif": "little stars",
+  "controls": [
+   {
+    "param": "highs",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "frequency",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "bass",
+    "type": "knob",
+    "x": 97.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 209.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "eq": {
+  "title": "Graphic EQ",
+  "shape": "wide",
+  "finish": "powder",
+  "body": "#dfe3e6",
+  "panel": "#1a1c1e",
+  "ink": "#e9ecef",
+  "knob": "fader",
+  "led": "green",
+  "font": "Jost",
+  "motif": "lines of a scale beside the sliders",
+  "controls": [
+   {
+    "param": "band1",
+    "type": "fader",
+    "x": 36,
+    "y": 158,
+    "size": 210
+   },
+   {
+    "param": "band2",
+    "type": "fader",
+    "x": 71,
+    "y": 158,
+    "size": 210
+   },
+   {
+    "param": "band3",
+    "type": "fader",
+    "x": 106,
+    "y": 158,
+    "size": 210
+   },
+   {
+    "param": "band4",
+    "type": "fader",
+    "x": 141,
+    "y": 158,
+    "size": 210
+   },
+   {
+    "param": "band5",
+    "type": "fader",
+    "x": 176,
+    "y": 158,
+    "size": 210
+   },
+   {
+    "param": "band6",
+    "type": "fader",
+    "x": 211,
+    "y": 158,
+    "size": 210
+   },
+   {
+    "param": "band7",
+    "type": "fader",
+    "x": 246,
+    "y": 158,
+    "size": 210
+   },
+   {
+    "param": "band8",
+    "type": "fader",
+    "x": 281,
+    "y": 158,
+    "size": 210
+   },
+   {
+    "param": "level",
+    "type": "fader",
+    "x": 316,
+    "y": 158,
+    "size": 210
+   }
+  ],
+  "w": 352,
+  "h": 430,
+  "area": [
+   24,
+   300
+  ],
+  "name": [
+   176.0,
+   322
+  ],
+  "lamp": [
+   176.0,
+   350
+  ],
+  "switch": [
+   176.0,
+   392
+  ]
+ },
+ "parametric": {
+  "title": "Parametric EQ",
+  "shape": "rack",
+  "finish": "brushed",
+  "body": "#2a2d30",
+  "panel": "#141618",
+  "ink": "#7fe0b0",
+  "knob": "soft",
+  "led": "green",
+  "font": "Michroma",
+  "motif": "a window with a curve",
+  "controls": [
+   {
+    "param": "cut1",
+    "type": "knob",
+    "x": 72.0,
+    "y": 196.0,
+    "size": 48
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 176.0,
+    "y": 196.0,
+    "size": 48
+   },
+   {
+    "param": "cut2",
+    "type": "knob",
+    "x": 280.0,
+    "y": 196.0,
+    "size": 48
+   },
+   {
+    "param": "frequency1",
+    "type": "knob",
+    "x": 59.0,
+    "y": 276.0,
+    "size": 48
+   },
+   {
+    "param": "frequency2",
+    "type": "knob",
+    "x": 137.0,
+    "y": 276.0,
+    "size": 48
+   },
+   {
+    "param": "frequency3",
+    "type": "knob",
+    "x": 215.0,
+    "y": 276.0,
+    "size": 48
+   },
+   {
+    "param": "frequency4",
+    "type": "knob",
+    "x": 293.0,
+    "y": 276.0,
+    "size": 48
+   },
+   {
+    "param": "gain1",
+    "type": "knob",
+    "x": 59.0,
+    "y": 356.0,
+    "size": 48
+   },
+   {
+    "param": "gain2",
+    "type": "knob",
+    "x": 137.0,
+    "y": 356.0,
+    "size": 48
+   },
+   {
+    "param": "gain3",
+    "type": "knob",
+    "x": 215.0,
+    "y": 356.0,
+    "size": 48
+   },
+   {
+    "param": "gain4",
+    "type": "knob",
+    "x": 293.0,
+    "y": 356.0,
+    "size": 48
+   },
+   {
+    "param": "q2",
+    "type": "knob",
+    "x": 120.0,
+    "y": 436.0,
+    "size": 48
+   },
+   {
+    "param": "q3",
+    "type": "knob",
+    "x": 232.0,
+    "y": 436.0,
+    "size": 48
+   }
+  ],
+  "w": 352,
+  "h": 498,
+  "area": [
+   156,
+   476
+  ],
+  "name": [
+   126.7,
+   32
+  ],
+  "lamp": [
+   260,
+   32
+  ],
+  "switch": [
+   302,
+   32
+  ],
+  "screen": [
+   20,
+   60,
+   312,
+   88
+  ]
+ },
+ "tilt": {
+  "title": "Tilt EQ",
+  "shape": "mini",
+  "finish": "bare",
+  "body": "#b9bcbf",
+  "panel": null,
+  "ink": "#14508c",
+  "knob": "matte",
+  "led": "blue",
+  "font": "Jost",
+  "motif": "a line on a pivot",
+  "controls": [
+   {
+    "param": "tilt",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "pivot",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "air",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "acoustic": {
+  "title": "Acoustic",
+  "shape": "box",
+  "finish": "wood",
+  "body": "#b0763e",
+  "panel": null,
+  "ink": "#fff1d6",
+  "knob": "cream",
+  "led": "amber",
+  "font": "Abril Fatface",
+  "motif": "a round sound hole with a rosette",
+  "controls": [
+   {
+    "param": "body",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "size",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "scoop",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "top",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "enhance",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "comb": {
+  "title": "Chord Resonator",
+  "shape": "desk",
+  "finish": "satin",
+  "body": "#274b52",
+  "panel": "#183035",
+  "ink": "#bff4e8",
+  "knob": "dome",
+  "led": "green",
+  "font": "Poiret One",
+  "motif": "parallel strings",
+  "controls": [
+   {
+    "param": "note",
+    "type": "select",
+    "x": 59.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "octave",
+    "type": "toggle",
+    "x": 137.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "chord",
+    "type": "select",
+    "x": 215.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "shape",
+    "type": "toggle",
+    "x": 293.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 72.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "damping",
+    "type": "knob",
+    "x": 176.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 280.0,
+    "y": 161.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 312,
+  "area": [
+   24,
+   212
+  ],
+  "name": [
+   119.7,
+   262
+  ],
+  "lamp": [
+   248,
+   262
+  ],
+  "switch": [
+   294,
+   262
+  ]
+ },
+ "autowah": {
+  "title": "Envelope Filter",
+  "shape": "fold",
+  "finish": "gloss",
+  "body": "#8cc63f",
+  "panel": null,
+  "ink": "#1a2b08",
+  "knob": "matte",
+  "led": "green",
+  "font": "Bowlby One",
+  "motif": "a wide open mouth of curves",
+  "controls": [
+   {
+    "param": "type",
+    "type": "toggle",
+    "x": 66.7,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "direction",
+    "type": "toggle",
+    "x": 176.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "sensitivity",
+    "type": "knob",
+    "x": 285.3,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "frequency",
+    "type": "knob",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "range",
+    "type": "knob",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "peak",
+    "type": "knob",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 66.7,
+    "y": 253.0,
+    "size": 54
+   },
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 176.0,
+    "y": 253.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 285.3,
+    "y": 253.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 454,
+  "area": [
+   22,
+   304
+  ],
+  "name": [
+   176.0,
+   326
+  ],
+  "lamp": [
+   176.0,
+   354
+  ],
+  "switch": [
+   176.0,
+   396
+  ]
+ },
+ "ladder": {
+  "title": "Ladder Filter",
+  "shape": "desk",
+  "finish": "powder",
+  "body": "#1a1b1d",
+  "panel": "#26282b",
+  "ink": "#f3e6cf",
+  "knob": "fluted",
+  "led": "red",
+  "font": "Righteous",
+  "motif": "four rungs",
+  "controls": [
+   {
+    "param": "cutoff",
+    "type": "knob",
+    "x": 72.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "resonance",
+    "type": "knob",
+    "x": 176.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 280.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 59.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "envelope",
+    "type": "knob",
+    "x": 137.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 215.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 293.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "lfo",
+    "type": "knob",
+    "x": 72.0,
+    "y": 255.0,
+    "size": 54
+   },
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 176.0,
+    "y": 255.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 280.0,
+    "y": 255.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 406,
+  "area": [
+   24,
+   306
+  ],
+  "name": [
+   119.7,
+   356
+  ],
+  "lamp": [
+   248,
+   356
+  ],
+  "switch": [
+   294,
+   356
+  ]
+ },
+ "radio": {
+  "title": "Radio",
+  "shape": "box",
+  "finish": "plastic",
+  "body": "#7d3b2a",
+  "panel": "#d8c79c",
+  "ink": "#3a1c12",
+  "knob": "skirt",
+  "led": "amber",
+  "font": "Limelight",
+  "motif": "a tuning scale and a round speaker grille",
+  "controls": [
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "honk",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "grit",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "fading",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "sitar": {
+  "title": "Sitar",
+  "shape": "box",
+  "finish": "gloss",
+  "body": "#8e1b3f",
+  "panel": "#c99a3a",
+  "ink": "#3a0818",
+  "knob": "dome",
+  "led": "red",
+  "font": "Kaushan Script",
+  "motif": "a lotus of fine gold lines",
+  "controls": [
+   {
+    "param": "buzz",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "bridge",
+    "type": "knob",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "note",
+    "type": "select",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "scale",
+    "type": "toggle",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "strings",
+    "type": "knob",
+    "x": 66.7,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 176.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 285.3,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "sequencer": {
+  "title": "Step Filter",
+  "shape": "desk",
+  "finish": "brushed",
+  "body": "#b3b7bb",
+  "panel": "#1b1d20",
+  "ink": "#58e0ff",
+  "knob": "soft",
+  "led": "blue",
+  "font": "Audiowide",
+  "motif": "eight steps",
+  "controls": [
+   {
+    "param": "pattern",
+    "type": "select",
+    "x": 59.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "steps",
+    "type": "knob",
+    "x": 137.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 215.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 293.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "type",
+    "type": "toggle",
+    "x": 59.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 137.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 215.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "resonance",
+    "type": "knob",
+    "x": 293.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "smooth",
+    "type": "knob",
+    "x": 72.0,
+    "y": 255.0,
+    "size": 54
+   },
+   {
+    "param": "gate",
+    "type": "knob",
+    "x": 176.0,
+    "y": 255.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 280.0,
+    "y": 255.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 406,
+  "area": [
+   24,
+   306
+  ],
+  "name": [
+   119.7,
+   356
+  ],
+  "lamp": [
+   248,
+   356
+  ],
+  "switch": [
+   294,
+   356
+  ]
+ },
+ "talkbox": {
+  "title": "Talking Filter",
+  "shape": "box",
+  "finish": "satin",
+  "body": "#e85d8a",
+  "panel": null,
+  "ink": "#fff3f7",
+  "knob": "soft",
+  "led": "purple",
+  "font": "Bungee",
+  "motif": "lips of three lines",
+  "controls": [
+   {
+    "param": "from",
+    "type": "select",
+    "x": 53.0,
+    "y": 62.0,
+    "size": 48
+   },
+   {
+    "param": "to",
+    "type": "select",
+    "x": 135.0,
+    "y": 62.0,
+    "size": 48
+   },
+   {
+    "param": "morph",
+    "type": "knob",
+    "x": 217.0,
+    "y": 62.0,
+    "size": 48
+   },
+   {
+    "param": "size",
+    "type": "knob",
+    "x": 299.0,
+    "y": 62.0,
+    "size": 48
+   },
+   {
+    "param": "focus",
+    "type": "knob",
+    "x": 66.7,
+    "y": 142.0,
+    "size": 48
+   },
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 176.0,
+    "y": 142.0,
+    "size": 48
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 285.3,
+    "y": 142.0,
+    "size": 48
+   },
+   {
+    "param": "envelope",
+    "type": "knob",
+    "x": 66.7,
+    "y": 222.0,
+    "size": 48
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 176.0,
+    "y": 222.0,
+    "size": 48
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 285.3,
+    "y": 222.0,
+    "size": 48
+   },
+   {
+    "param": "lfo",
+    "type": "knob",
+    "x": 66.7,
+    "y": 302.0,
+    "size": 48
+   },
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 176.0,
+    "y": 302.0,
+    "size": 48
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 285.3,
+    "y": 302.0,
+    "size": 48
+   }
+  ],
+  "w": 352,
+  "h": 476,
+  "area": [
+   22,
+   342
+  ],
+  "name": [
+   176.0,
+   364
+  ],
+  "lamp": [
+   176.0,
+   392
+  ],
+  "switch": [
+   176.0,
+   434
+  ]
+ },
+ "wah": {
+  "title": "Wah",
+  "shape": "treadle",
+  "finish": "wrinkle",
+  "body": "#17181a",
+  "panel": null,
+  "ink": "#e9ecef",
+  "knob": "alu",
+  "led": "red",
+  "font": "Oswald",
+  "motif": "ribbed rubber",
+  "controls": [
+   {
+    "param": "mode",
+    "type": "toggle",
+    "x": 66.7,
+    "y": 61.0,
+    "size": 54
+   },
+   {
+    "param": "sensitivity",
+    "type": "knob",
+    "x": 176.0,
+    "y": 61.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 285.3,
+    "y": 61.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 53.0,
+    "y": 155.0,
+    "size": 54
+   },
+   {
+    "param": "resonance",
+    "type": "knob",
+    "x": 135.0,
+    "y": 155.0,
+    "size": 54
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 217.0,
+    "y": 155.0,
+    "size": 54
+   },
+   {
+    "param": "release",
+    "type": "knob",
+    "x": 299.0,
+    "y": 155.0,
+    "size": 54
+   },
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 66.7,
+    "y": 249.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 176.0,
+    "y": 249.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 285.3,
+    "y": 249.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 550,
+  "area": [
+   18,
+   300
+  ],
+  "name": [
+   176.0,
+   314
+  ],
+  "lamp": [
+   288,
+   314
+  ],
+  "switch": [
+   318,
+   314
+  ],
+  "treadle": {
+   "param": "pedal",
+   "x": 176.0,
+   "y": 438,
+   "w": 190,
+   "h": 206
+  }
+ },
+ "wavesynth": {
+  "title": "Wave Synth",
+  "shape": "desk",
+  "finish": "satin",
+  "body": "#39315f",
+  "panel": "#241e40",
+  "ink": "#ffcf5a",
+  "knob": "cap",
+  "led": "amber",
+  "font": "Audiowide",
+  "motif": "square, pulse and folded wave",
+  "controls": [
+   {
+    "param": "wave",
+    "type": "toggle",
+    "x": 72.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "sub",
+    "type": "knob",
+    "x": 176.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "cutoff",
+    "type": "knob",
+    "x": 280.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "resonance",
+    "type": "knob",
+    "x": 72.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "envelope",
+    "type": "knob",
+    "x": 176.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 280.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 72.0,
+    "y": 275.0,
+    "size": 62
+   },
+   {
+    "param": "sustain",
+    "type": "knob",
+    "x": 176.0,
+    "y": 275.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 280.0,
+    "y": 275.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 430,
+  "area": [
+   24,
+   330
+  ],
+  "name": [
+   119.7,
+   380
+  ],
+  "lamp": [
+   248,
+   380
+  ],
+  "switch": [
+   294,
+   380
+  ]
+ },
+ "panner": {
+  "title": "Auto Pan",
+  "shape": "mini",
+  "finish": "gloss",
+  "body": "#2aa7a0",
+  "panel": null,
+  "ink": "#f1fffd",
+  "knob": "alu",
+  "led": "green",
+  "font": "Syncopate",
+  "motif": "a dot swinging on an arc",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "shape",
+    "type": "select",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "orbit",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "shade",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "chorus": {
+  "title": "Chorus",
+  "shape": "fold",
+  "finish": "gloss",
+  "body": "#4aa9d9",
+  "panel": null,
+  "ink": "#f7fdff",
+  "knob": "matte",
+  "led": "blue",
+  "font": "Righteous",
+  "motif": "three offset waves",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "delay",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "cut",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 59.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 153.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 247.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 478,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "barber": {
+  "title": "Endless Phaser",
+  "shape": "box",
+  "finish": "gloss",
+  "body": "#f3efe6",
+  "panel": null,
+  "ink": "#b01e2e",
+  "knob": "dome",
+  "led": "red",
+  "font": "Limelight",
+  "motif": "slanted red and blue stripes",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "direction",
+    "type": "toggle",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "resonance",
+    "type": "knob",
+    "x": 66.7,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "width",
+    "type": "knob",
+    "x": 176.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 285.3,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "flanger": {
+  "title": "Flanger",
+  "shape": "fold",
+  "finish": "gloss",
+  "body": "#7a4aa8",
+  "panel": null,
+  "ink": "#fbf4ff",
+  "knob": "matte",
+  "led": "purple",
+  "font": "Audiowide",
+  "motif": "lines bunching up",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "delay",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "cut",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "polarity",
+    "type": "toggle",
+    "x": 59.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 153.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 247.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 478,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "frequency": {
+  "title": "Frequency Shifter",
+  "shape": "desk",
+  "finish": "bare",
+  "body": "#9fa4a8",
+  "panel": "#1d2022",
+  "ink": "#ff9a3c",
+  "knob": "skirt",
+  "led": "amber",
+  "font": "Share Tech Mono",
+  "motif": "a round dial",
+  "controls": [
+   {
+    "param": "shift",
+    "type": "knob",
+    "x": 59.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "direction",
+    "type": "toggle",
+    "x": 137.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 215.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 293.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 72.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 176.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 280.0,
+    "y": 161.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 312,
+  "area": [
+   24,
+   212
+  ],
+  "name": [
+   119.7,
+   262
+  ],
+  "lamp": [
+   248,
+   262
+  ],
+  "switch": [
+   294,
+   262
+  ]
+ },
+ "harmonic": {
+  "title": "Harmonic Tremolo",
+  "shape": "box",
+  "finish": "tweed",
+  "body": "#a98a57",
+  "panel": null,
+  "ink": "#3b2410",
+  "knob": "cream",
+  "led": "red",
+  "font": "Lobster",
+  "motif": "two waves in opposite phase",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "split",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "width",
+    "type": "knob",
+    "x": 66.7,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "balance",
+    "type": "knob",
+    "x": 176.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 285.3,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "phaser": {
+  "title": "Phaser",
+  "shape": "box",
+  "finish": "powder",
+  "body": "#ef7d22",
+  "panel": null,
+  "ink": "#241003",
+  "knob": "fluted",
+  "led": "red",
+  "font": "Shrikhand",
+  "motif": "nested swirls",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "center",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "stages",
+    "type": "select",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "vibe": {
+  "title": "Photo Vibe",
+  "shape": "wide",
+  "finish": "wrinkle",
+  "body": "#3d4246",
+  "panel": "#c9ccc6",
+  "ink": "#23262a",
+  "knob": "pointer",
+  "led": "white",
+  "font": "Special Elite",
+  "motif": "a lamp with four eyes",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 53.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 135.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 217.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "mode",
+    "type": "toggle",
+    "x": 299.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "center",
+    "type": "knob",
+    "x": 66.7,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "throb",
+    "type": "knob",
+    "x": 176.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 285.3,
+    "y": 161.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 340,
+  "area": [
+   24,
+   212
+  ],
+  "name": [
+   176.0,
+   234
+  ],
+  "lamp": [
+   176.0,
+   262
+  ],
+  "switch": [
+   176.0,
+   304
+  ]
+ },
+ "ring": {
+  "title": "Ring Modulator",
+  "shape": "box",
+  "finish": "hammered",
+  "body": "#48525c",
+  "panel": null,
+  "ink": "#ffd84a",
+  "knob": "matte",
+  "led": "amber",
+  "font": "Orbitron",
+  "motif": "two crossed rings",
+  "controls": [
+   {
+    "param": "carrier",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "fine",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "wave",
+    "type": "toggle",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 59.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 153.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 247.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 462,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "rotary": {
+  "title": "Rotary Speaker",
+  "shape": "rotor",
+  "finish": "wood",
+  "body": "#6d4224",
+  "panel": "#c7a86a",
+  "ink": "#2a1609",
+  "knob": "cream",
+  "led": "amber",
+  "font": "Playfair Display",
+  "motif": "slots with a horn turning behind them",
+  "controls": [
+   {
+    "param": "speed",
+    "type": "toggle",
+    "x": 59.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "slow",
+    "type": "knob",
+    "x": 137.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "fast",
+    "type": "knob",
+    "x": 215.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "ramp",
+    "type": "knob",
+    "x": 293.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "balance",
+    "type": "knob",
+    "x": 59.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "distance",
+    "type": "knob",
+    "x": 137.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 215.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 293.0,
+    "y": 279.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 414,
+  "area": [
+   142,
+   330
+  ],
+  "name": [
+   119.7,
+   364
+  ],
+  "lamp": [
+   248,
+   364
+  ],
+  "switch": [
+   294,
+   364
+  ],
+  "window": [
+   24,
+   20,
+   304,
+   108
+  ]
+ },
+ "slicer": {
+  "title": "Slicer",
+  "shape": "box",
+  "finish": "anodized",
+  "body": "#111215",
+  "panel": null,
+  "ink": "#ff4f4f",
+  "knob": "soft",
+  "led": "red",
+  "font": "Rubik Mono One",
+  "motif": "a bar cut in eight",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "pattern",
+    "type": "select",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "length",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "swing",
+    "type": "knob",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "smooth",
+    "type": "knob",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "ensemble": {
+  "title": "String Ensemble",
+  "shape": "desk",
+  "finish": "satin",
+  "body": "#c7cdd2",
+  "panel": "#2c3946",
+  "ink": "#f4f8fb",
+  "knob": "fluted",
+  "led": "white",
+  "font": "Jost",
+  "motif": "many thin waves",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 59.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 137.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 215.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "fast",
+    "type": "knob",
+    "x": 293.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "shimmer",
+    "type": "knob",
+    "x": 59.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 137.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 215.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 293.0,
+    "y": 161.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 312,
+  "area": [
+   24,
+   212
+  ],
+  "name": [
+   119.7,
+   262
+  ],
+  "lamp": [
+   248,
+   262
+  ],
+  "switch": [
+   294,
+   262
+  ]
+ },
+ "jet": {
+  "title": "Tape Flanger",
+  "shape": "tape",
+  "finish": "brushed",
+  "body": "#73797f",
+  "panel": "#22262a",
+  "ink": "#f5b83d",
+  "knob": "alu",
+  "led": "amber",
+  "font": "Racing Sans One",
+  "motif": "two reels, one behind the other",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 59.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 137.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 215.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "offset",
+    "type": "knob",
+    "x": 293.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "polarity",
+    "type": "toggle",
+    "x": 59.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 137.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 215.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 293.0,
+    "y": 279.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 426,
+  "area": [
+   142,
+   330
+  ],
+  "name": [
+   119.7,
+   376
+  ],
+  "lamp": [
+   248,
+   376
+  ],
+  "switch": [
+   294,
+   376
+  ],
+  "window": [
+   20,
+   18,
+   312,
+   112
+  ]
+ },
+ "tremolo": {
+  "title": "Tremolo",
+  "shape": "box",
+  "finish": "powder",
+  "body": "#e9dfc6",
+  "panel": null,
+  "ink": "#1f6b5a",
+  "knob": "cream",
+  "led": "green",
+  "font": "Yellowtail",
+  "motif": "a wave that swells and fades",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "mode",
+    "type": "select",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "width",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "vibrato": {
+  "title": "Vibrato",
+  "shape": "box",
+  "finish": "gloss",
+  "body": "#1f8f8a",
+  "panel": null,
+  "ink": "#fff7e0",
+  "knob": "cap",
+  "led": "green",
+  "font": "Pacifico",
+  "motif": "a bent string",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "throb",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 66.7,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 176.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 285.3,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "dimension": {
+  "title": "Wide Chorus",
+  "shape": "rack",
+  "finish": "powder",
+  "body": "#d5d8da",
+  "panel": null,
+  "ink": "#1b2a55",
+  "knob": "matte",
+  "led": "blue",
+  "font": "Michroma",
+  "motif": "four push buttons",
+  "controls": [
+   {
+    "param": "mode",
+    "type": "select",
+    "x": 72.0,
+    "y": 109.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 176.0,
+    "y": 109.0,
+    "size": 62
+   },
+   {
+    "param": "cut",
+    "type": "knob",
+    "x": 280.0,
+    "y": 109.0,
+    "size": 62
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 120.0,
+    "y": 211.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 232.0,
+    "y": 211.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 288,
+  "area": [
+   62,
+   266
+  ],
+  "name": [
+   126.7,
+   32
+  ],
+  "lamp": [
+   260,
+   32
+  ],
+  "switch": [
+   302,
+   32
+  ]
+ },
+ "warble": {
+  "title": "Worn Tape",
+  "shape": "tape",
+  "finish": "plastic",
+  "body": "#d9b38c",
+  "panel": "#3c2a20",
+  "ink": "#ffe9d0",
+  "knob": "soft",
+  "led": "amber",
+  "font": "Special Elite",
+  "motif": "a cassette window",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 59.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 137.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "wow",
+    "type": "knob",
+    "x": 215.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "flutter",
+    "type": "knob",
+    "x": 293.0,
+    "y": 185.0,
+    "size": 54
+   },
+   {
+    "param": "drops",
+    "type": "knob",
+    "x": 72.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "age",
+    "type": "knob",
+    "x": 176.0,
+    "y": 279.0,
+    "size": 54
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 280.0,
+    "y": 279.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 426,
+  "area": [
+   142,
+   330
+  ],
+  "name": [
+   119.7,
+   376
+  ],
+  "lamp": [
+   248,
+   376
+  ],
+  "switch": [
+   294,
+   376
+  ],
+  "window": [
+   20,
+   18,
+   312,
+   112
+  ]
+ },
+ "arpeggio": {
+  "title": "Arpeggio",
+  "shape": "desk",
+  "finish": "gloss",
+  "body": "#f05a4f",
+  "panel": "#2b1516",
+  "ink": "#ffe3d8",
+  "knob": "dome",
+  "led": "red",
+  "font": "Bungee",
+  "motif": "notes as steps",
+  "controls": [
+   {
+    "param": "chord",
+    "type": "select",
+    "x": 59.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "pattern",
+    "type": "select",
+    "x": 137.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "range",
+    "type": "toggle",
+    "x": 215.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 293.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 59.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "gate",
+    "type": "knob",
+    "x": 137.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "glide",
+    "type": "knob",
+    "x": 215.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 293.0,
+    "y": 161.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 312,
+  "area": [
+   24,
+   212
+  ],
+  "name": [
+   119.7,
+   262
+  ],
+  "lamp": [
+   248,
+   262
+  ],
+  "switch": [
+   294,
+   262
+  ]
+ },
+ "detune": {
+  "title": "Doubler",
+  "shape": "mini",
+  "finish": "satin",
+  "body": "#9b7fd1",
+  "panel": null,
+  "ink": "#fdf9ff",
+  "knob": "dome",
+  "led": "purple",
+  "font": "Poiret One",
+  "motif": "two lines side by side",
+  "controls": [
+   {
+    "param": "left",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "right",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "late",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "later",
+    "type": "knob",
+    "x": 97.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 209.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "freeze": {
+  "title": "Freeze",
+  "shape": "box",
+  "finish": "sparkle",
+  "body": "#a9d8ee",
+  "panel": null,
+  "ink": "#123a5c",
+  "knob": "alu",
+  "led": "blue",
+  "font": "Orbitron",
+  "motif": "a snow crystal",
+  "controls": [
+   {
+    "param": "hold",
+    "type": "toggle",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "release",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "motion",
+    "type": "knob",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "pad",
+    "type": "knob",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "dry",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "harmony": {
+  "title": "Harmony",
+  "shape": "fold",
+  "finish": "gloss",
+  "body": "#c9a0dc",
+  "panel": "#3a2352",
+  "ink": "#fbeeff",
+  "knob": "alu",
+  "led": "purple",
+  "font": "Righteous",
+  "motif": "three stacked lines",
+  "controls": [
+   {
+    "param": "key",
+    "type": "select",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "scale",
+    "type": "select",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "dry",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "voice1",
+    "type": "select",
+    "x": 97.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "voice2",
+    "type": "select",
+    "x": 209.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "level1",
+    "type": "knob",
+    "x": 97.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "level2",
+    "type": "knob",
+    "x": 209.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 478,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "synth": {
+  "title": "Lead Synth",
+  "shape": "desk",
+  "finish": "powder",
+  "body": "#e9e4d6",
+  "panel": "#22242a",
+  "ink": "#ff8a3d",
+  "knob": "cap",
+  "led": "amber",
+  "font": "Audiowide",
+  "motif": "a sawtooth",
+  "controls": [
+   {
+    "param": "wave",
+    "type": "select",
+    "x": 59.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "octave",
+    "type": "toggle",
+    "x": 137.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "sub",
+    "type": "knob",
+    "x": 215.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "detune",
+    "type": "knob",
+    "x": 293.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "cutoff",
+    "type": "knob",
+    "x": 59.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "resonance",
+    "type": "knob",
+    "x": 137.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "sweep",
+    "type": "knob",
+    "x": 215.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 293.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 72.0,
+    "y": 255.0,
+    "size": 54
+   },
+   {
+    "param": "glide",
+    "type": "knob",
+    "x": 176.0,
+    "y": 255.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 280.0,
+    "y": 255.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 406,
+  "area": [
+   24,
+   306
+  ],
+  "name": [
+   119.7,
+   356
+  ],
+  "lamp": [
+   248,
+   356
+  ],
+  "switch": [
+   294,
+   356
+  ]
+ },
+ "polyoctave": {
+  "title": "Octave Organ",
+  "shape": "box",
+  "finish": "satin",
+  "body": "#2e3f7f",
+  "panel": null,
+  "ink": "#ffe9a8",
+  "knob": "pointer",
+  "led": "amber",
+  "font": "Cinzel",
+  "motif": "organ pipes",
+  "controls": [
+   {
+    "param": "dry",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "sub",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "up",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "up2",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "octaver": {
+  "title": "Octaver",
+  "shape": "fold",
+  "finish": "gloss",
+  "body": "#6b4a2b",
+  "panel": null,
+  "ink": "#fff0d8",
+  "knob": "matte",
+  "led": "amber",
+  "font": "Bowlby One",
+  "motif": "a circle and two bigger ones",
+  "controls": [
+   {
+    "param": "dry",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "down",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "down2",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "up",
+    "type": "knob",
+    "x": 97.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 209.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 376,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "bend": {
+  "title": "Pitch Bend",
+  "shape": "treadle",
+  "finish": "gloss",
+  "body": "#b3152a",
+  "panel": null,
+  "ink": "#fff3ee",
+  "knob": "dome",
+  "led": "red",
+  "font": "Racing Sans One",
+  "motif": "ribbed rubber",
+  "controls": [
+   {
+    "param": "heel",
+    "type": "knob",
+    "x": 66.7,
+    "y": 65.0,
+    "size": 62
+   },
+   {
+    "param": "toe",
+    "type": "knob",
+    "x": 176.0,
+    "y": 65.0,
+    "size": 62
+   },
+   {
+    "param": "auto",
+    "type": "select",
+    "x": 285.3,
+    "y": 65.0,
+    "size": 62
+   },
+   {
+    "param": "glide",
+    "type": "knob",
+    "x": 120.0,
+    "y": 167.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 232.0,
+    "y": 167.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 472,
+  "area": [
+   18,
+   222
+  ],
+  "name": [
+   176.0,
+   236
+  ],
+  "lamp": [
+   288,
+   236
+  ],
+  "switch": [
+   318,
+   236
+  ],
+  "treadle": {
+   "param": "position",
+   "x": 176.0,
+   "y": 360,
+   "w": 190,
+   "h": 206
+  }
+ },
+ "shifter": {
+  "title": "Pitch Shifter",
+  "shape": "box",
+  "finish": "anodized",
+  "body": "#0f7f9c",
+  "panel": null,
+  "ink": "#f0fdff",
+  "knob": "alu",
+  "led": "blue",
+  "font": "Michroma",
+  "motif": "two arrows, up and down",
+  "controls": [
+   {
+    "param": "shift",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "fine",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "tone",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "delay",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "twelve": {
+  "title": "Twelve Strings",
+  "shape": "box",
+  "finish": "wood",
+  "body": "#8a4b2a",
+  "panel": null,
+  "ink": "#ffe7c2",
+  "knob": "dome",
+  "led": "amber",
+  "font": "Kaushan Script",
+  "motif": "twelve thin lines in pairs",
+  "controls": [
+   {
+    "param": "octave",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "unison",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "detune",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 97.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "bright",
+    "type": "knob",
+    "x": 209.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "bloom": {
+  "title": "Bloom",
+  "shape": "box",
+  "finish": "satin",
+  "body": "#e79ab0",
+  "panel": null,
+  "ink": "#5a1430",
+  "knob": "dome",
+  "led": "purple",
+  "font": "Pacifico",
+  "motif": "an opening flower of thin lines",
+  "controls": [
+   {
+    "param": "rise",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "damping",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "modulation",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "pre",
+    "type": "knob",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "church": {
+  "title": "Church",
+  "shape": "wide",
+  "finish": "bare",
+  "body": "#8c8f92",
+  "panel": null,
+  "ink": "#241a3f",
+  "knob": "pointer",
+  "led": "purple",
+  "font": "UnifrakturCook",
+  "motif": "a rose window",
+  "controls": [
+   {
+    "param": "size",
+    "type": "knob",
+    "x": 66.7,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 176.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "flutter",
+    "type": "knob",
+    "x": 285.3,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "distance",
+    "type": "knob",
+    "x": 66.7,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "damping",
+    "type": "knob",
+    "x": 176.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "pre",
+    "type": "knob",
+    "x": 285.3,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 66.7,
+    "y": 275.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 176.0,
+    "y": 275.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 285.3,
+    "y": 275.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 458,
+  "area": [
+   24,
+   330
+  ],
+  "name": [
+   176.0,
+   352
+  ],
+  "lamp": [
+   176.0,
+   380
+  ],
+  "switch": [
+   176.0,
+   422
+  ]
+ },
+ "cloud-reverb": {
+  "title": "Cloud",
+  "shape": "desk",
+  "finish": "satin",
+  "body": "#8fb4d6",
+  "panel": "#dfeaf4",
+  "ink": "#1f3b57",
+  "knob": "soft",
+  "led": "blue",
+  "font": "Poiret One",
+  "motif": "a cloud of dots",
+  "controls": [
+   {
+    "param": "size",
+    "type": "knob",
+    "x": 72.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "density",
+    "type": "knob",
+    "x": 176.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "scatter",
+    "type": "knob",
+    "x": 280.0,
+    "y": 71.0,
+    "size": 62
+   },
+   {
+    "param": "octaves",
+    "type": "knob",
+    "x": 72.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 176.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "freeze",
+    "type": "toggle",
+    "x": 280.0,
+    "y": 173.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 72.0,
+    "y": 275.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 176.0,
+    "y": 275.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 280.0,
+    "y": 275.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 430,
+  "area": [
+   24,
+   330
+  ],
+  "name": [
+   119.7,
+   380
+  ],
+  "lamp": [
+   248,
+   380
+  ],
+  "switch": [
+   294,
+   380
+  ]
+ },
+ "ducked-reverb": {
+  "title": "Ducked Reverb",
+  "shape": "box",
+  "finish": "powder",
+  "body": "#4f6f52",
+  "panel": null,
+  "ink": "#f3f7e8",
+  "knob": "fluted",
+  "led": "green",
+  "font": "Jost",
+  "motif": "ripples under a line",
+  "controls": [
+   {
+    "param": "amount",
+    "type": "knob",
+    "x": 66.7,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "threshold",
+    "type": "knob",
+    "x": 176.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "release",
+    "type": "knob",
+    "x": 285.3,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "damping",
+    "type": "knob",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "modulation",
+    "type": "knob",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "pre",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 66.7,
+    "y": 253.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 176.0,
+    "y": 253.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 285.3,
+    "y": 253.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 438,
+  "area": [
+   22,
+   304
+  ],
+  "name": [
+   176.0,
+   326
+  ],
+  "lamp": [
+   176.0,
+   354
+  ],
+  "switch": [
+   176.0,
+   396
+  ]
+ },
+ "gated-reverb": {
+  "title": "Gated Reverb",
+  "shape": "rack",
+  "finish": "powder",
+  "body": "#23262b",
+  "panel": null,
+  "ink": "#7cf0ff",
+  "knob": "soft",
+  "led": "blue",
+  "font": "Syncopate",
+  "motif": "a bar that ends at once",
+  "controls": [
+   {
+    "param": "hold",
+    "type": "knob",
+    "x": 72.0,
+    "y": 109.0,
+    "size": 62
+   },
+   {
+    "param": "release",
+    "type": "knob",
+    "x": 176.0,
+    "y": 109.0,
+    "size": 62
+   },
+   {
+    "param": "threshold",
+    "type": "knob",
+    "x": 280.0,
+    "y": 109.0,
+    "size": 62
+   },
+   {
+    "param": "shape",
+    "type": "knob",
+    "x": 72.0,
+    "y": 211.0,
+    "size": 62
+   },
+   {
+    "param": "damping",
+    "type": "knob",
+    "x": 176.0,
+    "y": 211.0,
+    "size": 62
+   },
+   {
+    "param": "pre",
+    "type": "knob",
+    "x": 280.0,
+    "y": 211.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 72.0,
+    "y": 313.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 176.0,
+    "y": 313.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 280.0,
+    "y": 313.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 390,
+  "area": [
+   62,
+   368
+  ],
+  "name": [
+   126.7,
+   32
+  ],
+  "lamp": [
+   260,
+   32
+  ],
+  "switch": [
+   302,
+   32
+  ]
+ },
+ "reverb": {
+  "title": "Hall",
+  "shape": "wide",
+  "finish": "gloss",
+  "body": "#5a1f2e",
+  "panel": null,
+  "ink": "#f3dcb0",
+  "knob": "cream",
+  "led": "amber",
+  "font": "Cinzel",
+  "motif": "rows of arches",
+  "controls": [
+   {
+    "param": "size",
+    "type": "knob",
+    "x": 66.7,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 176.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "bass",
+    "type": "knob",
+    "x": 285.3,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "damping",
+    "type": "knob",
+    "x": 53.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "diffusion",
+    "type": "knob",
+    "x": 135.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "modulation",
+    "type": "knob",
+    "x": 217.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "pre",
+    "type": "knob",
+    "x": 299.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 66.7,
+    "y": 255.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 176.0,
+    "y": 255.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 285.3,
+    "y": 255.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 434,
+  "area": [
+   24,
+   306
+  ],
+  "name": [
+   176.0,
+   328
+  ],
+  "lamp": [
+   176.0,
+   356
+  ],
+  "switch": [
+   176.0,
+   398
+  ]
+ },
+ "lofi-reverb": {
+  "title": "Lo-Fi Reverb",
+  "shape": "box",
+  "finish": "plastic",
+  "body": "#55606a",
+  "panel": "#1b2320",
+  "ink": "#b7f36b",
+  "knob": "soft",
+  "led": "green",
+  "font": "VT323",
+  "motif": "dithered dots",
+  "controls": [
+   {
+    "param": "clock",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "crush",
+    "type": "knob",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "warble",
+    "type": "knob",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "plate": {
+  "title": "Plate",
+  "shape": "rack",
+  "finish": "bare",
+  "body": "#b7bbbf",
+  "panel": null,
+  "ink": "#1b1e21",
+  "knob": "skirt",
+  "led": "white",
+  "font": "Oswald",
+  "motif": "a hanging sheet of steel",
+  "controls": [
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 59.0,
+    "y": 105.0,
+    "size": 54
+   },
+   {
+    "param": "damping",
+    "type": "knob",
+    "x": 137.0,
+    "y": 105.0,
+    "size": 54
+   },
+   {
+    "param": "diffusion",
+    "type": "knob",
+    "x": 215.0,
+    "y": 105.0,
+    "size": 54
+   },
+   {
+    "param": "modulation",
+    "type": "knob",
+    "x": 293.0,
+    "y": 105.0,
+    "size": 54
+   },
+   {
+    "param": "pre",
+    "type": "knob",
+    "x": 59.0,
+    "y": 199.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 137.0,
+    "y": 199.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 215.0,
+    "y": 199.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 293.0,
+    "y": 199.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 272,
+  "area": [
+   62,
+   250
+  ],
+  "name": [
+   126.7,
+   32
+  ],
+  "lamp": [
+   260,
+   32
+  ],
+  "switch": [
+   302,
+   32
+  ]
+ },
+ "pulse-reverb": {
+  "title": "Pulse Reverb",
+  "shape": "box",
+  "finish": "anodized",
+  "body": "#a01f5b",
+  "panel": null,
+  "ink": "#ffe6f1",
+  "knob": "dome",
+  "led": "red",
+  "font": "Orbitron",
+  "motif": "a heartbeat",
+  "controls": [
+   {
+    "param": "rate",
+    "type": "knob",
+    "x": 66.7,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 176.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 285.3,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "shape",
+    "type": "select",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "damping",
+    "type": "knob",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "pre",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 66.7,
+    "y": 253.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 176.0,
+    "y": 253.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 285.3,
+    "y": 253.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 438,
+  "area": [
+   22,
+   304
+  ],
+  "name": [
+   176.0,
+   326
+  ],
+  "lamp": [
+   176.0,
+   354
+  ],
+  "switch": [
+   176.0,
+   396
+  ]
+ },
+ "reverse-reverb": {
+  "title": "Reverse Reverb",
+  "shape": "box",
+  "finish": "gloss",
+  "body": "#20242c",
+  "panel": null,
+  "ink": "#d3c2ff",
+  "knob": "dome",
+  "led": "purple",
+  "font": "Megrim",
+  "motif": "a tail before its note",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 53.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 135.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "rise",
+    "type": "knob",
+    "x": 217.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "diffusion",
+    "type": "knob",
+    "x": 299.0,
+    "y": 65.0,
+    "size": 54
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 53.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 135.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 217.0,
+    "y": 159.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 299.0,
+    "y": 159.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 344,
+  "area": [
+   22,
+   210
+  ],
+  "name": [
+   176.0,
+   232
+  ],
+  "lamp": [
+   176.0,
+   260
+  ],
+  "switch": [
+   176.0,
+   302
+  ]
+ },
+ "room": {
+  "title": "Room",
+  "shape": "box",
+  "finish": "wood",
+  "body": "#a67c52",
+  "panel": null,
+  "ink": "#2a1a0e",
+  "knob": "matte",
+  "led": "amber",
+  "font": "Jost",
+  "motif": "the corner of a room in three lines",
+  "controls": [
+   {
+    "param": "size",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "walls",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "balance",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "diffusion",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "pre",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 59.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 153.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 247.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 462,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "shimmer": {
+  "title": "Shimmer",
+  "shape": "box",
+  "finish": "sparkle",
+  "body": "#8a7fe0",
+  "panel": null,
+  "ink": "#ffffff",
+  "knob": "dome",
+  "led": "white",
+  "font": "Poiret One",
+  "motif": "rays rising from a horizon",
+  "controls": [
+   {
+    "param": "shimmer",
+    "type": "knob",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "interval",
+    "type": "select",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "damping",
+    "type": "knob",
+    "x": 59.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "modulation",
+    "type": "knob",
+    "x": 153.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "pre",
+    "type": "knob",
+    "x": 247.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 59.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 153.0,
+    "y": 273.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 247.0,
+    "y": 273.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 462,
+  "area": [
+   22,
+   328
+  ],
+  "name": [
+   153.0,
+   350
+  ],
+  "lamp": [
+   153.0,
+   378
+  ],
+  "switch": [
+   153.0,
+   420
+  ]
+ },
+ "spring": {
+  "title": "Spring",
+  "shape": "wide",
+  "finish": "tolex",
+  "body": "#2b2320",
+  "panel": "#b08a4a",
+  "ink": "#2a1a0c",
+  "knob": "pointer",
+  "led": "red",
+  "font": "Lobster",
+  "motif": "coiled springs",
+  "controls": [
+   {
+    "param": "tension",
+    "type": "knob",
+    "x": 53.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 135.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "drip",
+    "type": "knob",
+    "x": 217.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "springs",
+    "type": "toggle",
+    "x": 299.0,
+    "y": 67.0,
+    "size": 54
+   },
+   {
+    "param": "drive",
+    "type": "knob",
+    "x": 53.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 135.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 217.0,
+    "y": 161.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 299.0,
+    "y": 161.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 340,
+  "area": [
+   24,
+   212
+  ],
+  "name": [
+   176.0,
+   234
+  ],
+  "lamp": [
+   176.0,
+   262
+  ],
+  "switch": [
+   176.0,
+   304
+  ]
+ },
+ "swarm": {
+  "title": "Swarm",
+  "shape": "tape",
+  "finish": "wrinkle",
+  "body": "#1f2a38",
+  "panel": "#c49b52",
+  "ink": "#1b1206",
+  "knob": "skirt",
+  "led": "amber",
+  "font": "Special Elite",
+  "motif": "four heads on a drum",
+  "controls": [
+   {
+    "param": "time",
+    "type": "knob",
+    "x": 72.0,
+    "y": 189.0,
+    "size": 62
+   },
+   {
+    "param": "sync",
+    "type": "sync",
+    "x": 176.0,
+    "y": 189.0,
+    "size": 62
+   },
+   {
+    "param": "heads",
+    "type": "select",
+    "x": 280.0,
+    "y": 189.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 72.0,
+    "y": 291.0,
+    "size": 62
+   },
+   {
+    "param": "smear",
+    "type": "knob",
+    "x": 176.0,
+    "y": 291.0,
+    "size": 62
+   },
+   {
+    "param": "wobble",
+    "type": "knob",
+    "x": 280.0,
+    "y": 291.0,
+    "size": 62
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 72.0,
+    "y": 393.0,
+    "size": 62
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 176.0,
+    "y": 393.0,
+    "size": 62
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 280.0,
+    "y": 393.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 544,
+  "area": [
+   142,
+   448
+  ],
+  "name": [
+   119.7,
+   494
+  ],
+  "lamp": [
+   248,
+   494
+  ],
+  "switch": [
+   294,
+   494
+  ],
+  "window": [
+   20,
+   18,
+   312,
+   112
+  ]
+ },
+ "space": {
+  "title": "IR Reverb",
+  "shape": "unit",
+  "finish": "anodized",
+  "body": "#26364a",
+  "panel": "#0a0b0c",
+  "ink": "#e4eef8",
+  "knob": "alu",
+  "led": "blue",
+  "font": "Jost",
+  "motif": "fine horizontal grooves",
+  "controls": [
+   {
+    "param": "size",
+    "type": "knob",
+    "x": 53.0,
+    "y": 189.0,
+    "size": 54
+   },
+   {
+    "param": "decay",
+    "type": "knob",
+    "x": 135.0,
+    "y": 189.0,
+    "size": 54
+   },
+   {
+    "param": "pre",
+    "type": "knob",
+    "x": 217.0,
+    "y": 189.0,
+    "size": 54
+   },
+   {
+    "param": "mix",
+    "type": "knob",
+    "x": 299.0,
+    "y": 189.0,
+    "size": 54
+   },
+   {
+    "param": "low",
+    "type": "knob",
+    "x": 53.0,
+    "y": 283.0,
+    "size": 54
+   },
+   {
+    "param": "high",
+    "type": "knob",
+    "x": 135.0,
+    "y": 283.0,
+    "size": 54
+   },
+   {
+    "param": "width",
+    "type": "knob",
+    "x": 217.0,
+    "y": 283.0,
+    "size": 54
+   },
+   {
+    "param": "duck",
+    "type": "knob",
+    "x": 299.0,
+    "y": 283.0,
+    "size": 54
+   },
+   {
+    "param": "attack",
+    "type": "knob",
+    "x": 66.7,
+    "y": 377.0,
+    "size": 54
+   },
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 176.0,
+    "y": 377.0,
+    "size": 54
+   },
+   {
+    "param": "direction",
+    "type": "toggle",
+    "x": 285.3,
+    "y": 377.0,
+    "size": 54
+   }
+  ],
+  "w": 352,
+  "h": 524,
+  "area": [
+   146,
+   428
+  ],
+  "name": [
+   119.7,
+   474
+  ],
+  "lamp": [
+   248,
+   474
+  ],
+  "switch": [
+   294,
+   474
+  ],
+  "screen": [
+   16,
+   16,
+   320,
+   114
+  ]
+ },
+ "hum": {
+  "title": "Hum Remover",
+  "shape": "mini",
+  "finish": "powder",
+  "body": "#f0d24a",
+  "panel": null,
+  "ink": "#161616",
+  "knob": "matte",
+  "led": "green",
+  "font": "Bebas Neue",
+  "motif": "a flat line through a wave",
+  "controls": [
+   {
+    "param": "mains",
+    "type": "toggle",
+    "x": 59.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "harmonics",
+    "type": "knob",
+    "x": 153.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "depth",
+    "type": "knob",
+    "x": 247.0,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "width",
+    "type": "knob",
+    "x": 97.0,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "hiss",
+    "type": "knob",
+    "x": 209.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 306,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   153.0,
+   248
+  ],
+  "lamp": [
+   153.0,
+   276
+  ],
+  "switch": [
+   153.0,
+   318
+  ]
+ },
+ "level": {
+  "title": "Level",
+  "shape": "mini",
+  "finish": "bare",
+  "body": "#c3c6c9",
+  "panel": null,
+  "ink": "#17191b",
+  "knob": "matte",
+  "led": "white",
+  "font": "Jost",
+  "motif": "a plain ring of ticks",
+  "controls": [
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 58.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "phase",
+    "type": "toggle",
+    "x": 151.5,
+    "y": 69.0,
+    "size": 62
+   }
+  ],
+  "w": 210,
+  "h": 258,
+  "area": [
+   22,
+   124
+  ],
+  "name": [
+   105.0,
+   146
+  ],
+  "lamp": [
+   105.0,
+   174
+  ],
+  "switch": [
+   105.0,
+   216
+  ]
+ },
+ "looper": {
+  "title": "Looper",
+  "shape": "looper",
+  "finish": "powder",
+  "body": "#c92a2a",
+  "panel": null,
+  "ink": "#ffffff",
+  "knob": "alu",
+  "led": "red",
+  "font": "Righteous",
+  "motif": "a loop",
+  "controls": [
+   {
+    "param": "level",
+    "type": "knob",
+    "x": 66.7,
+    "y": 67.0,
+    "size": 62
+   },
+   {
+    "param": "feedback",
+    "type": "knob",
+    "x": 176.0,
+    "y": 67.0,
+    "size": 62
+   },
+   {
+    "param": "speed",
+    "type": "toggle",
+    "x": 285.3,
+    "y": 67.0,
+    "size": 62
+   },
+   {
+    "param": "direction",
+    "type": "toggle",
+    "x": 120.0,
+    "y": 169.0,
+    "size": 62
+   },
+   {
+    "param": "quantize",
+    "type": "toggle",
+    "x": 232.0,
+    "y": 169.0,
+    "size": 62
+   }
+  ],
+  "w": 352,
+  "h": 454,
+  "area": [
+   20,
+   224
+  ],
+  "name": [
+   176.0,
+   238
+  ],
+  "lamp": [
+   176.0,
+   262
+  ],
+  "switch": [
+   312,
+   238
+  ],
+  "loop": {
+   "param": "loop",
+   "x": 176.0,
+   "y": 352,
+   "r": 64
+  }
+ },
+ "stereo": {
+  "title": "Stereo Tool",
+  "shape": "mini",
+  "finish": "anodized",
+  "body": "#2f6d8f",
+  "panel": null,
+  "ink": "#f2fbff",
+  "knob": "alu",
+  "led": "blue",
+  "font": "Syncopate",
+  "motif": "two overlapping circles",
+  "controls": [
+   {
+    "param": "balance",
+    "type": "knob",
+    "x": 58.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "width",
+    "type": "knob",
+    "x": 151.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "source",
+    "type": "select",
+    "x": 58.5,
+    "y": 171.0,
+    "size": 62
+   },
+   {
+    "param": "flip",
+    "type": "toggle",
+    "x": 151.5,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 210,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   105.0,
+   248
+  ],
+  "lamp": [
+   105.0,
+   276
+  ],
+  "switch": [
+   105.0,
+   318
+  ]
+ },
+ "widener": {
+  "title": "Stereo Widener",
+  "shape": "mini",
+  "finish": "satin",
+  "body": "#3b3f73",
+  "panel": null,
+  "ink": "#eef0ff",
+  "knob": "dome",
+  "led": "purple",
+  "font": "Syncopate",
+  "motif": "two brackets moving apart",
+  "controls": [
+   {
+    "param": "width",
+    "type": "knob",
+    "x": 58.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "spread",
+    "type": "knob",
+    "x": 151.5,
+    "y": 69.0,
+    "size": 62
+   },
+   {
+    "param": "lows",
+    "type": "knob",
+    "x": 105.0,
+    "y": 171.0,
+    "size": 62
+   }
+  ],
+  "w": 210,
+  "h": 360,
+  "area": [
+   22,
+   226
+  ],
+  "name": [
+   105.0,
+   248
+  ],
+  "lamp": [
+   105.0,
+   276
+  ],
+  "switch": [
+   105.0,
+   318
+  ]
+ }
+}

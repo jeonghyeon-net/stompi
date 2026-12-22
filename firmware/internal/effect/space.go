@@ -123,13 +123,16 @@ func (s *place) ProcessStereo(l, r, p []float32, _ *Context) {
 		} else {
 			s.line[i].Read(out, s.at, to)
 		}
-		s.play[i].Process(out)
+	}
+	s.at = to
+	s.convolve(s.out[0][:n], s.out[1][:n])
+	for i := range s.out {
+		out := s.out[i][:n]
 		s.low[i].aim(dsp.HighPass, p[5], math.Sqrt2/2, 0)
 		s.high[i].aim(dsp.LowPass, p[6], math.Sqrt2/2, 0)
 		s.low[i].filter(out, true)
 		s.high[i].filter(out, true)
 	}
-	s.at = to
 	wet, dry := balance(p[0])
 	wet *= dsp.DB(p[9])
 	width, duck := p[7]/100, p[8]/100*12

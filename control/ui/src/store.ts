@@ -1,32 +1,41 @@
 import { createSignal } from "solid-js";
 import type { File } from "./gen/rig_pb";
 import { ask, setTab } from "./parts";
-import { act, catalog, kind, library, rig, rigState, say, wifiState } from "./state";
-import { type Model, model, type Tone, token } from "./tone3000";
+import { act, catalog, kind as kindOf, library, rig, rigState, say, wifiState } from "./state";
+import { getModel, type Model, type Tone, token } from "./tone3000";
 
-export const formats: Record<string, string> = { models: "nam", impulses: "ir" };
-const folders: Record<string, string> = { nam: "models", ir: "impulses" };
+/** What TONE3000 has: how people call it, where the pedal keeps it, and how its files end. */
+export const formats: Record<string, { title: string; folder: string; end?: string }> = {
+  nam: { title: "NAM", folder: "models", end: ".nam" },
+  ir: { title: "Impulse response", folder: "impulses", end: ".wav" },
+  "aida-x": { title: "AIDA-X", folder: "models", end: ".json" },
+  proteus: { title: "Proteus", folder: "models", end: ".json" },
+  "aa-snapshot": { title: "AA Snapshot", folder: "models" },
+};
+/** What a file is in short, by the architecture of a NAM model or its format. */
+export const sort = (of: string) => ({ "1": "A1", "2": "A2", custom: "Custom" })[of] ?? formats[of]?.title ?? "NAM";
+export const bare = (file: string) => file.replace(/\.(nam|wav|json|\w*snapshot)$/i, "");
 
 /** The block that waits for a tone, while the user looks for one. */
 export const [waiting, setWaiting] = createSignal<{ id: number; folder: string }>();
-export const [opened, setOpened] = createSignal<number>();
+/** The tones on top of each other: the last one shows, and back leads to the one before. */
+export const [trail, setTrail] = createSignal<number[]>([]);
 export const [store, setStore] = createSignal(true); // or what the pedal has
 export const [arriving, setArriving] = createSignal<number[]>([]);
 
 export function find(id: number, folder: string) {
   setWaiting({ id, folder });
   setStore(true);
-  setOpened();
+  setTrail([]);
   setTab("tones");
 }
 
 export function open(tone: number) {
-  setStore(true);
-  setOpened(tone);
+  if (trail().at(-1) !== tone) setTrail([...trail(), tone]);
   setTab("tones");
 }
 
-export const saved = (id: number) => library()?.files.find((f) => f.source?.model === id);
+export const saved = (id: number) => library()?.files.find((file) => file.source?.model === id);
 
 const clean = (text: string) =>
   text
@@ -34,19 +43,19 @@ const clean = (text: string) =>
     .replace(/\s+/g, " ")
     .replace(/^[. ]+|[. ]+$/g, "");
 
-function fileName(t: Tone, m: Model) {
-  const title = clean(t.title).slice(0, 60);
-  const part = clean(m.name).slice(0, 60);
+function fileName(tone: Tone, model: Model) {
+  const title = clean(tone.title).slice(0, 60);
+  const part = clean(model.name).slice(0, 60);
   const name = part.toLowerCase().startsWith(title.toLowerCase()) ? part : `${title} - ${part}`;
-  const end = t.format === "ir" ? ".wav" : ".nam";
-  const taken = library()?.files.some((f) => f.name.toLowerCase() === (name + end).toLowerCase());
-  return name.replace(/\.(nam|wav)$/i, "") + (taken ? ` ${m.id}` : "") + end;
+  const end = formats[tone.format].end ?? new URL(model.model_url).pathname.match(/\.\w+$/)?.[0] ?? ".snapshot";
+  const taken = library()?.files.some((file) => file.name.toLowerCase() === (name + end).toLowerCase());
+  return bare(name) + (taken ? ` ${model.id}` : "") + end;
 }
 
 /** Has the pedal get a model from TONE3000, and plays it if a block waits for it. */
-export async function download(t: Tone, m: Model, play = true) {
-  const folder = folders[t.format];
-  if (!folder) return say(`StomPi cannot play ${t.format} files.`);
+export async function download(tone: Tone, model: Model, play = true) {
+  const folder = formats[tone.format]?.folder;
+  if (!folder) return say(`StomPi cannot play ${tone.format} files.`);
   if (!wifiState()?.name) {
     ask(
       "The pedal needs Wi-Fi",
@@ -55,63 +64,68 @@ export async function download(t: Tone, m: Model, play = true) {
     );
     return;
   }
-  if (arriving().includes(m.id)) return;
-  setArriving([...arriving(), m.id]);
+  if (arriving().includes(model.id)) return;
+  setArriving([...arriving(), model.id]);
   const file = {
     folder,
-    name: fileName(t, m),
+    name: fileName(tone, model),
     source: {
-      tone: t.id,
-      model: m.id,
-      title: t.title,
-      name: m.name,
-      creator: t.user.display_name || t.user.username,
-      gear: t.gear,
-      size: m.size ?? "",
-      architecture: m.architecture_version ?? "",
-      license: t.license,
-      image: t.images?.[0] ?? "",
-      url: t.url,
+      tone: tone.id,
+      model: model.id,
+      title: tone.title,
+      name: model.name,
+      creator: tone.user.display_name || tone.user.username,
+      gear: tone.gear,
+      size: model.size ?? "",
+      architecture: model.architecture_version ?? (tone.format in { nam: 0, ir: 0 } ? "" : tone.format),
+      license: tone.license,
+      image: tone.images?.[0] ?? "",
+      url: tone.url,
     },
   };
-  const done = await act(async () => rig.fetch({ file, url: m.model_url, token: await token() }));
-  setArriving(arriving().filter((id) => id !== m.id));
+  const done = await act(async () => rig.fetch({ file, url: model.model_url, token: await token() }));
+  setArriving(arriving().filter((id) => id !== model.id));
   if (!done || !play) return;
   const block = waiting();
   if (block?.folder === folder) await choose(block.id, file.name);
 }
 
 /** Gets a file that the pedal has once more, such as after its creator changed it. */
-export const again = (f: File) =>
+export const again = (file: File) =>
   act(async () => {
-    if (!f.source) return;
-    const m = await model(f.source.model);
-    await rig.fetch({ file: f, url: m.model_url, token: await token() });
-    say(`“${f.name}” is up to date.`);
+    if (!file.source) return;
+    const model = await getModel(file.source.model);
+    await rig.fetch({ file, url: model.model_url, token: await token() });
+    say(`“${file.name}” is up to date.`);
   });
 
 export async function choose(id: number, file: string) {
   setWaiting();
-  if (await act(() => rig.choose({ id, file }))) setTab("rig");
+  if (await act(() => rig.choose({ id, file }))) setTab("board");
 }
 
+const long = 400_000; // bytes, about two seconds: more of a room than of a cabinet
+
 /** Asks where to play a file, unless a block waits for one. */
-export function use(f: { folder: string; name: string }) {
+export function use(wanted: { folder: string; name: string }) {
   const block = waiting();
-  if (block?.folder === f.folder) return choose(block.id, f.name);
+  if (block?.folder === wanted.folder) return choose(block.id, wanted.name);
   const chain = rigState()?.chain ?? [];
-  const add = (k: string) =>
-    act(() => rig.add({ kind: k, file: f.name, place: chain.length })).then((done) => done && setTab("rig"));
-  ask(`Play “${f.name}”`, [
+  const add = (kind: string) =>
+    act(() => rig.add({ kind, file: wanted.name, place: chain.length })).then((done) => done && setTab("board"));
+  const file = library()?.files.find((other) => other.folder === wanted.folder && other.name === wanted.name);
+  const room = file?.source?.gear === "space" || (file?.size ?? 0) > long;
+  const kinds = (catalog()?.kinds ?? []).filter((kind) => kind.files === wanted.folder);
+  kinds.sort((one, other) => (one.group === other.group ? 0 : (one.group === "reverb") === room ? -1 : 1));
+  ask(`Play “${bare(wanted.name)}”`, [
     ...chain
-      .map((b, i) => ({ b, place: i + 1, k: kind(b.kind) }))
-      .filter(({ k }) => k?.files === f.folder)
-      .map(({ b, place, k }) => ({
-        label: `In block ${place}, ${k?.title}${b.file ? ` instead of ${b.file}` : ""}`,
-        run: () => choose(b.id, f.name),
+      .map((block, index) => ({ block, place: index + 1, kind: kindOf(block.kind) }))
+      .filter(({ kind }) => kind?.files === wanted.folder)
+      .map(({ block, place, kind }) => ({
+        label: `${kind?.title} ${place}${block.file ? `, instead of “${bare(block.file)}”` : ""}`,
+        icon: "swap",
+        run: () => choose(block.id, wanted.name),
       })),
-    ...(catalog()?.kinds ?? [])
-      .filter((k) => k.files === f.folder)
-      .map((k) => ({ label: `In a new ${k.title} block`, run: () => add(k.name) })),
+    ...kinds.map((kind) => ({ label: `Add ${kind.title}`, icon: "plus", run: () => add(kind.name) })),
   ]);
 }

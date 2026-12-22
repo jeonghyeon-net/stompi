@@ -56,7 +56,7 @@ func (t *talkbox) play(sides [][]float32, p []float32, c *Context) {
 		from[i], to[i] = dsp.Log2(vowels[choice(p[0], 5)][i]), dsp.Log2(vowels[choice(p[1], 5)][i])
 	}
 	for i := range sides[0] {
-		at := t.morph.Next(p[2]/100) + t.motion.next(center(sides, i), p[7:], rate)
+		at := t.morph.Next(p[2]/100) + t.next(center(sides, i), p[7:], rate)
 		at = min(max(at, 0), 1)
 		voice, q := t.size.Next(size), t.q.Next(p[4])
 		in, wet := t.in.Next(drive), t.wet.Next(p[6]/100)

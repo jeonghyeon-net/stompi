@@ -47,9 +47,10 @@ export type Model = {
   model_url: string;
   architecture_version: string | null;
   content_hash?: string | null;
+  metadata?: Record<string, string | number | boolean | null> | null;
 };
 export type Similar = { similarity: number; model: Model; tone: Tone };
-export type Page<T> = { data: T[]; page: number; total: number; total_pages: number };
+export type Page<Item> = { data: Item[]; page: number; total: number; total_pages: number };
 export type Search = {
   query: string;
   sort: string;
@@ -83,11 +84,11 @@ const keep = (next?: Session) => {
 export const signedIn = () => !!session();
 export const signOut = () => keep();
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const form = (path: string, values: Record<string, string>) =>
   web(`${api}/oauth/${path}`, { method: "POST", body: new URLSearchParams({ client_id: client, ...values }) });
-const accept = (s: { access_token: string; refresh_token: string; expires_in: number }) =>
-  keep({ access: s.access_token, refresh: s.refresh_token, until: Date.now() + s.expires_in * 1000 });
+const accept = (session: { access_token: string; refresh_token: string; expires_in: number }) =>
+  keep({ access: session.access_token, refresh: session.refresh_token, until: Date.now() + session.expires_in * 1000 });
 
 /** Signs in: the user enters the code that show gets, in the phone's browser. */
 export async function signIn(show: (code: Code) => void, signal: AbortSignal) {
@@ -114,10 +115,10 @@ export async function signIn(show: (code: Code) => void, signal: AbortSignal) {
 let renewing: Promise<void> | undefined;
 /** The key to TONE3000 for the next minutes. */
 export async function token() {
-  const s = session();
-  if (s && s.until < Date.now() + 5 * 60_000) {
+  const last = session();
+  if (last && last.until < Date.now() + 5 * 60_000) {
     renewing ??= (async () => {
-      const answer = await form("token", { grant_type: "refresh_token", refresh_token: s.refresh });
+      const answer = await form("token", { grant_type: "refresh_token", refresh_token: last.refresh });
       if (answer.ok) accept(await answer.json());
       else if (answer.status < 500 && answer.status !== 429) keep();
     })().finally(() => {
@@ -130,7 +131,7 @@ export async function token() {
   return now.access;
 }
 
-async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+async function call<Answer>(path: string, method = "GET", body?: unknown): Promise<Answer> {
   const headers: Record<string, string> = {};
   if (session()) headers.Authorization = `Bearer ${await token()}`;
   if (body) headers["Content-Type"] = "application/json";
@@ -144,40 +145,64 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
     const problem = await answer.json().catch(() => undefined);
     throw new Error(problem?.message ?? problem?.error ?? `TONE3000 answers ${answer.status}.`);
   }
-  return answer.status === 204 ? (undefined as T) : answer.json();
+  return answer.status === 204 ? (undefined as Answer) : answer.json();
 }
 
 // The same question within five minutes gets the same answer, for the limits of the API.
 const answers = new Map<string, { until: number; answer: Promise<unknown> }>();
-function get<T>(path: string, query: Record<string, string | number | boolean | undefined> = {}) {
+function get<Answer>(path: string, query: Record<string, string | number | boolean | undefined> = {}) {
   const values = Object.entries(query).filter(([, value]) => value);
-  const url = path + (values.length ? `?${new URLSearchParams(values.map(([k, v]) => [k, String(v)]))}` : "");
+  const url =
+    path + (values.length ? `?${new URLSearchParams(values.map(([key, value]) => [key, String(value)]))}` : "");
   const old = answers.get(url);
-  if (old && old.until > Date.now()) return old.answer as Promise<T>;
-  const answer = call<T>(url);
+  if (old && old.until > Date.now()) return old.answer as Promise<Answer>;
+  const answer = call<Answer>(url);
   answers.set(url, { until: Date.now() + 5 * 60_000, answer });
   answer.catch(() => answers.delete(url));
   return answer;
 }
 
-export const search = (s: Search, page: number) =>
+const found = (wanted: Search, page: number) =>
   get<Page<Tone>>("/tones/search", {
-    ...s,
-    gears: s.gears.join("_"),
-    sizes: s.sizes.join("_"),
-    makes: s.makes.join("_"),
-    tags: s.tags.join("_"),
-    creators: s.creators.join(","),
-    architecture: s.format === "ir" ? "" : s.architecture,
+    ...wanted,
+    gears: wanted.gears.join("_"),
+    sizes: wanted.sizes.join("_"),
+    makes: wanted.makes.join("_"),
+    tags: wanted.tags.join("_"),
+    creators: wanted.creators.join(","),
     page,
     page_size: 25,
   });
+
+/** Searches all architectures, unless one is asked for: TONE3000 takes none to mean A2. */
+export async function search(wanted: Search, page: number): Promise<Page<Tone>> {
+  const of = (architecture: string) => ({ ...wanted, architecture });
+  if (wanted.format && wanted.format !== "nam") return found(of(""), page);
+  if (wanted.architecture) return found(wanted, page);
+  const pages = await Promise.all(
+    ["2", "1", "custom"].map(async (architecture) => {
+      const first = await found(of(architecture), 1);
+      return page === 1 ? first : page > first.total_pages ? { ...first, data: [] } : found(of(architecture), page);
+    }),
+  );
+  const order: Record<string, (tone: Tone) => number> = {
+    "downloads-all-time": (tone) => -tone.downloads_count,
+    newest: (tone) => -Date.parse(tone.published_at ?? tone.updated_at),
+    oldest: (tone) => Date.parse(tone.published_at ?? tone.updated_at),
+  };
+  // in the order that was asked for, or the best of each first
+  const data = pages
+    .flatMap((page) => page.data.map((tone, index) => ({ tone, at: order[wanted.sort]?.(tone) ?? index })))
+    .sort((one, other) => one.at - other.at)
+    .map(({ tone }) => tone);
+  return { ...pages[0], data, total_pages: Math.max(...pages.map((page) => page.total_pages)) };
+}
 export const trending = (gear: string) => get<{ data: Tone[] }>("/tones/trending", { gear });
 export const latest = () => get<{ data: Tone[] }>("/tones/latest");
 export const mine = (list: "favorited" | "downloaded" | "created", gear: string, query: string, page: number) =>
   get<Page<Tone>>(`/tones/${list}`, { gear, query, page, page_size: 25 });
-export const tone = (id: number) => get<Tone>(`/tones/${id}`);
-export const model = (id: number) => get<Model>(`/models/${id}`);
+export const getTone = (id: number) => get<Tone>(`/tones/${id}`);
+export const getModel = (id: number) => get<Model>(`/models/${id}`);
 export const me = () => get<Creator>("/user");
 export const creators = (query: string, sort: string, page: number) =>
   get<Page<Creator>>("/users", { query, sort, page, page_size: 10 });
@@ -185,15 +210,16 @@ export const names = (what: "makes" | "tags", query: string) => get<Page<Name>>(
 export const same = (hash: string) => get<Page<Model>>("/models/lookup", { content_hash: hash, page_size: 25 });
 
 /** Every model of a tone, of all architectures. */
-export async function models(t: Tone) {
+export async function models(tone: Tone) {
+  const counts = { "2": tone.a2_models_count, "1": tone.a1_models_count, custom: tone.custom_models_count };
   const kinds =
-    t.format === "ir"
-      ? [""]
-      : [t.a2_models_count && "2", t.a1_models_count && "1", t.custom_models_count && "custom"].filter((a) => a !== 0);
-  const all = async (architecture: string | number) => {
+    tone.format === "nam"
+      ? Object.entries(counts).flatMap(([architecture, count]) => (count === 0 ? [] : [architecture]))
+      : [""];
+  const all = async (architecture: string) => {
     const found: Model[] = [];
     for (let page = 1; ; page++) {
-      const next = await get<Page<Model>>("/models", { tone_id: t.id, architecture, page, page_size: 300 });
+      const next = await get<Page<Model>>("/models", { tone_id: tone.id, architecture, page, page_size: 300 });
       found.push(...next.data);
       if (page >= next.total_pages) return found;
     }
@@ -201,8 +227,8 @@ export async function models(t: Tone) {
   return (await Promise.all(kinds.map(all))).flat();
 }
 
-export async function favorite(t: Tone, on: boolean) {
-  await call(`/tones/${t.id}/favorite`, on ? "PUT" : "DELETE");
+export async function favorite(tone: Tone, on: boolean) {
+  await call(`/tones/${tone.id}/favorite`, on ? "PUT" : "DELETE");
   answers.clear();
 }
 

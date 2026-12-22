@@ -42,7 +42,7 @@ func (f *ladderFilter) play(sides [][]float32, p []float32, c *Context) {
 		f.over[s].Up(f.doubled[s][:], x)
 	}
 	for i := range sides[0] {
-		at := f.cutoff.Next(cutoff) + 4*f.motion.next(center(sides, i), p[4:], rate)
+		at := f.cutoff.Next(cutoff) + 4*f.next(center(sides, i), p[4:], rate)
 		tuned := tuneLadder(dsp.Exp2(at), f.feedback.Next(feedback))
 		in, out := f.drive.Next(drive), 1.7*f.out.Next(level)
 		for s := range sides {

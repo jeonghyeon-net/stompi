@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log"
 	"path"
 	"slices"
@@ -32,12 +31,12 @@ func (r *Rig) Add(_ context.Context, q *proto.AddRequest) (*emptypb.Empty, error
 	b := &proto.Block{Id: r.last, Kind: k.Name, On: true, Values: k.Defaults(), File: q.File}
 	if i := find(chain, q.Replace); i >= 0 {
 		chain[i] = b
-		return service.Answer(r.play(chain, true))
+		return service.Answer(r.change(chain, true))
 	}
 	if len(chain) >= most {
 		return service.Answer(fmt.Errorf("a chain has at most %d blocks", most))
 	}
-	return service.Answer(r.play(slices.Insert(chain, min(int(q.Place), len(chain)), b), false))
+	return service.Answer(r.change(slices.Insert(chain, min(int(q.Place), len(chain)), b), false))
 }
 
 func (r *Rig) Remove(_ context.Context, q *proto.BlockRequest) (*emptypb.Empty, error) {
@@ -48,9 +47,9 @@ func (r *Rig) Remove(_ context.Context, q *proto.BlockRequest) (*emptypb.Empty, 
 	if i < 0 {
 		return service.Answer(errors.New("no such block"))
 	}
-	r.slots[q.Id].Switch(false)
+	r.chain.Slot(q.Id).Switch(false)
 	r.fadeOut()
-	return service.Answer(r.play(slices.Delete(slices.Clone(chain), i, i+1), false))
+	return service.Answer(r.change(slices.Delete(slices.Clone(chain), i, i+1), false))
 }
 
 func (r *Rig) Move(_ context.Context, q *proto.MoveRequest) (*emptypb.Empty, error) {
@@ -64,13 +63,13 @@ func (r *Rig) Move(_ context.Context, q *proto.MoveRequest) (*emptypb.Empty, err
 	b := chain[i]
 	chain = slices.Delete(chain, i, i+1)
 	chain = slices.Insert(chain, min(int(q.Place), len(chain)), b)
-	return service.Answer(r.play(chain, true))
+	return service.Answer(r.change(chain, true))
 }
 
 func (r *Rig) Switch(_ context.Context, q *proto.SwitchRequest) (*emptypb.Empty, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	s := r.slots[q.Id]
+	s := r.chain.Slot(q.Id)
 	if s == nil {
 		return service.Answer(errors.New("no such block"))
 	}
@@ -85,7 +84,7 @@ func (r *Rig) Switch(_ context.Context, q *proto.SwitchRequest) (*emptypb.Empty,
 func (r *Rig) Set(_ context.Context, q *proto.SetRequest) (*emptypb.Empty, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	s := r.slots[q.Id]
+	s := r.chain.Slot(q.Id)
 	if s == nil || int(q.Param) >= len(s.Kind.Params) {
 		return service.Answer(errors.New("no such knob"))
 	}
@@ -113,42 +112,51 @@ func (r *Rig) Choose(_ context.Context, q *proto.ChooseRequest) (*emptypb.Empty,
 	b.File = q.File
 	r.last++
 	b.Id, chain[i] = r.last, b // a new block, which loads the file
-	return service.Answer(r.play(chain, true))
+	return service.Answer(r.change(chain, true))
 }
 
-// play makes the chain sound, with the slots of the blocks that stay. With
-// dip it fades out and in, for a chain that changes too much to fade blocks.
-func (r *Rig) play(chain []*proto.Block, dip bool) error {
-	next := &effect.Chain{}
-	slots := map[uint32]*effect.Slot{}
-	for _, b := range chain {
-		s := r.slots[b.Id]
+// change plays another chain, with the slots of the blocks that stay. With dip
+// it fades out and in, for a chain that changes too much to fade blocks.
+func (r *Rig) change(blocks []*proto.Block, dip bool) error {
+	chain, err := r.build(blocks, r.chain)
+	if err != nil {
+		return err
+	}
+	r.play(chain, dip, func(n *proto.RigState) { n.Chain, n.Changed = blocks, true })
+	return nil
+}
+
+func (r *Rig) play(chain *effect.Chain, dip bool, change func(*proto.RigState)) {
+	r.engine.Use(chain, dip)
+	r.chain = chain
+	r.state.Change(change)
+}
+
+// build makes a chain that is ready to play, with the slots that it shares with
+// another one. It changes nothing that sounds.
+func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain) (*effect.Chain, error) {
+	chain := &effect.Chain{}
+	for _, b := range blocks {
+		s := shared.Slot(b.Id)
 		if s == nil {
 			var err error
 			if s, err = r.slot(b); err != nil {
-				return err
+				return nil, err
 			}
 		}
-		slots[b.Id] = s
-		next.Slots = append(next.Slots, s)
+		chain.Slots = append(chain.Slots, s)
 	}
-	for _, s := range next.Twins() {
+	for _, s := range chain.Twins() {
 		if s.Twin == nil {
-			s.Twin = r.block(s.Kind, chain[slices.Index(next.Slots, s)].File)
+			s.Twin = r.block(s.Kind, blocks[slices.Index(chain.Slots, s)].File)
 		}
 	}
-	for _, s := range next.Slots {
-		if r.slots[s.ID] == nil {
+	for _, s := range chain.Slots {
+		if shared.Slot(s.ID) == nil {
 			s.Warm()
 		}
 	}
-	r.engine.Use(next, dip)
-	r.slots = slots
-	r.state.Change(func(n *proto.RigState) {
-		n.Chain = chain
-		n.Changed = true
-	})
-	return nil
+	return chain, nil
 }
 
 // slot makes the block of a description, with the file it plays.
@@ -157,7 +165,6 @@ func (r *Rig) slot(b *proto.Block) (*effect.Slot, error) {
 	if k == nil {
 		return nil, fmt.Errorf("no kind %q", b.Kind)
 	}
-	r.last = max(r.last, b.Id)
 	for i := len(b.Values); i < len(k.Params); i++ { // the kind may have got more since it was saved
 		b.Values = append(b.Values, k.Params[i].Default)
 	}
@@ -172,7 +179,7 @@ func (r *Rig) block(k *effect.Kind, file string) effect.Block {
 	if !ok || file == "" || k.Files == "" {
 		return block
 	}
-	data, err := fs.ReadFile(r.card, path.Join(k.Files, file))
+	data, err := r.shelf.read(path.Join(k.Files, file))
 	if err == nil {
 		err = l.Load(file, data)
 	}

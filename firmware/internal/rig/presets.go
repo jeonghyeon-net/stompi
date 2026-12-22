@@ -4,7 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"time"
 
+	"github.com/jeonghyeon-net/go-raspi5/kv"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/service"
@@ -24,26 +28,87 @@ func (r *Rig) Load(_ context.Context, q *proto.PresetRequest) (*emptypb.Empty, e
 }
 
 func (r *Rig) load(place int) error {
-	if r.db == nil || place >= places {
+	if place >= places || r.presets[place] == nil {
 		return errors.New("no such preset")
 	}
-	b, err := r.db.Get(key(place))
-	if err != nil {
-		return err
+	next := r.ahead[place]
+	if next == nil || next.preset != r.presets[place] {
+		var err error
+		if next, err = r.prepare(r.presets[place]); err != nil {
+			return err
+		}
 	}
-	var p proto.Preset
-	if err := protobuf.Unmarshal(b, &p); err != nil {
-		return err
+	delete(r.ahead, place) // from now on it changes
+	r.last = 0
+	for _, block := range next.blocks {
+		r.last = max(r.last, block.Id)
 	}
-	r.slots = map[uint32]*effect.Slot{} // a new chain: nothing carries on
-	if err := r.play(p.Chain, true); err != nil {
-		return err
-	}
-	r.tempo(p.Tempo)
-	r.state.Change(func(n *proto.RigState) {
-		n.Preset, n.Changed = int32(place), false
+	tempo := inRange(next.preset.Tempo)
+	r.engine.SetTempo(tempo)
+	r.play(next.chain, true, func(n *proto.RigState) {
+		n.Chain, n.Tempo, n.Preset, n.Changed = next.blocks, tempo, int32(place), false
 	})
-	return r.db.Put("preset", []byte{byte(place)})
+	r.later.Put("preset", []byte{byte(place)})
+	r.lookAheadSoon()
+	return nil
+}
+
+// prepared is the chain of a preset, ready to play.
+type prepared struct {
+	preset *proto.Preset
+	blocks []*proto.Block
+	chain  *effect.Chain
+}
+
+func (r *Rig) prepare(preset *proto.Preset) (*prepared, error) {
+	next := &prepared{preset: preset, blocks: protobuf.CloneOf(preset).Chain}
+	var err error
+	next.chain, err = r.build(next.blocks, &effect.Chain{})
+	return next, err
+}
+
+// lookAheadSoon looks ahead once nothing has changed for a moment, so that no
+// chains are made for somebody who steps through many presets.
+func (r *Rig) lookAheadSoon() {
+	const pause = 300 * time.Millisecond
+	if r.looking == nil {
+		r.looking = time.AfterFunc(pause, r.lookAhead)
+	} else {
+		r.looking.Reset(pause)
+	}
+}
+
+// lookAhead prepares the presets before and after the one that plays, so that
+// the step to them takes no time.
+func (r *Rig) lookAhead() {
+	r.mu.Lock()
+	place := int(r.state.Get().Preset)
+	beside := []int{(place + 1) % places, (place + places - 1) % places}
+	if place < 0 {
+		beside = nil
+	}
+	maps.DeleteFunc(r.ahead, func(at int, old *prepared) bool {
+		return !slices.Contains(beside, at) || old.preset != r.presets[at]
+	})
+	r.mu.Unlock()
+	for _, next := range beside {
+		r.mu.Lock()
+		preset, files := r.presets[next], r.files
+		wanted := func() bool {
+			return int(r.state.Get().Preset) == place && r.presets[next] == preset && r.ahead[next] == nil
+		}
+		needed := preset != nil && wanted()
+		r.mu.Unlock()
+		if !needed {
+			continue
+		}
+		made, err := r.prepare(preset)
+		r.mu.Lock()
+		if err == nil && wanted() && slices.Equal(files, r.files) {
+			r.ahead[next] = made
+		}
+		r.mu.Unlock()
+	}
 }
 
 func (r *Rig) Save(_ context.Context, q *proto.SaveRequest) (*emptypb.Empty, error) {
@@ -54,15 +119,14 @@ func (r *Rig) Save(_ context.Context, q *proto.SaveRequest) (*emptypb.Empty, err
 		return service.Answer(errors.New("a preset needs a place and a name"))
 	}
 	now := r.state.Get()
-	err := r.put(place, &proto.Preset{Name: q.Name, Chain: now.Chain, Tempo: now.Tempo})
-	if err == nil {
-		err = r.db.Put("preset", []byte{byte(place)})
-	}
-	if err != nil {
+	preset := &proto.Preset{Name: q.Name, Chain: now.Chain, Tempo: now.Tempo}
+	if err := r.put(map[int]*proto.Preset{place: preset}); err != nil {
 		return service.Answer(err)
 	}
+	r.later.Put("preset", []byte{byte(place)})
 	r.state.Change(func(n *proto.RigState) { n.Preset, n.Changed = int32(place), false })
-	return service.Answer(r.list())
+	r.publish()
+	return service.Answer(nil)
 }
 
 func (r *Rig) Delete(_ context.Context, q *proto.PresetRequest) (*emptypb.Empty, error) {
@@ -75,23 +139,89 @@ func (r *Rig) Delete(_ context.Context, q *proto.PresetRequest) (*emptypb.Empty,
 	if err := r.db.Delete(key(place)); err != nil {
 		return service.Answer(err)
 	}
+	r.presets[place] = nil
 	if r.state.Get().Preset == int32(place) {
 		r.state.Change(func(n *proto.RigState) { n.Preset = -1 })
 	}
-	return service.Answer(r.list())
+	r.publish()
+	return service.Answer(nil)
 }
 
-func (r *Rig) put(place int, p *proto.Preset) error {
-	b, err := protobuf.Marshal(p)
-	if err != nil {
+func (r *Rig) RenamePreset(_ context.Context, request *proto.SaveRequest) (*emptypb.Empty, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if request.Place >= places || r.presets[request.Place] == nil || request.Name == "" {
+		return service.Answer(errors.New("no such preset"))
+	}
+	preset := protobuf.CloneOf(r.presets[request.Place])
+	preset.Name = request.Name
+	if err := r.put(map[int]*proto.Preset{int(request.Place): preset}); err != nil {
+		return service.Answer(err)
+	}
+	r.publish()
+	return service.Answer(nil)
+}
+
+func (r *Rig) MovePreset(_ context.Context, request *proto.MovePresetRequest) (*emptypb.Empty, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return service.Answer(r.movePreset(int(request.From), int(request.To)))
+}
+
+func (r *Rig) movePreset(from, to int) error {
+	if from >= places || to >= places || r.presets[from] == nil || r.presets[to] == nil {
+		return errors.New("no such preset")
+	}
+	step := 1
+	if to < from {
+		step = -1
+	}
+	changed, loaded := map[int]*proto.Preset{}, int(r.state.Get().Preset)
+	now := loaded
+	move := func(from, to int) {
+		if changed[to] = r.presets[from]; from == now {
+			loaded = to
+		}
+	}
+	free := from
+	for place := from; place != to; {
+		if place += step; r.presets[place] != nil {
+			move(place, free)
+			free = place
+		}
+	}
+	move(from, to)
+	if err := r.put(changed); err != nil {
 		return err
 	}
-	return r.db.Put(key(place), b)
+	if loaded != now {
+		r.later.Put("preset", []byte{byte(loaded)})
+		r.state.Change(func(n *proto.RigState) { n.Preset = int32(loaded) })
+	}
+	r.publish()
+	return nil
 }
 
-// presets reads them all, by place: nil for an empty one.
-func (r *Rig) presets() ([]*proto.Preset, error) {
-	all := make([]*proto.Preset, places)
+// put keeps presets, all of them or none when the power fails.
+func (r *Rig) put(changed map[int]*proto.Preset) error {
+	var batch kv.Batch
+	for place, preset := range changed {
+		b, err := protobuf.Marshal(preset)
+		if err != nil {
+			return err
+		}
+		batch.Put(key(place), b)
+	}
+	if err := r.db.Write(&batch); err != nil {
+		return err
+	}
+	for place, preset := range changed {
+		r.presets[place] = preset
+	}
+	return nil
+}
+
+func (r *Rig) readPresets() error {
 	for k := range r.db.Keys("preset/") {
 		var place int
 		if _, err := fmt.Sscanf(k, "preset/%d", &place); err != nil || place >= places {
@@ -99,12 +229,13 @@ func (r *Rig) presets() ([]*proto.Preset, error) {
 		}
 		b, err := r.db.Get(k)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		all[place] = &proto.Preset{}
-		if err := protobuf.Unmarshal(b, all[place]); err != nil {
-			return nil, err
+		preset := &proto.Preset{}
+		if err := protobuf.Unmarshal(b, preset); err != nil {
+			return err
 		}
+		r.presets[place] = preset
 	}
-	return all, nil
+	return nil
 }

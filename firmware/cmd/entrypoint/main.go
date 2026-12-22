@@ -9,7 +9,11 @@ import (
 	"io"
 	"log"
 	"os"
+	"runtime"
+	gc "runtime/debug"
 	"runtime/goos"
+	"runtime/metrics"
+	"time"
 
 	"github.com/jeonghyeon-net/go-raspi5/board"
 	"github.com/jeonghyeon-net/go-raspi5/fan"
@@ -32,6 +36,10 @@ var version = "development"
 func main() {
 	goos.Exit = func(int32) { board.Reboot() }
 	board.Watchdog(panel.Watchdog)
+	// Go collects garbage only while nobody plays, see tidy, or when a good part of
+	// the memory is used: it stops the sound's cores for a moment each time.
+	gc.SetGCPercent(-1)
+	gc.SetMemoryLimit(int64(board.Memory() / 2))
 	engine := effect.NewEngine()
 	t := tuner.New(engine.Mute)
 	s := sound.New(engine, t.Listen)
@@ -41,6 +49,7 @@ func main() {
 	log.Print("stompi ", version)
 	go func() { log.Print("sound: ", s.Play()) }()
 	go cool()
+	go tidy(s)
 	go func() { log.Print("pisound: ", midi(r)) }()
 	b := bluetooth_low_energy.New()
 	go func() { log.Print(start(s, r, d, b, t)) }()
@@ -55,6 +64,18 @@ func cool() {
 		return
 	}
 	log.Print("fan: ", f.Auto(context.Background()))
+}
+
+// tidy collects garbage while nobody plays, once there is some.
+func tidy(s *sound.Sound) {
+	memory := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/gc/heap/live:bytes"}}
+	for ; ; time.Sleep(10 * time.Second) {
+		metrics.Read(memory)
+		garbage := int64(memory[0].Value.Uint64()) - int64(memory[1].Value.Uint64())
+		if garbage > 64<<20 && s.Silence() > 10*time.Second {
+			runtime.GC()
+		}
+	}
 }
 
 // midi passes what comes into the MIDI port of the Pisound to the rig.

@@ -1,0 +1,398 @@
+/* A screen with the tone that plays */
+
+.screen {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(#17191d, #0b0c0e);
+  color: var(--text);
+}
+
+.tone-name {
+  position: absolute;
+  inset: 0;
+  padding: 12px 12px 12px 126px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.tone-name .tone-photo {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 114px;
+  height: 100%;
+  border-radius: 0;
+}
+
+.tone-name .icon {
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+}
+
+.tone-name b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.15;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tone-name small {
+  max-width: 100%;
+  overflow: hidden;
+  color: #aab0b6;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.loop b {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.loop b,
+.loop small {
+  position: relative;
+}
+
+.lost .tone-name .icon,
+.lost .tone-name b {
+  color: var(--danger);
+}
+
+.step {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  display: flex;
+}
+
+.step button {
+  width: 44px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+}
+
+.curve {
+  position: absolute;
+  touch-action: none;
+  border-radius: 6px;
+  background: linear-gradient(#0a1512, #060a09);
+}
+
+.curve svg {
+  display: block;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.curve .grid-line {
+  stroke: rgb(127 224 176 / 0.14);
+}
+
+.curve .line {
+  fill: none;
+  stroke: #7fe0b0;
+  stroke-width: 2;
+}
+
+.curve .area {
+  fill: rgb(127 224 176 / 0.16);
+}
+
+.curve circle {
+  fill: #0b1512;
+  stroke: #7fe0b0;
+  stroke-width: 2;
+}
+
+.curve circle.cut {
+  stroke: #ffb547;
+}
+
+.curve circle.taken {
+  fill: currentColor;
+}
+
+/* A pedal to rock */
+
+.treadle {
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+
+.plate {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: hidden;
+  border-radius: 14px 14px 18px 18px;
+  background:
+    radial-gradient(60% 50% at 50% 20%, rgb(255 255 255 / 0.1), transparent),
+    repeating-linear-gradient(#0c0d0e 0 3px, #2d3033 4px 7px, #17181a 8px 11px);
+  box-shadow:
+    inset 0 0 0 5px #0f1011,
+    inset 0 0 0 6.5px #4b5056,
+    0 14px 22px #000a;
+  pointer-events: none;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#000b, transparent 45%, rgb(255 255 255 / 0.12));
+}
+
+/* The microphone before a cabinet */
+
+.speakers {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.grille {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.cone {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(#0009 0 14%, #0003 16% 24%, #0007 60%, #0004 82%, #000a 92% 97%, transparent);
+  opacity: 0.55;
+}
+
+.aim {
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(var(--accent) 0 2.5px, transparent 3.5px);
+  box-shadow:
+    inset 0 0 0 1.5px var(--accent),
+    0 0 14px rgb(255 181 71 / 0.5);
+}
+
+.microphone {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.microphone > .shadow {
+  position: absolute;
+}
+
+.microphone .head,
+.microphone .tail {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  touch-action: none;
+}
+
+.microphone .head {
+  left: -30px;
+  top: -30px;
+}
+
+.microphone .tail {
+  left: 42px;
+  top: 42px;
+}
+
+.drawing {
+  --light: #b9bec4;
+  --middle: #3a3e43;
+  --dark: #17191b;
+  position: absolute;
+  left: -30px;
+  top: -30px;
+  width: 150px;
+  height: 150px;
+  overflow: visible;
+  filter: drop-shadow(6px 16px 9px #000b);
+}
+
+.drawing.microphone-1 {
+  --light: #fff;
+  --middle: #b4b9be;
+  --dark: #5a5f64;
+}
+
+.drawing.microphone-2 {
+  --light: #f1dba3;
+  --middle: #a98238;
+  --dark: #3e2c0c;
+}
+
+.drawing .cord {
+  fill: none;
+  stroke: #0a0a0b;
+  stroke-width: 5;
+}
+
+.drawing .ring {
+  fill: #d8dce0;
+}
+
+.places {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: linear-gradient(transparent, #000c 55%);
+  color: var(--text);
+}
+
+.places span {
+  height: 46px;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  padding-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.15;
+  touch-action: none;
+}
+
+.places small {
+  color: #b5bac0;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+/* The looper */
+
+.loop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 28%, #4b4f55, #1c1e21 62%, #0d0e0f);
+  box-shadow:
+    inset 0 2px 2px rgb(255 255 255 / 0.3),
+    0 0 0 6px #0c0d0e,
+    0 0 0 9px var(--ring, #43474d),
+    0 0 26px 4px var(--halo, transparent),
+    0 14px 24px 8px #0008;
+  color: #fff;
+  touch-action: none;
+  transition: box-shadow 0.15s;
+}
+
+.hand {
+  position: absolute;
+  inset: -9px;
+  animation: loop 2s linear infinite;
+}
+
+.metal .hand {
+  inset: 0;
+}
+
+.hand::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px);
+  top: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 10px 2px var(--ring);
+}
+
+.metal .hand::before {
+  top: -2px;
+}
+
+.loop.metal,
+.loop.metal:active {
+  background: none;
+  box-shadow:
+    inset 0 0 0 7px var(--ring, transparent),
+    0 0 26px 4px var(--halo, transparent);
+  color: #15171a;
+}
+
+.loop small {
+  color: #b5bac0;
+  font-size: 12px;
+}
+
+.loop.metal small {
+  color: #3a3f45;
+}
+
+.loop:active {
+  background: radial-gradient(circle at 50% 40%, #34373c, #17181b 62%, #0d0e0f);
+}
+
+.state-1 {
+  --ring: #ff4438;
+  --halo: rgb(255 68 56 / 0.6);
+}
+
+.state-2 {
+  --ring: #7be27b;
+  --halo: rgb(123 226 123 / 0.4);
+}
+
+.state-3 {
+  --ring: #ffb547;
+  --halo: rgb(255 181 71 / 0.5);
+}
+
+@keyframes loop {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.loop-side {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: linear-gradient(#34373b, #17191b);
+  box-shadow:
+    inset 0 1.5px 1px rgb(255 255 255 / 0.25),
+    0 0 0 3px #0c0d0e,
+    0 8px 12px #0007;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.loop-side:disabled {
+  opacity: 1;
+  color: #7b8188;
+}

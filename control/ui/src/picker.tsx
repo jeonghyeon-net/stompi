@@ -1,83 +1,100 @@
-import { createSignal, For, Show } from "solid-js";
-import type { Kind } from "./gen/rig_pb";
-import { color, Icon, Picture, Sheet } from "./parts";
-import { catalog, group, groups, library } from "./state";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { Mini } from "./gear";
+import type { File, Kind } from "./gen/rig_pb";
+import { emblems, groupTitles } from "./names";
+import { Picture, Search, Sheet } from "./parts";
+import { catalog, group, groups, kind, library } from "./state";
+import { bare } from "./store";
+import "./picker.css";
 
+const recentKinds = "recent kinds";
+const [recent, setRecent] = createSignal<string[]>(JSON.parse(localStorage.getItem(recentKinds) ?? "[]"));
 const [last, setLast] = createSignal("drive");
 
 /** Chooses a kind of block, or a file on the pedal that a kind plays. */
-export function Picker(props: {
+export function Picker(properties: {
   title: string;
   start?: string;
   close: () => void;
-  choose: (k: Kind, file: string) => void;
+  choose: (kind: Kind, file: string) => void;
 }) {
   const [words, setWords] = createSignal("");
-  const [chosen, setChosen] = createSignal(props.start ?? last());
+  const [chosen, setChosen] = createSignal(properties.start ?? last());
   const all = () => catalog()?.kinds ?? [];
-  const kinds = () => {
+  const matching = () => {
     const text = words().toLowerCase().trim();
-    return text
-      ? all().filter((k) => `${k.title} ${k.group} ${k.about}`.toLowerCase().includes(text))
-      : all().filter((k) => group(k.group) === chosen());
+    if (text) return all().filter((kind) => `${kind.title} ${kind.group} ${kind.about}`.toLowerCase().includes(text));
+    if (chosen() === "recent") return recent().flatMap((name) => kind(name) ?? []);
+    return all().filter((kind) => group(kind.group) === chosen());
   };
-  const files = (k: Kind) =>
-    (k.files && (library()?.files ?? []).filter((f) => f.folder === k.files && !words())) || [];
-  const pick = (k: Kind, file = "") => {
-    setLast(group(k.group));
-    props.choose(k, file);
+  const cards = createMemo(() =>
+    matching().flatMap((kind): { kind: Kind; file?: File }[] => [
+      { kind },
+      ...(library()?.files ?? [])
+        .filter((file) => kind.files && file.folder === kind.files)
+        .map((file) => ({ kind, file })),
+    ]),
+  );
+  const pick = (kind: Kind, file = "") => {
+    setLast(group(kind.group));
+    setRecent([kind.name, ...recent().filter((name) => name !== kind.name)].slice(0, 8));
+    localStorage.setItem(recentKinds, JSON.stringify(recent()));
+    properties.choose(kind, file);
+  };
+  const tabs = () => [
+    ...(recent().some(kind) ? ["recent"] : []),
+    ...groups.filter((name) => all().some((kind) => group(kind.group) === name)),
+  ];
+  let list!: HTMLDivElement;
+  const center = (tab: HTMLElement, behavior: ScrollBehavior) => {
+    const row = tab.parentElement as HTMLElement;
+    row.scrollTo({ left: tab.offsetLeft - row.offsetLeft + (tab.offsetWidth - row.clientWidth) / 2, behavior });
   };
   return (
-    <Sheet title={props.title} close={props.close} full>
-      <div class="search">
-        <Icon name="search" />
-        <input
-          type="search"
-          placeholder={`Search ${all().length} blocks`}
-          onInput={(e) => setWords(e.currentTarget.value)}
+    <Sheet title={properties.title} close={properties.close} full>
+      <div class="gear-picker">
+        <Search
+          title={`Search ${all().length} pedals and amps`}
+          value={words()}
+          input={(text) => {
+            setWords(text);
+            list.scrollTop = 0;
+          }}
         />
-      </div>
-      <div class="picker">
-        <div class="rail">
-          <For each={groups.filter((name) => all().some((k) => group(k.group) === name))}>
+        <div class="groups">
+          <For each={tabs()}>
             {(name) => (
               <button
                 type="button"
-                style={color(name)}
-                classList={{ chosen: !words() && name === chosen() }}
-                onClick={() => {
+                aria-pressed={!words() && name === chosen()}
+                ref={(element) => name === chosen() && setTimeout(() => center(element, "instant"))}
+                onClick={(event) => {
                   setWords("");
                   setChosen(name);
+                  list.scrollTop = 0;
+                  center(event.currentTarget, "smooth");
                 }}
               >
-                <Icon name={name} />
-                {name}
+                <Show when={kind(name === "recent" ? recent()[0] : emblems[name])} keyed>
+                  {(kind) => <Mini kind={kind} width={46} height={40} />}
+                </Show>
+                {groupTitles[name] ?? name}
               </button>
             )}
           </For>
         </div>
-        <div class="kinds">
-          <For each={kinds()} fallback={<p class="dim center">No block has that name.</p>}>
-            {(k) => (
-              <>
-                <button type="button" class="kind" style={color(k.group)} onClick={() => pick(k)}>
-                  <b>{k.title}</b>
-                  <small>{k.about}</small>
-                </button>
-                <For each={files(k)}>
-                  {(f) => (
-                    <button type="button" class="kind saved" style={color(k.group)} onClick={() => pick(k, f.name)}>
-                      <Picture class="cover" of={f.source?.image} icon={k.group} />
-                      <span>{f.name.replace(/\.(nam|wav)$/i, "")}</span>
-                    </button>
-                  )}
-                </For>
-              </>
+        <div class="cards" ref={list}>
+          <For each={cards()} fallback={<p class="none">Nothing has that name.</p>}>
+            {({ kind, file }) => (
+              <button type="button" class="gear-card" onClick={() => pick(kind, file?.name)}>
+                <Show when={file} fallback={<Mini kind={kind} width={150} height={118} />}>
+                  <Picture class="tone-photo" of={file?.source?.image} icon={kind.group} />
+                </Show>
+                <b>{file ? file.source?.title || bare(file.name) : kind.title}</b>
+                <small>{file ? file.source?.creator || "On the pedal" : kind.about}</small>
+              </button>
             )}
           </For>
-          <Show when={words() && kinds().length}>
-            <p class="dim center small">{kinds().length} found</p>
-          </Show>
         </div>
       </div>
     </Sheet>

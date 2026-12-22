@@ -27,7 +27,7 @@ control/    StomPi Control, the phone app, in Flutter
 
 The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/internal/bluetooth-low-energy` is one end, `control/lib/link.dart` the other.
 
-The sound goes through blocks of 64 frames at 48 kHz, 1.3 ms. Each kind of block is plain Go in `effect`, with no plugin layer between it and the audio loop: the chain is swapped whole when it changes, knobs are numbers that the blocks read and smooth, and changes fade over 10 ms so they do not click. The heavy loops of `nam` and the convolution are in NEON assembly. `go test ./internal/effect` puts every kind of block through the same checks, and `-args -render DIR` writes what each makes of a guitar as WAV files.
+The sound goes through blocks of 32 frames at 48 kHz, 0.7 ms, and comes out two blocks after it went in. A chain that is too much for one core is cut into stages for up to three, each a block later than the one before (`effect/crew.go`). Each kind of block is plain Go in `effect`, with no plugin layer between it and the audio loop: the chain is swapped whole when it changes, knobs are numbers that the blocks read and smooth, and changes fade over 10 ms so they do not click. The heavy loops of `nam` and the convolution are in NEON assembly. `go test ./internal/effect` puts every kind of block through the same checks, and `-args -render DIR` writes what each makes of a guitar as WAV files.
 
 A part only uses the parts below it in `firmware/.go-arch-lint.yml`, so no two parts need each other. A folder of two words is written with `-` and its package with `_`: `bluetooth-low-energy` is `package bluetooth_low_energy`. `mise run lint` checks both, and [cspell](https://cspell.org) catches words written together.
 
@@ -59,7 +59,7 @@ go tool raspi5 try root@raspberrypi.local .
 
 This prints what StomPi wrote, and the Pi returns to Linux after three minutes at most. Messages also appear on the debug UART, between the two HDMI ports, at 115200 baud, and in the app under Debug.
 
-`.github/scripts/image.sh` makes `.github/build/stompi.img` for SD cards and `.github/build/stompi.update` for the app. It needs [mtools](https://www.gnu.org/software/mtools/).
+`.github/scripts/image.sh` makes `.github/build/stompi.img` for SD cards and `.github/build/stompi.update` for pedals that have it already. It needs [mtools](https://www.gnu.org/software/mtools/).
 
 ## The app
 
@@ -85,7 +85,7 @@ While it runs, a pedal in the same Wi-Fi gets every new `.github/build/stompi.up
 
 ## Updates
 
-A pedal that is in a Wi-Fi network looks for a new release every day, the app can also send one over Bluetooth. The pedal runs it at the next start. If it does not work, the old version comes back by itself: see `firmware/update.go`.
+A pedal that is in a Wi-Fi network looks for a new release every day. The pedal runs it at the next start. If it does not work, the old version comes back by itself: see `firmware/update.go`.
 
 ## Releases
 

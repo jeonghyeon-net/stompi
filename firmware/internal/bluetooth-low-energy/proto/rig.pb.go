@@ -178,6 +178,7 @@ type Library struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Presets       []string               `protobuf:"bytes,1,rep,name=presets,proto3" json:"presets,omitempty"` // their names, by place: "" for an empty one
 	Files         []*File                `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty"`
+	Gear          []*Gear                `protobuf:"bytes,3,rep,name=gear,proto3" json:"gear,omitempty"` // of the presets, by place
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -226,6 +227,229 @@ func (x *Library) GetFiles() []*File {
 	return nil
 }
 
+func (x *Library) GetGear() []*Gear {
+	if x != nil {
+		return x.Gear
+	}
+	return nil
+}
+
+type Gear struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kinds         []string               `protobuf:"bytes,1,rep,name=kinds,proto3" json:"kinds,omitempty"` // of the blocks
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Gear) Reset() {
+	*x = Gear{}
+	mi := &file_rig_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Gear) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Gear) ProtoMessage() {}
+
+func (x *Gear) ProtoReflect() protoreflect.Message {
+	mi := &file_rig_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Gear.ProtoReflect.Descriptor instead.
+func (*Gear) Descriptor() ([]byte, []int) {
+	return file_rig_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Gear) GetKinds() []string {
+	if x != nil {
+		return x.Kinds
+	}
+	return nil
+}
+
+type FollowLibraryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"` // of the library that the app kept, or empty
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FollowLibraryRequest) Reset() {
+	*x = FollowLibraryRequest{}
+	mi := &file_rig_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FollowLibraryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FollowLibraryRequest) ProtoMessage() {}
+
+func (x *FollowLibraryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rig_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FollowLibraryRequest.ProtoReflect.Descriptor instead.
+func (*FollowLibraryRequest) Descriptor() ([]byte, []int) {
+	return file_rig_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *FollowLibraryRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+type LibraryChange struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Version       string                    `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`                                                                            // of the library after this change
+	Whole         bool                      `protobuf:"varint,2,opt,name=whole,proto3" json:"whole,omitempty"`                                                                               // the change is from an empty library, not from what the app has
+	Presets       map[uint32]*PresetSummary `protobuf:"bytes,3,rep,name=presets,proto3" json:"presets,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // by place, without a name for one that is gone
+	Files         []*File                   `protobuf:"bytes,4,rep,name=files,proto3" json:"files,omitempty"`                                                                                // new and changed ones
+	Gone          []*File                   `protobuf:"bytes,5,rep,name=gone,proto3" json:"gone,omitempty"`                                                                                  // only their folders and names
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LibraryChange) Reset() {
+	*x = LibraryChange{}
+	mi := &file_rig_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LibraryChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LibraryChange) ProtoMessage() {}
+
+func (x *LibraryChange) ProtoReflect() protoreflect.Message {
+	mi := &file_rig_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LibraryChange.ProtoReflect.Descriptor instead.
+func (*LibraryChange) Descriptor() ([]byte, []int) {
+	return file_rig_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *LibraryChange) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *LibraryChange) GetWhole() bool {
+	if x != nil {
+		return x.Whole
+	}
+	return false
+}
+
+func (x *LibraryChange) GetPresets() map[uint32]*PresetSummary {
+	if x != nil {
+		return x.Presets
+	}
+	return nil
+}
+
+func (x *LibraryChange) GetFiles() []*File {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *LibraryChange) GetGone() []*File {
+	if x != nil {
+		return x.Gone
+	}
+	return nil
+}
+
+type PresetSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Gear          *Gear                  `protobuf:"bytes,2,opt,name=gear,proto3" json:"gear,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PresetSummary) Reset() {
+	*x = PresetSummary{}
+	mi := &file_rig_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PresetSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PresetSummary) ProtoMessage() {}
+
+func (x *PresetSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_rig_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PresetSummary.ProtoReflect.Descriptor instead.
+func (*PresetSummary) Descriptor() ([]byte, []int) {
+	return file_rig_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *PresetSummary) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PresetSummary) GetGear() *Gear {
+	if x != nil {
+		return x.Gear
+	}
+	return nil
+}
+
 type File struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Folder        string                 `protobuf:"bytes,1,opt,name=folder,proto3" json:"folder,omitempty"` // a kind's files: models or impulses
@@ -239,7 +463,7 @@ type File struct {
 
 func (x *File) Reset() {
 	*x = File{}
-	mi := &file_rig_proto_msgTypes[3]
+	mi := &file_rig_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -251,7 +475,7 @@ func (x *File) String() string {
 func (*File) ProtoMessage() {}
 
 func (x *File) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[3]
+	mi := &file_rig_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -264,7 +488,7 @@ func (x *File) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use File.ProtoReflect.Descriptor instead.
 func (*File) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{3}
+	return file_rig_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *File) GetFolder() string {
@@ -322,7 +546,7 @@ type Source struct {
 
 func (x *Source) Reset() {
 	*x = Source{}
-	mi := &file_rig_proto_msgTypes[4]
+	mi := &file_rig_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -334,7 +558,7 @@ func (x *Source) String() string {
 func (*Source) ProtoMessage() {}
 
 func (x *Source) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[4]
+	mi := &file_rig_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -347,7 +571,7 @@ func (x *Source) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Source.ProtoReflect.Descriptor instead.
 func (*Source) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{4}
+	return file_rig_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Source) GetTone() uint32 {
@@ -438,7 +662,7 @@ type FetchRequest struct {
 
 func (x *FetchRequest) Reset() {
 	*x = FetchRequest{}
-	mi := &file_rig_proto_msgTypes[5]
+	mi := &file_rig_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -450,7 +674,7 @@ func (x *FetchRequest) String() string {
 func (*FetchRequest) ProtoMessage() {}
 
 func (x *FetchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[5]
+	mi := &file_rig_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -463,7 +687,7 @@ func (x *FetchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchRequest.ProtoReflect.Descriptor instead.
 func (*FetchRequest) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{5}
+	return file_rig_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *FetchRequest) GetFile() *File {
@@ -497,7 +721,7 @@ type RenameFileRequest struct {
 
 func (x *RenameFileRequest) Reset() {
 	*x = RenameFileRequest{}
-	mi := &file_rig_proto_msgTypes[6]
+	mi := &file_rig_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -509,7 +733,7 @@ func (x *RenameFileRequest) String() string {
 func (*RenameFileRequest) ProtoMessage() {}
 
 func (x *RenameFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[6]
+	mi := &file_rig_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -522,7 +746,7 @@ func (x *RenameFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameFileRequest.ProtoReflect.Descriptor instead.
 func (*RenameFileRequest) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{6}
+	return file_rig_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RenameFileRequest) GetFile() *File {
@@ -548,7 +772,7 @@ type Catalog struct {
 
 func (x *Catalog) Reset() {
 	*x = Catalog{}
-	mi := &file_rig_proto_msgTypes[7]
+	mi := &file_rig_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -560,7 +784,7 @@ func (x *Catalog) String() string {
 func (*Catalog) ProtoMessage() {}
 
 func (x *Catalog) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[7]
+	mi := &file_rig_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -573,7 +797,7 @@ func (x *Catalog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Catalog.ProtoReflect.Descriptor instead.
 func (*Catalog) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{7}
+	return file_rig_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Catalog) GetKinds() []*Kind {
@@ -597,7 +821,7 @@ type Kind struct {
 
 func (x *Kind) Reset() {
 	*x = Kind{}
-	mi := &file_rig_proto_msgTypes[8]
+	mi := &file_rig_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -609,7 +833,7 @@ func (x *Kind) String() string {
 func (*Kind) ProtoMessage() {}
 
 func (x *Kind) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[8]
+	mi := &file_rig_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -622,7 +846,7 @@ func (x *Kind) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Kind.ProtoReflect.Descriptor instead.
 func (*Kind) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{8}
+	return file_rig_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Kind) GetName() string {
@@ -683,7 +907,7 @@ type Param struct {
 
 func (x *Param) Reset() {
 	*x = Param{}
-	mi := &file_rig_proto_msgTypes[9]
+	mi := &file_rig_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -695,7 +919,7 @@ func (x *Param) String() string {
 func (*Param) ProtoMessage() {}
 
 func (x *Param) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[9]
+	mi := &file_rig_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -708,7 +932,7 @@ func (x *Param) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Param.ProtoReflect.Descriptor instead.
 func (*Param) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{9}
+	return file_rig_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Param) GetName() string {
@@ -779,7 +1003,7 @@ type AddRequest struct {
 
 func (x *AddRequest) Reset() {
 	*x = AddRequest{}
-	mi := &file_rig_proto_msgTypes[10]
+	mi := &file_rig_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -791,7 +1015,7 @@ func (x *AddRequest) String() string {
 func (*AddRequest) ProtoMessage() {}
 
 func (x *AddRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[10]
+	mi := &file_rig_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -804,7 +1028,7 @@ func (x *AddRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddRequest.ProtoReflect.Descriptor instead.
 func (*AddRequest) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{10}
+	return file_rig_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AddRequest) GetKind() string {
@@ -844,7 +1068,7 @@ type BlockRequest struct {
 
 func (x *BlockRequest) Reset() {
 	*x = BlockRequest{}
-	mi := &file_rig_proto_msgTypes[11]
+	mi := &file_rig_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -856,7 +1080,7 @@ func (x *BlockRequest) String() string {
 func (*BlockRequest) ProtoMessage() {}
 
 func (x *BlockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[11]
+	mi := &file_rig_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -869,7 +1093,7 @@ func (x *BlockRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockRequest.ProtoReflect.Descriptor instead.
 func (*BlockRequest) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{11}
+	return file_rig_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *BlockRequest) GetId() uint32 {
@@ -889,7 +1113,7 @@ type MoveRequest struct {
 
 func (x *MoveRequest) Reset() {
 	*x = MoveRequest{}
-	mi := &file_rig_proto_msgTypes[12]
+	mi := &file_rig_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -901,7 +1125,7 @@ func (x *MoveRequest) String() string {
 func (*MoveRequest) ProtoMessage() {}
 
 func (x *MoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[12]
+	mi := &file_rig_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -914,7 +1138,7 @@ func (x *MoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveRequest.ProtoReflect.Descriptor instead.
 func (*MoveRequest) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{12}
+	return file_rig_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *MoveRequest) GetId() uint32 {
@@ -941,7 +1165,7 @@ type SwitchRequest struct {
 
 func (x *SwitchRequest) Reset() {
 	*x = SwitchRequest{}
-	mi := &file_rig_proto_msgTypes[13]
+	mi := &file_rig_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -953,7 +1177,7 @@ func (x *SwitchRequest) String() string {
 func (*SwitchRequest) ProtoMessage() {}
 
 func (x *SwitchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[13]
+	mi := &file_rig_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -966,7 +1190,7 @@ func (x *SwitchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchRequest.ProtoReflect.Descriptor instead.
 func (*SwitchRequest) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{13}
+	return file_rig_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SwitchRequest) GetId() uint32 {
@@ -994,7 +1218,7 @@ type SetRequest struct {
 
 func (x *SetRequest) Reset() {
 	*x = SetRequest{}
-	mi := &file_rig_proto_msgTypes[14]
+	mi := &file_rig_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1006,7 +1230,7 @@ func (x *SetRequest) String() string {
 func (*SetRequest) ProtoMessage() {}
 
 func (x *SetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[14]
+	mi := &file_rig_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1019,7 +1243,7 @@ func (x *SetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRequest.ProtoReflect.Descriptor instead.
 func (*SetRequest) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{14}
+	return file_rig_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetRequest) GetId() uint32 {
@@ -1053,7 +1277,7 @@ type ChooseRequest struct {
 
 func (x *ChooseRequest) Reset() {
 	*x = ChooseRequest{}
-	mi := &file_rig_proto_msgTypes[15]
+	mi := &file_rig_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1065,7 +1289,7 @@ func (x *ChooseRequest) String() string {
 func (*ChooseRequest) ProtoMessage() {}
 
 func (x *ChooseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[15]
+	mi := &file_rig_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1078,7 +1302,7 @@ func (x *ChooseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChooseRequest.ProtoReflect.Descriptor instead.
 func (*ChooseRequest) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{15}
+	return file_rig_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ChooseRequest) GetId() uint32 {
@@ -1104,7 +1328,7 @@ type PresetRequest struct {
 
 func (x *PresetRequest) Reset() {
 	*x = PresetRequest{}
-	mi := &file_rig_proto_msgTypes[16]
+	mi := &file_rig_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1116,7 +1340,7 @@ func (x *PresetRequest) String() string {
 func (*PresetRequest) ProtoMessage() {}
 
 func (x *PresetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[16]
+	mi := &file_rig_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1129,7 +1353,7 @@ func (x *PresetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PresetRequest.ProtoReflect.Descriptor instead.
 func (*PresetRequest) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{16}
+	return file_rig_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PresetRequest) GetPlace() uint32 {
@@ -1149,7 +1373,7 @@ type SaveRequest struct {
 
 func (x *SaveRequest) Reset() {
 	*x = SaveRequest{}
-	mi := &file_rig_proto_msgTypes[17]
+	mi := &file_rig_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1161,7 +1385,7 @@ func (x *SaveRequest) String() string {
 func (*SaveRequest) ProtoMessage() {}
 
 func (x *SaveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[17]
+	mi := &file_rig_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1174,7 +1398,7 @@ func (x *SaveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveRequest.ProtoReflect.Descriptor instead.
 func (*SaveRequest) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{17}
+	return file_rig_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SaveRequest) GetPlace() uint32 {
@@ -1191,6 +1415,58 @@ func (x *SaveRequest) GetName() string {
 	return ""
 }
 
+type MovePresetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	From          uint32                 `protobuf:"varint,1,opt,name=from,proto3" json:"from,omitempty"`
+	To            uint32                 `protobuf:"varint,2,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MovePresetRequest) Reset() {
+	*x = MovePresetRequest{}
+	mi := &file_rig_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MovePresetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MovePresetRequest) ProtoMessage() {}
+
+func (x *MovePresetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rig_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MovePresetRequest.ProtoReflect.Descriptor instead.
+func (*MovePresetRequest) Descriptor() ([]byte, []int) {
+	return file_rig_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *MovePresetRequest) GetFrom() uint32 {
+	if x != nil {
+		return x.From
+	}
+	return 0
+}
+
+func (x *MovePresetRequest) GetTo() uint32 {
+	if x != nil {
+		return x.To
+	}
+	return 0
+}
+
 type SetTempoRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Tempo         float32                `protobuf:"fixed32,1,opt,name=tempo,proto3" json:"tempo,omitempty"`
@@ -1200,7 +1476,7 @@ type SetTempoRequest struct {
 
 func (x *SetTempoRequest) Reset() {
 	*x = SetTempoRequest{}
-	mi := &file_rig_proto_msgTypes[18]
+	mi := &file_rig_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1212,7 +1488,7 @@ func (x *SetTempoRequest) String() string {
 func (*SetTempoRequest) ProtoMessage() {}
 
 func (x *SetTempoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[18]
+	mi := &file_rig_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1225,7 +1501,7 @@ func (x *SetTempoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTempoRequest.ProtoReflect.Descriptor instead.
 func (*SetTempoRequest) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{18}
+	return file_rig_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SetTempoRequest) GetTempo() float32 {
@@ -1247,7 +1523,7 @@ type Preset struct {
 
 func (x *Preset) Reset() {
 	*x = Preset{}
-	mi := &file_rig_proto_msgTypes[19]
+	mi := &file_rig_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1259,7 +1535,7 @@ func (x *Preset) String() string {
 func (*Preset) ProtoMessage() {}
 
 func (x *Preset) ProtoReflect() protoreflect.Message {
-	mi := &file_rig_proto_msgTypes[19]
+	mi := &file_rig_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1272,7 +1548,7 @@ func (x *Preset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Preset.ProtoReflect.Descriptor instead.
 func (*Preset) Descriptor() ([]byte, []int) {
-	return file_rig_proto_rawDescGZIP(), []int{19}
+	return file_rig_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Preset) GetName() string {
@@ -1312,10 +1588,27 @@ const file_rig_proto_rawDesc = "" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x0e\n" +
 	"\x02on\x18\x03 \x01(\bR\x02on\x12\x16\n" +
 	"\x06values\x18\x04 \x03(\x02R\x06values\x12\x12\n" +
-	"\x04file\x18\x05 \x01(\tR\x04file\"G\n" +
+	"\x04file\x18\x05 \x01(\tR\x04file\"i\n" +
 	"\aLibrary\x12\x18\n" +
 	"\apresets\x18\x01 \x03(\tR\apresets\x12\"\n" +
-	"\x05files\x18\x02 \x03(\v2\f.stompi.FileR\x05files\"\x88\x01\n" +
+	"\x05files\x18\x02 \x03(\v2\f.stompi.FileR\x05files\x12 \n" +
+	"\x04gear\x18\x03 \x03(\v2\f.stompi.GearR\x04gear\"\x1c\n" +
+	"\x04Gear\x12\x14\n" +
+	"\x05kinds\x18\x01 \x03(\tR\x05kinds\"0\n" +
+	"\x14FollowLibraryRequest\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\"\x96\x02\n" +
+	"\rLibraryChange\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12\x14\n" +
+	"\x05whole\x18\x02 \x01(\bR\x05whole\x12<\n" +
+	"\apresets\x18\x03 \x03(\v2\".stompi.LibraryChange.PresetsEntryR\apresets\x12\"\n" +
+	"\x05files\x18\x04 \x03(\v2\f.stompi.FileR\x05files\x12 \n" +
+	"\x04gone\x18\x05 \x03(\v2\f.stompi.FileR\x04gone\x1aQ\n" +
+	"\fPresetsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\rR\x03key\x12+\n" +
+	"\x05value\x18\x02 \x01(\v2\x15.stompi.PresetSummaryR\x05value:\x028\x01\"E\n" +
+	"\rPresetSummary\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\x04gear\x18\x02 \x01(\v2\f.stompi.GearR\x04gear\"\x88\x01\n" +
 	"\x04File\x12\x16\n" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -1386,16 +1679,21 @@ const file_rig_proto_rawDesc = "" +
 	"\x05place\x18\x01 \x01(\rR\x05place\"7\n" +
 	"\vSaveRequest\x12\x14\n" +
 	"\x05place\x18\x01 \x01(\rR\x05place\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"'\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"7\n" +
+	"\x11MovePresetRequest\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\rR\x04from\x12\x0e\n" +
+	"\x02to\x18\x02 \x01(\rR\x02to\"'\n" +
 	"\x0fSetTempoRequest\x12\x14\n" +
 	"\x05tempo\x18\x01 \x01(\x02R\x05tempo\"W\n" +
 	"\x06Preset\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
 	"\x05chain\x18\x02 \x03(\v2\r.stompi.BlockR\x05chain\x12\x14\n" +
-	"\x05tempo\x18\x03 \x01(\x02R\x05tempo2\xb1\a\n" +
+	"\x05tempo\x18\x03 \x01(\x02R\x05tempo2\xad\t\n" +
 	"\x03Rig\x123\n" +
 	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x10.stompi.RigState0\x01\x129\n" +
-	"\fWatchLibrary\x12\x16.google.protobuf.Empty\x1a\x0f.stompi.Library0\x01\x120\n" +
+	"\fWatchLibrary\x12\x16.google.protobuf.Empty\x1a\x0f.stompi.Library0\x01\x124\n" +
+	"\x06Follow\x12\x16.google.protobuf.Empty\x1a\x10.stompi.RigState0\x01\x12F\n" +
+	"\rFollowLibrary\x12\x1c.stompi.FollowLibraryRequest\x1a\x15.stompi.LibraryChange0\x01\x120\n" +
 	"\x05Kinds\x12\x16.google.protobuf.Empty\x1a\x0f.stompi.Catalog\x121\n" +
 	"\x03Add\x12\x12.stompi.AddRequest\x1a\x16.google.protobuf.Empty\x126\n" +
 	"\x06Remove\x12\x14.stompi.BlockRequest\x1a\x16.google.protobuf.Empty\x123\n" +
@@ -1405,7 +1703,10 @@ const file_rig_proto_rawDesc = "" +
 	"\x06Choose\x12\x15.stompi.ChooseRequest\x1a\x16.google.protobuf.Empty\x125\n" +
 	"\x04Load\x12\x15.stompi.PresetRequest\x1a\x16.google.protobuf.Empty\x123\n" +
 	"\x04Save\x12\x13.stompi.SaveRequest\x1a\x16.google.protobuf.Empty\x127\n" +
-	"\x06Delete\x12\x15.stompi.PresetRequest\x1a\x16.google.protobuf.Empty\x125\n" +
+	"\x06Delete\x12\x15.stompi.PresetRequest\x1a\x16.google.protobuf.Empty\x12;\n" +
+	"\fRenamePreset\x12\x13.stompi.SaveRequest\x1a\x16.google.protobuf.Empty\x12?\n" +
+	"\n" +
+	"MovePreset\x12\x19.stompi.MovePresetRequest\x1a\x16.google.protobuf.Empty\x125\n" +
 	"\x03Tap\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x12;\n" +
 	"\bSetTempo\x12\x17.stompi.SetTempoRequest\x1a\x16.google.protobuf.Empty\x125\n" +
 	"\x05Fetch\x12\x14.stompi.FetchRequest\x1a\x16.google.protobuf.Empty\x12?\n" +
@@ -1428,78 +1729,98 @@ func file_rig_proto_rawDescGZIP() []byte {
 	return file_rig_proto_rawDescData
 }
 
-var file_rig_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_rig_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_rig_proto_goTypes = []any{
-	(*RigState)(nil),          // 0: stompi.RigState
-	(*Block)(nil),             // 1: stompi.Block
-	(*Library)(nil),           // 2: stompi.Library
-	(*File)(nil),              // 3: stompi.File
-	(*Source)(nil),            // 4: stompi.Source
-	(*FetchRequest)(nil),      // 5: stompi.FetchRequest
-	(*RenameFileRequest)(nil), // 6: stompi.RenameFileRequest
-	(*Catalog)(nil),           // 7: stompi.Catalog
-	(*Kind)(nil),              // 8: stompi.Kind
-	(*Param)(nil),             // 9: stompi.Param
-	(*AddRequest)(nil),        // 10: stompi.AddRequest
-	(*BlockRequest)(nil),      // 11: stompi.BlockRequest
-	(*MoveRequest)(nil),       // 12: stompi.MoveRequest
-	(*SwitchRequest)(nil),     // 13: stompi.SwitchRequest
-	(*SetRequest)(nil),        // 14: stompi.SetRequest
-	(*ChooseRequest)(nil),     // 15: stompi.ChooseRequest
-	(*PresetRequest)(nil),     // 16: stompi.PresetRequest
-	(*SaveRequest)(nil),       // 17: stompi.SaveRequest
-	(*SetTempoRequest)(nil),   // 18: stompi.SetTempoRequest
-	(*Preset)(nil),            // 19: stompi.Preset
-	(*emptypb.Empty)(nil),     // 20: google.protobuf.Empty
+	(*RigState)(nil),             // 0: stompi.RigState
+	(*Block)(nil),                // 1: stompi.Block
+	(*Library)(nil),              // 2: stompi.Library
+	(*Gear)(nil),                 // 3: stompi.Gear
+	(*FollowLibraryRequest)(nil), // 4: stompi.FollowLibraryRequest
+	(*LibraryChange)(nil),        // 5: stompi.LibraryChange
+	(*PresetSummary)(nil),        // 6: stompi.PresetSummary
+	(*File)(nil),                 // 7: stompi.File
+	(*Source)(nil),               // 8: stompi.Source
+	(*FetchRequest)(nil),         // 9: stompi.FetchRequest
+	(*RenameFileRequest)(nil),    // 10: stompi.RenameFileRequest
+	(*Catalog)(nil),              // 11: stompi.Catalog
+	(*Kind)(nil),                 // 12: stompi.Kind
+	(*Param)(nil),                // 13: stompi.Param
+	(*AddRequest)(nil),           // 14: stompi.AddRequest
+	(*BlockRequest)(nil),         // 15: stompi.BlockRequest
+	(*MoveRequest)(nil),          // 16: stompi.MoveRequest
+	(*SwitchRequest)(nil),        // 17: stompi.SwitchRequest
+	(*SetRequest)(nil),           // 18: stompi.SetRequest
+	(*ChooseRequest)(nil),        // 19: stompi.ChooseRequest
+	(*PresetRequest)(nil),        // 20: stompi.PresetRequest
+	(*SaveRequest)(nil),          // 21: stompi.SaveRequest
+	(*MovePresetRequest)(nil),    // 22: stompi.MovePresetRequest
+	(*SetTempoRequest)(nil),      // 23: stompi.SetTempoRequest
+	(*Preset)(nil),               // 24: stompi.Preset
+	nil,                          // 25: stompi.LibraryChange.PresetsEntry
+	(*emptypb.Empty)(nil),        // 26: google.protobuf.Empty
 }
 var file_rig_proto_depIdxs = []int32{
 	1,  // 0: stompi.RigState.chain:type_name -> stompi.Block
-	3,  // 1: stompi.Library.files:type_name -> stompi.File
-	4,  // 2: stompi.File.source:type_name -> stompi.Source
-	3,  // 3: stompi.FetchRequest.file:type_name -> stompi.File
-	3,  // 4: stompi.RenameFileRequest.file:type_name -> stompi.File
-	8,  // 5: stompi.Catalog.kinds:type_name -> stompi.Kind
-	9,  // 6: stompi.Kind.params:type_name -> stompi.Param
-	1,  // 7: stompi.Preset.chain:type_name -> stompi.Block
-	20, // 8: stompi.Rig.Watch:input_type -> google.protobuf.Empty
-	20, // 9: stompi.Rig.WatchLibrary:input_type -> google.protobuf.Empty
-	20, // 10: stompi.Rig.Kinds:input_type -> google.protobuf.Empty
-	10, // 11: stompi.Rig.Add:input_type -> stompi.AddRequest
-	11, // 12: stompi.Rig.Remove:input_type -> stompi.BlockRequest
-	12, // 13: stompi.Rig.Move:input_type -> stompi.MoveRequest
-	13, // 14: stompi.Rig.Switch:input_type -> stompi.SwitchRequest
-	14, // 15: stompi.Rig.Set:input_type -> stompi.SetRequest
-	15, // 16: stompi.Rig.Choose:input_type -> stompi.ChooseRequest
-	16, // 17: stompi.Rig.Load:input_type -> stompi.PresetRequest
-	17, // 18: stompi.Rig.Save:input_type -> stompi.SaveRequest
-	16, // 19: stompi.Rig.Delete:input_type -> stompi.PresetRequest
-	20, // 20: stompi.Rig.Tap:input_type -> google.protobuf.Empty
-	18, // 21: stompi.Rig.SetTempo:input_type -> stompi.SetTempoRequest
-	5,  // 22: stompi.Rig.Fetch:input_type -> stompi.FetchRequest
-	6,  // 23: stompi.Rig.RenameFile:input_type -> stompi.RenameFileRequest
-	3,  // 24: stompi.Rig.DeleteFile:input_type -> stompi.File
-	0,  // 25: stompi.Rig.Watch:output_type -> stompi.RigState
-	2,  // 26: stompi.Rig.WatchLibrary:output_type -> stompi.Library
-	7,  // 27: stompi.Rig.Kinds:output_type -> stompi.Catalog
-	20, // 28: stompi.Rig.Add:output_type -> google.protobuf.Empty
-	20, // 29: stompi.Rig.Remove:output_type -> google.protobuf.Empty
-	20, // 30: stompi.Rig.Move:output_type -> google.protobuf.Empty
-	20, // 31: stompi.Rig.Switch:output_type -> google.protobuf.Empty
-	20, // 32: stompi.Rig.Set:output_type -> google.protobuf.Empty
-	20, // 33: stompi.Rig.Choose:output_type -> google.protobuf.Empty
-	20, // 34: stompi.Rig.Load:output_type -> google.protobuf.Empty
-	20, // 35: stompi.Rig.Save:output_type -> google.protobuf.Empty
-	20, // 36: stompi.Rig.Delete:output_type -> google.protobuf.Empty
-	20, // 37: stompi.Rig.Tap:output_type -> google.protobuf.Empty
-	20, // 38: stompi.Rig.SetTempo:output_type -> google.protobuf.Empty
-	20, // 39: stompi.Rig.Fetch:output_type -> google.protobuf.Empty
-	20, // 40: stompi.Rig.RenameFile:output_type -> google.protobuf.Empty
-	20, // 41: stompi.Rig.DeleteFile:output_type -> google.protobuf.Empty
-	25, // [25:42] is the sub-list for method output_type
-	8,  // [8:25] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	7,  // 1: stompi.Library.files:type_name -> stompi.File
+	3,  // 2: stompi.Library.gear:type_name -> stompi.Gear
+	25, // 3: stompi.LibraryChange.presets:type_name -> stompi.LibraryChange.PresetsEntry
+	7,  // 4: stompi.LibraryChange.files:type_name -> stompi.File
+	7,  // 5: stompi.LibraryChange.gone:type_name -> stompi.File
+	3,  // 6: stompi.PresetSummary.gear:type_name -> stompi.Gear
+	8,  // 7: stompi.File.source:type_name -> stompi.Source
+	7,  // 8: stompi.FetchRequest.file:type_name -> stompi.File
+	7,  // 9: stompi.RenameFileRequest.file:type_name -> stompi.File
+	12, // 10: stompi.Catalog.kinds:type_name -> stompi.Kind
+	13, // 11: stompi.Kind.params:type_name -> stompi.Param
+	1,  // 12: stompi.Preset.chain:type_name -> stompi.Block
+	6,  // 13: stompi.LibraryChange.PresetsEntry.value:type_name -> stompi.PresetSummary
+	26, // 14: stompi.Rig.Watch:input_type -> google.protobuf.Empty
+	26, // 15: stompi.Rig.WatchLibrary:input_type -> google.protobuf.Empty
+	26, // 16: stompi.Rig.Follow:input_type -> google.protobuf.Empty
+	4,  // 17: stompi.Rig.FollowLibrary:input_type -> stompi.FollowLibraryRequest
+	26, // 18: stompi.Rig.Kinds:input_type -> google.protobuf.Empty
+	14, // 19: stompi.Rig.Add:input_type -> stompi.AddRequest
+	15, // 20: stompi.Rig.Remove:input_type -> stompi.BlockRequest
+	16, // 21: stompi.Rig.Move:input_type -> stompi.MoveRequest
+	17, // 22: stompi.Rig.Switch:input_type -> stompi.SwitchRequest
+	18, // 23: stompi.Rig.Set:input_type -> stompi.SetRequest
+	19, // 24: stompi.Rig.Choose:input_type -> stompi.ChooseRequest
+	20, // 25: stompi.Rig.Load:input_type -> stompi.PresetRequest
+	21, // 26: stompi.Rig.Save:input_type -> stompi.SaveRequest
+	20, // 27: stompi.Rig.Delete:input_type -> stompi.PresetRequest
+	21, // 28: stompi.Rig.RenamePreset:input_type -> stompi.SaveRequest
+	22, // 29: stompi.Rig.MovePreset:input_type -> stompi.MovePresetRequest
+	26, // 30: stompi.Rig.Tap:input_type -> google.protobuf.Empty
+	23, // 31: stompi.Rig.SetTempo:input_type -> stompi.SetTempoRequest
+	9,  // 32: stompi.Rig.Fetch:input_type -> stompi.FetchRequest
+	10, // 33: stompi.Rig.RenameFile:input_type -> stompi.RenameFileRequest
+	7,  // 34: stompi.Rig.DeleteFile:input_type -> stompi.File
+	0,  // 35: stompi.Rig.Watch:output_type -> stompi.RigState
+	2,  // 36: stompi.Rig.WatchLibrary:output_type -> stompi.Library
+	0,  // 37: stompi.Rig.Follow:output_type -> stompi.RigState
+	5,  // 38: stompi.Rig.FollowLibrary:output_type -> stompi.LibraryChange
+	11, // 39: stompi.Rig.Kinds:output_type -> stompi.Catalog
+	26, // 40: stompi.Rig.Add:output_type -> google.protobuf.Empty
+	26, // 41: stompi.Rig.Remove:output_type -> google.protobuf.Empty
+	26, // 42: stompi.Rig.Move:output_type -> google.protobuf.Empty
+	26, // 43: stompi.Rig.Switch:output_type -> google.protobuf.Empty
+	26, // 44: stompi.Rig.Set:output_type -> google.protobuf.Empty
+	26, // 45: stompi.Rig.Choose:output_type -> google.protobuf.Empty
+	26, // 46: stompi.Rig.Load:output_type -> google.protobuf.Empty
+	26, // 47: stompi.Rig.Save:output_type -> google.protobuf.Empty
+	26, // 48: stompi.Rig.Delete:output_type -> google.protobuf.Empty
+	26, // 49: stompi.Rig.RenamePreset:output_type -> google.protobuf.Empty
+	26, // 50: stompi.Rig.MovePreset:output_type -> google.protobuf.Empty
+	26, // 51: stompi.Rig.Tap:output_type -> google.protobuf.Empty
+	26, // 52: stompi.Rig.SetTempo:output_type -> google.protobuf.Empty
+	26, // 53: stompi.Rig.Fetch:output_type -> google.protobuf.Empty
+	26, // 54: stompi.Rig.RenameFile:output_type -> google.protobuf.Empty
+	26, // 55: stompi.Rig.DeleteFile:output_type -> google.protobuf.Empty
+	35, // [35:56] is the sub-list for method output_type
+	14, // [14:35] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_rig_proto_init() }
@@ -1513,7 +1834,7 @@ func file_rig_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rig_proto_rawDesc), len(file_rig_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

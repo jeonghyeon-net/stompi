@@ -17,7 +17,7 @@ func init() {
 type gold struct {
 	clipping
 	low, high   dsp.OnePole
-	mid, treble section
+	treble      section
 	gain, clean dsp.Smooth
 	bend        dsp.Bend
 	mids        [4 * MaxFrames]float32

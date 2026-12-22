@@ -5,117 +5,97 @@ import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
+import kinds from "./mock-kinds.json";
 
-const knob = (title: string, unit: string, min: number, max: number, defaultValue: number, log = false) => ({
-  name: title.toLowerCase(),
-  title,
-  unit,
-  min,
-  max,
-  defaultValue,
-  log,
-  choices: [] as string[],
-});
-const choice = (title: string, choices: string[]) => ({ ...knob(title, "", 0, choices.length - 1, 0), choices });
-const mix = knob("Mix", "%", 0, 100, 30);
-const kinds = [
-  { name: "gate", title: "Noise gate", group: "dynamics", params: [knob("Threshold", "dB", -90, 0, -60)] },
-  {
-    name: "compressor",
-    title: "Compressor",
-    group: "dynamics",
-    params: [knob("Sustain", "", 0, 10, 5), knob("Level", "dB", -20, 20, 0)],
-  },
-  {
-    name: "overdrive",
-    title: "Overdrive",
-    group: "drive",
-    params: [knob("Drive", "", 0, 10, 4), knob("Tone", "", 0, 10, 5), knob("Level", "dB", -20, 20, 0)],
-  },
-  {
-    name: "amp",
-    title: "NAM",
-    group: "amp",
-    files: "models",
-    params: [knob("Input", "dB", -20, 20, 0), knob("Output", "dB", -40, 12, 0)],
-  },
-  {
-    name: "cabinet",
-    title: "IR",
-    group: "cabinet",
-    files: "impulses",
-    params: [knob("Low cut", "Hz", 20, 500, 80, true), knob("High cut", "Hz", 2000, 20000, 8000, true)],
-  },
-  {
-    name: "eq",
-    title: "Five bands",
-    group: "eq",
-    params: ["100", "400", "1k", "3k", "8k"].map((b) => knob(b, "dB", -12, 12, 0)),
-  },
-  {
-    name: "chorus",
-    title: "Chorus",
-    group: "modulation",
-    params: [knob("Rate", "Hz", 0.1, 10, 1, true), knob("Depth", "%", 0, 100, 50), mix],
-  },
-  {
-    name: "delay",
-    title: "Echo",
-    group: "delay",
-    params: [
-      knob("Time", "ms", 20, 2000, 380, true),
-      knob("Feedback", "%", 0, 100, 35),
-      mix,
-      choice("Note", ["Free", "1/4", "1/8", "1/8."]),
-    ],
-  },
-  {
-    name: "reverb",
-    title: "Hall",
-    group: "reverb",
-    params: [knob("Decay", "s", 0.2, 10, 2.5, true), mix, choice("Space", ["Room", "Hall", "Plate"])],
-  },
-  {
-    name: "speaker",
-    title: "Speaker",
-    group: "cabinet",
-    about: "Speakers and microphones to choose from",
-    params: [choice("Size", ["1x12", "2x12", "4x12"]), knob("Distance", "cm", 0, 50, 5)],
-  },
-  { name: "level", title: "Level", group: "utility", params: [knob("Level", "dB", -60, 12, 0)] },
-];
+type Values = Record<string, number>;
 
 let id = 0;
-const block = (kind: string, file = "", on = true) => ({
+const block = (name: string, values: Values = {}, on = true, file = "") => ({
   id: ++id,
-  kind,
+  kind: name,
   on,
   file,
-  values: kinds.find((k) => k.name === kind)?.params.map((p) => p.defaultValue) ?? [],
+  values:
+    kinds
+      .find((kind) => kind.name === name)
+      ?.params.map((parameter) => values[parameter.name] ?? parameter.defaultValue) ?? [],
 });
-const rig = {
-  chain: [
-    block("gate"),
-    block("overdrive", "", false),
-    block("amp", "Bright crunch.nam"),
-    block("cabinet", "4x12 V30.wav"),
-    block("delay"),
-    block("reverb"),
+const named: [string, string][] = [
+  ["Sunday clean", "opto clean speaker room"],
+  ["Edge of breakup", "compressor blues chime speaker spring"],
+  ["Crunch", "gate overdrive crunch speaker eq tape plate"],
+  ["", ""],
+  ["Lead", "gate tube lead speaker eq tape plate"],
+  ["Slow ambient swells", "swell shimmer dream cloud-reverb widener"],
+  ["Funk", "fet autowah solid speaker phaser"],
+  ["Doom", "gate octafuzz modern cabinet eq"],
+  ["", ""],
+  ["Surf", "treble tweed speaker tremolo spring"],
+  ["Eighties chorus", "compressor clean dimension chorus pingpong reverb"],
+  [
+    "Everything at once",
+    "gate wah compressor overdrive fuzz amp cabinet eq chorus phaser delay tape spring plate widener level",
   ],
-  preset: 2,
-  changed: true,
-  tempo: 120,
-  catalog: "mock",
+  ["Captured", "wah amp cabinet parametric looper"],
+  ["Empty board", ""],
+  ["Missing tone", "amp cabinet shimmer"],
+];
+const presets = Array.from({ length: 128 }, (_, index) => named[index]?.[0] ?? (index < 40 ? `Song ${index + 1}` : ""));
+const gear = presets.map((name, index) => ({
+  kinds: name ? (named[index] ?? named[index % 3])[1].split(" ").filter(Boolean) : [],
+}));
+const boards: Record<string, () => ReturnType<typeof block>[]> = {
+  Crunch: () => [
+    block("gate", {}, false),
+    block("overdrive", { drive: 32, tone: 58, level: 3 }),
+    block("crunch", { gain: 72, presence: 60 }),
+    block("speaker", { position: 30, distance: 6 }),
+    block("eq", { band1: -4, band2: 2, band4: -3, band6: 4, band7: 5, band8: -2 }),
+    block("tape", { sync: 9, time: 380, mix: 30 }),
+    block("plate", { mix: 22 }),
+  ],
+  Captured: () => [
+    block("wah", { mode: 2, pedal: 60 }),
+    block("amp", {}, true, "Bright crunch.nam"),
+    block("cabinet", {}, true, "4x12 V30.wav"),
+    block("parametric", { cut1: 80, gain1: 4, frequency2: 420, gain2: -6, gain3: 5, gain4: 3, cut2: 12000 }),
+    block("looper"),
+  ],
+  "Missing tone": () => [block("amp", {}, true, "Gone.nam"), block("cabinet"), block("shimmer")],
 };
-const presets = Array.from(
-  { length: 128 },
-  (_, i) => ["Clean", "Edge of breakup", "Crunch", "", "Lead", "Ambient"][i] ?? "",
-);
+const board = (place: number) => boards[presets[place]]?.() ?? gear[place].kinds.map((kind) => block(kind));
+const rig = { chain: board(2), preset: 2, changed: true, tempo: 120, catalog: "mock" };
 type Saved = { folder: string; name: string; size: number; source?: Source; presets: number[] };
+const source = (title: string, creator: string, from: string, to: string): Source =>
+  ({
+    tone: 1,
+    model: 1,
+    title,
+    name: "Channel 2, gain at noon",
+    creator,
+    gear: "amp",
+    size: "standard",
+    architecture: "2",
+    license: "cc-by",
+    url: "https://example.com",
+    image: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><linearGradient id="a" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient><rect width="400" height="300" fill="url(#a)"/><rect x="60" y="70" width="280" height="160" rx="10" fill="#111"/><rect x="72" y="120" width="256" height="98" fill="#333"/></svg>`)}`,
+  }) as Source;
 const files: Saved[] = [
-  { folder: "models", name: "Bright crunch.nam", size: 296000, presets: [2, 4] },
+  {
+    folder: "models",
+    name: "Bright crunch.nam",
+    size: 296000,
+    source: source("Bright Crunch 50", "Studio Eleven", "#a2542b", "#251a3a"),
+    presets: [2, 4],
+  },
   { folder: "models", name: "Clean twin.nam", size: 58000, presets: [] },
-  { folder: "impulses", name: "4x12 V30.wav", size: 144000, presets: [2] },
+  {
+    folder: "impulses",
+    name: "4x12 V30.wav",
+    size: 144000,
+    source: source("4x12 V30", "North Light", "#2b5a72", "#141a20"),
+    presets: [2],
+  },
   { folder: "impulses", name: "1x12 open back.wav", size: 96000, presets: [] },
 ];
 const waiting: (() => void)[] = [];
@@ -134,6 +114,7 @@ async function* stream<T>(get: () => T) {
     await new Promise<void>((next) => waiting.push(next));
   }
 }
+const rigNow = () => ({ ...rig, chain: rig.chain.map((b) => ({ ...b, values: [...b.values] })) });
 const find = (blockId: number) => rig.chain.findIndex((b) => b.id === blockId);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let tuner = { on: false, reference: 440, mute: true };
@@ -144,14 +125,22 @@ let network = "Home";
 
 export const transport = createRouterTransport((router) => {
   router.service(Rig, {
-    watch: () => stream(() => ({ ...rig, chain: rig.chain.map((b) => ({ ...b, values: [...b.values] })) })),
-    watchLibrary: () => stream(() => ({ presets, files })),
+    watch: () => stream(rigNow),
+    follow: async function* () {
+      let before = new Map<number, string>();
+      for await (const state of stream(rigNow)) {
+        const now = new Map(state.chain.map((b) => [b.id, JSON.stringify(b)]));
+        yield { ...state, chain: state.chain.map((b) => (before.get(b.id) === now.get(b.id) ? { id: b.id } : b)) };
+        before = now;
+      }
+    },
+    watchLibrary: () => stream(() => ({ presets, files, gear })),
     kinds: async () => ({ kinds }),
     add: (q) =>
       edit(() =>
         q.replace
-          ? rig.chain.splice(find(q.replace), 1, block(q.kind, q.file))
-          : rig.chain.splice(q.place, 0, block(q.kind, q.file)),
+          ? rig.chain.splice(find(q.replace), 1, block(q.kind, {}, true, q.file))
+          : rig.chain.splice(q.place, 0, block(q.kind, {}, true, q.file)),
       ),
     remove: (q) => edit(() => rig.chain.splice(find(q.id), 1)),
     move: (q) => edit(() => rig.chain.splice(q.place, 0, ...rig.chain.splice(find(q.id), 1))),
@@ -172,17 +161,36 @@ export const transport = createRouterTransport((router) => {
       edit(() => {
         rig.preset = q.place;
         rig.changed = false;
+        rig.chain = board(q.place);
       }),
     save: (q) =>
       edit(() => {
         presets[q.place] = q.name;
+        gear[q.place] = { kinds: rig.chain.map((b) => b.kind) };
         rig.preset = q.place;
         rig.changed = false;
       }),
     delete: (q) =>
       edit(() => {
         presets[q.place] = "";
+        if (rig.preset === q.place) rig.preset = -1;
       }),
+    renamePreset: (q) => {
+      presets[q.place] = q.name;
+      return wake();
+    },
+    movePreset: (q) => {
+      const by = q.to < q.from ? -1 : 1;
+      let free = q.from;
+      for (let i = q.from + by; i !== q.to + by; i += by) {
+        if (!presets[i]) continue;
+        [presets[free], presets[i]] = [presets[i], presets[free]];
+        [gear[free], gear[i]] = [gear[i], gear[free]];
+        rig.preset = rig.preset === i ? free : rig.preset === free ? i : rig.preset;
+        free = i;
+      }
+      return wake();
+    },
     tap: () =>
       edit(() => {
         rig.tempo = 60 + Math.round(Math.random() * 100);

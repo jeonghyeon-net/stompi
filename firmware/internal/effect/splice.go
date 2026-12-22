@@ -47,7 +47,7 @@ func (t *pitchTape) tune(ratio float32) {
 }
 
 func (t *pitchTape) write(x float32) {
-	t.picks.next(x)
+	t.next(x)
 	x, _, _ = t.low[0].Process(x)
 	x, _, _ = t.low[1].Process(x)
 	t.at = (t.at + 1) % tapeSize

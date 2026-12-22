@@ -128,6 +128,49 @@ func resampled(x []float64, step float64) []float64 {
 	return out
 }
 
+// Of four channels each side goes to both.
+func TestTrueStereo(t *testing.T) {
+	var file []float64
+	delays := [4]int{0, 100, 200, 300} // left to left, left to right, right to left, right to right
+	for frame := range 400 {
+		for _, delay := range delays {
+			v := 0.0
+			if frame == delay {
+				v = 0.5
+			}
+			file = append(file, v)
+		}
+	}
+	data := encode(file, 48000, 3, 32, 1, false)
+	data[22] = 4
+	binary.LittleEndian.PutUint16(data[32:], 16)
+	for _, kind := range []string{"cabinet", "space"} {
+		for side := range 2 {
+			b, p := load(t, kind, data).(Stereo), Find(kind).Defaults()
+			p[Find(kind).index("mix")] = 100
+			var sound [2][]float32
+			for i := range sound {
+				sound[i] = make([]float32, 512)
+			}
+			sound[side][0] = 1
+			for n := 0; n < 512; n += Frames {
+				b.ProcessStereo(sound[0][n:n+Frames], sound[1][n:n+Frames], p, &Context{Tempo: 120})
+			}
+			for to, x := range sound {
+				want, loudest := delays[2*side+to], 0
+				for i, v := range x {
+					if v > x[loudest] {
+						loudest = i
+					}
+				}
+				if d := loudest - want; d < 0 || d > 8 {
+					t.Errorf("%s: from side %d to %d after %d frames, not %d", kind, side, to, loudest, want)
+				}
+			}
+		}
+	}
+}
+
 func rms(x []float32) float64 {
 	var s float64
 	for _, v := range x {

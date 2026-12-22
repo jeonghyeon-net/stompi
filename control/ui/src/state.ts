@@ -1,9 +1,9 @@
-import { fromJsonString, toJsonString } from "@bufbuild/protobuf";
+import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { createSignal, onCleanup } from "solid-js";
 import { Debug } from "./gen/debug_pb";
-import { type Catalog, CatalogSchema, type Param, Rig } from "./gen/rig_pb";
+import { type Block, type Catalog, CatalogSchema, LibrarySchema, type Param, Rig, type RigState } from "./gen/rig_pb";
 import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
@@ -25,7 +25,7 @@ export const [unknown, setUnknown] = createSignal(false);
 export const [catalog, setCatalog] = createSignal<Catalog>();
 export const [toast, setToast] = createSignal("");
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /**
  * The state of a service, while the pedal is there. A browser keeps at most six
@@ -33,8 +33,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * a page needs are open only while it shows: hold() keeps one open until the
  * component that called it goes.
  */
-function watch<T>(open: (signal: AbortSignal) => AsyncIterable<T>, always = false) {
-  const [state, setState] = createSignal<T>();
+function watch<State>(open: (signal: AbortSignal) => AsyncIterable<State>, always = false) {
+  const [state, setState] = createSignal<State>();
   let holders = 0;
   let stop: AbortController | undefined;
   const start = () => {
@@ -47,8 +47,8 @@ function watch<T>(open: (signal: AbortSignal) => AsyncIterable<T>, always = fals
             setUnknown(false);
             setState(() => next);
           }
-        } catch (e) {
-          if (!mine.signal.aborted) setUnknown(ConnectError.from(e).code === Code.Unauthenticated);
+        } catch (problem) {
+          if (!mine.signal.aborted) setUnknown(ConnectError.from(problem).code === Code.Unauthenticated);
         }
         setState(undefined);
         if (!mine.signal.aborted) await sleep(1000);
@@ -80,15 +80,60 @@ async function learn(version: string, signal: AbortSignal) {
 }
 let learned = "";
 
+/** What changed, or everything each time from a pedal of before it told only that. */
+async function* either<State>(changes: AsyncIterable<State>, everything: () => AsyncIterable<State>) {
+  try {
+    yield* changes;
+  } catch (problem) {
+    if (ConnectError.from(problem).code !== Code.Unimplemented) throw problem;
+    yield* everything();
+  }
+}
+
+async function* followRig(signal: AbortSignal): AsyncIterable<RigState> {
+  let blocks = new Map<number, Block>();
+  for await (const state of rig.follow({}, { signal })) {
+    state.chain = state.chain.map((block) => (block.kind ? block : (blocks.get(block.id) ?? block)));
+    blocks = new Map(state.chain.map((block) => [block.id, block]));
+    yield state;
+  }
+}
+
+async function* followLibrary(signal: AbortSignal) {
+  const kept = localStorage.getItem("library");
+  let all = kept ? fromJsonString(LibrarySchema, kept) : create(LibrarySchema);
+  const version = (kept && localStorage.getItem("library version")) || "";
+  for await (const change of rig.followLibrary({ version }, { signal })) {
+    const path = (file: { folder: string; name: string }) => `${file.folder}/${file.name}`;
+    const files = new Map((change.whole ? [] : all.files).map((file) => [path(file), file]));
+    for (const file of change.gone) files.delete(path(file));
+    for (const file of change.files) files.set(path(file), file);
+    const presets = Array.from({ length: 128 }, (_, place) => {
+      const before = change.whole ? undefined : { name: all.presets[place], gear: all.gear[place] };
+      return change.presets[place] ?? before;
+    });
+    all = create(LibrarySchema, {
+      presets: presets.map((preset) => preset?.name ?? ""),
+      gear: presets.map((preset) => preset?.gear ?? {}),
+      files: [...files.keys()].sort().flatMap((name) => files.get(name) ?? []),
+    });
+    localStorage.removeItem("library version"); // until both fit together
+    localStorage.setItem("library", toJsonString(LibrarySchema, all));
+    localStorage.setItem("library version", change.version);
+    yield all;
+  }
+}
+
 export const rigState = watch(async function* (signal) {
-  for await (const state of rig.watch({}, { signal })) {
+  for await (const state of either(followRig(signal), () => rig.watch({}, { signal }))) {
     await learn(state.catalog, signal);
     yield state;
   }
 }, true);
-export const library = watch((signal) => rig.watchLibrary({}, { signal }), true);
+export const library = watch((signal) => either(followLibrary(signal), () => rig.watchLibrary({}, { signal })), true);
 export const soundState = watch((signal) => sound.watch({}, { signal }));
 export const wifiState = watch((signal) => wifi.watch({}, { signal }));
+export const tunerState = watch((signal) => tuner.watch({}, { signal }));
 export const updateState = watch((signal) => update.watch({}, { signal }));
 
 let shown = 0;
@@ -102,8 +147,12 @@ export async function act(call: () => Promise<unknown>) {
   try {
     await call();
     return true;
-  } catch (e) {
-    say(e instanceof Error && !(e instanceof ConnectError) ? e.message : ConnectError.from(e).rawMessage);
+  } catch (problem) {
+    say(
+      problem instanceof Error && !(problem instanceof ConnectError)
+        ? problem.message
+        : ConnectError.from(problem).rawMessage,
+    );
     return false;
   }
 }
@@ -129,22 +178,26 @@ export function throttle(send: (value: number) => Promise<unknown>) {
 
 export type Range = Pick<Param, "title" | "unit" | "min" | "max" | "defaultValue" | "log" | "choices">;
 
-export const position = (r: Range, value: number) =>
-  r.log && r.min > 0 ? Math.log(value / r.min) / Math.log(r.max / r.min) : (value - r.min) / (r.max - r.min || 1);
+export const position = (range: Range, value: number) =>
+  range.log && range.min > 0
+    ? Math.log(value / range.min) / Math.log(range.max / range.min)
+    : (value - range.min) / (range.max - range.min || 1);
 
-export const valueAt = (r: Range, at: number) => {
-  const p = Math.min(1, Math.max(0, at));
-  return r.log && r.min > 0 ? r.min * (r.max / r.min) ** p : r.min + (r.max - r.min) * p;
+export const valueAt = (range: Range, at: number) => {
+  const share = Math.min(1, Math.max(0, at));
+  return range.log && range.min > 0
+    ? range.min * (range.max / range.min) ** share
+    : range.min + (range.max - range.min) * share;
 };
 
-export function format(r: Range, value: number) {
-  if (r.choices.length) return r.choices[Math.round(value - r.min)] ?? "";
+export function format(range: Range, value: number) {
+  if (range.choices.length) return range.choices[Math.round(value - range.min)] ?? "";
   const size = Math.abs(value);
   const text =
     size >= 1000
       ? `${+(value / 1000).toFixed(size >= 10000 ? 1 : 2)}k`
       : value.toFixed(size >= 100 ? 0 : size >= 10 ? 1 : 2);
-  return r.unit ? `${text} ${r.unit}` : text;
+  return range.unit ? `${text} ${range.unit}` : text;
 }
 
 export const groups = [
@@ -163,7 +216,7 @@ export const groups = [
 
 export const group = (name: string) => (groups.includes(name) ? name : "utility");
 
-export const kind = (name: string) => catalog()?.kinds.find((k) => k.name === name);
+export const kind = (name: string) => catalog()?.kinds.find((one) => one.name === name);
 
 export const presetName = (place = rigState()?.preset ?? -1) =>
-  place < 0 ? "New rig" : library()?.presets[place] || `Preset ${place + 1}`;
+  place < 0 ? "New board" : library()?.presets[place] || `Preset ${place + 1}`;

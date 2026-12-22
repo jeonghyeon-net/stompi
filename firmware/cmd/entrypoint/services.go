@@ -25,6 +25,7 @@ func services(s *sound.Sound, r *rig.Rig, w *wifi.Wifi, u *update.Update, d *deb
 	proto.RegisterUpdateHandler(server, u)
 	proto.RegisterDebugHandler(server, d)
 	proto.RegisterTunerHandler(server, t)
-	connecthttp.Mount(mux, server)
+	// a short answer would only grow, and take a packet more
+	connecthttp.Mount(mux, server, connecthttp.WithCompressMinBytes(512))
 	return mux
 }
