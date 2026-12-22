@@ -60,6 +60,7 @@
 
 .curve svg {
   display: block;
+  width: 100%;
 }
 
 .curve text,

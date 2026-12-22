@@ -137,12 +137,18 @@ function response(shape: string, ratio: number, gain: number, width: number) {
   return decibels(top, power(1 - root * ratio * ratio, slope));
 }
 
-const [width, height] = [360, 210]; // of the curve, in its own points
-
 /** The curve of the parametric equalizer, with a point to drag for each band. */
 export function Curve(properties: { hold: Holds; band: number; choose: (band: number) => void }) {
-  const across = (frequency: number) => (Math.log(frequency / 20) / Math.log(1000)) * width;
-  const down = (gain: number) => height / 2 - (limit(gain, -20, 20) * height) / 36;
+  const [width, setWidth] = createSignal(358);
+  const height = () => Math.min(0.58 * width(), 280);
+  let area!: HTMLDivElement;
+  onMount(() => {
+    const watch = new ResizeObserver(() => requestAnimationFrame(() => setWidth(area.clientWidth)));
+    watch.observe(area);
+    onCleanup(() => watch.disconnect());
+  });
+  const across = (frequency: number) => (Math.log(frequency / 20) / Math.log(1000)) * width();
+  const down = (gain: number) => height() / 2 - (limit(gain, -20, 20) * height()) / 36;
   const points = bands.map((band) => ({
     ...band,
     frequency: properties.hold(band.frequency),
@@ -151,7 +157,7 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
   }));
   const spots = () =>
     points.map((point) => ({
-      x: limit(across(point.frequency.value()), 12, width - 12),
+      x: limit(across(point.frequency.value()), 12, width() - 12),
       y: down(point.gain?.value() ?? 0),
     }));
   const line = createMemo(() => {
@@ -163,8 +169,8 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
       width: point.width?.value() ?? 1,
     }));
     const path: string[] = [];
-    for (let x = 0; x <= width; x += 3) {
-      const frequency = 20 * 1000 ** (x / width);
+    for (let x = 0; x <= width(); x += 3) {
+      const frequency = 20 * 1000 ** (x / width());
       const gain = now.reduce((sum, band) => {
         const ratio = band.above ? frequency / band.frequency : band.frequency / frequency;
         return sum + response(band.shape, ratio, band.gain, band.width);
@@ -175,9 +181,8 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
   });
   let from: { x: number; y: number } | undefined; // the finger to the point that it took
   const take = (event: PointerEvent & { currentTarget: HTMLElement }) => {
-    const area = event.currentTarget.getBoundingClientRect();
-    const zoom = area.width / width;
-    const [x, y] = [(event.clientX - area.left) / zoom, (event.clientY - area.top) / zoom];
+    const { left, top } = event.currentTarget.getBoundingClientRect();
+    const [x, y] = [event.clientX - left, event.clientY - top];
     const far = spots().map((spot) => Math.hypot(spot.x - x, (spot.y - y) * 0.6));
     const nearest = far.indexOf(Math.min(...far));
     from = far[nearest] < 60 ? { x: spots()[nearest].x - x, y: spots()[nearest].y - y } : undefined;
@@ -186,10 +191,9 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
   const go = (finger: Finger, first: boolean) => {
     if (first || !from) return;
     const { frequency, gain } = points[properties.band];
-    const zoom = finger.width / width;
-    const [right, up] = [(finger.x / zoom + from.x) / width, height / 2 - (finger.y / zoom + from.y)];
+    const [right, up] = [(finger.x + from.x) / width(), height() / 2 - finger.y - from.y];
     frequency.set(limit(20 * 1000 ** right, frequency.range.min, frequency.range.max));
-    gain?.set(limit((up * 36) / height, gain.range.min, gain.range.max));
+    gain?.set(limit((up * 36) / height(), gain.range.min, gain.range.max));
   };
   const hand = draw(() => {
     const { frequency, gain } = points[properties.band];
@@ -198,6 +202,7 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
   return (
     <div
       class="field curve"
+      ref={area}
       aria-hidden="true"
       {...hand}
       onPointerDown={(event) => {
@@ -205,19 +210,19 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
         hand.onPointerDown(event);
       }}
     >
-      <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      <svg style={{ height: `${height()}px` }} aria-hidden="true">
         <For each={[100, 1000, 10000]}>
           {(frequency) => (
             <>
-              <path class="grid-line" d={`M${across(frequency)} 0V${height}`} />
-              <text x={across(frequency) - 5} y={height - 6} text-anchor="end">
+              <path class="grid-line" d={`M${across(frequency)} 0V${height()}`} />
+              <text x={across(frequency) - 5} y={height() - 6} text-anchor="end">
                 {frequency < 1000 ? `${frequency} Hz` : `${frequency / 1000} kHz`}
               </text>
             </>
           )}
         </For>
-        <path class="grid-line" d={`M0 ${height / 2}H${width}`} />
-        <path class="area" d={`${line()}V${height / 2}H0Z`} />
+        <path class="grid-line" d={`M0 ${height() / 2}H${width()}`} />
+        <path class="area" d={`${line()}V${height() / 2}H0Z`} />
         <path class="line" d={line()} />
         <For each={points}>
           {(_, index) => (
