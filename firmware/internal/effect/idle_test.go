@@ -76,6 +76,9 @@ func idleOf(t *testing.T, kind *Kind, load func() Block, stereo bool) {
 			if parameter.Name == state || slices.Contains(unheard, kind.Name+" "+parameter.Name) {
 				continue
 			}
+			if state == "bars" && choice == 3 && parameter.Name == "feedback" {
+				continue // two bars of tape are longer than the test sound, and the layers come after them
+			}
 			for _, setup := range []map[string]float32{nil, setups[kind.Name+"."+parameter.Name]} {
 				knobs := kind.Defaults()
 				for name, value := range setup {

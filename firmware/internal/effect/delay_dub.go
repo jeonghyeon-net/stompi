@@ -25,7 +25,7 @@ type dubEcho struct {
 	echo
 	line         *signal.Delay
 	reel         reel
-	attack       attack
+	strokes      strokes
 	open         float32 // seconds since the last stroke
 	send         signal.Smooth
 	first        signal.OnePole
@@ -44,17 +44,18 @@ const (
 	dubSpring  = 28           // allpasses in a row, each
 	dubStretch = 6            // frames long, so that 4 kHz comes last
 	dubCoil    = 0.037 * Rate // frames from one end of the spring to the other
+	dubPeak    = 1.1          // the most that the filters make louder
 )
 
 func newDubEcho() Block {
-	return &dubEcho{line: newLine(1), coil: signal.NewLine(dubCoil), attack: attack{since: 1}, open: 1e6, preamplifier: newPreamplifier(0.2)}
+	return &dubEcho{line: newLine(1), coil: signal.NewLine(dubCoil), strokes: newStrokes(), open: 1e6, preamplifier: newPreamplifier(0.2)}
 }
 
 func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
 	if d.asleep(samples, samples, knobs, context) {
 		return
 	}
-	if d.open += float32(len(samples)) / Rate; d.attack.next(samples, samples, 0.012) {
+	if d.open += float32(len(samples)) / Rate; d.strokes.next(samples) {
 		d.open = 0
 	}
 	open := float32(0)
@@ -68,9 +69,9 @@ func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
 	driven := d.preamplifier.drive(samples, signal.Gain(knobs[8]))
 	splash := 0.008 * knobs[6]
 	for i, in := range samples {
-		output := ago(d.line, max(d.reel.next(d.time, 0.3)-dubCoil, 1))
-		back := d.back()
-		s := output
+		at := d.reel.next(d.time, 0.3)
+		output, s := ago(d.line, at), ago(d.line, max(at-dubCoil-dubSpring*dubStretch, 1)) // the spring takes its time too
+		back := d.back() / dubPeak
 		coefficient := d.splash.Next(splash)
 		// the spring is in an allpass of its own: it echoes but does not color
 		coil := d.coil.Peek()
@@ -83,15 +84,49 @@ func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
 		if d.at++; d.at == dubStretch {
 			d.at = 0
 		}
-		v := s - 0.85*coefficient*coil
+		v := s - 0.6*coefficient*coil
 		d.coil.Process(v)
-		s = coil + 0.85*coefficient*v
+		s = coil + 0.6*coefficient*v
 		s = d.send.Next(open)*driven[i] + back*s
 		_, s = d.first.Process(s)
 		_, _, s = d.steep.Process(s)
 		s, _, _ = d.high.Process(s)
 		d.line.Write(0.7 * signal.Tanh(s/0.7))
-		samples[i] = d.mix(in, d.still.Process(1.3*output))
+		samples[i] = d.mix(in, d.still.Process(1.45*output))
 	}
 	d.update(len(samples))
+}
+
+// strokes hears a pick hit the strings: the highs jump then, while strings that ring
+// on beat against each other in the lows.
+type strokes struct {
+	thin               signal.StateVariable
+	level, least, wait float32
+}
+
+func newStrokes() strokes {
+	var strokes strokes
+	strokes.thin.Tune(1800, 0.7)
+	return strokes
+}
+
+// next reports whether a stroke begins in this block.
+func (s *strokes) next(samples []float32) bool {
+	seconds := float32(len(samples)) / Rate
+	s.level *= signal.Exp2(-seconds / 0.055)
+	for _, v := range samples {
+		_, _, v = s.thin.Process(v)
+		s.level = max(s.level, v, -v)
+	}
+	if s.wait -= seconds; s.wait > 0 {
+		s.least = s.level
+		return false
+	}
+	if s.level > 0.0008 && s.level > 2.2*s.least {
+		s.wait = 0.06
+		return true
+	}
+	// what swells slowly is no stroke
+	s.least = min(s.level, s.least+2*seconds*(s.level-s.least))
+	return false
 }

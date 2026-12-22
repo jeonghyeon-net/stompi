@@ -1,16 +1,12 @@
 package effect
 
-import (
-	"math"
-
-	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
-)
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "tape-loop", Title: "Tape Loop", Group: "delay",
 		About: "Two recorders and a long tape: what you play comes back in layers",
 		New:   func() Block { return wide(newTapeLoop()) }, Parameters: []Parameter{
-			secondsKnob("time", "Length", 0.5, 12, 3.6),
+			secondsKnob("time", "Length", 0.5, longestTape, 3.6),
 			switchKnob("bars", "Bars", 0, "free", "half", "one", "two"),
 			percentKnob("feedback", "Layers", 0, 75),
 			percentKnob("mix", "Mix", 0, 42),
@@ -34,14 +30,16 @@ type tapeLoop struct {
 	drift            drift
 	silent           int     // frames since the last sound came in
 	life             float32 // half a minute after it the layers are gone
+	came, stayed     float32 // power of what is played and of the old layers
+	press            float32
 	fresh            float32 // frames recorded since then
 	held             float32 // from 0 to 1 on hold
 }
 
-const longestTape = 12.0 // seconds
+const longestTape = 8.0 // seconds: whatever lasts half a minute goes round three times
 
 func newTapeLoop() *tapeLoop {
-	loop := &tapeLoop{drift: drift{seed: 31}, life: 1, fresh: longestTape * Rate}
+	loop := &tapeLoop{drift: drift{seed: 31}, life: 1, press: 1, fresh: longestTape * Rate}
 	for i := range loop.lines {
 		loop.lines[i] = signal.NewDelay((longestTape + 0.1) * Rate)
 		loop.thin[i].Tune(60)
@@ -79,8 +77,8 @@ func (t *tapeLoop) ProcessStereo(left, right, knobs []float32, context *Context)
 		t.silent = 0
 	}
 	fall := float32(1)
-	if t.silent > 14*Rate {
-		fall = 1 - 1.0/Rate
+	if last := max(14*Rate, 3*t.at); float32(t.silent) > last {
+		fall = 1 - 10.5/(29.5*Rate-last)
 	} else if t.life < 0.01 {
 		t.life, t.fresh = 1, 0 // what was left on the tape stays unheard
 	}
@@ -94,11 +92,12 @@ func (t *tapeLoop) ProcessStereo(left, right, knobs []float32, context *Context)
 	layers, wear, width := knobs[2]/100, knobs[4]/100, knobs[5]/100
 	keep := layers * (1.25 - 0.27*layers)
 	dry, wet := equal(knobs[3] / 100)
-	wet *= 1.5 * float32(math.Sqrt(float64(1.03-keep*keep)))
+	wet *= 1.15 // what the tape swallows
 	for i := range t.dull {
 		t.dull[i].Tune(16000 * signal.Exp2(-4.2*wear))
 	}
 	loud = 0
+	var came, stayed float32
 	for i := range left {
 		t.held += 0.001 * (hold - t.held)
 		if t.fade > 0 {
@@ -124,19 +123,33 @@ func (t *tapeLoop) ProcessStereo(left, right, knobs []float32, context *Context)
 		} else {
 			t.life += 0.0005 * (1 - t.life)
 		}
-		over, open, back := t.width.Next(width), t.open.Next(1-hold), t.keep.Next(keep)
+		over, open, back := t.width.Next(width), t.open.Next(1-hold), t.keep.Next(keep*t.press)
 		in := [2]float32{open * left[i], open * right[i] * (1 - over)}
+		came += left[i]*left[i] + right[i]*right[i]
 		for s, line := range t.lines {
 			// each layer goes to the other side at its next pass
 			old := played[s] + over*(played[1-s]-played[s])
 			worn, _ := t.dull[s].Process(back * old)
 			_, worn = t.thin[s].Process(worn)
+			stayed += worn * worn
 			line.Write(t.life * blend(signal.Bound(in[s]+worn), played[s], t.held))
 		}
 		wetLeft, wetRight := t.life*played[0], t.life*played[1]
 		loud = max(loud, wetLeft, -wetLeft, wetRight, -wetRight)
 		d, w := t.dry.Next(dry), t.wet.Next(wet)
 		left[i], right[i] = d*left[i]+w*wetLeft, d*right[i]+w*wetRight
+	}
+	// the old layers together get as loud as the playing at most, so that a new one is
+	// always heard
+	part := float32(len(left)) / (0.3 * Rate)
+	t.stayed += part * (stayed - t.stayed)
+	if came > t.came {
+		t.came += part * (came - t.came)
+	} else if t.in > 0.002 {
+		t.came += part / 60 * (came - t.came)
+	}
+	if t.press = 1; t.stayed > t.came {
+		t.press = sqrt(t.came / t.stayed)
 	}
 	t.update(loud, len(left), (longestTape+1)*Rate)
 }

@@ -12,12 +12,14 @@ func init() {
 }
 
 // melting is a hall in which nothing stays in tune: each time that the sound comes
-// round it has slid on by a part of a tone, down or up.
+// round it has slid on by a part of a tone, down or up, and by more on a longer way,
+// so that all of it slides together.
 type melting struct {
 	first  *diffuser
 	last   *diffuser // the grains come late, so the first echoes go by them
 	tank   *tank
 	voices [8]shimmerVoice
+	dull   [2]float32
 }
 
 func newMelting() space {
@@ -31,15 +33,27 @@ func newMelting() space {
 
 func (m *melting) play(left, right, knobs []float32, _ *Context) {
 	count := len(left)
+	pace := smoothing(damping(knobs[2] / 2))
+	for side, samples := range [2][]float32{left, right} {
+		dull := m.dull[side]
+		for i, v := range samples {
+			dull += pace * (v - dull)
+			samples[i] = dull
+		}
+		m.dull[side] = dull
+	}
 	m.first.play(left, right, 0.0085*knobs[3], knobs[1])
 	m.tank.read(count, tuning{size: 1, decay: knobs[1], bass: 1, damp: damping(1.5 * knobs[2]), depth: 0.0004 * Rate, rate: 0.7, blur: 0.0075 * knobs[3]})
-	slide := ratio(2.5 * knobs[0] / 100)
+	slide := 8 * knobs[0] * max(knobs[0], -knobs[0]) / 10000 // semitones a second
+	if max(slide, -slide) < 0.02 {
+		slide = 0 // grains this slow would never end
+	}
 	// the grain makes the way longer, and two heads that slide are softer than one
-	lost := pass(shimmerGrain/2, knobs[1]) * (1 + 0.12*min(max(knobs[0], -knobs[0])/20, 1))
+	lost := pass(shimmerGrain/2, knobs[1]) * (1 + 0.12*min(max(slide, -slide)/2, 1))
 	for c := range m.voices {
 		output := m.tank.outputs[c][:count]
 		clear(output)
-		m.voices[c].play(output, m.tank.lines[c], m.tank.at[c], slide)
+		m.voices[c].play(output, m.tank.lines[c], m.tank.at[c], ratio(slide*(m.tank.at[c]+shimmerGrain/2)/Rate))
 		for i := range output {
 			output[i] *= lost
 		}

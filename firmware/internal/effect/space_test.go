@@ -46,6 +46,91 @@ func TestDubThrows(t *testing.T) {
 	}
 }
 
+// A chord that rings on is one stroke, however its strings beat, and its echo is in time.
+func TestDubHearsStrokes(t *testing.T) {
+	strokes, count := newStrokes(), 0
+	in := strum(6, 82.4, 123.5, 164.8, 207.7, 246.9, 329.6)
+	for at := 0; at+Frames <= len(in); at += Frames {
+		if strokes.next(in[at : at+Frames]) {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("one stroke is heard as %d", count)
+	}
+	out := playWith(Find("dub-echo"), newDubEcho(), click(3), 120, map[string]float32{"time": 500, "splash": 0, "feedback": 90, "mix": 100})
+	for i := 1; i <= 3; i++ {
+		from := i*Rate/2 - Rate/20
+		if at := loudestFrame(out[:from+Rate/10], from); max(at-i*Rate/2, i*Rate/2-at) > Rate/200 {
+			t.Errorf("echo %d comes after %d ms", i, at*1000/Rate)
+		}
+	}
+}
+
+// The swell of the drum rings on longer than its repeats.
+func TestDrumSwells(t *testing.T) {
+	in := append(guitar(0.5, 220), make([]float32, 4*Rate)...)
+	var left [2]float64
+	for mode := range left {
+		out := playWith(Find("drum-echo"), Find("drum-echo").New(), in, 120, map[string]float32{"mode": float32(mode), "mix": 100})
+		left[mode] = energy(out, 3, 4) / energy(out, 0.3, 1)
+	}
+	if left[1] < 3*left[0] {
+		t.Errorf("%.2g is left of the swell and %.2g of the repeats", left[1], left[0])
+	}
+}
+
+// The square and the random wave of the rack bend the pitch by a semitone at most,
+// however slow they are.
+func TestRackSteps(t *testing.T) {
+	for wave := float32(1); wave <= 2; wave++ {
+		for _, rate := range []float32{0.3, 3} {
+			out := playWith(Find("rack-delay"), Find("rack-delay").New(), sine(440, 0.3, 8*Rate), 120,
+				map[string]float32{"wave": wave, "rate": rate, "depth": 100, "feedback": 0, "mix": 100})
+			least, most := 1000.0, 0.0
+			for at := 2 * Rate; at+Rate/20 <= len(out); at += Rate / 20 {
+				var turns float64
+				for i := at + 1; i < at+Rate/20; i++ {
+					if out[i-1] < 0 && out[i] >= 0 {
+						turns++
+					}
+				}
+				least, most = min(least, turns), max(most, turns)
+			}
+			if least < 20 || most > 24 || least == most { // 22 turns, and one for where they begin
+				t.Errorf("wave %v at %v Hz: %v to %v turns of 22", wave, rate, least, most)
+			}
+		}
+	}
+}
+
+// A phrase comes back from the tape as loud as it was, whatever becomes of it later.
+func TestTapeLoopReturns(t *testing.T) {
+	in := append(guitar(1, 110), make([]float32, 2*Rate)...)
+	for _, layers := range []float32{0, 75, 100} {
+		out := playWith(Find("tape-loop"), Find("tape-loop").New(), in, 120, map[string]float32{"time": 2, "feedback": layers, "mix": 100})
+		if louder := 10 * math.Log10(energy(out, 2, 3)/energy(in, 0, 1)); math.Abs(louder) > 3 {
+			t.Errorf("with %v %% of layers it is %.1f dB louder", layers, louder)
+		}
+	}
+}
+
+// However softly one plays, the wall of fuzz stays as far behind the guitar.
+func TestFuzzReverbFollows(t *testing.T) {
+	var levels [2]float64
+	for i, gain := range []float32{1, 0.1} {
+		in := guitar(3, 110, 165, 220)
+		for j := range in {
+			in[j] *= gain
+		}
+		left, _ := tailOf("fuzz-reverb", in, map[string]float32{"fuzz": 48})
+		levels[i] = 10 * math.Log10(energy(left, 1, 3)/energy(in, 1, 3))
+	}
+	if math.Abs(levels[0]-levels[1]) > 4 {
+		t.Errorf("loud it is %.1f dB above the guitar, and softly %.1f", levels[0], levels[1])
+	}
+}
+
 // On hold a loop stays as it is, and else it is gone half a minute after the last
 // note and does not come back with the next.
 func TestTapeLoopHoldsAndForgets(t *testing.T) {

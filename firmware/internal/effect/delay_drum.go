@@ -22,15 +22,18 @@ func init() {
 }
 
 // drumEcho records on the rim of a magnetic drum, past four heads a quarter of its
-// time apart. To repeat, the last head feeds the drum again; to swell, all that
-// play do, and their echoes pile up into a haze that keeps the beat. The drum is
-// heavy and runs evenly. Its heads are small and lose lows with every turn.
+// time apart. The last head feeds the drum again; to swell, the others that play smear
+// what it feeds, and the echoes pile up into a haze that keeps the beat. Each of them
+// is an allpass, so that all notes die away alike. The drum is heavy and runs evenly.
+// Its heads are small and lose lows with every turn.
 type drumEcho struct {
 	echo
 	line         *signal.Delay
 	reel         reel
 	turn         signal.Oscillator
-	play, again  [4]signal.Smooth
+	play         [4]signal.Smooth
+	haze         [3]*signal.Delay
+	smear        [3]signal.Smooth
 	preamplifier preamplifier
 	loop         cuts
 	split        [2]signal.OnePole
@@ -44,8 +47,14 @@ var drumHeads = [4]float32{0.2541, 0.4963, 0.7527, 1}
 // drumPlaces are where the heads stand, from 0 on the left to 1 on the right.
 var drumPlaces = [4]float32{0.25, 0.75, 0.35, 0.6}
 
+// drumHaze is how much each of the first heads takes again of what it gave.
+var drumHaze = [3]float32{0.65, -0.6, 0.55}
+
 func newDrumEcho() *drumEcho {
 	drum := &drumEcho{line: newLine(1), preamplifier: newPreamplifier(0.3)}
+	for i := range drum.haze {
+		drum.haze[i] = newLine(0.3)
+	}
 	for i := range drum.split {
 		drum.split[i].Tune(900)
 		drum.tone[i].Value = 1
@@ -63,31 +72,38 @@ func (d *drumEcho) ProcessStereo(left, right, knobs []float32, context *Context)
 		both[i] = 0.5 * (left[i] + right[i])
 	}
 	driven := d.preamplifier.drive(both[:len(left)], 1.6)
-	var play, again [4]float32
-	var sum float32
+	var play [4]float32
 	for i := range play {
 		play[i] = 1.4 * float32(math.Pow(float64(knobs[5+i]/100), 1.4))
-		sum += play[i] * float32(4-i)
 	}
 	const loud = 1.6
-	again[3] = 1
-	// in a swell the first heads feed most, and fill the gaps
-	if choice(knobs[4], 2) == 1 && sum > 0 {
-		d.gain = float32(math.Pow(float64(d.gain), 0.4)) // the ways round are shorter
-		for i := range again {
-			again[i] = play[i] * float32(4-i) / sum
+	var smear [3]float32
+	if choice(knobs[4], 2) == 1 {
+		d.gain = float32(math.Pow(float64(d.gain), 1.4)) // the way round is longer
+		for i := range smear {
+			smear[i] = min(knobs[5+i]/25, 1)
 		}
 	}
 	low, high := signal.Gain(-0.09*knobs[9]), signal.Gain(0.12*knobs[9])
 	for i := range left {
-		at := d.reel.next(d.time, 0.4) * (1 + 0.0006*(1+signal.Sine(d.turn.Next(1.4))))
+		at, turn := d.reel.next(d.time, 0.4), d.turn.Next(1.4)
 		var wetLeft, wetRight, loop float32
 		for h := range play {
-			v := ago(d.line, at*drumHeads[h])
-			loop += d.again[h].Next(again[h]) * v
+			// the drum is not quite round, so no note booms at all heads for long
+			v := ago(d.line, at*drumHeads[h]+0.0003*Rate*(1+signal.Sine(turn+0.27*float32(h))))
+			if h == 3 {
+				loop = v
+			}
 			v *= d.play[h].Next(loud * play[h])
 			wetRight += drumPlaces[h] * v
 			wetLeft += (1 - drumPlaces[h]) * v
+		}
+		for h, line := range d.haze {
+			gain := drumHaze[h]
+			past := ago(line, at*drumHeads[h])
+			v := loop + gain*past
+			line.Write(v)
+			loop = blend(loop, past-gain*v, d.smear[h].Next(smear[h]))
 		}
 		d.line.Write(signal.Tanh(d.loop.cut(driven[i] + 1.02*d.back()*loop)))
 		toneLow, toneHigh := d.tone[0].Next(low), d.tone[1].Next(high)
