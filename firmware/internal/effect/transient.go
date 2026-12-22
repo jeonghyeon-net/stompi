@@ -31,17 +31,27 @@ func (t *transient) gains(gains, left, right, knobs []float32) {
 	}
 	release, late, long, smooth := pace(30), pace(knobs[1]), pace(4000), pace(1)
 	level := signal.Gain(knobs[3])
+	mostPick, mostRing := leeway(knobs[0]), leeway(knobs[2])
 	for i := range gains {
 		now := ride(&t.peak, louder(left[i], right[i]), release)
 		t.late = min(now, max(t.late, -80)+late*(now-t.late))
 		t.long = max(now, t.long+long*(now-t.long))
-		pick := min(now-t.late, 24)
-		ring := min(1.5*(t.long-now), 24)
+		pick := min(now-t.late, mostPick)
+		ring := min(1.5*(t.long-now), mostRing)
 		decibels := knobs[0]/100*pick + knobs[2]/100*ring
 		if decibels > 0 {
-			decibels = min(decibels, 12) * awake(now)
+			decibels = min(decibels, 15) * awake(now)
 		}
 		t.gain += smooth * (decibels - t.gain)
 		gains[i] = fromDecibels(t.gain) * t.level.next(level)
 	}
+}
+
+// leeway is by how many dB a knob turned all the way changes a sound: up by less
+// than down, which leaves room for the peaks.
+func leeway(percent float32) float32 {
+	if percent > 0 {
+		return 15
+	}
+	return 24
 }
