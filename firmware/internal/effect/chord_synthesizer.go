@@ -45,9 +45,9 @@ func newChordSynthesizer() *chordSynthesizer {
 
 // play is a wave of a voice.
 func (v *chordVoice) play(wave int) float32 {
-	real, sine, part := v.real, v.sine, v.part
-	y := buzz(real, sine, part)
-	switch above := buzz(real*real-sine*sine, 2*real*sine, part*part); wave {
+	part := v.part
+	y := v.wave.buzz(part)
+	switch above := v.wave.times(v.wave).buzz(part * part); wave {
 	case 1:
 		return 1.2 * (y - part*above) // the overtones with odd numbers
 	case 2:
@@ -72,7 +72,7 @@ func (c *chordSynthesizer) sing(chord *chordVoices) (left, right float32) {
 		if part < 1 {
 			y = blend(voice.play(c.wave.from), y, part)
 		}
-		sum += voice.gain * (y + c.sub*buzz(voice.half[0], voice.half[1], 0.6))
+		sum += voice.gain * (y + c.sub*voice.half.buzz(0.6))
 	}
 	low, _, _ := c.filter.Process(sum * chord.lift)
 	low = 0.46 * signal.Tanh(2*low)

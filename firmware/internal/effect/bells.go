@@ -74,31 +74,31 @@ func (b *bells) sing(chord *chordVoices) (left, right float32) {
 	return sum, sum
 }
 
-// times returns the product of two waves on their circles, whose angles add up.
-func times(a, b [2]float32) [2]float32 {
-	return [2]float32{a[0]*b[0] - a[1]*b[1], a[0]*b[1] + a[1]*b[0]}
-}
-
-// bentWave is the sine of a wave whose phase is off by an angle.
-func bentWave(wave [2]float32, angle float32) float32 {
-	return wave[1]*signal.Sin(angle+1.5707964) + wave[0]*signal.Sin(angle)
+// bent is the sine of a wave whose phase is off by an angle of up to 6. The turn by a
+// quarter of that, taken four times, is cheaper than a sine and a cosine.
+func (c circle) bent(angle float32) float32 {
+	angle *= 0.25
+	square := angle * angle
+	turn := circle{1 - square*(1.0/2-square*(1.0/24-square*(1.0/720))), angle * (1 - square*(1.0/6-square*(1.0/120-square*(1.0/5040))))}
+	turn = turn.times(turn)
+	return c.times(turn.times(turn)).sine
 }
 
 func (b *bar) play(voice *chordVoice, sound int, hardness float32) float32 {
-	one := [2]float32{voice.real, voice.sine}
-	two := times(one, one)
-	four := times(two, two)
+	one := voice.wave
+	two := one.times(one)
+	four := two.times(two)
 	switch sound {
 	case 0:
-		tine := times(times(four, four), times(four, two))
-		return bentWave(one, 1.6*hardness*(0.35+0.65*b.crisp)*one[1]) + 0.35*hardness*b.crisp*b.crisp*tine[1]
+		tine := four.times(four).times(four.times(two)) // 14 times the pitch
+		return one.bent(1.6*hardness*(0.35+0.65*b.crisp)*one.sine) + 0.35*hardness*b.crisp*b.crisp*tine.sine
 	case 1:
-		seven := times(times(four, two), [2]float32{voice.half[0], voice.half[1]}) // 13 halves
-		return bentWave(one, 3*hardness*(0.2+0.8*b.crisp)*times(two, times(one, voice.half))[1]) + 0.25*hardness*b.crisp*seven[1]
+		clang := four.times(two).times(voice.half)
+		return one.bent(3*hardness*(0.2+0.8*b.crisp)*two.times(one).times(voice.half).sine) + 0.25*hardness*b.crisp*clang.sine
 	case 2:
-		return b.crisp * (bentWave(one, 2.5*hardness*b.crisp*b.crisp*four[1]) + 0.3*four[1]*b.crisp)
+		return b.crisp * (one.bent(2.5*hardness*b.crisp*b.crisp*four.sine) + 0.3*four.sine*b.crisp)
 	}
-	return 0.8*bentWave(two, 2.2*hardness*(0.4+0.6*b.crisp)*times(four, voice.half)[1]) + 0.35*one[1]
+	return 0.8*two.bent(2.2*hardness*(0.4+0.6*b.crisp)*four.times(voice.half).sine) + 0.35*one.sine
 }
 
 func (b *bells) ProcessStereo(left, right, knobs []float32, _ *Context) {

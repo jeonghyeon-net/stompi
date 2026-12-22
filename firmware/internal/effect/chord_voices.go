@@ -29,9 +29,30 @@ type chordVoices struct {
 	lift, step float32 // that evens them out
 }
 
+// circle is a point that turns around the middle: a wave with its cosine and its sine.
+type circle struct{ cosine, sine float32 }
+
+// times returns the product of two waves, whose angles add up.
+func (c circle) times(other circle) circle {
+	return circle{c.cosine*other.cosine - c.sine*other.sine, c.cosine*other.sine + c.sine*other.cosine}
+}
+
+func (c circle) scaled(by float32) circle { return circle{c.cosine * by, c.sine * by} }
+
+// round brings a point that is a little off back to a distance of 1.
+func (c circle) round() circle { return c.scaled(1.5 - 0.5*(c.cosine*c.cosine+c.sine*c.sine)) }
+
+func (c circle) size() float32 { return float32(math.Sqrt(float64(c.cosine*c.cosine + c.sine*c.sine))) }
+
+// circled is the point at an angle.
+func circled(angle float64) circle {
+	sine, cosine := math.Sincos(angle)
+	return circle{float32(cosine), float32(sine)}
+}
+
 // chordBand is a complex resonator, twice over.
 type chordBand struct {
-	pole, gain, first, second [2]float32
+	pole, gain, first, second circle
 }
 
 type chordVoice struct {
@@ -39,9 +60,9 @@ type chordVoice struct {
 	below       [4]int // the bands of notes that it may be a harmonic of
 	level       float32
 	heard       bool
-	real, sine  float32    // where in its period it is, on a circle
-	turn        [2]float32 // how far it goes in a frame
-	half        [2]float32 // the same an octave lower
+	wave        circle // where in its period it is
+	turn        circle // how far it goes in a frame
+	half        circle // the wave an octave lower
 	gain, slope float32
 	part        float32 // see buzz
 	age         int     // frames since its note began
@@ -63,10 +84,9 @@ func newChordVoices() chordVoices {
 		r := math.Exp(-2 * math.Pi * width / bandRate)
 		w := 2 * math.Pi * frequency / bandRate
 		g := (1 - r) * (1 - r)
-		chord.bands[k].pole = [2]float32{float32(r * math.Cos(w)), float32(r * math.Sin(w))}
-		chord.bands[k].gain = [2]float32{float32(2 * g * math.Cos(turn)), float32(2 * g * math.Sin(turn))}
+		chord.bands[k].pole, chord.bands[k].gain = circled(w).scaled(float32(r)), circled(turn).scaled(float32(2*g))
 		voice := &chord.voices[k]
-		voice.frequency, voice.real, voice.half[0] = float32(frequency), 1, 1
+		voice.frequency, voice.wave, voice.half = float32(frequency), circled(0), circled(0)
 		for i := range voice.below {
 			voice.below[i] = -1
 			for j := range k {
@@ -121,11 +141,9 @@ func (c *chordVoices) next(sample float32, touch *chordTouch, singer singer) (le
 func (c *chordVoices) ring(sample float32) {
 	for k := range c.bands {
 		band := &c.bands[k]
-		a, b := band.pole[0], band.pole[1]
-		first, second := band.first, band.second
-		x, y := a*first[0]-b*first[1]+sample*band.gain[0], a*first[1]+b*first[0]+sample*band.gain[1]
-		band.first = [2]float32{x, y}
-		band.second = [2]float32{x + a*second[0] - b*second[1], y + a*second[1] + b*second[0]}
+		first, second := band.pole.times(band.first), band.pole.times(band.second)
+		band.first = circle{first.cosine + sample*band.gain.cosine, first.sine + sample*band.gain.sine}
+		band.second = circle{second.cosine + band.first.cosine, second.sine + band.first.sine}
 	}
 }
 
@@ -144,31 +162,24 @@ func (c *chordVoices) hear(sample float32, touch *chordTouch) {
 	for _, k := range c.playing[:c.count] {
 		voice, band := &c.voices[k], &c.bands[k]
 		// on by a frame, and a little towards the phase of the band
-		real, sine := voice.real*voice.turn[0]-voice.sine*voice.turn[1], voice.real*voice.turn[1]+voice.sine*voice.turn[0]
+		wave := voice.wave.times(voice.turn)
 		if voice.heard && fresh {
-			x, y := band.second[0], band.second[1]
-			size := 1 / float32(math.Sqrt(float64(x*x+y*y+1e-18)))
-			x, y = x*size, y*size
+			own := band.second.scaled(1 / (band.second.size() + 1e-9))
 			// how far it is off, as the sine of the angle
-			off := y*real - x*sine
-			if x*real+y*sine < 0 {
+			off := own.sine*wave.cosine - own.cosine*wave.sine
+			if own.cosine*wave.cosine+own.sine*wave.sine < 0 {
 				off = float32(math.Copysign(1, float64(off)))
 			}
 			// quickly at first, and then too slowly for the strings beside it
-			pace := 0.012 + 0.2/(1+float32(voice.age)*float32(voice.age)*(1.0/200/200))
-			real, sine = real-pace*off*sine, sine+pace*off*real
-			pace *= 0.15 * pace
-			voice.turn[0], voice.turn[1] = voice.turn[0]-pace*off*voice.turn[1], voice.turn[1]+pace*off*voice.turn[0]
-			size = 1.5 - 0.5*(voice.turn[0]*voice.turn[0]+voice.turn[1]*voice.turn[1])
-			voice.turn[0], voice.turn[1] = voice.turn[0]*size, voice.turn[1]*size
+			age := float32(voice.age) * (1.0 / 200)
+			pace := 0.012 + 0.2/(1+age*age)
+			wave = wave.times(circle{1, pace * off})
+			voice.turn = voice.turn.times(circle{1, 0.15 * pace * pace * off}).round()
 		}
-		size := 1.5 - 0.5*(real*real+sine*sine)
-		voice.real, voice.sine = real*size, sine*size
+		voice.wave = wave.round()
 		// half the angle lies in the middle of the last half and what it leaves of the whole
-		x, y := voice.half[0], voice.half[1]
-		x, y = 0.5*(x+voice.real*x+voice.sine*y), 0.5*(y+voice.sine*x-voice.real*y)
-		size = 1.5 - 0.5*(x*x+y*y)
-		voice.half = [2]float32{x * size, y * size}
+		rest := voice.wave.times(circle{voice.half.cosine, -voice.half.sine})
+		voice.half = circle{0.5 * (voice.half.cosine + rest.cosine), 0.5 * (voice.half.sine + rest.sine)}.round()
 		voice.gain += voice.slope
 		voice.age++
 	}
@@ -178,8 +189,7 @@ func (c *chordVoices) hear(sample float32, touch *chordTouch) {
 func (c *chordVoices) listen(touch *chordTouch) {
 	var most float32
 	for k := range c.bands {
-		x, y := c.bands[k].second[0], c.bands[k].second[1]
-		c.voices[k].level = float32(math.Sqrt(float64(x*x + y*y)))
+		c.voices[k].level = c.bands[k].second.size()
 		most = max(most, c.voices[k].level)
 	}
 	before := c.loud
@@ -202,9 +212,8 @@ func (c *chordVoices) listen(touch *chordTouch) {
 			target = level * level / (level + 1.4*under)
 		}
 		if heard && !voice.heard && voice.gain < 1e-4 { // a new note begins where its band is
-			x, y := c.bands[k].second[0]/level, c.bands[k].second[1]/level
-			sine, cosine := math.Sincos(2 * math.Pi * float64(voice.frequency) / chordRate)
-			voice.real, voice.sine, voice.turn, voice.age = x, y, [2]float32{float32(cosine), float32(sine)}, 0
+			voice.wave, voice.age = c.bands[k].second.scaled(1/level), 0
+			voice.turn = circled(2 * math.Pi * float64(voice.frequency) / chordRate)
 		}
 		voice.heard = heard
 		now := max(voice.gain, 0)
@@ -232,18 +241,18 @@ func (c *chordVoices) listen(touch *chordTouch) {
 
 // sing adds up the first overtones of a voice, each as loud as its number says.
 func (v *chordVoice) sing(levels *[8]float32) float32 {
-	real, sine := v.real, v.sine
-	var x, y float32
+	var sum circle
 	for i := min(len(levels), int(0.42*chordRate/v.frequency)) - 1; i >= 0; i-- {
-		x, y = levels[i]+x*real-y*sine, x*sine+y*real
+		sum = sum.times(v.wave)
+		sum.cosine += levels[i]
 	}
-	return x*sine + y*real
+	return sum.times(v.wave).sine
 }
 
 // buzz is a wave with every overtone, each quieter than the last by a part, as the
 // sum of a geometric series: a throat, a reed or a saw behind a soft filter. The
 // first is as loud as a sine.
-func buzz(real, sine, part float32) float32 { return sine / (1 - part*(2*real-part)) }
+func (c circle) buzz(part float32) float32 { return c.sine / (1 - part*(2*c.cosine-part)) }
 
 // buzzing returns the part for overtones that fall by 20 dB up to a frequency.
 func buzzing(own, bright float32) float32 { return signal.Exp2(-3.3219 * own / bright) }

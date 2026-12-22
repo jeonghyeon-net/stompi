@@ -79,7 +79,7 @@ func (t *theremin) Process(samples, knobs []float32, _ *Context) {
 			t.phase--
 		}
 		part := 0.85 * t.voice.Next(knobs[4]/100) * signal.Exp2(-frequency/3000)
-		y := buzz(signal.Sine(t.phase+0.25), signal.Sine(t.phase), part) * (1 - 0.45*part)
+		y := circle{signal.Sine(t.phase + 0.25), signal.Sine(t.phase)}.buzz(part) * (1 - 0.45*part)
 		_, band, _ := t.body.Process(y)
 		samples[i] = dry + 0.065*t.hand[1]*(1+0.15*sway*t.vibrato.Value)*(y+0.8*band)
 	}

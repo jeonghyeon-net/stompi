@@ -77,9 +77,8 @@ func (c *choir) sing(chord *chordVoices) (left, right float32) {
 		if chord.tick == 0 || voice.age < 2 {
 			voice.part = buzzing(0.5*voice.frequency, c.bright)
 		}
-		real, sine, part := voice.real, voice.sine, voice.part
-		throats += voice.gain * (buzz(real, sine, part*part) + c.low*buzz(voice.half[0], voice.half[1], part) +
-			c.high*buzz(real*real-sine*sine, 2*real*sine, part*part*part*part))
+		part, wave := voice.part, voice.wave
+		throats += voice.gain * (wave.buzz(part*part) + c.low*voice.half.buzz(part) + c.high*wave.times(wave).buzz(part*part*part*part))
 	}
 	throats *= chord.lift
 	var sum float32

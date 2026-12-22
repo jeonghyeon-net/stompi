@@ -215,8 +215,8 @@ func bentBy(t *testing.T, name, parameter string, value float32) float64 {
 func TestModulationBends(t *testing.T) {
 	for at := range measured {
 		name, parameter, _ := strings.Cut(at, " ")
-		if name == "jet" || name == "hum" {
-			continue
+		if !slices.Contains([]string{"chorus", "ensemble", "vibrato"}, name) {
+			continue // another test measures it
 		}
 		p := Find(name).Parameters[knob(t, Find(name), parameter)]
 		middle := (p.Min + p.Max) / 2

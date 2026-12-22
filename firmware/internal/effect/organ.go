@@ -53,9 +53,8 @@ func (o *organ) sing(chord *chordVoices) (left, right float32) {
 	var sum float32
 	for _, k := range chord.playing[:chord.count] {
 		voice := &chord.voices[k]
-		// one and a half times the pitch
-		fifth := voice.half[0]*voice.sine + voice.half[1]*voice.real
-		sum += voice.gain * (o.bars[0]*voice.half[1] + o.bars[1]*fifth + voice.sing(&wheels))
+		fifth := voice.half.times(voice.wave) // one and a half times the pitch
+		sum += voice.gain * (o.bars[0]*voice.half.sine + o.bars[1]*fifth.sine + voice.sing(&wheels))
 	}
 	sum *= 1.9 * chord.lift
 	sum = blend(sum, 0.2*signal.Tanh(10*sum), o.drive)
