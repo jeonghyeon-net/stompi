@@ -35,6 +35,7 @@ type octaver struct {
 	rectified                signal.OnePole
 	one, two                 divider
 	in                       signal.Envelope
+	even                     signal.OnePole // its level without the beats of a chord
 	gate                     float32
 	open                     bool
 	fold                     signal.Rectifier
@@ -52,6 +53,7 @@ func newOctaver() Block {
 	octaver.up.Tune(30)
 	octaver.rectified.Tune(20)
 	octaver.in.Times(0.002, 0.05)
+	octaver.even.Tune(12)
 	octaver.melody = newMelody()
 	octaver.one.init()
 	octaver.two.init()
@@ -94,6 +96,7 @@ func (o *octaver) Process(samples, knobs []float32, _ *Context) {
 			o.single += 0.002 * (1 - o.single)
 		}
 		level := o.in.Next(value)
+		even, _ := o.even.Process(level)
 		// sputters on a fading note are worse than silence
 		if level > 0.0032 { // -50 dB
 			o.open = true
@@ -109,7 +112,7 @@ func (o *octaver) Process(samples, knobs []float32, _ *Context) {
 		// half a wave has the fundamental of the note even when the note
 		// itself has little of it, as low strings often do
 		_, half := o.rectified.Process(max(value, 0))
-		one := o.single*o.one.next(half, value, level) + (1-o.single)*0.6*level*signal.Sine(o.hum.Next(frequency/2))
+		one := o.single*o.one.next(half, value, level) + (1-o.single)*0.8*even*signal.Tanh(1.5*signal.Sine(o.hum.Next(frequency/2)))
 		two := o.two.next(one, 0.4*one, level)
 		_, octave := o.up.Process(2 * o.fold.Process(value))
 		sub, _, _ := o.tone[0].Process(o.down.Next(down)*one + 1.5*o.down2.Next(down2)*two)
@@ -126,6 +129,9 @@ type divider struct {
 	sign, flip float32
 	since      int // frames since the last period began
 	shortest   int // frames that a period may not be shorter than
+	period     float32
+	steady     bool    // whether the last period was as long as the note says
+	open       float32 // follows steady
 }
 
 func (d *divider) init() {
@@ -138,7 +144,8 @@ func (d *divider) init() {
 func (d *divider) tune(frequency float32) {
 	d.filter[0].Tune(0.8*frequency, 0.541)
 	d.filter[1].Tune(0.8*frequency, 1.307)
-	d.shortest = int(0.6 * Rate / frequency)
+	d.period = Rate / frequency
+	d.shortest = int(0.6 * d.period)
 }
 
 // next returns the note an octave down, at the level of the input: as much of
@@ -154,12 +161,19 @@ func (d *divider) next(sample, full, level float32) float32 {
 	case track > hysteresis && !d.high:
 		d.high = true
 		if d.since > d.shortest {
+			d.steady = near(float32(d.since), d.period, 0.25)
 			d.since, d.sign = 0, -d.sign
 		}
 	}
+	// a note that it does not know yet would only sputter
+	open := float32(0)
+	if d.steady && float32(d.since) < 1.5*d.period {
+		open = 1
+	}
+	d.open += 0.005 * (open - d.open)
 	// turn over in half a millisecond, near the zero crossing
 	d.flip = min(max(d.flip+d.sign*(2.0/24), -1), 1)
-	return d.flip * (0.5*track*d.scale(level) + 0.8*full)
+	return d.open * d.flip * (0.5*track*d.scale(level) + 0.8*full)
 }
 
 // scale brings the tracking signal, which the filter makes quieter, to the

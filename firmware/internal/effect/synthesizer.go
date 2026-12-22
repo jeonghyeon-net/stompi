@@ -27,6 +27,7 @@ type synthesizer struct {
 	picks      picks
 	onsets     int
 	level      signal.Envelope
+	even       float32 // the level without the beats of a chord
 	open       bool
 	fresh      bool // a string was just picked
 	gain       float32
@@ -116,7 +117,8 @@ func (s *synthesizer) Process(samples, knobs []float32, _ *Context) {
 		default:
 			s.gain = max(s.gain-1.0/(0.02*Rate), 0)
 		}
-		if s.gain == 0 {
+		if s.even += 0.0016 * (level - s.even); s.gain == 0 {
+			s.even = level
 			samples[i] = s.dry.Next(dry) * in
 			continue
 		}
@@ -143,6 +145,6 @@ func (s *synthesizer) Process(samples, knobs []float32, _ *Context) {
 		frequency := signal.Exp2(s.cutoff.Next(signal.Log2(knobs[4])) + 5*s.top.Next(knobs[6]/100)*s.sweep)
 		s.filter.Tune(min(frequency, 18000), 0.6+8*s.resonance.Next(knobs[5]/100)*s.resonance.Value)
 		output, _, _ = s.filter.Process(output)
-		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*1.4*level*s.gain*signal.Tanh(0.5*output)
+		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*1.4*s.even*s.gain*signal.Tanh(0.5*output)
 	}
 }
