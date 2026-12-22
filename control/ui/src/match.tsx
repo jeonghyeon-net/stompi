@@ -74,6 +74,7 @@ export function Match(properties: { close: () => void }) {
         near
           .flatMap(({ pack, ...more }) => (pack && more.share > 0.5 ? [{ pack, ...more }] : []))
           .sort((one, other) => other.share - one.share)
+          .filter(({ pack }, place, all) => all.findIndex((other) => other.pack === pack) === place) // its best
           .slice(0, 5),
       );
     } catch (thrown) {

@@ -771,7 +771,7 @@ nav .dot {
 
 /* A sheet over the page says it. */
 body:has(.scrim .missing) .page > .missing,
-body:has(.scrim .missing) .page > main .missing {
+body:has(.scrim .missing) .page > main .missing:not(.scrim *) {
   visibility: hidden;
 }
 

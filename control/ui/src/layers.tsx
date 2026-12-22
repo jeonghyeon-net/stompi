@@ -74,7 +74,8 @@ export function farewell(gone: () => HTMLElement) {
 }
 
 /** A name ends no line with a lonely dash. */
-export const bound = <Text,>(text: Text) => (typeof text === "string" ? text.replaceAll(" - ", " -\u00a0") : text);
+export const bound = <Text,>(text: Text) =>
+  typeof text === "string" ? text.replaceAll(" - ", " -\u2060\u00a0") : text;
 
 /**
  * A page over the others: the way back, its name once the large one is under the bar, and what else can be done. The
