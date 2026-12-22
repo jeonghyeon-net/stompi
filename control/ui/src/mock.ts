@@ -103,7 +103,11 @@ const rig = {
   catalog: `mock ${JSON.stringify(kinds).length}`,
 };
 type Saved = { folder: string; name: string; size: number; source?: Source; presets: number[] };
-const source = (title: string, creator: string, from: string, to: string): Source =>
+/** What one of the tones has for a photograph. The others have none. */
+const photograph = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><linearGradient id="a" x2="1" y2="1"><stop stop-color="#31507a"/><stop offset="1" stop-color="#12181f"/></linearGradient><rect width="400" height="300" fill="url(#a)"/><rect x="60" y="70" width="280" height="160" rx="10" fill="#111"/><rect x="72" y="120" width="256" height="98" fill="#333"/></svg>',
+)}`;
+const source = (title: string, creator: string, image?: string): Source =>
   ({
     tone: title.length,
     model: title.length,
@@ -115,7 +119,7 @@ const source = (title: string, creator: string, from: string, to: string): Sourc
     architecture: "2",
     license: "cc-by",
     url: "https://example.com",
-    image: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><linearGradient id="a" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient><rect width="400" height="300" fill="url(#a)"/><rect x="60" y="70" width="280" height="160" rx="10" fill="#111"/><rect x="72" y="120" width="256" height="98" fill="#333"/></svg>`)}`,
+    image,
   }) as Source;
 const files: Saved[] = mode("empty")
   ? []
@@ -124,7 +128,7 @@ const files: Saved[] = mode("empty")
         folder: "models",
         name: "Bright crunch.nam",
         size: 296000,
-        source: source("Bright Crunch 50", "Studio Eleven", "#a2542b", "#251a3a"),
+        source: source("Bright Crunch 50", "Studio Eleven"),
         presets: [2, 4],
       },
       { folder: "models", name: "Clean twin.nam", size: 58000, presets: [] },
@@ -132,7 +136,7 @@ const files: Saved[] = mode("empty")
         folder: "impulses",
         name: "4x12 V30.wav",
         size: 144000,
-        source: { ...source("4x12 V30", "North Light", "#2b5a72", "#141a20"), name: "Edge of the cone", gear: "cab" },
+        source: { ...source("4x12 V30", "North Light"), name: "Edge of the cone", gear: "cab" },
         presets: [2],
       },
       { folder: "impulses", name: "1x12 open back.wav", size: 96000, presets: [] },
@@ -144,7 +148,7 @@ const files: Saved[] = mode("empty")
           name: `${title} - ${name}.nam`,
           size: 296000,
           source: {
-            ...source(title, "A creator with a rather long name", "#31507a", "#12181f"),
+            ...source(title, "A creator with a rather long name", photograph),
             tone: 7,
             model: 700 + index,
             name,
