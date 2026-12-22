@@ -92,10 +92,9 @@ type split struct {
 }
 
 func (s *split) tune() {
-	hz := s.at.hz()
-	s.first.Tune(hz, math.Sqrt2/2)
-	s.lows.Tune(hz, math.Sqrt2/2)
-	s.highs.Tune(hz, math.Sqrt2/2)
+	s.first.Tune(s.at.hz(), math.Sqrt2/2)
+	s.lows.Follow(&s.first)
+	s.highs.Follow(&s.first)
 }
 
 // parts returns the lows and the highs of a frame.
@@ -175,15 +174,18 @@ func turned(percent, from, to float32) float32 {
 	return from * dsp.Exp2(percent/100*dsp.Log2(to/from))
 }
 
-// glide moves a frequency in octaves, by the frame, in about 20 ms.
+// glide moves a frequency in octaves, in steps of some frames, in about 20 ms.
 type glide struct {
 	now, to float32 // log2 Hz
 	ready   bool
+	frame   int
 }
+
+const glideStep = 8 // frames
 
 // aim sets where it glides to, and reports whether it moved there at once.
 func (g *glide) aim(hz float32) bool {
-	g.to = float32(math.Log2(float64(hz)))
+	g.to = dsp.Log2(hz)
 	if !g.ready {
 		g.now, g.ready = g.to, true
 		return true
@@ -197,15 +199,16 @@ func (g *glide) next() bool {
 	if d == 0 {
 		return false
 	}
-	if d < 1e-4 && d > -1e-4 {
+	if g.frame++; g.frame%glideStep != 0 {
+		return false
+	}
+	if g.now += 0.001 * glideStep * d; d < 1e-4 && d > -1e-4 {
 		g.now = g.to
-	} else {
-		g.now += 0.001 * d
 	}
 	return true
 }
 
-func (g *glide) hz() float32 { return float32(math.Exp2(float64(g.now))) }
+func (g *glide) hz() float32 { return dsp.Exp2(g.now) }
 
 // swap turns a switch of a drive while its sound is out: it fades out over
 // 5 ms, turns, and fades back in, as two sounds of different shapes would

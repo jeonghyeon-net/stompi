@@ -1,10 +1,6 @@
 package effect
 
-import (
-	"math"
-
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
-)
+import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 // slab is how many frames the reverbs work on at a time. No loop in them is
 // shorter, so each step runs over a whole block at once, which is what makes
@@ -92,8 +88,8 @@ func (t *tank) read(n int, u tuning) {
 		t.at[c] = to
 	}
 	// long tails pile up: keep most of that away from the level
-	once := float64(pass(0.5*(t.lengths[0]+t.lengths[3])*t.size, u.decay))
-	level := 0.9 * float32(math.Pow(1-once*once, 0.3))
+	once := pass(0.5*(t.lengths[0]+t.lengths[3])*t.size, u.decay)
+	level := 0.9 * dsp.Exp2(0.3*dsp.Log2(1-once*once))
 	if t.level == 0 {
 		t.level = level
 	}

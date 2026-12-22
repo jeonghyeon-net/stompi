@@ -22,6 +22,11 @@ func (f *SVF) Tune(hz, q float32) {
 	f.a3 = f.g * f.a2
 }
 
+// Follow takes the frequency and the resonance of another filter.
+func (f *SVF) Follow(other *SVF) {
+	f.g, f.k, f.a1, f.a2, f.a3 = other.g, other.k, other.a1, other.a2, other.a3
+}
+
 // Process filters a frame and returns its low, band and high pass outputs.
 func (f *SVF) Process(x float32) (low, band, high float32) {
 	v3 := x - f.s2

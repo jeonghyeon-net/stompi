@@ -131,8 +131,7 @@ func alias(f func(float32) float32, amplitude, hz float64) float64 {
 }
 
 func TestClippers(t *testing.T) {
-	var soft SoftClip
-	soft.Knees(1, 0.5)
+	soft := SoftClip{Up: 1, Down: 0.5}
 	var rectifier Rectifier
 	// slowly, they follow their curves, half a frame late
 	for i := range 2000 {

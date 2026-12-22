@@ -63,16 +63,16 @@ func (a *acoustic) Process(x, p []float32, c *Context)          { a.play([][]flo
 func (a *acoustic) ProcessStereo(l, r, p []float32, c *Context) { a.play([][]float32{l, r}, p) }
 
 func (a *acoustic) tune() {
-	a.length = a.size.hz()
 	for i := range a.sides {
 		for j, w := range woods {
-			a.sides[i].wood[j].Tune(w.hz/a.length, w.q)
+			a.sides[i].wood[j].Tune(w.hz/a.size.hz(), w.q)
 		}
 	}
 }
 
 func (a *acoustic) play(sides [][]float32, p []float32) {
 	if a.size.aim(p[1] / 100) {
+		a.length = p[1] / 100
 		a.tune()
 	}
 	top := dsp.DB(p[3]) - 1
@@ -80,6 +80,7 @@ func (a *acoustic) play(sides [][]float32, p []float32) {
 		if a.size.next() {
 			a.tune()
 		}
+		a.length += 0.001 * (p[1]/100 - a.length)
 		heard := center(sides, i)
 		level := a.follower.next(heard)
 		pluck := max(level-a.slow.Next(heard), 0) / (level + 0.001)

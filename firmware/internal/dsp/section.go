@@ -52,6 +52,16 @@ func (shape Shape) At(hz, q, decibels float32) Curve {
 	case HighPass:
 		band, low = -k, -1
 	}
+	return mixed(g, k, x, band, low)
+}
+
+// Notch returns a curve that takes away a part of what is around a frequency.
+func Notch(hz, q, part float32) Curve {
+	return mixed(Tan(math.Pi*min(hz, 0.49*Rate)/Rate), 1/q, 1, -part/q, 0)
+}
+
+// mixed is the curve of a filter whose input, band and low pass are added up.
+func mixed(g, k, x, band, low float32) Curve {
 	a1 := 1 / (1 + g*(g+k))
 	a2 := g * a1
 	a3 := g * a2
