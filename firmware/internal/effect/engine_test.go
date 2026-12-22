@@ -2,7 +2,9 @@ package effect
 
 import (
 	"math"
+	"runtime"
 	"testing"
+	"time"
 )
 
 // block makes a block of stereo frames of a sine, as the converters send.
@@ -142,5 +144,39 @@ func TestEngineMute(t *testing.T) {
 	loudest(20)
 	if m := loudest(10); m < 1<<29 {
 		t.Errorf("unmuted, the output only reaches %d", m)
+	}
+}
+
+// Once a chain plays, neither the audio loop nor its helpers make garbage,
+// whatever the blocks are.
+func TestEngineDoesNotAllocate(t *testing.T) {
+	kinds := Kinds()
+	for first := 0; first < len(kinds); first += 6 {
+		chain := &Chain{}
+		for i, kind := range kinds[first:min(first+6, len(kinds))] {
+			slot := NewSlot(uint32(i+1), kind, kind.New(), true, nil)
+			slot.cost = 200 * time.Microsecond // so that several cores work on it
+			chain.Slots = append(chain.Slots, slot)
+		}
+		for _, slot := range chain.Twins() {
+			slot.Twin = slot.Kind.New()
+		}
+		engine := NewEngine()
+		engine.Use(chain, false)
+		var phase float64
+		frames, listen := block(Frames, &phase, 0.2), func([]float32) {}
+		for range 100 {
+			engine.Run(frames, listen)
+		}
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		for range 500 {
+			engine.Run(frames, listen)
+		}
+		runtime.ReadMemStats(&after)
+		if n := after.Mallocs - before.Mallocs; n > 50 { // the runtime makes a few
+			t.Errorf("%d allocations in 500 blocks of %s to %s", n, chain.Slots[0].Kind.Name, chain.Slots[len(chain.Slots)-1].Kind.Name)
+		}
+		engine.crew.take(&Chain{}, plan{stages: 1}) // the helpers may go
 	}
 }
