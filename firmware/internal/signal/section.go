@@ -60,6 +60,15 @@ func Notch(frequency, quality, part float32) Curve {
 	return mixed(Tan(math.Pi*min(frequency, 0.49*Rate)/Rate), 1/quality, 1, -part/quality, 0)
 }
 
+// Ratio returns the curve of an analog circuit whose response is one polynomial over
+// another, each given by its constant, its slope and its curve against s.
+func Ratio(above, below [3]float32) Curve {
+	frequency := root(below[0] / below[2])
+	k := below[1] * frequency / below[0]
+	low, band, high := above[0]/below[0], above[1]*frequency/below[0], above[2]/below[2]
+	return mixed(Tan(min(frequency/(2*Rate), 1.5)), k, high, band-k*high, low-high)
+}
+
 // mixed is the curve of a filter whose input, band and low pass are added up.
 func mixed(g, k, input, band, low float32) Curve {
 	a1 := 1 / (1 + g*(g+k))

@@ -160,6 +160,8 @@
     "Giannoulis",
     "Hadamard",
     "Hann",
+    "humbucker",
+    "humbuckers",
     "Huovilainen",
     "JAES",
     "jeonghyeon",
@@ -181,6 +183,7 @@
     "oversampled",
     "Pakarinen",
     "Pisound",
+    "Politzer",
     "raspi",
     "Reiss",
     "Schafer",
@@ -200,7 +203,8 @@
     "WSOLA",
     "Wyvill",
     "Yeh",
-    "Zavalishin"
+    "Zavalishin",
+    "Zollner"
   ],
   "overrides": [
     {
