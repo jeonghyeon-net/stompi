@@ -66,17 +66,16 @@ func (c *Chain) slowest(plan plan) (longest time.Duration) {
 	return longest
 }
 
-// What the pedal has. The cores wait for the memory once the blocks go through
-// more than the caches hold, 3.5 MB for three cores: measured with 12 to 21
-// models, the slowest stage takes 37.5 % of a block's time for each MB over 1.76.
-// 13 models of 286 KB play, and 14 have blocks that take longer than they last.
-// Each model costs some more, whatever its size: 37 of 106 KB were far too much.
-// What streams by is never in the caches, so it counts more than its size: 12
-// reverbs of 10 s play, and 16 are too much.
+// What the pedal has. The cores wait for the memory once the blocks go through more than
+// the caches hold, and each model costs some more, whatever its size. Measured on the
+// pedal, the slowest stage takes at most three quarters of a block's time with 13 models
+// of 286 KB, 12 of 303 KB, 28 of 104 KB or 42 of 56 KB, and more than all of it with 14,
+// 14, 32 or 48. What streams by is never in the caches, so it counts more than its size:
+// 12 reverbs of 10 s play, and 16 are too much.
 const (
-	caches    = 4200 << 10
-	apiece    = 74 << 10
-	streaming = 2.8
+	caches    = 4650 << 10
+	apiece    = 60 << 10
+	streaming = 3.1
 	allowed   = 3 * Frames * time.Second / Rate / 4
 )
 
@@ -90,10 +89,12 @@ func (c *Chain) Full() float32 {
 		all += quick
 		longest = max(longest, quick)
 		if large, ok := slot.Block.(large); ok {
+			extra := apiece
 			for _, part := range large.memory(slot.Get) {
 				if len(part) > 0 && !shared[&part[0]] {
 					shared[&part[0]] = true
-					memory += (4*len(part) + apiece) * blocks
+					memory += (4*len(part) + extra) * blocks
+					extra = 0
 				}
 			}
 		}
