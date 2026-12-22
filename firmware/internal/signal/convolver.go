@@ -2,6 +2,7 @@ package signal
 
 import (
 	"runtime"
+	"slices"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 )
@@ -15,7 +16,6 @@ import (
 // for its work, which is spread evenly over them. What comes out does not
 // depend on how many frames Process takes at a time.
 type Convolver struct {
-	*plan
 	response *Response // what is, or will be, played
 	head     [2][]float32
 	fade     int // frames into the change from head[0] to head[1]
@@ -33,39 +33,76 @@ const (
 	change   = 512 // the frames that a fade to another response takes at least
 )
 
-// plan is how a response is cut up.
-type plan struct{ sizes []size }
+// Plan is how responses are cut up.
+type Plan struct {
+	sizes []size
+	least int // taps that the past is always kept for
+}
 
 // size is partitions of n frames, the first of them 2n into the response.
 type size struct{ n, parts int }
 
-// Response is an impulse response made ready for a Convolver.
+// Response is an impulse response made ready for any number of convolvers.
 type Response struct {
+	sizes  []size // with as many partitions as it needs of the past
 	head   []float32
 	levels [][]float32 // the spectra of its partitions, sixteen bins of each after another
 }
 
-// NewConvolver makes a convolver that plays a response, and has room for ones
-// of up to room taps later.
-func NewConvolver(ir []float32, room int) *Convolver {
-	return newConvolver(&plan{cut(max(len(ir), room), smallest).sizes}, nil, ir)
-}
+// NewPlan finds the cheapest partitions for responses of up to room taps, and
+// often of up to least. Going to a longer one than that, the sound from longer
+// ago than was kept is missing.
+func NewPlan(least, room int) Plan { return Plan{cut(room, smallest).sizes, least} }
 
-// Twin returns a convolver of its own that shares the response, for another
-// channel.
-func (c *Convolver) Twin() *Convolver { return newConvolver(c.plan, c.response, nil) }
-
-func newConvolver(p *plan, r *Response, ir []float32) *Convolver {
-	c := &Convolver{plan: p, past: make([]float32, headTaps+1024)}
-	if r == nil {
-		r = c.Prepare(ir)
-	}
-	c.response = r
-	c.head[0], c.at = r.head, headTaps
-	for i, s := range p.sizes {
-		c.levels = append(c.levels, newLevel(s, r.levels[i]))
+// NewConvolver makes a convolver that plays a response.
+func NewConvolver(r *Response) *Convolver {
+	c := &Convolver{response: r, past: make([]float32, headTaps+1024), at: headTaps}
+	c.head[0] = r.head
+	for i, past := range r.Past(nil) {
+		c.levels = append(c.levels, newLevel(r.sizes[i], past, r.levels[i]))
 	}
 	return c
+}
+
+// Past makes room for the spectra of the past that a response needs, where the
+// one before it needs more or less.
+func (r *Response) Past(before *Response) [][]float32 {
+	all := make([][]float32, len(r.sizes))
+	for i, s := range r.sizes {
+		if before == nil || before.sizes[i] != s {
+			all[i] = gentle.Make[float32](s.parts * 2 * s.n)
+		}
+	}
+	return all
+}
+
+// needed is the partitions of the past for a response of some taps, in quarters
+// of them all, so that a slightly longer one finds its room.
+func (p Plan) needed(taps int) []size {
+	all := slices.Clone(p.sizes)
+	for i, s := range all {
+		quarter := (s.parts + 3) / 4
+		parts := (s.partsOf(max(taps, p.least)) + quarter - 1) / quarter * quarter
+		all[i].parts = min(max(parts, 1), s.parts)
+	}
+	return all
+}
+
+// partsOf is how many of the partitions a response of some taps fills.
+func (s size) partsOf(taps int) int { return min(max(taps-s.n-1, 0)/s.n, s.parts) }
+
+// Size returns the bytes of a response of some taps, those that each convolver
+// of it has for itself, and how many of both it goes through in frames.
+func (p Plan) Size(taps, frames int) (response, own, streamed int) {
+	for i, s := range p.needed(taps) {
+		parts := p.sizes[i].partsOf(taps)
+		response += parts * 8 * s.n
+		own += (s.parts + 8) * 8 * s.n
+		// the products, two FFTs whose passes read and write, and what is around them
+		around := (4*passes(2*s.n) + 4) * 8 * s.n
+		streamed += (2*parts*8*s.n + around) * min(frames, s.n) / s.n
+	}
+	return response, own, streamed
 }
 
 type division struct {
@@ -94,13 +131,13 @@ func cut(taps, n int) (best division) {
 
 // Prepare makes a response ready. It may take a while, outside of the audio
 // loop.
-func (c *Convolver) Prepare(ir []float32) *Response {
-	r := &Response{head: make([]float32, headTaps)}
+func (p Plan) Prepare(ir []float32) *Response {
+	r := &Response{sizes: p.needed(len(ir)), head: make([]float32, headTaps)}
 	copy(r.head, ir)
-	for _, s := range c.sizes {
+	for _, s := range p.sizes {
 		n := 2 * s.n
 		rest := ir[min(len(ir), n):]
-		parts := min(s.parts, (len(rest)+s.n-1)/s.n)
+		parts := s.partsOf(len(ir))
 		h := gentle.Make[float32](parts * n)
 		fft, frame, spectrum := NewFFT(n), make([]float32, n), make([]float32, n)
 		for p := range parts {
@@ -119,9 +156,17 @@ func (c *Convolver) Prepare(ir []float32) *Response {
 	return r
 }
 
-// Use goes over to another response that Prepare made, while the sound rings
-// on: each partition fades to the new one as its turn comes.
-func (c *Convolver) Use(r *Response) { c.response = r }
+// Use goes over to another response of the same plan, with the Past that it
+// needs after the last one, while the sound rings on: each partition fades to
+// the new one as its turn comes.
+func (c *Convolver) Use(r *Response, past [][]float32) {
+	c.response = r
+	for i, room := range past {
+		if room != nil {
+			c.levels[i].wanted = room
+		}
+	}
+}
 
 // Process convolves x in place.
 func (c *Convolver) Process(x []float32) {
@@ -147,7 +192,7 @@ func (c *Convolver) Process(x []float32) {
 			var to [smallest]float32
 			fir(&to[0], &c.past[c.at], &c.head[1][0], m, headTaps)
 			for i, v := range out {
-				c.fade++
+				c.fade = min(c.fade+1, change)
 				out[i] = v + (to[i]-v)*float32(c.fade)/change
 			}
 			if c.fade == change {
@@ -172,6 +217,9 @@ type level struct {
 	fft      *FFT
 	past     []float32    // the spectra of the last parts blocks, kept as those of a Response
 	at       int          // the newest of them
+	wanted   []float32    // the room to keep them in from when it can be
+	before   []float32    // the room they were in, while they move from it
+	start    int          // the newest in there
 	frames   [3][]float32 // the block before and the one coming in; the next one; the one in work
 	now      int          // which of frames comes in
 	fill     int          // frames of it
@@ -186,9 +234,9 @@ type level struct {
 	total    int
 }
 
-func newLevel(s size, h []float32) *level {
+func newLevel(s size, past, h []float32) *level {
 	n := 2 * s.n
-	l := &level{size: s, fft: NewFFT(n), past: gentle.Make[float32](s.parts * n), spectrum: make([]float32, n), from: h}
+	l := &level{size: s, fft: NewFFT(n), past: past, wanted: past, spectrum: make([]float32, n), from: h}
 	for i := range l.frames {
 		l.frames[i] = make([]float32, n)
 	}
@@ -233,6 +281,12 @@ func (l *level) next(h []float32) {
 	}
 	l.now, l.fill = (l.now+1)%3, 0
 	l.at = (l.at + l.parts - 1) % l.parts
+	l.before = nil
+	// less room has to wait until nothing longer plays
+	if more := len(l.wanted) - len(l.past); more > 0 || more < 0 && l.fades[0] == 0 {
+		l.before, l.start = l.past, l.at
+		l.past, l.at, l.parts = l.wanted, 0, len(l.wanted)/(2*l.n)
+	}
 	l.step, l.unit, l.done, l.total = 0, 0, 0, 0
 	for i := range l.steps() {
 		l.total += l.cost(i) * l.fft.units
@@ -268,7 +322,7 @@ func (l *level) cost(step int) int {
 		return 3
 	}
 	if step == passes {
-		return 6
+		return 6 + len(l.before)/(4*l.n)
 	}
 	_, i, h := l.kind(step)
 	switch {
@@ -313,6 +367,9 @@ func (l *level) run(from, to int) {
 	case l.step == passes:
 		f.part(l.spectrum, from, to)
 		for b := from * 8; b < to*8; b += 32 {
+			if l.before != nil {
+				l.move(b)
+			}
 			copy(l.past[b*l.parts+l.at*32:], l.spectrum[b:b+32])
 		}
 		return
@@ -342,6 +399,26 @@ func (l *level) run(from, to int) {
 		// the first half is of the block before
 		if from = max(from, f.units/2); from < to {
 			swap(&l.making[side][8*from-l.n], &f.result()[8*from], to-from)
+		}
+	}
+}
+
+// move copies sixteen bins of the past from the room before, but for the newest,
+// which is still to come. In more room the oldest come in quieter, or what a late
+// tap makes of them would start with a click.
+func (l *level) move(b int) {
+	parts := len(l.before) / (2 * l.n)
+	quieter := min(16, parts)
+	if l.parts <= parts {
+		quieter = 0
+	}
+	for i := 1; i < min(parts, l.parts); i++ {
+		to := l.past[b*l.parts+i*32:][:32]
+		copy(to, l.before[b*parts+(l.start+i)%parts*32:])
+		if left := parts - i; left < quieter {
+			for bin := range to {
+				to[bin] *= float32(left) / float32(quieter)
+			}
 		}
 	}
 }

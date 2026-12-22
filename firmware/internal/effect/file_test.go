@@ -19,7 +19,7 @@ func knobs(t *testing.T, k *Kind, load func(knob string) Block, values map[strin
 			b := load(param.Name)
 			s := NewSlot(1, k, b, true, p)
 			s.Warm()
-			shaped(b)
+			ready(b)
 			return heard(s)
 		}
 		if len(param.Choices) > 0 {
@@ -60,8 +60,8 @@ func contains(all []string, s string) bool {
 	return false
 }
 
-// shaped waits until a block has made the responses that its knobs ask for.
-func shaped(b Block) {
+// ready waits until a block has made the responses that its knobs ask for.
+func ready(b Block) {
 	var r *responses
 	switch b := b.(type) {
 	case *cabinet:

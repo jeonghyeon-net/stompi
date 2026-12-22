@@ -94,6 +94,13 @@ func (w *widened) Load(name string, data []byte) error {
 	return nil
 }
 
+func (w *widened) holds(knob func(int) float32) (map[any]int, int) {
+	if h, ok := w.Stereo.(holder); ok {
+		return h.holds(knob)
+	}
+	return nil, 0
+}
+
 // Loader is a block that plays from a file, such as a model of an amp or an
 // impulse response. Load runs before the block joins the chain.
 type Loader interface {

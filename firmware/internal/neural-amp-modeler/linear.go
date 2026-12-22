@@ -41,6 +41,7 @@ func newLinear(config json.RawMessage, w []float32, step float64) (*linear, erro
 	if c.In == c.Out {
 		responses = 1
 	}
+	var response *signal.Response
 	for range responses {
 		h := r.take(c.Field)
 		if step != 1 {
@@ -50,10 +51,11 @@ func newLinear(config json.RawMessage, w []float32, step float64) (*linear, erro
 			}
 		}
 		l.taps = max(len(h), 1)
-		l.paths = append(l.paths, signal.NewConvolver(h, 0))
+		response = signal.NewPlan(0, len(h)).Prepare(h)
+		l.paths = append(l.paths, signal.NewConvolver(response))
 	}
 	for len(l.paths) < max(c.In, c.Out) {
-		l.paths = append(l.paths, l.paths[0].Twin())
+		l.paths = append(l.paths, signal.NewConvolver(response))
 	}
 	if c.Bias {
 		if c.In == c.Out {

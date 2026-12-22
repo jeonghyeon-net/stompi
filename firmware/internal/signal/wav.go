@@ -13,7 +13,8 @@ import (
 // ReadWAV returns the channels of a WAV file, from -1 to 1, and its rate: PCM of
 // 8, 16, 24 or 32 bits, or floating point of 32 or 64, plain or in
 // WAVE_FORMAT_EXTENSIBLE. Of more channels than two it takes the first two, but
-// all of four. It reads no more than most seconds. Files are often not what
+// all of four. It reads no more than most seconds, or
+// as many numbers as that is at 192 kHz. Files are often not what
 // their headers say, so it takes what there is.
 func ReadWAV(data []byte, most int) ([][]float32, int, error) {
 	if len(data) < 12 || string(data[8:12]) != "WAVE" || !slices.Contains([]string{"RIFF", "RF64", "BW64"}, string(data[:4])) {
@@ -73,7 +74,7 @@ func ReadWAV(data []byte, most int) ([][]float32, int, error) {
 		all = make([][]float32, 4)
 	}
 	for c := range all {
-		x, at := gentle.Make[float32](min(len(samples)/frame, most*rate)), c*bits/8
+		x, at := gentle.Make[float32](min(len(samples)/frame, most*min(rate, 192000))), c*bits/8
 		for part := range gentle.Pieces(x) {
 			for i := range part {
 				v := read(samples[at:])

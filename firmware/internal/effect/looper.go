@@ -59,6 +59,10 @@ type looper struct {
 
 func newLooper() Block { return &looper{tape: gentle.Make[float32](longestLoop + fade)} }
 
+func (k *looper) holds(func(int) float32) (map[any]int, int) {
+	return map[any]int{k: 4 * len(k.tape)}, 0
+}
+
 func (k *looper) Process(x, p []float32, c *Context) {
 	want := choice(p[0], 5)
 	if !k.started {

@@ -1,6 +1,7 @@
 package effect
 
 import (
+	"runtime/debug"
 	"sync/atomic"
 	"time"
 
@@ -67,16 +68,19 @@ func (c *Chain) slowest(p plan) (longest time.Duration) {
 // more than the caches hold, 3.5 MB for three cores: measured with 12 to 21
 // models, the slowest stage takes 37.5 % of a block's time for each MB over 1.76.
 // 13 models of 286 KB play, and 14 have blocks that take longer than they last.
+// What streams by is never in the caches, so it counts more than its size: 12
+// reverbs of 10 s play, and 16 are too much.
 const (
-	caches  = 15 << 18
-	allowed = 3 * Frames * time.Second / Rate / 4
+	caches    = 15 << 18
+	streaming = 2.5
+	allowed   = 3 * Frames * time.Second / Rate / 4
 )
 
 // Full is how much of the pedal the chain takes with all its blocks on: more
 // than 1 is too much.
 func (c *Chain) Full() float32 {
 	var all, longest time.Duration
-	memory, shared := 0, map[*float32]bool{}
+	memory, streamed, shared := 0, 0, map[*float32]bool{}
 	for s, blocks := range c.blocks {
 		quick := s.quick * time.Duration(blocks)
 		all += quick
@@ -89,8 +93,44 @@ func (c *Chain) Full() float32 {
 				}
 			}
 		}
+		if b, ok := s.Block.(holder); ok {
+			_, some := b.holds(s.Get)
+			streamed += some * blocks
+		}
 	}
-	return max(float32(max(all/most, longest))/float32(allowed), float32(memory)/caches)
+	touched := float32(memory) + streaming*float32(streamed)
+	return max(float32(max(all/most, longest))/float32(allowed), touched/caches, Held(c))
+}
+
+// holder is a block that needs so much memory that the pedal may run out of it:
+// how many bytes of what, some of which it may share with others, and how many
+// it goes through for each block of sound. It depends on its knobs, and not on
+// what is made already.
+type holder interface {
+	holds(knob func(int) float32) (memory map[any]int, streamed int)
+}
+
+// Held is how much chains have of the memory that one may take: a quarter of
+// what the program may use before it collects garbage without end. So two
+// chains, of which one goes and one comes, leave room for all the rest.
+func Held(chains ...*Chain) float32 {
+	known, all := map[any]bool{}, 0
+	for _, chain := range chains {
+		for s, blocks := range chain.blocks {
+			b, ok := s.Block.(holder)
+			if !ok {
+				continue
+			}
+			memory, _ := b.holds(s.Get)
+			for what, bytes := range memory {
+				if !known[what] {
+					known[what] = true
+					all += bytes * blocks
+				}
+			}
+		}
+	}
+	return float32(all) / float32(debug.SetMemoryLimit(-1)/4)
 }
 
 // large is a block that goes through so much memory all the time that the caches

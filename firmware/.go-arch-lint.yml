@@ -6,7 +6,7 @@
 #   sound                                            the audio loop
 #   effect, pisound, wifi, bluetooth-low-energy      blocks and chips
 #   signal, neural-amp-modeler, service, midi, proto what the others share
-#   gentle                                           memory without a rush
+#   gentle, shared                                   memory without a rush, and once for all
 #
 # A new library or a new way between the parts has to be added here.
 version: 3
@@ -28,6 +28,7 @@ components:
   effect: { in: internal/effect }
   signal: { in: internal/signal }
   gentle: { in: internal/gentle }
+  shared: { in: internal/shared }
   neural-amp-modeler: { in: internal/neural-amp-modeler }
   debug: { in: internal/debug }
   update: { in: internal/update }
@@ -52,10 +53,10 @@ deps:
     mayDependOn: [effect, pisound, service, proto]
     canUse: [go-raspi5, protobuf]
   effect:
-    mayDependOn: [gentle, neural-amp-modeler, signal]
+    mayDependOn: [gentle, neural-amp-modeler, shared, signal]
     canUse: [go-raspi5]
   signal:
-    mayDependOn: [gentle]
+    mayDependOn: [gentle, shared]
   neural-amp-modeler:
     mayDependOn: [gentle, signal]
   debug:

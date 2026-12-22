@@ -43,19 +43,22 @@ type place struct {
 }
 
 func (s *place) Load(_ string, data []byte) error {
-	h, err := signal.ReadImpulse(data)
-	if err != nil {
-		return err
-	}
 	for i := range s.line {
 		s.line[i] = signal.NewRing(Rate / 4)
 	}
-	dying := decay(h[0])
-	s.load(h, 2*len(h[0]), func(h []float32, p []float32) []float32 {
+	return s.load(data, placeRecipe)
+}
+
+var placeRecipe = &recipe{
+	sides: 2,
+	knobs: []int{2, 3, 4, 10}, // size, decay, attack and direction
+	room:  func(taps int) (least, most int) { return taps, 2 * taps },
+	taps:  func(taps int, p shape) int { return int(float64(taps) / (100 / float64(p[0]))) },
+	make: func(h []float32, p shape, file *impulse) []float32 {
 		loud := energyOf(h)
 		h = signal.Resample(h, 100/float64(p[0]))
 		// what falls by 60 dB in dying falls so in p[1] percent of it
-		slope := math.Log(1000) / (dying * float64(p[0]) / 100) * (1 - 100/float64(p[1]))
+		slope := math.Log(1000) / (file.dying * float64(p[0]) / 100) * (1 - 100/float64(p[1]))
 		attack := p[2] * Rate / 1000
 		for i := range h {
 			h[i] *= float32(math.Exp(min(slope*float64(i), 3.5))) // +30 dB at most, for its noise
@@ -73,11 +76,7 @@ func (s *place) Load(_ string, data []byte) error {
 			}
 		}
 		return h
-	}, 100, 100, 0, 0)
-	if len(s.play) == 1 {
-		s.play = append(s.play, s.play[0].Twin())
-	}
-	return nil
+	},
 }
 
 func energyOf(h []float32) (sum float64) {
@@ -105,10 +104,10 @@ func decay(h []float32) float64 {
 }
 
 func (s *place) ProcessStereo(l, r, p []float32, _ *Context) {
-	if len(s.play) == 0 {
+	if s.file == nil {
 		return
 	}
-	s.shape(p[2], p[3], p[4], p[10])
+	s.turn(p)
 	n := len(l)
 	to := max(p[1]*Rate/1000, 2)
 	if !s.started {

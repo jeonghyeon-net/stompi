@@ -3,6 +3,8 @@ package signal
 import (
 	"math"
 	"math/bits"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/shared"
 )
 
 // FFT turns frames of a real sound into their spectrum and back. Its size
@@ -21,17 +23,29 @@ import (
 // run a range of units at a time, in multiples of 8.
 type FFT struct {
 	units int
+	*factors
+	work [2][]float32
+}
+
+// factors are what the passes multiply by, which all FFTs of one size share.
+type factors struct {
 	turns [][]float32 // of each pass of radix 4
 	split []float32   // e^(-2πik/n)
-	work  [2][]float32
 }
+
+var known shared.Things[int, factors]
 
 func NewFFT(n int) *FFT {
 	if n < 64 || n > 1<<21 || n&(n-1) != 0 {
 		panic("signal: FFT size")
 	}
+	all, _ := known.Get(n, func() (*factors, error) { return newFactors(n), nil })
+	return &FFT{units: n / 8, factors: all, work: [2][]float32{make([]float32, n), make([]float32, n)}}
+}
+
+func newFactors(n int) *factors {
 	m := n / 2
-	f := &FFT{units: m / 4, split: make([]float32, n), work: [2][]float32{make([]float32, n), make([]float32, n)}}
+	f := &factors{split: make([]float32, n)}
 	turn := func(k, n int) (re, im float32) {
 		s, c := math.Sincos(-2 * math.Pi * float64(k) / float64(n))
 		return float32(c), float32(s)

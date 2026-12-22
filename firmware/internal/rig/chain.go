@@ -96,6 +96,7 @@ func (r *Rig) Set(_ context.Context, request *proto.SetRequest) (*emptypb.Empty,
 		slot.Set(int(request.Param), before)
 		return service.Answer(err)
 	}
+	r.spare()
 	now := r.state.Get()
 	change := r.state.Quietly
 	if !now.Changed || now.Full != full {
@@ -126,7 +127,10 @@ func (r *Rig) Choose(_ context.Context, request *proto.ChooseRequest) (*emptypb.
 // change plays another chain, with the slots of the blocks that stay. With dip
 // it fades out and in, for a chain that changes too much to fade blocks.
 func (r *Rig) change(blocks []*proto.Block, dip bool) error {
-	chain, err := r.build(blocks, r.chain, runtime.Gosched)
+	chain, err := r.build(blocks, r.chain, func(chain *effect.Chain) error {
+		runtime.Gosched()
+		return r.fits(chain)
+	})
 	if err == nil {
 		err = r.fits(chain)
 	}
@@ -141,10 +145,12 @@ func (r *Rig) change(blocks []*proto.Block, dip bool) error {
 // than the one that plays.
 func (r *Rig) fits(chain *effect.Chain) error {
 	if full := chain.Full(); full > 1 && full > r.state.Get().Full {
-		return errors.New("too much for the pedal: remove a block, or choose a smaller model")
+		return errFull
 	}
 	return nil
 }
+
+var errFull = errors.New("too much for the pedal: remove a block, or choose a smaller model")
 
 // Guard tells the app while more than a tenth of the blocks come too late.
 func (r *Rig) Guard() {
@@ -165,6 +171,7 @@ func (r *Rig) judge(late bool) {
 func (r *Rig) play(chain *effect.Chain, dip bool, change func(*proto.RigState)) {
 	r.engine.Use(chain, dip)
 	r.chain = chain
+	r.spare()
 	r.state.Change(func(state *proto.RigState) {
 		state.Full = chain.Full()
 		change(state)
@@ -172,30 +179,40 @@ func (r *Rig) play(chain *effect.Chain, dip bool, change func(*proto.RigState)) 
 }
 
 // build makes a chain that is ready to play, with the slots that it shares with
-// another one. It changes nothing that sounds, and rests after each block.
-func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain, rest func()) (*effect.Chain, error) {
+// another one. It changes nothing that sounds. After each step rest may end it,
+// first when the block has its file, before it takes the memory to play that.
+func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain, rest func(*effect.Chain) error) (*effect.Chain, error) {
 	chain := &effect.Chain{}
 	for _, block := range blocks {
-		slot := shared.Slot(block.Id)
+		slot, known := shared.Slot(block.Id), true
 		if slot == nil {
 			var err error
 			if slot, err = r.slot(block); err != nil {
 				return nil, err
 			}
-			rest()
+			known = false
 		}
 		chain.Slots = append(chain.Slots, slot)
+		if !known {
+			if err := rest(chain); err != nil {
+				return nil, err
+			}
+		}
 	}
 	for _, slot := range chain.Twins() {
 		if slot.Twin == nil {
 			slot.Twin = r.block(slot.Kind, blocks[slices.Index(chain.Slots, slot)].File)
-			rest()
+			if err := rest(chain); err != nil {
+				return nil, err
+			}
 		}
 	}
 	for _, slot := range chain.Slots {
 		if shared.Slot(slot.ID) == nil {
 			slot.Warm()
-			rest()
+			if err := rest(chain); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return chain, nil

@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -203,7 +202,7 @@ func TestRenamedKinds(t *testing.T) {
 			t.Errorf("%q came out as %q", old, kind)
 		}
 	}
-	if _, err := rig.prepare(rig.presets[3], func() {}); err != nil {
+	if _, err := rig.prepare(rig.presets[3], bearable); err != nil {
 		t.Error(err)
 	}
 }
@@ -509,7 +508,7 @@ func BenchmarkLoad(b *testing.B) {
 		b.Fatal(err)
 	}
 	for name, before := range map[string]func(){
-		"ready": func() { rig.ahead[1], _ = rig.prepare(rig.presets[1], runtime.Gosched) },
+		"ready": func() { rig.ahead[1], _ = rig.prepare(rig.presets[1], bearable) },
 		"known": func() { clear(rig.ahead) },
 		"new":   func() { clear(rig.ahead); rig.shelf.files = nil },
 	} {

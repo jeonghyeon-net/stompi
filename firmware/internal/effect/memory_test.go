@@ -1,0 +1,88 @@
+package effect
+
+import (
+	"runtime"
+	"runtime/debug"
+	"slices"
+	"testing"
+)
+
+func live() int {
+	var memory runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&memory)
+	return int(memory.HeapAlloc)
+}
+
+// Sixteen reverbs with the same half a minute share what they can, and take what
+// Held says before they are made, also when a knob makes them longer.
+func TestHeld(t *testing.T) {
+	const budget = 1 << 30
+	defer debug.SetMemoryLimit(debug.SetMemoryLimit(4 * budget))
+	kind := Find("impulse-response-reverb")
+	file := interleave(roomIR(48000, 30, 1), roomIR(48000, 30, 2), 48000)
+	before := live()
+	chain := &Chain{}
+	for i := range 16 {
+		chain.Slots = append(chain.Slots, NewSlot(uint32(i+1), kind, load(t, kind.Name, file), true, nil))
+	}
+	compare := func(most int) {
+		t.Helper()
+		said, taken := int(Held(chain)*budget), live()-before
+		t.Logf("%d MB, %d said", taken>>20, said>>20)
+		if taken > most || taken > said*21/20 || said > taken*21/20 {
+			t.Errorf("%d MB are held, %d said", taken>>20, said>>20)
+		}
+	}
+	loaded, said := live()-before, Held(chain)
+	for _, slot := range chain.Slots {
+		slot.Warm()
+	}
+	if loaded > 14<<20 || Held(chain) != said {
+		t.Errorf("%d MB before they play, said %v and then %v", loaded>>20, said, Held(chain))
+	}
+	compare(440 << 20)
+	block := chain.Slots[0].Block
+	chain.Slots = slices.Clone(chain.Slots[:1])
+	l, r := make([]float32, Frames), make([]float32, Frames)
+	turn := func(size float32) {
+		chain.Slots[0].Set(2, size)
+		for range 2 {
+			for range 3 * 16384 / Frames { // until the longest partitions have gone over
+				chain.Process(l, r, &Context{Tempo: 120})
+			}
+			ready(block)
+		}
+		for range 3 * 16384 / Frames {
+			chain.Process(l, r, &Context{Tempo: 120})
+		}
+	}
+	turn(200)
+	compare(120 << 20)
+	turn(100)
+	compare(62 << 20)
+	runtime.KeepAlive(chain)
+	runtime.KeepAlive(file)
+}
+
+// What long responses go through counts: twelve of 10 s play on the pedal,
+// and sixteen, also of 3 s, are too much.
+func TestStreamed(t *testing.T) {
+	kind := Find("impulse-response-reverb")
+	for _, test := range []struct {
+		seconds float64
+		count   int
+		fits    bool
+	}{{0.3, 16, true}, {3, 12, true}, {3, 16, false}, {10, 12, true}, {10, 16, false}, {30, 8, true}, {30, 12, false}} {
+		file := interleave(roomIR(48000, test.seconds, 1), roomIR(48000, test.seconds, 2), 48000)
+		chain := &Chain{}
+		for i := range test.count {
+			chain.Slots = append(chain.Slots, NewSlot(uint32(i+1), kind, load(t, kind.Name, file), true, nil))
+		}
+		if full := chain.Full(); full <= 1 != test.fits {
+			t.Errorf("%d of %v s: %v", test.count, test.seconds, full)
+		} else {
+			t.Logf("%d of %v s: %.2f", test.count, test.seconds, full)
+		}
+	}
+}

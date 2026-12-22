@@ -44,14 +44,14 @@ type cabinet struct {
 	right     [MaxFrames]float32
 }
 
-func (c *cabinet) Load(_ string, data []byte) error {
-	h, err := signal.ReadImpulse(data)
-	if err != nil {
-		return err
-	}
-	c.load(h, len(h[0])+Rate/10, func(h []float32, p []float32) []float32 {
+var cabinetRecipe = &recipe{
+	sides: 1,
+	knobs: []int{8, 9, 7}, // length, phase and delay
+	room:  func(taps int) (least, most int) { return taps + Rate/10, taps + Rate/10 },
+	taps:  cabinetTaps,
+	make: func(h []float32, p shape, _ *impulse) []float32 {
 		if p[0] < 100 { // it fades out over the last half
-			h = h[:max(int(p[0]/100*float32(len(h))), 16)]
+			h = h[:cabinetTaps(len(h), shape{p[0]})]
 			half := len(h) / 2
 			for i := range half {
 				h[len(h)-1-i] *= curve(float32(i) / float32(half))
@@ -61,14 +61,22 @@ func (c *cabinet) Load(_ string, data []byte) error {
 			h = signal.MinimumPhase(h)
 		}
 		return append(make([]float32, int(p[2]*Rate/1000)), h...)
-	}, 100, 0, 0)
-	return nil
+	},
 }
 
-func (c *cabinet) stereo() bool { return len(c.play) > 1 }
+func cabinetTaps(taps int, p shape) int {
+	if p[0] < 100 {
+		taps = max(int(p[0]/100*float32(taps)), 16)
+	}
+	return taps + int(p[2]*Rate/1000)
+}
+
+func (c *cabinet) Load(_ string, data []byte) error { return c.load(data, cabinetRecipe) }
+
+func (c *cabinet) stereo() bool { return c.file != nil && len(c.file.channels) > 1 }
 
 func (c *cabinet) Process(x, p []float32, _ *Context) {
-	if len(c.play) == 0 {
+	if c.file == nil {
 		return
 	}
 	if !c.stereo() {
@@ -86,7 +94,7 @@ func (c *cabinet) Process(x, p []float32, _ *Context) {
 func (c *cabinet) ProcessStereo(l, r, p []float32, _ *Context) { c.process(p, l, r) }
 
 func (c *cabinet) process(p []float32, sides ...[]float32) {
-	c.shape(p[8], p[9], p[7])
+	c.turn(p)
 	gain, mix := signal.DB(p[0]), p[3]/100
 	if choice(p[10], 2) == 1 {
 		gain = -gain

@@ -40,12 +40,12 @@ func (r *Rig) load(place int) error {
 	next := r.ahead[place]
 	if next == nil || next.preset != r.presets[place] {
 		var err error
-		if next, err = r.prepare(r.presets[place], runtime.Gosched); err != nil {
+		if next, err = r.prepare(r.presets[place], bearable); err != nil {
 			return err
 		}
 	}
-	if next.chain.Full() > tolerance {
-		return errors.New("this preset is too much for the pedal")
+	if err := bearable(next.chain); err != nil {
+		return err
 	}
 	delete(r.ahead, place) // from now on it changes
 	r.last = 0
@@ -62,6 +62,14 @@ func (r *Rig) load(place int) error {
 	return nil
 }
 
+func bearable(chain *effect.Chain) error {
+	runtime.Gosched()
+	if chain.Full() > tolerance {
+		return errors.New("this preset is too much for the pedal")
+	}
+	return nil
+}
+
 // prepared is the chain of a preset, ready to play.
 type prepared struct {
 	preset *proto.Preset
@@ -69,7 +77,7 @@ type prepared struct {
 	chain  *effect.Chain
 }
 
-func (r *Rig) prepare(preset *proto.Preset, rest func()) (*prepared, error) {
+func (r *Rig) prepare(preset *proto.Preset, rest func(*effect.Chain) error) (*prepared, error) {
 	next := &prepared{preset: preset, blocks: protobuf.CloneOf(preset).Chain}
 	var err error
 	next.chain, err = r.build(next.blocks, &effect.Chain{}, rest)
@@ -111,12 +119,38 @@ func (r *Rig) lookAhead() {
 		if !needed {
 			continue
 		}
-		made, err := r.prepare(preset, func() { time.Sleep(2 * time.Millisecond) })
+		made, err := r.prepare(preset, func(chain *effect.Chain) error {
+			time.Sleep(2 * time.Millisecond)
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if r.held(chain) > 1 {
+				return errFull
+			}
+			return nil
+		})
 		r.mu.Lock()
 		if err == nil && wanted() && slices.Equal(files, r.files) {
 			r.ahead[next] = made
 		}
 		r.mu.Unlock()
+	}
+}
+
+// held is how much of the memory for a chain take the one that plays, those that
+// are ready and another: no more than one may, which leaves as much for a chain
+// that nobody foresaw.
+func (r *Rig) held(chain *effect.Chain) float32 {
+	all := []*effect.Chain{r.chain, chain}
+	for _, next := range r.ahead {
+		all = append(all, next.chain)
+	}
+	return effect.Held(all...)
+}
+
+// spare lets go of the chains that are ready when there is no more room for them.
+func (r *Rig) spare() {
+	if r.held(r.chain) > 1 {
+		clear(r.ahead)
 	}
 }
 

@@ -37,16 +37,19 @@ func main() {
 	goos.Exit = func(int32) { board.Reboot() }
 	board.Watchdog(panel.Watchdog)
 	// Go collects garbage only while nobody plays, see tidy, or when a good part of
-	// the memory is used: it stops the sound's cores for a moment each time.
+	// the memory is used: it stops the sound's cores for a moment each time. What
+	// may be in use lies far below the limit, see effect.Held, or the runtime would
+	// collect without end. Above it there is room for memory in pieces that are too
+	// small: without any left the program ends, and the pedal starts again.
 	garbage.SetGCPercent(-1)
-	garbage.SetMemoryLimit(int64(board.Memory() / 2))
+	garbage.SetMemoryLimit(int64(board.Memory() / 4 * 3))
 	engine := effect.NewEngine()
 	tuner := tuner.New(engine.Mute)
 	sound := sound.New(engine, tuner.Listen)
 	rig := rig.New(engine, sound.Switch)
 	debug := debug.New(sound)
 	log.SetOutput(io.MultiWriter(os.Stdout, debug))
-	log.Print("stompi ", version)
+	log.Printf("stompi %s, %d MB of memory", version, board.Memory()>>20)
 	go func() { log.Print("sound: ", sound.Play()) }()
 	go cool()
 	go tidy(sound)
