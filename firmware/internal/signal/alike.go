@@ -25,12 +25,6 @@ func Dot(first, second []float32) float32 {
 	return dot(&first[0], &second[0], len(first)&^3)
 }
 
-// Add adds a sound times a gain to another, over whole fours of frames.
-func Add(sum, sound []float32, gain float32) {
-	sound = sound[:len(sum)]
-	tap(&sum[0], &sound[0], len(sum)/4, gain)
-}
-
 // These are in alike_arm64.s.
 
 //go:noescape

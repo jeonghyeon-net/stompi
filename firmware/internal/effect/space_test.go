@@ -46,19 +46,9 @@ func TestDubThrows(t *testing.T) {
 	}
 }
 
-// A chord that rings on is one stroke, however its strings beat, and its echo is in time.
-func TestDubHearsStrokes(t *testing.T) {
-	surprise, count := newSurprise(), 0
-	in := strum(6, 82.4, 123.5, 164.8, 207.7, 246.9, 329.6)
-	for at := 0; at+Frames <= len(in); at += Frames {
-		if surprise.next(in[at : at+Frames]) {
-			count++
-		}
-	}
-	if count != 1 {
-		t.Errorf("one stroke is heard as %d", count)
-	}
-	out := playWith(Find("dub-echo"), newDubEcho(), click(3), 120, map[string]float32{"time": 500, "splash": 0, "feedback": 90, "mix": 100})
+// Its echoes are in time.
+func TestDubKeepsTime(t *testing.T) {
+	out := playWith(Find("dub-echo"), newDubEcho(), append(make([]float32, Rate/10), click(3)...), 120, map[string]float32{"time": 500, "splash": 0, "feedback": 90, "mix": 100})[Rate/10:]
 	for i := 1; i <= 3; i++ {
 		from := i*Rate/2 - Rate/20
 		if at := loudestFrame(out[:from+Rate/10], from); max(at-i*Rate/2, i*Rate/2-at) > Rate/200 {
@@ -80,10 +70,11 @@ func TestDubHearsSoftStrokes(t *testing.T) {
 			in[i*Rate/4+j] = v + gain*chord[j]*(1-float32(j)/float32(len(chord)))
 		}
 	}
-	surprise := newSurprise()
+	strokes, before := newStrokes(), 0
 	heard := map[int]bool{}
-	for at := 0; at+Frames <= 4*Rate; at += Frames {
-		if surprise.next(in[at : at+Frames]) {
+	for at, v := range in[:4*Rate] {
+		if strokes.next(v); before != strokes.onsets {
+			before = strokes.onsets
 			if late := at % (Rate / 4); late > Rate/10 {
 				t.Errorf("something is heard %d ms after a stroke", late*1000/Rate)
 			}

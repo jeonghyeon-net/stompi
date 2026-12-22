@@ -25,7 +25,8 @@ type dubEcho struct {
 	echo
 	line         *signal.Delay
 	reel         reel
-	surprise     surprise
+	strokes      strokes
+	onsets       int
 	open         float32      // seconds since the last stroke
 	late         *signal.Line // what is thrown waits here until its stroke is heard
 	send         signal.Smooth
@@ -46,19 +47,24 @@ const (
 	dubStretch = 6            // frames long, so that 4 kHz comes last
 	dubCoil    = 0.037 * Rate // frames from one end of the spring to the other
 	dubPeak    = 1.1          // the most that the filters make louder
-	dubLate    = 0.02 * Rate  // frames that a stroke is thrown late, and its echo read early
+	dubLate    = 0.03 * Rate  // frames that a stroke is thrown late, and its echo read early
 )
 
 func newDubEcho() Block {
-	return &dubEcho{line: newLine(1), coil: signal.NewLine(dubCoil), late: signal.NewLine(dubLate), surprise: newSurprise(), open: 1e6, preamplifier: newPreamplifier(0.2)}
+	return &dubEcho{line: newLine(1), coil: signal.NewLine(dubCoil), late: signal.NewLine(dubLate), strokes: newStrokes(), open: 1e6, preamplifier: newPreamplifier(0.2)}
 }
 
 func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
 	if d.asleep(samples, samples, knobs, context) {
 		return
 	}
-	if d.open += float32(len(samples)) / Rate; d.surprise.next(samples) {
-		d.open = 0
+	for _, v := range samples {
+		d.strokes.next(v)
+	}
+	if d.open += float32(len(samples)) / Rate; d.onsets != d.strokes.onsets {
+		if d.onsets = d.strokes.onsets; d.open > 0.1 { // a slow strum is one stroke
+			d.open = 0
+		}
 	}
 	open := float32(0)
 	if d.open < knobs[7]/1000 {
@@ -97,73 +103,4 @@ func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
 		samples[i] = d.mix(in, d.still.Process(1.45*output))
 	}
 	d.update(len(samples))
-}
-
-// surprise hears a pick hit the strings. What rings on can be foretold from what was
-// just heard, however it beats, and a stroke cannot: a filter that learns to foretell
-// the highs, by normalized least mean squares, errs more then.
-type surprise struct {
-	thin    signal.OnePole
-	past    [2 * strokeTaps]float32 // twice, so that no window is torn
-	at      int
-	weights [strokeTaps]float32
-	power   float32 // of the errors in this step
-	count   int
-	errors  [strokeSteps]float32 // the powers of the last steps, the newest first
-	wait    float32              // seconds
-}
-
-const (
-	strokeTaps  = 48
-	strokeStep  = 32 // frames
-	strokeNow   = 12 // steps that are now
-	strokeHalf  = 22 // steps of each half of what was before
-	strokeSteps = strokeNow + 2 + 2*strokeHalf
-)
-
-func newSurprise() surprise {
-	var surprise surprise
-	surprise.thin.Tune(2000)
-	return surprise
-}
-
-// next reports whether a stroke begins in this block.
-func (s *surprise) next(samples []float32) bool {
-	begins := false
-	for _, v := range samples {
-		_, v = s.thin.Process(v)
-		window := s.past[s.at:][:strokeTaps]
-		wrong := v - signal.Dot(s.weights[:], window)
-		s.power += wrong * wrong
-		signal.Add(s.weights[:], window, 0.05*wrong/(signal.Dot(window, window)+1e-6))
-		if s.at--; s.at < 0 {
-			s.at = strokeTaps - 1
-		}
-		s.past[s.at], s.past[s.at+strokeTaps] = v, v
-		if s.count++; s.count == strokeStep {
-			begins = s.step() || begins
-		}
-	}
-	return begins
-}
-
-// step ends a step, and reports whether the errors have just risen.
-func (s *surprise) step() bool {
-	copy(s.errors[1:], s.errors[:])
-	s.errors[0] = s.power / strokeStep
-	s.power, s.count = 0, 0
-	mean := func(from, count int) float32 {
-		var sum float32
-		for _, v := range s.errors[from : from+count] {
-			sum += v
-		}
-		return sqrt(sum/float32(count)) + 0.0001
-	}
-	const before = strokeNow + 2
-	s.wait -= strokeStep / float32(Rate)
-	if s.wait > 0 || mean(0, strokeNow) < 1.38*max(mean(before, strokeHalf), mean(before+strokeHalf, strokeHalf)) {
-		return false
-	}
-	s.wait = 0.06
-	return true
 }
