@@ -95,6 +95,14 @@ export const web: typeof fetch = async (request, options) => {
       interval: 3,
     });
   if (what === "oauth") return answer({ access_token: "x", refresh_token: "y", expires_in: 3600 });
+  // where a recording goes: the "sound" of a model is a direction that its number gives
+  if (url.pathname === "/recording") return answer({});
+  if (what === "uploads") return answer({ upload_id: "x", url: "https://www.tone3000.com/recording", headers: {} });
+  if (what === "embeddings") return answer({ embedding: [1, 0] });
+  if (more === "embedding") {
+    const angle = (+id % 100) / 60;
+    return answer({ embedding: [Math.cos(angle), Math.sin(angle)] });
+  }
   if (id !== "trending" && !new Headers(options?.headers).has("Authorization")) return answer({}, 401);
   const list = await all();
   if (id === "trending")

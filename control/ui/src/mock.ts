@@ -178,34 +178,39 @@ Object.assign(states, {
 async function* stream<State>(get: () => State) {
   for (;;) {
     const seen = version;
+    if (states.has("behind")) await sleep(400);
     yield get();
     // or something changed while the app took it
     if (seen === version) await new Promise<void>((next) => waiting.push(next));
   }
 }
-/** The knobs that change nothing, as the pedal tells them: some of them. */
+type Knobs = (name: string) => number;
+type Rules = { files?: string; params: { name: string; needs?: { knob: string; choices: number[] } }[] };
+/** What works in more ways than the needs in mock-kinds.json say, as works() of the firmware does. */
+const works: Record<string, (name: string, knobs: Knobs) => boolean> = {
+  "tape-loop": (name, knobs) =>
+    /^(mix|record)$/.test(name) || (!knobs("record") && (name !== "time" || !knobs("bars"))),
+  ring: (name, knobs) => !/^(rate|sync)$/.test(name) || knobs("depth") > 0,
+  stereo: (name, knobs) =>
+    !/^(width|source)$/.test(name) || (mode("stereo") && (name === "source" || [0, 4].includes(knobs("source")))),
+  "talk-box": (name, knobs) =>
+    /^(from|to|size|focus|drive|mix)$/.test(name) || Math.round(knobs("from")) !== Math.round(knobs("to")),
+  // one size, no knobs of its own, and it tells how loud it is
+  "neural-amp-modeler": (name, knobs) =>
+    !/^(size|drive|tone|full-scale)$/.test(name) ||
+    (name === "full-scale" && (knobs("calibrate") > 0 || knobs("normalize") === 2)),
+  "impulse-response-reverb": (name) => name !== "width" || mode("stereo"),
+};
+/** The knobs that change nothing, as the pedal tells them. */
 function rest(block: (typeof rig.chain)[number]) {
-  const all = kinds.find((kind) => kind.name === block.kind)?.params ?? [];
-  const index = (name: string) => all.findIndex((parameter) => parameter.name === name);
-  const synced = all.flatMap(({ name }, index) => (name.startsWith("sync") && block.values[index] ? [index - 1] : []));
-  const { files: folder } = kinds.find((kind) => kind.name === block.kind) ?? {};
-  if (folder && !files.some((file) => file.folder === folder && file.name === block.file))
-    return all.map((_, at) => at);
-  if (block.kind === "speaker-cabinet") {
-    const second = ["second-position", "second-distance", "second-angle", "second-delay", "balance"];
-    return block.values[index("second")] ? [] : second.map(index);
-  }
-  if (block.kind === "wah") {
-    const rests = [
-      ["rate", "sync", "pedal"],
-      ["sensitivity", "attack", "release", "pedal"],
-    ];
-    const mode = block.values[index("mode")] ?? 0;
-    return [...synced, ...(rests[mode] ?? ["sensitivity", "attack", "release", "rate", "sync"]).map(index)];
-  }
-  if (block.kind !== "neural-amp-modeler") return synced;
-  const level = block.values[index("calibrate")] ? [] : ["full-scale"];
-  return [...synced, ...["size", "drive", "tone", ...level].map(index)];
+  const { files: folder, params } = kinds.find((kind) => kind.name === block.kind) as Rules;
+  const missing = folder && !files.some((file) => file.folder === folder && file.name === block.file);
+  const knobs: Knobs = (name) => block.values[params.findIndex((parameter) => parameter.name === name)] ?? 0;
+  return params.flatMap(({ name, needs }, index) => {
+    const synced = params[index + 1]?.name.startsWith("sync") && knobs(params[index + 1].name) > 0;
+    const needed = !needs || needs.choices.includes(Math.round(knobs(needs.knob)));
+    return !missing && !synced && needed && (works[block.kind]?.(name, knobs) ?? true) ? [] : [index];
+  });
 }
 const rigNow = () => ({
   ...rig,
