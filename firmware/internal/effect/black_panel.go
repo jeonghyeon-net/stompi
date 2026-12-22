@@ -19,7 +19,7 @@ var blackPanelAmplifier = amplifierCircuit{
 		{gain: 2, low: 60, high: 12000, up: 1, down: 1.3, charge: 1},
 	},
 	stack: &stackParts{250e3, 250e3, 13.6e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.012, recover: 0.18, low: 90, high: 4600, resonance: 95, voice: [3]float32{-2.2, -11.3, -4.2}, middle: 910, trim: -8.2,
+	sag: 0.012, recover: 0.18, low: 90, high: 4100, resonance: 95, voice: [3]float32{-2.2, -11.3, -6.2}, middle: 700, trim: -7.7,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[1], 50, knobs[2])
 		return amplifierSettings{gain: taper(knobs[0], -14, 28), corner: 1500, drive: 1.4,
