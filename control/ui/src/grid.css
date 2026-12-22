@@ -100,6 +100,11 @@
   filter: grayscale(0.8) brightness(0.5) drop-shadow(0 14px 14px #000a);
 }
 
+/* It would lie on the names below. */
+.tile.loose .short {
+  opacity: 0;
+}
+
 /* What was just added says where it went. */
 .tile.fresh .gear {
   animation:
