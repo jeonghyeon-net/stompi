@@ -140,7 +140,7 @@ export function Board() {
 
 function Head() {
   const state = () => {
-    if (rigState()?.late) return tooMuch;
+    if (rigState()?.late && chain.length) return tooMuch;
     const place = playing();
     const saved = place < 0 ? "Not saved yet" : `Preset ${place + 1}`;
     return [
@@ -157,7 +157,7 @@ function Head() {
         <h1 class="short" classList={{ long: presetName(playing()).length > 20 }}>
           {presetName(playing())}
         </h1>
-        <small class="short" classList={{ late: rigState()?.late }}>
+        <small class="short" classList={{ late: rigState()?.late && !!chain.length }}>
           {state()}
         </small>
       </button>

@@ -366,13 +366,14 @@
   }
 
   .starters {
-    --high: 38px;
+    --high: 34px;
+    gap: 6px;
   }
 
   .starters button {
     grid-template-columns: 60px 1fr;
     align-items: center;
-    padding: 6px 12px 6px 8px;
+    padding: 5px 12px 5px 8px;
   }
 
   .starters .strip {
