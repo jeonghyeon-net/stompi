@@ -89,10 +89,21 @@
   background: var(--raised);
 }
 
+/* Gear that stands in for one needs no ground. */
+.row .photo:has(> .gear) {
+  overflow: visible;
+  background: none;
+}
+
 .photo > .gear {
   width: 80%;
   height: 80%;
   place-self: center;
+}
+
+.row .photo > .gear {
+  width: 100%;
+  height: 100%;
 }
 
 .photo > img,

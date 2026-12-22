@@ -125,14 +125,14 @@ function Signing() {
 }
 
 function Account() {
-  const [user, { refetch }] = createResource(() => me().catch(() => undefined));
+  const [user, { refetch }] = createResource(me);
   return (
     <Sheet title="Account" close={() => setAccount(false)}>
       <Show
-        when={user()}
+        when={!user.error && user()}
         fallback={
-          <Show when={!user.loading} fallback={<div class="spinner" />}>
-            <Failed text="TONE3000 does not answer." again={refetch} />
+          <Show when={user.error} fallback={<div class="spinner" />}>
+            <Failed text={user.error.message} again={refetch} />
           </Show>
         }
       >

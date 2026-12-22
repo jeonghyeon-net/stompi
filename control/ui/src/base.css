@@ -479,6 +479,26 @@ nav .dot {
   right: 2px;
 }
 
+.search.more input {
+  padding-right: 88px;
+}
+
+.search.more .clear {
+  right: 44px;
+}
+
+/* A field and what narrows, which stay in sight over a long list */
+.narrowing {
+  position: sticky;
+  top: var(--under);
+  z-index: 1;
+  margin: 0 calc(-1 * var(--edge));
+  padding: 4px var(--edge) 6px;
+  display: grid;
+  gap: 6px;
+  background: var(--panel, var(--background));
+}
+
 /* A line of a list: a picture, a name and what to say about it, and what else can be done. */
 .row {
   display: flex;
@@ -587,8 +607,7 @@ nav .dot {
 }
 
 /* What is out of sight in a long list costs nothing. */
-.long > .row,
-.long > .model {
+.long > .row {
   content-visibility: auto;
   contain-intrinsic-height: auto 72px;
 }

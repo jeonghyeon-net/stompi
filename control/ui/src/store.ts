@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { boxPlace } from "./boxes";
+import { prefer } from "./favorites";
 import type { Block, File } from "./gen/rig_pb";
 import { setTab } from "./layers";
 import { called } from "./look";
@@ -8,7 +9,7 @@ import { bare, player } from "./packs";
 import { ask } from "./parts";
 import { news } from "./sorting";
 import { act, group, kind, library, rig, rigState, say, wifiState } from "./state";
-import { getModel, type Model, type Tone, token } from "./tone3000";
+import { type Creator, getModel, type Model, type Tone, token } from "./tone3000";
 import { chain, turn, value } from "./turn";
 
 /** What TONE3000 has: how people call it, where the pedal keeps it, and how its files end. */
@@ -26,8 +27,8 @@ export const sort = (of: string) =>
 /** Where on the board something is wanted: in place of a block, at a place, or where it usually goes. */
 export type Where = { place?: number; replace?: number };
 export const [waiting, setWaiting] = createSignal<Where>();
-/** The tones on top of each other: the last one shows, and back leads to the one before. */
-export const [trail, setTrail] = createSignal<number[]>([]);
+/** The tones and creators on top of each other: the last one shows, and back leads to the one before. */
+export const [trail, setTrail] = createSignal<(number | Creator)[]>([]);
 /** What the lists told of the tones that were opened. */
 export const glimpses = new Map<number, Tone>();
 export const [store, setStore] = createSignal(true); // or what the pedal has
@@ -165,6 +166,7 @@ export async function download(tone: Tone, model: Model, now = true) {
   };
   const done = await act(async () => rig.fetch({ file, url: model.model_url, token: await token() }));
   setArriving(arriving().filter((id) => id !== model.id));
+  if (done && tone.is_favorite) prefer(`${folder}/${tone.id}`);
   if (!done || !now) return done;
   if (waiting()) await play(saved(model.id) ?? { ...file, size: 0 });
   else say("Now on the pedal. Add it with + on the board.");

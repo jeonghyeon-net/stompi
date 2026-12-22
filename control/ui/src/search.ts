@@ -1,7 +1,7 @@
 import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 import { setTab } from "./layers";
 import { setStore, setTrail, setWaiting, store, trail, type Where, waiting } from "./store";
-import type { Creator, Search } from "./tone3000";
+import type { Creator, Page, Search, Tone } from "./tone3000";
 
 export const nothing: Search = {
   query: "",
@@ -26,40 +26,36 @@ export const feeds: Record<string, string> = {
 
 export const [feed, setFeed] = createSignal("search");
 export const [filter, setFilter] = createSignal(nothing);
-export const [creator, setCreator] = createSignal<Creator>();
-
-/** The gear to choose from while a place on the board waits. */
-const wanted = () => (waiting() ? filter().gears : []);
 
 export const change = (next: Partial<Search>) => setFilter({ ...filter(), ...next });
 
-export const show = (name: string) =>
-  batch(() => {
-    if (creator()) setFilter({ ...nothing, gears: wanted() });
-    setCreator();
-    setFeed(name);
-  });
-
-const start = (next: Partial<Search>, who?: Creator) =>
+const start = (next: Partial<Search>) =>
   batch(() => {
     setTrail([]);
     setStore(true);
-    setCreator(who);
     setFilter({ ...nothing, ...next });
     setFeed("search");
   });
-export const showCreator = (who: Creator) =>
-  start({ creators: [who.username], gears: wanted(), sort: "downloads-all-time" }, who);
+export const showCreator = (who: Creator) => setTrail([...trail(), who]);
 export const showNamed = (what: "makes" | "tags", name: string) => start({ [what]: [name] });
+
+/** The pages of a list, each tone once: one with A1 and A2 models is found twice. */
+export function unseen(ask: (page: number) => Promise<Page<Tone>>) {
+  let seen = new Set<number>();
+  return async (page: number) => {
+    if (page === 1) seen = new Set();
+    const found = await ask(page);
+    return { ...found, data: found.data.filter(({ id }) => !seen.has(id) && seen.add(id)) };
+  };
+}
 
 let restore: (() => void) | undefined;
 /** Looks for a tone for a place on the board. What was looked for before comes back when that is over. */
 export const find = (where: Where, gears: string[], query: string) => {
-  const [words, list, who, explored, tones] = [filter(), feed(), creator(), store(), trail()];
+  const [words, list, explored, tones] = [filter(), feed(), store(), trail()];
   restore ??= () => {
     setFilter(words);
     setFeed(list);
-    setCreator(who);
     setStore(explored);
     setTrail(tones);
   };

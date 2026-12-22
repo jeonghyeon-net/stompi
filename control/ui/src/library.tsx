@@ -42,6 +42,15 @@ export function Saved() {
     <>
       <Search title="Search the pedal" value={filter().query} input={(query) => change({ query })} />
       <div class="chips scrolling">
+        <For each={Object.entries(folders)}>
+          {([name, title]) => (
+            <Chip on={folder() === name} choose={() => setFolder(name)}>
+              {title}
+            </Chip>
+          )}
+        </For>
+      </div>
+      <div class="chips chosen">
         <For each={filter().gears}>
           {(gear) => (
             <Chip
@@ -49,13 +58,6 @@ export function Saved() {
               choose={() => change({ gears: filter().gears.filter((other) => other !== gear) })}
             >
               {gears[gear]} <Icon name="close" />
-            </Chip>
-          )}
-        </For>
-        <For each={Object.entries(folders)}>
-          {([name, title]) => (
-            <Chip on={folder() === name} choose={() => setFolder(name)}>
-              {title}
             </Chip>
           )}
         </For>

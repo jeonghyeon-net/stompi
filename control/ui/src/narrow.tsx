@@ -44,9 +44,20 @@ export function Narrow<Item>(properties: {
       .slice(0, 30)
       .sort(([one], [other]) => order.compare(one, other));
   });
+  let head: HTMLDivElement | undefined;
+  let list!: HTMLDivElement;
+  /** What stands over the head: the title of a sheet, or the bar of a page. */
+  const above = () => head?.closest(".sheet, .page")?.querySelector<HTMLElement>(".top, header")?.offsetHeight ?? 0;
+  /** Shows the list from its first hit, where that is out of sight. */
+  const again = () => {
+    setMost(60);
+    const over = above() + (head?.offsetHeight ?? 0);
+    list.style.scrollMarginTop = `${over}px`;
+    if (head && list.getBoundingClientRect().top < head.getBoundingClientRect().bottom - 1) list.scrollIntoView();
+  };
   const choose = (next: { word: string; title: string }[]) => {
     setChosen(next);
-    setMost(60);
+    again();
   };
   const seen = new IntersectionObserver(
     (entries) => entries.some((entry) => entry.isIntersecting) && setMost(most() + 120),
@@ -56,38 +67,44 @@ export function Narrow<Item>(properties: {
   return (
     <>
       <Show when={properties.of.length > few}>
-        <Search
-          title={`Search ${properties.of.length} ${properties.title}`}
-          value={typed()}
-          input={(text) => {
-            setTyped(text);
-            setMost(60);
-          }}
-        />
-        <Show when={chosen().length || facets().length}>
-          <div class="chips scrolling">
-            <For each={chosen()}>
-              {(one) => (
-                <Chip on choose={() => choose(chosen().filter((other) => other !== one))}>
-                  {one.title}
-                </Chip>
-              )}
-            </For>
-            <For each={facets()}>
-              {([word, { title }]) => (
-                <Chip on={false} choose={() => choose([...chosen(), { word, title }])}>
-                  {title}
-                </Chip>
-              )}
-            </For>
-          </div>
-        </Show>
+        <div class="narrowing" ref={head}>
+          <Search
+            title={`Search ${properties.of.length} ${properties.title}`}
+            value={typed()}
+            input={(text) => {
+              setTyped(text);
+              again();
+            }}
+          />
+          <Show when={chosen().length || facets().length}>
+            <div class="chips scrolling">
+              <For each={chosen()}>
+                {(one) => (
+                  <Chip on choose={() => choose(chosen().filter((other) => other !== one))}>
+                    {one.title}
+                  </Chip>
+                )}
+              </For>
+              <For each={facets()}>
+                {([word, { title }]) => (
+                  <Chip on={false} choose={() => choose([...chosen(), { word, title }])}>
+                    {title}
+                  </Chip>
+                )}
+              </For>
+            </div>
+          </Show>
+        </div>
       </Show>
       <div
         class="box long"
-        ref={(list) =>
-          requestAnimationFrame(() => start > 3 && list.children[start]?.scrollIntoView({ block: "center" }))
-        }
+        ref={(element) => {
+          list = element;
+          requestAnimationFrame(() => {
+            head?.style.setProperty("--under", `${above()}px`);
+            if (start > 3) list.children[start]?.scrollIntoView({ block: "center" });
+          });
+        }}
       >
         <For
           each={shown().slice(0, most())}

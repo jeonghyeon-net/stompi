@@ -85,7 +85,7 @@ export const web: typeof fetch = async (request, options) => {
   };
   await sleep(states.has("crowded") ? 4000 : 300);
   if (states.has("disconnected")) throw new TypeError("Load failed");
-  if (states.has("unreachable")) return answer({ message: "TONE3000 is resting. Try again later." }, 503);
+  if (states.has("unreachable")) return answer({}, 503);
   if (what === "oauth" && id === "device_authorization")
     return answer({
       device_code: "x",

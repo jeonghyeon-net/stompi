@@ -106,7 +106,7 @@ export function Filters(properties: { close: () => void }) {
     );
   };
   return (
-    <Sheet title="Filters" close={properties.close} full>
+    <Sheet title="Filters" close={properties.close}>
       <Many title="Gear" key="gears" of={Object.entries(gears)} />
       <One title="Kind of file" key="format" />
       <One title="Generation of models" key="architecture" />
@@ -139,9 +139,7 @@ export function Filters(properties: { close: () => void }) {
           type="button"
           class="wide"
           disabled={!chosen().length}
-          onClick={() =>
-            setFilter({ ...nothing, query: filter().query, creators: filter().creators, sort: filter().sort })
-          }
+          onClick={() => setFilter({ ...nothing, query: filter().query, sort: filter().sort })}
         >
           Clear
         </button>

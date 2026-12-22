@@ -1,18 +1,19 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
-import { About, Accounts, Me, SignIn, short, Who } from "./account";
+import { Accounts, Me, short, Who } from "./account";
 import { chosen, Filters } from "./filters";
 import { Icon } from "./icons";
 import { setTab, tab } from "./layers";
 import { Saved } from "./library";
+import { Closed, Maker } from "./maker";
 import { Match } from "./match";
+import { Order, sorts } from "./order";
 import { Pages } from "./pages";
-import { Chip, Link, Missing, Row, Search } from "./parts";
-import { change, creator, feed, feeds, filter, show } from "./search";
+import { Chip, Link, Row, Search } from "./parts";
+import { change, feed, feeds, filter, setFeed, unseen } from "./search";
 import { wifiState } from "./state";
 import { open, setStore, setWaiting, store, trail, waiting } from "./store";
 import { Bone, Card, Detail } from "./tone";
 import { type Creator, creators, mine, search, signedIn, type Tone, trending } from "./tone3000";
-import { setAsked } from "./turn";
 import "./tones.css";
 
 const [filtering, setFiltering] = createSignal(false);
@@ -24,45 +25,8 @@ const creatorSorts = {
   tones: "Most tones",
   models: "Most models",
 };
-const sorts = {
-  "": "Best match",
-  trending: "Trending",
-  "downloads-all-time": "Most downloads",
-  newest: "Newest",
-  oldest: "Oldest",
-};
 /** Without a wish, what was typed counts, and else what others play. */
 const sort = () => filter().sort || (filter().query ? "" : "trending");
-
-/** In which order a list is, and the way to another. */
-function Order(properties: { of: Record<string, string>; now: string; set: (name: string) => void }) {
-  const keys = Object.keys(properties.of);
-  const range = {
-    title: "Sort by",
-    unit: "",
-    min: 0,
-    max: keys.length - 1,
-    defaultValue: 0,
-    log: false,
-    choices: Object.values(properties.of),
-  };
-  return (
-    <button
-      type="button"
-      class="order"
-      onClick={() =>
-        setAsked({
-          range,
-          here: true,
-          value: () => keys.indexOf(properties.now),
-          set: (index) => properties.set(keys[index]),
-        })
-      }
-    >
-      {properties.of[properties.now]} <Icon name="list" />
-    </button>
-  );
-}
 
 export function Tones() {
   return (
@@ -111,9 +75,8 @@ function Here() {
   wifiState.hold();
   return (
     <>
-      <Show when={trail().at(-1)} keyed>
-        {(id) => <Detail id={id} />}
-      </Show>
+      {/* Those below stay as they are, for the way back */}
+      <For each={trail()}>{(one) => (typeof one === "number" ? <Detail id={one} /> : <Maker who={one} />)}</For>
       <Show when={filtering()}>
         <Filters close={() => setFiltering(false)} />
       </Show>
@@ -130,7 +93,7 @@ function Browse() {
   let top!: HTMLParagraphElement;
   createEffect(
     on(
-      [creator, feed, filter],
+      [feed, filter],
       () => {
         top.parentElement?.scrollTo(0, 0);
         feedsRow?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
@@ -141,86 +104,67 @@ function Browse() {
   let timer = 0;
   onCleanup(() => clearTimeout(timer));
   const [typed, setTyped] = createSignal<string>(); // and not looked for yet
+  const [somebody, setSomebody] = createSignal(""); // whose name is looked for
   const type = (query: string) => {
     setTyped(query);
     clearTimeout(timer);
     timer = setTimeout(() => {
-      change({ query });
+      feed() === "creators" ? setSomebody(query) : change({ query });
       setTyped();
     }, 500);
   };
-  let seen = new Set<number>(); // a tone with A1 and A2 models is found twice
-  const load = async (page: number) => {
-    const wanted = { ...filter(), sort: sort() };
-    if (page === 1) seen = new Set();
-    const found = await (!signedIn()
-      ? trending(wanted)
-      : feed() === "search"
-        ? search(wanted, page)
-        : mine(feed(), wanted, page));
-    return { ...found, data: found.data.filter(({ id }) => !seen.has(id) && seen.add(id)) };
+  const show = (name: string) => {
+    clearTimeout(timer);
+    setTyped();
+    setSomebody("");
+    setFeed(name);
   };
+  const load = unseen((page) => {
+    const wanted = { ...filter(), sort: sort() };
+    if (!signedIn()) return trending(wanted);
+    return feed() === "search" ? search(wanted, page) : mine(feed(), wanted, page);
+  });
   return (
     <>
-      <Show
-        when={creator()}
-        fallback={
-          <>
-            <Search
-              title={feed() === "creators" ? "Search creators" : "Search amps, pedals, cabinets"}
-              value={typed() ?? filter().query}
-              input={type}
-            >
-              <Show when={feed() !== "creators"}>
-                <button
-                  type="button"
-                  class="tool"
-                  classList={{ lit: !!chosen().length }}
-                  aria-label="Filters"
-                  onClick={() => setFiltering(true)}
-                >
-                  <Icon name="adjust" />
-                </button>
-              </Show>
-            </Search>
-            <div class="chips scrolling" ref={feedsRow}>
-              <For each={Object.entries(feeds)}>
-                {([name, title]) => (
-                  <Chip on={feed() === name} choose={() => show(name)}>
-                    {title}
-                  </Chip>
-                )}
-              </For>
-            </div>
-          </>
-        }
+      <Search
+        title={feed() === "creators" ? "Search creators" : "Search amps, pedals, cabinets"}
+        value={typed() ?? (feed() === "creators" ? somebody() : filter().query)}
+        input={type}
       >
-        {(who) => (
-          <>
-            <div class="chips">
-              <Chip choose={() => show("creators")}>
-                <Icon name="back" /> Creators
-              </Chip>
-            </div>
-            <About who={who()} />
-          </>
-        )}
-      </Show>
+        <Show when={feed() !== "creators"}>
+          <button
+            type="button"
+            class="tool"
+            classList={{ lit: !!chosen().length }}
+            aria-label="Filters"
+            onClick={() => setFiltering(true)}
+          >
+            <Icon name="adjust" />
+          </button>
+        </Show>
+      </Search>
+      <div class="chips scrolling" ref={feedsRow}>
+        <For each={Object.entries(feeds)}>
+          {([name, title]) => (
+            <Chip on={feed() === name} choose={() => show(name)}>
+              {title}
+            </Chip>
+          )}
+        </For>
+      </div>
       <Show when={signedIn() || feed() === "search"} fallback={<Closed />}>
-        <Show when={feed() !== "creators"} fallback={<Creators />}>
+        <Show when={feed() !== "creators"} fallback={<Creators named={somebody()} />}>
           <Show when={feed() === "search"}>
             <div class="sorted">
               <Show when={signedIn()} fallback={<h2>Trending</h2>}>
                 <Order of={sorts} now={sort()} set={(sort) => change({ sort })} />
               </Show>
-              <Show when={!creator()}>
-                <button type="button" class="matching" aria-label="Match a recording" onClick={() => setMatching(true)}>
-                  <Icon name="wave" />
-                  <span>
-                    Match<i> a recording</i>
-                  </span>
-                </button>
-              </Show>
+              <button type="button" class="matching" onClick={() => setMatching(true)}>
+                <Icon name="wave" />
+                <span>
+                  <i>Find </i>by recording
+                </span>
+              </button>
             </div>
           </Show>
           <div class="chips chosen">
@@ -245,13 +189,11 @@ function Browse() {
                   ? nothingIn.search
                   : nothingIn[feed()]
             }
+            foot={!signedIn() && <Closed />}
             icon={signedIn() && !chosen().length && !filter().query ? icons[feed()] : "search"}
           >
             {(tone: Tone) => <Card tone={tone} open={() => open(tone.id, tone)} />}
           </Pages>
-          <Show when={!signedIn()}>
-            <Closed />
-          </Show>
         </Show>
       </Show>
       <p class="dim center credit" ref={top}>
@@ -269,32 +211,22 @@ const nothingIn: Record<string, string> = {
   created: "Tones that you share on TONE3000 are here.",
 };
 
-const Closed = () => (
-  <Missing
-    icon="lock"
-    title="Sign in to TONE3000"
-    text="With a free account you can search every tone, keep the ones you like, and get tones for the pedal."
-  >
-    <SignIn title="Sign in" />
-  </Missing>
-);
-
 const BoneRow = () => (
   <Row picture={<span class="avatar bone" />} title={<span class="bone" />} lines={[<span class="bone" />]} />
 );
 
-const Creators = () => (
+const Creators = (properties: { named: string }) => (
   <>
     <div class="sorted">
       <Order of={creatorSorts} now={creatorSort()} set={setCreatorSort} />
     </div>
     <Pages
-      key={`${filter().query} ${creatorSort()}`}
+      key={`${properties.named} ${creatorSort()}`}
       still={!store()}
-      load={(page) => creators(filter().query, creatorSort(), page)}
+      load={(page) => creators(properties.named, creatorSort(), page)}
       class="long"
       bone={<BoneRow />}
-      empty={filter().query ? "Nobody has that name." : "There is nobody here yet."}
+      empty={properties.named ? "Nobody has that name." : "There is nobody here yet."}
     >
       {(who: Creator) => <Who who={who} line={`${who.tones_count} tones · ${short(who.downloads_count)} downloads`} />}
     </Pages>

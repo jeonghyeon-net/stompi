@@ -25,32 +25,6 @@ type Thing = { key: string; title: string; about: string; group: string; part: s
   | { pack: Pack }
 );
 
-const near = new Map<Element, () => void>();
-const approach = new IntersectionObserver(
-  (entries) => {
-    for (const { target, isIntersecting } of entries) if (isIntersecting) near.get(target)?.();
-  },
-  { rootMargin: "400px" },
-);
-/** A picture that is not asked for before it comes near. */
-function Later(properties: { children: JSX.Element }) {
-  const [there, setThere] = createSignal(false);
-  let mark!: HTMLSpanElement;
-  onMount(() => {
-    near.set(mark, () => setThere(true));
-    approach.observe(mark);
-  });
-  onCleanup(() => {
-    near.delete(mark);
-    approach.unobserve(mark);
-  });
-  return (
-    <Show when={there()} fallback={<span class="gear" ref={mark} />}>
-      {properties.children}
-    </Show>
-  );
-}
-
 /** Chooses gear or a tone on the pedal: groups at the left, what they have beside them. */
 export function Picker(properties: {
   replace?: Block;
@@ -139,6 +113,33 @@ export function Picker(properties: {
     ...groups.filter((name) => all().some((thing) => thing.group === name)),
   ];
   let list!: HTMLDivElement;
+  const far = new Map<Element, () => void>();
+  let sight: IntersectionObserver | undefined;
+  /** A picture that is not asked for before it comes near. */
+  const Later = (properties: { children: JSX.Element }) => {
+    const [near, setNear] = createSignal(false);
+    let mark!: HTMLSpanElement;
+    onMount(() => {
+      sight ??= new IntersectionObserver(
+        (entries) => {
+          for (const { target, isIntersecting } of entries) if (isIntersecting) far.get(target)?.();
+        },
+        { root: list, rootMargin: "600px" },
+      );
+      far.set(mark, () => setNear(true));
+      sight.observe(mark);
+      onCleanup(() => {
+        far.delete(mark);
+        sight?.unobserve(mark);
+      });
+    });
+    return (
+      <Show when={near()} fallback={<span class="gear" ref={mark} />}>
+        {properties.children}
+      </Show>
+    );
+  };
+  onCleanup(() => sight?.disconnect());
   onMount(() => {
     const mine = list.querySelector(".now")?.getBoundingClientRect();
     if (mine) list.scrollTop = mine.top - list.getBoundingClientRect().top - (list.clientHeight - mine.height) / 2;

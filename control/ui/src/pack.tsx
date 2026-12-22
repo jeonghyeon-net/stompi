@@ -86,6 +86,9 @@ export function Files(properties: { pack: Pack; playing?: string; close: () => v
       <p class="dim">
         {[source()?.creator, gears[source()?.gear ?? ""], alone() && facts(files()[0])].filter(Boolean).join(" · ")}
       </p>
+      <Show when={!properties.choose}>
+        <p class="dim">To play it, tap + on the board.</p>
+      </Show>
       <Show when={mine().length}>
         <div class="box">
           <For each={mine()}>

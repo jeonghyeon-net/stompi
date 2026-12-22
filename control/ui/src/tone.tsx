@@ -9,7 +9,7 @@ import { Narrow } from "./narrow";
 import { without } from "./packs";
 import { Chip, Failed, Link, Numbers, Photo, Row } from "./parts";
 import { showNamed } from "./search";
-import { act } from "./state";
+import { act, say } from "./state";
 import {
   arriving,
   download,
@@ -200,20 +200,37 @@ const Names = (properties: { title: string; of: Name[] | null; what: "makes" | "
 
 function Whole(properties: { tone: Tone }) {
   const tone = () => properties.tone;
-  const [near, setNear] = createSignal<number>();
+  const [all, setAll] = createSignal<Model[]>([]);
   const [alike] = createResource(
-    () => signedIn() && near(),
+    () => all().find((model) => model.architecture_version === "2")?.id,
     (id) =>
       similar({ model_id: id })
         .then((near) => near.data.filter((other) => other.tone.id !== tone().id))
         .catch(() => []),
   );
   const [whole, setWhole] = createSignal(false);
-  const long = () => (tone().description?.length ?? 0) > 280;
+  const description = () =>
+    tone()
+      .description?.trim()
+      .replace(/\s*\n\s*\n\s*/g, "\n\n");
+  const long = () => (description()?.length ?? 0) > 280;
+  const [others] = createResource(
+    () => all()[0]?.content_hash,
+    async (hash) => {
+      const { data } = await same(hash);
+      const ids = [...new Set(data.map((other) => other.tone_id))].filter((id) => id !== tone().id);
+      return Promise.all(ids.slice(0, 3).map(getTone)).catch(() => []);
+    },
+  );
+  /** What is known of its models, as far as it is the same for all of them. */
+  const facts = () =>
+    Object.entries(all()[0]?.metadata ?? {}).filter(
+      ([key, value]) => value !== null && value !== "" && all().every((model) => model.metadata?.[key] === value),
+    );
   return (
     <>
       <Gallery tone={tone()} />
-      <h1>{tone().title.replaceAll(" - ", "\u00a0- ")}</h1>
+      <h1>{tone().title.replaceAll(" - ", "\u00a0- ").replace(/\b-\b/g, "\u2060-\u2060")}</h1>
       <Who who={tone().user} line={`@${tone().user.username}`} />
       <Numbers
         of={[
@@ -223,12 +240,12 @@ function Whole(properties: { tone: Tone }) {
         ]}
       />
 
-      <Models tone={tone()} near={setNear} />
+      <Models tone={tone()} found={setAll} />
 
-      <Show when={tone().description}>
+      <Show when={description()}>
         <h3>About</h3>
         <p class="description" classList={{ short: long() && !whole() }}>
-          {tone().description}
+          {description()}
         </p>
         <Show when={long() && !whole()}>
           <button type="button" class="link" onClick={() => setWhole(true)}>
@@ -266,6 +283,20 @@ function Whole(properties: { tone: Tone }) {
         </Fact>
         <Fact title="Published">{day(tone().published_at)}</Fact>
         <Fact title="Changed">{day(tone().updated_at)}</Fact>
+        <For each={facts()}>
+          {([key, value]) => (
+            <Fact title={key.replaceAll("_", " ").replace(/^./, (first) => first.toUpperCase())}>{String(value)}</Fact>
+          )}
+        </For>
+        <For each={!others.error && others()}>
+          {(other) => (
+            <Fact title="The same sound">
+              <button type="button" class="link" onClick={() => open(other.id, other)}>
+                {other.title}
+              </button>
+            </Fact>
+          )}
+        </For>
         <Fact title="Page">
           <Link to={tone().url}>Open on TONE3000</Link>
         </Fact>
@@ -274,14 +305,14 @@ function Whole(properties: { tone: Tone }) {
   );
 }
 
-/** The files of a tone. near gets one that others can be compared with. */
-function Models(properties: { tone: Tone; near: (id?: number) => void }) {
+/** The files of a tone. found gets them. */
+function Models(properties: { tone: Tone; found: (all: Model[]) => void }) {
   const tone = () => properties.tone;
   const [list, { refetch }] = createResource(
     () => signedIn() && tone().id,
     async () => {
       const all = await models(tone());
-      properties.near(all.find((model) => model.architecture_version === "2")?.id);
+      properties.found(all);
       return all;
     },
   );
@@ -370,60 +401,35 @@ function Models(properties: { tone: Tone; near: (id?: number) => void }) {
 function One(properties: { tone: Tone; model: Model }) {
   const model = () => properties.model;
   const file = createMemo(() => saved(model().id));
-  const busy = () => arriving().includes(model().id);
-  const [asked, setAsked] = createSignal(false);
-  const [others] = createResource(
-    () => asked() && model().content_hash,
-    (hash) =>
-      same(hash)
-        .then((page) => page.data.filter((other) => other.tone_id !== model().tone_id))
-        .catch(() => []),
-  );
   const get = () => {
     const known = file();
-    if (known) play(known);
-    else download(properties.tone, model());
+    if (!known) return download(properties.tone, model());
+    return waiting() ? play(known) : say("It is on the pedal. Add it with + on the board.");
   };
-  const facts = () => (asked() ? Object.entries({ model: model().id, ...model().metadata }) : []);
   return (
-    <div class="model">
-      <Row
-        title={without(properties.tone.title, model().name)}
-        lines={[
-          size(properties.tone, model()),
-          ...facts().map(([key, value]) => `${key.replaceAll("_", " ")}: ${value ?? "–"}`),
-        ]}
-        open={() => setAsked(!asked())}
-      >
-        <Show when={!busy()} fallback={<span class="tool spinner" role="status" aria-label="Saving" />}>
+    <Row
+      title={without(properties.tone.title, model().name)}
+      lines={[size(properties.tone, model())]}
+      open={formats[properties.tone.format]?.folder ? get : undefined}
+      end={
+        <Show
+          when={!arriving().includes(model().id)}
+          fallback={<span class="get spinner" role="status" aria-label="Saving" />}
+        >
           <Show
             when={waiting() || !file()}
             fallback={
-              <span class="tool kept" role="note" aria-label="On the pedal">
+              <span class="get kept" role="note" aria-label="On the pedal">
                 <Icon name="check" />
               </span>
             }
           >
-            <button
-              type="button"
-              class="tool get"
-              classList={{ ready: !!waiting() }}
-              disabled={!formats[properties.tone.format]?.folder}
-              aria-label={`${waiting() ? "Play" : "Save"} ${model().name}`}
-              onClick={get}
-            >
+            <span class="get" classList={{ ready: !!waiting() }} role="note" aria-label={waiting() ? "Play" : "Save"}>
               <Icon name={waiting() ? "play" : "download"} />
-            </button>
+            </span>
           </Show>
         </Show>
-      </Row>
-      <For each={asked() && others()}>
-        {(other) => (
-          <button type="button" class="link" onClick={() => open(other.tone_id)}>
-            The same sound is also in tone {other.tone_id}
-          </button>
-        )}
-      </For>
-    </div>
+      }
+    />
   );
 }

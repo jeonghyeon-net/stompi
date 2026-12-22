@@ -11,6 +11,7 @@ export function Pages<Item>(properties: {
   bone: JSX.Element;
   empty: string;
   icon?: string;
+  foot?: JSX.Element; // below all of it
   still?: boolean; // out of sight, where nothing is asked for
 }) {
   const [items, setItems] = createSignal<Item[]>([]);
@@ -65,6 +66,7 @@ export function Pages<Item>(properties: {
       <Show when={state() === "end" && !items().length}>
         <Missing icon={properties.icon ?? "search"} text={properties.empty} />
       </Show>
+      <Show when={state() === "end"}>{properties.foot}</Show>
       <Show when={state() === "failed"}>
         <Failed text={problem()} again={load} />
       </Show>

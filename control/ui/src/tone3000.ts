@@ -72,6 +72,7 @@ type Session = { access: string; refresh: string; until: number };
 const client = "t3k_pub_ytZr5Hi1XmVhsSD49Xd-F3pYsOdwhOri"; // public, says which app asks
 const api = "https://www.tone3000.com/api/v1";
 const mock = import.meta.env.DEV && mocked ? await import("./mock-tone3000") : undefined;
+const resting = "TONE3000 does not answer now. Tones on the pedal still work.";
 /** Asks a server, and says it in words when none can be reached. */
 const web: typeof fetch = (...request) =>
   (mock ? mock.web(...request) : fetch(...request)).catch(() => {
@@ -98,7 +99,7 @@ const accept = (session: { access_token: string; refresh_token: string; expires_
 /** Signs in: the user enters the code that show gets, in the phone's browser. */
 export async function signIn(show: (code: Code) => void, signal: AbortSignal) {
   const answer = await form("device_authorization", {});
-  if (!answer.ok) throw new Error("TONE3000 does not answer.");
+  if (!answer.ok) throw new Error(resting);
   const code = await answer.json();
   show({ user_code: code.user_code, address: code.verification_uri_complete });
   let pause = code.interval ?? 5;
@@ -146,6 +147,7 @@ async function call<Answer>(path: string, method = "GET", body?: unknown): Promi
     throw new Error("Sign in to TONE3000 first.");
   }
   if (answer.status === 429) throw new Error("Too many requests to TONE3000: wait a minute.");
+  if (answer.status >= 500) throw new Error(resting);
   if (!answer.ok) {
     const problem = await answer.json().catch(() => undefined);
     throw new Error(problem?.message ?? problem?.error ?? `TONE3000 answers ${answer.status}.`);

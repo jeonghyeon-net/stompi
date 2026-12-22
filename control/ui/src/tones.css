@@ -218,6 +218,10 @@
   font-weight: 600;
 }
 
+.matching span::first-letter {
+  text-transform: uppercase;
+}
+
 .matching i {
   font-style: normal;
 }
@@ -301,12 +305,18 @@
 
 /* All of a tone. */
 
-.detail main {
-  padding: 0 var(--edge) calc(32px + var(--bottom));
+.detail main,
+.maker main {
+  padding: 0 var(--edge) calc(88px + var(--bottom)); /* a message lies below the last line */
   overflow-x: hidden;
 }
 
-.detail header {
+.maker main {
+  padding-top: calc(var(--press) + var(--top));
+}
+
+.detail header,
+.maker header {
   position: absolute;
   z-index: 2;
   inset: 0 0 auto;
@@ -315,7 +325,22 @@
   transition: background-color var(--quick);
 }
 
-.detail header .tool {
+.maker header {
+  justify-content: flex-start;
+}
+
+.maker .title {
+  padding-right: 48px;
+}
+
+.detail .title {
+  --lines: 2;
+  font-size: var(--small);
+  line-height: 1.2;
+}
+
+.detail header .tool,
+.maker header .tool {
   background: rgb(11 12 14 / 0.6);
 }
 
@@ -410,21 +435,25 @@
   margin: 0;
 }
 
-.box > .model > .row > .tool {
-  margin-right: 12px;
-}
-
-.model small::first-letter {
-  text-transform: uppercase;
-}
-
-.model > .link {
-  padding: 0 16px;
-  font-size: var(--small);
-}
-
+/* What a tap on a model does */
 .get {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  display: grid;
+  place-items: center;
   border: 1.5px solid var(--dim);
+  border-radius: 50%;
+}
+
+.get.kept {
+  border: 0;
+}
+
+.get.spinner {
+  border-color: var(--line);
+  border-top-color: var(--text);
 }
 
 .get.ready {

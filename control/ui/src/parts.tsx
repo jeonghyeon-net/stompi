@@ -157,7 +157,7 @@ export const Search = (properties: {
   input: (words: string) => void;
   children?: JSX.Element;
 }) => (
-  <div class="search">
+  <div class="search" classList={{ more: !!properties.children }}>
     <Icon name="search" />
     <input
       type="search"
@@ -169,8 +169,8 @@ export const Search = (properties: {
       onInput={(event) => properties.input(event.currentTarget.value)}
       onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
     />
-    <Show when={properties.value && !properties.children}>
-      <button type="button" class="tool" aria-label="Clear the search" onClick={() => properties.input("")}>
+    <Show when={properties.value}>
+      <button type="button" class="tool clear" aria-label="Clear the search" onClick={() => properties.input("")}>
         <Icon name="close" />
       </button>
     </Show>
