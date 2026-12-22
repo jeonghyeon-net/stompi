@@ -76,6 +76,8 @@ message Library {
   repeated string presets = 1; // their names, by place: "" for an empty one
   repeated File files = 2;
   repeated Gear gear = 3; // of the presets, by place
+  uint64 free = 4; // bytes on the card for more files
+  uint64 total = 5;
 }
 
 message Gear {
@@ -92,6 +94,8 @@ message LibraryChange {
   map<uint32, PresetSummary> presets = 3; // by place, without a name for one that is gone
   repeated File files = 4; // new and changed ones
   repeated File gone = 5; // only their folders and names
+  uint64 free = 6; // as in Library
+  uint64 total = 7;
 }
 
 message PresetSummary {

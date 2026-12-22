@@ -3,40 +3,36 @@
 package main
 
 import (
-	"io"
 	"os"
 
 	"github.com/jeonghyeon-net/go-raspi5/disk"
 	"github.com/jeonghyeon-net/go-raspi5/kv"
 	"github.com/jeonghyeon-net/go-raspi5/sd"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/rig"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/storage"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/update"
 )
 
-// files is the card as the rig uses it.
-type files struct{ *disk.FS }
-
-func (f files) Create(name string) (io.WriteCloser, error) { return f.FS.Create(name) }
-
-// storage opens the card, where an update may be waiting, and the database
-// on it, which is kept in two files.
-func storage() (*disk.FS, *kv.DB, error) {
-	card, err := sd.Open()
+// open opens the card, where an update may be waiting, and the database on it,
+// which is kept in two files.
+func open() (*storage.Storage, *kv.DB, error) {
+	device, err := sd.Open()
 	if err != nil {
 		return nil, nil, err
 	}
-	fs, err := disk.Open(card)
+	card, err := storage.Open(device, rig.Folders())
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := update.Try(fs); err != nil {
+	if err := update.Try(card.Boot); err != nil {
 		return nil, nil, err
 	}
 	var files [2]*disk.File
 	for i, name := range []string{"stompi.db", "stompi.db2"} {
-		if files[i], err = fs.OpenFile(name, os.O_RDWR|os.O_CREATE, 0); err != nil {
+		if files[i], err = card.Boot.OpenFile(name, os.O_RDWR|os.O_CREATE, 0); err != nil {
 			return nil, nil, err
 		}
 	}
 	database, err := kv.Open(files[0], files[1])
-	return fs, database, err
+	return card, database, err
 }

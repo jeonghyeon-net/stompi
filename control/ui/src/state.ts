@@ -116,6 +116,8 @@ async function* followLibrary(signal: AbortSignal) {
       presets: presets.map((preset) => preset?.name ?? ""),
       gear: presets.map((preset) => preset?.gear ?? {}),
       files: [...files.keys()].sort().flatMap((name) => files.get(name) ?? []),
+      free: change.total ? change.free : all.free,
+      total: change.total || all.total,
     });
     localStorage.removeItem("library version"); // until both fit together
     localStorage.setItem("library", toJsonString(LibrarySchema, all));

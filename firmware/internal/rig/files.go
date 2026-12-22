@@ -45,6 +45,8 @@ func (g gently) Read(data []byte) (int, error) {
 // Fetch takes a file from the internet, once a block can play it. The sound
 // plays on, and so may the app do other things meanwhile.
 func (r *Rig) Fetch(context context.Context, request *proto.FetchRequest) (*emptypb.Empty, error) {
+	r.filing.RLock()
+	defer r.filing.RUnlock()
 	r.mu.Lock()
 	name, err := r.path(request.File)
 	r.mu.Unlock()
@@ -94,6 +96,11 @@ const unfinished = ".part"
 
 // write puts a file on the card as it comes.
 func (r *Rig) write(name string, from io.Reader) error {
+	free, _, err := r.card.Space()
+	if err != nil {
+		return err
+	}
+	most := min(biggest, free)
 	if err := r.card.MkdirAll(path.Dir(name), 0o755); err != nil {
 		return err
 	}
@@ -101,9 +108,11 @@ func (r *Rig) write(name string, from io.Reader) error {
 	if err != nil {
 		return err
 	}
-	size, err := io.Copy(file, io.LimitReader(from, biggest+1))
+	size, err := io.Copy(file, io.LimitReader(from, most+1))
 	if size > biggest {
 		err = errors.New("the file is too big")
+	} else if size > most {
+		err = errors.New("the card is full: delete tones that you do not need")
 	}
 	return errors.Join(err, file.Close())
 }
@@ -145,6 +154,8 @@ func (r *Rig) source(name string) *proto.Source {
 // RenameFile renames a file in every place that plays it. The new file is
 // written first, so that a power cut leaves both rather than none.
 func (r *Rig) RenameFile(_ context.Context, request *proto.RenameFileRequest) (*emptypb.Empty, error) {
+	r.filing.RLock()
+	defer r.filing.RUnlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return service.Answer(r.rename(request.File, request.Name))
@@ -205,6 +216,8 @@ func (r *Rig) rename(file *proto.File, to string) error {
 }
 
 func (r *Rig) DeleteFile(_ context.Context, file *proto.File) (*emptypb.Empty, error) {
+	r.filing.RLock()
+	defer r.filing.RUnlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	name, err := r.path(file)
@@ -223,15 +236,15 @@ func (r *Rig) DeleteFile(_ context.Context, file *proto.File) (*emptypb.Empty, e
 
 // path checks that a file is in a folder of a kind's files, by a plain name.
 func (r *Rig) path(file *proto.File) (string, error) {
-	if r.card == nil || file == nil || !slices.Contains(folders(), file.Folder) ||
+	if r.card == nil || file == nil || !slices.Contains(Folders(), file.Folder) ||
 		file.Name == "" || strings.ContainsAny(file.Name, `/\:`) || strings.HasPrefix(file.Name, ".") {
 		return "", errors.New("not a file for a block")
 	}
 	return path.Join(file.Folder, file.Name), nil
 }
 
-// folders are those of the kinds that play files.
-func folders() (all []string) {
+// Folders are those of the kinds that play files.
+func Folders() (all []string) {
 	for _, kind := range effect.Kinds() {
 		if kind.Files != "" && !slices.Contains(all, kind.Files) {
 			all = append(all, kind.Files)
@@ -270,7 +283,7 @@ func (r *Rig) replace(old, file *proto.File) {
 }
 
 func (r *Rig) readFiles() {
-	for _, folder := range folders() {
+	for _, folder := range Folders() {
 		entries, _ := r.card.ReadDir(folder) // none yet
 		for _, entry := range entries {
 			name := path.Join(folder, entry.Name())
@@ -310,6 +323,9 @@ func (r *Rig) publish() {
 	for i, file := range r.files {
 		files[i] = &proto.File{Folder: file.Folder, Name: file.Name, Size: file.Size, Source: file.Source, Presets: users[path.Join(file.Folder, file.Name)]}
 	}
-	r.library.Change(func(library *proto.Library) { library.Presets, library.Gear, library.Files = names, gear, files })
+	free, total, _ := r.card.Space()
+	r.library.Change(func(library *proto.Library) {
+		library.Presets, library.Gear, library.Files, library.Free, library.Total = names, gear, files, uint64(free), uint64(total)
+	})
 	r.lookAheadSoon()
 }

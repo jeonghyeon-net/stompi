@@ -44,7 +44,7 @@ func (r *Rig) FollowLibrary(context context.Context, request *proto.FollowLibrar
 }
 
 func difference(before, now *proto.Library) *proto.LibraryChange {
-	change := &proto.LibraryChange{Presets: map[uint32]*proto.PresetSummary{}}
+	change := &proto.LibraryChange{Presets: map[uint32]*proto.PresetSummary{}, Free: now.Free, Total: now.Total}
 	summary := func(library *proto.Library, place int) *proto.PresetSummary {
 		if place >= len(library.Presets) || library.Presets[place] == "" {
 			return &proto.PresetSummary{}

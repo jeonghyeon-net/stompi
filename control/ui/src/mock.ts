@@ -145,7 +145,7 @@ export const transport = createRouterTransport((router) => {
         before = now;
       }
     },
-    watchLibrary: () => stream(() => ({ presets, files, gear })),
+    watchLibrary: () => stream(() => ({ presets, files, gear, free: 31_200_000_000n, total: 31_900_000_000n })),
     kinds: async () => ({ kinds }),
     add: (request) =>
       edit(() =>

@@ -17,6 +17,7 @@ firmware/   the program on the pedal, in Go
     signal/                 filters, delays, convolution and the like
     pisound/                the converters, MIDI and button of the Pisound
     bluetooth-low-energy/   the phones, and MIDI controllers; proto/ is generated
+    storage/                the partitions of the SD card
     wifi/  update/  debug/  panel/
     midi/  service/  shared/  gentle/   for the parts above
 control/    StomPi Control, the phone app, in Flutter
