@@ -46,5 +46,5 @@ func (b *bassDriver) Process(samples, knobs []float32, _ *Context) {
 	b.clip.Process(values)
 	b.down(samples, values)
 	filtered(samples, &b.hollow, &b.low, &b.high, &b.speaker)
-	b.join(samples, knobs, -19.5)
+	b.join(samples, knobs, -19.5+0.06*(50-knobs[0]))
 }

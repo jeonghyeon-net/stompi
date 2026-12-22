@@ -6,8 +6,8 @@ func init() {
 	register(&Kind{Name: "pulse-fuzz", Title: "Pulse Fuzz", Group: "drive",
 		About: "Huge, square and synthetic, pinched from fat to a rasp",
 		New:   newPulseFuzz,
-		Parameters: driveParameters(percentKnob("wool", "Wool", 0, 60), percentKnob("pinch", "Pinch", 0, 35),
-			percentKnob("tone", "Tone", 0, 40))})
+		Parameters: driveParameters(percentKnob("wool", "Wool", 0, 60), percentKnob("pinch", "Pinch", 0, 50),
+			percentKnob("tone", "Tone", 0, 45))})
 }
 
 // pulseFuzz has capacitors so large that nothing of the lows is lost, and gain
@@ -48,5 +48,5 @@ func (p *pulseFuzz) Process(samples, knobs []float32, _ *Context) {
 		low, high := p.tilt.Process(value)
 		samples[i] = 1.5*(1-tone)*low + 2.2*tone*high
 	}
-	p.join(samples, knobs, -23)
+	p.join(samples, knobs, -22.2)
 }
