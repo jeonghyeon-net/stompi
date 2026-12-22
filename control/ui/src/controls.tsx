@@ -24,30 +24,30 @@ const choose = (hold: Hold, index: number) => {
   hold.set(hold.range.min + ((index + count) % count));
 };
 
-const brief: Record<string, string> = { semitones: "st", semitone: "st", octaves: "oct", octave: "oct" };
-/** A unit, or its short form where there is no room beside the number. */
-const Unit = (properties: { of: string }) => (
-  <Show when={brief[properties.of]} fallback={<small>{properties.of}</small>}>
-    {(short) => (
-      <>
-        <small class="whole">{properties.of}</small>
-        <small class="brief">{short()}</small>
-      </>
-    )}
-  </Show>
-);
-
-const Value = (properties: { hold: Hold }) => (
-  <b
-    classList={{
-      said: !!properties.hold.range.choices.length,
-      tight: "%°".includes(describe(properties.hold.range, properties.hold.value())[1]),
-    }}
-  >
-    {describe(properties.hold.range, properties.hold.value())[0]}
-    <Show when={describe(properties.hold.range, properties.hold.value())[1]}>{(unit) => <Unit of={unit()} />}</Show>
-  </b>
-);
+/** What something is now. Where others stand beside or below, it takes the room of its largest value from the start. */
+function Value(properties: { hold: Hold; steady?: boolean }) {
+  const { hold } = properties;
+  const { range } = hold;
+  const One = (one: { value: number; unseen?: boolean }) => {
+    const unit = () => describe(range, one.value)[1];
+    return (
+      <span classList={{ unseen: one.unseen, tight: /^[%°]$/.test(unit()) }} aria-hidden={one.unseen}>
+        {describe(range, one.value)[0]}
+        <Show when={unit()}>
+          {" "}
+          <small>{unit()}</small>
+        </Show>
+      </span>
+    );
+  };
+  const extremes = range.choices.length ? range.choices.map((_, index) => range.min + index) : [range.min, range.max];
+  return (
+    <b classList={{ said: !!range.choices.length, worded: range.unit.length > 5 }}>
+      <For each={properties.steady ? extremes : []}>{(value) => <One value={value} unseen />}</For>
+      <One value={hold.value()} />
+    </b>
+  );
+}
 
 /** Something to slide, as wide as the page, with its value always in sight. */
 export function Bar(properties: { hold: Hold; tall?: boolean }) {
@@ -93,7 +93,7 @@ export function Knob(properties: { hold: Hold; title?: string; list?: boolean })
   return (
     <div class="control cell knob" {...slide(hold, true)} {...spoken(hold)}>
       <span>{properties.title ?? range.title}</span>
-      <Value hold={hold} />
+      <Value hold={hold} steady />
       <svg viewBox="0 0 64 64" aria-hidden="true">
         <path d={arc(0, 1)} />
         <Show when={properties.list}>
@@ -165,13 +165,17 @@ export function Choice(properties: { hold: Hold }) {
   return <Knob hold={{ ...hold, set: place, next: (by) => place(hold.value() + Math.sign(by)), exact: hold }} list />;
 }
 
+/** Two or three beside each other: as many as the longest leaves room for, and none left alone in the last row. */
+const columns = (choices: string[]) =>
+  choices.length % 3 === 1 || choices.some((choice) => noteName(choice).length > 13) ? 2 : 3;
+
 /** The sheet for a precise value, or for a long list. */
 export const Asked = () => (
   <Show when={asked()} keyed>
     {(hold) => (
       <PedalSheet title={hold.range.title} close={() => setAsked()} here={hold.here}>
         <Show when={hold.range.choices.length} fallback={<Exact hold={hold} />}>
-          <div class="choices">
+          <div class="choices" style={{ "--across": columns(hold.range.choices) }}>
             <For each={hold.range.choices}>
               {(choice, index) => (
                 <button
@@ -256,7 +260,9 @@ export function Stepper(properties: { hold: Hold; done?: () => void }) {
           onInput={(event) => setText(event.currentTarget.value)}
           onBlur={keep}
         />
-        <small>{range.unit || " "}</small>
+        <Show when={range.unit}>
+          <small>{range.unit}</small>
+        </Show>
       </label>
       <Step by={1} />
     </form>

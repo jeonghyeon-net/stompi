@@ -171,9 +171,9 @@ export function describe(range: Range, value: number): [string, string] {
     const [, number, unit] = choice.match(/^([\d.]+) ?(Hz|%)$/) ?? [choice, choice, ""];
     return [number, unit];
   }
-  const size = Math.abs(value);
+  const size = +Math.abs(value).toPrecision(3); // for how many digits: 9.999 has as many as 10
   const text = (digits: number, unit = range.unit, over = 1): [string, string] => {
-    const number = (size / over).toFixed(digits);
+    const number = (Math.abs(value) / over).toFixed(digits);
     const sign = +number === 0 ? "" : value < 0 ? "−" : range.min < 0 && range.max > 0 ? "+" : "";
     return [sign + number, +number === 1 ? unit.replace(/(\w{3})s$/, "$1") : unit];
   };

@@ -26,27 +26,43 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cell b:not(.said) {
+/* All that it can be lies on each other, and only one shows. */
+.cell b {
+  display: grid;
+  align-items: end;
+  max-width: 100%;
+}
+
+.cell b > span {
+  grid-area: 1 / 1;
   white-space: nowrap;
 }
 
-.cell .said {
-  max-width: 100%;
+.cell :is(.said, .worded) > span {
   text-wrap: balance;
 }
 
-.control b::first-letter {
+.unseen {
+  visibility: hidden;
+}
+
+.control b > span::first-letter {
   text-transform: uppercase;
 }
 
-.control b small {
+.control b > span {
   display: inline-block;
-  margin-left: 3px;
+}
+
+.control b small {
   color: var(--dim);
 }
 
+.control .tight {
+  word-spacing: -0.2em;
+}
+
 .control .tight small {
-  margin-left: 1px;
   font-size: 0.9em;
 }
 
@@ -168,27 +184,12 @@
 
 /* A knob, a switch or a list: the values and the knobs of a row are as high, however long the names. */
 .cell {
-  container-type: inline-size;
   min-height: calc(var(--knob, 60px) + 64px);
   padding: 10px 4px;
   flex-direction: column;
   justify-content: flex-end;
   gap: 2px;
   text-align: center;
-}
-
-.control .brief {
-  display: none;
-}
-
-@container (width < 6.2em) {
-  .control .whole {
-    display: none;
-  }
-
-  .control .brief {
-    display: inline-block;
-  }
 }
 
 .cell > span {
@@ -250,7 +251,7 @@
 
 .choices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-template-columns: repeat(var(--across), 1fr);
   gap: 8px;
 }
 
@@ -283,11 +284,16 @@
   background: var(--raised);
 }
 
+/* The unit hangs below, so that the buttons are beside the number. */
 .exact label {
-  display: grid;
-  gap: 4px;
-  text-align: center;
+  display: contents;
+}
+
+.exact small {
+  grid-area: 2 / 2;
+  margin-top: -8px;
   color: var(--dim);
+  text-align: center;
 }
 
 .exact input {
@@ -305,8 +311,11 @@
     padding-inline: 2px;
   }
 
+  .cell :is(.said, .worded) {
+    font-size: var(--body);
+  }
+
   .cell b small {
-    margin-left: 2px;
     font-size: var(--tiny);
   }
 }
