@@ -1,5 +1,6 @@
 import { createSignal, type JSX, onCleanup, onMount } from "solid-js";
 import { Icon } from "./icons";
+import { setToast } from "./state";
 
 export type Tab = "board" | "presets" | "tones" | "pedal";
 export const [tab, setTab] = createSignal<Tab>("board");
@@ -79,6 +80,7 @@ export function Sheet(properties: { title: string; close: () => void; children: 
   let panel!: HTMLDivElement;
   let start: number | undefined;
   const leave = () => properties.close();
+  setToast((last) => (last?.undo ? last : undefined)); // it would lie on the title
   const end = () => {
     start = undefined;
     if (pulled() > 90) leave();
