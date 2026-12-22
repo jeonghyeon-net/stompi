@@ -104,7 +104,7 @@ export function Pedal() {
             <Vital title="Power" good="Fine up to 85%" value={`${Math.round(100 * power())}%`} bad={power() > 0.85} />
             <Vital
               title="Temperature"
-              good="Fine up to 70 °C"
+              good="Fine up to 70 °C"
               value={report()?.temperature.toFixed(0).concat(" °C")}
               bad={(report()?.temperature ?? 0) > 70}
             />
