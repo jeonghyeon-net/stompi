@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	same  = 0.99             // how alike two places have to be for a jump that nobody hears
-	known = Rate * 90 / 1000 // how long the partials of a new chord take
+	same  = 0.99              // how alike two places have to be for a jump that nobody hears
+	known = Rate * 120 / 1000 // how long the partials of a new chord take
 )
 
 // chordTape is a tape that also knows the partials of what is on it.

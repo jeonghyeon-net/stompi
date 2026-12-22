@@ -33,10 +33,12 @@ const (
 
 type fourBands struct {
 	pole, gain [2][4]float32
-	stages     [4][2][4]float32
-	back       [2][4]float32 // what a wave at the center turns in a stretch, backwards
-	before     [2][4]float32 // the band a stretch ago
-	moved      [2][4]float32 // how it turned against its center, smoothed
+	//nolint:unused // for the kernels alone
+	stages [4][2][4]float32
+	back   [2][4]float32 // what a wave at the center turns in a stretch, backwards
+	//nolint:unused
+	before [2][4]float32 // the band a stretch ago
+	moved  [2][4]float32 // how it turned against its center, smoothed
 }
 
 // region is where the bands belong to one partial.
