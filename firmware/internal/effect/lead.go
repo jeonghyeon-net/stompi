@@ -21,7 +21,7 @@ var leadAmplifier = amplifierCircuit{
 		{gain: 1, low: 40, high: 10000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.01, recover: 0.12, low: 20, high: 5000, resonance: 95, voice: [3]float32{-2.1, 0, -5}, middle: 600, trim: -17.8,
+	sag: 0.01, recover: 0.12, low: 20, high: 5000, resonance: 95, voice: [3]float32{-4, 3, 1.5}, middle: 800, trim: -19.3,
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		amplifier.presence(0.14*knobs[5] + 6*knobs[1])
