@@ -11,16 +11,18 @@ func init() {
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 60),
 			switchKnob("mode", "Mode", 0, "chorus", "vibrato"),
-			{Name: "center", Title: "Lamp", Unit: "Hz", Min: 250, Max: 2500, Default: 450, Log: true},
+			{Name: "center", Title: "Lamp", Unit: "Hz", Min: 250, Max: 2500, Default: 850, Log: true},
 			percentKnob("throb", "Throb", 0, 35),
 			spreadKnob(20),
 		}})
 }
 
-// photocells are the frequencies of the four allpass stages against the swept
-// one, as far apart as the capacitors of the old photocell phasers were, so
-// that the sweep throbs rather than whooshes.
-var photocells = [...]float32{1, 3.3, 0.24, 9}
+// photocells are the frequencies of the four allpass stages against the notch
+// that sweeps the middle, as far apart as the capacitors measured in "Digital
+// Grey Box Model of the Uni-Vibe Effects Pedal", DAFx-19: 15, 220, 0.47 and
+// 4.7 nF. The other notch passes below the guitar, whose lows throb but do not
+// vanish.
+var photocells = [...]float32{0.1, 0.0068, 3.2, 0.32}
 
 // vibe is one lamp in the middle of four photo resistors: it flares up quickly
 // and dims slowly, and with it go the phase and the level.
@@ -49,8 +51,8 @@ func (v *vibe) ProcessStereo(left, right, knobs []float32, context *Context) {
 			for i := range side.gains {
 				side.gains[i].to(signal.AllpassGain(at*photocells[i]), count)
 			}
-			level := 0.8 + (1.1*throb+0.15*beyond(throb, 0.35))*(light-0.6)
-			side.mix.to(level*dry, level*(1.2-0.35*dry), count)
+			level := 0.69 + (0.95*throb+0.13*beyond(throb, 0.35))*(light-0.6)
+			side.mix.to(level*dry, level*(1.35-0.5*dry), count)
 			for i, dry := range samples {
 				y := dry
 				for j := range side.stages {
