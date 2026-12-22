@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 )
 
 // Rate is the rate that Process plays at.
@@ -278,6 +279,7 @@ func Load(data []byte) (m *Model, err error) {
 		}
 	}
 	m.active = len(m.parts) - 1
+	gentle.Rest()
 	m.Reset()
 	return m, nil
 }
@@ -401,6 +403,7 @@ func (m *Model) Turn(knob int, v float32) { m.aims[knob] = min(max(v, 0), 1) }
 // share of the time. It reports whether any are left.
 func (m *Model) Fit(share float64) bool {
 	for i := len(m.parts) - 1; i >= 0; i-- {
+		gentle.Rest()
 		m.active, m.parts = i, m.parts[:i+1]
 		m.Reset()
 		if m.cost() <= share {
@@ -421,6 +424,7 @@ func (m *Model) cost() float64 {
 	}
 	least := time.Hour
 	for range 4 { // while others may use the processor
+		gentle.Rest()
 		start := time.Now()
 		for range blocks {
 			m.Process(x[:], second)
@@ -517,6 +521,7 @@ func (m *Model) Delay() (frames int, sign float32) {
 	if m.Outputs() == 1 {
 		right = nil
 	}
+	gentle.Rest()
 	m.Process(y, right)
 	m.Reset()
 	var best float32

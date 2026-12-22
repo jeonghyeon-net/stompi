@@ -25,11 +25,14 @@ func Pieces[T byte | float32](x []T) iter.Seq[[]T] {
 				return
 			}
 			x = x[n:]
-			time.Sleep(pause)
+			Rest()
 		}
 		yield(x)
 	}
 }
+
+// Rest is the pause, for between steps that go through much memory.
+func Rest() { time.Sleep(pause) }
 
 // Make is make, which would clear all of a long slice at once.
 func Make[T byte | float32](n int) []T {
