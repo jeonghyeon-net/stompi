@@ -9,10 +9,10 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.1, 12, 1.4),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 75),
+			percentKnob("depth", "Depth", 0, 60),
 			switchKnob("mode", "Mode", 0, "chorus", "vibrato"),
-			{Name: "center", Title: "Lamp", Unit: "Hz", Min: 250, Max: 2500, Default: 550, Log: true},
-			percentKnob("throb", "Throb", 0, 60),
+			{Name: "center", Title: "Lamp", Unit: "Hz", Min: 250, Max: 2500, Default: 450, Log: true},
+			percentKnob("throb", "Throb", 0, 35),
 			spreadKnob(20),
 		}})
 }
@@ -48,8 +48,8 @@ func (v *vibe) ProcessStereo(left, right, knobs []float32, context *Context) {
 			for i := range side.gains {
 				side.gains[i].to(signal.AllpassGain(at*photocells[i]), count)
 			}
-			level := 1.2 - throb*(1-light)
-			side.mix.to(level*dry, level*(1-0.15*dry), count)
+			level := 0.8 + 1.1*throb*(light-0.6)
+			side.mix.to(level*dry, level*(1.2-0.35*dry), count)
 			for i, dry := range samples {
 				y := dry
 				for j := range side.stages {

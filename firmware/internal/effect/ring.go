@@ -12,10 +12,10 @@ func init() {
 			switchKnob("wave", "Wave", 0, "sine", "square"),
 			sweepRate(0.05, 20, 0.5),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 15),
+			percentKnob("depth", "Depth", 0, 0),
 			toneKnob(6000),
 			spreadKnob(10),
-			percentKnob("mix", "Mix", 0, 75),
+			percentKnob("mix", "Mix", 0, 20),
 		}})
 }
 
@@ -32,6 +32,11 @@ type ring struct {
 		mix     mixer
 		square  slide
 	}
+}
+
+// works says that a rate needs a depth.
+func (*ring) works(knob int, _ bool, knobs func(int) float32) bool {
+	return knob != 3 && knob != 4 || knobs(5) > 0
 }
 
 func (g *ring) ProcessStereo(left, right, knobs []float32, context *Context) {
@@ -53,7 +58,7 @@ func (g *ring) ProcessStereo(left, right, knobs []float32, context *Context) {
 				side.carrier.Next()
 				w := side.carrier.Sine
 				w += side.square.next() * (signal.Tanh(hard*w) - w)
-				y, _ := side.low.Process(1.7 * value * w)
+				y, _ := side.low.Process(1.6 * value * w)
 				samples[i] = side.mix.next(value, y)
 			}
 		}

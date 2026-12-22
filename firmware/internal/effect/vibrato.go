@@ -9,17 +9,17 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.1, 12, 5.5),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 35),
-			percentKnob("throb", "Throb", 0, 50),
-			toneKnob(6000),
-			spreadKnob(15),
+			percentKnob("depth", "Depth", 0, 30),
+			percentKnob("throb", "Throb", 0, 25),
+			toneKnob(9000),
+			spreadKnob(0),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
 
 // vibrato bends the pitch up and down by reading the sound from a delay that
-// a slow oscillator sweeps, as a chorus does with nothing dry. Depth 100% is two
-// semitones each way at any rate. Throb makes the flat side darker and
+// a slow oscillator sweeps, as a chorus does with nothing dry. Depth 100% is one
+// semitone each way at any rate. Throb makes the flat side darker and
 // quieter, as the slower clock of a bucket brigade and a hand on a string do.
 type vibrato struct {
 	oscillator oscillator
@@ -50,7 +50,7 @@ func (v *vibrato) ProcessStereo(left, right, knobs []float32, context *Context) 
 		count := min(len(left), span)
 		phase, smoothed := v.oscillator.span(frequency, count), v.knobs.span(knobs)
 		// the pitch moves by 2π f A of the delay's swing A in seconds
-		swing := v.swing.span(1 + min(knobs[2]/100*2*semitone/(6.2831853*v.oscillator.frequency.Value), 0.02)*Rate)
+		swing := v.swing.span(1 + min(knobs[2]/100*semitone/(6.2831853*v.oscillator.frequency.Value), 0.02)*Rate)
 		throb := smoothed[3] / 100 * min(smoothed[2]/30, 1)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &v.sides[s]
@@ -59,7 +59,7 @@ func (v *vibrato) ProcessStereo(left, right, knobs []float32, context *Context) 
 			// the pitch is a quarter of a turn from the delay
 			flat := 0.5 + 0.5*signal.Sine(at+0.25)
 			side.tone.to(signal.AllpassGain(smoothed[4]*signal.Exp2(-3.5*throb*flat)), count)
-			side.level.to(1+throb*(0.9-0.9*flat), count)
+			side.level.to(1+throb*(0.5-0.9*flat), count)
 			side.mix.to(1-smoothed[6]/100, smoothed[6]/100, count)
 			for i, dry := range samples {
 				side.line.Write(dry)

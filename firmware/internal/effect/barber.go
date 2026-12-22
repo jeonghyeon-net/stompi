@@ -10,8 +10,8 @@ func init() {
 			sweepRate(0.02, 5, 0.3),
 			sweepSync,
 			switchKnob("direction", "Direction", 0, "up", "down", "apart"),
-			percentKnob("depth", "Depth", 0, 100),
-			percentKnob("resonance", "Resonance", 0, 75),
+			percentKnob("depth", "Depth", 0, 75),
+			percentKnob("resonance", "Resonance", 0, 40),
 			{Name: "width", Title: "Width", Unit: "octaves", Min: 0.2, Max: 2, Default: 0.8, Log: true},
 			spreadKnob(30),
 		}})
@@ -65,7 +65,7 @@ func (b *barber) ProcessStereo(left, right, knobs []float32, context *Context) {
 				}
 				side.gains[i].to(gain/quality, count)
 			}
-			side.level.to(1/(1+0.95*depth*peak), count)
+			side.level.to(1/(1+1.1*depth*peak), count)
 			for i, value := range samples {
 				for j := range side.filters {
 					_, band, _ := side.filters[j].Process(value)

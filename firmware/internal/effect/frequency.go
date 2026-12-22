@@ -7,13 +7,13 @@ func init() {
 		About: "Shifts every overtone alike, for bells and drones",
 		New:   func() Block { return wide(newFrequency()) },
 		Parameters: []Parameter{
-			{Name: "shift", Title: "Shift", Unit: "Hz", Min: 0.1, Max: 1500, Default: 60, Log: true},
+			{Name: "shift", Title: "Shift", Unit: "Hz", Min: 0.1, Max: 1500, Default: 0.6, Log: true},
 			switchKnob("direction", "Direction", 0, "up", "down", "apart"),
 			percentKnob("feedback", "Feedback", 0, 60),
-			{Name: "time", Title: "Time", Unit: "ms", Min: 1, Max: 500, Default: 90, Log: true},
+			{Name: "time", Title: "Time", Unit: "ms", Min: 1, Max: 500, Default: 3, Log: true},
 			sweepSync,
 			toneKnob(8000),
-			percentKnob("mix", "Mix", 0, 60),
+			percentKnob("mix", "Mix", 0, 40),
 		}})
 }
 

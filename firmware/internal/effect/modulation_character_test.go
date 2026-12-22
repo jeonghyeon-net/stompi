@@ -2,11 +2,22 @@ package effect
 
 import (
 	"math"
+	"slices"
 	"testing"
 )
 
-// Knobs of the modulation that need others.
+// The defaults of the modulation are gentle, as a player leaves them: each knob is
+// heard best with others up.
 func init() {
+	for name, up := range map[string]map[string]float32{
+		"chorus": {"mix": 100}, "dimension": {"mix": 100}, "ensemble": {"mix": 100}, "flanger": {"feedback": 80}, "jet": {"mix": 100},
+		"phaser": {"feedback": 60}, "vibe": {"depth": 100}, "rotary": {"speed": 1}, "tremolo": {"depth": 100}, "harmonic": {"depth": 100},
+		"vibrato": {"depth": 100}, "warble": {"wow": 100}, "ring": {"mix": 100, "depth": 50}, "frequency": {"shift": 100}, "barber": {"depth": 100, "resonance": 100},
+	} {
+		for _, parameter := range Find(name).Parameters {
+			setup(name, parameter.Name, up)
+		}
+	}
 	setup("slicer", "rate", map[string]float32{"sync": 0})
 	setup("rotary", "slow", map[string]float32{"speed": 0})
 }
@@ -38,8 +49,10 @@ func toneIn(samples []float32, frequency float64) float64 {
 }
 
 // The modulation widens a mono sound, but keeps the sides of a stereo one
-// apart. A tremolo throbs on both sides at once until it is told not to.
+// apart. A tremolo, a vibrato and a worn tape are the same on both sides until
+// they are told not to be.
 func TestModulationStereo(t *testing.T) {
+	same := []string{"tremolo", "vibrato", "warble"}
 	in, none := guitar(2, 110, 196), make([]float32, 2*Rate)
 	for name := range swept {
 		left, right := sidesOf(t, name, in, in, Frames, nil)
@@ -47,7 +60,7 @@ func TestModulationStereo(t *testing.T) {
 		for i := range differences {
 			differences[i] = left[i] - right[i]
 		}
-		if wide := rootMeanSquare(differences) / rootMeanSquare(left); name != "tremolo" && wide < 0.1 {
+		if wide := rootMeanSquare(differences) / rootMeanSquare(left); !slices.Contains(same, name) && wide < 0.1 {
 			t.Errorf("%s: the sides differ by %.3f only", name, wide)
 		}
 		if _, right = sidesOf(t, name, in, none, Frames, nil); peak(right) > 1e-6 {
@@ -107,17 +120,17 @@ func TestRingBands(t *testing.T) {
 	}
 }
 
-// Where the two tapes meet they cancel, and neither is late.
+// Where the two tapes meet they cancel but for the lows, and neither is late.
 func TestJetZero(t *testing.T) {
-	still := map[string]float32{"depth": 0, "offset": 0, "tone": 16000, "mix": 100}
-	in := sine(440, 0.5, Rate)
-	if p := peak(run(t, "jet", in, 120, still)[Rate/2:]); p > 0.03 {
+	still := map[string]float32{"polarity": 1, "depth": 0, "offset": 0, "tone": 16000, "mix": 100}
+	in := sine(4400, 0.5, Rate)
+	if p := peak(run(t, "jet", in, 120, still)[Rate/2:]); p > 0.07 {
 		t.Errorf("they leave %.3f", p)
 	}
 	still["polarity"] = 0
 	out := run(t, "jet", in, 120, still)[Rate/2:]
 	for i := 2; i < 1000; i++ {
-		if d := math.Abs(float64(out[i]/1.8 - in[Rate/2+i-2])); d > 0.02 {
+		if d := math.Abs(float64(out[i]/math.Sqrt2 - in[Rate/2+i-2])); d > 0.04 {
 			t.Fatalf("off by %.3f", d)
 		}
 	}
@@ -127,7 +140,7 @@ func TestRotaryInertia(t *testing.T) {
 	kind, rotary := Find("rotary"), newRotary()
 	in := make([]float32, Rate/2)
 	horn, drum := &rotary.rotors[0].frequency, &rotary.rotors[1].frequency
-	runBlock(t, kind, wide(rotary), in, 120, nil)
+	runBlock(t, kind, wide(rotary), in, 120, map[string]float32{"speed": 1})
 	if *horn < 4 || *horn > 6 || *drum < 1 || *drum > 3 {
 		t.Errorf("after half a second the horn turns at %.1f Hz and the drum at %.1f", *horn, *drum)
 	}

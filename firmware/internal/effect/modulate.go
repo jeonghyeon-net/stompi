@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 // sweepSync is the switch that lets a rate follow the tempo.
 var sweepSync = Parameter{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1)}
@@ -138,6 +142,13 @@ func (b *tint) process(sample float32) float32 {
 // which keep the power, for a wet sound as much unlike the dry as like it.
 func equal(mix float32) (dry, wet float32) {
 	return signal.Sine(0.25 + 0.25*mix), signal.Sine(0.25 * mix)
+}
+
+// combLevel is the level at which a sound mixed with a copy of itself that is fed
+// back keeps its power: the peaks grow with the feedback, more than the notches
+// take away.
+func combLevel(mix, feedback float32) float32 {
+	return 1 / float32(math.Sqrt(float64((1-mix)*(1-mix)+mix*mix/(1-feedback*feedback))))
 }
 
 // lamp follows the light of a bulb that a slow oscillator drives, as a photo resistor

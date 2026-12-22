@@ -9,7 +9,7 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.2, 20, 5),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 85),
+			percentKnob("depth", "Depth", 0, 60),
 			switchKnob("mode", "Mode", 0, "classic", "harmonic", "optical", "square", "rise", "fall"),
 			halfKnob,
 			spreadKnob(0),
@@ -20,7 +20,7 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.2, 20, 3.5),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 90),
+			percentKnob("depth", "Depth", 0, 65),
 			{Name: "split", Title: "Split", Unit: "Hz", Min: 150, Max: 3000, Default: 600, Log: true},
 			halfKnob,
 			{Name: "balance", Title: "Low / high", Unit: "%", Min: -100, Max: 100},
@@ -80,7 +80,7 @@ func (t *tremolo) ProcessStereo(left, right, knobs []float32, context *Context) 
 				edge := &side.edge[j]
 				edge[0] += 0.2 * (m - edge[0])
 				edge[1] += 0.2 * (edge[0] - edge[1])
-				side.halves.gain[j].to((1+0.003*smoothed[2])*swell(edge[1], smoothed[2]/100), count)
+				side.halves.gain[j].to((1+0.0045*smoothed[2])*swell(edge[1], smoothed[2]/100), count)
 			}
 			side.halves.process(samples, 800)
 		}

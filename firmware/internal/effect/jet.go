@@ -15,25 +15,27 @@ func init() {
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 60),
 			{Name: "offset", Title: "Offset", Unit: "%", Min: 0, Max: 100, Default: 10},
-			switchKnob("polarity", "Polarity", 1, "plus", "minus"),
+			switchKnob("polarity", "Polarity", 0, "plus", "minus"),
 			toneKnob(12000),
 			spreadKnob(15),
-			percentKnob("mix", "Mix", 0, 95),
+			percentKnob("mix", "Mix", 0, 80),
 		}})
 }
 
 // jet plays the sound from two tapes, and holds one back, then the other: as
 // they pass each other the comb opens up through the highest notes and closes
 // again, which no delay against the dry sound can do. With minus they cancel
-// there. The tape that leads is never late, so neither is the playing.
+// there. The lowest notes stay as they are. The tape that leads is never late,
+// so neither is the playing.
 type jet struct {
 	oscillator oscillator
 	knobs      eased
 	sides      [2]struct {
-		line *signal.Delay
-		at   [2]slide
-		low  signal.OnePole
-		mix  mixer
+		line  *signal.Delay
+		split signal.OnePole
+		at    [2]slide
+		low   signal.OnePole
+		mix   mixer
 	}
 }
 
@@ -41,6 +43,7 @@ func newJet() *jet {
 	jet := &jet{oscillator: newOscillator(0.2)}
 	for s := range jet.sides {
 		jet.sides[s].line = signal.NewDelay(Rate / 50)
+		jet.sides[s].split.Tune(200)
 	}
 	return jet
 }
@@ -50,23 +53,27 @@ func (j *jet) ProcessStereo(left, right, knobs []float32, context *Context) {
 	for len(left) > 0 {
 		count := min(len(left), span)
 		phase, smoothed := j.oscillator.span(frequency, count), j.knobs.span(knobs)
+		// no more than half a semitone, however fast
+		swing := min(0.0035*Rate, 0.005*Rate/j.oscillator.frequency.Value) * smoothed[2] / 100
 		mix := smoothed[7] / 100 * (1 - 2*smoothed[4])
+		level := 1 / float32(math.Sqrt(float64(1+mix*mix)))
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &j.sides[s]
 			wave := signal.Sine(phase + float32(s)*smoothed[6]/200)
 			// they pass each other slowly
-			apart := 0.0035 * Rate * (smoothed[2]/100*wave*max(wave, -wave) + 0.5*smoothed[3]/100)
+			apart := swing*wave*max(wave, -wave) + 0.00175*Rate*smoothed[3]/100
 			// a round corner, where one takes over from the other
 			first := 0.5 * (apart + float32(math.Sqrt(float64(apart*apart+4))))
 			side.at[0].to(1+first, count)
 			side.at[1].to(1+first-apart, count)
 			side.low.Tune(smoothed[5])
-			side.mix.to(0.9, 0.9*mix, count)
+			side.mix.to(level, level*mix, count)
 			for i, v := range samples {
-				side.line.Write(v)
+				low, high := side.split.Process(v)
+				side.line.Write(high)
 				a := side.line.Read(side.at[0].next())
 				b, _ := side.low.Process(side.line.Read(side.at[1].next()))
-				samples[i] = side.mix.next(a, b)
+				samples[i] = low + side.mix.next(a, b)
 			}
 		}
 		left, right = left[count:], right[count:]

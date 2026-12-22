@@ -14,7 +14,7 @@ const soonest = 1.0 // ms
 var byNature = map[string]float64{
 	"swell":       14, // fades the pick in
 	"slicer":      30, // begins between two slices
-	"warble":      11, // the pitch can only bend around a delay
+	"warble":      5,  // the pitch can only bend around a delay
 	"synthesizer": 32, // has to hear the pitch first
 }
 

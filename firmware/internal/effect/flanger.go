@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "flanger", Title: "Flanger", Group: "modulation",
@@ -9,10 +13,10 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.02, 10, 0.25),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 70),
+			percentKnob("depth", "Depth", 0, 60),
 			{Name: "delay", Title: "Delay", Unit: "ms", Min: 0.2, Max: 10, Default: 1, Log: true},
-			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 85},
-			lowCutKnob(100),
+			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 40},
+			lowCutKnob(200),
 			switchKnob("polarity", "Polarity", 0, "plus", "minus"),
 			spreadKnob(25),
 			percentKnob("mix", "Mix", 0, 50),
@@ -23,8 +27,8 @@ func init() {
 // notches in a comb; a triangle sweeps the delay in octaves, so that the
 // notches move evenly, as in J. O. Smith, "Physical Audio Signal
 // Processing", Flanging. The copy is fed back through a DC blocker and a soft
-// clipper, which keeps the loop from running away, and has no lows below the
-// low cut, so that a bass keeps its bottom.
+// clipper, which keeps the loop from running away. What is below the low cut
+// stays as it is, so that a bass keeps its bottom.
 type flanger struct {
 	oscillator oscillator
 	knobs      eased
@@ -32,7 +36,7 @@ type flanger struct {
 	sides      [2]struct {
 		line     *signal.Delay
 		at       slide
-		low      signal.OnePole
+		split    signal.OnePole
 		block    signal.OffsetBlocker
 		feedback slide
 		mix      mixer
@@ -57,23 +61,24 @@ func (f *flanger) ProcessStereo(left, right, knobs []float32, context *Context) 
 		phase, smoothed := f.oscillator.span(frequency, count), f.knobs.span(knobs)
 		octave := f.octave.span(signal.Log2(knobs[3] * Rate / 1000))
 		feedback := smoothed[4] / 100
-		// the peaks grow with the feedback, more than the notches take away
 		mix := smoothed[8] / 100
-		level := 1 + min(2*mix, 1)*(0.6-0.7*max(feedback, -feedback))
+		level := combLevel(mix, feedback) * (1 - 0.2*mix)
 		dry, wet := level*(1-mix), level*mix*(1-2*smoothed[6])
+		// a full sweep spans three octaves each way, less when it is fast, which would bend the pitch
+		swing := 3 * smoothed[2] / 100 / float32(math.Sqrt(float64(max(f.oscillator.frequency.Value, 1))))
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &f.sides[s]
-			// a full sweep spans three octaves each way
-			d := signal.Exp2(octave + float32(s)*smoothed[7]/140 + 3*smoothed[2]/100*signal.Triangle(phase+float32(s)*smoothed[7]/200))
+			d := signal.Exp2(octave + float32(s)*smoothed[7]/140 + swing*signal.Triangle(phase+float32(s)*smoothed[7]/200))
 			// the line holds frames up to the last, one before this
 			side.at.to(min(d, longest)-1, count)
 			side.feedback.to(feedback, count)
 			side.mix.to(dry, wet, count)
-			side.low.Tune(smoothed[5])
+			side.split.Tune(smoothed[5])
 			for i, v := range samples {
-				_, y := side.low.Process(side.line.Read(side.at.next()))
-				side.line.Write(v + side.feedback.next()*signal.Tanh(side.block.Process(y)))
-				samples[i] = side.mix.next(v, y)
+				low, high := side.split.Process(v)
+				y := side.line.Read(side.at.next())
+				side.line.Write(high + side.feedback.next()*signal.Tanh(side.block.Process(y)))
+				samples[i] = low + side.mix.next(high, y)
 			}
 		}
 		left, right = left[count:], right[count:]

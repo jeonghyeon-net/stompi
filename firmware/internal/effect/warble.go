@@ -9,11 +9,11 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.1, 4, 0.6),
 			sweepSync,
-			percentKnob("wow", "Wow", 0, 50),
-			percentKnob("flutter", "Flutter", 0, 40),
-			percentKnob("drops", "Dropouts", 0, 50),
-			percentKnob("age", "Age", 0, 50),
-			spreadKnob(30),
+			percentKnob("wow", "Wow", 0, 30),
+			percentKnob("flutter", "Flutter", 0, 25),
+			percentKnob("drops", "Dropouts", 0, 30),
+			percentKnob("age", "Age", 0, 35),
+			spreadKnob(0),
 		}})
 }
 
@@ -49,9 +49,9 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 		count := min(len(left), span)
 		phase, smoothed := w.oscillator.span(frequency, count), w.knobs.span(knobs)
 		first, second := w.flutter[0].Next(6.3*float32(count)), w.flutter[1].Next(9.7*float32(count))
-		// at most a semitone and a half, whatever the rate
-		wow := smoothed[2] / 100 * min(0.012, 0.015/w.oscillator.frequency.Value) * Rate
-		flutter := smoothed[3] / 100 * 0.0014 * Rate
+		// at most half a semitone, whatever the rate
+		wow := smoothed[2] / 100 * min(0.008, 0.005/w.oscillator.frequency.Value) * Rate
+		flutter := smoothed[3] / 100 * 0.0004 * Rate
 		age := smoothed[5] / 100
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &w.sides[s]
@@ -63,7 +63,7 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 				dip = blend(w.sides[0].dip, dip, smoothed[6]/100)
 			}
 			side.at.to(2+wow*(1+signal.Sine(phase+turn))+
-				flutter*(2.5+signal.Sine(first+turn)+0.6*signal.Sine(second-turn)+8*wander), count)
+				flutter*(3+signal.Sine(first+turn)+0.6*signal.Sine(second-turn)+12*wander), count)
 			if side.wait -= count; side.wait <= 0 {
 				// a while of sound, then a shorter one of less
 				v := 0.5 + 0.5*w.dice.next()
@@ -73,9 +73,9 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 					side.drop, side.wait = 0, int((0.05+0.35*v)*Rate)
 				}
 			}
-			side.dip += 0.05 * (side.drop*smoothed[4]/100 - side.dip)
-			side.level.to((1.35+0.9*age+0.004*smoothed[4])*(1-dip)*(1-0.003*smoothed[3]*(1+signal.Sine(first+turn+0.25))), count)
-			side.tint.tune(20*signal.Exp2(4.5*age), 18000*signal.Exp2(-3.5*age-4*dip-0.01*smoothed[2]*(1+signal.Sine(phase+turn+0.25))))
+			side.dip += 0.025 * (side.drop*smoothed[4]/100 - side.dip)
+			side.level.to((1+0.7*age+0.003*smoothed[4])*(1-dip)*(1-0.003*smoothed[3]*(1+signal.Sine(first+turn+0.25))), count)
+			side.tint.tune(20*signal.Exp2(3*age), 18000*signal.Exp2(-3.5*age-4*dip-0.01*smoothed[2]*(1+signal.Sine(phase+turn+0.25))))
 			for i, v := range samples {
 				side.line.Write(v)
 				samples[i] = side.tint.process(side.line.Read(side.at.next())) * side.level.next()

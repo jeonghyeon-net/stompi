@@ -9,11 +9,11 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.02, 10, 0.4),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 65),
+			percentKnob("depth", "Depth", 0, 55),
 			{Name: "center", Title: "Center", Unit: "Hz", Min: 100, Max: 5000, Default: 800, Log: true},
-			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -90, Max: 90, Default: 70},
+			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -90, Max: 90, Default: 30},
 			switchKnob("stages", "Stages", 1, "2", "4", "6", "8", "10", "12"),
-			spreadKnob(25),
+			spreadKnob(10),
 			{Name: "mix", Title: "Mix", Unit: "%", Max: 50, Default: 50}, // more has shallower notches again
 		}})
 }
@@ -49,14 +49,13 @@ func (ph *phaser) ProcessStereo(left, right, knobs []float32, context *Context) 
 		fade := ph.stages.part
 		from, to := 2*ph.stages.from+1, 2*ph.stages.to+1
 		center, feedback := signal.Log2(smoothed[3]), smoothed[4]/100
-		// the notches take some 2 dB away, given back
 		mix := smoothed[7] / 100
-		level := 1 + 2*mix*(0.4-0.3*max(feedback, -feedback))
+		level := combLevel(mix, 0.8*feedback)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &ph.sides[s]
 			ph.stages.part = fade
 			// a full sweep spans three octaves each way
-			octave := center + float32(s)*smoothed[6]/80 + 3*smoothed[2]/100*signal.Sine(phase+float32(s)*smoothed[6]/200)
+			octave := center + float32(s)*smoothed[6]/80 + 3*smoothed[2]/100*signal.Triangle(phase+float32(s)*smoothed[6]/200)
 			side.gain.to(signal.AllpassGain(min(signal.Exp2(octave), 20000)), count)
 			side.feedback.to(feedback, count)
 			side.mix.to(level*(1-mix), level*mix, count)
