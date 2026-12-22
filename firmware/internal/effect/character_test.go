@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
@@ -109,9 +110,20 @@ func (m *mean) add(v float64) { m.sum += v; m.count++ }
 func (m *mean) value() float64 { return m.sum / max(m.count, 1) }
 
 // through plays the test sound through a new block of a kind: chords and single
-// notes, loud and quiet, with a gap at the end in which it rings on.
+// notes, loud and quiet, with a gap at the end in which it rings on. The left
+// side of what comes out is followed by the right one.
 func through(k *Kind, p []float32) []float32 {
-	return play(k.New(), k, testSound, func(_ int, q []float32) { copy(q, p) })
+	c := &Chain{Slots: []*Slot{NewSlot(1, k, k.New(), true, p)}}
+	c.Slots[0].level = 1
+	n := len(testSound)
+	both := append(slices.Clone(testSound), testSound...)
+	for at := 0; at < n; at += 64 {
+		to := min(at+64, n)
+		if l, r := both[at:to], both[n+at:n+to]; !c.Process(l, r, &Context{Tempo: 120}) {
+			copy(r, l)
+		}
+	}
+	return both
 }
 
 var testSound = func() []float32 {
@@ -209,7 +221,7 @@ func TestEveryKindHasItsOwnSound(t *testing.T) {
 		name string
 		picture
 	}
-	all := []sound{{"nothing", listen(testSound)}}
+	all := []sound{{"nothing", listen(append(slices.Clone(testSound), testSound...))}}
 	for _, k := range Kinds() {
 		if k.Files == "" && !neutral[k.Name] {
 			all = append(all, sound{k.Name, listen(through(k, k.Defaults()))})

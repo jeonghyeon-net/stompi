@@ -24,6 +24,7 @@ type Engine struct {
 	gains  [2]atomic.Uint32 // of the input and the output, float32 bits
 
 	playing     *Chain
+	crew        crew
 	level       float32 // of the chain, which dips while it is changed
 	wet, volume float32 // follow the bypass and the mute
 	l, r, dry   [MaxFrames]float32
@@ -104,7 +105,7 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 		}
 	}
 	e.ctx.Tempo = math.Float32frombits(e.tempo.Load())
-	stereo := e.playing != nil && e.playing.Process(l, r, &e.ctx)
+	stereo := e.playing != nil && e.crew.process(e.playing, l, r, &e.ctx)
 	if !stereo {
 		copy(r, l)
 	} else if e.mono.Load() {

@@ -2,7 +2,9 @@ package effect
 
 import (
 	"math"
+	"slices"
 	"sync/atomic"
+	"time"
 )
 
 // fade is how long a block takes to come in or go out, in frames: 10 ms,
@@ -27,6 +29,8 @@ type Slot struct {
 	dry    [2][MaxFrames]float32
 	level  float32 // of the block against its input, going towards on
 	gone   atomic.Bool
+
+	cost, spent time.Duration // of a block of frames, on average and in the one being measured
 }
 
 // NewSlot makes a slot for a block, with values for its knobs.
@@ -84,14 +88,35 @@ func (c *Chain) Twins() (all []*Slot) {
 // Process sends a block of frames through the chain. The sound is mono, in l,
 // up to the first block that makes stereo; it reports whether r has any.
 func (c *Chain) Process(l, r []float32, ctx *Context) (stereo bool) {
-	for _, s := range c.Slots {
+	c.process(0, len(c.Slots), l, r, ctx, false)
+	return c.stereo(len(c.Slots))
+}
+
+// process sends frames through the slots from one up to another.
+func (c *Chain) process(from, to int, l, r []float32, ctx *Context, timed bool) {
+	stereo := c.stereo(from)
+	for _, s := range c.Slots[from:to] {
+		start := time.Time{}
+		if timed {
+			start = time.Now()
+		}
 		if _, ok := s.Block.(*widened); ok && !stereo {
 			copy(r, l)
 			stereo = true
 		}
 		s.process(l, r, stereo, ctx)
+		if timed {
+			s.spent += time.Since(start)
+		}
 	}
-	return stereo
+}
+
+// stereo reports whether the sound is stereo before a slot.
+func (c *Chain) stereo(slot int) bool {
+	return slices.ContainsFunc(c.Slots[:slot], func(s *Slot) bool {
+		_, ok := s.Block.(*widened)
+		return ok
+	})
 }
 
 func (s *Slot) process(l, r []float32, stereo bool, ctx *Context) {
