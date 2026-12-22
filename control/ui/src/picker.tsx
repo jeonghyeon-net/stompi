@@ -18,6 +18,30 @@ const [recent, setRecent] = createSignal<string[]>(JSON.parse(localStorage.getIt
 const [last, setLast] = createSignal("drive");
 const initials = (title: string) => title.replace(/\B\w|\W/g, "").toLowerCase();
 
+/** The parts of a long group. Something belongs to the last of them that it has a word of. */
+const parts: Record<string, [string, RegExp][]> = {
+  drive: [
+    ["Overdrive", /./],
+    ["Distortion", /distortion|metal|crusher|folder/i],
+    ["Fuzz", /fuzz/i],
+    ["Bass", /bass/i],
+  ],
+  amplifier: [
+    ["Clean", /./],
+    ["Crunch", /^(?!.*clean)/i],
+    ["High gain", /gain|heavy|wall|lead/i],
+    ["Bass", /bass/i],
+  ],
+  cabinet: [
+    ["Guitar", /./],
+    ["Bass", /bass/i],
+  ],
+};
+const part = (thing: Thing) =>
+  thing.pack
+    ? "Your tones"
+    : parts[thing.group]?.findLast(([, words]) => words.test(`${thing.title} ${thing.about}`))?.[0];
+
 /** What can be chosen: gear of the pedal, one of its cabinets, or a tone. */
 type Thing = { key: string; title: string; about: string; group: string; names: string } & (
   | { kind: string; box?: number; pack?: undefined }
@@ -42,7 +66,7 @@ export function Picker(properties: {
       title: pack.title,
       about: about(pack),
       group: pack.group,
-      names: [pack.source?.creator, ...pack.files.map((file) => file.name)].join(" "),
+      names: [pack.group, pack.source?.creator, ...pack.files.map((file) => file.name)].join(" "),
       pack,
     })),
     ...(catalog()?.kinds ?? [])
@@ -63,8 +87,14 @@ export function Picker(properties: {
         : all().filter(inside);
     if (!text()) return { own, others: [] };
     const short = (thing: Thing) => initials(thing.title).startsWith(text());
+    const has = (thing: Thing) => {
+      const said = `${thing.title} ${thing.about} ${thing.names}`.toLowerCase();
+      return text()
+        .split(/\s+/)
+        .every((word) => said.includes(word));
+    };
     const found = all()
-      .filter((thing) => short(thing) || `${thing.title} ${thing.about} ${thing.names}`.toLowerCase().includes(text()))
+      .filter((thing) => short(thing) || has(thing))
       .sort((one, other) => +short(other) - +short(one));
     return {
       own: found.filter((thing) => own.includes(thing)),
@@ -140,7 +170,18 @@ export function Picker(properties: {
           </div>
           <div class="kinds">
             <div class="long" ref={list}>
-              <Things of={shown().own} />
+              <Show when={!text() && parts[chosen()]} fallback={<Things of={shown().own} />}>
+                {(all) => (
+                  <For each={["Your tones", ...all().map(([title]) => title)]}>
+                    {(title) => (
+                      <Show when={shown().own.filter((thing) => part(thing) === title).length}>
+                        <h3>{title}</h3>
+                        <Things of={shown().own.filter((thing) => part(thing) === title)} />
+                      </Show>
+                    )}
+                  </For>
+                )}
+              </Show>
               <Show when={shown().others.length}>
                 <h3>{shown().own.length ? "In other groups" : `Not in ${chosen()}, but in others`}</h3>
                 <Things of={shown().others} />

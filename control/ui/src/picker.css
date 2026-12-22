@@ -16,7 +16,7 @@
   min-height: 0;
   margin: 0 calc(-1 * var(--edge));
   display: grid;
-  grid-template: 1fr / fit-content(40%) 1fr;
+  grid-template: 1fr / max-content 1fr;
 }
 
 .groups,
@@ -27,7 +27,9 @@
 }
 
 .groups {
-  min-width: 104px;
+  display: grid;
+  align-content: start;
+  min-width: 96px;
   padding-bottom: calc(16px + var(--bottom));
   background: var(--bar);
 }
@@ -35,7 +37,7 @@
 .groups button {
   width: 100%;
   min-height: 48px;
-  padding: 0 10px 0 var(--edge);
+  padding: 0 8px 0 var(--edge);
   color: var(--dim);
   font-size: var(--small);
   font-weight: 600;
@@ -65,16 +67,30 @@
   padding: 6px 0 6px 8px;
 }
 
+.kinds .long > .row {
+  min-height: 76px;
+}
+
+.kinds .gear,
+.kinds .photo {
+  width: 54px;
+  height: 58px;
+}
+
 .kinds small {
   --lines: 3;
 }
 
 .kinds .row > .tool {
-  margin-right: 4px;
+  margin: 0;
 }
 
 .kinds h3 {
-  padding: 16px 12px 6px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 12px 6px;
+  background: var(--panel);
   color: var(--dim);
   font-size: var(--small);
 }
@@ -82,12 +98,14 @@
 /* The way to more is always in sight. */
 .kinds > .row {
   flex: none;
+  min-height: 60px;
   padding: 0 12px var(--bottom) 0;
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
 
 .kinds > .row .photo {
+  height: 44px;
   place-items: center;
   background: none;
 }
@@ -111,18 +129,18 @@
     padding: 0 6px 0 10px;
   }
 
+  .kinds .long > .row {
+    min-height: 84px;
+  }
+
   .kinds .open {
     gap: 8px;
+    padding-left: 6px;
   }
 
   .kinds .gear,
   .kinds .photo {
-    width: 48px;
-    height: 48px;
-  }
-
-  .kinds .row > .tool {
-    width: 40px;
-    margin: 0;
+    width: 44px;
+    height: 50px;
   }
 }
