@@ -106,41 +106,43 @@ export function Board() {
 
   const block = () => chain[place()];
   return (
-    <section class="page board" classList={{ unlinked: !rigState() }}>
-      <Show when={there()} fallback={<header />}>
-        <Head />
-      </Show>
-      <div class="light-bar" classList={{ lit: !!held() }}>
-        <i style={{ transform: `scaleX(${held() ? portion(held() as Hold) : 0})` }} />
-      </div>
-      <Show when={there()} fallback={<NoPedal />}>
-        <Show when={chain.length} fallback={<Empty />}>
-          <Stage>
-            {(name) => (
-              <div class="title-row">
-                <button type="button" class="tool" aria-label="Whole board" onClick={() => setOverview(true)}>
-                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M4 4h6v7H4zM14 4h6v7h-6zM4 15h6v5H4zM14 15h6v5h-6z" />
-                  </svg>
-                </button>
-                <button type="button" class="swap" onClick={() => setPicking({ place: place(), replace: block() })}>
-                  {name}
-                  <svg viewBox="0 0 10 14" aria-hidden="true">
-                    <path d="M2 5l3-3 3 3M2 9l3 3 3-3" />
-                  </svg>
-                </button>
-                <button type="button" class="tool" aria-label="More" onClick={() => menu(block())}>
-                  <Icon name="more" />
-                </button>
-              </div>
-            )}
-          </Stage>
+    <>
+      <section class="page board" classList={{ unlinked: !rigState() }}>
+        <Show when={there()} fallback={<header />}>
+          <Head />
         </Show>
-      </Show>
-      <ReadOut />
-      <Show when={overview() && chain.length}>
-        <Overview />
-      </Show>
+        <div class="light-bar" classList={{ lit: !!held() }}>
+          <i style={{ transform: `scaleX(${held() ? portion(held() as Hold) : 0})` }} />
+        </div>
+        <Show when={there()} fallback={<NoPedal />}>
+          <Show when={chain.length} fallback={<Empty />}>
+            <Stage>
+              {(name) => (
+                <div class="title-row">
+                  <button type="button" class="tool" aria-label="Whole board" onClick={() => setOverview(true)}>
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 4h6v7H4zM14 4h6v7h-6zM4 15h6v5H4zM14 15h6v5h-6z" />
+                    </svg>
+                  </button>
+                  <button type="button" class="swap" onClick={() => setPicking({ place: place(), replace: block() })}>
+                    {name}
+                    <svg viewBox="0 0 10 14" aria-hidden="true">
+                      <path d="M2 5l3-3 3 3M2 9l3 3 3-3" />
+                    </svg>
+                  </button>
+                  <button type="button" class="tool" aria-label="More" onClick={() => menu(block())}>
+                    <Icon name="more" />
+                  </button>
+                </div>
+              )}
+            </Stage>
+          </Show>
+        </Show>
+        <ReadOut />
+        <Show when={overview() && chain.length}>
+          <Overview />
+        </Show>
+      </section>
       <Show when={picking()}>
         {(where) => (
           <Picker
@@ -165,7 +167,7 @@ export function Board() {
           <Levels />
         </Sheet>
       </Show>
-    </section>
+    </>
   );
 }
 

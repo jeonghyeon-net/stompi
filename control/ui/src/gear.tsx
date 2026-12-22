@@ -200,6 +200,7 @@ function Drawn(properties: { face: Face; still: boolean }) {
           {(control) => (
             <span class="anchor" style={at(control.x, control.y)}>
               <Picture
+                tint={face().led}
                 of={picture(control.type)}
                 size={control.type === "fader" ? undefined : control.size}
                 scale={control.type === "fader" ? 0.6 : 1}
