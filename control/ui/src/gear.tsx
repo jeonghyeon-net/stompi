@@ -230,6 +230,7 @@ export function Strip(properties: { gear: Face[]; lit?: boolean }) {
   return (
     <div
       class="strip"
+      aria-hidden="true"
       classList={{ lit: properties.lit }}
       style={{ "--wide": wide(), "--gaps": properties.gear.length - 1, "--widest": widest }}
     >

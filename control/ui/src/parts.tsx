@@ -1,4 +1,14 @@
-import { type ComponentProps, children, createMemo, createSignal, For, type JSX, Show } from "solid-js";
+import {
+  type ComponentProps,
+  children,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  type JSX,
+  on,
+  Show,
+} from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Gear } from "./gear";
 import { Icon } from "./icons";
@@ -43,13 +53,17 @@ export type Action = {
   danger?: boolean;
   icon?: string;
 };
-type Question = { title: string; text?: string; actions: Action[]; name?: string; here?: boolean };
+type Question = { title: string; text?: string; actions: Action[]; name?: string; here?: boolean; of?: () => unknown };
 const [question, setQuestion] = createSignal<Question>();
 export const forget = () => void setQuestion();
 
 /** Asks what to do, in a sheet. What is here does not need the pedal. */
 export const ask = (title: string, actions: Action[], text?: string, here?: boolean) =>
   void setQuestion({ title, text, actions, here });
+
+/** Asks the same, until what it is about changes. */
+export const askOf = (of: () => unknown, title: string, actions: Action[], text?: string) =>
+  void setQuestion({ title, text, actions, of });
 
 /** Asks for a name, in a sheet that stays until the pedal has it. */
 export const name = (title: string, value: string, label: string, run: (name: string) => Promise<boolean>) =>
@@ -71,6 +85,13 @@ export function Questions() {
     <Show when={question()} keyed>
       {(asked) => {
         setText(asked.name ?? "");
+        createEffect(
+          on(
+            createMemo((last) => (rigState() ? asked.of?.() : last)),
+            forget,
+            { defer: true },
+          ),
+        );
         const typed = asked.name !== undefined;
         return (
           <PedalSheet title={asked.title} close={forget} here={asked.here}>

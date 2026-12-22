@@ -159,8 +159,11 @@ let shown = 0;
 export function say(text: string, undo?: () => void) {
   setToast({ text, undo });
   const mine = ++shown;
-  setTimeout(() => mine === shown && setToast(), 4000);
+  setTimeout(() => mine === shown && setToast(), undo ? 7000 : 4000);
 }
+
+/** What could be undone belongs to a board that is about to go. */
+export const settle = () => setToast((last) => (last?.undo ? undefined : last));
 
 /** What went wrong, for somebody who plays the guitar. */
 export function reason(problem: unknown) {

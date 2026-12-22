@@ -3,9 +3,10 @@ import { Strip } from "./gear";
 import { Icon } from "./icons";
 import { setTab } from "./layers";
 import { face, faces } from "./look";
-import { type Action, Away, ask, Missing, name, PedalSheet, Search } from "./parts";
+import { type Action, Away, askOf, Missing, name, PedalSheet, Search } from "./parts";
 import { createSorting, news } from "./sorting";
-import { act, library, presetName, rig, rigState, say, throttle } from "./state";
+import { act, library, presetName, rig, rigState, say, settle, throttle } from "./state";
+import { drop, kept, put } from "./store";
 import { chain, limit } from "./turn";
 import "./presets.css";
 
@@ -49,33 +50,53 @@ async function keep(place: number, text: string) {
   return kept;
 }
 
-const [loading, setLoading] = createSignal<number>(); // when the pedal takes its time
+const [next, setNext] = createSignal<number>(); // on its way to the board
+const [loading, setLoading] = createSignal<number>(); // the same, when the pedal takes its time
 export const load = (place: number) =>
   instead("Load", `“${presetName(place)}”`, async () => {
-    const late = setTimeout(() => setLoading(place), 300);
-    if (await act(() => rig.load({ place }))) leave();
+    settle();
+    setNext(place);
+    setLoading();
+    const late = setTimeout(() => next() === place && setLoading(place), 300);
+    if (await act(() => rig.load({ place }))) {
+      leave();
+      if (current() !== place) await news(rigState); // which may come after the answer
+    }
     clearTimeout(late);
+    if (next() !== place) return; // another one was wanted meanwhile
+    setNext();
     setLoading();
   });
 
 /** Takes everything off the board, for a sound of its own. */
+async function clear() {
+  settle();
+  leave(rigState()?.preset ?? -1);
+  for (const { id } of [...chain].reverse())
+    if (!(await drop(id))) {
+      leave();
+      return false;
+    }
+  return true;
+}
 const begin = () =>
-  instead("Begin", "a new board", async () => {
+  instead("Begin", "a new board", () => {
     setTab("board");
-    leave(rigState()?.preset ?? -1);
-    for (const { id } of [...chain].reverse()) if (!(await act(() => rig.remove({ id })))) return leave();
+    clear();
   });
 
 /** Does something that takes the place of the board, and asks first when that would lose changes. */
 function instead(what: string, of: string, go: () => unknown) {
-  if (!rigState()?.changed || !chain.length) return go();
+  if (next() !== undefined || !rigState()?.changed || !chain.length) return go();
+  const [place, title] = [current(), presetName(current())];
   const actions: Action[] = [{ label: `${what} without saving`, danger: true, run: go }];
-  if (current() >= 0)
+  if (place >= 0)
     actions.unshift({
-      label: `Save “${presetName()}”, then ${what.toLowerCase()}`,
-      run: async () => (await keep(current(), presetName())) && go(),
+      label: `Save “${title}”, then ${what.toLowerCase()}`,
+      run: async () => (await keep(place, title)) && go(),
     });
-  ask(`${what} ${of}?`, actions, "The board has changes that are not saved.");
+  const board = () => [current(), presetName(current()), rigState()?.changed, ...chain.map(({ id }) => id)].join();
+  askOf(board, `${what} ${of}?`, actions, "The board has changes that are not saved.");
 }
 
 /** The preset before or after the one that plays, around the end. */
@@ -92,13 +113,24 @@ const jump = throttle((place) =>
   }),
 );
 
-/** While the feet play, changes that were not saved go without a question. */
+/** While the feet play, changes that were not saved go without a question. A board without a preset can come back. */
 export function step(by: 1 | -1, live: boolean) {
   const to = near(by);
   if (to === undefined || to === playing()) return;
   if (rigState()?.changed && !live) return load(to);
+  settle();
+  if (playing() < 0 && chain.length) {
+    const lost = chain.map(kept);
+    say("New board was not saved.", () => rebuild(lost));
+  }
   setWanted(to);
   jump(to);
+}
+
+async function rebuild(blocks: ReturnType<typeof kept>[]) {
+  while (wanted() !== undefined) await news(rigState);
+  if (!(await clear())) return;
+  for (const [place, block] of blocks.entries()) if (!(await put(block, place))) return;
 }
 
 /** Loads a preset and keeps it at the next free place too, to make another of it. */
@@ -115,6 +147,7 @@ function copy(place: number) {
 
 function menu(place: number) {
   const title = presetName(place);
+  const same = () => names()[place];
   const actions: Action[] = [
     {
       label: "Rename",
@@ -127,14 +160,15 @@ function menu(place: number) {
       icon: "trash",
       danger: true,
       run: () =>
-        ask(
+        askOf(
+          same,
           `Delete “${title}”?`,
           [{ label: "Delete", danger: true, run: () => act(() => rig.delete({ place })) }],
           "It cannot be brought back.",
         ),
     },
   ];
-  ask(title, actions);
+  askOf(same, title, actions);
 }
 
 /** Saves the board: over the preset it came from, or at another place. */

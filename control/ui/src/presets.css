@@ -57,7 +57,7 @@
   align-items: center;
   gap: 10px;
   min-height: var(--touch);
-  padding: 0 52px 0 16px;
+  padding: 6px 52px 10px 16px;
   font-size: var(--strong);
   font-weight: 600;
   line-height: 1.15;
