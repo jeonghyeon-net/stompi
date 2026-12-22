@@ -219,7 +219,7 @@ func (m *melody) next(sample float32, picks int) {
 	m.spectrum.hear(m.past[m.at+1:][:trackSize], width)
 	low, there, clear := m.spectrum.lowest(), m.sure && m.spectrum.has(m.frequency), m.least < 0.03
 	switch {
-	case same && (there || clear && near(low, m.note, 0.2)):
+	case same && (there || clear && (low == 0 || near(low, m.note, 0.2))):
 		m.note, m.moved = m.frequency, 0
 		return
 	case there && (clear || low > 0.92*m.frequency) && (m.fresh || !m.chord || low < 1.5*m.frequency):
