@@ -11,6 +11,7 @@ import "./picker.css";
 const recentKinds = "recent kinds";
 const [recent, setRecent] = createSignal<string[]>(JSON.parse(localStorage.getItem(recentKinds) ?? "[]"));
 const [last, setLast] = createSignal("drive");
+const initials = (title: string) => title.replace(/\B\w|\W/g, "").toLowerCase();
 
 /** Chooses a kind of block, or a file on the pedal that a kind plays. */
 export function Picker(properties: {
@@ -24,7 +25,11 @@ export function Picker(properties: {
   const all = () => catalog()?.kinds ?? [];
   const matching = () => {
     const text = words().toLowerCase().trim();
-    if (text) return all().filter((kind) => `${kind.title} ${kind.group} ${kind.about}`.toLowerCase().includes(text));
+    if (text) {
+      const short = all().filter((kind) => initials(kind.title).startsWith(text));
+      const long = all().filter((kind) => `${kind.title} ${kind.group} ${kind.about}`.toLowerCase().includes(text));
+      return [...new Set([...short, ...long])];
+    }
     if (chosen() === "recent") return recent().flatMap((name) => kind(name) ?? []);
     return all().filter((kind) => group(kind.group) === chosen());
   };
