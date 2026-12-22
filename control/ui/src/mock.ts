@@ -268,6 +268,7 @@ export const transport = createRouterTransport((router) => {
       settings = { input: request.input, output: request.output, mono: request.mono };
       return wake();
     },
+    measureLatency: () => sleep(2000).then(() => ({ milliseconds: 2.19 })),
     setBypass: (request) => {
       bypass = request.bypass;
       return wake();

@@ -70,7 +70,7 @@ message Block {
   bool on = 3;
   repeated float values = 4; // of the knobs, in the order of the kind's
   string file = 5;
-  repeated uint32 idle = 6; // knobs that change nothing now: with this file, or in mono
+  repeated uint32 idle = 6; // knobs that change nothing now: with this file or switch, or in mono
 }
 
 message Library {

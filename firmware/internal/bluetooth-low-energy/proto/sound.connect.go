@@ -30,6 +30,8 @@ const (
 	SoundSetBypassProcedure = "/stompi.Sound/SetBypass"
 	// SoundSetProcedure is the procedure name of the Sound's Set RPC.
 	SoundSetProcedure = "/stompi.Sound/Set"
+	// SoundMeasureLatencyProcedure is the procedure name of the Sound's MeasureLatency RPC.
+	SoundMeasureLatencyProcedure = "/stompi.Sound/MeasureLatency"
 )
 
 var (
@@ -54,6 +56,13 @@ var (
 			Procedure:  SoundSetProcedure,
 		}
 	})
+	soundMeasureLatencySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     File_sound_proto.Services().ByName("Sound").Methods().ByName("MeasureLatency"),
+			Procedure:  SoundMeasureLatencyProcedure,
+		}
+	})
 )
 
 // SoundClient is a client for the stompi.Sound service.
@@ -63,6 +72,9 @@ type SoundClient interface {
 	SetBypass(context.Context, *SetBypassRequest) (*emptypb.Empty, error)
 	// Sets the levels and the output, and remembers them.
 	Set(context.Context, *SoundSettings) (*emptypb.Empty, error)
+	// Plays a noise instead of the guitar for two seconds, and hears through a cable from
+	// the output to the input how late it comes back.
+	MeasureLatency(context.Context, *emptypb.Empty) (*Latency, error)
 }
 
 // NewSoundClient constructs a client for the stompi.Sound service. Multiple service clients may
@@ -98,6 +110,9 @@ type SoundHandler interface {
 	SetBypass(context.Context, *SetBypassRequest) (*emptypb.Empty, error)
 	// Sets the levels and the output, and remembers them.
 	Set(context.Context, *SoundSettings) (*emptypb.Empty, error)
+	// Plays a noise instead of the guitar for two seconds, and hears through a cable from
+	// the output to the input how late it comes back.
+	MeasureLatency(context.Context, *emptypb.Empty) (*Latency, error)
 }
 
 // RegisterSoundHandler registers svc as the stompi.Sound implementation on server.
@@ -107,6 +122,7 @@ func RegisterSoundHandler(server *connect.Server, svc SoundHandler) {
 		connect.Method{Spec: soundWatchSpec(), Handler: adapter.watch},
 		connect.Method{Spec: soundSetBypassSpec(), Handler: adapter.setBypass},
 		connect.Method{Spec: soundSetSpec(), Handler: adapter.set},
+		connect.Method{Spec: soundMeasureLatencySpec(), Handler: adapter.measureLatency},
 	)
 }
 
@@ -140,6 +156,10 @@ func (UnimplementedSoundHandler) Set(context.Context, *SoundSettings) (*emptypb.
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Sound.Set is not implemented")
 }
 
+func (UnimplementedSoundHandler) MeasureLatency(context.Context, *emptypb.Empty) (*Latency, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Sound.MeasureLatency is not implemented")
+}
+
 type soundClient struct {
 	client *connect.Client
 }
@@ -163,6 +183,14 @@ func (c *soundClient) SetBypass(ctx context.Context, req *SetBypassRequest) (*em
 func (c *soundClient) Set(ctx context.Context, req *SoundSettings) (*emptypb.Empty, error) {
 	var res emptypb.Empty
 	if err := c.client.CallUnary(ctx, soundSetSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *soundClient) MeasureLatency(ctx context.Context, req *emptypb.Empty) (*Latency, error) {
+	var res Latency
+	if err := c.client.CallUnary(ctx, soundMeasureLatencySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -196,6 +224,18 @@ func (h soundHandler) set(ctx context.Context, _ connect.Spec, stream connect.Se
 		return err
 	}
 	res, err := h.svc.Set(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h soundHandler) measureLatency(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MeasureLatency(ctx, &req)
 	if err != nil {
 		return err
 	}

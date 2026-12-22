@@ -11,6 +11,9 @@ service Sound {
   rpc SetBypass(SetBypassRequest) returns (google.protobuf.Empty);
   // Sets the levels and the output, and remembers them.
   rpc Set(SoundSettings) returns (google.protobuf.Empty);
+  // Plays a noise instead of the guitar for two seconds, and hears through a cable from
+  // the output to the input how late it comes back.
+  rpc MeasureLatency(google.protobuf.Empty) returns (Latency);
 }
 
 message SoundState {
@@ -22,6 +25,10 @@ message SoundSettings {
   float input = 1; // dB, before the chain
   float output = 2; // dB, after it
   bool mono = 3; // the same sound on both sides of the output
+}
+
+message Latency {
+  float milliseconds = 1; // from jack to jack, with a chain that one core plays
 }
 
 message SetBypassRequest {

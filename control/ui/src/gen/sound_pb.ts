@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sound.proto.
  */
 export const file_sound: GenFile = /*@__PURE__*/
-  fileDesc("Cgtzb3VuZC5wcm90bxIGc3RvbXBpIkUKClNvdW5kU3RhdGUSDgoGYnlwYXNzGAEgASgIEicKCHNldHRpbmdzGAIgASgLMhUuc3RvbXBpLlNvdW5kU2V0dGluZ3MiPAoNU291bmRTZXR0aW5ncxINCgVpbnB1dBgBIAEoAhIOCgZvdXRwdXQYAiABKAISDAoEbW9ubxgDIAEoCCIiChBTZXRCeXBhc3NSZXF1ZXN0Eg4KBmJ5cGFzcxgBIAEoCDKzAQoFU291bmQSNQoFV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaEi5zdG9tcGkuU291bmRTdGF0ZTABEj0KCVNldEJ5cGFzcxIYLnN0b21waS5TZXRCeXBhc3NSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjQKA1NldBIVLnN0b21waS5Tb3VuZFNldHRpbmdzGhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Qp8BCgpjb20uc3RvbXBpQgpTb3VuZFByb3RvUAFaTWdpdGh1Yi5jb20vamVvbmdoeWVvbi1uZXQvc3RvbXBpL2Zpcm13YXJlL2ludGVybmFsL2JsdWV0b290aC1sb3ctZW5lcmd5L3Byb3RvogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
+  fileDesc("Cgtzb3VuZC5wcm90bxIGc3RvbXBpIkUKClNvdW5kU3RhdGUSDgoGYnlwYXNzGAEgASgIEicKCHNldHRpbmdzGAIgASgLMhUuc3RvbXBpLlNvdW5kU2V0dGluZ3MiPAoNU291bmRTZXR0aW5ncxINCgVpbnB1dBgBIAEoAhIOCgZvdXRwdXQYAiABKAISDAoEbW9ubxgDIAEoCCIfCgdMYXRlbmN5EhQKDG1pbGxpc2Vjb25kcxgBIAEoAiIiChBTZXRCeXBhc3NSZXF1ZXN0Eg4KBmJ5cGFzcxgBIAEoCDLuAQoFU291bmQSNQoFV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaEi5zdG9tcGkuU291bmRTdGF0ZTABEj0KCVNldEJ5cGFzcxIYLnN0b21waS5TZXRCeXBhc3NSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjQKA1NldBIVLnN0b21waS5Tb3VuZFNldHRpbmdzGhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjkKDk1lYXN1cmVMYXRlbmN5EhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Gg8uc3RvbXBpLkxhdGVuY3lCnwEKCmNvbS5zdG9tcGlCClNvdW5kUHJvdG9QAVpNZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvaW50ZXJuYWwvYmx1ZXRvb3RoLWxvdy1lbmVyZ3kvcHJvdG+iAgNTWFiqAgZTdG9tcGnKAgZTdG9tcGniAhJTdG9tcGlcR1BCTWV0YWRhdGHqAgZTdG9tcGliBnByb3RvMw", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.SoundState
@@ -70,6 +70,25 @@ export const SoundSettingsSchema: GenMessage<SoundSettings> = /*@__PURE__*/
   messageDesc(file_sound, 1);
 
 /**
+ * @generated from message stompi.Latency
+ */
+export type Latency = Message<"stompi.Latency"> & {
+  /**
+   * from jack to jack, with a chain that one core plays
+   *
+   * @generated from field: float milliseconds = 1;
+   */
+  milliseconds: number;
+};
+
+/**
+ * Describes the message stompi.Latency.
+ * Use `create(LatencySchema)` to create a new message.
+ */
+export const LatencySchema: GenMessage<Latency> = /*@__PURE__*/
+  messageDesc(file_sound, 2);
+
+/**
  * @generated from message stompi.SetBypassRequest
  */
 export type SetBypassRequest = Message<"stompi.SetBypassRequest"> & {
@@ -84,7 +103,7 @@ export type SetBypassRequest = Message<"stompi.SetBypassRequest"> & {
  * Use `create(SetBypassRequestSchema)` to create a new message.
  */
 export const SetBypassRequestSchema: GenMessage<SetBypassRequest> = /*@__PURE__*/
-  messageDesc(file_sound, 2);
+  messageDesc(file_sound, 3);
 
 /**
  * What the pedal does to the sound.
@@ -119,6 +138,17 @@ export const Sound: GenService<{
     methodKind: "unary";
     input: typeof SoundSettingsSchema;
     output: typeof EmptySchema;
+  },
+  /**
+   * Plays a noise instead of the guitar for two seconds, and hears through a cable from
+   * the output to the input how late it comes back.
+   *
+   * @generated from rpc stompi.Sound.MeasureLatency
+   */
+  measureLatency: {
+    methodKind: "unary";
+    input: typeof EmptySchema;
+    output: typeof LatencySchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_sound, 0);

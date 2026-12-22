@@ -152,6 +152,7 @@ export function Pedal() {
               open={() => setSheet("update")}
             />
             <Entry icon="chart" title="Health and log" open={() => setSheet("health")} />
+            <Entry icon="wave" title="Measure the latency" open={measure} />
             <Entry icon="power" title="Restart" open={restart} />
           </div>
         </Show>
@@ -255,6 +256,22 @@ const restart = () =>
     "Restart the pedal?",
     [{ label: "Restart", danger: true, run: () => act(() => update.restart({})) }],
     "The sound stops for a few seconds.",
+  );
+
+const measure = () =>
+  ask(
+    "Measure the latency",
+    [
+      {
+        label: "Measure",
+        run: () =>
+          act(async () => {
+            const { milliseconds } = await sound.measureLatency({});
+            say(`${milliseconds.toFixed(2)} ms from the input to the output`);
+          }),
+      },
+    ],
+    "First connect the pedal's output to its input with a cable. The guitar is silent for two seconds.",
   );
 
 function Updates() {

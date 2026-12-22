@@ -11,6 +11,7 @@ import (
 	"github.com/jeonghyeon-net/go-raspi5/i2s"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/latency"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/service"
 )
 
@@ -20,6 +21,7 @@ type Sound struct {
 	listen func([]float32)
 	later  service.Later
 	stream atomic.Pointer[i2s.Stream]
+	meter  atomic.Pointer[latency.Meter] // that plays instead of the effects
 }
 
 // New plays through engine. listen hears the input, before the effects.
