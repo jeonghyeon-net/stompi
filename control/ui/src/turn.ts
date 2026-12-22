@@ -111,7 +111,7 @@ export const noteName = (choice: string) =>
   choice === "led" ? "LED" : choice.replace(/(\/\d+)([.t])$/, (_, note, ending) => note + notes[ending]);
 
 /** How long a note of the tempo is, in seconds: "1/8." has the dot of a dotted one. */
-export function lasting(note: string, tempo: number) {
+function lasting(note: string, tempo: number) {
   const [, above, below, ending] = note.match(/^(\d+)\/(\d+)([.t]?)$/) ?? [];
   return (240 / tempo) * (+above / +below) * (ending === "." ? 1.5 : ending === "t" ? 2 / 3 : 1);
 }
