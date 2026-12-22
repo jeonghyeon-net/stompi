@@ -114,7 +114,7 @@
 
 .quiet .note b,
 .away .note b {
-  color: #3a4047;
+  color: var(--dim);
 }
 
 .arrow {
@@ -181,6 +181,8 @@
 }
 
 .tuner .exact input {
+  height: var(--touch);
+  margin-bottom: -10px;
   background: none;
   font-size: var(--strong);
 }

@@ -278,10 +278,10 @@ export const transport = createRouterTransport(
         }),
       set: (request) => {
         const block = rig.chain[find(request.id)];
-        const before = `${rest(block)}`;
+        const before = `${rig.changed} ${rest(block)}`;
         block.values[request.param] = request.value;
         rig.changed = true;
-        return before === `${rest(block)}` ? {} : wake();
+        return before === `true ${rest(block)}` ? {} : wake();
       },
       choose: (request) =>
         edit(() => {
@@ -387,6 +387,7 @@ export const transport = createRouterTransport(
       },
       join: async (request) => {
         await sleep(1000);
+        if (request.password === "wrong") throw new ConnectError("wrong password", Code.FailedPrecondition);
         network = request.name;
         return wake();
       },

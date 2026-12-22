@@ -136,7 +136,9 @@ async function call<Answer>(path: string, method = "GET", body?: unknown): Promi
   const headers: Record<string, string> = {};
   if (session()) headers.Authorization = `Bearer ${await token()}`;
   if (body) headers["Content-Type"] = "application/json";
-  const answer = await web(api + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const answer = await web(api + path, { method, headers, body: body ? JSON.stringify(body) : undefined }).catch(() => {
+    throw new Error("No internet. Tones on the pedal still work.");
+  });
   if (answer.status === 401) {
     keep();
     throw new Error("Sign in to TONE3000 first.");

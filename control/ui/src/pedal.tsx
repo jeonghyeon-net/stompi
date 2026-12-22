@@ -94,19 +94,31 @@ export function Pedal() {
         </div>
         <Show when={rigState()}>
           <dl class="numbers vitals">
-            <Vital title="Power" value={`${Math.round(100 * power())}%`} bad={power() > 0.85} />
+            <Vital title="Power" good="Fine up to 85%" value={`${Math.round(100 * power())}%`} bad={power() > 0.85} />
             <Vital
               title="Temperature"
+              good="Fine up to 70 °C"
               value={report()?.temperature.toFixed(0).concat(" °C")}
               bad={(report()?.temperature ?? 0) > 70}
             />
             <Vital
               title="Loudest input"
-              value={report() && `${Math.round(report()?.input ?? 0)} dBFS`.replace("-", "−")}
+              good="Distorts at 0 dB"
+              value={report() && `${Math.round(report()?.input ?? 0)} dB`.replace("-", "−")}
               bad={(report()?.input ?? -99) > -1}
             />
-            <Vital title="Dropouts" value={report()?.dropouts.toString()} bad={(report()?.dropouts ?? 0n) > 0n} />
-            <Vital title="Faults" value={report()?.faults.toString()} bad={(report()?.faults ?? 0n) > 0n} />
+            <Vital
+              title="Dropouts"
+              good="Gaps in the sound"
+              value={report()?.dropouts.toString()}
+              bad={(report()?.dropouts ?? 0n) > 0n}
+            />
+            <Vital
+              title="Faults"
+              good="Errors in an effect"
+              value={report()?.faults.toString()}
+              bad={(report()?.faults ?? 0n) > 0n}
+            />
           </dl>
           <div class="box">
             <Entry
@@ -145,8 +157,9 @@ export function Pedal() {
   );
 }
 
-const Vital = (properties: { title: string; value?: string; bad?: boolean }) => (
+const Vital = (properties: { title: string; good: string; value?: string; bad?: boolean }) => (
   <div>
+    <dd class="good">{properties.good}</dd>
     <dd classList={{ danger: properties.bad }}>{properties.value || "–"}</dd>
     <dt>{properties.title}</dt>
   </div>
@@ -163,6 +176,7 @@ function Network() {
   const [networks, setNetworks] = createSignal<string[]>([]);
   const [network, setNetwork] = createSignal("");
   const [password, setPassword] = createSignal("");
+  const [refused, setRefused] = createSignal(false);
   const scan = async () => {
     setBusy("scan");
     await act(async () => setNetworks([...new Set((await wifi.scan({})).names)]));
@@ -172,10 +186,14 @@ function Network() {
   const join = async (event: SubmitEvent) => {
     event.preventDefault();
     setBusy("join");
-    if (await act(() => wifi.join({ name: network(), password: password() }))) {
+    setRefused(false);
+    try {
+      await wifi.join({ name: network(), password: password() });
       say(`The pedal is in “${network()}”.`);
       setNetwork("");
       setPassword("");
+    } catch {
+      setRefused(true);
     }
     setBusy("");
   };
@@ -193,7 +211,10 @@ function Network() {
                   title={name}
                   lines={[wifiState()?.name === name && <span class="joined">Connected</span>]}
                   end={<Icon name="next" />}
-                  open={() => setNetwork(name)}
+                  open={() => {
+                    setRefused(false);
+                    setNetwork(name);
+                  }}
                 />
               }
             >
@@ -207,6 +228,11 @@ function Network() {
                   ref={(input) => setTimeout(() => input.focus())}
                   onInput={(event) => setPassword(event.currentTarget.value)}
                 />
+                <Show when={refused()}>
+                  <p class="danger" role="alert">
+                    Could not join “{name}”. Check the password.
+                  </p>
+                </Show>
                 <button type="submit" class="wide strong" disabled={!!busy()}>
                   {busy() === "join" ? "Joining…" : "Join"}
                 </button>
@@ -275,7 +301,7 @@ function Log(properties: { report?: DebugReport; read: () => void }) {
   const text = () => properties.report?.log ?? "";
   const copy = async () => (await act(() => navigator.clipboard.writeText(text()))) && say("Copied.");
   return (
-    <Sheet title="Log" close={() => setSheet()} full>
+    <Sheet title="Log" close={() => setSheet()} full={text().split("\n").length > 20}>
       <Show when={properties.report} fallback={<div class="spinner" />}>
         <pre class="log">{text() || "Nothing happened yet."}</pre>
         <div class="pair">

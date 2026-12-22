@@ -1,6 +1,6 @@
-import { batch, createSignal } from "solid-js";
+import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 import { setTab } from "./layers";
-import { setStore, setTrail, setWaiting, type Where, waiting } from "./store";
+import { setStore, setTrail, setWaiting, store, trail, type Where, waiting } from "./store";
 import type { Creator, Search } from "./tone3000";
 
 export const nothing: Search = {
@@ -52,13 +52,32 @@ export const showCreator = (who: Creator) =>
   start({ creators: [who.username], gears: wanted(), sort: "downloads-all-time" }, who);
 export const showNamed = (what: "makes" | "tags", name: string) => start({ [what]: [name] });
 
-/** Looks for a tone for a place on the board. */
-export const find = (where: Where, gears: string[], query: string) =>
+let restore: (() => void) | undefined;
+/** Looks for a tone for a place on the board. What was looked for before comes back when that is over. */
+export const find = (where: Where, gears: string[], query: string) => {
+  const [words, list, who, explored, tones] = [filter(), feed(), creator(), store(), trail()];
+  restore ??= () => {
+    setFilter(words);
+    setFeed(list);
+    setCreator(who);
+    setStore(explored);
+    setTrail(tones);
+  };
   batch(() => {
     start({ gears, query });
     setWaiting(where);
     setTab("tones");
   });
+};
+createRoot(() =>
+  createEffect(
+    on(waiting, (now) => {
+      if (now) return;
+      batch(() => restore?.());
+      restore = undefined;
+    }),
+  ),
+);
 
 export const toggle = (list: string[], item: string) =>
   list.includes(item) ? list.filter((one) => one !== item) : [...list, item];

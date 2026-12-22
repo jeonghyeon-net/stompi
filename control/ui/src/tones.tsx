@@ -2,7 +2,7 @@ import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { About, Accounts, Me, SignIn, setSigning, short, Who } from "./account";
 import { chosen, Filters } from "./filters";
 import { Icon } from "./icons";
-import { tab } from "./layers";
+import { setTab, tab } from "./layers";
 import { Saved } from "./library";
 import { Match } from "./match";
 import { Pages } from "./pages";
@@ -20,7 +20,7 @@ const [matching, setMatching] = createSignal(false);
 const [creatorSort, setCreatorSort] = createSignal("downloads");
 const creatorSorts = {
   downloads: "Most downloads",
-  favorites: "Most favorites",
+  favorites: "Most likes",
   tones: "Most tones",
   models: "Most models",
 };
@@ -75,20 +75,19 @@ export function Tones() {
             On the pedal
           </button>
         </h1>
-        <button
-          type="button"
-          class="tool"
-          aria-label="Match a recording"
-          onClick={() => (signedIn() ? setMatching(true) : setSigning(true))}
-        >
-          <Icon name="wave" />
-        </button>
         <Me />
       </header>
       <Show when={waiting()}>
         <div class="wanted">
           <span>Choose a tone for the board</span>
-          <Chip choose={() => setWaiting()}>Cancel</Chip>
+          <Chip
+            choose={() => {
+              setWaiting();
+              setTab("board");
+            }}
+          >
+            Cancel
+          </Chip>
         </div>
       </Show>
       <main hidden={!store()}>
@@ -214,6 +213,11 @@ function Browse() {
                 <Order of={sorts} now={sort()} set={(sort) => change({ sort })} />
               </Show>
             </Show>
+            <Show when={feed() === "search" && !creator()}>
+              <Chip choose={() => (signedIn() ? setMatching(true) : setSigning(true))}>
+                <Icon name="wave" /> Match a recording
+              </Chip>
+            </Show>
             <For each={chosen()}>
               {(one) => (
                 <Chip label={`Without ${one.title}`} choose={() => change(one.drop)}>
@@ -263,7 +267,7 @@ const Closed = () => (
   <Missing
     icon="lock"
     title="Sign in to TONE3000"
-    text="With a free account you can search every tone, keep favorites, and get tones for the pedal."
+    text="With a free account you can search every tone, keep the ones you like, and get tones for the pedal."
   >
     <SignIn title="Sign in" />
   </Missing>

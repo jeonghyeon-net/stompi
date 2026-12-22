@@ -6,7 +6,7 @@
  * A number: as many blocks on the board. empty: nothing saved. full: all 128 presets. long: long names.
  * offline: no pedal. new: the pedal does not know the phone. slow: three seconds for each answer. failing: every
  * request fails. late: too much for the pedal. bypass. ready: an update waits. quiet, flat: what the tuner hears.
- * in: signed in to TONE3000. unreachable: TONE3000 fails. crowded: slow TONE3000. plain: tones without pictures.
+ * in: signed in to TONE3000. disconnected: no internet. unreachable: TONE3000 fails. crowded: slow TONE3000. plain: tones without pictures.
  * lost: pictures that do not load. before: a pedal with an older program. nothing: TONE3000 finds nothing. throwing: a page breaks.
  */
 const now = new Set((new URLSearchParams(location.search).get("mock") ?? "").split(",").filter(Boolean));
