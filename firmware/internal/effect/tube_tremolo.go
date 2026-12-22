@@ -13,10 +13,10 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.5, 15, 4.5),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 70),
-			{Name: "drive", Title: "Push", Unit: "dB", Max: 30, Default: 9},
-			percentKnob("lag", "Drag", 0, 40),
-			toneKnob(8000),
+			percentKnob("depth", "Depth", 0, 95),
+			{Name: "drive", Title: "Push", Unit: "dB", Max: 30, Default: 22},
+			percentKnob("lag", "Drag", 0, 65),
+			toneKnob(7000),
 			percentKnob("sag", "Sag", 0, 20),
 		}})
 }
@@ -66,12 +66,12 @@ func (t *tubeTremolo) ProcessStereo(left, right, knobs []float32, context *Conte
 		depth, drive := smoothed[2]/100, 1.5*signal.Exp2(smoothed[3]/6.0206)
 		wave := 0.5 - 0.5*signal.Sine(bent(phase, 0.5-0.45*smoothed[4]/100)+0.25)
 		bias := 0.5 * (1 - 0.97*depth*wave)
-		sag := 1 / (1 + 3*smoothed[6]/100*drive*loud)
+		sag := 1 / (1 + 4*smoothed[6]/100*drive*loud)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &t.sides[s]
 			side.bias.to(bias, 4*count)
 			side.in.to(drive*sag, 4*count)
-			side.out.to(makeup(drive)*(1+0.75*depth), 4*count)
+			side.out.to(makeup(drive)*(1.1+0.6*depth)/((0.05+0.95*sag)*(1+drive/60)), 4*count)
 			side.tone.Tune(smoothed[5], 0.6)
 			four := side.four[:4*count]
 			side.quad.Up(four, samples)

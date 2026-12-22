@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "bells", Title: "Bell Keys", Group: "pitch",
@@ -20,20 +24,18 @@ func init() {
 // bends, less and less as it rings, so that a bright strike turns into a pure tone:
 // "The Synthesis of Complex Audio Spectra by Means of Frequency
 // Modulation" (1973). How the pitches of the two compare makes the sound: alike, a
-// piano with tines; three and a half, bells. The sway goes from side to side. The
-// strings of a held chord beat against each other, so only a pick strikes, or a note
-// that comes up far out of the silence, as when a finger hammers it on.
+// piano with tines; three and a half, bells. The sway goes from side to side. A
+// pick strikes every string that sounds, and so does a finger that hammers one on.
 type bells struct {
 	chord      chordVoices
-	picks      picks
+	strokes    strokes
 	onsets     int
-	since      int     // ticks since that pick, or since all strings together got louder
-	struck     int     // how many bars it has struck
-	least      float32 // how loud all strings were at least just before
+	since      int // ticks since that pick
 	sound      retune
 	bars       [chordBands]bar
 	hardness   float32
 	decay      [2]float32 // of the tone and of the strike, a frame
+	level      float32    // which makes up for a short one
 	oscillator signal.Oscillator
 	sway       [2]slide
 	dry        slide
@@ -42,46 +44,48 @@ type bells struct {
 
 // bar is what rings for a voice.
 type bar struct {
-	least          float32 // how loud the string was at least just before
-	lately         float32 // and on the whole
+	lately         float32 // how loud the string was on the whole
 	above          int     // ticks for which it has been far louder than that
 	rested         int     // and since it was struck
-	pitch          circle  // how far the voice goes in a frame, without its shivers
-	tine, turn     circle  // a wave at 14 times the pitch, and how far that goes
+	due            bool    // it is struck as soon as its string is heard
+	before, least  float32 // how loud that was at the pick, and at least since then
 	level, brisk   float32 // of the tone and of the strike
 	room           float32 // for the overtones
 	reached, crisp float32 // the levels, rounded off
+	pitch          circle  // how far the voice goes in a frame, without its shivers
+	sure           int     // ticks for which that has stayed the same
+	silent         bool    // the tine waits for it
+	tine, turn     circle  // a wave at 14 times the pitch, and how far that goes
+	ping           float32 // its level
 }
 
-func newBells() *bells { return &bells{chord: newChordVoices()} }
+func newBells() *bells { return &bells{chord: newChordVoices(), strokes: newStrokes()} }
 
 const (
-	barTicks = chordRate / chordTick // a second
-	answers  = barTicks * 70 / 1000  // how long the strings may answer a pick
-	answered = barTicks * 40 / 1000  // and by when at least one has
-	hammered = barTicks * 30 / 1000
-	calm     = barTicks * 200 / 1000
+	barTicks  = chordRate / chordTick // a second
+	answers   = barTicks * 70 / 1000  // how long the strings may answer a pick
+	hammered  = barTicks * 30 / 1000
+	sustained = barTicks * 25 / 1000
+	calm      = barTicks * 200 / 1000
+	unsure    = barTicks * 8 / 1000 // while the pick is still on the string
+	certain   = barTicks * 6 / 1000
 )
 
-// listen strikes the bars whose strings are heard anew, a tick at a time.
+// listen strikes the bars whose strings are heard when a pick strikes, a tick at a time.
 func (b *bells) listen(chord *chordVoices) {
-	var all float32
-	for k := range chord.voices {
-		all += chord.voices[k].level
+	b.since++
+	picked := b.onsets != b.strokes.onsets
+	if picked {
+		b.onsets, b.since = b.strokes.onsets, 0
 	}
-	b.least = trough(b.least, all)
-	if b.since++; b.onsets != b.picks.onsets || all > 1.4*b.least && b.since > calm {
-		b.onsets, b.struck, b.since = b.picks.onsets, 0, 0
-	}
-	loudest := -1
 	for k := range b.bars {
 		voice, bar := &chord.voices[k], &b.bars[k]
-		if b.since == 0 {
-			bar.rested = calm
+		if bar.due = bar.due && b.since < answers; picked {
+			bar.due, bar.before, bar.least, bar.silent, bar.sure = true, voice.level, voice.level, true, -unsure
 		}
-		bar.least = trough(bar.least, voice.level)
+		bar.least = min(bar.least, voice.level)
 		if voice.gain == 0 {
-			bar.level, bar.brisk = 0, 0
+			bar.level, bar.brisk, bar.ping = 0, 0, 0
 		}
 		pace := float32(0.004)
 		if voice.level > bar.lately {
@@ -101,39 +105,30 @@ func (b *bells) listen(chord *chordVoices) {
 				bar.level, bar.brisk, bar.rested = other.level, other.brisk, other.rested
 			}
 		}
-		if bar.rested > calm && (b.since < answers && voice.level > 1.41*bar.least || bar.above > hammered) {
-			b.strike(bar)
+		// what only dies away is a string that is let go
+		rings := voice.level > 1.2*bar.least || b.since > sustained && voice.level > 0.6*bar.before
+		if bar.due && rings || bar.rested > calm && bar.above > hammered {
+			bar.level, bar.brisk, bar.rested, bar.due, bar.silent = 1, 1, 0, false, true
 		}
-		if loudest < 0 || voice.level > chord.voices[loudest].level {
-			loudest = k
-		}
-	}
-	if b.struck == 0 && b.since == answered && loudest >= 0 {
-		b.strike(&b.bars[loudest])
 	}
 }
 
-func (b *bells) strike(bar *bar) {
-	bar.level, bar.brisk, bar.rested = 1, 1, 0
-	b.struck++
-}
-
-// trough is how quiet something was at least in the last 50 ms or so.
-func trough(least, now float32) float32 { return min(now, least+0.03*(now-least)) }
-
-// follow takes the pitch of a voice for its tine.
+// follow finds the semitone of a voice for its tine, which is not struck before that is
+// sure: so high up a glide would be heard far better than in the tone.
 func (b *bar) follow(voice *chordVoice) {
-	pace := float32(0.05)
 	if voice.age <= chordTick || b.pitch.size() < 0.5 {
-		pace = 1
+		b.pitch, b.sure = voice.turn, 0
 	}
-	b.pitch = circle{blend(b.pitch.cosine, voice.turn.cosine, pace), blend(b.pitch.sine, voice.turn.sine, pace)}
+	off := b.pitch.cosine*voice.turn.sine - b.pitch.sine*voice.turn.cosine
+	if b.sure++; max(off, -off) > 0.015*b.pitch.sine {
+		b.sure = 0
+	}
+	b.pitch = circle{blend(b.pitch.cosine, voice.turn.cosine, 0.15), blend(b.pitch.sine, voice.turn.sine, 0.15)}
 	b.pitch = b.pitch.scaled(1 / b.pitch.size())
-	two := b.pitch.times(b.pitch)
-	four := two.times(two)
-	b.turn = four.times(four).times(four.times(two))
-	if b.tine.size() < 0.5 {
-		b.tine = circled(0)
+	if b.silent && b.sure > certain {
+		note := math.Round(12 * math.Log2(math.Atan2(float64(b.pitch.sine), float64(b.pitch.cosine))*chordRate/(2*math.Pi*440)))
+		b.turn = circled(14 * 2 * math.Pi * 440 / chordRate * math.Exp2(note/12))
+		b.tine, b.ping, b.silent = circled(0), b.brisk, false
 	}
 }
 
@@ -147,16 +142,23 @@ func (b *bells) sing(chord *chordVoices) (left, right float32) {
 		voice, bar := &chord.voices[k], &b.bars[k]
 		if chord.tick == 0 {
 			bar.follow(voice)
-			bar.room = min(1, 900/voice.frequency)
+			// what is only an overtone of another string has none of its own
+			own := min(1, 2.2*voice.own)
+			bar.room = min(1, 900/voice.frequency) * own * own
 		}
 		bar.level -= b.decay[0] * bar.level
 		bar.brisk -= b.decay[1] * bar.brisk
+		if bar.silent {
+			bar.ping -= 0.01 * bar.ping
+		} else {
+			bar.ping -= 2 * b.decay[1] * bar.ping
+		}
 		bar.reached += 0.03 * (bar.level - bar.reached)
 		bar.crisp += 0.03 * (bar.brisk - bar.crisp)
 		bar.tine = bar.tine.times(bar.turn).round()
 		sum += voice.gain * bar.reached * bar.play(voice, sound, b.hardness*bar.room)
 	}
-	sum *= 4.4 * level * chord.lift
+	sum *= b.level * level * [4]float32{4.1, 3, 4.3, 3.6}[sound] * chord.lift
 	return sum, sum
 }
 
@@ -176,7 +178,7 @@ func (b *bar) play(voice *chordVoice, sound int, hardness float32) float32 {
 	four := two.times(two)
 	switch sound {
 	case 0:
-		return one.bent(1.6*hardness*(0.35+0.65*b.crisp)*one.sine) + 0.35*hardness*b.crisp*b.crisp*b.tine.sine
+		return one.bent(1.6*hardness*(0.35+0.65*b.crisp)*one.sine) + 0.35*hardness*b.ping*b.tine.sine
 	case 1:
 		clang := four.times(two).times(voice.half)
 		return one.bent(3*hardness*(0.2+0.8*b.crisp)*two.times(one).times(voice.half).sine) + 0.25*hardness*b.crisp*clang.sine
@@ -192,6 +194,7 @@ func (b *bells) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		count := min(len(left), span)
 		smoothed := b.knobs.span(knobs)
 		b.hardness = 0.1 + 1.6*smoothed[1]/100
+		b.level = 1 + 60/smoothed[2]
 		b.decay = [2]float32{1000 / (smoothed[2] * chordRate), 1000 / ((60 + 0.25*smoothed[2]) * chordRate)}
 		phase := b.oscillator.Next(smoothed[4] * float32(count))
 		for s := range b.sway {
@@ -201,7 +204,7 @@ func (b *bells) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		output := right[:count]
 		for i, v := range left[:count] {
 			in := 0.5 * (v + output[i])
-			b.picks.next(in)
+			b.strokes.next(in)
 			y, _ := b.chord.next(in, &touch, b)
 			dry := b.dry.next()
 			left[i] = dry*v + b.sway[0].next()*y

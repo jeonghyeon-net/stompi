@@ -9,7 +9,7 @@ func init() {
 		Parameters: []Parameter{
 			switchKnob("wave", "Wave", 0, "saw", "square", "octaves"),
 			percentKnob("sub-octave", "Sub octave", 0, 50),
-			frequencyKnob("cutoff", "Cutoff", 100, 6000, 500),
+			frequencyKnob("cutoff", "Cutoff", 160, 6000, 500),
 			percentKnob("resonance", "Resonance", 0, 30),
 			percentKnob("sweep", "Filter sweep", 0, 45),
 			timeKnob("decay", "Sweep decay", 30, 4000, 600),
@@ -29,8 +29,9 @@ type chordSynthesizer struct {
 	sub, sweep, fall float32
 	cutoff           float32 // log2
 	resonance, open  float32
+	level            float32 // which makes up for the resonance
 	filter           signal.StateVariable
-	picks            picks
+	strokes          strokes
 	onsets           int
 	line             *signal.Delay
 	oscillator       signal.Oscillator
@@ -40,7 +41,7 @@ type chordSynthesizer struct {
 }
 
 func newChordSynthesizer() *chordSynthesizer {
-	return &chordSynthesizer{chord: newChordVoices(), wave: newCrossfade(0), line: signal.NewDelay(Rate / 50)}
+	return &chordSynthesizer{chord: newChordVoices(), strokes: newStrokes(), wave: newCrossfade(0), line: signal.NewDelay(Rate / 50)}
 }
 
 // play is a wave of a voice.
@@ -75,7 +76,7 @@ func (c *chordSynthesizer) sing(chord *chordVoices) (left, right float32) {
 		sum += voice.gain * (y + c.sub*voice.half.buzz(0.6))
 	}
 	low, _, _ := c.filter.Process(sum * chord.lift)
-	low = 0.46 * signal.Tanh(2*low)
+	low = 0.46 * c.level * signal.Tanh(2*low)
 	return low, low
 }
 
@@ -87,7 +88,8 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 		count := min(len(left), span)
 		smoothed := c.knobs.span(knobs)
 		c.sub, c.cutoff = 1.6*smoothed[1]/100, signal.Log2(smoothed[2])
-		c.resonance, c.sweep = 0.6+7*raised(smoothed[3]/100), smoothed[4]/100
+		resonance := smoothed[3] / 100
+		c.resonance, c.sweep, c.level = 0.6+7*raised(resonance), smoothed[4]/100, signal.Exp2(0.36-1.2*resonance)
 		phase := c.oscillator.Next(0.6 * float32(count))
 		for s := range c.at {
 			c.at[s].to(0.0035*Rate+0.0017*Rate*signal.Triangle(phase+0.5*float32(s)), count)
@@ -98,8 +100,8 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 		for i, a := range left[:count] {
 			b := output[i]
 			in := 0.5 * (a + b)
-			if c.picks.next(in); c.onsets != c.picks.onsets {
-				c.onsets, c.open = c.picks.onsets, 1
+			if c.strokes.next(in); c.onsets != c.strokes.onsets {
+				c.onsets, c.open = c.strokes.onsets, 1
 			}
 			y, _ := c.chord.next(in, &touch, c)
 			c.line.Write(y)

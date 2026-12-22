@@ -32,7 +32,7 @@ type organ struct {
 	chord   chordVoices
 	bars    [2]float32 // the sub octave and the fifth
 	wheels  [8]float32 // the overtones from the unison on
-	picks   picks
+	strokes strokes
 	onsets  int
 	strike  float32
 	drive   float32
@@ -44,7 +44,9 @@ type organ struct {
 	knobs   eased
 }
 
-func newOrgan() *organ { return &organ{chord: newChordVoices(), line: signal.NewDelay(Rate / 200)} }
+func newOrgan() *organ {
+	return &organ{chord: newChordVoices(), strokes: newStrokes(), line: signal.NewDelay(Rate / 200)}
+}
 
 func (o *organ) sing(chord *chordVoices) (left, right float32) {
 	o.strike *= 0.9998
@@ -84,8 +86,8 @@ func (o *organ) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		for i, a := range left[:count] {
 			b := output[i]
 			in := 0.5 * (a + b)
-			if o.picks.next(in); o.onsets != o.picks.onsets {
-				o.onsets, o.strike = o.picks.onsets, 3*raised(smoothed[6]/100)
+			if o.strokes.next(in); o.onsets != o.strokes.onsets {
+				o.onsets, o.strike = o.strokes.onsets, 3*raised(smoothed[6]/100)
 			}
 			y, _ := o.chord.next(in, &touch, o)
 			o.line.Write(y)

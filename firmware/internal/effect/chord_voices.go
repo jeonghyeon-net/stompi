@@ -60,9 +60,10 @@ type chordVoice struct {
 	below       [4]int // the bands of notes that it may be a harmonic of
 	level       float32
 	heard       bool
-	wave        circle // where in its period it is
-	turn        circle // how far it goes in a frame
-	half        circle // the wave an octave lower
+	own         float32 // how much of it no lower note explains, from 0 to 1
+	wave        circle  // where in its period it is
+	turn        circle  // how far it goes in a frame
+	half        circle  // the wave an octave lower
 	gain, slope float32
 	part        float32 // see buzz
 	age         int     // frames since its note began
@@ -209,7 +210,9 @@ func (c *chordVoices) listen(touch *chordTouch) {
 					}
 				}
 			}
-			target = level * level / (level + 1.4*under)
+			own := level / (level + 1.4*under)
+			target = level * own
+			voice.own += 0.2 * (own - voice.own)
 		}
 		if heard && !voice.heard && voice.gain < 1e-4 { // a new note begins where its band is
 			voice.wave, voice.age = c.bands[k].second.scaled(1/level), 0

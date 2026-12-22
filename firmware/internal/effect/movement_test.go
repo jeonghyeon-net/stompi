@@ -7,21 +7,18 @@ import (
 )
 
 func init() {
-	swaying = append(swaying, "bucket-chorus", "studio-chorus", "singing-vibrato")
-	setup("studio-chorus", "circle", map[string]float32{"dry": 0, "center": 0, "sides": 100, "rate": 1.5})
-	setup("singing-vibrato", "breath", map[string]float32{"depth": 100, "wait": 10, "rise": 20})
-	setup("singing-vibrato", "human", map[string]float32{"depth": 100, "wait": 10, "rise": 20})
-	setup("tube-tremolo", "rate", map[string]float32{"depth": 100})
-	setup("singing-vibrato", "rate", map[string]float32{"depth": 100, "wait": 10, "rise": 20})
+	swaying = append(swaying, "bucket-chorus", "studio-chorus")
+	// what is loud gets through a pushed tremolo
+	for _, knob := range []string{"rate", "depth", "lag"} {
+		setup("tube-tremolo", knob, map[string]float32{"depth": 100, "drive": 9})
+	}
+	setup("vibrato", "human", map[string]float32{"depth": 100})
 	setup("bucket-chorus", "spread", map[string]float32{"depth": 100})
 	setup("bucket-chorus", "sync", map[string]float32{"mode": 1, "depth": 100})
-	setup("tube-tremolo", "lag", map[string]float32{"depth": 100})
 	setup("random-phaser", "rate", map[string]float32{"sync": 0})
 	setup("random-phaser", "spread", map[string]float32{"range": 100})
-	for _, knob := range []string{"wait", "rise"} { // TestSingingVibratoWaits
-		measured["singing-vibrato "+knob] = true
-	}
-	musical["trill"] = true // of notes, as chord is
+	measured["vibrato wait"] = true // TestVibratoWaits
+	musical["trill"] = true         // of notes, as chord is
 	setup("organ", "percussion", map[string]float32{"twelfth": 0})
 	setup("choir", "attack", map[string]float32{"dry": 0})
 	setup("choir", "vowel", map[string]float32{"dry": 0})
@@ -55,7 +52,6 @@ var bending = []struct {
 	{"bucket-chorus", "depth", func(block Stereo) float32 { return block.(*bucketChorus).sides[0].at.now }},
 	{"studio-chorus", "rate", func(block Stereo) float32 { return block.(*studioChorus).voices[0].at.now }},
 	{"studio-chorus", "depth", func(block Stereo) float32 { return block.(*studioChorus).voices[0].at.now }},
-	{"singing-vibrato", "depth", func(block Stereo) float32 { return block.(*singingVibrato).sides[0].at.now }},
 }
 
 func TestMovementBends(t *testing.T) {
@@ -89,19 +85,47 @@ func TestMovementBends(t *testing.T) {
 	}
 }
 
-// A held note begins to sway when the knobs say.
-func TestSingingVibratoWaits(t *testing.T) {
-	kind := Find("singing-vibrato")
-	for _, test := range []struct{ wait, rise, still, full float32 }{{200, 100, 0.15, 0.6}, {800, 100, 0.75, 1.2}, {200, 1500, 0.2, 2}} {
-		vibrato, knobs := newSingingVibrato(), kind.Defaults()
-		knobs[knob(t, kind, "wait")], knobs[knob(t, kind, "rise")], knobs[knob(t, kind, "human")] = test.wait, test.rise, 0
-		in, second := strum(3, 220), float32(0)
+// A held note begins to sway when the knob says, and each note anew.
+func TestVibratoWaits(t *testing.T) {
+	kind := Find("vibrato")
+	for _, test := range []struct{ wait, still, full float32 }{{0, 0, 0}, {200, 0.2, 0.7}, {800, 0.75, 1.6}} {
+		vibrato, knobs := newVibrato(), kind.Defaults()
+		knobs[knob(t, kind, "wait")] = test.wait
+		note := strum(2, 220)
+		in := append(note, note...)
 		for at := 0; at+span <= len(in); at += span {
-			before := second
-			second = float32(at) / Rate
 			vibrato.ProcessStereo(in[at:at+span], make([]float32, span), knobs, &Context{})
-			if depth := vibrato.depth[1]; before < test.still && second >= test.still && depth > 0.1 || before < test.full && second >= test.full && depth < 0.9 {
-				t.Errorf("waits %v ms and rises for %v: %.2f of the depth after %.2f s", test.wait, test.rise, depth, second)
+			second := float32(at%len(note)) / Rate
+			if sway := vibrato.grown[1]; second > 0.15 && second < test.still && sway > 0.1 || second > test.full && sway < 0.9 {
+				t.Fatalf("waits %v ms: %.2f of the depth after %.2f s", test.wait, sway, second)
+			}
+		}
+	}
+}
+
+// Every stroke of steady strumming is heard, and strings that only ring are not.
+func TestStrokes(t *testing.T) {
+	count := func(in []float32) int {
+		strokes := newStrokes()
+		for _, v := range append(make([]float32, Rate/10), in...) {
+			strokes.next(0.3 * v)
+		}
+		return strokes.onsets
+	}
+	for _, chord := range [][]float64{{146.8}, {82.4, 123.5, 164.8, 207.7, 246.9, 329.6}, {98, 123.5, 146.8, 196, 246.9, 392}, {110, 116.5, 220, 233.1}} {
+		if n := count(strum(3, chord...)); n != 1 {
+			t.Errorf("%v is struck once, not %d times", chord, n)
+		}
+		for _, seconds := range []float64{0.125, 0.25} {
+			one, in := strum(seconds, chord...), []float32(nil)
+			for i := range Rate / 100 { // the pick damps the strings
+				one[len(one)-1-i] *= min(float32(i)/(Rate/200), 1) * 0.5
+			}
+			for range 16 {
+				in = append(in, one...)
+			}
+			if n := count(in); n < 15 || n > 16 {
+				t.Errorf("%v is struck 16 times, not %d, every %v s", chord, n, seconds)
 			}
 		}
 	}

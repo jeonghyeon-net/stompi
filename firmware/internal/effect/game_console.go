@@ -29,32 +29,32 @@ var trills = [...][]float32{{0}, {0, 12}, {0, 4, 7, 12}, {0, 3, 7, 10}, {0, 7, 1
 // stairs, whose pitch knows only semitones and whose volume only 16 steps, and a
 // noise from a shift register for the drums.
 type gameConsole struct {
-	melody melody
-	heard  steadyNote
-	picks  picks
-	onsets int
-	level  signal.Envelope
-	open   bool
-	struck bool    // a string was just picked
-	fall   float32 // of the volume, from 1
-	most   float32 // how loud the note was struck
-	note   float32 // in semitones from A at 440 Hz, sliding
-	step   signal.Oscillator
-	index  int
-	phase  float32
-	wave   retune
-	volume float32
-	gain   float32
-	shift  uint16
-	noise  float32
-	beat   float32
-	hit    float32
-	soft   signal.OnePole
-	dry    signal.Smooth
+	melody  melody
+	heard   steadyNote
+	strokes strokes
+	onsets  int
+	level   signal.Envelope
+	open    bool
+	struck  bool    // a string was just picked
+	fall    float32 // of the volume, from 1
+	most    float32 // how loud the note was struck
+	note    float32 // in semitones from A at 440 Hz, sliding
+	step    signal.Oscillator
+	index   int
+	phase   float32
+	wave    retune
+	volume  float32
+	gain    float32
+	shift   uint16
+	noise   float32
+	beat    float32
+	hit     float32
+	soft    signal.OnePole
+	dry     signal.Smooth
 }
 
 func newGameConsole() Block {
-	console := &gameConsole{melody: newMelody(), heard: newSteadyNote(), shift: 1}
+	console := &gameConsole{melody: newMelody(), heard: newSteadyNote(), strokes: newStrokes(), shift: 1}
 	console.level.Times(0.002, 0.1)
 	console.soft.Tune(9000)
 	return console
@@ -80,12 +80,12 @@ func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 	ring := 0.0004 * signal.Exp2(-knobs[6]/100) // of the noise, longer when it is louder
 	slide := 1 / (1 + raised(knobs[5]/100)*0.25*Rate)
 	for i, in := range samples {
-		g.picks.next(in)
-		if g.onsets != g.picks.onsets {
-			g.onsets, g.struck = g.picks.onsets, true
+		g.strokes.next(in)
+		if g.onsets != g.strokes.onsets {
+			g.onsets, g.struck = g.strokes.onsets, true
 			g.hit = min(4*g.level.Level+0.05, 0.4)
 		}
-		g.melody.next(in, g.picks.onsets)
+		g.melody.next(in, g.strokes.onsets)
 		level := g.level.Next(in)
 		g.heard.next(in, &g.melody)
 		if g.struck && !g.melody.fresh && level > 0.0015 {
@@ -115,7 +115,7 @@ func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 			if g.phase += step; g.phase >= 1 {
 				g.phase--
 			}
-			output = 0.055 * g.gain * turned * chipWave(wave, g.phase, step)
+			output = 0.049 * g.gain * turned * chipWave(wave, g.phase, step)
 		}
 		if g.hit > 1e-4 {
 			// the pitch of the noise falls as it dies
@@ -125,7 +125,7 @@ func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 				g.noise = 1 - 2*float32(g.shift&1)
 			}
 			g.hit -= ring * g.hit
-			output += 0.8 * raised(knobs[6]/100) * g.hit * g.noise
+			output += 0.0032 * knobs[6] * g.hit * g.noise
 		}
 		output, _ = g.soft.Process(output)
 		samples[i] = g.dry.Next(knobs[7]/100)*in + output
