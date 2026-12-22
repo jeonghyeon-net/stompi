@@ -5,10 +5,10 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "dream", Title: "Dream Delay", Group: "delay",
 		About: "Repeats that blur into a soft cloud",
-		New:   func() Block { return wide(newDream()) }, Parameters: echoKnobs(520, 65, 60, cutKnobs(150, 4500,
-			percentKnob("diffusion", "Diffusion", 0, 70),
+		New:   func() Block { return wide(newDream()) }, Parameters: echoKnobs(520, 45, 32, cutKnobs(150, 4500,
+			percentKnob("diffusion", "Diffusion", 0, 60),
 			sweepRate(0.05, 6, 0.4),
-			percentKnob("depth", "Depth", 0, 60),
+			percentKnob("depth", "Depth", 0, 35),
 		)...)})
 }
 
@@ -60,10 +60,10 @@ func (d *dream) ProcessStereo(left, right, knobs []float32, context *Context) {
 	}
 	d.cuts[0].tune(knobs[4], knobs[5])
 	d.cuts[1].tune(knobs[4], knobs[5])
-	most, depth := 0.78*knobs[6]/100, knobs[8]/100
+	most, depth := 0.78*knobs[6]/100, knobs[8]*knobs[8]/10000
 	sway := depth * min(0.2*d.time, 0.01*Rate/max(knobs[7], 0.5))
 	for i := range left {
-		at := d.reel.next(d.time)
+		at := d.reel.next(d.time, 0.2)
 		sway, deep := follow(&d.sway, sway), d.depth.Next(depth)
 		phase := d.oscillator.next(knobs[7])
 		waves := [2]float32{signal.Sine(phase), signal.Sine(phase + 0.2)}

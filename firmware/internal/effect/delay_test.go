@@ -80,6 +80,13 @@ func TestDelayTimes(t *testing.T) {
 	}
 }
 
+func init() {
+	setup("analog", "rate", map[string]float32{"depth": 100})
+	setup("dream", "rate", map[string]float32{"depth": 60})
+	setup("dual", "cross", map[string]float32{"feedback": 60})
+	setup("low-fidelity-delay", "bits", map[string]float32{"rate": 24000})
+}
+
 // echoes are the kinds that repeat what is played.
 var echoes = []string{"delay", "tape", "analog", "ping-pong", "reverse", "multi-tap", "dual", "ducking", "dream", "filter-delay", "crystals", "low-fidelity-delay"}
 
@@ -154,13 +161,56 @@ func TestDelayFeedbackStaysBounded(t *testing.T) {
 	}
 }
 
+// A mix may change how loud a guitar is by 2 dB at most, and below 100 % of feedback
+// the repeats fade, with any number of heads.
+func TestDelaysKeepTheLoudness(t *testing.T) {
+	in := guitar(6, 110, 82.4, 146.8, 196, 123.5, 98)
+	for i := range in {
+		in[i] *= 0.2
+	}
+	power := func(samples []float32) (sum float64) {
+		for _, v := range samples {
+			sum += float64(v) * float64(v)
+		}
+		return sum
+	}
+	for _, name := range []string{"delay", "tape", "analog", "ducking", "filter-delay", "low-fidelity-delay", "reverse"} {
+		kind := Find(name)
+		for _, mix := range []float32{kind.Parameters[knobIndex(kind, "mix")].Default, 60} {
+			if name == "ducking" && mix == 60 {
+				continue // its repeats stay down while someone plays
+			}
+			out := playWith(kind, kind.New(), in, 120, map[string]float32{"mix": mix})
+			if decibels := 10 * math.Log10(power(out)/power(in)); math.Abs(decibels) > 2 {
+				t.Errorf("%s with a mix of %.0f %% changes the loudness by %+.1f dB", name, mix, decibels)
+			}
+		}
+	}
+	quiet := append(guitar(1, 110), make([]float32, 5*Rate)...)
+	for _, name := range []string{"tape", "analog"} {
+		kind := Find(name)
+		for heads := range 5 {
+			set := map[string]float32{"feedback": 90, "mix": 100}
+			if name == "tape" {
+				set["heads"] = float32(heads)
+			}
+			out := playWith(kind, kind.New(), quiet, 120, set)
+			if early, late := power(out[2*Rate:3*Rate]), power(out[5*Rate:]); late > early/2 {
+				t.Errorf("%s, heads %v: the repeats do not fade, %.1f dB in 3 s", name, heads, 10*math.Log10(late/early))
+			}
+		}
+	}
+}
+
 // Past 100 % the analog delay and the tape sing on, by themselves, for as long
 // as they are fed, at a level that an amp can take.
 func TestDelaysSing(t *testing.T) {
 	in := append(guitar(1, 110), make([]float32, 4*Rate)...)
-	out := playWith(Find("analog"), newAnalog(), in, 120, map[string]float32{"feedback": 120, "mix": 100})
-	if p := peak(out[4*Rate:]); p < 0.1 || p > 1.5 {
-		t.Errorf("sings at %.2f", p)
+	for _, name := range []string{"analog", "tape"} {
+		out := playWith(Find(name), Find(name).New(), in, 120, map[string]float32{"feedback": 120, "mix": 100})
+		if p := peak(out[4*Rate:]); p < 0.1 || p > 1 {
+			t.Errorf("%s sings at %.2f", name, p)
+		}
 	}
 }
 
@@ -184,8 +234,8 @@ func TestDelayPatterns(t *testing.T) {
 		set         map[string]float32
 		left, right []int
 	}{
-		{"ping-pong", map[string]float32{"time": 200, "width": 100}, []int{200, 600}, []int{400, 800}},
-		{"ping-pong", map[string]float32{"time": 200, "width": 0}, []int{200, 600}, []int{200, 600}},
+		{"ping-pong", map[string]float32{"time": 200, "width": 100, "feedback": 70}, []int{200, 600}, []int{400, 800}},
+		{"ping-pong", map[string]float32{"time": 200, "width": 0, "feedback": 70}, []int{200, 600}, []int{200, 600}},
 		{"dual", map[string]float32{"time": 300, "right": 500, "feedback": 0}, []int{300}, []int{500}},
 		{"dual", map[string]float32{"time": 300, "sync-right": noteIndex("1/8"), "feedback": 80, "cross": 100}, []int{300, 550}, []int{250, 550}},
 		{"multi-tap", map[string]float32{"time": 600, "pattern": 0, "shape": 0, "feedback": 0}, []int{100, 300, 500}, []int{200, 400, 600}},
@@ -307,6 +357,7 @@ func TestDelaysInMono(t *testing.T) {
 		}
 		knobs := kind.Defaults()
 		knobs[knobIndex(kind, "mix")] = 100
+		knobs[knobIndex(kind, "feedback")] = 70 // with less, the side that repeats first is louder
 		left, right := slices.Clone(in), slices.Clone(in)
 		for n := 0; n+Frames <= len(left); n += Frames {
 			widened.ProcessStereo(left[n:n+Frames], right[n:n+Frames], knobs, &Context{Tempo: 120})

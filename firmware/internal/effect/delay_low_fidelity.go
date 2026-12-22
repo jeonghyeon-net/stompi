@@ -9,10 +9,10 @@ import (
 func init() {
 	register(&Kind{Name: "low-fidelity-delay", Title: "Low-Fidelity Delay", Group: "delay",
 		About: "Crushed, wobbling repeats of an old sampler",
-		New:   newLowFidelity, Parameters: echoKnobs(280, 70, 65, cutKnobs(150, 12000,
-			Parameter{Name: "bits", Title: "Bits", Min: 1, Max: 6, Default: 3},
-			Parameter{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 1000, Max: 24000, Default: 6000, Log: true},
-			percentKnob("wow", "Wow", 0, 40),
+		New:   newLowFidelity, Parameters: echoKnobs(320, 40, 32, cutKnobs(120, 8000,
+			Parameter{Name: "bits", Title: "Bits", Min: 1, Max: 5, Default: 4},
+			Parameter{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 1000, Max: 24000, Default: 8000, Log: true},
+			percentKnob("wow", "Wow", 0, 30),
 		)...)})
 }
 
@@ -51,13 +51,13 @@ func (f *lowFidelity) Process(samples, knobs []float32, context *Context) {
 	// the steps are finer for a quiet sound, so that no repeat ends in a
 	// sputter
 	steps := float32(math.Exp2(float64(knobs[6]) - 1))
-	wow := knobs[8] / 100
+	wow := knobs[8] * knobs[8] / 10000
 	for i, in := range samples {
-		at := f.reel.next(f.time)
+		at := f.reel.next(f.time, 0.2)
 		sway := follow(&f.wow, wow) * (0.4*signal.Sine(f.slow.Next(1.3)) + 0.6*f.drift.next())
-		output := ago(f.line, at+min(0.1*at, 0.024*Rate)*(1+sway))
+		output := ago(f.line, at+min(0.1*at, 0.015*Rate)*(1+sway))
 		soft, _, _ := f.soft[0].Process(f.cut(in + f.back()*output))
-		level := float32(math.Sqrt(float64(f.level.Next(soft) + 1e-5)))
+		level := f.level.Next(soft) + 1e-5
 		if f.clock += min(rate/Rate*signal.Exp2(-3*sway), 1); f.clock >= 1 {
 			f.clock--
 			v := float32(math.Round(float64(soft/level*steps))) / steps * level

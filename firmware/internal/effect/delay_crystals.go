@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(420, 60, 65, cutKnobs(150, 6000,
+	parameters := echoKnobs(420, 40, 30, cutKnobs(150, 4000,
 		switchKnob("pitch", "Pitch", 0, "octave up", "fifth up", "octave and fifth", "octave down", "up and down"),
 		switchKnob("direction", "Direction", 0, "reverse", "forward"),
 		Parameter{Name: "grain", Title: "Grain", Unit: "ms", Min: 40, Max: 600, Default: 240, Log: true},
@@ -64,7 +64,7 @@ func (k *crystals) ProcessStereo(left, right, knobs []float32, context *Context)
 		s := k.cut(0.5*(left[i]+right[i]) + k.back()*0.5*(wetLeft+wetRight))
 		s, _, _ = k.steep.Process(s)
 		k.line.Write(signal.Bound(s))
-		left[i], right[i] = k.mixStereo(left[i], right[i], wetLeft, wetRight)
+		left[i], right[i] = k.mixStereo(left[i], right[i], 1.2*wetLeft, 1.2*wetRight)
 	}
 	k.update(len(left))
 }
@@ -84,6 +84,31 @@ func (k *crystals) start(knobs []float32) {
 		grain.speed = 1 - pitch
 		grain.ago += max(-grain.speed, 0) * length
 	}
+	if before := &k.grains[(k.turn+2)%len(k.grains)]; before.phase < 1 && before.step > 0 {
+		grain.ago += k.fit(grain, *before, length/4)
+	}
 	k.grains[k.turn] = grain
 	k.turn = (k.turn + 1) % len(k.grains)
+}
+
+// fit returns how much further back a grain should start so that it sounds like
+// the one before it when they are equally loud, some frames from now: else they
+// cancel each other, and the sound shakes.
+func (k *crystals) fit(grain, before grain, frames float32) (further float32) {
+	const step, compared, reach = 8, 96, 84 // of 8 frames each: 16 ms, and 7 ms either way
+	middle := int(grain.ago+grain.speed*frames) - step*compared/2
+	other := int(before.ago+before.speed*frames) - step*compared/2
+	// it may not start later than now, nor compare what is still to come
+	least := max(-step*reach, 1-int(grain.ago), 1-middle)
+	var sound [compared]float32
+	for i := range sound {
+		sound[compared-1-i] = k.line.At(other + i*step)
+	}
+	var past [compared + 2*reach + signal.Lags]float32
+	for i := range past {
+		past[len(past)-1-i] = k.line.At(middle + least + i*step)
+	}
+	var alike [2 * reach]float32
+	likeness(alike[:], sound[:], past[:], 1)
+	return float32(least + step*loudest(alike[:]))
 }

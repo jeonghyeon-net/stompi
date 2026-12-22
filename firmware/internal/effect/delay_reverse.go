@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "reverse", Title: "Reverse Delay", Group: "delay",
 		About:      "Phrases that come back backwards",
 		New:        newReverse,
-		Parameters: echoKnobs(600, 35, 65, cutKnobs(40, 9000, percentKnob("swell", "Swell", 0, 40))...)})
+		Parameters: echoKnobs(600, 25, 40, cutKnobs(80, 7000, percentKnob("swell", "Swell", 0, 30))...)})
 }
 
 // reverse plays each stretch of the sound backwards once it is over. Two heads
@@ -30,7 +30,7 @@ func (b *back) read(line *signal.Delay) float32 {
 	edge := min(b.at, b.length-b.at)
 	output := line.At(1 + 2*b.at)
 	if edge < b.fade {
-		output *= curve(float32(edge) / float32(b.fade))
+		output *= signal.Sine(0.25 * float32(edge) / float32(b.fade)) // as loud in the middle, for two unlike sounds
 	}
 	b.at++
 	return output

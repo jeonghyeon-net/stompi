@@ -1,18 +1,20 @@
 package effect
 
 import (
+	"math"
+
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
 	register(&Kind{Name: "filter-delay", Title: "Filter Delay", Group: "delay",
 		About: "Repeats through a filter that sweeps",
-		New:   newFilterDelay, Parameters: echoKnobs(350, 70, 50,
+		New:   newFilterDelay, Parameters: echoKnobs(350, 45, 35,
 			switchKnob("filter", "Filter", 0, "low pass", "band pass", "high pass"),
-			Parameter{Name: "frequency", Title: "Frequency", Unit: "Hz", Min: 150, Max: 6000, Default: 900, Log: true},
-			Parameter{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 12, Default: 4, Log: true},
-			Parameter{Name: "sweep", Title: "Sweep", Unit: "octaves", Max: 3, Default: 1.5},
-			sweepRate(0.05, 8, 0.5),
+			Parameter{Name: "frequency", Title: "Frequency", Unit: "Hz", Min: 150, Max: 6000, Default: 1200, Log: true},
+			Parameter{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 12, Default: 2.5, Log: true},
+			Parameter{Name: "sweep", Title: "Sweep", Unit: "octaves", Max: 3, Default: 1},
+			sweepRate(0.05, 8, 0.3),
 		)})
 }
 
@@ -40,25 +42,28 @@ func (f *filterDelay) Process(samples, knobs []float32, context *Context) {
 	var kind [3]float32
 	kind[choice(knobs[4], 3)] = 1
 	aim := signal.Log2(knobs[5])
+	var level, softer float32
 	for i, in := range samples {
 		sweep := f.sweep.Next(knobs[7]) * signal.Sine(f.oscillator.next(knobs[8]))
 		quality := f.quality.Next(knobs[6])
-		loop := 0.7 + 0.15*(quality-0.7)
+		loop := 0.707 + 0.15*(quality-0.7)
 		if now := f.frequency.Next(aim) + sweep; i%8 == 0 {
 			tuned := min(max(signal.Exp2(now), 60), 12000)
 			f.filter.Tune(tuned, loop)
 			f.out.Tune(tuned, quality/loop)
+			level = float32(math.Sqrt(float64(loop*loop-0.24))) / (loop * loop)
+			softer = 1 / float32(math.Sqrt(math.Sqrt(float64(quality))))
 		}
 		output := f.head.read(f.line)
 		var kinds [3]float32
 		for j := range kinds {
 			kinds[j] = f.kind[j].Next(kind[j])
 		}
-		// in the loop the peak of the filter comes down from its resonance to 1
+		// in the loop the peak of the filter comes down to 1, or it would sing there
 		low, band, high := f.filter.Process(in + f.back()*output)
-		f.line.Write(signal.Bound((kinds[0]*low + kinds[1]*band + kinds[2]*high) / max(loop, 1)))
+		f.line.Write(signal.Bound((kinds[0]*low + kinds[1]*band + kinds[2]*high) * level))
 		low, band, high = f.out.Process(output)
-		samples[i] = f.mix(in, kinds[0]*low+kinds[1]*band+kinds[2]*high)
+		samples[i] = f.mix(in, softer*(kinds[0]*low+kinds[1]*band+kinds[2]*high))
 	}
 	f.update(len(samples))
 }

@@ -76,7 +76,7 @@ func (e *echo) asleep(left, right, knobs []float32, context *Context) bool {
 		// down to a loss of 60 dB in 10 s, and more for what a loop adds
 		e.gain = min(e.gain, 1.2+late*(0.75*signal.Exp2(-9.966*e.time/(10*Rate))-1.2))
 	}
-	e.wetTo, e.dryTo = balance(knobs[3])
+	e.dryTo, e.wetTo = equal(knobs[3] / 100)
 	if !e.started {
 		e.started = true
 		e.feedback.Value, e.wet.Value, e.dry.Value = e.gain, e.wetTo, e.dryTo
@@ -109,7 +109,7 @@ func (a *preamplifier) drive(samples []float32, gain float32) []float32 {
 	var levels [MaxFrames]float32
 	for i, v := range samples {
 		g := a.gain.Next(gain)
-		driven[i], levels[i] = g*v, 0.4+0.6/g
+		driven[i], levels[i] = g*v, 0.1+0.9/g
 	}
 	a.twice.Up(doubled, driven)
 	was, last, rest := a.was, a.root, a.bias/root(a.bias)
@@ -136,11 +136,10 @@ func (e *echo) mix(in, output float32) float32 {
 	return e.dry.Next(e.dryTo)*in + e.wet.Next(e.wetTo)*output
 }
 
-// mixStereo is mix for both sides, whose repeats are louder by 3 dB, since each is
-// mostly heard on one side alone.
+// mixStereo is mix for both sides.
 func (e *echo) mixStereo(left, right, wetLeft, wetRight float32) (float32, float32) {
 	e.loud = max(e.loud, wetLeft, -wetLeft, wetRight, -wetRight)
-	dry, wet := e.dry.Next(e.dryTo), 1.41*e.wet.Next(e.wetTo)
+	dry, wet := e.dry.Next(e.dryTo), e.wet.Next(e.wetTo)
 	return dry*left + wet*wetLeft, dry*right + wet*wetRight
 }
 
@@ -211,15 +210,15 @@ func (h *head) read(line *signal.Delay) float32 {
 	return output
 }
 
-// reel is a time that glides to a new one, as the speed of a tape does, and
-// bends the pitch on the way, by an octave down or a fifth up at most.
+// reel is a time that glides to a new one in some seconds, as the speed of a tape
+// does, and bends the pitch on the way, by an octave down or a fifth up at most.
 type reel struct{ at, speed float32 }
 
-func (r *reel) next(target float32) float32 {
+func (r *reel) next(target, seconds float32) float32 {
 	if r.at == 0 {
 		r.at = target
 	}
-	r.speed += 0.002 * (min(max((target-r.at)*(1.0/(0.2*Rate)), -0.5), 0.5) - r.speed)
+	r.speed += 0.002 * (min(max((target-r.at)/(seconds*Rate), -0.5), 0.5) - r.speed)
 	r.at += r.speed
 	return r.at
 }

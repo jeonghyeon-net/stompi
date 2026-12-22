@@ -5,9 +5,9 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "ducking", Title: "Ducking Delay", Group: "delay",
 		About: "Repeats that step back while you play",
-		New:   newDucking, Parameters: echoKnobs(300, 70, 65, cutKnobs(80, 7000,
-			percentKnob("duck", "Duck", 0, 90),
-			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -60, Max: 0, Default: -36},
+		New:   newDucking, Parameters: echoKnobs(380, 45, 32, cutKnobs(80, 7000,
+			percentKnob("duck", "Duck", 0, 80),
+			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -54, Max: -12, Default: -32},
 			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 250, Log: true},
 		)...)})
 }
@@ -43,6 +43,8 @@ func (d *ducking) play(sides [][]float32, knobs []float32, context *Context) {
 	if d.asleep(left, right, knobs, context) {
 		return
 	}
+	// the repeats are down while someone plays, so the dry sound has to stay as loud
+	d.wetTo, d.dryTo = balance(knobs[3])
 	for s := range sides {
 		d.head[s].aim(d.time)
 		d.cuts[s].tune(knobs[4], knobs[5])

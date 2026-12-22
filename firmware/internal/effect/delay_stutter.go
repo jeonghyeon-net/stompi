@@ -14,9 +14,9 @@ func init() {
 			sweepSync,
 			switchKnob("mode", "Mode", 0, "repeat", "reverse", "ratchet", "fall"),
 			switchKnob("repeats", "Repeats", 2, "1", "2", "3", "5", "7", "15"),
-			percentKnob("gate", "Gate", 10, 75),
-			percentKnob("fade", "Fade", 0, 20),
-			percentKnob("mix", "Mix", 0, 100),
+			percentKnob("gate", "Gate", 10, 90),
+			percentKnob("fade", "Fade", 0, 15),
+			percentKnob("mix", "Mix", 0, 50),
 		}})
 }
 
@@ -36,18 +36,20 @@ type stutter struct {
 	open   int // how much of that is heard
 	speed  float32
 	level  float32
-	mix    signal.Smooth
+	dry    signal.Smooth
+	wet    signal.Smooth
 }
 
 const edge = Rate / 400 // frames that a slice fades in and out over
 
 func newStutter() Block {
-	return &stutter{line: newLine(1), round: 99, mix: signal.Smooth{Value: 1}}
+	return &stutter{line: newLine(1), round: 99, dry: signal.Smooth{Value: 0.5}, wet: signal.Smooth{Value: 0.5}}
 }
 
 func (s *stutter) Process(samples, knobs []float32, context *Context) {
 	length, last := int(noteTime(knobs[0], knobs[1], context)), repeats[choice(knobs[3], len(repeats))]
 	mix := knobs[6] / 100
+	dry, wet := s.levels(mix)
 	for i, in := range samples {
 		if s.quiet++; in > 0.003 || in < -0.003 {
 			if s.quiet > s.length*(last+1) {
@@ -60,6 +62,7 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 				s.round = 0
 			}
 			s.start(length, knobs)
+			dry, wet = s.levels(mix)
 		}
 		output := in
 		if s.round == 0 {
@@ -75,8 +78,17 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 		n := s.at % s.long
 		output *= s.level * curve(min(float32(max(min(n, s.open-n, s.length-s.at), 0))/edge, 1))
 		s.at++
-		samples[i] = blend(in, output, s.mix.Next(mix))
+		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*output
 	}
+}
+
+// levels returns those of the dry and the wet sound. While a slice is taken both
+// are the same sound, and its repeats are not.
+func (s *stutter) levels(mix float32) (dry, wet float32) {
+	if s.round == 0 {
+		return 1 - mix, mix
+	}
+	return equal(mix)
 }
 
 // start sets the next slice or repeat up, so that no knob moves within one.

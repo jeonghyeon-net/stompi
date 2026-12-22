@@ -177,6 +177,16 @@ func setup(kind, knob string, values map[string]float32) {
 	setups[kind+"."+knob] = values
 }
 
+// plain are the defaults of a kind, but of a delay only its repeats are heard: the dry
+// sound would hide what the knobs do to them.
+func plain(kind *Kind) []float32 {
+	knobs := kind.Defaults()
+	if i := knobIndex(kind, "mix"); i >= 0 && kind.Group == "delay" {
+		knobs[i] = 100
+	}
+	return knobs
+}
+
 // Every knob must be heard: from one end to the other it moves the sound by
 // at least 3 dB, and no half of its way is dead. Every choice of a switch
 // must sound different from every other.
@@ -192,6 +202,9 @@ func TestEveryKnobIsHeard(t *testing.T) {
 					continue // not heard without another sound beside it
 				}
 				knobs := kind.Defaults()
+				if parameter.Name != "mix" {
+					knobs = plain(kind)
+				}
 				for name, v := range setups[kind.Name+"."+parameter.Name] {
 					knobs[kind.index(name)] = v
 				}
@@ -250,7 +263,7 @@ func TestEveryKindHasItsOwnSound(t *testing.T) {
 	all := []own{{"nothing", hear(append(slices.Clone(testSound), testSound...))}}
 	for _, kind := range Kinds() {
 		if kind.Files == "" && !neutral[kind.Name] {
-			all = append(all, own{kind.Name, through(kind, kind.Defaults())})
+			all = append(all, own{kind.Name, through(kind, plain(kind))})
 		}
 	}
 	for first := range all {

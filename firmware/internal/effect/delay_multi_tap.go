@@ -1,14 +1,18 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "multi-tap", Title: "Multi-Tap Delay", Group: "delay",
 		About: "A rhythm of taps instead of one repeat",
 		New:   func() Block { return wide(newMultiTap()) },
-		Parameters: echoKnobs(1000, 35, 50, cutKnobs(80, 9000,
+		Parameters: echoKnobs(1000, 25, 30, cutKnobs(80, 8000,
 			switchKnob("pattern", "Pattern", 1, "even", "clave", "gallop", "triplets", "bounce", "rush"),
-			Parameter{Name: "shape", Title: "Shape", Unit: "%", Min: -100, Max: 100, Default: -30},
+			Parameter{Name: "shape", Title: "Shape", Unit: "%", Min: -100, Max: 100, Default: 30},
 		)...)})
 }
 
@@ -49,17 +53,21 @@ func (m *multiTap) ProcessStereo(left, right, knobs []float32, context *Context)
 	m.tune(knobs[4], knobs[5])
 	pattern := &patterns[choice(knobs[6], len(patterns))]
 	var levels [tapped]float32
+	var power float32
 	for i := range levels {
 		m.taps[i].aim(m.time * pattern[i])
 		// 24 dB from the first to the last at an end
 		along := knobs[7] / 100 * (float32(i)/(tapped-1) - 0.5)
-		levels[i] = min(signal.Gain(-24*along), 1.5) * 0.7
+		levels[i] = signal.Gain(-24 * along)
+		power += levels[i] * levels[i]
 	}
+	// all together as loud as one, half of which is heard on each side
+	loud := 1.5 / float32(math.Sqrt(float64(power)))
 	m.last.aim(m.time)
 	for i := range left {
 		var wetLeft, wetRight float32
 		for j := range m.taps {
-			v := m.levels[j].Next(levels[j]) * m.taps[j].read(m.line)
+			v := m.levels[j].Next(loud*levels[j]) * m.taps[j].read(m.line)
 			wetRight += pans[j] * v
 			wetLeft += (1 - pans[j]) * v
 		}
