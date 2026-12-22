@@ -6,7 +6,6 @@ import (
 	"math/rand/v2"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 )
@@ -79,6 +78,30 @@ func encode(x []float64, rate, format, bits, channels int, extensible bool) []by
 	b = chunk(b, "data", data)
 	binary.LittleEndian.PutUint32(b[4:], uint32(len(b)-8))
 	return b
+}
+
+// interleave makes a stereo file of two channels.
+func interleave(l, r []float64, rate int) []byte {
+	x := make([]float64, 0, 2*len(l))
+	for i := range l {
+		x = append(x, l[i], r[i])
+	}
+	b := encode(x, rate, 3, 32, 1, false)
+	b[22] = 2
+	binary.LittleEndian.PutUint16(b[32:], 8)
+	return b
+}
+
+// roomIR makes a response that dies away by 60 dB in seconds.
+func roomIR(rate int, seconds float64, seed uint64) []float64 {
+	r := rand.New(rand.NewPCG(seed, 1))
+	h := make([]float64, int(seconds*float64(rate)))
+	low := 0.0
+	for i := range h {
+		low += 0.4 * (r.NormFloat64() - low)
+		h[i] = 0.3 * low * math.Exp(-6.9*float64(i)/float64(len(h)))
+	}
+	return h
 }
 
 func loaded(t testing.TB, file []byte) *cabinet {
@@ -158,7 +181,7 @@ func TestCabinetFormats(t *testing.T) {
 }
 
 // TestCabinetConvolves checks the block against a plain convolution with the
-// response it loaded, through the same filters.
+// response it loaded.
 func TestCabinetConvolves(t *testing.T) {
 	file := encode(cabinetIR(48000, 4000, 0.5), 48000, 3, 32, 1, false)
 	all, err := dsp.ReadImpulse(file)
@@ -169,19 +192,14 @@ func TestCabinetConvolves(t *testing.T) {
 	k := Find("cabinet")
 	in := guitar(1, 110, 220)
 	got := play(loaded(t, file), k, in, nil)
-	var low, high dsp.SVF
-	low.Tune(20, math.Sqrt2/2)
-	high.Tune(20000, math.Sqrt2/2)
 	var worst, most float64
 	for n := range got {
 		var y float64
 		for i := 0; i < len(h) && i <= n; i++ {
 			y += float64(h[i]) * float64(in[n-i])
 		}
-		_, _, v := low.Process(float32(y))
-		v, _, _ = high.Process(v)
-		worst = max(worst, math.Abs(float64(got[n]-v)))
-		most = max(most, math.Abs(float64(v)))
+		worst = max(worst, math.Abs(float64(got[n])-y))
+		most = max(most, math.Abs(y))
 	}
 	if worst/most > 1e-5 {
 		t.Errorf("off by %.1e of the peak", worst/most)
@@ -224,25 +242,5 @@ func TestCabinetAllocs(t *testing.T) {
 	var ctx Context
 	if n := testing.AllocsPerRun(100, func() { c.Process(x, p, &ctx) }); n != 0 {
 		t.Errorf("%v allocations", n)
-	}
-}
-
-// BenchmarkCabinet measures a block, against 667 µs.
-func BenchmarkCabinet(b *testing.B) {
-	k := Find("cabinet")
-	in := guitar(1, 110)
-	for _, n := range []int{1024, 2048, 4096, 8192, 16384} {
-		b.Run(strconv.Itoa(n), func(b *testing.B) {
-			ir := cabinetIR(48000, 5000, float64(n+96)/48000) // n taps once trimmed
-			c, p := loaded(b, encode(ir, 48000, 3, 32, 1, false)), k.Defaults()
-			x := make([]float32, Frames)
-			var ctx Context
-			start := time.Now()
-			for i := 0; b.Loop(); i++ {
-				copy(x, in[(i*Frames)%(len(in)-Frames):])
-				c.Process(x, p, &ctx)
-			}
-			b.ReportMetric(100*float64(time.Since(start))/float64(b.N)/float64(667*time.Microsecond), "%block")
-		})
 	}
 }

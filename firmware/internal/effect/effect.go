@@ -57,6 +57,26 @@ type widened struct {
 	right [MaxFrames]float32
 }
 
+func (*widened) stereo() bool { return true }
+
+// sided is a block that knows whether it makes stereo, such as one whose file
+// may have two channels. Where it does not, it plays one side.
+type sided interface{ stereo() bool }
+
+func makesStereo(b Block) bool {
+	s, ok := b.(sided)
+	return ok && s.stereo()
+}
+
+// inStereo returns the block when it takes both channels at once.
+func inStereo(b Block) (Stereo, bool) {
+	s, ok := b.(Stereo)
+	if d, is := b.(sided); is && !d.stereo() {
+		return nil, false
+	}
+	return s, ok
+}
+
 // Process is what a mono listener hears: both sides at half their level.
 func (w *widened) Process(x, p []float32, c *Context) {
 	r := w.right[:len(x)]

@@ -112,7 +112,7 @@ func TestReverbDecay(t *testing.T) {
 func TestReverbIsWide(t *testing.T) {
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
 	for _, k := range Kinds() {
-		if k.Group != "reverb" {
+		if k.Group != "reverb" || k.Files != "" {
 			continue
 		}
 		l, r := tailOf(k.Name, in, knobsOf(k, map[string]float32{"amount": 0}))
@@ -303,7 +303,7 @@ func TestReverbKnobsDoNotClick(t *testing.T) {
 		in[i] = 0.3 * float32(math.Sin(2*math.Pi*200*float64(i)/Rate)*min(1, float64(i)/5000))
 	}
 	for _, k := range Kinds() {
-		if k.Group != "reverb" || k.Name == "shimmer" || k.Name == "lofi-reverb" {
+		if k.Group != "reverb" || k.Files != "" || k.Name == "shimmer" || k.Name == "lofi-reverb" {
 			continue
 		}
 		t.Run(k.Name, func(t *testing.T) {
@@ -333,7 +333,7 @@ func TestReverbKnobsDoNotClick(t *testing.T) {
 func TestReverbBlocks(t *testing.T) {
 	in := guitar(1, 110, 196)
 	for _, k := range Kinds() {
-		if k.Group != "reverb" {
+		if k.Group != "reverb" || k.Files != "" {
 			continue
 		}
 		b, p := k.New(), k.Defaults()

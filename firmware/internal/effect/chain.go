@@ -91,11 +91,10 @@ type Chain struct {
 func (c *Chain) Twins() (all []*Slot) {
 	stereo := false
 	for _, s := range c.Slots {
-		if _, ok := s.Block.(Stereo); stereo && !ok {
+		if _, ok := inStereo(s.Block); stereo && !ok {
 			all = append(all, s)
 		}
-		_, ok := s.Block.(*widened)
-		stereo = stereo || ok
+		stereo = stereo || makesStereo(s.Block)
 	}
 	return all
 }
@@ -115,7 +114,7 @@ func (c *Chain) process(from, to int, l, r []float32, ctx *Context, timed bool) 
 		if timed {
 			start = time.Now()
 		}
-		if _, ok := s.Block.(*widened); ok && !stereo {
+		if !stereo && makesStereo(s.Block) {
 			copy(r, l)
 			stereo = true
 		}
@@ -128,10 +127,7 @@ func (c *Chain) process(from, to int, l, r []float32, ctx *Context, timed bool) 
 
 // stereo reports whether the sound is stereo before a slot.
 func (c *Chain) stereo(slot int) bool {
-	return slices.ContainsFunc(c.Slots[:slot], func(s *Slot) bool {
-		_, ok := s.Block.(*widened)
-		return ok
-	})
+	return slices.ContainsFunc(c.Slots[:slot], func(s *Slot) bool { return makesStereo(s.Block) })
 }
 
 func (s *Slot) process(l, r []float32, stereo bool, ctx *Context) {
@@ -167,8 +163,8 @@ func (s *Slot) play(l, r []float32, stereo bool, ctx *Context) {
 		s.Block.Process(l, s.values, ctx)
 		return
 	}
-	if both, ok := s.Block.(Stereo); ok {
-		both.ProcessStereo(l, r, s.values, ctx)
+	if b, ok := inStereo(s.Block); ok {
+		b.ProcessStereo(l, r, s.values, ctx)
 		return
 	}
 	s.Block.Process(l, s.values, ctx)
