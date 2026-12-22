@@ -82,28 +82,28 @@ func (r *Rig) Delete(_ context.Context, q *proto.PresetRequest) (*emptypb.Empty,
 	return service.Answer(r.list())
 }
 
-func (r *Rig) RenamePreset(_ context.Context, q *proto.SaveRequest) (*emptypb.Empty, error) {
+func (r *Rig) RenamePreset(_ context.Context, request *proto.SaveRequest) (*emptypb.Empty, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	presets, err := r.presets()
 	if err != nil {
 		return service.Answer(err)
 	}
-	if q.Place >= places || presets[q.Place] == nil || q.Name == "" {
+	if request.Place >= places || presets[request.Place] == nil || request.Name == "" {
 		return service.Answer(errors.New("no such preset"))
 	}
-	p := presets[q.Place]
-	p.Name = q.Name
-	if err := r.put(int(q.Place), p); err != nil {
+	preset := presets[request.Place]
+	preset.Name = request.Name
+	if err := r.put(int(request.Place), preset); err != nil {
 		return service.Answer(err)
 	}
 	return service.Answer(r.list())
 }
 
-func (r *Rig) MovePreset(_ context.Context, q *proto.MovePresetRequest) (*emptypb.Empty, error) {
+func (r *Rig) MovePreset(_ context.Context, request *proto.MovePresetRequest) (*emptypb.Empty, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return service.Answer(r.movePreset(int(q.From), int(q.To)))
+	return service.Answer(r.movePreset(int(request.From), int(request.To)))
 }
 
 func (r *Rig) movePreset(from, to int) error {
@@ -120,24 +120,24 @@ func (r *Rig) movePreset(from, to int) error {
 	}
 	var all kv.Batch
 	now, loaded := int(r.state.Get().Preset), -1
-	move := func(p *proto.Preset, from, to int) error {
+	move := func(preset *proto.Preset, from, to int) error {
 		if from == now {
 			loaded = to
 		}
-		b, err := protobuf.Marshal(p)
-		all.Put(key(to), b)
+		data, err := protobuf.Marshal(preset)
+		all.Put(key(to), data)
 		return err
 	}
 	free := from
-	for i := from; i != to; {
-		i += step
-		if presets[i] == nil {
+	for place := from; place != to; {
+		place += step
+		if presets[place] == nil {
 			continue
 		}
-		if err := move(presets[i], i, free); err != nil {
+		if err := move(presets[place], place, free); err != nil {
 			return err
 		}
-		free = i
+		free = place
 	}
 	if err := move(presets[from], from, to); err != nil {
 		return err

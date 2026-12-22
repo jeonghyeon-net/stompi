@@ -17,18 +17,41 @@ const service = '5f7a0001-8d4e-4b0f-9c57-73746f6d7069';
 const toPedal = '5f7a0002-8d4e-4b0f-9c57-73746f6d7069';
 const toPhone = '5f7a0003-8d4e-4b0f-9c57-73746f6d7069';
 
+/// The files of the page, by the end of their names.
+final types = {
+  'html': ContentType.html,
+  'json': ContentType.json,
+  'txt': ContentType.text,
+  'webp': ContentType('image', 'webp'),
+  'woff2': ContentType('font', 'woff2'),
+};
+
 Link? link;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final page = await rootBundle.loadString('ui/dist/index.html');
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(
+    SystemUiOverlayStyle.light.copyWith(systemNavigationBarColor: const Color(0x00000000)),
+  );
+  final files = (await AssetManifest.loadFromAssetBundle(rootBundle)).listAssets().toSet();
   final secrets = await SharedPreferences.getInstance();
 
   Future<void> answer(HttpRequest request) async {
     try {
       if (request.method == 'GET') {
-        request.response.headers.contentType = ContentType.html;
-        request.response.write(page);
+        final path = request.uri.path;
+        final file = 'ui/dist${path == '/' ? '/index.html' : path}';
+        final type = types[file.split('.').last];
+        if (type != null && files.contains(file)) {
+          request.response.headers
+            ..contentType = type
+            ..set('cache-control', type == ContentType.html ? 'no-store' : 'max-age=2592000');
+          request.response.add(Uint8List.sublistView(await rootBundle.load(file)));
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+        }
       } else if (link case final link?) {
         var secret = secrets.getString(link.id);
         if (secret == null) {
@@ -62,8 +85,17 @@ Future<void> main() async {
 
   final view = WebViewController();
   await view.setJavaScriptMode(JavaScriptMode.unrestricted);
+  await view.setBackgroundColor(background);
+  // A new version of the app may have other pictures under the same names.
+  final version = (await rootBundle.loadString('ui/dist/index.html')).hashCode;
+  if (secrets.getInt('version') != version) {
+    await view.clearCache();
+    await secrets.setInt('version', version);
+  }
+  final screen = Screen(view);
   await view.setNavigationDelegate(
     NavigationDelegate(
+      onPageFinished: (_) => screen.inset(),
       onNavigationRequest: (request) {
         final address = Uri.parse(request.url);
         if (address.host == '127.0.0.1') return NavigationDecision.navigate;
@@ -80,13 +112,12 @@ Future<void> main() async {
     });
   }
   await view.loadRequest(Uri.parse('http://127.0.0.1:$port'));
+  WidgetsBinding.instance.addObserver(screen);
+  await SystemNavigator.setFrameworkHandlesBack(true);
   runApp(
-    ColoredBox(
-      color: const Color(0xff111111),
-      child: Directionality(
-        textDirection: TextDirection.ltr,
-        child: SafeArea(child: WebViewWidget(controller: view)),
-      ),
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: Builder(builder: screen.build),
     ),
   );
 
@@ -99,6 +130,38 @@ Future<void> main() async {
     link = null;
     await Future.delayed(const Duration(seconds: 1));
   }
+}
+
+const background = Color(0xff0b0c0e);
+
+/// The page, behind the bars of the phone and above its keyboard.
+class Screen with WidgetsBindingObserver {
+  Screen(this._view);
+
+  final WebViewController _view;
+  EdgeInsets _bars = EdgeInsets.zero;
+
+  Widget build(BuildContext context) {
+    _bars = MediaQuery.paddingOf(context);
+    inset();
+    return ColoredBox(
+      color: background,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: WebViewWidget(controller: _view),
+      ),
+    );
+  }
+
+  /// Tells the page how much of it the bars cover, which not every WebView knows.
+  void inset() {
+    final style = '--top: ${_bars.top}px; --bottom: ${_bars.bottom}px';
+    _view.runJavaScript('document.documentElement.style.cssText = "$style"').ignore();
+  }
+
+  /// The back button closes what is on top in the page, or the app.
+  @override
+  Future<bool> didPopRoute() async => '${await _view.runJavaScriptReturningResult('back()')}' == 'true';
 }
 
 /// Finds a pedal and stays until the connection ends.

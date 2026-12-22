@@ -1,0 +1,214 @@
+.strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 68px;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+
+/* The cable behind the gear. */
+.strip::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 1.5px) 0 auto;
+  height: 3px;
+  border-radius: 2px;
+  background: #30353b;
+}
+
+.strip.lit::before {
+  background: var(--accent);
+  box-shadow: 0 0 10px 1px rgb(255 181 71 / 0.55);
+}
+
+.strip > span {
+  position: relative;
+  flex: none;
+  height: var(--size);
+  margin-left: -2px;
+}
+
+.strip > span:first-child {
+  margin-left: 6px;
+}
+
+.strip img,
+.strip svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.presets {
+  display: grid;
+  gap: 12px;
+}
+
+.preset {
+  position: relative;
+  height: 124px;
+  border-radius: var(--radius);
+  background: linear-gradient(#1a1d20, #131518);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.05);
+  content-visibility: auto;
+  contain-intrinsic-height: 124px;
+}
+
+.preset.playing {
+  background: linear-gradient(#26231d, #16171a);
+  box-shadow: inset 0 0 0 1px rgb(255 181 71 / 0.5);
+}
+
+.sorting .preset {
+  transition: transform var(--quick);
+}
+
+.sorting .preset.lifted {
+  transition: none;
+}
+
+.preset.lifted {
+  z-index: 1;
+  background: var(--raised);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
+}
+
+.preset .open {
+  width: 100%;
+  height: 100%;
+  padding: 4px 0 0;
+  text-align: left;
+}
+
+.preset .line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 52px 0 16px;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.preset .line b {
+  min-width: 18px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+
+.preset .line span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preset .line small,
+.preset.playing .line b {
+  color: var(--accent);
+}
+
+.preset .tool {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: var(--dim);
+}
+
+.preset .strip {
+  margin: 0 12px;
+}
+
+.ask {
+  display: grid;
+  gap: 12px;
+}
+
+.or {
+  margin-top: 4px;
+  text-align: center;
+  color: var(--dim);
+}
+
+.place {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 16px;
+}
+
+.stage {
+  z-index: 6;
+}
+
+.stage header {
+  padding-left: 6px;
+}
+
+.stage .now {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 20px;
+  text-align: center;
+}
+
+.stage .now b {
+  font-size: 28px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.stage .now h2 {
+  font-size: clamp(44px, 15vw, 76px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+}
+
+.stage .now h2.long {
+  font-size: clamp(32px, 11vw, 52px);
+}
+
+.stage .strip {
+  height: 84px;
+  margin-top: 12px;
+}
+
+.steps {
+  flex: none;
+  height: 38%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 0 12px calc(12px + var(--bottom));
+}
+
+.steps button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 22px;
+  background: linear-gradient(#23272b, #17191c);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.07);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.steps button:active {
+  background: #33383e;
+}
+
+.steps .icon {
+  width: 72px;
+  height: 72px;
+  color: var(--text);
+}

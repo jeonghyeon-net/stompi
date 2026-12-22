@@ -25,7 +25,7 @@ export const [unknown, setUnknown] = createSignal(false);
 export const [catalog, setCatalog] = createSignal<Catalog>();
 export const [toast, setToast] = createSignal("");
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /**
  * The state of a service, while the pedal is there. A browser keeps at most six
@@ -33,8 +33,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * a page needs are open only while it shows: hold() keeps one open until the
  * component that called it goes.
  */
-function watch<T>(open: (signal: AbortSignal) => AsyncIterable<T>, always = false) {
-  const [state, setState] = createSignal<T>();
+function watch<State>(open: (signal: AbortSignal) => AsyncIterable<State>, always = false) {
+  const [state, setState] = createSignal<State>();
   let holders = 0;
   let stop: AbortController | undefined;
   const start = () => {
@@ -47,8 +47,8 @@ function watch<T>(open: (signal: AbortSignal) => AsyncIterable<T>, always = fals
             setUnknown(false);
             setState(() => next);
           }
-        } catch (e) {
-          if (!mine.signal.aborted) setUnknown(ConnectError.from(e).code === Code.Unauthenticated);
+        } catch (problem) {
+          if (!mine.signal.aborted) setUnknown(ConnectError.from(problem).code === Code.Unauthenticated);
         }
         setState(undefined);
         if (!mine.signal.aborted) await sleep(1000);
@@ -102,8 +102,12 @@ export async function act(call: () => Promise<unknown>) {
   try {
     await call();
     return true;
-  } catch (e) {
-    say(e instanceof Error && !(e instanceof ConnectError) ? e.message : ConnectError.from(e).rawMessage);
+  } catch (problem) {
+    say(
+      problem instanceof Error && !(problem instanceof ConnectError)
+        ? problem.message
+        : ConnectError.from(problem).rawMessage,
+    );
     return false;
   }
 }
@@ -129,22 +133,26 @@ export function throttle(send: (value: number) => Promise<unknown>) {
 
 export type Range = Pick<Param, "title" | "unit" | "min" | "max" | "defaultValue" | "log" | "choices">;
 
-export const position = (r: Range, value: number) =>
-  r.log && r.min > 0 ? Math.log(value / r.min) / Math.log(r.max / r.min) : (value - r.min) / (r.max - r.min || 1);
+export const position = (range: Range, value: number) =>
+  range.log && range.min > 0
+    ? Math.log(value / range.min) / Math.log(range.max / range.min)
+    : (value - range.min) / (range.max - range.min || 1);
 
-export const valueAt = (r: Range, at: number) => {
-  const p = Math.min(1, Math.max(0, at));
-  return r.log && r.min > 0 ? r.min * (r.max / r.min) ** p : r.min + (r.max - r.min) * p;
+export const valueAt = (range: Range, at: number) => {
+  const share = Math.min(1, Math.max(0, at));
+  return range.log && range.min > 0
+    ? range.min * (range.max / range.min) ** share
+    : range.min + (range.max - range.min) * share;
 };
 
-export function format(r: Range, value: number) {
-  if (r.choices.length) return r.choices[Math.round(value - r.min)] ?? "";
+export function format(range: Range, value: number) {
+  if (range.choices.length) return range.choices[Math.round(value - range.min)] ?? "";
   const size = Math.abs(value);
   const text =
     size >= 1000
       ? `${+(value / 1000).toFixed(size >= 10000 ? 1 : 2)}k`
       : value.toFixed(size >= 100 ? 0 : size >= 10 ? 1 : 2);
-  return r.unit ? `${text} ${r.unit}` : text;
+  return range.unit ? `${text} ${range.unit}` : text;
 }
 
 export const groups = [
@@ -163,7 +171,7 @@ export const groups = [
 
 export const group = (name: string) => (groups.includes(name) ? name : "utility");
 
-export const kind = (name: string) => catalog()?.kinds.find((k) => k.name === name);
+export const kind = (name: string) => catalog()?.kinds.find((one) => one.name === name);
 
 export const presetName = (place = rigState()?.preset ?? -1) =>
-  place < 0 ? "New rig" : library()?.presets[place] || `Preset ${place + 1}`;
+  place < 0 ? "New board" : library()?.presets[place] || `Preset ${place + 1}`;

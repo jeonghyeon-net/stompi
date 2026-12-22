@@ -1,23 +1,20 @@
-import { createMemo, createResource, createSignal, For, Show } from "solid-js";
-import { Icon, Link, Picture } from "./parts";
+import { createMemo, createResource, createSignal, For, type JSX, Show } from "solid-js";
+import { called, setSigning, short, Verified } from "./account";
+import { gears } from "./filters";
+import { Icon, Link, layer, Picture } from "./parts";
+import { showCreator, showNamed } from "./search";
 import { act } from "./state";
-import { arriving, download, open, saved, use, waiting } from "./store";
-import { type Creator, favorite, type Model, models, same, signedIn, similar, type Tone, tone } from "./tone3000";
+import { arriving, download, formats, open, saved, setTrail, sort, trail, use, waiting } from "./store";
+import { favorite, getTone, type Model, models, type Name, same, signedIn, similar, type Tone } from "./tone3000";
 
-export const gears: Record<string, string> = {
-  amp: "Amp head",
-  "amp-cab": "Amp + cabinet",
-  pedal: "Pedal",
-  outboard: "Outboard",
-  cab: "Cabinet",
-  space: "Space",
-  experimental: "Experimental",
-};
 const licenses: Record<string, string> = {
   t3k: "TONE3000 license",
   cco: "Creative Commons Zero",
   ...Object.fromEntries(
-    ["by", "by-sa", "by-nc", "by-nc-sa", "by-nd", "by-nc-nd"].map((l) => [`cc-${l}`, `CC ${l.toUpperCase()} 4.0`]),
+    ["by", "by-sa", "by-nc", "by-nc-sa", "by-nd", "by-nc-nd"].map((license) => [
+      `cc-${license}`,
+      `CC ${license.toUpperCase()} 4.0`,
+    ]),
   ),
 };
 const terms = (license: string) =>
@@ -26,49 +23,80 @@ const terms = (license: string) =>
     : license.startsWith("cc-")
       ? `https://creativecommons.org/licenses/${license.slice(3)}/4.0/`
       : "https://www.tone3000.com/terms";
-const architectures: Record<string, string> = { "2": "A2", "1": "A1", custom: "Custom" };
 
-const short = (n: number) => Intl.NumberFormat("en", { notation: "compact" }).format(n);
-const day = (date: string | null) => (date ? new Date(date).toLocaleDateString("en", { dateStyle: "medium" }) : "");
-const kinds = (t: Tone) =>
-  t.format === "ir"
-    ? ["IR"]
-    : [t.a2_models_count && "A2", t.a1_models_count && "A1", t.custom_models_count && "Custom"].filter(Boolean);
+const day = (date: string | null) => (date ? new Date(date).toLocaleDateString("en", { dateStyle: "medium" }) : "–");
+const sorts = (tone: Tone) =>
+  tone.format === "nam"
+    ? [tone.a2_models_count && "A2", tone.a1_models_count && "A1", tone.custom_models_count && "Custom"].filter(Boolean)
+    : [tone.format === "ir" ? "IR" : (formats[tone.format]?.title ?? tone.format)];
+/** An A2 file holds both of its sizes, one of A1 has one of many. */
+const size = (tone: Tone, model: Model) =>
+  model.architecture_version === "2"
+    ? "A2 Lite and A2 Full"
+    : [tone.format === "nam" ? sort(model.architecture_version ?? "") : formats[tone.format]?.title, model.size]
+        .filter((other) => other && other !== "custom")
+        .join(" ");
+/** Its name without the one of the tone, which stands above it. */
+const own = (tone: Tone, model: Model) => {
+  const rest = model.name.startsWith(tone.title) ? model.name.slice(tone.title.length).replace(/^[\s–—:|_-]+/, "") : "";
+  return rest || model.name;
+};
 
-export function Row(props: { tone: Tone; open: () => void; note?: string }) {
-  const t = () => props.tone;
+export function Card(properties: { tone: Tone; open: () => void; note?: string }) {
+  const tone = () => properties.tone;
   return (
-    <button type="button" class="tone" onClick={props.open}>
-      <Picture class="cover" of={t().images?.[0]} icon={t().format === "ir" ? "cabinet" : "amp"} />
+    <button type="button" class="card" onClick={properties.open}>
+      <span class="shot">
+        <Picture class="photo" of={tone().images?.[0]} icon={tone().format === "ir" ? "cabinet" : "amp"} />
+        <span class="badges">
+          <For each={sorts(tone())}>{(title) => <i>{title}</i>}</For>
+          <i>{gears[tone().gear] ?? tone().gear}</i>
+        </span>
+      </span>
       <span class="text">
-        <b>{t().title}</b>
-        <small>
-          {t().user.display_name || t().user.username} · {gears[t().gear] ?? t().gear}
+        <b>{tone().title}</b>
+        <small class="who">
+          {called(tone().user)} <Verified who={tone().user} />
         </small>
-        <small>
-          <For each={kinds(t())}>{(k) => <i class="badge">{k}</i>}</For>
-          {props.note ?? `${short(t().downloads_count)} downloads · ${short(t().favorites_count)} favorites`}
+        <small class="counts">
+          <Show when={!properties.note} fallback={properties.note}>
+            <Icon name="download" /> {short(tone().downloads_count)} <Icon name="heart" />{" "}
+            {short(tone().favorites_count)}
+          </Show>
         </small>
       </span>
     </button>
   );
 }
 
-export function Detail(props: { id: number; close: () => void; creator: (who: Creator) => void }) {
-  const [t, { mutate }] = createResource(() => props.id, tone);
+export const Bone = () => (
+  <div class="card">
+    <span class="shot bone" />
+    <span class="text">
+      <span class="bone" />
+      <span class="bone" />
+    </span>
+  </div>
+);
+
+export function Detail(properties: { id: number }) {
+  const [tone, { mutate }] = createResource(() => properties.id, getTone);
+  const [past, setPast] = createSignal(false); // the photo
+  const back = () => setTrail(trail().slice(0, -1));
+  layer(back);
   const like = async (now: Tone) => {
     const on = !now.is_favorite;
     mutate({ ...now, is_favorite: on, favorites_count: now.favorites_count + (on ? 1 : -1) });
     if (!(await act(() => favorite(now, on)))) mutate(now);
   };
   return (
-    <>
-      <header>
-        <button type="button" class="tool" aria-label="Back" onClick={props.close}>
+    <section class="page over detail">
+      <header classList={{ past: past() }}>
+        <button type="button" class="tool" aria-label="Back" onClick={back}>
           <Icon name="back" />
         </button>
-        <div class="name">{t.error ? "" : t()?.title}</div>
-        <Show when={!t.error && t()}>
+        <span class="title">{tone.error ? "" : tone()?.title}</span>
+        <Show when={!tone.error && tone()}>
           {(now) => (
             <button
               type="button"
@@ -83,201 +111,286 @@ export function Detail(props: { id: number; close: () => void; creator: (who: Cr
           )}
         </Show>
       </header>
-      <main class="detail">
-        <Show when={t.error}>
-          <p class="dim center">{t.error.message}</p>
+      <main onScroll={(event) => setPast(event.currentTarget.scrollTop > event.currentTarget.clientWidth * 0.7)}>
+        <Show when={!tone.error} fallback={<p class="missing dim">{tone.error.message}</p>}>
+          <Show when={tone()} fallback={<Waiting />}>
+            {(now) => <Whole tone={now()} />}
+          </Show>
         </Show>
-        <Show when={t.loading}>
-          <div class="spinner" />
-        </Show>
-        <Show when={!t.error && t()}>{(now) => <Whole tone={now()} creator={props.creator} />}</Show>
       </main>
-    </>
+    </section>
   );
 }
 
-function Whole(props: { tone: Tone; creator: (who: Creator) => void }) {
-  const t = () => props.tone;
-  const [list] = createResource(
-    () => t().id,
-    () => models(t()),
+const Waiting = () => (
+  <>
+    <div class="gallery bone" />
+    <div class="bone line" />
+    <div class="bone line half" />
+    <div class="bone row" />
+    <div class="bone row" />
+  </>
+);
+
+function Gallery(properties: { tone: Tone }) {
+  const images = () => properties.tone.images ?? [];
+  const [at, setAt] = createSignal(0);
+  return (
+    <div class="gallery">
+      <div
+        class="photos"
+        onScroll={(event) => setAt(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
+      >
+        <For
+          each={images()}
+          fallback={<Picture class="photo" icon={properties.tone.format === "ir" ? "cabinet" : "amp"} />}
+        >
+          {(image) => <Picture class="photo" of={image} icon="amp" />}
+        </For>
+      </div>
+      <Show when={images().length > 1}>
+        <span class="at">
+          {at() + 1} / {images().length}
+        </span>
+      </Show>
+    </div>
   );
-  const [version, setVersion] = createSignal<string>();
-  const versions = () => [...new Set((list.latest ?? []).map((m) => m.architecture_version ?? ""))];
-  const chosen = () => version() ?? versions()[0];
-  const shown = () => (list.latest ?? []).filter((m) => (m.architecture_version ?? "") === chosen());
-  const [near] = createResource(
-    () => signedIn() && list()?.find((m) => m.architecture_version === "2")?.id,
+}
+
+const Fact = (properties: { title: string; children: JSX.Element }) => (
+  <div class="item">
+    <span class="dim">{properties.title}</span>
+    <span>{properties.children}</span>
+  </div>
+);
+
+const Names = (properties: { title: string; of: Name[] | null; what: "makes" | "tags" }) => (
+  <Show when={properties.of?.length}>
+    <h3>{properties.title}</h3>
+    <div class="chips">
+      <For each={properties.of}>
+        {(item) => (
+          <button type="button" class="chip" onClick={() => showNamed(properties.what, item.name)}>
+            {item.name}
+          </button>
+        )}
+      </For>
+    </div>
+  </Show>
+);
+
+function Whole(properties: { tone: Tone }) {
+  const tone = () => properties.tone;
+  const [near, setNear] = createSignal<number>();
+  const [alike] = createResource(
+    () => signedIn() && near(),
     (id) =>
       similar({ model_id: id })
-        .then((s) => s.data)
+        .then((near) => near.data.filter((other) => other.tone.id !== tone().id))
         .catch(() => []),
   );
-  const missing = () => shown().filter((m) => !saved(m.id));
-  const all = async () => {
-    for (const m of missing()) await download(t(), m, false);
-  };
+  const [whole, setWhole] = createSignal(false);
+  const long = () => (tone().description?.length ?? 0) > 280;
   return (
     <>
-      <Show when={t().images?.length}>
-        <div class="gallery">
-          <For each={t().images}>{(image) => <img src={image} alt="" loading="lazy" />}</For>
-        </div>
-      </Show>
-      <h2>{t().title}</h2>
-      <button type="button" class="tone plain" onClick={() => props.creator(t().user)}>
-        <Picture class="avatar" of={t().user.avatar_url} icon="person" />
+      <Gallery tone={tone()} />
+      <h1>{tone().title}</h1>
+      <button type="button" class="row" onClick={() => showCreator(tone().user)}>
+        <Picture class="avatar" of={tone().user.avatar_url} icon="person" />
         <span class="text">
-          <b>
-            {t().user.display_name || t().user.username}{" "}
-            <Show when={t().user.is_verified}>
-              <Icon name="verified" />
-            </Show>
+          <b class="who">
+            {called(tone().user)} <Verified who={tone().user} />
           </b>
-          <small>@{t().user.username}</small>
+          <small>@{tone().user.username}</small>
         </span>
         <Icon name="next" />
       </button>
-      <div class="facts">
-        <span>
-          <b>{gears[t().gear] ?? t().gear}</b>gear
-        </span>
-        <span>
-          <b>{short(t().downloads_count)}</b>downloads
-        </span>
-        <span>
-          <b>{short(t().favorites_count)}</b>favorites
-        </span>
-      </div>
-
-      <h3>
-        {t().format === "ir" ? "Impulse responses" : "Models"} {shown().length || ""}
-      </h3>
-      <Show when={versions().length > 1}>
-        <div class="segments">
-          <For each={versions()}>
-            {(v) => (
-              <button type="button" classList={{ chosen: v === chosen() }} onClick={() => setVersion(v)}>
-                {architectures[v] ?? v}
-              </button>
-            )}
-          </For>
+      <dl class="facts">
+        <div>
+          <dd>{gears[tone().gear] ?? tone().gear}</dd>
+          <dt>Gear</dt>
         </div>
-      </Show>
-      <Show when={list.loading}>
-        <div class="spinner" />
-      </Show>
-      <Show when={list.error}>
-        <p class="dim center">{list.error.message}</p>
-      </Show>
-      <div class="box">
-        <For each={shown()}>{(m) => <One tone={t()} model={m} />}</For>
-      </div>
-      <Show when={missing().length > 1}>
-        <button type="button" class="wide" disabled={arriving().length > 0} onClick={all}>
-          Save all {missing().length} to the pedal
-        </button>
-      </Show>
+        <div>
+          <dd>{short(tone().downloads_count)}</dd>
+          <dt>Downloads</dt>
+        </div>
+        <div>
+          <dd>{short(tone().favorites_count)}</dd>
+          <dt>Favorites</dt>
+        </div>
+      </dl>
 
-      <Show when={t().description}>
+      <Models tone={tone()} near={setNear} />
+
+      <Show when={tone().description}>
         <h3>About</h3>
-        <p class="description">{t().description}</p>
+        <p class="description" classList={{ short: long() && !whole() }}>
+          {tone().description}
+        </p>
+        <Show when={long() && !whole()}>
+          <button type="button" class="link" onClick={() => setWhole(true)}>
+            Read more
+          </button>
+        </Show>
       </Show>
-      <For each={t().links}>{(link) => <Link to={link} />}</For>
-      <Show when={t().makes?.length}>
-        <h3>Gear</h3>
-        <div class="tags">
-          <For each={t().makes}>{(m) => <i class="badge">{m.name}</i>}</For>
+      <Show when={tone().links?.length}>
+        <div class="links">
+          <For each={tone().links}>{(link) => <Link to={link} />}</For>
         </div>
       </Show>
-      <Show when={t().tags?.length}>
-        <h3>Tags</h3>
-        <div class="tags">
-          <For each={t().tags}>{(m) => <i class="badge">{m.name}</i>}</For>
-        </div>
-      </Show>
-      <Show when={near()?.length}>
+      <Names title="Made with" of={tone().makes} what="makes" />
+      <Names title="Tags" of={tone().tags} what="tags" />
+
+      <Show when={!alike.loading && alike()?.length}>
         <h3>Sounds like this</h3>
-        <div class="list">
-          <For each={near()}>
-            {(s) => (
-              <Row
-                tone={s.tone}
-                open={() => open(s.tone.id)}
-                note={`${Math.round(s.similarity * 100)} % alike · ${s.model.name}`}
+        <div class="shelf">
+          <For each={alike()}>
+            {(near) => (
+              <Card
+                tone={near.tone}
+                open={() => open(near.tone.id)}
+                note={`${Math.round(near.similarity * 100)} % alike · ${near.model.name}`}
               />
             )}
           </For>
         </div>
       </Show>
-      <p class="dim small">
-        Published {day(t().published_at)}, changed {day(t().updated_at)} ·{" "}
-        <Link to={terms(t().license)}>{licenses[t().license] ?? t().license}</Link>
-      </p>
-      <Link to={t().url}>Open on TONE3000</Link>
+
+      <h3>Details</h3>
+      <div class="box">
+        <Fact title="License">
+          <Link to={terms(tone().license)}>{licenses[tone().license] ?? tone().license}</Link>
+        </Fact>
+        <Fact title="Published">{day(tone().published_at)}</Fact>
+        <Fact title="Changed">{day(tone().updated_at)}</Fact>
+        <Fact title="Page">
+          <Link to={tone().url}>Open on TONE3000</Link>
+        </Fact>
+      </div>
     </>
   );
 }
 
-function One(props: { tone: Tone; model: Model }) {
-  const m = () => props.model;
-  const file = createMemo(() => saved(m().id));
-  const busy = () => arriving().includes(m().id);
-  const [asked, setAsked] = createSignal(false);
-  const [others] = createResource(
-    () => asked() && m().content_hash,
-    (hash) =>
-      same(hash)
-        .then((page) => page.data.filter((x) => x.tone_id !== m().tone_id))
-        .catch(() => []),
+/** The files of a tone. near gets one that others can be compared with. */
+function Models(properties: { tone: Tone; near: (id?: number) => void }) {
+  const tone = () => properties.tone;
+  const [list] = createResource(
+    () => signedIn() && tone().id,
+    async () => {
+      const all = await models(tone());
+      properties.near(all.find((model) => model.architecture_version === "2")?.id);
+      return all;
+    },
   );
+  const all = () => (list.error ? [] : (list() ?? []));
+  const [version, setVersion] = createSignal<string>();
+  const versions = () => [...new Set(all().map((model) => model.architecture_version ?? ""))];
+  const chosen = () => version() ?? versions()[0];
+  const shown = () => all().filter((model) => (model.architecture_version ?? "") === chosen());
+  const missing = () => shown().filter((model) => !saved(model.id));
+  const get = async () => {
+    for (const model of missing()) await download(tone(), model, false);
+  };
   return (
     <>
-      <div class="item model">
-        <button type="button" class="text" onClick={() => setAsked(!asked())}>
-          {m().name}
-          <Show when={m().size && m().architecture_version === "1"}>
-            <small class="dim">{m().size}</small>
-          </Show>
-        </button>
-        <Show
-          when={file()}
-          fallback={
-            <button
-              type="button"
-              class="pill"
-              classList={{ accent: !busy() }}
-              disabled={busy()}
-              onClick={() => download(props.tone, m())}
-            >
-              <Show when={!busy()} fallback="Saving…">
-                <Icon name="download" /> {waiting() ? "Play" : "Save"}
-              </Show>
-            </button>
-          }
-        >
-          {(f) => (
-            <button type="button" class="pill" onClick={() => use(f())}>
-              Play
-            </button>
-          )}
+      <div class="between">
+        <h3>
+          {tone().format === "ir" ? "Impulse responses" : "Models"}{" "}
+          <span class="dim">{shown().length || tone().models_count}</span>
+        </h3>
+        <Show when={versions().length > 1}>
+          <div class="chips">
+            <For each={versions()}>
+              {(architecture) => (
+                <button
+                  type="button"
+                  class="chip"
+                  aria-pressed={architecture === chosen()}
+                  onClick={() => setVersion(architecture)}
+                >
+                  {sort(architecture)}
+                </button>
+              )}
+            </For>
+          </div>
         </Show>
       </div>
-      <Show when={asked()}>
-        <div class="item model dim small">
-          <span>
-            Model {m().id}
-            {m().architecture_version ? ` · ${architectures[m().architecture_version ?? ""]}` : ""}
-          </span>
-          <For each={others()}>
-            {(x) => (
-              <button type="button" class="link" onClick={() => open(x.tone_id)}>
-                Also in tone {x.tone_id}
-              </button>
-            )}
-          </For>
+      <Show when={signedIn()} fallback={<SignInFirst />}>
+        <Show when={list.error}>
+          <p class="dim">{list.error.message}</p>
+        </Show>
+        <Show when={list.loading}>
+          <div class="bone row" />
+        </Show>
+        <div class="box">
+          <For each={shown()}>{(model) => <One tone={tone()} model={model} />}</For>
         </div>
+        <Show when={missing().length > 1}>
+          <button type="button" class="wide" disabled={arriving().length > 0} onClick={get}>
+            <Icon name="download" /> Save all {missing().length} to the pedal
+          </button>
+        </Show>
       </Show>
     </>
+  );
+}
+
+const SignInFirst = () => (
+  <button type="button" class="wide strong" onClick={() => setSigning(true)}>
+    Sign in to get them
+  </button>
+);
+
+function One(properties: { tone: Tone; model: Model }) {
+  const model = () => properties.model;
+  const file = createMemo(() => saved(model().id));
+  const busy = () => arriving().includes(model().id);
+  const [asked, setAsked] = createSignal(false);
+  const [others] = createResource(
+    () => asked() && model().content_hash,
+    (hash) =>
+      same(hash)
+        .then((page) => page.data.filter((other) => other.tone_id !== model().tone_id))
+        .catch(() => []),
+  );
+  const go = () => {
+    const known = file();
+    if (known) use(known);
+    else download(properties.tone, model());
+  };
+  return (
+    <div class="model">
+      <button type="button" class="text" aria-expanded={asked()} onClick={() => setAsked(!asked())}>
+        <b>{own(properties.tone, model())}</b>
+        <small>{size(properties.tone, model())}</small>
+        <Show when={asked()}>
+          <For each={[["Model", model().id], ...Object.entries(model().metadata ?? {})]}>
+            {([key, value]) => (
+              <small>
+                {String(key).replaceAll("_", " ")}: {String(value ?? "–")}
+              </small>
+            )}
+          </For>
+        </Show>
+      </button>
+      <Show when={!busy()} fallback={<div class="spinner" role="status" aria-label="Saving" />}>
+        <button
+          type="button"
+          class="tool get"
+          classList={{ ready: !!file() || !!waiting() }}
+          aria-label={`${file() || waiting() ? "Play" : "Save"} ${model().name}`}
+          onClick={go}
+        >
+          <Icon name={file() || waiting() ? "play" : "download"} />
+        </button>
+      </Show>
+      <For each={asked() && others()}>
+        {(other) => (
+          <button type="button" class="link" onClick={() => open(other.tone_id)}>
+            The same sound is also in tone {other.tone_id}
+          </button>
+        )}
+      </For>
+    </div>
   );
 }

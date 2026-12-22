@@ -140,12 +140,12 @@ func TestMovePreset(t *testing.T) {
 	ctx, ok := context.Background(), check(t)
 	dir := t.TempDir()
 	r, _, _ := open(t, dir)
-	for _, p := range []struct {
+	for _, preset := range []struct {
 		place uint32
 		name  string
 	}{{0, "a"}, {1, "b"}, {4, "c"}, {5, "d"}} {
 		ok(r.Add(ctx, &proto.AddRequest{Kind: "level"}))
-		ok(r.Save(ctx, &proto.SaveRequest{Place: p.place, Name: p.name}))
+		ok(r.Save(ctx, &proto.SaveRequest{Place: preset.place, Name: preset.name}))
 	}
 	ok(r.Load(ctx, &proto.PresetRequest{Place: 1}))
 	ok(r.MovePreset(ctx, &proto.MovePresetRequest{From: 0, To: 4}))
@@ -156,12 +156,12 @@ func TestMovePreset(t *testing.T) {
 		t.Errorf("names %q", library.Presets[:6])
 	}
 	for place, blocks := range []int{2, 3, 0, 0, 1, 4} {
-		if n := len(library.Gear[place].Kinds); n != blocks {
-			t.Errorf("place %d has %d blocks", place, n)
+		if count := len(library.Gear[place].Kinds); count != blocks {
+			t.Errorf("place %d has %d blocks", place, count)
 		}
 	}
-	if s := r.state.Get(); s.Preset != 0 || len(s.Chain) != 2 {
-		t.Errorf("loaded %v", s)
+	if state := r.state.Get(); state.Preset != 0 || len(state.Chain) != 2 {
+		t.Errorf("loaded %v", state)
 	}
 	ok(r.MovePreset(ctx, &proto.MovePresetRequest{From: 5, To: 0}))
 	if names := r.library.Get().Presets[:6]; !slices.Equal(names, []string{"e", "b", "", "", "c", "a"}) || r.state.Get().Preset != 1 {
