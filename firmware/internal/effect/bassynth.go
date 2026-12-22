@@ -1,0 +1,113 @@
+package effect
+
+import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+
+func init() {
+	register(&Kind{Name: "bassynth", Title: "Bass Synth", Group: "filter",
+		New: func() Block { return newBassynth() },
+		Params: []Param{
+			switchKnob("wave", "Wave", 0, "square", "pulse", "fold"),
+			percentKnob("sub", "Sub octave", 0, 50),
+			hzKnob("cutoff", "Cutoff", 60, 4000, 200),
+			percentKnob("resonance", "Resonance", 0, 60),
+			{Name: "envelope", Title: "Envelope", Unit: "oct", Min: -4, Max: 6, Default: 4},
+			msKnob("attack", "Attack", 1, 300, 5),
+			msKnob("decay", "Decay", 30, 2000, 250),
+			{Name: "sustain", Title: "Sustain", Unit: "%", Max: 100, Default: 40},
+			percentKnob("mix", "Mix", 0, 100),
+		}})
+}
+
+// bassynth bends the string itself into the wave of an oscillator, so that
+// it bends, slides and plays chords as the string does, and never misses a
+// note. A sub octave turns over at every other period, as in the old analog
+// dividers. Both go through a ladder that the playing opens.
+type bassynth struct {
+	follower
+	fall                                     dsp.Envelope
+	sides                                    [2]bassynthSide
+	mode                                     crossfade
+	sub, cutoff, feedback, amount, hold, wet dsp.Smooth
+}
+
+type bassynthSide struct {
+	first, second    dsp.OnePole
+	dc               dsp.OnePole
+	over             dsp.Oversampler
+	ladder           ladder
+	loud             dsp.Envelope
+	up               bool
+	flip, edge, last float32
+}
+
+func newBassynth() *bassynth {
+	b := &bassynth{mode: newCrossfade(0), follower: newFollower(), cutoff: dsp.Smooth{Value: dsp.Log2(200)}, sub: dsp.Smooth{Value: 0.5},
+		feedback: dsp.Smooth{Value: 2.3}, amount: dsp.Smooth{Value: 4}, hold: dsp.Smooth{Value: 0.4}, wet: dsp.Smooth{Value: 1}}
+	for i := range b.sides {
+		s := &b.sides[i]
+		s.loud.Times(0.002, 0.08)
+		s.first.Tune(400)
+		s.second.Tune(400)
+		s.dc.Tune(25)
+		s.flip = 1
+	}
+	return b
+}
+
+func (b *bassynth) Process(x, p []float32, c *Context)          { b.play([][]float32{x}, p) }
+func (b *bassynth) ProcessStereo(l, r, p []float32, c *Context) { b.play([][]float32{l, r}, p) }
+
+// wave bends a string whose top is near 1.
+func wave(kind int, x float32) float32 {
+	switch kind {
+	case 0:
+		return dsp.Tanh(8 * x)
+	case 1:
+		return dsp.Tanh(10 * (x - 0.45))
+	}
+	return dsp.Sine(1.5 * x)
+}
+
+func (b *bassynth) wave(x, t float32) float32 {
+	y := wave(b.mode.to, x)
+	if t < 1 {
+		y = blend(wave(b.mode.from, x), y, t)
+	}
+	return y
+}
+
+func (b *bassynth) play(sides [][]float32, p []float32) {
+	b.times(p[5], 150)
+	b.fall.Times(p[6]/1000, 0.1)
+	b.mode.set(p[0])
+	cutoff, feedback := dsp.Log2(p[2]), 3.9*p[3]/100
+	for i := range sides[0] {
+		t := b.mode.next()
+		heard := center(sides, i)
+		// a slower follower catches up with the first, which shuts the ladder again
+		contour := opened(4*b.follower.next(heard)) - (1-b.hold.Next(p[7]/100))*opened(4*b.fall.Next(heard))
+		at := b.cutoff.Next(cutoff) + b.amount.Next(p[4])*contour
+		tuned := tuneLadder(dsp.Exp2(at), b.feedback.Next(feedback))
+		sub, wet := b.sub.Next(p[1]/100), b.wet.Next(p[8]/100)
+		for j, x := range sides {
+			s := &b.sides[j]
+			loud := s.loud.Next(x[i])
+			low, _ := s.first.Process(x[i])
+			low, _ = s.second.Process(low)
+			// what is quieter than -60 dB is not a note
+			n := 2 * low / (loud + 0.001)
+			if s.up && n < -0.2 {
+				s.up = false
+			} else if !s.up && n > 0.2 {
+				s.up, s.flip = true, -s.flip
+			}
+			s.edge += 0.05 * (s.flip - s.edge)
+			// so little is left above the filters that a line between two frames is enough
+			u, v := b.wave(0.5*(s.last+n), t)+1.6*sub*s.edge, b.wave(n, t)+1.6*sub*s.edge
+			s.last = n
+			u, v = s.ladder.process(0.5*u, tuned), s.ladder.process(0.5*v, tuned)
+			_, y := s.dc.Process(s.over.Down(u, v))
+			x[i] = blend(x[i], 2.2*loud*y, wet)
+		}
+	}
+}
