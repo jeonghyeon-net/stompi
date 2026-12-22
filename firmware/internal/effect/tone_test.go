@@ -3,10 +3,12 @@ package effect
 import (
 	"math"
 	"testing"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // tones are the kinds of this file.
-var tones = []string{"passive-equalizer", "pickup", "volume-pedal", "expander", "tamer", "resonator-guitar", "banjo", "muted-strings", "vocoder"}
+var tones = []string{"passive-equalizer", "pickup", "volume-pedal", "expander", "tamer", "resonator-guitar", "banjo", "muted-strings", "vocoder", "bowed-strings", "feedback-stopper"}
 
 // The kinds that shape the tone, and the knobs of theirs that need others.
 func init() {
@@ -25,7 +27,13 @@ func init() {
 	setup("passive-equalizer", "width", map[string]float32{"high-boost": 100})
 	setup("expander", "threshold", map[string]float32{"ratio": 8, "range": -40})
 	setup("expander", "range", map[string]float32{"threshold": -15, "ratio": 8})
+	byNature["bowed-strings"] = 25           // the bow hides the pick
+	measured["bowed-strings vibrato"] = true // TestBowedVibrato
 	measured["tamer boom"] = true
+	for _, knob := range []string{"sensitivity", "depth", "width", "hold"} {
+		unheard = append(unheard, "feedback-stopper "+knob) // but in TestFeedbackStopper
+	}
+	neutral["feedback-stopper"] = true
 	neutral["volume-pedal"], neutral["tamer"], neutral["expander"], neutral["passive-equalizer"] = true, true, true, true
 }
 
@@ -118,6 +126,110 @@ func TestToneKnobs(t *testing.T) {
 			}
 		}); n != 0 {
 			t.Errorf("%s allocates %v times a block", name, n)
+		}
+	}
+}
+
+// The hand on a bowed string bends the pitch by up to half a semitone each way.
+func TestBowedVibrato(t *testing.T) {
+	for _, test := range []struct {
+		vibrato     float32
+		least, most float64
+	}{{0, 0, 2}, {50, 35, 70}, {100, 80, 130}} {
+		kind := Find("bowed-strings")
+		samples := play(kind.New(), kind, sine(220, 0.1, 2*Rate), with(kind, map[string]float32{"vibrato": test.vibrato}))
+		low, high, last := math.Inf(1), 0.0, 0.0
+		for i := Rate; i < len(samples)-64; i++ {
+			if before, after := float64(samples[i-1]), float64(samples[i]); before < 0 && after >= 0 {
+				at := float64(i) - after/(after-before)
+				if last > 0 {
+					low, high = min(low, at-last), max(high, at-last)
+				}
+				last = at
+			}
+		}
+		if cents := 1200 * math.Log2(high/low); cents < test.least || cents > test.most {
+			t.Errorf("vibrato %.0f bends the pitch over %.0f cents", test.vibrato, cents)
+		}
+	}
+}
+
+// howl lets a speaker sound back into the strings, louder than it should at 1 kHz,
+// for some seconds, and then holds it off for some more. It returns the block, when
+// it first cut something, in seconds, and how loud the howl was at last, in dB.
+func howl(knobs map[string]float32, over float32, on, off int) (stopper *feedbackStopper, first float64, last float64) {
+	kind := Find("feedback-stopper")
+	stopper, values := newFeedbackStopper(), kind.Defaults()
+	with(kind, knobs)(0, values)
+	var room section
+	room.aim(signal.Bell, 1000, 20, 20)
+	back, heard := make([]float32, 48), []float32{}
+	for i := range (on + off) * Rate / len(back) {
+		back[0] += 1e-4
+		stopper.Process(back, values, &Context{Tempo: 120})
+		filtered(back, &room)
+		if i < on*Rate/len(back) && i > (on*Rate-Rate/4)/len(back) {
+			heard = append(heard, back...)
+		}
+		for j, v := range back {
+			back[j] = 0.5 * signal.Tanh(2*signal.Gain(over-20)*v)
+			if i >= on*Rate/len(back) {
+				back[j] = 0
+			}
+		}
+		if first == 0 && stopper.filters[0].decibels < 0 {
+			first = float64(i*len(back)) / Rate
+		}
+	}
+	return stopper, first, 20 * math.Log10(rootMeanSquare(heard))
+}
+
+func TestFeedbackStopper(t *testing.T) {
+	if _, first, last := howl(nil, -3, 4, 0); first != 0 || last > -50 {
+		t.Errorf("cuts at %.1f s though nothing howls, at %.0f dB", first, last)
+	}
+	_, slow, _ := howl(map[string]float32{"sensitivity": 0}, 6, 3, 0)
+	_, middle, last := howl(nil, 6, 3, 0)
+	_, quick, _ := howl(map[string]float32{"sensitivity": 100}, 6, 3, 0)
+	if quick == 0 || quick > middle-0.05 || middle > slow-0.05 || last > -50 {
+		t.Errorf("stops a howl after %.2f, %.2f and %.2f s, down to %.0f dB", slow, middle, quick, last)
+	}
+	for _, depth := range []float32{6, 12, 24} {
+		if _, _, last := howl(map[string]float32{"depth": depth, "width": 6}, depth-5, 6, 0); last > -50 {
+			t.Errorf("a depth of %v dB does not stop a howl that is %v dB over: %.0f dB", depth, depth-5, last)
+		}
+		if _, _, last := howl(map[string]float32{"depth": depth, "width": 6}, depth+3, 6, 0); last < -30 {
+			t.Errorf("a depth of %v dB stops a howl that is %v dB over", depth, depth+3)
+		}
+	}
+	lost := func(width float32) float64 {
+		kind := Find("feedback-stopper")
+		stopper := newFeedbackStopper()
+		stopper.filters[0] = howlFilter{frequency: 1000, decibels: -24, rest: 60}
+		sound := sine(1080, 0.1, Rate/2)
+		for i, v := range sine(540, 0.1, Rate/2) { // or it would howl itself
+			sound[i] += v
+		}
+		return at(play(stopper, kind, sound, with(kind, map[string]float32{"width": width}))[Rate/4:], 1080) + 20
+	}
+	if narrow, middle, wide := lost(0.5), lost(1.7), lost(6); narrow < -2 || middle > narrow-1 || wide > middle-3 {
+		t.Errorf("beside the howl it loses %.1f, %.1f and %.1f dB", narrow, middle, wide)
+	}
+	for _, hold := range []float32{1, 5} {
+		values := map[string]float32{"hold": hold}
+		early, _, _ := howl(values, 6, 2, 0)
+		late, _, _ := howl(values, 6, 2, int(hold)+6)
+		if early.filters[0].decibels > -6 || late.filters[0].decibels != 0 {
+			t.Errorf("with a hold of %v s it is at %.0f dB and then at %.0f", hold, early.filters[0].decibels, late.filters[0].decibels)
+		}
+	}
+	// a string that rings has overtones and dies away
+	kind := Find("feedback-stopper")
+	stopper, notes := newFeedbackStopper(), append([]float32{}, testSound...)
+	play(stopper, kind, notes, nil)
+	for _, filter := range stopper.filters {
+		if filter.decibels != 0 {
+			t.Errorf("cuts %.0f Hz out of the strings", filter.frequency)
 		}
 	}
 }
