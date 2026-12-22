@@ -61,7 +61,7 @@ var impulseResponseReverbRecipe = &recipe{
 	},
 	taps: func(taps int, knobs shape) int { return int(float64(taps) / (100 / float64(knobs[0]))) },
 	make: func(response []float32, knobs shape, file *impulse) []float32 {
-		loud := energyOf(response)
+		loud := bodyOf(response)
 		response = signal.Resample(response, 100/float64(knobs[0]))
 		// what falls by 60 dB in dying falls so in as many percent of it as its
 		// decay is
@@ -85,7 +85,7 @@ var impulseResponseReverbRecipe = &recipe{
 				}
 			}
 		}
-		if now := energyOf(response); now > 0 {
+		if now := bodyOf(response); now > 0 {
 			g := float32(math.Sqrt(loud / now))
 			for part := range gentle.Pieces(response) {
 				for i := range part {
@@ -101,6 +101,20 @@ func energyOf(response []float32) (sum float64) {
 	for part := range gentle.Pieces(response) {
 		for _, v := range part {
 			sum += float64(v) * float64(v)
+		}
+	}
+	return sum
+}
+
+// bodyOf is the energy of a response where a guitar has its own, around 250 Hz:
+// another size moves the rest of it to where nothing sounds.
+func bodyOf(response []float32) (sum float64) {
+	var filter signal.StateVariable
+	filter.Tune(250, 0.4)
+	for part := range gentle.Pieces(response) {
+		for _, v := range part {
+			_, band, _ := filter.Process(v)
+			sum += float64(band) * float64(band)
 		}
 	}
 	return sum
