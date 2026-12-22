@@ -14,7 +14,7 @@ func init() {
 			percentKnob("body", "Body", 0, 50),
 			{Name: "size", Title: "Size", Unit: "%", Min: 40, Max: 200, Default: 100, Log: true},
 			percentKnob("scoop", "Scoop", 0, 50),
-			{Name: "top", Title: "Top", Unit: "dB", Min: -6, Max: 12, Default: 5},
+			{Name: "top", Title: "Top", Unit: "dB", Min: -6, Max: 12, Default: 4},
 			percentKnob("enhance", "Enhance", 0, 35),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
