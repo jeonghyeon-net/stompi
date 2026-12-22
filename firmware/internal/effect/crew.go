@@ -76,14 +76,17 @@ const (
 // than 1 is too much.
 func (c *Chain) Full() float32 {
 	var all, longest time.Duration
-	memory := 0
+	memory, shared := 0, map[*float32]bool{}
 	for s, blocks := range c.blocks {
 		quick := s.quick * time.Duration(blocks)
 		all += quick
 		longest = max(longest, quick)
 		if b, ok := s.Block.(large); ok {
 			for _, part := range b.memory(s.Get) {
-				memory += 4 * len(part) * blocks
+				if len(part) > 0 && !shared[&part[0]] {
+					shared[&part[0]] = true
+					memory += 4 * len(part) * blocks
+				}
 			}
 		}
 	}
