@@ -6,7 +6,7 @@ import (
 )
 
 func init() {
-	swaying = append(swaying, "bucket-chorus", "studio-chorus", "twin-phaser", "tube-tremolo", "singing-vibrato", "random-phaser")
+	swaying = append(swaying, "bucket-chorus", "studio-chorus", "singing-vibrato")
 	setup("studio-chorus", "circle", map[string]float32{"dry": 0, "rate": 1.5})
 	setup("singing-vibrato", "breath", map[string]float32{"depth": 100, "wait": 10, "rise": 20})
 	setup("singing-vibrato", "human", map[string]float32{"depth": 100, "wait": 10, "rise": 20})
@@ -21,6 +21,23 @@ func init() {
 	for _, knob := range []string{"wait", "rise"} { // TestSingingVibratoWaits
 		measured["singing-vibrato "+knob] = true
 	}
+	musical["trill"] = true // of notes, as chord is
+	setup("organ", "percussion", map[string]float32{"twelfth": 0})
+	setup("choir", "attack", map[string]float32{"dry": 0})
+	setup("choir", "vowel", map[string]float32{"dry": 0})
+	setup("choir", "high", map[string]float32{"dry": 0})
+	setup("chord-synthesizer", "attack", map[string]float32{"dry": 0})
+	setup("bells", "rate", map[string]float32{"sway": 100})
+	setup("theremin", "rate", map[string]float32{"vibrato": 100})
+	setup("game-console", "trill", map[string]float32{"decay": 4000, "hit": 0})
+	setup("game-console", "speed", map[string]float32{"decay": 4000, "hit": 0})
+	setup("glitch", "rate", map[string]float32{"sync": 0, "chance": 100})
+	setup("glitch", "what", map[string]float32{"chance": 100, "pieces": 8})
+	setup("glitch", "sync", map[string]float32{"chance": 100})
+	setup("glitch", "pieces", map[string]float32{"chance": 100})
+	setup("glitch", "spread", map[string]float32{"chance": 100})
+	byNature["organ"], byNature["bells"], byNature["chord-synthesizer"] = 4, 6, 7 // have to hear the notes first
+	byNature["theremin"], byNature["game-console"] = 32, 32                       // have to hear the pitch first
 	for _, knob := range bending {
 		measured[knob.kind+" "+knob.name] = true
 	}
@@ -84,6 +101,55 @@ func TestSingingVibratoWaits(t *testing.T) {
 			if depth := vibrato.depth[1]; before < test.still && second >= test.still && depth > 0.1 || before < test.full && second >= test.full && depth < 0.9 {
 				t.Errorf("waits %v ms and rises for %v: %.2f of the depth after %.2f s", test.wait, test.rise, depth, second)
 			}
+		}
+	}
+}
+
+// The voices sing each note of a chord in tune, and hardly any that nobody plays.
+func TestChordVoices(t *testing.T) {
+	sine := map[string]float32{"sub-octave": 0, "fifth": 0, "unison": 100, "octave": 0, "twelfth": 0, "top": 0, "percussion": 0, "chorus": 0, "drive": 0}
+	for _, test := range []struct{ notes, others []float64 }{
+		{[]float64{41.2}, []float64{55, 61.7, 110}},
+		{[]float64{82.4, 123.5, 164.8, 207.7, 246.9, 329.6}, []float64{98, 146.8, 185, 220, 277.2, 293.7}},
+		{[]float64{110, 164.8, 196, 261.6, 329.6}, []float64{82.4, 130.8, 146.8, 233.1, 293.7}},
+	} {
+		output := playWith(Find("organ"), Find("organ").New(), strum(2, test.notes...), 120, sine)[Rate/3:]
+		var most, least, stray float64
+		least = 1
+		for _, note := range test.notes {
+			// a second, in which none of them turns into another
+			level := toneIn(output[:Rate], note)
+			most, least = max(most, level), min(least, level)
+			if cents, _ := followPartial(output, note); math.Abs(cents) > 6 {
+				t.Errorf("%.1f of %v is %.1f cents off", note, test.notes, cents)
+			}
+		}
+		for _, other := range test.others {
+			stray = max(stray, toneIn(output[:Rate], other))
+		}
+		t.Logf("%v: the quietest is %.1f dB below the loudest, and others %.1f dB", test.notes, 20*math.Log10(most/least), 20*math.Log10(most/stray))
+		if least < 0.12*most || stray > 0.05*most {
+			t.Errorf("%v: at %.4f to %.4f, and others at %.4f", test.notes, least, most, stray)
+		}
+	}
+}
+
+func TestMovementSwitches(t *testing.T) {
+	for _, test := range [][2]string{{"bucket-chorus", "mode"}, {"twin-phaser", "sweep"}, {"twin-phaser", "route"}, {"twin-phaser", "shape"}, {"touch-phaser", "stages"}} {
+		kind := Find(test[0])
+		index, n := knob(t, kind, test[1]), 0
+		var held float64
+		for c := range kind.Parameters[index].Choices {
+			held = max(held, roughness(run(t, test[0], sine(220, 0.5, Rate), 120, map[string]float32{test[1]: float32(c)})[Rate/4:]))
+		}
+		out := play(kind.New(), kind, sine(220, 0.5, Rate), func(at int, knobs []float32) {
+			if at/(Rate/20) != n {
+				n++
+				knobs[index] = float32(n % len(kind.Parameters[index].Choices))
+			}
+		})
+		if r := roughness(out[Rate/4:]); r > max(0.002, 1.5*held) {
+			t.Errorf("%s: switching the %s makes a roughness of %.4f, against %.4f", test[0], test[1], r, held)
 		}
 	}
 }

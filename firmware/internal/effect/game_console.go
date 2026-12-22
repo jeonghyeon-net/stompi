@@ -1,0 +1,126 @@
+package effect
+
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+
+func init() {
+	register(&Kind{Name: "game-console", Title: "Game Console", Group: "pitch",
+		About: "Bleeps and trills of an old video game",
+		New:   newGameConsole, Parameters: []Parameter{
+			switchKnob("wave", "Wave", 1, "thin", "reedy", "hollow", "stairs"),
+			switchKnob("trill", "Trill", 1, "off", "octave", "major", "minor seventh", "fifths"),
+			Parameter{Name: "speed", Title: "Trill speed", Unit: "Hz", Min: 4, Max: 60, Default: 24, Log: true}.with("trill", 1, 2, 3, 4),
+			switchKnob("octave", "Octave", 1, "down", "as played", "up"),
+			timeKnob("decay", "Decay", 40, 4000, 700),
+			percentKnob("slide", "Slide", 0, 0),
+			percentKnob("hit", "Noise hit", 0, 35),
+			percentKnob("dry", "Dry", 0, 0),
+		}})
+}
+
+// trills are the semitones that a voice runs through, over and over, to feign the
+// chord that it cannot play.
+var trills = [...][]float32{{0}, {0, 12}, {0, 4, 7, 12}, {0, 3, 7, 10}, {0, 7, 12, 19}}
+
+// gameConsole is the sound chip of an early console: a pulse, or a triangle in 16
+// stairs, whose pitch knows only semitones and whose volume only 16 steps, and a
+// noise from a shift register for the drums.
+type gameConsole struct {
+	melody melody
+	picks  picks
+	onsets int
+	level  signal.Envelope
+	open   bool
+	struck bool    // a string was just picked
+	fall   float32 // of the volume, from 1
+	most   float32 // how loud the note was struck
+	note   float32 // in semitones above 1 Hz, sliding
+	step   signal.Oscillator
+	index  int
+	phase  float32
+	wave   retune
+	volume float32
+	gain   float32
+	shift  uint16
+	noise  float32
+	beat   float32
+	hit    float32
+	soft   signal.OnePole
+	dry    signal.Smooth
+}
+
+func newGameConsole() Block {
+	console := &gameConsole{melody: newMelody(), shift: 1}
+	console.level.Times(0.002, 0.1)
+	console.soft.Tune(9000)
+	return console
+}
+
+// chipWave is a pulse that is high for an eighth, a quarter or half of a period, or a
+// triangle in stairs.
+func chipWave(kind int, phase, step float32) float32 {
+	if kind == 3 {
+		y := float32(int(16*(0.5+0.5*signal.Triangle(phase))+0.5)) / 16
+		return 2.4 * (y - 0.5)
+	}
+	end := phase + 1 - [3]float32{0.125, 0.25, 0.5}[kind]
+	if end >= 1 {
+		end--
+	}
+	return [3]float32{1.3, 1, 0.8}[kind] * (saw(end, step) - saw(phase, step))
+}
+
+func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
+	trill, octave := trills[choice(knobs[1], len(trills))], float32(choice(knobs[3], 3)-1)
+	fall := 1000 / (knobs[4] * Rate)
+	slide := 1 / (1 + raised(knobs[5]/100)*0.25*Rate)
+	for i, in := range samples {
+		g.picks.next(in)
+		if g.onsets != g.picks.onsets {
+			g.onsets, g.struck = g.picks.onsets, true
+			g.hit = min(4*g.level.Level+0.05, 0.4)
+		}
+		g.melody.next(in, g.picks.onsets)
+		level := g.level.Next(in)
+		if g.struck && !g.melody.fresh && level > 0.004 {
+			g.struck, g.open, g.fall, g.most, g.index, g.step.Phase = false, true, 1, 0, 0, 0
+		} else if level < 0.0015 {
+			g.open = false
+		}
+		wave, turned, _ := g.wave.next(choice(knobs[0], 4))
+		if before := g.step.Phase; g.step.Next(knobs[2]) < before {
+			g.index++
+		}
+		if g.open {
+			note := float32(int(12*signal.Log2(g.melody.note)+0.5)) + trill[g.index%len(trill)]
+			g.note += slide * (note - g.note)
+			g.most = max(g.most, level)
+			g.fall -= fall * g.fall
+			// the volume of the string, too, but in steps
+			volume := (0.45 + 0.55*g.fall) * raised(1-raised(1-min(level/g.most, 1)))
+			g.volume = float32(int(15*volume+0.6)) / 15 * signal.Exp2(0.7*signal.Log2(g.most/0.05))
+		} else {
+			g.volume = 0
+		}
+		g.gain += 0.02 * (g.volume - g.gain) // the steps do not click
+		var output float32
+		if g.gain > 1e-6 {
+			step := signal.Exp2(g.note/12+octave) / Rate
+			if g.phase += step; g.phase >= 1 {
+				g.phase--
+			}
+			output = 0.055 * g.gain * turned * chipWave(wave, g.phase, step)
+		}
+		if g.hit > 1e-4 {
+			// the pitch of the noise falls as it dies
+			if g.beat += 0.06 + 0.5*g.hit; g.beat >= 1 {
+				g.beat--
+				g.shift = g.shift>>1 | (g.shift^g.shift>>1)&1<<14
+				g.noise = 1 - 2*float32(g.shift&1)
+			}
+			g.hit -= 0.0004 * g.hit
+			output += 1.6 * raised(knobs[6]/100) * g.hit * g.noise
+		}
+		output, _ = g.soft.Process(output)
+		samples[i] = g.dry.Next(knobs[7]/100)*in + output
+	}
+}
