@@ -28,10 +28,10 @@ func newChainsaw() Block {
 }
 
 func (c *chainsaw) Process(x, p []float32, _ *Context) {
-	c.low.aim(bell, 100, 0.7, 0.36*p[1]-16)
-	c.high.aim(bell, 960, 1.8, 0.28*p[2]-8)
-	c.higher.aim(bell, 1300, 1.8, 0.28*p[2]-8)
-	c.fizz.aim(lowPass, turned(p[3], 1500, 13000), 1, 0)
+	c.low.aim(dsp.Bell, 100, 0.7, 0.36*p[1]-16)
+	c.high.aim(dsp.Bell, 960, 1.8, 0.28*p[2]-8)
+	c.higher.aim(dsp.Bell, 1300, 1.8, 0.28*p[2]-8)
+	c.fizz.aim(dsp.LowPass, turned(p[3], 1500, 13000), 1, 0)
 	c.part(x, p)
 	c.coupling.HighPass(x)
 	c.gain.Scale(x, turned(p[0], 1, 100))

@@ -127,14 +127,6 @@ func (f *touch) next(x float32) float32 {
 	return y
 }
 
-func filtered(x []float32, sections ...*section) {
-	for _, s := range sections {
-		for i, v := range x {
-			x[i] = s.process(v)
-		}
-	}
-}
-
 // pole returns a filter at a frequency, for a sound at times the rate.
 func pole(hz, times float32) (f dsp.OnePole) {
 	f.Tune(hz / times)

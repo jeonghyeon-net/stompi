@@ -33,18 +33,13 @@ type parametric struct {
 
 func (e *parametric) Process(x, p []float32, _ *Context) {
 	const flat = 0.7071
-	e.bands[0].aim(highPass, p[0], flat, 0)
-	e.bands[1].aim(lowShelf, p[1], flat, p[2])
-	e.bands[2].aim(bell, p[3], p[5], p[4])
-	e.bands[3].aim(bell, p[6], p[8], p[7])
-	e.bands[4].aim(highShelf, p[9], flat, p[10])
-	e.bands[5].aim(lowPass, p[11], flat, 0)
-	level := dsp.DB(p[12])
-	for i := range x {
-		y := x[i]
-		for b := range e.bands {
-			y = e.bands[b].process(y)
-		}
-		x[i] = y * e.level.Next(level)
-	}
+	e.bands[0].aim(dsp.HighPass, p[0], flat, 0)
+	e.bands[1].aim(dsp.LowShelf, p[1], flat, p[2])
+	e.bands[2].aim(dsp.Bell, p[3], p[5], p[4])
+	e.bands[3].aim(dsp.Bell, p[6], p[8], p[7])
+	e.bands[4].aim(dsp.HighShelf, p[9], flat, p[10])
+	e.bands[5].aim(dsp.LowPass, p[11], flat, 0)
+	b := &e.bands
+	filtered(x, &b[0], &b[1], &b[2], &b[3], &b[4], &b[5])
+	e.level.Scale(x, dsp.DB(p[12]))
 }

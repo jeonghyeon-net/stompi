@@ -39,7 +39,7 @@ func newVelcro() Block {
 }
 
 func (g *velcro) Process(x, p []float32, _ *Context) {
-	g.tone.aim(lowPass, 5000, 0.7071, 0)
+	g.tone.aim(dsp.LowPass, 5000, 0.7071, 0)
 	g.part(x, p)
 	g.coupling.HighPass(x)
 	gain, gate := turned(p[0], 4, 200), dsp.DB(p[2])

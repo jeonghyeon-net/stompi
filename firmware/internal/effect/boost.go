@@ -29,9 +29,9 @@ type boost struct {
 
 func (b *boost) Process(x, p []float32, _ *Context) {
 	v := boosts[choice(p[1], 3)]
-	b.shelf.aim(highShelf, 1500, 0.7071, v[0])
-	b.bell.aim(bell, 800, 0.7, v[1])
-	b.cut.aim(highPass, p[2], 0.7071, 0)
+	b.shelf.aim(dsp.HighShelf, 1500, 0.7071, v[0])
+	b.bell.aim(dsp.Bell, 800, 0.7, v[1])
+	b.cut.aim(dsp.HighPass, p[2], 0.7071, 0)
 	filtered(x, &b.shelf, &b.bell, &b.cut)
 	b.gain.Scale(x, dsp.DB(p[0]+v[2])/2)
 	w := b.up(x)

@@ -22,8 +22,8 @@ type treble struct {
 
 func (t *treble) Process(x, p []float32, _ *Context) {
 	r := [3][2]float32{{2400, -8}, {800, -12}, {100, -14}}[choice(p[1], 3)]
-	t.cap.aim(highPass, r[0], 0.5, 0)
-	t.body.aim(lowPass, 7000, 0.7071, 0)
+	t.cap.aim(dsp.HighPass, r[0], 0.5, 0)
+	t.body.aim(dsp.LowPass, 7000, 0.7071, 0)
 	filtered(x, &t.cap, &t.body)
 	t.boost.Scale(x, turned(p[0], 2, 60))
 	v := t.up(x)

@@ -1,5 +1,7 @@
 package effect
 
+import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+
 func init() {
 	register(&Kind{Name: "modern", Title: "Modern Amp", Group: "amp",
 		About: "Tight and heavy, with depth and presence",
@@ -25,7 +27,7 @@ var modernAmp = ampCircuit{
 	stack: &stackParts{250e3, 1e6, 25e3, 47e3, 500e-12, 20e-9, 20e-9}, after: 3,
 	sag: 0.005, recover: 0.05, low: 30, high: 9000, resonance: 85, voice: [3]float32{6, -7, 1}, trim: -21,
 	set: func(a *amplifier, p []float32) ampSettings {
-		a.front[0].aim(highPass, p[1], 0.7071, 0)
+		a.front[0].aim(dsp.HighPass, p[1], 0.7071, 0)
 		a.eq(p[2], p[3], p[4])
 		a.presence(0.14 * p[5])
 		gain := taper(p[0], -14, 30)

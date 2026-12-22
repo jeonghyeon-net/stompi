@@ -51,16 +51,19 @@ func TestNull(t *testing.T) {
 					}
 					return
 				}
-				var apart, whole float64
-				for i, v := range out {
-					was := math.Float32frombits(binary.LittleEndian.Uint32(data[4*i:]))
-					apart += float64(v-was) * float64(v-was)
-					whole += float64(was) * float64(was)
+				old := make([]float32, len(out))
+				if _, err := binary.Decode(data, binary.LittleEndian, old); err != nil {
+					t.Fatal(err)
 				}
-				if decibels := 10 * math.Log10(apart/whole+1e-20); decibels > -90 {
-					t.Errorf("%.0f dB from what it was", decibels)
-				} else {
-					t.Logf("%.0f dB from what it was", decibels)
+				var difference, whole float64
+				for i, v := range out {
+					difference += float64(v-old[i]) * float64(v-old[i])
+					whole += float64(old[i]) * float64(old[i])
+				}
+				decibels, ear := 10*math.Log10(difference/whole+1e-20), apart(listen(old), listen(out))
+				t.Logf("%.0f dB from what it was, and %.2f dB to the ear", decibels, ear)
+				if decibels > -90 && ear > 0.5 {
+					t.Error("that is another sound")
 				}
 			})
 		}

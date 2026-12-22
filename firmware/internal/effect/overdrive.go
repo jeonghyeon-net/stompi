@@ -39,8 +39,8 @@ const diode = 0.5
 
 func (o *overdrive) Process(x, p []float32, _ *Context) {
 	gain := turned(p[0], 11.85, 118)
-	o.tone.aim(lowPass, turned(p[1], 700, 7000), 0.5, 0)
-	o.shelf.aim(highShelf, 2500, 0.7071, max(0, 0.12*(p[1]-50)))
+	o.tone.aim(dsp.LowPass, turned(p[1], 700, 7000), 0.5, 0)
+	o.shelf.aim(dsp.HighShelf, 2500, 0.7071, max(0, 0.12*(p[1]-50)))
 	// the cap's corner falls as the drive rises, from 61 kHz to 5.7 kHz
 	o.cap.Tune(min(1/(2*math.Pi*max(o.gain.Value-1, 1)*4700*51e-12), 0.45*4*Rate) / 4)
 	o.part(x, p)

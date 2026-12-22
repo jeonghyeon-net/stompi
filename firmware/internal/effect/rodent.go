@@ -28,7 +28,7 @@ func newRodent() Block {
 }
 
 func (r *rodent) Process(x, p []float32, _ *Context) {
-	r.filter.aim(lowPass, turned(p[1], 14000, 475), 0.6, 0)
+	r.filter.aim(dsp.LowPass, turned(p[1], 14000, 475), 0.6, 0)
 	// the resistance of the gain knob, from 100 Ω to 100 kΩ, over the legs'
 	ohms := turned(p[0], 1000, 100e3)
 	r.part(x, p)
