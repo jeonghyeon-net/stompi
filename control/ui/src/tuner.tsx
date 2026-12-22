@@ -1,38 +1,35 @@
-import { createSignal, For, onCleanup } from "solid-js";
-import type { TunerState } from "./gen/tuner_pb";
+import { createEffect, createSignal, For } from "solid-js";
 import { Icon, layer, setTuning, stayAwake } from "./parts";
-import { act, throttle, tuner } from "./state";
+import { act, throttle, tuner, tunerState } from "./state";
 import "./tuner.css";
 
 const notes = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const close = 2; // cents that count as in tune
 
 export function Tuner() {
-  const [state, setState] = createSignal<TunerState>();
   const [reference, setReference] = createSignal(440);
   const [mute, setMute] = createSignal(true);
-  // The tuner runs while this stream is open, and stops when it closes.
-  const stop = new AbortController();
   const set = () => act(() => tuner.set({ reference: reference(), mute: mute() }));
   const sendReference = throttle(set);
-  (async () => {
-    for await (const next of tuner.watch({}, { signal: stop.signal })) {
-      if (next.settings && !state()) setReference(next.settings.reference || 440);
-      if (next.settings) setMute(next.settings.mute);
-      setState(next);
-    }
-  })().catch(() => {});
-  onCleanup(() => stop.abort());
+  tunerState.hold(); // the tuner runs while this stream is open, and stops when it closes
+  createEffect<boolean>((known) => {
+    const settings = tunerState()?.settings;
+    if (!settings) return known && !!tunerState();
+    if (!known) setReference(settings.reference || 440); // later ones may be older than a turn
+    setMute(settings.mute);
+    return true;
+  }, false);
   layer(() => setTuning(false));
   stayAwake();
   const turn = (to: number) => {
     setReference(Math.min(445, Math.max(435, to)));
     sendReference(0);
   };
-  const heard = () => (state()?.note ?? -1) >= 0;
-  const cents = () => (heard() ? Math.max(-50, Math.min(50, state()?.cents ?? 0)) : 0);
-  const tune = () => (!heard() ? "quiet" : Math.abs(cents()) <= close ? "ok" : cents() < 0 ? "low" : "high");
-  const name = () => notes[(state()?.note ?? 0) % 12];
+  const heard = () => (tunerState()?.note ?? -1) >= 0;
+  const cents = () => (heard() ? Math.max(-50, Math.min(50, tunerState()?.cents ?? 0)) : 0);
+  const tune = () =>
+    !tunerState() ? "away" : !heard() ? "quiet" : Math.abs(cents()) <= close ? "ok" : cents() < 0 ? "low" : "high";
+  const name = () => notes[(tunerState()?.note ?? 0) % 12];
 
   return (
     <section class={`page over tuner ${tune()}`} role="dialog" aria-label="Tuner">
@@ -48,16 +45,28 @@ export function Tuner() {
         <b>
           {heard() ? name()[0] : "–"}
           <sup>{heard() ? name().slice(1) : ""}</sup>
-          <sub>{heard() ? Math.floor((state()?.note ?? 0) / 12) - 1 : ""}</sub>
+          <sub>{heard() ? Math.floor((tunerState()?.note ?? 0) / 12) - 1 : ""}</sub>
         </b>
         <Arrow />
       </div>
       <div class="says" role="status">
-        <b>{{ quiet: "Play a string", ok: "In tune", low: "Tune up", high: "Tune down" }[tune()]}</b>
+        <b>
+          {
+            {
+              away: "Looking for the pedal…",
+              quiet: "Play a string",
+              ok: "In tune",
+              low: "Tune up",
+              high: "Tune down",
+            }[tune()]
+          }
+        </b>
         <p>
           {heard()
-            ? `${cents() > 0 ? "+" : cents() < 0 ? "−" : ""}${Math.abs(cents()).toFixed(1)} cents · ${state()?.frequency.toFixed(1)} Hz`
-            : "One at a time, and let it ring"}
+            ? `${cents() > 0 ? "+" : cents() < 0 ? "−" : ""}${Math.abs(cents()).toFixed(1)} cents · ${tunerState()?.frequency.toFixed(1)} Hz`
+            : tunerState()
+              ? "One at a time, and let it ring"
+              : "Turn it on and keep the phone near it"}
         </p>
       </div>
       <div class="settings">

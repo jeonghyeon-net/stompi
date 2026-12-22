@@ -6,7 +6,7 @@ const plain: Face = { w: 306, h: 360, body: "#3a3f45", ink: "#f2f3f4", controls:
 const face = (kind: string) => (faces as unknown as Record<string, Face>)[kind] ?? plain;
 const edge = 24; // of shadow, around the gear in its picture
 
-/** The small picture of a kind, or its colours without one. */
+/** The small picture of a kind, or its colors without one. */
 function Gear(properties: { kind: string }) {
   const [broken, setBroken] = createSignal(false);
   const look = () => face(properties.kind);

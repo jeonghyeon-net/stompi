@@ -27,7 +27,8 @@
   transition: opacity 300ms;
 }
 
-.quiet .dial {
+.quiet .dial,
+.away .dial {
   opacity: 0.4;
 }
 
@@ -104,7 +105,8 @@
   opacity: 0.6;
 }
 
-.quiet .note b {
+.quiet .note b,
+.away .note b {
   color: #3a4047;
 }
 

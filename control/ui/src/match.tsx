@@ -82,9 +82,9 @@ export function Match(properties: { close: () => void }) {
       <span>
         {pick.title}
         <small>{pick.file?.name ?? "Choose a sound file"}</small>
+        <input type="file" accept="audio/*" hidden onChange={(event) => pick.set(event.currentTarget.files?.[0])} />
       </span>
       <Icon name="next" />
-      <input type="file" accept="audio/*" hidden onChange={(event) => pick.set(event.currentTarget.files?.[0])} />
     </label>
   );
   return (

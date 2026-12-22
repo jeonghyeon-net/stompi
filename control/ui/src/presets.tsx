@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
-import { type Action, ask, Icon, name, Search, Sheet, setTab } from "./parts";
+import { type Action, Away, ask, Icon, Missing, name, Search, Sheet, setTab } from "./parts";
 import { act, library, presetName, rig, rigState } from "./state";
 import { Strip } from "./strip";
 import "./presets.css";
@@ -168,10 +168,10 @@ export function Presets() {
     <section class="page">
       <header>
         <h1>Presets</h1>
-        <button type="button" class="tool" aria-label="Stage view" onClick={() => setStage(true)}>
+        <button type="button" class="tool" aria-label="Stage view" disabled={!library()} onClick={() => setStage(true)}>
           <Icon name="stage" />
         </button>
-        <button type="button" class="tool" aria-label="Save as new" onClick={save}>
+        <button type="button" class="tool" aria-label="Save as new" disabled={!library()} onClick={save}>
           <Icon name="plus" />
         </button>
       </header>
@@ -181,14 +181,12 @@ export function Presets() {
           <For
             each={shown()}
             fallback={
-              <Show when={library()}>
-                <div class="missing">
-                  <Icon name="presets" />
-                  <h2>{words() ? "No preset has that name" : "No presets yet"}</h2>
-                  <Show when={!words()}>
-                    <p class="dim">Build a sound on the board, then keep it here.</p>
-                  </Show>
-                </div>
+              <Show when={library()} fallback={<Away />}>
+                <Missing
+                  icon="presets"
+                  title={words() ? "No preset has that name" : "No presets yet"}
+                  text={words() ? undefined : "Build a sound on the board, then keep it here."}
+                />
               </Show>
             }
           >

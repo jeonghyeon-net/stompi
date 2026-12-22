@@ -251,6 +251,20 @@ export const Search = (properties: {
   </div>
 );
 
+export const Missing = (properties: { icon: string; title: string; text?: string }) => (
+  <div class="missing">
+    <Icon name={properties.icon} />
+    <h2>{properties.title}</h2>
+    <Show when={properties.text}>
+      <p class="dim">{properties.text}</p>
+    </Show>
+  </div>
+);
+
+export const Away = () => (
+  <Missing icon="pedal" title="Looking for the pedal…" text="This page fills when the pedal is on and near." />
+);
+
 /** A picture from the internet, or an icon without one. */
 export function Picture(properties: { of?: string | null; icon: string; class: string }) {
   const [state, setState] = createSignal<"" | "shown" | "broken">("");

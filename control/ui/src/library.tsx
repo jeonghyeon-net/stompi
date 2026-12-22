@@ -1,7 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { gears } from "./filters";
 import type { File } from "./gen/rig_pb";
-import { type Action, ask, Icon, name, Picture, Search } from "./parts";
+import { type Action, Away, ask, Icon, Missing, name, Picture, Search } from "./parts";
 import { act, library, presetName, rig, rigState } from "./state";
 import { again, bare, open, sort, use, waiting } from "./store";
 
@@ -76,11 +76,13 @@ export function Saved() {
         <For
           each={files()}
           fallback={
-            <div class="missing">
-              <Icon name="download" />
-              <h2>{all().length ? "Nothing found" : "Nothing here yet"}</h2>
-              <p class="dim">Tones that you save under Explore stay on the pedal, and show up here.</p>
-            </div>
+            <Show when={library()} fallback={<Away />}>
+              <Missing
+                icon="download"
+                title={all().length ? "Nothing found" : "Nothing here yet"}
+                text="Tones that you save under Explore stay on the pedal, and show up here."
+              />
+            </Show>
           }
         >
           {(file) => (

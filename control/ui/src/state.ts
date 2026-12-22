@@ -89,6 +89,7 @@ export const rigState = watch(async function* (signal) {
 export const library = watch((signal) => rig.watchLibrary({}, { signal }), true);
 export const soundState = watch((signal) => sound.watch({}, { signal }));
 export const wifiState = watch((signal) => wifi.watch({}, { signal }));
+export const tunerState = watch((signal) => tuner.watch({}, { signal }));
 export const updateState = watch((signal) => update.watch({}, { signal }));
 
 let shown = 0;
