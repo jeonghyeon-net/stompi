@@ -11,6 +11,10 @@ import (
 // MaxFrames is the most frames that a network takes at a time.
 const MaxFrames = 32
 
+// most is the most numbers of a line or a list of weights, far more than any
+// model has: a broken file may ask for anything.
+const most = 1 << 24
+
 // memory holds the numbers of a network. They are few, and those that are used
 // together lie together: many models play at once, and the caches of the
 // processor are small.
@@ -34,6 +38,9 @@ func (m *memory) line(rows, back int) *line {
 	l := &line{at: len(m.f), rows: rows, step: rows, back: back, span: back + MaxFrames + 3, steady: make([]float32, rows)}
 	if back < 64 || rows > 4 {
 		l.step = (rows + 3) &^ 3 // what a kernel has just written is quicker to read in whole fours
+	}
+	if rows < 1 || back < 0 || rows > most/l.span {
+		panic("it is too large")
 	}
 	size := l.span * l.step
 	if back > 0 {
@@ -135,6 +142,7 @@ type product struct {
 	runs  int     // what the kernel reads for a tile, and
 	at    []int32 // where, for each tile of the block
 	next  *product
+	dot   bool // it is done by dots
 
 	sum   *line // for a whole layer, as gemm does it
 	slope float32
@@ -154,7 +162,8 @@ func (m *memory) product(p product, taps []int, w, with func(r, i, t int) float3
 		p.shape = append(p.shape, run{int32(4 * p.with.step), int32(p.with.rows)})
 	}
 	p.runs = len(p.shape)
-	p.b, p.w = m.pack(p.rows, p.shape, func(r, i, j int) float32 {
+	p.dot = p.rows == 1 && p.c == nil && p.sum == nil
+	p.b, p.w = m.pack(p.rows, p.dot, p.shape, func(r, i, j int) float32 {
 		if j < len(taps) {
 			return w(r, i, j)
 		}
@@ -164,8 +173,8 @@ func (m *memory) product(p product, taps []int, w, with func(r, i, t int) float3
 	return &p
 }
 
-// pack puts biases and weights in the order of the kernel, and says where.
-func (m *memory) pack(rows int, shape []run, w func(r, i, j int) float32, b func(r int) float32) (int, int) {
+// pack puts biases and weights in the order of gemm, or of dots, and says where.
+func (m *memory) pack(rows int, dot bool, shape []run, w func(r, i, j int) float32, b func(r int) float32) (int, int) {
 	biases := len(m.w)
 	for r := range (rows + 3) &^ 3 {
 		if r < rows && b != nil {
@@ -175,6 +184,18 @@ func (m *memory) pack(rows int, shape []run, w func(r, i, j int) float32, b func
 		}
 	}
 	weights := len(m.w)
+	if dot {
+		for j, s := range shape {
+			for i := range int(s.n+3) &^ 3 {
+				if i < int(s.n) {
+					m.w = append(m.w, w(0, i, j))
+				} else {
+					m.w = append(m.w, 0)
+				}
+			}
+		}
+		return biases, weights
+	}
 	for from := 0; from < rows; from += 8 {
 		wide := 8
 		if rows-from <= 4 {
@@ -235,6 +256,10 @@ func (p *product) run(m *memory, i int) {
 		p.from.join(m, i)
 	}
 	at := &p.at[i*p.runs]
+	if p.dot {
+		dots(&m.f[p.y.tile(i)], p.y.step, &m.f[0], at, &p.shape[0], len(p.shape), &m.w[p.w], &m.w[p.b])
+		return
+	}
 	ahead := at
 	if p.next != nil {
 		ahead = &p.next.at[i*p.next.runs]

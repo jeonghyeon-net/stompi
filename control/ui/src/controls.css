@@ -1,0 +1,144 @@
+/* What the hand holds */
+
+.hands {
+  position: absolute;
+  inset: 0;
+}
+
+.control-knob {
+  touch-action: none;
+  cursor: grab;
+}
+
+.control-knob::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--size) / -2 - 6px);
+  top: calc(var(--size) / -2 - 6px);
+  width: calc(var(--size) + 12px);
+  height: calc(var(--size) + 12px);
+  border-radius: 50%;
+}
+
+.control-knob .rendering {
+  transition: opacity 0.2s;
+}
+
+.control-knob.idle .rendering {
+  opacity: 0.45;
+}
+
+.label {
+  position: absolute;
+  height: 26px;
+  margin-top: -26px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  color: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.stop {
+  position: absolute;
+  width: 3.5px;
+  height: 3.5px;
+  margin: -1.75px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+.stop.now {
+  opacity: 1;
+}
+
+.choice-name {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.sync b {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  color: #6f757c;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  transition: color 0.2s;
+  pointer-events: none;
+}
+
+.sync small {
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.sync.on b {
+  color: var(--accent);
+  text-shadow: 0 0 8px rgb(255 181 71 / 0.6);
+}
+
+.fader {
+  width: 35px;
+  margin-left: -17.5px;
+  transform: translateY(-50%);
+  touch-action: none;
+}
+
+.fader .slot {
+  position: absolute;
+  inset: 0 calc(50% - 3px);
+  border-radius: 3px;
+  background: #050506;
+  box-shadow:
+    0 0 0 1px #0008,
+    0 1px 0 1px rgb(255 255 255 / 0.14);
+}
+
+.fader .fader-cap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.fader small {
+  position: absolute;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.stomp {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+.stomp.pad {
+  height: 96px;
+  border-radius: 12px;
+}
+
+.stomp.pad:active {
+  background: #0004;
+}

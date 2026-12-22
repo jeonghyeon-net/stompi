@@ -4,6 +4,7 @@ import type { Kind, Param } from "./gen/rig_pb";
 import { hasPart, Lamp, Meter, Picture } from "./hardware";
 import { parameters } from "./names";
 import { group } from "./state";
+import "./gear.css";
 
 export type Control = { param: string; type: string; x: number; y: number; size: number };
 type Look = {
@@ -33,7 +34,7 @@ type Drawing = Look & { w: number; h: number; microphone?: Record<string, string
 
 const drawings = faces as unknown as Record<string, Drawing | undefined>;
 
-const colours: Record<string, string> = {
+const colors: Record<string, string> = {
   dynamics: "#3d6b63",
   drive: "#b0552b",
   amp: "#2a2b2f",
@@ -69,7 +70,7 @@ function plain(kind: Kind, drawing?: Drawing): Face {
     title: kind.title,
     shape: "box",
     finish: drawing?.finish ?? "powder",
-    body: drawing?.body ?? colours[group(kind.group)],
+    body: drawing?.body ?? colors[group(kind.group)],
     panel: null,
     ink: drawing?.ink ?? "#f4f4f2",
     knob: drawing?.knob ?? "fluted",
@@ -115,20 +116,20 @@ export function faceOf(kind: Kind): Face {
   return face;
 }
 
-/** How bright a colour is, dimmed to a part of itself. */
-function light(colour: string, part = 1) {
+/** How bright a color is, dimmed to a part of itself. */
+function light(color: string, part = 1) {
   const [red, green, blue] = [1, 3, 5].map((start) => {
-    const level = (Number.parseInt(colour.slice(start, start + 2), 16) / 255) * part;
+    const level = (Number.parseInt(color.slice(start, start + 2), 16) / 255) * part;
     return level <= 0.04045 ? level / 12.92 : ((level + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
-/** The colour of letters on a ground: the ink, or white or black where the ink is hard to read. */
+/** The color of letters on a ground: the ink, or white or black where the ink is hard to read. */
 export function legible(ink: string, ground: string, on = true) {
   const under = light(ground, on ? 1 : 0.6);
-  const contrast = (colour: string) => {
-    const over = light(colour);
+  const contrast = (color: string) => {
+    const over = light(color);
     return (Math.max(under, over) + 0.05) / (Math.min(under, over) + 0.05);
   };
   if (contrast(ink) >= 4.5) return ink;
@@ -148,21 +149,21 @@ export const box = ([x, y, width, height]: number[]): JSX.CSSProperties => ({
 const [absent, setAbsent] = createSignal<ReadonlySet<string>>(new Set());
 
 /** A picture from the folder of gear, or something else until it is there. */
-export const Rendered = (props: { file: string; class: string; fallback: JSX.Element }) => (
-  <Show when={!absent().has(props.file)} fallback={props.fallback}>
+export const Rendered = (properties: { file: string; class: string; fallback: JSX.Element }) => (
+  <Show when={!absent().has(properties.file)} fallback={properties.fallback}>
     <img
-      class={props.class}
-      src={`gear/${props.file}.webp`}
+      class={properties.class}
+      src={`gear/${properties.file}.webp`}
       alt=""
       draggable={false}
       decoding="async"
-      onError={() => setAbsent(new Set([...absent(), props.file]))}
+      onError={() => setAbsent(new Set([...absent(), properties.file]))}
     />
   </Show>
 );
 
-function Drawn(props: { face: Face; still: boolean }) {
-  const face = () => props.face;
+function Drawn(properties: { face: Face; still: boolean }) {
+  const face = () => properties.face;
   const picture = (type: string) => {
     if (type !== "knob") return type === "fader" ? "fader_v" : type;
     return hasPart(face().knob) ? face().knob : "fluted";
@@ -185,10 +186,10 @@ function Drawn(props: { face: Face; still: boolean }) {
         <i class="rubber" style={box([18, face().switch[1] - 48, face().width - 36, 96])} />
       </Show>
       <b style={{ ...at(face().name[0], face().name[1]), color: legible(face().ink, face().body) }}>{face().title}</b>
-      <Show when={props.still}>
+      <Show when={properties.still}>
         <For each={face().controls}>
           {(control) => (
-            <span class="spot" style={at(control.x, control.y)}>
+            <span class="anchor" style={at(control.x, control.y)}>
               <Picture
                 of={picture(control.type)}
                 size={control.type === "fader" ? undefined : control.size}
@@ -207,54 +208,59 @@ const smallSwitch = ["rack", "head", "cab", "treadle", "looper"];
 const jewels = ["head", "cab", "rotor"];
 
 /** The lamp and the switch. */
-export const Foot = (props: { face: Face; on: boolean; down?: boolean }) => (
+export const Foot = (properties: { face: Face; on: boolean; down?: boolean }) => (
   <>
-    <span class="spot" style={at(props.face.lamp[0], props.face.lamp[1])}>
-      <Lamp colour={props.face.led} on={props.on} jewel={jewels.includes(props.face.shape)} />
+    <span class="anchor" style={at(properties.face.lamp[0], properties.face.lamp[1])}>
+      <Lamp color={properties.face.led} on={properties.on} jewel={jewels.includes(properties.face.shape)} />
     </span>
-    <Show when={props.face.shape !== "pad"}>
-      <span class="spot" style={at(props.face.switch[0], props.face.switch[1])}>
-        <Picture of={smallSwitch.includes(props.face.shape) ? "button" : "footswitch"} frame={props.down ? 1 : 0} />
+    <Show when={properties.face.shape !== "pad"}>
+      <span class="anchor" style={at(properties.face.switch[0], properties.face.switch[1])}>
+        <Picture
+          of={smallSwitch.includes(properties.face.shape) ? "button" : "footswitch"}
+          frame={properties.down ? 1 : 0}
+        />
       </span>
     </Show>
   </>
 );
 
 /** A piece of gear at any scale. Without children it is a still. */
-export function Gear(props: { kind: Kind; scale: number; on?: boolean; children?: JSX.Element }) {
-  const face = () => faceOf(props.kind);
-  const still = () => !props.children;
+export function Gear(properties: { kind: Kind; scale: number; on?: boolean; children?: JSX.Element }) {
+  const face = () => faceOf(properties.kind);
+  const still = () => !properties.children;
   const drawn = () => <Drawn face={face()} still={still()} />;
   return (
     <div
       class="gear"
-      classList={{ off: props.on === false }}
-      style={{ width: `${face().width * props.scale}px`, height: `${face().height * props.scale}px` }}
+      classList={{ off: properties.on === false }}
+      style={{ width: `${face().width * properties.scale}px`, height: `${face().height * properties.scale}px` }}
     >
-      <div style={{ width: `${face().width}px`, height: `${face().height}px`, transform: `scale(${props.scale})` }}>
+      <div
+        style={{ width: `${face().width}px`, height: `${face().height}px`, transform: `scale(${properties.scale})` }}
+      >
         <Show when={!face().plain} fallback={drawn()}>
           <Rendered file={`${face().kind}${still() ? "-s" : ""}`} class="body" fallback={drawn()} />
         </Show>
         <Show when={face().meter}>
           {(meter) => (
-            <span class="spot" style={at(meter()[0] + meter()[2] / 2, meter()[1] + meter()[3] / 2)}>
+            <span class="anchor" style={at(meter()[0] + meter()[2] / 2, meter()[1] + meter()[3] / 2)}>
               <Meter width={meter()[2]} />
             </span>
           )}
         </Show>
-        {props.children}
+        {properties.children}
       </div>
     </div>
   );
 }
 
 /** A still that fits into a box, its jacks level with those of others in such a box. */
-export function Mini(props: { kind: Kind; width: number; height: number; on?: boolean }) {
-  const face = () => faceOf(props.kind);
-  const scale = () => Math.min(props.width / face().width, props.height / face().height);
+export function Mini(properties: { kind: Kind; width: number; height: number; on?: boolean }) {
+  const face = () => faceOf(properties.kind);
+  const scale = () => Math.min(properties.width / face().width, properties.height / face().height);
   return (
-    <span class="still" style={{ "padding-top": `${(props.height - face().height * scale()) * jack}px` }}>
-      <Gear kind={props.kind} on={props.on} scale={scale()} />
+    <span class="still" style={{ "padding-top": `${(properties.height - face().height * scale()) * jack}px` }}>
+      <Gear kind={properties.kind} on={properties.on} scale={scale()} />
     </span>
   );
 }

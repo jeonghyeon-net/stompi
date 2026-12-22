@@ -42,6 +42,18 @@ func (c *Chain) plan(block time.Duration) (p plan) {
 	return p
 }
 
+// slowest is how long the stage with the most work takes.
+func (c *Chain) slowest(p plan) (most time.Duration) {
+	for s := range p.stages {
+		var sum time.Duration
+		for _, slot := range c.Slots[p.from[s]:p.from[s+1]] {
+			sum += slot.cost
+		}
+		most = max(most, sum)
+	}
+	return most
+}
+
 // crew is the cores that work on a chain.
 type crew struct {
 	plan

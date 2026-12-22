@@ -4,6 +4,7 @@ import type { Block } from "./gen/rig_pb";
 import { Icon } from "./parts";
 import { act, kind, rig, say } from "./state";
 import { chain, knock } from "./turn";
+import "./chain.css";
 
 type Place = { x: number; y: number; width: number; row: number };
 type Size = { tall: number; gap: number; edge: number; width?: number };
@@ -46,13 +47,14 @@ function cable({ middle, rows, pitch, end }: ReturnType<typeof arrange>, width: 
 const title = (block?: Block) => kind(block?.kind ?? "")?.title ?? block?.kind ?? "";
 
 /** The chain with its small gear: tap to choose, hold to move, + to add between. */
-export function Chain(props: {
+export function Chain(properties: {
   tall: number;
   width: number;
   wrap?: boolean;
   chosen?: number;
   choose: (id: number) => void;
   add: (place: number) => void;
+  levels: () => void;
   pull?: () => void;
   ref?: (scroller: HTMLElement, middle: (place: number) => number) => void;
 }) {
@@ -60,12 +62,14 @@ export function Chain(props: {
   const [lifted, setLifted] = createSignal<Lifted>();
   let scroller!: HTMLDivElement;
   const size = (): Size =>
-    props.wrap ? { tall: props.tall, gap: 34, edge: 38, width: props.width } : { tall: props.tall, gap: 34, edge: 0 };
+    properties.wrap
+      ? { tall: properties.tall, gap: 34, edge: 38, width: properties.width }
+      : { tall: properties.tall, gap: 34, edge: 0 };
   const widthOf = (block: Block) => {
     const known = kind(block.kind);
-    if (!known) return props.tall * 0.7;
+    if (!known) return properties.tall * 0.7;
     const face = faceOf(known);
-    return Math.min(props.tall * 1.05, (face.width / face.height) * props.tall);
+    return Math.min(properties.tall * 1.05, (face.width / face.height) * properties.tall);
   };
   const slot = createMemo(() => {
     const now = lifted();
@@ -91,7 +95,7 @@ export function Chain(props: {
   let start = { x: 0, y: 0, scroll: 0, place: { x: 0, y: 0 } };
   let finger = { x: 0, y: 0 };
   let moved = false;
-  const scrolled = () => (props.wrap ? scroller.scrollTop : scroller.scrollLeft);
+  const scrolled = () => (properties.wrap ? scroller.scrollTop : scroller.scrollLeft);
 
   const lift = (block: Block, pointer: number, element: HTMLElement) => {
     const place = placeOf(block);
@@ -106,10 +110,12 @@ export function Chain(props: {
   const pushOn = () => {
     if (!lifted()?.loose) return;
     const area = scroller.getBoundingClientRect();
-    const [along, low, high] = props.wrap ? [finger.y, area.top, area.bottom - 60] : [finger.x, area.left, area.right];
+    const [along, low, high] = properties.wrap
+      ? [finger.y, area.top, area.bottom - 60]
+      : [finger.x, area.left, area.right];
     const push = along < low + 40 ? -6 : along > high - 40 ? 6 : 0;
     if (push) {
-      scroller.scrollBy(props.wrap ? { top: push } : { left: push });
+      scroller.scrollBy(properties.wrap ? { top: push } : { left: push });
       follow();
     }
     requestAnimationFrame(pushOn);
@@ -120,8 +126,8 @@ export function Chain(props: {
     const block = chain.find((block) => block.id === now?.id);
     if (!now?.loose || !block) return;
     const past = scrolled() - start.scroll;
-    const x = start.place.x + finger.x - start.x + (props.wrap ? 0 : past);
-    const y = start.place.y + finger.y - start.y + (props.wrap ? past : 0);
+    const x = start.place.x + finger.x - start.x + (properties.wrap ? 0 : past);
+    const y = start.place.y + finger.y - start.y + (properties.wrap ? past : 0);
     const rest = chain.filter((block) => block.id !== now.id).map(widthOf);
     let [to, best] = [0, Infinity];
     for (let index = 0; index <= rest.length; index++) {
@@ -129,7 +135,7 @@ export function Chain(props: {
       const far = Math.hypot(place.x - x, (place.y - y) * 1.5);
       if (far < best) [to, best] = [index, far];
     }
-    const out = !!props.wrap && finger.y > scroller.getBoundingClientRect().bottom - 40;
+    const out = !!properties.wrap && finger.y > scroller.getBoundingClientRect().bottom - 40;
     if (to !== now.to || out !== now.out) knock(5);
     setLifted({ ...now, x, y, to, out });
   };
@@ -167,7 +173,7 @@ export function Chain(props: {
     onPointerUp: () => {
       clearTimeout(holding);
       if (lifted()) drop();
-      else if (!moved) props.choose(block.id);
+      else if (!moved) properties.choose(block.id);
     },
     onPointerCancel: () => {
       clearTimeout(holding);
@@ -180,38 +186,44 @@ export function Chain(props: {
   return (
     <>
       <div
-        class={props.wrap ? "chain rows" : "chain line"}
+        class={properties.wrap ? "chain wrapped" : "chain straight"}
         ref={(element) => {
           scroller = element;
           element.addEventListener("touchmove", (event) => lifted()?.loose && event.preventDefault(), {
             passive: false,
           });
-          props.ref?.(element, middle);
+          properties.ref?.(element, middle);
         }}
         onPointerDown={(event) => {
           pulled = event.clientY;
         }}
         onPointerMove={(event) => {
-          if (!props.pull || lifted() || !pulled || event.clientY - pulled < 26) return;
+          if (!properties.pull || lifted() || !pulled || event.clientY - pulled < 26) return;
           pulled = 0;
           clearTimeout(holding);
-          props.pull();
+          properties.pull();
         }}
       >
         <div
           class="cable-run"
           style={{
-            width: `${props.wrap ? props.width : Math.max(props.width, layout().length)}px`,
-            height: `${props.wrap ? layout().rows * layout().pitch : props.tall}px`,
+            width: `${properties.wrap ? properties.width : Math.max(properties.width, layout().length)}px`,
+            height: `${properties.wrap ? layout().rows * layout().pitch : properties.tall}px`,
           }}
         >
           <svg aria-hidden="true">
-            <path d={cable(layout(), props.width)} />
-            <path d={cable(layout(), props.width)} />
+            <path d={cable(layout(), properties.width)} />
+            <path d={cable(layout(), properties.width)} />
           </svg>
-          <span class="jack" style={{ transform: `translate(0, ${layout().middle(0)}px)` }}>
+          <button
+            type="button"
+            class="jack"
+            style={{ transform: `translate(0, ${layout().middle(0)}px)` }}
+            aria-label="Input level"
+            onClick={properties.levels}
+          >
             IN
-          </span>
+          </button>
           <span class="jack out" style={{ transform: `translate(${layout().end.x + 32}px, ${layout().end.y}px)` }}>
             OUT
           </span>
@@ -219,11 +231,11 @@ export function Chain(props: {
             {(gap, index) => (
               <button
                 type="button"
-                class="between"
+                class="insert"
                 classList={{ hidden: !!lifted() }}
                 style={{ transform: `translate(${gap().x}px, ${gap().y}px)` }}
                 aria-label={index ? `Add after ${title(chain[index - 1])}` : "Add at the start"}
-                onClick={() => props.add(index)}
+                onClick={() => properties.add(index)}
               >
                 <i />
               </button>
@@ -237,19 +249,21 @@ export function Chain(props: {
                 <button
                   type="button"
                   class="mini"
-                  classList={{ chosen: block.id === props.chosen, loose: mine()?.loose, gone: mine()?.out }}
+                  classList={{ chosen: block.id === properties.chosen, loose: mine()?.loose, gone: mine()?.out }}
                   style={{
                     width: `${widthOf(block)}px`,
-                    height: `${props.tall}px`,
+                    height: `${properties.tall}px`,
                     transform: `translate(${at().x}px, ${at().y}px)`,
                   }}
                   aria-label={`${title(block)}${block.on ? "" : ", off"}`}
-                  aria-current={block.id === props.chosen}
-                  onKeyDown={(event) => event.key === "Enter" && props.choose(block.id)}
+                  aria-current={block.id === properties.chosen}
+                  onKeyDown={(event) => event.key === "Enter" && properties.choose(block.id)}
                   {...hand(block)}
                 >
                   <Show when={kind(block.kind)} keyed fallback={<i class="nothing" />}>
-                    {(kind) => <Mini kind={kind} width={props.tall * 1.05} height={props.tall} on={block.on} />}
+                    {(kind) => (
+                      <Mini kind={kind} width={properties.tall * 1.05} height={properties.tall} on={block.on} />
+                    )}
                   </Show>
                   <small>{title(block)}</small>
                 </button>
@@ -258,7 +272,7 @@ export function Chain(props: {
           </For>
         </div>
       </div>
-      <Show when={props.wrap}>
+      <Show when={properties.wrap}>
         <div class="bin" classList={{ shown: !!lifted(), over: lifted()?.out }}>
           <Icon name="close" /> Drop here to remove
         </div>

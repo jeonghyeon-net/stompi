@@ -4,41 +4,41 @@ import type { Block } from "./gen/rig_pb";
 import { bands, parameters } from "./names";
 import { Icon } from "./parts";
 import { act, library, rig, rigState } from "./state";
-import { find } from "./store";
+import { bare, find } from "./store";
 import { dial, grip, type Hold, knock, limit, move, portion, release, said, setTyping, spoken } from "./turn";
+import "./machines.css";
 
 type Holds = (name: string) => Hold;
 type Touch = PointerEvent & { currentTarget: Element };
-const plainName = (file: string) => file.replace(/\.(nam|wav)$/i, "");
 
 /** The screen of a unit that plays a file. */
-export function Screen(props: { block: Block; folder: string; box: number[] }) {
-  const files = () => library()?.files.filter((file) => file.folder === props.folder) ?? [];
-  const place = () => files().findIndex((file) => file.name === props.block.file);
+export function Screen(properties: { block: Block; folder: string; box: number[] }) {
+  const files = () => library()?.files.filter((file) => file.folder === properties.folder) ?? [];
+  const place = () => files().findIndex((file) => file.name === properties.block.file);
   const source = () => files()[place()]?.source;
-  const lost = () => !!library() && !!props.block.file && place() < 0;
+  const lost = () => !!library() && !!properties.block.file && place() < 0;
   const [broken, setBroken] = createSignal("");
   const step = (by: number) => {
     const all = files();
     const next = all[place() < 0 ? 0 : (place() + by + all.length) % all.length];
-    if (next) act(() => rig.choose({ id: props.block.id, file: next.name }));
+    if (next) act(() => rig.choose({ id: properties.block.id, file: next.name }));
   };
   const words = () => {
-    if (lost()) return ["Not on the pedal", plainName(props.block.file), "Find another tone"];
-    if (!props.block.file)
-      return props.folder === "models"
+    if (lost()) return ["Not on the pedal", bare(properties.block.file), "Find another tone"];
+    if (!properties.block.file)
+      return properties.folder === "models"
         ? ["Choose a tone", "Find a captured amp or pedal"]
         : ["Choose a file", "Find an impulse response"];
     const from = source();
-    return [from?.title || plainName(props.block.file), from?.name, from?.creator && `by ${from.creator}`];
+    return [from?.title || bare(properties.block.file), from?.name, from?.creator && `by ${from.creator}`];
   };
   return (
-    <div class="screen" classList={{ lost: lost() }} style={box(props.box)}>
-      <button type="button" class="tone-name" onClick={() => find(props.block.id, props.folder)}>
-        <span class="photo">
+    <div class="screen" classList={{ lost: lost() }} style={box(properties.box)}>
+      <button type="button" class="tone-name" onClick={() => find(properties.block.id, properties.folder)}>
+        <span class="tone-photo">
           <Show
             when={source()?.image !== broken() && source()?.image}
-            fallback={<Icon name={lost() ? "search" : !props.block.file ? "plus" : "wave"} />}
+            fallback={<Icon name={lost() ? "search" : !properties.block.file ? "plus" : "wave"} />}
           >
             {(image) => <img src={image()} alt="" draggable={false} onError={() => setBroken(image())} />}
           </Show>
@@ -74,15 +74,15 @@ function response(shape: string, ratio: number, gain: number, width: number) {
 }
 
 /** The curve of the parametric equalizer, and its points to drag. */
-export function Curve(props: { box: number[]; hold: Holds }) {
-  const [, , width, height] = props.box;
+export function Curve(properties: { box: number[]; hold: Holds }) {
+  const [, , width, height] = properties.box;
   const across = (frequency: number) => (Math.log(frequency / 20) / Math.log(1000)) * width;
   const down = (gain: number) => height / 2 - (limit(gain, -20, 20) * height) / 36;
   const points = bands.map((band) => ({
     ...band,
-    frequency: props.hold(band.frequency),
-    gain: band.gain ? props.hold(band.gain) : undefined,
-    width: band.width ? props.hold(band.width) : undefined,
+    frequency: properties.hold(band.frequency),
+    gain: band.gain ? properties.hold(band.gain) : undefined,
+    width: band.width ? properties.hold(band.width) : undefined,
   }));
   const spots = () =>
     points.map((point) => ({
@@ -141,7 +141,7 @@ export function Curve(props: { box: number[]; hold: Holds }) {
   return (
     <div
       class="curve"
-      style={box(props.box)}
+      style={box(properties.box)}
       aria-hidden="true"
       onPointerDown={take}
       onPointerMove={drag}
@@ -170,20 +170,23 @@ export function Curve(props: { box: number[]; hold: Holds }) {
 }
 
 /** A pedal to rock with a finger. */
-export const Treadle = (props: { place: { x: number; y: number; w: number; h: number }; hold: Hold }) => (
+export const Treadle = (properties: { place: { x: number; y: number; w: number; h: number }; hold: Hold }) => (
   <span
-    class="treadle spot"
+    class="treadle anchor"
     style={{
-      left: `${props.place.x}px`,
-      top: `${props.place.y}px`,
-      width: `${props.place.w}px`,
-      height: `${props.place.h}px`,
+      left: `${properties.place.x}px`,
+      top: `${properties.place.y}px`,
+      width: `${properties.place.w}px`,
+      height: `${properties.place.h}px`,
     }}
-    {...dial({ hold: props.hold, travel: props.place.h * 0.8, direct: true })}
-    {...spoken(props.hold)}
+    {...dial({ hold: properties.hold, travel: properties.place.h * 0.8, direct: true })}
+    {...spoken(properties.hold)}
   >
-    <span class="plate" style={{ transform: `perspective(500px) rotateX(${(portion(props.hold) - 0.5) * 22}deg)` }}>
-      <i class="shade" style={{ opacity: portion(props.hold) }} />
+    <span
+      class="plate"
+      style={{ transform: `perspective(500px) rotateX(${(portion(properties.hold) - 0.5) * 22}deg)` }}
+    >
+      <i class="shade" style={{ opacity: portion(properties.hold) }} />
     </span>
   </span>
 );
@@ -199,13 +202,13 @@ const cabinets = [
 ];
 
 /** The microphone before the speakers: drag it along the cone and away from it, and its tail to turn it. */
-export function Microphone(props: { box: number[]; hold: Holds }) {
-  const [, , width, height] = props.box;
-  const speakers = props.hold(parameters.speakers);
-  const kind = props.hold(parameters.microphone);
-  const position = props.hold(parameters.position);
-  const distance = props.hold(parameters.distance);
-  const angle = props.hold(parameters.angle);
+export function Microphone(properties: { box: number[]; hold: Holds }) {
+  const [, , width, height] = properties.box;
+  const speakers = properties.hold(parameters.speakers);
+  const kind = properties.hold(parameters.microphone);
+  const position = properties.hold(parameters.position);
+  const distance = properties.hold(parameters.distance);
+  const angle = properties.hold(parameters.angle);
   const cabinet = () => Math.round(speakers.value() - speakers.range.min);
   const cones = createMemo(() => {
     const [across, rows, radius] = cabinets[cabinet()] ?? cabinets[1];
@@ -242,7 +245,7 @@ export function Microphone(props: { box: number[]; hold: Holds }) {
     }
   };
   return (
-    <div class="grille" style={box(props.box)}>
+    <div class="grille" style={box(properties.box)}>
       <Show when={`speaker-${cabinet()}`} keyed>
         {(file) => (
           <Rendered
@@ -331,11 +334,16 @@ type Tape = { since: number; length: number };
 const tapes = new Map<number, Tape>();
 
 /** The button of the looper: record, play, overdub. */
-export function Loop(props: { place: { x: number; y: number; r: number }; hold: Hold; block: number; slow: boolean }) {
-  const now = () => Math.round(props.hold.value());
-  const [tape, setTape] = createSignal(tapes.get(props.block));
+export function Loop(properties: {
+  place: { x: number; y: number; r: number };
+  hold: Hold;
+  block: number;
+  slow: boolean;
+}) {
+  const now = () => Math.round(properties.hold.value());
+  const [tape, setTape] = createSignal(tapes.get(properties.block));
   const keep = (next?: Tape) => {
-    next ? tapes.set(props.block, next) : tapes.delete(props.block);
+    next ? tapes.set(properties.block, next) : tapes.delete(properties.block);
     setTape(next);
   };
   createEffect(
@@ -351,18 +359,22 @@ export function Loop(props: { place: { x: number; y: number; r: number }; hold: 
   const state = () => ["", "Recording", "Playing", "Overdubbing"][now()] || (tape() ? "Stopped" : "Empty");
   const verb = () => ["Stop", "Record", "Play", "Overdub"][next()];
   const turnTime = () =>
-    now() === record ? 60 : (tape()?.length || 60 / (rigState()?.tempo || 120)) * (props.slow ? 2 : 1);
+    now() === record ? 60 : (tape()?.length || 60 / (rigState()?.tempo || 120)) * (properties.slow ? 2 : 1);
   const press = (to: number) => {
     knock(15);
-    props.hold.set(to);
+    properties.hold.set(to);
   };
-  const at = (x: number) => ({ left: `${x}px`, top: `${props.place.y}px` });
+  const at = (x: number) => ({ left: `${x}px`, top: `${properties.place.y}px` });
   return (
     <>
       <button
         type="button"
         class={`loop state-${now()}`}
-        style={{ ...at(props.place.x), width: `${props.place.r * 2}px`, height: `${props.place.r * 2}px` }}
+        style={{
+          ...at(properties.place.x),
+          width: `${properties.place.r * 2}px`,
+          height: `${properties.place.r * 2}px`,
+        }}
         aria-label={`${verb()}. ${state()}`}
         onPointerDown={() => press(next())}
         onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && press(next())}
@@ -376,7 +388,7 @@ export function Loop(props: { place: { x: number; y: number; r: number }; hold: 
       <button
         type="button"
         class="loop-side"
-        style={at(props.place.x - props.place.r - 56)}
+        style={at(properties.place.x - properties.place.r - 56)}
         disabled={!tape()}
         onClick={() => press(resting() ? play : stop)}
       >
@@ -385,7 +397,7 @@ export function Loop(props: { place: { x: number; y: number; r: number }; hold: 
       <button
         type="button"
         class="loop-side"
-        style={at(props.place.x + props.place.r + 56)}
+        style={at(properties.place.x + properties.place.r + 56)}
         disabled={!tape()}
         onClick={() => press(clear)}
       >

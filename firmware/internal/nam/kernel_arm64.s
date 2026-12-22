@@ -375,6 +375,77 @@ layer:
 	PASS
 	RET
 
+// ADD8 is eight of d += n·m, over four numbers each.
+#define ADD8(m) \
+	VFMLA V16.S4, m.S4, V0.S4 \
+	VFMLA V17.S4, m.S4, V1.S4 \
+	VFMLA V18.S4, m.S4, V2.S4 \
+	VFMLA V19.S4, m.S4, V3.S4 \
+	VFMLA V20.S4, m.S4, V4.S4 \
+	VFMLA V21.S4, m.S4, V5.S4 \
+	VFMLA V22.S4, m.S4, V6.S4 \
+	VFMLA V23.S4, m.S4, V7.S4
+
+// PAIRS is the sums of neighbours in n, then in m.
+#define PAIRS(d, n, m) WORD $(0x6e20d400 | m<<16 | n<<5 | d)
+
+// func dots(y *float32, ys int, f *float32, at *int32, shape *run, runs int, w, b *float32)
+TEXT ·dots(SB), NOSPLIT, $0-64
+	MOVD  y+0(FP), R0
+	MOVD  ys+8(FP), R1
+	MOVD  f+16(FP), R4
+	MOVD  b+56(FP), R10
+	VLD1R (R10), [V30.S4]
+	LSL   $2, R1
+	MOVD  $0, R12
+
+dotHalf:
+	MOVD at+24(FP), R5
+	MOVD shape+32(FP), R7
+	MOVD runs+40(FP), R8
+	MOVD w+48(FP), R9
+	VEOR V0.B16, V0.B16, V0.B16
+	SAME(V0, V0, V1, V2, V3, V4, V5, V6, V7)
+
+dotRun:
+	MOVWU.P 4(R5), R19
+	MOVWU.P 4(R7), R21
+	MOVWU.P 4(R7), R22
+	ADD     R19<<2, R4, R19
+	MADD    R12, R19, R21, R19
+
+dotInputs:
+	MOVD   R19, R23
+	ADD    $16, R19
+	VLD1.P 16(R9), [V24.S4]
+	EIGHT(R23, R21)
+	ADD8(V24)
+	SUBS   $4, R22
+	BGT    dotInputs
+	SUBS   $1, R8
+	BNE    dotRun
+
+	PAIRS(0, 0, 1)
+	PAIRS(2, 2, 3)
+	PAIRS(4, 4, 5)
+	PAIRS(6, 6, 7)
+	PAIRS(0, 0, 2)
+	PAIRS(4, 4, 6)
+	VFADD  V30.S4, V0.S4, V0.S4
+	VFADD  V30.S4, V4.S4, V4.S4
+	VST1.P V0.S[0], (R0)(R1)
+	VST1.P V0.S[1], (R0)(R1)
+	VST1.P V0.S[2], (R0)(R1)
+	VST1.P V0.S[3], (R0)(R1)
+	VST1.P V4.S[0], (R0)(R1)
+	VST1.P V4.S[1], (R0)(R1)
+	VST1.P V4.S[2], (R0)(R1)
+	VST1.P V4.S[3], (R0)(R1)
+	ADD    $8, R12
+	CMP    $16, R12
+	BNE    dotHalf
+	RET
+
 // func activate(z, s *float32, n int, k *constants, tanh bool)
 TEXT ·activate(SB), NOSPLIT, $0-33
 	MOVD    z+0(FP), R0

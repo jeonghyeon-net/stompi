@@ -51,6 +51,8 @@ deps:
     canUse: [go-raspi5, protobuf]
   effect:
     mayDependOn: [dsp, nam]
+  nam:
+    mayDependOn: [dsp]
   debug:
     mayDependOn: [proto]
     canUse: [go-raspi5, protobuf]

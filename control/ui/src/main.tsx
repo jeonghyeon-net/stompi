@@ -1,61 +1,63 @@
+import "./base.css";
 import { For, Match, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
 import { Board } from "./board";
-import { Icon, Questions, setTab, tab, tuning } from "./parts";
+import { Icon, Questions, setTab, type Tab, tab, tuning } from "./parts";
 import { Pedal } from "./pedal";
-import { Presets } from "./presets";
-
+import { Presets, Saving, stage } from "./presets";
+import { Stage } from "./stage";
 import { rigState, toast, unknown } from "./state";
 import { Tones } from "./tones";
 import { Tuner } from "./tuner";
-import "./style.css";
 
-const tabs = [
-  { name: "rig", title: "Rig" },
-  { name: "presets", title: "Presets" },
-  { name: "tones", title: "Tones" },
-  { name: "pedal", title: "Pedal" },
+const tabs: [Tab, string][] = [
+  ["board", "Board"],
+  ["presets", "Presets"],
+  ["tones", "Tones"],
+  ["pedal", "Pedal"],
 ];
 
-function App() {
-  return (
-    <>
-      <Switch>
-        <Match when={tab() === "rig"}>
-          <Board />
-        </Match>
-        <Match when={tab() === "presets"}>
-          <Presets />
-        </Match>
-        <Match when={tab() === "tones"}>
-          <Tones />
-        </Match>
-        <Match when={tab() === "pedal"}>
-          <Pedal />
-        </Match>
-      </Switch>
-      <nav>
-        <For each={tabs}>
-          {(t) => (
-            <button type="button" classList={{ chosen: tab() === t.name }} onClick={() => setTab(t.name)}>
-              <Icon name={t.name} />
-              {t.title}
-              <Show when={t.name === "pedal"}>
-                <i class="dot" classList={{ ok: !!rigState(), bad: unknown() }} />
-              </Show>
-            </button>
-          )}
-        </For>
-      </nav>
-      <Show when={tuning()}>
-        <Tuner />
-      </Show>
-      <Questions />
+const App = () => (
+  <>
+    <Switch>
+      <Match when={tab() === "board"}>
+        <Board />
+      </Match>
+      <Match when={tab() === "presets"}>
+        <Presets />
+      </Match>
+      <Match when={tab() === "pedal"}>
+        <Pedal />
+      </Match>
+    </Switch>
+    <Tones />
+    <nav>
+      <For each={tabs}>
+        {([name, title]) => (
+          <button type="button" aria-current={tab() === name ? "page" : undefined} onClick={() => setTab(name)}>
+            <Icon name={name} />
+            {title}
+            <Show when={name === "pedal" && !rigState()}>
+              <i class="dot" classList={{ bad: unknown() }} />
+            </Show>
+          </button>
+        )}
+      </For>
+    </nav>
+    <Show when={stage()}>
+      <Stage />
+    </Show>
+    <Show when={tuning()}>
+      <Tuner />
+    </Show>
+    <Saving />
+    <Questions />
+    <div role="status">
       <Show when={toast()}>
         <div class="toast">{toast()}</div>
       </Show>
-    </>
-  );
-}
+    </div>
+  </>
+);
 
 render(() => <App />, document.body);

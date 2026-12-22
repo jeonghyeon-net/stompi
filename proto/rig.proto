@@ -31,6 +31,11 @@ service Rig {
   // Keeps the chain as the preset at a place.
   rpc Save(SaveRequest) returns (google.protobuf.Empty);
   rpc Delete(PresetRequest) returns (google.protobuf.Empty);
+  // Renames a preset, and leaves the chain as it is.
+  rpc RenamePreset(SaveRequest) returns (google.protobuf.Empty);
+  // Moves a preset to the place of another one. Those between them move one
+  // on, and the empty places stay empty.
+  rpc MovePreset(MovePresetRequest) returns (google.protobuf.Empty);
 
   // A tap of the tempo, which MIDI Control Change 64 also is.
   rpc Tap(google.protobuf.Empty) returns (google.protobuf.Empty);
@@ -62,6 +67,11 @@ message Block {
 message Library {
   repeated string presets = 1; // their names, by place: "" for an empty one
   repeated File files = 2;
+  repeated Gear gear = 3; // of the presets, by place
+}
+
+message Gear {
+  repeated string kinds = 1; // of the blocks
 }
 
 message File {
@@ -161,6 +171,11 @@ message PresetRequest {
 message SaveRequest {
   uint32 place = 1;
   string name = 2;
+}
+
+message MovePresetRequest {
+  uint32 from = 1;
+  uint32 to = 2;
 }
 
 message SetTempoRequest {

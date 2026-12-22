@@ -78,7 +78,7 @@ func (a *acoustic) play(sides [][]float32, p []float32) {
 			a.tune()
 		}
 		heard := center(sides, i)
-		level := a.follower.next(heard)
+		level := a.next(heard)
 		pluck := max(level-a.slow.Next(heard), 0) / (level + 0.001)
 		body, scoop, bright := a.body.Next(p[0]/100), a.scoop.Next(p[2]/100), a.top.Next(top)
 		enhance, wet := a.enhance.Next(p[4]/100)*(4+6*pluck), a.wet.Next(p[5]/100)

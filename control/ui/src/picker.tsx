@@ -2,22 +2,24 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { Mini } from "./gear";
 import type { File, Kind } from "./gen/rig_pb";
 import { emblems, groupTitles } from "./names";
-import { Icon, Picture, Sheet } from "./parts";
+import { Picture, Search, Sheet } from "./parts";
 import { catalog, group, groups, kind, library } from "./state";
+import { bare } from "./store";
+import "./picker.css";
 
 const recentKinds = "recent kinds";
 const [recent, setRecent] = createSignal<string[]>(JSON.parse(localStorage.getItem(recentKinds) ?? "[]"));
 const [last, setLast] = createSignal("drive");
 
 /** Chooses a kind of block, or a file on the pedal that a kind plays. */
-export function Picker(props: {
+export function Picker(properties: {
   title: string;
   start?: string;
   close: () => void;
   choose: (kind: Kind, file: string) => void;
 }) {
   const [words, setWords] = createSignal("");
-  const [chosen, setChosen] = createSignal(props.start ?? last());
+  const [chosen, setChosen] = createSignal(properties.start ?? last());
   const all = () => catalog()?.kinds ?? [];
   const matching = () => {
     const text = words().toLowerCase().trim();
@@ -37,7 +39,7 @@ export function Picker(props: {
     setLast(group(kind.group));
     setRecent([kind.name, ...recent().filter((name) => name !== kind.name)].slice(0, 8));
     localStorage.setItem(recentKinds, JSON.stringify(recent()));
-    props.choose(kind, file);
+    properties.choose(kind, file);
   };
   const tabs = () => [
     ...(recent().some(kind) ? ["recent"] : []),
@@ -49,20 +51,16 @@ export function Picker(props: {
     row.scrollTo({ left: tab.offsetLeft - row.offsetLeft + (tab.offsetWidth - row.clientWidth) / 2, behavior });
   };
   return (
-    <Sheet title={props.title} close={props.close} full>
+    <Sheet title={properties.title} close={properties.close} full>
       <div class="gear-picker">
-        <label class="find">
-          <Icon name="search" />
-          <input
-            type="search"
-            placeholder={`Search ${all().length} pedals and amps`}
-            value={words()}
-            onInput={(event) => {
-              setWords(event.currentTarget.value);
-              list.scrollTop = 0;
-            }}
-          />
-        </label>
+        <Search
+          title={`Search ${all().length} pedals and amps`}
+          value={words()}
+          input={(text) => {
+            setWords(text);
+            list.scrollTop = 0;
+          }}
+        />
         <div class="groups">
           <For each={tabs()}>
             {(name) => (
@@ -88,11 +86,11 @@ export function Picker(props: {
         <div class="cards" ref={list}>
           <For each={cards()} fallback={<p class="none">Nothing has that name.</p>}>
             {({ kind, file }) => (
-              <button type="button" class="card" onClick={() => pick(kind, file?.name)}>
+              <button type="button" class="gear-card" onClick={() => pick(kind, file?.name)}>
                 <Show when={file} fallback={<Mini kind={kind} width={150} height={118} />}>
-                  <Picture class="photo" of={file?.source?.image} icon={kind.group} />
+                  <Picture class="tone-photo" of={file?.source?.image} icon={kind.group} />
                 </Show>
-                <b>{file ? file.source?.title || file.name.replace(/\.(nam|wav)$/i, "") : kind.title}</b>
+                <b>{file ? file.source?.title || bare(file.name) : kind.title}</b>
                 <small>{file ? file.source?.creator || "On the pedal" : kind.about}</small>
               </button>
             )}

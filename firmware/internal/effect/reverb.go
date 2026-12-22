@@ -44,14 +44,14 @@ type reverb struct {
 	knobs               []float32
 	started             bool
 
-	line       [2]*dsp.Ring
-	at         float32 // frames of the pre-delay
-	cuts       [2][2]dsp.SVF
-	wet, dry   dsp.Smooth
-	left       [slab]float32
-	right      [slab]float32
-	quiet      int
-	loud, last float32
+	line     [2]*dsp.Ring
+	at       float32 // frames of the pre-delay
+	cuts     [2][2]dsp.SVF
+	wet, dry dsp.Smooth
+	left     [slab]float32
+	right    [slab]float32
+	quiet    int
+	last     float32
 }
 
 func newReverb(s space, params []Param) *reverb {

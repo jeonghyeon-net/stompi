@@ -201,13 +201,15 @@ func (r *Rig) list() error {
 	if err != nil {
 		return err
 	}
-	names, users := make([]string, places), map[string][]uint32{}
+	names, gear, users := make([]string, places), make([]*proto.Gear, places), map[string][]uint32{}
 	for place, p := range presets {
+		gear[place] = &proto.Gear{}
 		if p == nil {
 			continue
 		}
 		names[place] = p.Name
 		for _, b := range p.Chain {
+			gear[place].Kinds = append(gear[place].Kinds, b.Kind)
 			if k := effect.Find(b.Kind); k != nil && k.Files != "" && b.File != "" {
 				name := path.Join(k.Files, b.File)
 				if !slices.Contains(users[name], uint32(place)) {
@@ -231,6 +233,6 @@ func (r *Rig) list() error {
 			files = append(files, f)
 		}
 	}
-	r.library.Change(func(n *proto.Library) { n.Presets, n.Files = names, files })
+	r.library.Change(func(n *proto.Library) { n.Presets, n.Gear, n.Files = names, gear, files })
 	return nil
 }

@@ -6,6 +6,7 @@ import { Curve, Loop, Microphone, Screen, Treadle } from "./machines";
 import { parameters, parametricEqualizer } from "./names";
 import { act, rig } from "./state";
 import { describe, dial, type Hold, knock, portion, setChoosing, setTyping, spoken, turn, value } from "./turn";
+import "./controls.css";
 
 type Shown = { control: Control; hold: Hold };
 
@@ -14,110 +15,110 @@ const text = (hold: Hold) => describe(hold.range, hold.value())[0];
 const chosen = (hold: Hold) => Math.round(hold.value() - hold.range.min);
 
 /** What a control is called: tap it to type a value. */
-const Label = (props: Shown & { width: number }) => (
+const Label = (properties: Shown & { width: number }) => (
   <button
     type="button"
     class="label"
     style={{
-      left: `${props.control.x}px`,
-      top: `${props.control.y - props.control.size / 2 - 5}px`,
-      width: `${props.width}px`,
+      left: `${properties.control.x}px`,
+      top: `${properties.control.y - properties.control.size / 2 - 5}px`,
+      width: `${properties.width}px`,
     }}
-    aria-label={`Set ${props.hold.range.title}`}
-    onClick={() => (props.hold.range.choices.length ? setChoosing : setTyping)(props.hold)}
+    aria-label={`Set ${properties.hold.range.title}`}
+    onClick={() => (properties.hold.range.choices.length ? setChoosing : setTyping)(properties.hold)}
   >
-    <span>{props.hold.range.title.replace(/ (\d)/g, "\u00a0$1")}</span>
+    <span>{properties.hold.range.title.replace(/ (\d)/g, "\u00a0$1")}</span>
   </button>
 );
 
-const Choice = (props: Shown) => (
+const Choice = (properties: Shown) => (
   <span
     class="choice-name"
-    style={{ left: `${props.control.x}px`, top: `${props.control.y + props.control.size / 2 + 2}px` }}
+    style={{ left: `${properties.control.x}px`, top: `${properties.control.y + properties.control.size / 2 + 2}px` }}
   >
-    {text(props.hold)}
+    {text(properties.hold)}
   </span>
 );
 
-const Knob = (props: Shown & { look: string; led: string; idle: boolean }) => (
+const Knob = (properties: Shown & { look: string; led: string; idle: boolean }) => (
   <span
-    class="knob spot"
-    classList={{ idle: props.idle }}
-    style={place(props.control)}
-    {...dial({ hold: props.hold })}
-    {...spoken(props.hold)}
+    class="control-knob anchor"
+    classList={{ idle: properties.idle }}
+    style={place(properties.control)}
+    {...dial({ hold: properties.hold })}
+    {...spoken(properties.hold)}
   >
     <Picture
-      of={hasPart(props.look) ? props.look : "fluted"}
-      size={props.control.size}
-      angle={-135 + 270 * portion(props.hold)}
-      tint={props.led}
+      of={hasPart(properties.look) ? properties.look : "fluted"}
+      size={properties.control.size}
+      angle={-135 + 270 * portion(properties.hold)}
+      tint={properties.led}
     />
   </span>
 );
 
-function Select(props: Shown) {
-  const choices = props.hold.range.choices;
+function Select(properties: Shown) {
+  const choices = properties.hold.range.choices;
   const last = choices.length - 1;
   const angle = (index: number) => (index / last - 0.5) * Math.min(270, last * 42);
   return (
     <>
       <span
-        class="knob spot"
-        style={place(props.control)}
-        {...dial({ hold: props.hold, tap: () => setChoosing(props.hold) })}
-        {...spoken(props.hold)}
+        class="control-knob anchor"
+        style={place(properties.control)}
+        {...dial({ hold: properties.hold, tap: () => setChoosing(properties.hold) })}
+        {...spoken(properties.hold)}
       >
         <For each={choices}>
           {(_, index) => (
             <i
               class="stop"
-              classList={{ now: index() === chosen(props.hold) }}
-              style={{ transform: `rotate(${angle(index())}deg) translateY(${-props.control.size / 2 - 2}px)` }}
+              classList={{ now: index() === chosen(properties.hold) }}
+              style={{ transform: `rotate(${angle(index())}deg) translateY(${-properties.control.size / 2 - 2}px)` }}
             />
           )}
         </For>
-        <Picture of="select" size={props.control.size} angle={angle(chosen(props.hold))} />
+        <Picture of="select" size={properties.control.size} angle={angle(chosen(properties.hold))} />
       </span>
-      <Choice {...props} />
+      <Choice {...properties} />
     </>
   );
 }
 
-function Toggle(props: Shown) {
-  const { choices, min, title } = props.hold.range;
+function Toggle(properties: Shown) {
+  const { choices, min, title } = properties.hold.range;
   // the pictures are up, middle and down; the first choice is down
-  const frame = () => (choices.length === 2 ? 2 - 2 * chosen(props.hold) : 2 - chosen(props.hold));
+  const frame = () => (choices.length === 2 ? 2 - 2 * chosen(properties.hold) : 2 - chosen(properties.hold));
   return (
     <>
       <button
         type="button"
-        class="knob spot"
-        style={place(props.control)}
-        aria-label={`${title}: ${text(props.hold)}`}
+        class="control-knob anchor"
+        style={place(properties.control)}
+        aria-label={`${title}: ${text(properties.hold)}`}
         onClick={() => {
           knock(8);
-          props.hold.set(min + ((chosen(props.hold) + 1) % choices.length));
+          properties.hold.set(min + ((chosen(properties.hold) + 1) % choices.length));
         }}
       >
-        <Picture of="toggle" size={props.control.size * 0.86} frame={frame()} />
+        <Picture of="toggle" size={properties.control.size * 0.86} frame={frame()} />
       </button>
-      <Choice {...props} />
+      <Choice {...properties} />
     </>
   );
 }
 
-function Sync(props: Shown) {
-  const words = () => text(props.hold).split(" ");
+function Sync(properties: Shown) {
+  const words = () => text(properties.hold).split(" ");
   return (
     <span
-      class="knob spot sync"
-      classList={{ on: chosen(props.hold) > 0 }}
-      style={place(props.control)}
-      {...dial({ hold: props.hold, tap: () => setChoosing(props.hold) })}
-      {...spoken(props.hold)}
+      class="control-knob anchor sync"
+      classList={{ on: chosen(properties.hold) > 0 }}
+      style={place(properties.control)}
+      {...dial({ hold: properties.hold, tap: () => setChoosing(properties.hold) })}
+      {...spoken(properties.hold)}
     >
-      <Picture of="sync" size={props.control.size} />
+      <Picture of="sync" size={properties.control.size} />
       <b>
         {words()[0]}
         <Show when={words()[1]}>
@@ -128,64 +129,64 @@ function Sync(props: Shown) {
   );
 }
 
-function Fader(props: Shown) {
-  const travel = props.control.size - 34;
+function Fader(properties: Shown) {
+  const travel = properties.control.size - 34;
   return (
     <span
-      class="fader spot"
-      style={{ ...place(props.control), height: `${props.control.size}px` }}
-      {...dial({ hold: props.hold, travel, direct: true })}
-      {...spoken(props.hold)}
+      class="fader anchor"
+      style={{ ...place(properties.control), height: `${properties.control.size}px` }}
+      {...dial({ hold: properties.hold, travel, direct: true })}
+      {...spoken(properties.hold)}
     >
       <i class="slot" />
-      <span class="cap" style={{ transform: `translateY(${(0.5 - portion(props.hold)) * travel}px)` }}>
+      <span class="fader-cap" style={{ transform: `translateY(${(0.5 - portion(properties.hold)) * travel}px)` }}>
         <Picture of="fader_v" scale={0.6} />
       </span>
-      <small style={{ top: `${props.control.size + 4}px` }}>{text(props.hold)}</small>
+      <small style={{ top: `${properties.control.size + 4}px` }}>{text(properties.hold)}</small>
     </span>
   );
 }
 
-function Stomp(props: { face: Face; on: boolean; press: () => void }) {
+function Stomp(properties: { face: Face; on: boolean; press: () => void }) {
   const [down, setDown] = createSignal(false);
-  const pad = () => props.face.shape === "pad";
+  const pad = () => properties.face.shape === "pad";
   return (
     <>
-      <Foot face={props.face} on={props.on} down={down()} />
+      <Foot face={properties.face} on={properties.on} down={down()} />
       <button
         type="button"
         class="stomp"
         classList={{ pad: pad() }}
         style={{
-          left: `${props.face.switch[0]}px`,
-          top: `${props.face.switch[1]}px`,
-          width: pad() ? `${props.face.width - 36}px` : undefined,
+          left: `${properties.face.switch[0]}px`,
+          top: `${properties.face.switch[1]}px`,
+          width: pad() ? `${properties.face.width - 36}px` : undefined,
         }}
         aria-label="On"
-        aria-pressed={props.on}
+        aria-pressed={properties.on}
         onPointerDown={() => setDown(true)}
         onPointerUp={() => setDown(false)}
         onPointerCancel={() => setDown(false)}
-        onClick={() => props.press()}
+        onClick={() => properties.press()}
       />
     </>
   );
 }
 
 /** Everything on a piece of gear that a hand can reach. */
-export function Controls(props: { block: Block; kind: Kind }) {
-  const { kind } = props;
+export function Controls(properties: { block: Block; kind: Kind }) {
+  const { kind } = properties;
   const face = faceOf(kind);
   const index = (name: string) => kind.params.findIndex((parameter) => parameter.name === name);
   const hold = (name: string): Hold => ({
     range: kind.params[index(name)],
-    value: () => value(props.block, index(name)),
-    set: (to) => turn(props.block, index(name), to),
+    value: () => value(properties.block, index(name)),
+    set: (to) => turn(properties.block, index(name), to),
   });
   /** A time or a rate rests while the tempo sets it. */
   const idle = (name: string) => {
     const next = index(name) + 1;
-    return !!kind.params[next]?.name.startsWith(parameters.sync) && value(props.block, next) > 0.5;
+    return !!kind.params[next]?.name.startsWith(parameters.sync) && value(properties.block, next) > 0.5;
   };
   const width = (control: Control) => {
     const [first, second] = face.controls.filter((other) => other.y === control.y);
@@ -193,10 +194,10 @@ export function Controls(props: { block: Block; kind: Kind }) {
   };
   const press = () => {
     knock(12);
-    act(() => rig.switch({ id: props.block.id, on: !props.block.on }));
+    act(() => rig.switch({ id: properties.block.id, on: !properties.block.on }));
   };
   const Machine = (): JSX.Element => {
-    if (face.screen && kind.files) return <Screen block={props.block} folder={kind.files} box={face.screen} />;
+    if (face.screen && kind.files) return <Screen block={properties.block} folder={kind.files} box={face.screen} />;
     if (face.screen && kind.name === parametricEqualizer) return <Curve box={face.screen} hold={hold} />;
     if (face.grille) return <Microphone box={face.grille} hold={hold} />;
     if (face.treadle) return <Treadle place={face.treadle} hold={hold(face.treadle.param)} />;
@@ -205,13 +206,13 @@ export function Controls(props: { block: Block; kind: Kind }) {
         <Loop
           place={face.loop}
           hold={hold(face.loop.param)}
-          block={props.block.id}
-          slow={value(props.block, index(parameters.speed)) > 0.5}
+          block={properties.block.id}
+          slow={value(properties.block, index(parameters.speed)) > 0.5}
         />
       );
   };
   return (
-    <div class="hands" style={{ color: legible(face.ink, face.panel ?? face.body, props.block.on) }}>
+    <div class="hands" style={{ color: legible(face.ink, face.panel ?? face.body, properties.block.on) }}>
       <Machine />
       <For each={face.controls.filter((control) => index(control.param) >= 0)}>
         {(control) => {
@@ -237,7 +238,7 @@ export function Controls(props: { block: Block; kind: Kind }) {
           );
         }}
       </For>
-      <Stomp face={face} on={props.block.on} press={press} />
+      <Stomp face={face} on={properties.block.on} press={press} />
     </div>
   );
 }

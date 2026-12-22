@@ -4,10 +4,11 @@ import { Controls } from "./controls";
 import { faceOf, Gear, jack, Mini } from "./gear";
 import type { Block, Kind, Param } from "./gen/rig_pb";
 import { parameters, starters } from "./names";
-import { type Action, ask, Icon, Sheet, setTab, setTuning } from "./parts";
+import { type Action, ask, Icon, layer, Sheet, setTab, setTuning } from "./parts";
+import { Levels } from "./pedal";
 import { Picker } from "./picker";
-import { load, save } from "./presets";
-import { act, kind, library, presetName, rig, rigState, throttle, unknown } from "./state";
+import { save, step } from "./presets";
+import { act, kind, presetName, rig, rigState, throttle, unknown } from "./state";
 import {
   chain,
   choosing,
@@ -32,6 +33,7 @@ const [chosen, setChosen] = createSignal<number>();
 const [picking, setPicking] = createSignal<{ place: number; replace?: Block }>();
 const [overview, setOverview] = createSignal(false);
 const [tempo, setTempo] = createSignal(false);
+const [levels, setLevels] = createSignal(false);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const place = () => chain.findIndex((block) => block.id === chosen());
 
@@ -75,16 +77,6 @@ function menu(block: Block) {
   ask(title, actions, about);
 }
 
-/** Loads the next preset, or the one before, that is not empty. */
-function step(by: number) {
-  const names = library()?.presets ?? [];
-  const now = rigState()?.preset ?? -1;
-  for (let away = 1; away <= names.length; away++) {
-    const next = (((now + by * away) % names.length) + names.length) % names.length;
-    if (names[next]) return load(next);
-  }
-}
-
 export function Board() {
   let ids: number[] = [];
   createEffect(
@@ -114,17 +106,17 @@ export function Board() {
 
   const block = () => chain[place()];
   return (
-    <main class="board" classList={{ away: !rigState() }}>
+    <section class="page board" classList={{ unlinked: !rigState() }}>
       <Head />
-      <div class="light" classList={{ lit: !!held() }}>
+      <div class="light-bar" classList={{ lit: !!held() }}>
         <i style={{ transform: `scaleX(${held() ? portion(held() as Hold) : 0})` }} />
       </div>
-      <Show when={there()} fallback={<Missing />}>
+      <Show when={there()} fallback={<NoPedal />}>
         <Show when={chain.length} fallback={<Empty />}>
           <Stage>
             {(name) => (
               <div class="title-row">
-                <button type="button" class="round" aria-label="Whole board" onClick={() => setOverview(true)}>
+                <button type="button" class="tool" aria-label="Whole board" onClick={() => setOverview(true)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M4 4h6v7H4zM14 4h6v7h-6zM4 15h6v5H4zM14 15h6v5h-6z" />
                   </svg>
@@ -135,7 +127,7 @@ export function Board() {
                     <path d="M2 5l3-3 3 3M2 9l3 3 3-3" />
                   </svg>
                 </button>
-                <button type="button" class="round" aria-label="More" onClick={() => menu(block())}>
+                <button type="button" class="tool" aria-label="More" onClick={() => menu(block())}>
                   <Icon name="more" />
                 </button>
               </div>
@@ -166,40 +158,45 @@ export function Board() {
       <Show when={tempo()}>
         <Tempo />
       </Show>
-    </main>
+      <Show when={levels()}>
+        <Sheet title="Levels" close={() => setLevels(false)}>
+          <Levels />
+        </Sheet>
+      </Show>
+    </section>
   );
 }
 
 function Head() {
   return (
-    <header class="board-head">
-      <button type="button" class="round" aria-label="Previous preset" onClick={() => step(-1)}>
+    <header>
+      <button type="button" class="tool narrow" aria-label="Previous preset" onClick={() => step(-1)}>
         <Icon name="back" />
       </button>
       <button type="button" class="preset-name" onClick={() => setTab("presets")}>
-        <span>{presetName()}</span>
+        <h1>{presetName()}</h1>
         <Show when={rigState()?.changed}>
           <i title="Unsaved changes" />
         </Show>
       </button>
-      <button type="button" class="round" aria-label="Next preset" onClick={() => step(1)}>
+      <button type="button" class="tool narrow" aria-label="Next preset" onClick={() => step(1)}>
         <Icon name="next" />
       </button>
       <span class="space" />
       <button
         type="button"
-        class="round"
+        class="tool"
         classList={{ lit: rigState()?.changed }}
         aria-label="Save"
         onClick={() => save()}
       >
         <Icon name="save" />
       </button>
-      <button type="button" class="round tempo" aria-label="Tempo" onClick={() => setTempo(true)}>
+      <button type="button" class="tool tempo" aria-label="Tempo" onClick={() => setTempo(true)}>
         <i style={{ "animation-duration": `${60 / (rigState()?.tempo || 120)}s` }} />
         {(rigState()?.tempo ?? 120).toFixed(0)}
       </button>
-      <button type="button" class="round" aria-label="Tuner" onClick={() => setTuning(true)}>
+      <button type="button" class="tool" aria-label="Tuner" onClick={() => setTuning(true)}>
         <Icon name="tuner" />
       </button>
     </header>
@@ -207,7 +204,7 @@ function Head() {
 }
 
 /** The chain in a line, the name of the chosen gear, and the gear itself: swipe for the next one. */
-function Stage(props: { children: (name: string) => JSX.Element }) {
+function Stage(properties: { children: (name: string) => JSX.Element }) {
   const [size, setSize] = createSignal({ width: innerWidth, height: innerHeight - 330 });
   let stage!: HTMLDivElement;
   let strip!: HTMLElement;
@@ -266,15 +263,16 @@ function Stage(props: { children: (name: string) => JSX.Element }) {
         chosen={chosen()}
         choose={setChosen}
         add={(place) => setPicking({ place })}
+        levels={() => setLevels(true)}
         pull={() => setOverview(true)}
         ref={(element, middles) => {
           strip = element;
           middle = middles;
         }}
       />
-      {props.children(kind(chain[place()]?.kind)?.title ?? "")}
+      {properties.children(kind(chain[place()]?.kind)?.title ?? "")}
       <div
-        class="stage"
+        class="gear-stage"
         ref={stage}
         onScroll={scroll}
         onPointerDown={() => {
@@ -283,7 +281,7 @@ function Stage(props: { children: (name: string) => JSX.Element }) {
       >
         <For each={chain}>
           {(block, index) => (
-            <section class="page" aria-hidden={block.id !== chosen()}>
+            <section class="stand" aria-hidden={block.id !== chosen()}>
               <Show when={Math.abs(index() - place()) <= 1 && kind(block.kind)} keyed>
                 {(kind) => (
                   <div class="standing">
@@ -321,11 +319,11 @@ function ReadOut() {
   );
 }
 
-const Reading = (props: { hold: Hold }) => (
+const Reading = (properties: { hold: Hold }) => (
   <>
-    <span>{props.hold.range.title}</span>
+    <span>{properties.hold.range.title}</span>
     <p>
-      <For each={props.hold.also ? [props.hold, props.hold.also] : [props.hold]}>
+      <For each={properties.hold.also ? [properties.hold, properties.hold.also] : [properties.hold]}>
         {({ range, value }) => (
           <b classList={{ word: range.choices.length > 0 }}>
             {describe(range, value())[0]}
@@ -337,8 +335,8 @@ const Reading = (props: { hold: Hold }) => (
   </>
 );
 
-function Typed(props: { hold: Hold }) {
-  const { range, set, value } = props.hold;
+function Typed(properties: { hold: Hold }) {
+  const { range, set, value } = properties.hold;
   let input!: HTMLInputElement;
   let done = false;
   const finish = (keep: boolean) => {
@@ -348,6 +346,7 @@ function Typed(props: { hold: Hold }) {
     if (keep && Number.isFinite(to)) set(limit(to, range.min, range.max));
     setTyping();
   };
+  layer(() => finish(false));
   onMount(() => {
     input.focus();
     input.select();
@@ -392,8 +391,8 @@ function Typed(props: { hold: Hold }) {
   );
 }
 
-function Choices(props: { hold: Hold }) {
-  const range = () => props.hold.range;
+function Choices(properties: { hold: Hold }) {
+  const range = () => properties.hold.range;
   const notes = () => range().name.startsWith(parameters.sync);
   return (
     <Sheet title={range().title} close={() => setChoosing()}>
@@ -402,9 +401,9 @@ function Choices(props: { hold: Hold }) {
           {(choice, index) => (
             <button
               type="button"
-              aria-pressed={index() === Math.round(props.hold.value() - range().min)}
+              aria-pressed={index() === Math.round(properties.hold.value() - range().min)}
               onClick={() => {
-                props.hold.set(range().min + index());
+                properties.hold.set(range().min + index());
                 setChoosing();
               }}
             >
@@ -467,6 +466,7 @@ function Tempo() {
 function Overview() {
   let from = 0;
   const close = () => setOverview(false);
+  layer(close);
   return (
     <div class="overview">
       <h2>Your board</h2>
@@ -481,6 +481,7 @@ function Overview() {
           close();
         }}
         add={(place) => setPicking({ place })}
+        levels={() => setLevels(true)}
       />
       <button
         type="button"
@@ -532,7 +533,7 @@ function Empty() {
   );
 }
 
-function Missing() {
+function NoPedal() {
   return (
     <div class="no-pedal">
       <div class="unplugged">
@@ -544,7 +545,7 @@ function Missing() {
         when={unknown()}
         fallback={
           <>
-            <h2>Looking for the pedal</h2>
+            <h2>Looking for the pedal…</h2>
             <p>Turn StomPi on and keep the phone near it.</p>
           </>
         }

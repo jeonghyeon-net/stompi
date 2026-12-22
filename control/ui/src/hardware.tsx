@@ -27,7 +27,7 @@ const glow: Record<string, string> = {
 };
 
 /** A rendered part, its middle at the middle of the element around it. */
-export function Picture(props: {
+export function Picture(properties: {
   of: string;
   /** That of the control; without it the part has its own. */
   size?: number;
@@ -37,14 +37,15 @@ export function Picture(props: {
   layers?: string[];
   tint?: string;
 }) {
-  const part = () => parts[props.of] as Part;
-  const scale = () => (props.scale ?? 1) * (props.size ? props.size / (part().ref ?? props.size) : 1);
+  const part = () => parts[properties.of] as Part;
+  const scale = () =>
+    (properties.scale ?? 1) * (properties.size ? properties.size / (part().ref ?? properties.size) : 1);
   const size = (points: number) => `${points * scale()}px`;
   const picture = (layer: Layer): JSX.CSSProperties => {
     const { frames = 1, columns = 1, start = 0, step = 0, turn } = layer;
-    const angle = props.angle ?? 0;
+    const angle = properties.angle ?? 0;
     const steps = step ? Math.round((angle - start) / step) : 0;
-    const frame = step ? ((steps % frames) + frames) % frames : Math.min(frames - 1, props.frame ?? 0);
+    const frame = step ? ((steps % frames) + frames) % frames : Math.min(frames - 1, properties.frame ?? 0);
     const rest = turn === "free" ? angle : turn === "frames" ? angle - start - steps * step : 0;
     const share = (index: number, count: number) => (count > 1 ? `${(100 * index) / (count - 1)}%` : "0");
     const rows = Math.ceil(frames / columns);
@@ -56,15 +57,15 @@ export function Picture(props: {
     };
   };
   return (
-    <span class="part" style={{ width: size(part().w), height: size(part().h) }}>
-      <For each={props.layers ?? Object.keys(part().layers)}>
+    <span class="rendering" style={{ width: size(part().w), height: size(part().h) }}>
+      <For each={properties.layers ?? Object.keys(part().layers)}>
         {(name) => (
           <>
             <Show when={part().layers[name].tint}>
               {(tint) => (
                 <i
                   class="tint"
-                  style={{ width: size(tint()), height: size(tint()), background: caps[props.tint ?? "red"] }}
+                  style={{ width: size(tint()), height: size(tint()), background: caps[properties.tint ?? "red"] }}
                 />
               )}
             </Show>
@@ -77,14 +78,14 @@ export function Picture(props: {
 }
 
 /** A lamp and its glow. */
-export function Lamp(props: { colour: string; on: boolean; jewel: boolean }) {
-  const frame = () => Math.max(0, lights.colours.indexOf(props.colour));
-  const kind = () => (props.jewel ? "jewel" : "led");
+export function Lamp(properties: { color: string; on: boolean; jewel: boolean }) {
+  const frame = () => Math.max(0, lights.colours.indexOf(properties.color));
+  const kind = () => (properties.jewel ? "jewel" : "led");
   return (
     <span
       class="lamp"
-      classList={{ lit: props.on }}
-      style={{ "--glow": glow[props.colour] ?? glow.red, "--across": `${parts[kind()]?.d ?? 18}px` }}
+      classList={{ lit: properties.on }}
+      style={{ "--glow": glow[properties.color] ?? glow.red, "--across": `${parts[kind()]?.d ?? 18}px` }}
     >
       <Picture of={kind()} layers={["off"]} frame={frame()} />
       <Picture of={kind()} layers={["on"]} frame={frame()} />
@@ -93,8 +94,8 @@ export function Lamp(props: { colour: string; on: boolean; jewel: boolean }) {
 }
 
 /** A level meter. The pedal does not tell a block's level, so the needle rests. */
-export const Meter = (props: { width: number }) => (
-  <span class="meter">
-    <Picture of="meter" scale={props.width / (parts.meter?.w ?? 236)} />
+export const Meter = (properties: { width: number }) => (
+  <span class="level-meter">
+    <Picture of="meter" scale={properties.width / (parts.meter?.w ?? 236)} />
   </span>
 );

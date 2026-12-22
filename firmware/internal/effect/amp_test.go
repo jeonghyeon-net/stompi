@@ -1,6 +1,7 @@
 package effect
 
 import (
+	"bytes"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -61,6 +62,64 @@ func TestAmp(t *testing.T) {
 	}
 }
 
+// withLevel returns the A2 model with more in its metadata.
+func withLevel(t *testing.T, more string) Block {
+	data, err := os.ReadFile("../nam/testdata/core_example_A2.nam")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := Find("amp").New()
+	if err := b.(Loader).Load("A2.nam", bytes.Replace(data, []byte(`"input_level_dbu"`), []byte(more+`"input_level_dbu"`), 1)); err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestNAMKnobs(t *testing.T) {
+	knobs(t, Find("amp"), func(string) Block { return withLevel(t, `"output_level_dbu": 12.3, `) }, map[string]map[string]float32{
+		"dbu": {"calibrate": 1, "normalize": 0},
+	}, "size")
+}
+
+// A dry sound must meet the model's in time: half of each is no quieter than
+// either would be.
+func TestNAMMix(t *testing.T) {
+	k, b := a2(t)
+	t.Logf("%d frames late, turned %g", b.(*amp).late, b.(*amp).sign)
+	in := guitar(2, 110, 220)
+	at := func(mix float32) float64 {
+		_, b := a2(t)
+		return rms(play(b, k, in, func(_ int, p []float32) { p[k.index("mix")], p[k.index("input")] = mix, -24 }))
+	}
+	if dry, half, wet := at(0), at(50), at(100); half < 1.2*max(dry, wet) {
+		t.Errorf("dry %.3f, wet %.3f, both %.3f", dry, wet, half)
+	} else if d := math.Abs(dry - rms(in)); d > 1e-3 {
+		t.Errorf("without the model it is %.3f, not %.3f", dry, rms(in))
+	}
+}
+
+// What comes out must not depend on how the sound is cut into blocks.
+func TestNAMBlocks(t *testing.T) {
+	in := guitar(1, 110, 82.4)
+	var want []float32
+	for _, frames := range []int{32, 16, 64, 7} {
+		k, b := a2(t)
+		p, out := k.Defaults(), append([]float32(nil), in...)
+		p[k.index("bass")], p[k.index("gate")], p[k.index("mix")] = 8, -40, 60
+		for n := 0; n < len(out); n += frames {
+			b.Process(out[n:min(n+frames, len(out))], p, &Context{Tempo: 120})
+		}
+		if want == nil {
+			want = out
+		}
+		for i := range out {
+			if d := math.Abs(float64(out[i] - want[i])); d > 1e-4 {
+				t.Fatalf("in blocks of %d, frame %d is %g off", frames, i, d)
+			}
+		}
+	}
+}
+
 // step is the largest change from a frame to the next in the 100 ms from
 // frame at.
 func step(x []float32, at int) (most float64) {
@@ -84,6 +143,10 @@ func TestAmpDoesNotClick(t *testing.T) {
 		{"size", 3, 1, 0},
 		{"input", 0, 0, 12},
 		{"input", 0, 6, -12},
+		{"bass", 4, 0, 10},
+		{"mix", 10, 100, 0},
+		{"tight", 9, 20, 800},
+		{"normalize", 2, 1, 0},
 	} {
 		run := func(at int) []float32 {
 			k, b := a2(t)

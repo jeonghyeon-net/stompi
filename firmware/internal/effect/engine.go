@@ -97,10 +97,11 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	copy(dry, l)
 	target := float32(1)
 	if next := e.next.Load(); next != nil {
-		p := next.chain.plan(time.Duration(n) * time.Second / Rate)
+		block := time.Duration(n) * time.Second / Rate
+		p := next.chain.plan(block)
 		// a chain may also become slower while it plays, by a knob
 		switch changed := next.chain != e.crew.chain; {
-		case !changed && p.stages <= e.crew.stages:
+		case !changed && next.chain.slowest(e.crew.plan)-next.chain.slowest(p) < block/5:
 		case e.level == 0 || changed && !next.dip && p.stages == 1 && e.crew.stages <= 1:
 			e.crew.take(next.chain, p)
 		default:

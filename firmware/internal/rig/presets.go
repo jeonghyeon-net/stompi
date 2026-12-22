@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jeonghyeon-net/go-raspi5/kv"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/service"
@@ -79,6 +80,78 @@ func (r *Rig) Delete(_ context.Context, q *proto.PresetRequest) (*emptypb.Empty,
 		r.state.Change(func(n *proto.RigState) { n.Preset = -1 })
 	}
 	return service.Answer(r.list())
+}
+
+func (r *Rig) RenamePreset(_ context.Context, request *proto.SaveRequest) (*emptypb.Empty, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	presets, err := r.presets()
+	if err != nil {
+		return service.Answer(err)
+	}
+	if request.Place >= places || presets[request.Place] == nil || request.Name == "" {
+		return service.Answer(errors.New("no such preset"))
+	}
+	preset := presets[request.Place]
+	preset.Name = request.Name
+	if err := r.put(int(request.Place), preset); err != nil {
+		return service.Answer(err)
+	}
+	return service.Answer(r.list())
+}
+
+func (r *Rig) MovePreset(_ context.Context, request *proto.MovePresetRequest) (*emptypb.Empty, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return service.Answer(r.movePreset(int(request.From), int(request.To)))
+}
+
+func (r *Rig) movePreset(from, to int) error {
+	presets, err := r.presets()
+	if err != nil {
+		return err
+	}
+	if from >= places || to >= places || presets[from] == nil || presets[to] == nil {
+		return errors.New("no such preset")
+	}
+	step := 1
+	if to < from {
+		step = -1
+	}
+	var all kv.Batch
+	now, loaded := int(r.state.Get().Preset), -1
+	move := func(preset *proto.Preset, from, to int) error {
+		if from == now {
+			loaded = to
+		}
+		data, err := protobuf.Marshal(preset)
+		all.Put(key(to), data)
+		return err
+	}
+	free := from
+	for place := from; place != to; {
+		place += step
+		if presets[place] == nil {
+			continue
+		}
+		if err := move(presets[place], place, free); err != nil {
+			return err
+		}
+		free = place
+	}
+	if err := move(presets[from], from, to); err != nil {
+		return err
+	}
+	if loaded >= 0 {
+		all.Put("preset", []byte{byte(loaded)})
+	}
+	if err := r.db.Write(&all); err != nil {
+		return err
+	}
+	if loaded >= 0 {
+		r.state.Change(func(n *proto.RigState) { n.Preset = int32(loaded) })
+	}
+	return r.list()
 }
 
 func (r *Rig) put(place int, p *proto.Preset) error {

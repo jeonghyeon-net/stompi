@@ -29,6 +29,12 @@ var tanhConstants = newConstants(0)
 //go:noescape
 func gemm(y *float32, ys int, c *float32, cs int, f *float32, at, ahead *int32, shape *run, runs int, w, b *float32, rows int, sum *float32, slope float32)
 
+// dots is gemm for one row of y, whose weights are those of each input in turn,
+// up to a multiple of four in each run.
+//
+//go:noescape
+func dots(y *float32, ys int, f *float32, at *int32, shape *run, runs int, w, b *float32)
+
 // activate applies a leaky ReLU, as max(x, slope·x) for slopes from 0 to 1, or
 // fastTanh to n numbers of z, a multiple of 8, and adds them to those of s when
 // it is not nil.
