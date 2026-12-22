@@ -9,9 +9,10 @@ import (
 // longest is the most seconds of an impulse response that are read.
 const longest = 30
 
-// ReadImpulse reads an impulse response of one or two channels from a WAV file
-// and readies it for a Convolver: at the rate, without the silence before and
-// after it, and as loud as any other.
+// ReadImpulse reads an impulse response of one, two or four channels from a WAV
+// file and readies it for a Convolver: at the rate, without the silence before
+// and after it, and as loud as any other. The four are from left to left, from
+// left to right, from right to left and from right to right.
 func ReadImpulse(data []byte) ([][]float32, error) {
 	channels, rate, err := ReadWAV(data, longest)
 	if err != nil {
@@ -26,9 +27,15 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 			peak = max(peak, v, -v)
 		}
 	}
-	if peak == 0 {
+	if peak < 1e-20 {
 		return nil, errors.New("the impulse response is silent")
 	}
+	for _, x := range channels {
+		for i := range x {
+			x[i] /= peak // which may be anything in floating point
+		}
+	}
+	peak = 1
 	start, end := math.MaxInt, 0
 	for _, x := range channels {
 		// from 4 frames at the rate before it rises above -60 dB, which keeps
@@ -71,7 +78,8 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 // 5 kHz falling by 1.5 dB an octave, about the spectrum of a guitar, so that
 // cabinets play a guitar about as loud as each other and as the guitar
 // alone. On all the energy, as on white noise, a dark cabinet would come out
-// louder than a bright one, and on pink noise quieter.
+// louder than a bright one, and on pink noise quieter. Each side of four
+// channels gets two of them.
 func loudness(channels [][]float32) float64 {
 	const n = 8192
 	fft, frame, spectrum := NewFFT(n), make([]float32, n), make([]float32, n)
@@ -91,7 +99,7 @@ func loudness(channels [][]float32) float64 {
 			power += sum / weight
 		}
 	}
-	return max(math.Sqrt(power/float64(len(channels))), 1e-9)
+	return max(math.Sqrt(power/float64(min(len(channels), 2))), 1e-9)
 }
 
 // Resample reads a sound at another speed: step frames of x for each that it
