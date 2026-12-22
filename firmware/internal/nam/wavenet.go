@@ -200,7 +200,7 @@ func (a *array) parse() error {
 		}
 	}
 	seconds := make([]json.RawMessage, n)
-	if len(a.SecondaryActivation) > 0 {
+	if len(a.SecondaryActivation) > 0 && len(a.GatingMode) > 0 { // before there were modes, it was a sigmoid
 		if seconds, err = list(a.SecondaryActivation, n); err != nil {
 			return err
 		}

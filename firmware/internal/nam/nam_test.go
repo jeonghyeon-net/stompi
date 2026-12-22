@@ -316,12 +316,29 @@ func TestRates(t *testing.T) {
 }
 
 func FuzzLoad(f *testing.F) {
-	for _, name := range []string{"slimmable", "convolution", "linear"} {
-		data, err := os.ReadFile("testdata/" + name + ".nam")
+	for _, name := range []string{"slimmable.nam", "convolution.nam", "linear.nam", "aida_x_lstm.json", "aida_x_gru.json", "aida_x_layers.json",
+		"proteus_lstm.json", "proteus_gru.json", "older_wavenet.json"} {
+		data, err := os.ReadFile("testdata/" + name)
 		if err != nil {
 			f.Fatal(err)
 		}
-		f.Add(data[:min(len(data), 4000)])
+		f.Add(data[:min(len(data), 5000)])
 	}
-	f.Fuzz(func(t *testing.T, data []byte) { _, _ = Load(data) })
+	f.Add([]byte(`{"version":"0.7.0","architecture":"LSTM","config":{"input_size":1,"hidden_size":1,"num_layers":1},"weights":[1,2,3,4,5,6,7,8,0,1,0,0,0,0,1,0.5]}`))
+	f.Add([]byte(`{"version":"0.7.0","sample_rate":44100,"architecture":"WaveNet","config":{"layers":[{"input_size":1,"condition_size":1,"channels":1,` +
+		`"kernel_size":2,"dilations":[1],"activation":"Tanh","head_size":1,"gating_mode":"gated","conv_pre_film":{"active":true}}]},"weights":[1,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8]}`))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		start := time.Now()
+		model, err := Load(data)
+		if err == nil {
+			var right []float32
+			if model.Outputs() == 2 {
+				right = make([]float32, 100)
+			}
+			model.Process(make([]float32, 100), right)
+		}
+		if took := time.Since(start); took > 5*time.Second {
+			t.Errorf("it takes %v", took)
+		}
+	})
 }

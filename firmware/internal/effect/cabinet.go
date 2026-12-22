@@ -28,19 +28,20 @@ func init() {
 }
 
 // cabinet plays the sound through the impulse response of a speaker cabinet
-// and a microphone, one for each side when the file is stereo. The responses
+// and a microphone, one for each side when the file is stereo, or four from each side to each. The responses
 // are made as loud as each other on load. Distance moves the microphone away:
 // it takes the lows that a close one adds, and the highs that the air takes.
 type cabinet struct {
 	responses
-	low, high  [2]section
-	resonance  [2]section
-	presence   [2]section
-	near, air  [2]section
-	gain, mix  ease
-	mixes      [MaxFrames]float32
-	gains      [MaxFrames]float32
-	dry, right [MaxFrames]float32
+	low, high [2]section
+	resonance [2]section
+	presence  [2]section
+	near, air [2]section
+	gain, mix ease
+	mixes     [MaxFrames]float32
+	gains     [MaxFrames]float32
+	dry       [2][MaxFrames]float32
+	right     [MaxFrames]float32
 }
 
 func (c *cabinet) Load(_ string, data []byte) error {
@@ -64,7 +65,7 @@ func (c *cabinet) Load(_ string, data []byte) error {
 	return nil
 }
 
-func (c *cabinet) stereo() bool { return len(c.play) == 2 }
+func (c *cabinet) stereo() bool { return len(c.play) > 1 }
 
 func (c *cabinet) Process(x, p []float32, _ *Context) {
 	if len(c.play) == 0 {
@@ -96,9 +97,11 @@ func (c *cabinet) process(p []float32, sides ...[]float32) {
 		mixes[i], gains[i] = c.mix.next(mix), c.gain.next(gain)
 	}
 	for s, x := range sides {
-		dry := c.dry[:n]
-		copy(dry, x)
-		c.play[s].Process(x)
+		copy(c.dry[s][:], x)
+	}
+	c.convolve(sides...)
+	for s, x := range sides {
+		dry := c.dry[s][:n]
 		c.low[s].aim(highPass, p[1], math.Sqrt2/2, 0)
 		c.high[s].aim(lowPass, p[2], math.Sqrt2/2, 0)
 		c.resonance[s].aim(bell, 90, 1, p[4])

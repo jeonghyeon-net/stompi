@@ -34,17 +34,20 @@ type line struct {
 }
 
 func (m *memory) line(rows, back int) *line {
+	if rows < 1 || back < 0 || back > most || rows > most/(back+MaxFrames+3) {
+		panic(errTooBig)
+	}
 	// the kernels write four rows at a time, so up to three frames too far
 	l := &line{at: len(m.f), rows: rows, step: rows, back: back, span: back + MaxFrames + 3, steady: make([]float32, rows)}
 	if back < 64 || rows > 4 {
 		l.step = (rows + 3) &^ 3 // what a kernel has just written is quicker to read in whole fours
 	}
-	if rows < 1 || back < 0 || rows > most/l.span {
-		panic("it is too large")
-	}
 	size := l.span * l.step
 	if back > 0 {
 		size += tile * l.step
+	}
+	if len(m.f)+size > most {
+		panic(errTooBig)
 	}
 	m.f = append(m.f, make([]float32, size+4)...)
 	m.lines = append(m.lines, l)
@@ -176,6 +179,13 @@ func (m *memory) product(p product, taps []int, w, with func(r, i, t int) float3
 // pack puts biases and weights in the order of gemm, or of dots, and says where.
 func (m *memory) pack(rows int, dot bool, shape []run, w func(r, i, j int) float32, b func(r int) float32) (int, int) {
 	biases := len(m.w)
+	inputs := 1
+	for _, s := range shape {
+		inputs += int(s.n)
+	}
+	if len(m.w)+rows*inputs > mostWeights {
+		panic(errTooBig)
+	}
 	for r := range (rows + 3) &^ 3 {
 		if r < rows && b != nil {
 			m.w = append(m.w, b(r))

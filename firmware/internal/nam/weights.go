@@ -15,11 +15,10 @@ type weights struct {
 
 func (r *weights) take(n int) []float32 {
 	if n < 0 || n > most {
-		panic("it is too large")
+		panic(errTooBig)
 	}
 	if r.at+n > len(r.w) {
-		r.at = len(r.w) + 1
-		return make([]float32, n)
+		panic(fmt.Sprintf("its %d weights are too few for its configuration", len(r.w)))
 	}
 	s := r.w[r.at : r.at+n]
 	r.at += n
@@ -91,27 +90,43 @@ func lift(data []byte) (rest []byte, lists [][]float32, err error) {
 			continue
 		}
 		rest = fmt.Append(append(rest, data[at:j]...), len(lists))
-		list := []float32{}
-		j = space(j + 1)
-		for more := j < len(data) && data[j] != ']'; more; {
-			v, n := number(data[j:])
-			if n == 0 {
-				return nil, nil, fmt.Errorf("weight %d is no number", len(list))
-			}
-			list = append(list, v)
-			if j = space(j + n); j < len(data) && data[j] == ',' {
-				j = space(j + 1)
-			} else {
-				more = false
-			}
-		}
-		if j >= len(data) || data[j] != ']' {
-			return nil, nil, errors.New("the weights do not end")
+		list, n, err := numbers(data[j:])
+		if err != nil {
+			return nil, nil, err
 		}
 		lists = append(lists, list)
-		at, i = j+1, j
+		at, i = j+n, j+n-1
 	}
 	return append(rest, data[at:]...), lists, nil
+}
+
+// numbers reads an array of numbers, or of arrays of them, which may be in
+// quotes, one after the other. It returns how many bytes it is long.
+func numbers(data []byte) (list []float32, length int, err error) {
+	list = []float32{}
+	depth := 0
+	for i := 0; i < len(data); {
+		switch data[i] {
+		case '[':
+			depth++
+			i++
+		case ']':
+			i++
+			if depth--; depth == 0 {
+				return list, i, nil
+			}
+		case ' ', '\n', '\r', '\t', ',', '"':
+			i++
+		default:
+			v, n := number(data[i:])
+			if n == 0 {
+				return nil, 0, fmt.Errorf("weight %d is no number", len(list))
+			}
+			list = append(list, v)
+			i += n
+		}
+	}
+	return nil, 0, errors.New("the weights do not end")
 }
 
 // number reads a number of JSON, n bytes long, or 0 when there is none.

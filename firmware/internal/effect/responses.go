@@ -10,9 +10,10 @@ import (
 // responses plays the channels of an impulse response, and shapes them anew
 // when knobs for that turn: away from the audio loop, since it takes a while.
 type responses struct {
-	file [][]float32
-	play []*dsp.Convolver
-	make func(h []float32, p []float32) []float32
+	file   [][]float32
+	play   []*dsp.Convolver
+	make   func(h []float32, p []float32) []float32
+	across [2][MaxFrames]float32
 
 	knobs [8]float32 // that the responses were last made for
 	count int
@@ -69,6 +70,30 @@ func (r *responses) shape(p ...float32) {
 		r.busy = true
 	default:
 		r.count = 0 // later
+	}
+}
+
+// convolve plays both sides through the response, or one. In a file of four
+// channels each side goes to both: left to left, left to right, right to left
+// and right to right.
+func (r *responses) convolve(sides ...[]float32) {
+	if len(r.play) < 4 {
+		for i, x := range sides {
+			r.play[i].Process(x)
+		}
+		return
+	}
+	left, right := sides[0], sides[1]
+	n := len(left)
+	toRight, toLeft := r.across[0][:n], r.across[1][:n]
+	copy(toRight, left)
+	copy(toLeft, right)
+	for i, x := range [4][]float32{left, toRight, toLeft, right} {
+		r.play[i].Process(x)
+	}
+	for i := range n {
+		left[i] += toLeft[i]
+		right[i] += toRight[i]
 	}
 }
 
