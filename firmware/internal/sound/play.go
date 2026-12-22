@@ -1,4 +1,4 @@
-//go:build tamago
+//go:build tamago && !latency
 
 package sound
 
@@ -39,29 +39,3 @@ func (s *Sound) Play() error {
 		}
 	}
 }
-
-// Dropouts counts the blocks that came or went too late.
-func (s *Sound) Dropouts() uint64 {
-	stream := s.stream.Load()
-	if stream == nil {
-		return 0
-	}
-	return stream.Overruns() + stream.Underruns()
-}
-
-// Load is the share of a block's time that the effects take.
-func (s *Sound) Load() (mean, most float32) { return s.engine.Load() }
-
-// Input is the loudest input since the last Load, from 0 to 1.
-func (s *Sound) Input() float32 { return s.engine.Input() }
-
-// Crew returns how many stages the audio loop had to do for its helpers, the
-// longest that it waited for one, in blocks, and how many blocks were silent
-// while the cores fetched a chain.
-func (s *Sound) Crew() (alone uint64, held float32, fetches uint64) { return s.engine.Crew() }
-
-// Silence is for how long the guitar has not been played, and nothing has rung on.
-func (s *Sound) Silence() time.Duration { return s.engine.Silence() }
-
-// Faults counts the blocks in which the effects made a number that is not one.
-func (s *Sound) Faults() uint64 { return s.engine.Faults() }

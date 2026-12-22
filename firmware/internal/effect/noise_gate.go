@@ -5,9 +5,9 @@ func init() {
 		About: "Silence between the notes",
 		New:   func() Block { return linked(&noiseGate{}) },
 		Parameters: []Parameter{
-			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -70, Max: 0, Default: -34},
+			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -70, Max: 0, Default: -32},
 			{Name: "hysteresis", Title: "Hysteresis", Unit: "dB", Min: 0, Max: 24, Default: 4},
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.1, Max: 200, Default: 1, Log: true},
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.1, Max: 200, Default: 0.3, Log: true},
 			{Name: "hold", Title: "Hold", Unit: "ms", Min: 0, Max: 500, Default: 20},
 			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 2000, Default: 60, Log: true},
 			{Name: "range", Title: "Range", Unit: "dB", Min: -60, Max: 0, Default: -60},
@@ -15,9 +15,10 @@ func init() {
 }
 
 // noiseGate silences the sound between notes. It opens when the level of the
-// last 5 ms rises above the threshold, and closes once it has stayed below
-// the threshold less the hysteresis for the hold, which keeps it from
-// chattering on a note that dies. Its gain moves in dB, as a sound fades.
+// last 5 ms rises above the threshold, or at once when a pick goes far above
+// it, and closes once it has stayed below the threshold less the hysteresis for
+// the hold, which keeps it from chattering on a note that dies. Its gain moves
+// in dB, as a sound fades.
 type noiseGate struct {
 	power float32 // the mean of the square, over about 5 ms
 	open  bool
@@ -31,7 +32,7 @@ func (g *noiseGate) gains(out, left, right, knobs []float32) {
 	shut := open * fromDecibels(-2*knobs[1])
 	attack, release := pace(knobs[2]), pace(knobs[4])
 	hold := int(knobs[3] / 1000 * Rate)
-	const detect = 1.0 / (0.005 * Rate)
+	const detect, pick = 1.0 / (0.005 * Rate), 10
 	if g.gain == 0 {
 		g.level, g.gain = knobs[5], fromDecibels(knobs[5])
 	}
@@ -39,7 +40,7 @@ func (g *noiseGate) gains(out, left, right, knobs []float32) {
 		v := louder(left[i], right[i])
 		g.power += detect * (v*v - g.power)
 		switch {
-		case g.power > open:
+		case g.power > open || v*v > pick*open:
 			g.open, g.held = true, 0
 		case g.open && g.power < shut:
 			g.held++

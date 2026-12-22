@@ -157,7 +157,7 @@ func (a *neuralAmpModeler) play(samples, right, knobs []float32) {
 		threshold = off
 	}
 	gains := a.gains[:len(samples)]
-	a.gate.gains(gains, samples, samples, []float32{threshold, 4, 1, 20, 60, -60})
+	a.gate.gains(gains, samples, samples, []float32{threshold, 4, 0.3, 20, 60, -60})
 	decibels := knobs[0]
 	if level, ok := a.model.InputLevel(); ok && choice(knobs[11], 2) == 1 {
 		decibels += knobs[12] - level
