@@ -17,9 +17,10 @@ func init() {
 	for _, knob := range []string{"note", "scale"} {
 		setup("sitar", knob, map[string]float32{"strings": 100, "scale": 0, "buzz": 0})
 	}
-	for _, knob := range []string{"note", "chord", "shape", "damping"} {
+	for _, knob := range []string{"note", "shape", "damping"} {
 		setup("comb", knob, map[string]float32{"mix": 100})
 	}
+	setup("comb", "chord", map[string]float32{"mix": 100, "note": 4})
 	for _, kind := range []string{"ladder", "talk-box"} {
 		setup(kind, "rate", map[string]float32{"oscillator": 100})
 		setup(kind, "sync", map[string]float32{"oscillator": 100})
@@ -217,5 +218,18 @@ func TestSequencerTime(t *testing.T) {
 	runBlock(t, kind, sequencer, make([]float32, 2*Rate), 120, map[string]float32{"sync": note("1/8"), "steps": 16})
 	if n := (sequencer.step - from + 16) % 16; n != 8 {
 		t.Errorf("%d steps in two seconds, want 8", n)
+	}
+}
+
+// The strings that ring along do so with every note, whatever the key.
+func TestStringsRingInEveryKey(t *testing.T) {
+	for _, name := range []string{"comb", "sitar"} {
+		for half := range 12 {
+			note := guitar(1, 110*math.Exp2(float64(half)/12))
+			out := run(t, name, append(note, make([]float32, Rate/2)...), 120, nil)
+			if decibels := 20 * math.Log10(rootMeanSquare(out[len(out)-Rate/4:])/rootMeanSquare(note)); decibels < -32 {
+				t.Errorf("%s: %d half steps above A only %.1f dB rings on", name, half, decibels)
+			}
+		}
 	}
 }
