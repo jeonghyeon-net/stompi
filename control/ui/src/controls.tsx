@@ -57,13 +57,43 @@ export function Bar(properties: { hold: Hold; tall?: boolean }) {
   );
 }
 
-/** A switch, a few words side by side, or one of many with the ones beside it a tap away. */
+const [from, sweep] = [135, 270]; // degrees, where a knob begins and how far it turns
+const spot = (part: number, radius: number) => {
+  const angle = ((from + sweep * part) * Math.PI) / 180;
+  return `${32 + radius * Math.cos(angle)} ${32 + radius * Math.sin(angle)}`;
+};
+const arc = (start: number, end: number) =>
+  `M${spot(start, 28)}A28 28 0 ${(end - start) * sweep > 180 ? 1 : 0} 1 ${spot(end, 28)}`;
+
+/** A knob, with its value above it where no finger covers it. */
+export function Knob(properties: { hold: Hold }) {
+  const { hold } = properties;
+  const { range } = hold;
+  const middle = range.min < 0 && range.max > 0 ? -range.min / (range.max - range.min) : 0;
+  const now = () => portion(hold);
+  return (
+    <div class="control cell knob" {...slide(hold, true)} {...spoken(hold)}>
+      <span>{range.title}</span>
+      <Value hold={hold} />
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path d={arc(0, 1)} />
+        <Show when={Math.abs(now() - middle) > 0.002}>
+          <path class="lit" d={arc(Math.min(now(), middle), Math.max(now(), middle))} />
+        </Show>
+        <circle cx="32" cy="32" r="20" />
+        <path class="hand" d={`M${spot(now(), 9)}L${spot(now(), 18)}`} />
+      </svg>
+    </div>
+  );
+}
+
+/** A switch, a few words side by side, or one of many from a list. */
 export function Choice(properties: { hold: Hold }) {
   const { hold } = properties;
   const { title, choices } = hold.range;
   if (choices.join() === "off,on")
     return (
-      <div class="control">
+      <div class="control cell">
         <span>{title}</span>
         <Switch title={title} on={chosen(hold) === 1} set={(on) => choose(hold, +on)} />
       </div>
@@ -72,6 +102,7 @@ export function Choice(properties: { hold: Hold }) {
     return (
       <div
         class="control words"
+        classList={{ short: `${title}${choices.join("")}`.length < 28 && choices.length < 4 }}
         style={{
           "--across":
             choices.length === 4 && choices.join().length > 28
@@ -100,23 +131,11 @@ export function Choice(properties: { hold: Hold }) {
       </div>
     );
   return (
-    <div class="control many">
-      <button type="button" class="open" onClick={() => setAsked(hold)}>
-        <span>{title}</span>
-        <Value hold={hold} />
-      </button>
-      <button
-        type="button"
-        class="tool"
-        aria-label={`${title}: previous`}
-        onClick={() => choose(hold, chosen(hold) - 1)}
-      >
-        <Icon name="back" />
-      </button>
-      <button type="button" class="tool" aria-label={`${title}: next`} onClick={() => choose(hold, chosen(hold) + 1)}>
-        <Icon name="next" />
-      </button>
-    </div>
+    <button type="button" class="control cell many" onClick={() => setAsked(hold)}>
+      <span>{title}</span>
+      <Value hold={hold} />
+      <Icon name="list" />
+    </button>
   );
 }
 

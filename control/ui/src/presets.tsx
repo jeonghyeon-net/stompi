@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Strip } from "./gear";
 import { type Action, Away, ask, Icon, Missing, name, Search, Sheet, setTab } from "./parts";
-import { act, library, presetName, rig, rigState } from "./state";
+import { act, library, presetName, rig, rigState, throttle } from "./state";
 import "./presets.css";
 
 const names = () => library()?.presets ?? [];
@@ -11,7 +11,10 @@ const places = () => names().flatMap((text, place) => (text ? [place] : []));
 export const gear = (place: number) => library()?.gear[place]?.kinds ?? [];
 const now = () => rigState()?.chain.map((block) => block.kind) ?? [];
 
-export const [stage, setStage] = createSignal(false);
+const [wanted, setWanted] = createSignal<number>(); // ahead of the pedal, for fast steps
+export const playing = () => wanted() ?? current();
+export const arrived = () => void (current() === wanted() && setWanted());
+
 const [saving, setSaving] = createSignal(false);
 export const save = () => setSaving(true);
 
@@ -30,22 +33,30 @@ export function load(place: number) {
 }
 
 /** The preset before or after the one that plays, around the end. */
-export function near(by: 1 | -1, from = current()) {
+export function near(by: 1 | -1, from = playing()) {
   const all = places();
   const at = all.indexOf(from);
   return at < 0 ? all.at(by < 0 ? -1 : 0) : all[(at + by + all.length) % all.length];
 }
 
-export function step(by: 1 | -1) {
+const jump = throttle((place) =>
+  rig.load({ place }).catch((problem) => {
+    setWanted();
+    throw problem;
+  }),
+);
+
+/** While the feet play, changes that were not saved go without a question. */
+export function step(by: 1 | -1, live: boolean) {
   const to = near(by);
-  if (to !== undefined && to !== current()) load(to);
+  if (to === undefined || to === playing()) return;
+  if (rigState()?.changed && !live) return load(to);
+  setWanted(to);
+  jump(to);
 }
 
 function menu(place: number) {
   const title = presetName(place);
-  const all = places();
-  const at = all.indexOf(place);
-  const move = (to: number) => act(() => rig.movePreset({ from: place, to }));
   const actions: Action[] = [
     {
       label: "Rename",
@@ -53,29 +64,17 @@ function menu(place: number) {
       run: () => name("Rename", title, "Rename", (text) => act(() => rig.renamePreset({ place, name: text }))),
     },
     {
-      label: "Save the board here",
-      icon: "save",
+      label: "Delete",
+      icon: "trash",
+      danger: true,
       run: () =>
         ask(
-          `Replace “${title}”?`,
-          [{ label: "Replace", danger: true, run: () => keep(place, title) }],
-          "It gets the board as it is now.",
+          `Delete “${title}”?`,
+          [{ label: "Delete", danger: true, run: () => act(() => rig.delete({ place })) }],
+          "It cannot be brought back.",
         ),
     },
   ];
-  if (at > 0) actions.push({ label: "Move up", icon: "up", run: () => move(all[at - 1]) });
-  if (at < all.length - 1) actions.push({ label: "Move down", icon: "down", run: () => move(all[at + 1]) });
-  actions.push({
-    label: "Delete",
-    icon: "trash",
-    danger: true,
-    run: () =>
-      ask(
-        `Delete “${title}”?`,
-        [{ label: "Delete", danger: true, run: () => act(() => rig.delete({ place })) }],
-        "It cannot be brought back.",
-      ),
-  });
   ask(title, actions);
 }
 
@@ -173,12 +172,6 @@ export function Presets() {
     <section class="page">
       <header>
         <h1>Presets</h1>
-        <button type="button" class="tool" aria-label="Stage view" disabled={!library()} onClick={() => setStage(true)}>
-          <Icon name="stage" />
-        </button>
-        <button type="button" class="tool" aria-label="Save as new" disabled={!library()} onClick={save}>
-          <Icon name="plus" />
-        </button>
       </header>
       <main ref={list}>
         <Search title="Search presets" value={words()} input={setWords} />
@@ -208,6 +201,9 @@ export function Presets() {
             )}
           </For>
         </div>
+        <Show when={places().length > 1 && !words()}>
+          <p class="dim center credit">Hold a preset to move it.</p>
+        </Show>
       </main>
     </section>
   );
@@ -288,7 +284,7 @@ function Card(properties: {
     return by ? `translateY(${by * stride()}px)` : undefined;
   };
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: holding is a shortcut, the menu moves it too
+    // biome-ignore lint/a11y/noStaticElementInteractions: only a finger moves it
     <div
       ref={card}
       class="preset"

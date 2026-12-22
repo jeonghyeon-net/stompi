@@ -4,8 +4,7 @@ import { render } from "solid-js/web";
 import { Board } from "./board";
 import { farewell, Icon, Questions, setTab, type Tab, tab, tuning } from "./parts";
 import { Pedal } from "./pedal";
-import { Presets, Saving, stage } from "./presets";
-import { Stage } from "./stage";
+import { Presets, Saving } from "./presets";
 import { rigState, toast, unknown } from "./state";
 import { Tones } from "./tones";
 import { Tuner } from "./tuner";
@@ -54,9 +53,6 @@ const App = () => (
         )}
       </For>
     </nav>
-    <Show when={stage()}>
-      <Stage />
-    </Show>
     <Show when={tuning()}>
       <Tuner />
     </Show>

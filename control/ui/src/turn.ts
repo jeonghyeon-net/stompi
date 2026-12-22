@@ -121,11 +121,14 @@ export const knock = (length: number) => navigator.vibrate?.(length);
 
 type Touch = PointerEvent & { currentTarget: HTMLElement };
 
+const travel = 220; // points of a drag that turn a knob all the way
+
 /**
- * Makes an element a slider: drag it sideways from anywhere on it, slowly for fine steps, or tap it to set it
- * precisely. A drag up or down scrolls the page, and a touch alone changes nothing.
+ * Makes an element a slider, or a knob: drag it, slowly for fine steps, or tap it to set it precisely. A slider
+ * turns sideways, and a drag up or down scrolls the page. A knob turns up and to the right. A touch alone changes
+ * nothing.
  */
-export function slide(hold: Hold) {
+export function slide(hold: Hold, round = false) {
   const range = hold.range;
   let last = { x: 0, y: 0, time: 0 };
   let place = 0;
@@ -145,9 +148,9 @@ export function slide(hold: Hold) {
   };
   const drag = (event: Touch) => {
     if (!state) return;
-    const across = event.clientX - last.x;
+    const across = event.clientX - last.x - (round ? event.clientY - last.y : 0);
     if (state === "touched") {
-      if (Math.abs(event.clientY - last.y) > 10) state = "";
+      if (!round && Math.abs(event.clientY - last.y) > 10) state = "";
       if (!state || Math.abs(across) < 6) return;
       state = "turning";
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -156,7 +159,7 @@ export function slide(hold: Hold) {
       speed = 0;
     } else {
       speed += (Math.abs(across) / Math.max(1, event.timeStamp - last.time) - speed) * 0.4;
-      go(place + (across * Math.min(1, 0.2 + speed * 4)) / event.currentTarget.clientWidth);
+      go(place + (across * Math.min(1, 0.2 + speed * 4)) / (round ? travel : event.currentTarget.clientWidth));
     }
     last = { x: event.clientX, y: event.clientY, time: event.timeStamp };
   };

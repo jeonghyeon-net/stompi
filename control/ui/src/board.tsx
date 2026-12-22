@@ -1,4 +1,5 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { boxPlace } from "./boxes";
 import { tooMuch } from "./capacity";
 import { Asked } from "./controls";
 import { Editor } from "./editor";
@@ -6,12 +7,13 @@ import { Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Grid, plays } from "./grid";
 import { starters } from "./names";
-import { away, Icon, Sheet, setTab, setTuning } from "./parts";
+import { away, Icon, Sheet, setTab, setTuning, stayAwake } from "./parts";
 import { Levels } from "./pedal";
 import { Picker } from "./picker";
-import { save, step } from "./presets";
+import { arrived, near, playing, save, step } from "./presets";
+import { find } from "./search";
 import { act, kind, presetName, rig, rigState, soundState, throttle } from "./state";
-import { find, put, type Where } from "./store";
+import { put, type Where } from "./store";
 import { chain, flip, type Hold, limit, said, setAsked, turn, value } from "./turn";
 import "./board.css";
 
@@ -51,6 +53,7 @@ async function copy(block: Block) {
 
 export function Board() {
   let ids: number[] = [];
+  createEffect(on(rigState, arrived));
   createEffect(
     on(
       () => chain.map((block) => block.id),
@@ -90,7 +93,9 @@ export function Board() {
     <>
       <section class="page board" classList={{ unlinked: !rigState() }}>
         <Show when={there()} fallback={<NoPedal />}>
-          <Head />
+          <Show when={feet()} fallback={<Head />}>
+            <Live />
+          </Show>
           <Show when={chain.length} fallback={<Empty />}>
             <Grid choose={choose} feet={feet()} fresh={fresh()} />
           </Show>
@@ -105,7 +110,6 @@ export function Board() {
             close={() => setEditing(false)}
             choose={setChosen}
             swap={() => setPicking({ place: place(), replace: block() })}
-            add={(place) => setPicking({ place })}
             copy={() => copy(block())}
             become={(kind) => add(kind, { replace: block().id }, block().file)}
           />
@@ -117,15 +121,18 @@ export function Board() {
             title={where().replace ? "Replace" : "Add"}
             start={plays(where().replace)?.pack.group ?? kind(where().replace?.kind ?? "")?.group}
             close={() => setPicking()}
-            choose={(kind, file) => {
+            choose={async (kind, file, wanted) => {
               const to = target(where());
+              const now = where().replace;
               setPicking();
-              add(kind, to, file);
+              // another cabinet keeps its microphone
+              const block = wanted !== undefined && now?.kind === kind ? now : await add(kind, to, file);
+              if (block && wanted !== undefined) turn(block, boxPlace(), wanted);
             }}
-            explore={() => {
+            explore={(gears, query) => {
               const to = target(where());
               setPicking();
-              find(to);
+              find(to, gears, query);
             }}
           />
         )}
@@ -145,18 +152,29 @@ export function Board() {
 
 function Head() {
   const state = () => {
-    const place = rigState()?.preset ?? -1;
+    const place = playing();
     return [place < 0 ? "Not saved yet" : `Preset ${place + 1}`, place >= 0 && rigState()?.changed && "edited"];
   };
   return (
     <header>
       <button type="button" class="preset-name" onClick={() => setTab("presets")}>
-        <h1>{presetName()}</h1>
+        <h1>{presetName(playing())}</h1>
         <small>{state().filter(Boolean).join(", ")}</small>
       </button>
       <button type="button" class="save" classList={{ lit: rigState()?.changed }} onClick={() => save()}>
         Save
       </button>
+    </header>
+  );
+}
+
+/** The preset, to read from afar while the feet play. */
+function Live() {
+  stayAwake();
+  return (
+    <header class="live" aria-live="polite">
+      <b>{playing() < 0 ? "–" : playing() + 1}</b>
+      <h1>{presetName(playing())}</h1>
     </header>
   );
 }
@@ -185,14 +203,23 @@ function Facts() {
 
 /** What the thumb reaches for. */
 const Dock = () => (
-  <div class="dock">
+  <div class="dock" classList={{ feet: feet() }}>
     <span class="steps-pair">
-      <button type="button" aria-label="Previous preset" onClick={() => step(-1)}>
-        <Icon name="back" />
-      </button>
-      <button type="button" aria-label="Next preset" onClick={() => step(1)}>
-        <Icon name="next" />
-      </button>
+      <For each={[-1, 1] as const}>
+        {(by) => (
+          <button
+            type="button"
+            aria-label={by < 0 ? "Previous preset" : "Next preset"}
+            disabled={near(by) === undefined}
+            onClick={() => step(by, feet())}
+          >
+            <Icon name={by < 0 ? "back" : "next"} />
+            <Show when={feet()}>
+              <small>{presetName(near(by))}</small>
+            </Show>
+          </button>
+        )}
+      </For>
     </span>
     <button type="button" class="tempo" aria-label="Tempo" onClick={() => setTempo(true)}>
       <i style={{ "animation-duration": `${60 / (rigState()?.tempo || 120)}s` }} />
@@ -201,12 +228,14 @@ const Dock = () => (
     <button type="button" aria-label="Tuner" onClick={() => setTuning(true)}>
       <Icon name="tuner" />
     </button>
-    <button type="button" aria-label="Foot switches" aria-pressed={feet()} onClick={() => setFeet(!feet())}>
+    <button type="button" aria-label="Play live" aria-pressed={feet()} onClick={() => setFeet(!feet())}>
       <Icon name="foot" />
     </button>
-    <button type="button" class="add" aria-label="Add" onClick={() => setPicking({ place: chain.length })}>
-      <Icon name="plus" />
-    </button>
+    <Show when={!feet()}>
+      <button type="button" class="add" aria-label="Add" onClick={() => setPicking({ place: chain.length })}>
+        <Icon name="plus" />
+      </button>
+    </Show>
   </div>
 );
 

@@ -2,26 +2,14 @@
   padding-left: 4px;
 }
 
-.kind {
-  flex: 1;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-}
-
-.kind h1 {
-  flex: 0 1 auto;
-}
-
-.kind svg {
-  flex: none;
-  width: 10px;
-  height: 14px;
-  fill: none;
-  stroke: var(--dim);
-  stroke-width: 1.5;
+.editor h1 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 19px;
+  line-height: 1.15;
+  white-space: normal;
 }
 
 .editor main {
@@ -32,8 +20,7 @@
 
 /* Few controls stay near the thumb, and the gear fills what is left. */
 .editor .portrait {
-  flex: 1 1 0;
-  min-height: 0;
+  flex: 1 0 184px;
   container-type: size;
 }
 
@@ -41,12 +28,6 @@
   height: calc(100% - 12px);
   max-height: 300px;
   top: max(0px, (100% - 312px) / 2);
-}
-
-@container (height < 72px) {
-  .portrait .gear {
-    display: none;
-  }
 }
 
 .editor.off .controls {

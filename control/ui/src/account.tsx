@@ -1,8 +1,6 @@
 import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { ask, Icon, Link, Picture, Sheet } from "./parts";
-import { show } from "./search";
 import { act, say } from "./state";
-import { setStore } from "./store";
 import { type Code, type Creator, me, signedIn, signIn, signOut } from "./tone3000";
 
 export const [signing, setSigning] = createSignal(false);
@@ -113,11 +111,6 @@ function SignIn() {
 
 function Account() {
   const [user, { refetch }] = createResource(() => me().catch(() => undefined));
-  const go = (feed: string) => {
-    setAccount(false);
-    setStore(true);
-    show(feed);
-  };
   return (
     <Sheet title="Account" close={() => setAccount(false)}>
       <Show
@@ -132,23 +125,6 @@ function Account() {
       >
         {(who) => <About who={who()} />}
       </Show>
-      <div class="box">
-        <For
-          each={[
-            ["favorited", "Favorites", "heart"],
-            ["downloaded", "Downloaded", "download"],
-            ["created", "My tones", "tones"],
-          ]}
-        >
-          {([feed, title, icon]) => (
-            <button type="button" class="item" onClick={() => go(feed)}>
-              <Icon name={icon} />
-              <span>{title}</span>
-              <Icon name="next" />
-            </button>
-          )}
-        </For>
-      </div>
       <button
         type="button"
         class="wide danger"

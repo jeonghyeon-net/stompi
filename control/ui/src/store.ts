@@ -25,13 +25,6 @@ export const [trail, setTrail] = createSignal<number[]>([]);
 export const [store, setStore] = createSignal(true); // or what the pedal has
 export const [arriving, setArriving] = createSignal<number[]>([]);
 
-export function find(where?: Where) {
-  setWaiting(where);
-  setStore(true);
-  setTrail([]);
-  setTab("tones");
-}
-
 /** Puts something on the board. A block that only plays another file keeps its settings. */
 export function put(kind: string, where: Where, file = "") {
   const before = rigState()?.chain.find((block) => block.id === where.replace);

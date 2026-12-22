@@ -1,60 +1,121 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, type JSX, Show } from "solid-js";
+import { boxes } from "./boxes";
 import { Capacity } from "./capacity";
 import { Gear } from "./gear";
+import type { Kind } from "./gen/rig_pb";
+import { speakerCabinet } from "./names";
 import { Files, things } from "./pack";
 import { own, type Pack, packs, player } from "./packs";
 import { Icon, Picture, Search, Sheet } from "./parts";
-import { catalog, group, groups, kind } from "./state";
+import { toggle } from "./search";
+import { catalog, group, groups } from "./state";
 import "./picker.css";
 
 const recentKinds = "recent kinds";
 const [recent, setRecent] = createSignal<string[]>(JSON.parse(localStorage.getItem(recentKinds) ?? "[]"));
 const [last, setLast] = createSignal("drive");
 const initials = (title: string) => title.replace(/\B\w|\W/g, "").toLowerCase();
-const tones = "my tones";
-const captured = ["amplifier", "cabinet", "reverb", tones]; // where TONE3000 has more
+/** What TONE3000 has more of, by group: how to call it, and its gear there. */
+const captured: Record<string, { title: string; gears: string[] }> = {
+  drive: { title: "pedals", gears: ["pedal"] },
+  amplifier: { title: "amps", gears: ["amp", "amp-cab"] },
+  cabinet: { title: "cabinets", gears: ["cab"] },
+  reverb: { title: "rooms", gears: ["space"] },
+  dynamics: { title: "studio gear", gears: ["outboard"] },
+};
+
+type Thing = { key: string; kind: Kind; title: string; about: string; box?: number };
+
+const likedKey = "favorites";
+const [liked, setLiked] = createSignal<string[]>(JSON.parse(localStorage.getItem(likedKey) ?? "[]"));
+
+/** A line of the list, with a star that keeps it among the favorites. */
+function Line(properties: { of: string; title: string; about: string; choose: () => void; children: JSX.Element }) {
+  const on = () => liked().includes(properties.of);
+  return (
+    <div class="line">
+      <button type="button" class="open" onClick={() => properties.choose()}>
+        {properties.children}
+        <span>
+          <b>{properties.title}</b>
+          <small>{properties.about}</small>
+        </span>
+      </button>
+      <button
+        type="button"
+        class="tool"
+        classList={{ lit: on() }}
+        aria-label={`Favorite: ${properties.title}`}
+        aria-pressed={on()}
+        onClick={() => {
+          setLiked(toggle(liked(), properties.of));
+          localStorage.setItem(likedKey, JSON.stringify(liked()));
+        }}
+      >
+        <Icon name="star" />
+      </button>
+    </div>
+  );
+}
 
 /** Chooses gear or a tone on the pedal: groups at the left, what they have beside them. */
 export function Picker(properties: {
   title: string;
   start?: string;
   close: () => void;
-  choose: (kind: string, file?: string) => void;
-  explore: () => void;
+  choose: (kind: string, file?: string, box?: number) => void;
+  explore: (gears: string[], query: string) => void;
 }) {
   const [words, setWords] = createSignal("");
   const [chosen, setChosen] = createSignal(properties.start ?? last());
   const [opened, setOpened] = createSignal<Pack>();
   // what plays a file is not there without one: the tones are
-  const all = () => catalog()?.kinds.filter((kind) => !kind.files) ?? [];
+  const all = createMemo(() =>
+    (catalog()?.kinds ?? [])
+      .filter((kind) => !kind.files)
+      .flatMap((kind): Thing[] =>
+        kind.name === speakerCabinet
+          ? boxes().map((title, box) => ({
+              key: `${kind.name}-${box}`,
+              kind,
+              title,
+              about: "Cabinet and microphone",
+              box,
+            }))
+          : [{ key: kind.name, kind, title: kind.title, about: kind.about }],
+      ),
+  );
   const text = () => words().toLowerCase().trim();
   const kinds = createMemo(() => {
     if (text()) {
-      const short = all().filter((kind) => initials(kind.title).startsWith(text()));
-      const long = all().filter((kind) => `${kind.title} ${kind.group} ${kind.about}`.toLowerCase().includes(text()));
+      const short = all().filter((thing) => initials(thing.title).startsWith(text()));
+      const long = all().filter((thing) =>
+        `${thing.title} ${thing.kind.group} ${thing.about}`.toLowerCase().includes(text()),
+      );
       return [...new Set([...short, ...long])];
     }
-    if (chosen() === "recent") return recent().flatMap((name) => all().find((kind) => kind.name === name) ?? []);
-    return all().filter((kind) => group(kind.group) === chosen());
+    if (chosen() === "favorites") return all().filter((thing) => liked().includes(thing.key));
+    if (chosen() === "recent") return recent().flatMap((key) => all().find((thing) => thing.key === key) ?? []);
+    return all().filter((thing) => group(thing.kind.group) === chosen());
   });
   const matching = createMemo(() =>
     packs().filter((pack) =>
       text()
         ? `${pack.title} ${pack.source?.creator}`.toLowerCase().includes(text()) ||
           pack.files.some((file) => file.name.toLowerCase().includes(text()))
-        : chosen() === tones || pack.group === chosen(),
+        : pack.group === chosen() || (chosen() === "favorites" && liked().includes(pack.key)),
     ),
   );
-  const pick = (name: string) => {
-    setLast(group(kind(name)?.group ?? ""));
-    setRecent([name, ...recent().filter((other) => other !== name)].slice(0, 12));
+  const pick = ({ key, kind, box }: Thing) => {
+    setLast(group(kind.group));
+    setRecent([key, ...recent().filter((other) => other !== key)].slice(0, 12));
     localStorage.setItem(recentKinds, JSON.stringify(recent()));
-    properties.choose(name);
+    properties.choose(kind.name, undefined, box);
   };
   const tabs = () => [
-    ...(recent().some(kind) ? ["recent"] : []),
-    tones,
-    ...groups.filter((name) => all().some((kind) => group(kind.group) === name)),
+    "favorites",
+    ...(recent().some((key) => all().some((thing) => thing.key === key)) ? ["recent"] : []),
+    ...groups.filter((name) => all().some((thing) => group(thing.kind.group) === name)),
   ];
   let list!: HTMLDivElement;
   return (
@@ -90,9 +151,11 @@ export function Picker(properties: {
           <div class="kinds" ref={list}>
             <For each={matching()}>
               {(pack) => (
-                <button
-                  type="button"
-                  onClick={() => {
+                <Line
+                  of={pack.key}
+                  title={pack.title}
+                  about={pack.files.length > 1 ? things(pack) : own(pack.files[0])}
+                  choose={() => {
                     const [file, more] = pack.files;
                     if (more) return setOpened(pack);
                     setLast(pack.group);
@@ -104,34 +167,36 @@ export function Picker(properties: {
                     of={pack.source?.image}
                     icon={pack.folder === "impulses" ? "cabinet" : "amplifier"}
                   />
-                  <span>
-                    <b>{pack.title}</b>
-                    <small>{pack.files.length > 1 ? things(pack) : own(pack.files[0])}</small>
-                  </span>
-                </button>
+                </Line>
               )}
             </For>
             <For each={kinds()}>
-              {(kind) => (
-                <button type="button" onClick={() => pick(kind.name)}>
-                  <Gear kind={kind.name} />
-                  <span>
-                    <b>{kind.title}</b>
-                    <small>{kind.about}</small>
-                  </span>
-                </button>
+              {(thing) => (
+                <Line of={thing.key} title={thing.title} about={thing.about} choose={() => pick(thing)}>
+                  <Gear kind={thing.key} />
+                </Line>
               )}
             </For>
             <Show when={text() && !kinds().length && !matching().length}>
               <p class="dim center">Nothing here has that name.</p>
             </Show>
-            <Show when={text() || captured.includes(chosen())}>
-              <button type="button" class="explore" onClick={() => properties.explore()}>
-                <Icon name="search" />
-                <span>
-                  <b>Find more on TONE3000</b>
-                  <small>Captures of real amps, pedals, cabinets and rooms</small>
+            <Show when={!text() && chosen() === "favorites" && !kinds().length && !matching().length}>
+              <p class="dim center">Tap the star of a pedal, an amp or a tone to find it here.</p>
+            </Show>
+            <Show when={text() || captured[chosen()]}>
+              <button
+                type="button"
+                class="explore"
+                onClick={() => properties.explore(text() ? [] : captured[chosen()].gears, words().trim())}
+              >
+                <span class="photo">
+                  <Icon name="tones" />
                 </span>
+                <span>
+                  <b>{text() ? `“${words().trim()}” on TONE3000` : `More ${captured[chosen()].title}`}</b>
+                  <small>{text() ? "Search captures of real gear" : "Captures of real ones on TONE3000"}</small>
+                </span>
+                <Icon name="next" />
               </button>
             </Show>
           </div>

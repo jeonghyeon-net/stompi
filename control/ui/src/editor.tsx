@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
-import { Bar, Choice } from "./controls";
+import { Bar, Choice, Knob } from "./controls";
 import { light } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
 import { called, Look, plays, remove } from "./grid";
@@ -27,7 +27,6 @@ export function Editor(properties: {
   close: () => void;
   choose: (id: number) => void;
   swap: () => void;
-  add: (place: number) => void;
   copy: () => void;
   become: (kind: string) => void;
 }) {
@@ -51,7 +50,6 @@ export function Editor(properties: {
     ),
   );
   const more = () => {
-    const { id } = properties.block;
     const other = { [response]: responseReverb, [responseReverb]: response }[properties.block.kind];
     const actions: Action[] = [
       ...(other && properties.block.file
@@ -63,23 +61,12 @@ export function Editor(properties: {
             },
           ]
         : []),
-      { label: "Add before it", icon: "plus", run: () => properties.add(place()) },
-      { label: "Add after it", icon: "plus", run: () => properties.add(place() + 1) },
       { label: "Duplicate", icon: "copy", run: properties.copy },
       {
         label: "Back to the first settings",
         icon: "update",
         run: () =>
           about()?.params.forEach(({ defaultValue }, index) => void turn(properties.block, index, defaultValue)),
-      },
-      {
-        label: "Remove",
-        icon: "trash",
-        danger: true,
-        run: () => {
-          properties.close();
-          remove(id);
-        },
       },
     ];
     ask(called(properties.block), actions, about()?.about);
@@ -96,29 +83,36 @@ export function Editor(properties: {
         <button type="button" class="tool" aria-label="Back to the board" onClick={() => properties.close()}>
           <Icon name="back" />
         </button>
-        <button type="button" class="kind" onClick={() => properties.swap()}>
-          <h1>{called(properties.block)}</h1>
-          <svg viewBox="0 0 10 14" aria-label="Replace">
-            <path d="M2 5l3-3 3 3M2 9l3 3 3-3" />
-          </svg>
+        <h1>{called(properties.block)}</h1>
+        <button type="button" class="tool" aria-label="Replace" onClick={() => properties.swap()}>
+          <Icon name="swap" />
+        </button>
+        <button
+          type="button"
+          class="tool"
+          aria-label="Remove"
+          onClick={() => {
+            const { id } = properties.block;
+            properties.close();
+            remove(id);
+          }}
+        >
+          <Icon name="trash" />
         </button>
         <button type="button" class="tool" aria-label="More" onClick={more}>
           <Icon name="more" />
         </button>
       </header>
       <main ref={page}>
-        <div class="portrait">
-          <Look block={properties.block} />
-        </div>
+        <Show when={properties.block.kind !== speakerCabinet}>
+          <div class="portrait">
+            <Look block={properties.block} />
+          </div>
+        </Show>
         <Show when={about()} keyed>
           {(kind) => (
             <Show when={properties.block.id} keyed>
-              <Controls
-                block={properties.block}
-                kind={kind}
-                list={() => setListing(true)}
-                swap={() => properties.swap()}
-              />
+              <Controls block={properties.block} kind={kind} list={() => setListing(true)} />
             </Show>
           )}
         </Show>
@@ -163,8 +157,11 @@ export function Editor(properties: {
   );
 }
 
+const bass = /15|8x10|bass|tweeter/i; // cabinets whose speakers have a dome
+const placed = [parameters.speakers, parameters.microphone, parameters.position, parameters.distance];
+
 /** Everything of a block that changes its sound now. What does nothing is not there. */
-function Controls(properties: { block: Block; kind: Kind; list: () => void; swap: () => void }) {
+function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const { kind } = properties;
   const index = (name: string) => kind.params.findIndex((parameter) => parameter.name === name);
   const has = (...names: string[]) => names.every((name) => index(name) >= 0);
@@ -179,8 +176,8 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void; swap
   const loop = kind.name === looper && has(parameters.loop, parameters.speed);
   const microphone =
     kind.name === speakerCabinet &&
-    has(parameters.speakers, parameters.microphone, parameters.position, parameters.distance, parameters.angle);
-  const apart = [...faders.map(({ name }) => name), ...(loop ? [parameters.loop] : [])];
+    has(parameters.speakers, parameters.microphone, parameters.position, parameters.distance);
+  const apart = [...faders.map(({ name }) => name), ...(loop ? [parameters.loop] : []), ...(microphone ? placed : [])];
   const inBand = (name: string) => bands.findIndex((band) => [band.frequency, band.gain, band.width].includes(name));
   const shown = createMemo(
     () =>
@@ -195,10 +192,10 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void; swap
   return (
     <div class="controls">
       <Show when={kind.files}>
-        <Tone block={properties.block} list={() => properties.list()} swap={() => properties.swap()} />
+        <Tone block={properties.block} list={() => properties.list()} />
       </Show>
       <Show when={microphone}>
-        <Microphone hold={hold} />
+        <Microphone hold={hold} dome={bass.test(called(properties.block))} />
       </Show>
       <Show when={loop}>
         <Loop
@@ -226,8 +223,10 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void; swap
         {(name) =>
           hold(name).range.choices.length ? (
             <Choice hold={hold(name)} />
+          ) : name === foot[kind.name] ? (
+            <Bar hold={hold(name)} tall />
           ) : (
-            <Bar hold={hold(name)} tall={name === foot[kind.name]} />
+            <Knob hold={hold(name)} />
           )
         }
       </For>

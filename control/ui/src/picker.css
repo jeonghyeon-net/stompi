@@ -48,10 +48,32 @@
   color: var(--text);
 }
 
-.kinds > button {
+.line {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+}
+
+.line .tool {
+  flex: none;
+  color: #4b525a;
+}
+
+.line .lit {
+  color: var(--accent);
+}
+
+.line .lit .icon {
+  fill: currentColor;
+}
+
+.kinds .open,
+.explore {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   min-height: 76px;
-  padding: 6px var(--edge) 6px 8px;
+  padding: 6px 0 6px 8px;
   display: grid;
   grid-template-columns: 60px 1fr;
   align-items: center;
@@ -61,7 +83,8 @@
   contain-intrinsic-size: auto 76px;
 }
 
-.kinds > button:active {
+.kinds .open:active,
+.explore:active {
   background: #26292e;
 }
 
@@ -76,6 +99,22 @@
   overflow: hidden;
   border-radius: 8px;
   background: #0b0c0e;
+}
+
+.explore {
+  padding-right: 14px;
+}
+
+.kinds .explore {
+  grid-template-columns: 60px 1fr auto;
+}
+
+.explore .icon {
+  color: var(--accent);
+}
+
+.explore > .icon {
+  color: var(--dim);
 }
 
 .kinds .photo img {

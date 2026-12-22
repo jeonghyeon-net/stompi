@@ -5,7 +5,7 @@ import { Narrow } from "./narrow";
 import { bare, own, type Pack } from "./packs";
 import { type Action, ask, Icon, name, Sheet } from "./parts";
 import { act, presetName, rig, rigState } from "./state";
-import { again, formats, open, sort, use } from "./store";
+import { again, formats, open, sort } from "./store";
 import "./pack.css";
 
 export const amount = (bytes: number) =>
@@ -43,10 +43,9 @@ function remove(title: string, files: File[]) {
   );
 }
 
-export function menu(file: File) {
+export function menu(file: File, alone: boolean) {
   const title = bare(file.name);
   const actions: Action[] = [
-    { label: "Play", icon: "play", run: () => use(file) },
     {
       label: "Rename",
       icon: "edit",
@@ -57,11 +56,8 @@ export function menu(file: File) {
     },
   ];
   const { source } = file;
-  if (source)
-    actions.push(
-      { label: "Show on TONE3000", icon: "tones", run: () => open(source.tone) },
-      { label: "Get it again", icon: "update", run: () => again(file) },
-    );
+  if (source && alone) actions.push({ label: "Show on TONE3000", icon: "tones", run: () => open(source.tone) });
+  if (source) actions.push({ label: "Get it again", icon: "update", run: () => again(file) });
   actions.push({ label: "Delete", icon: "trash", danger: true, run: () => remove(title, [file]) });
   ask(title, actions);
 }
@@ -84,18 +80,9 @@ export function Files(properties: {
 }) {
   return (
     <Sheet title={properties.pack.title} close={properties.close} full>
-      <div class="between">
-        <p class="dim">
-          {[properties.pack.source?.creator, gears[properties.pack.source?.gear ?? ""]].filter(Boolean).join(" · ")}
-        </p>
-        <Show when={properties.pack.source}>
-          {(source) => (
-            <button type="button" class="chip" onClick={() => open(source().tone)}>
-              On TONE3000
-            </button>
-          )}
-        </Show>
-      </div>
+      <p class="dim">
+        {[properties.pack.source?.creator, gears[properties.pack.source?.gear ?? ""]].filter(Boolean).join(" · ")}
+      </p>
       <Narrow
         start={properties.pack.files.find((file) => file.name === properties.playing)}
         of={properties.pack.files}
@@ -125,7 +112,7 @@ export function Files(properties: {
                 </Show>
               }
             >
-              <button type="button" class="tool" aria-label={`More for ${own(file)}`} onClick={() => menu(file)}>
+              <button type="button" class="tool" aria-label={`More for ${own(file)}`} onClick={() => menu(file, false)}>
                 <Icon name="more" />
               </button>
             </Show>

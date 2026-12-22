@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
+import { box, boxes } from "./boxes";
 import { Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { bare, lookUp } from "./packs";
@@ -15,19 +16,29 @@ export const plays = (block?: Block) => lookUp(kind(block?.kind ?? "")?.files ??
 /** What people call a block: its tone, or its kind. */
 export function called(block?: Block) {
   return (
-    plays(block)?.pack.title || (block?.file && bare(block.file)) || kind(block?.kind ?? "")?.title || block?.kind || ""
+    boxes()[box(block) ?? -1] ||
+    plays(block)?.pack.title ||
+    (block?.file && bare(block.file)) ||
+    kind(block?.kind ?? "")?.title ||
+    block?.kind ||
+    ""
   );
 }
+
+const [broken, setBroken] = createSignal<string[]>([]); // pictures that do not come
+const shown = (image = "") => (broken().includes(image) ? "" : image);
+
+const looks = (block: Block) => (box(block) === undefined ? block.kind : `${block.kind}-${box(block)}`);
 
 /** What a block looks like: its tone, or its gear. */
 export const Look = (properties: { block: Block }) => (
   <Show
-    when={plays(properties.block)?.pack.source?.image}
-    fallback={<Gear kind={properties.block.kind} on={properties.block.on} />}
+    when={shown(plays(properties.block)?.pack.source?.image)}
+    fallback={<Gear kind={looks(properties.block)} on={properties.block.on} />}
   >
     {(image) => (
       <span class="gear shot" classList={{ off: !properties.block.on }}>
-        <img src={image()} alt="" draggable={false} />
+        <img src={image()} alt="" draggable={false} onError={() => setBroken([...broken(), image()])} />
       </span>
     )}
   </Show>

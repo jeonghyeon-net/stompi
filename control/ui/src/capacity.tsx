@@ -11,7 +11,7 @@ export function Capacity() {
   const share = () => Math.min(1, state()?.full ?? 0);
   const percent = () => Math.round(share() * 100);
   return (
-    <Show when={share()}>
+    <Show when={share() > 0.7 || state()?.late}>
       <div class="capacity" classList={{ high: share() > 0.85, late: state()?.late }}>
         <span>{state()?.late ? tooMuch : `${percent()}% of the power in use`}</span>
         <i>

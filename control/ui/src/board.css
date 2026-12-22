@@ -20,6 +20,30 @@
   color: var(--dim);
 }
 
+/* The board while the feet play. */
+
+.board .live {
+  height: calc(112px + var(--top));
+  align-items: center;
+}
+
+.live b {
+  font-size: 28px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.live h1 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: clamp(30px, 10vw, 44px);
+  line-height: 1.05;
+  white-space: normal;
+}
+
 .save {
   height: 44px;
   padding: 0 20px;
@@ -79,6 +103,39 @@
 .dock .steps-pair {
   grid-template-columns: 1fr 1fr;
   overflow: hidden;
+}
+
+.dock.feet {
+  grid-template-columns: 1fr repeat(2, 72px);
+}
+
+.feet .steps-pair {
+  grid-column: 1 / -1;
+  gap: 8px;
+  height: 116px;
+  border-radius: 0;
+  background: none;
+}
+
+.feet .steps-pair button {
+  align-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 22px;
+  background: var(--raised);
+}
+
+.feet .steps-pair .icon {
+  width: 44px;
+  height: 44px;
+}
+
+.feet .steps-pair small {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .steps-pair button {

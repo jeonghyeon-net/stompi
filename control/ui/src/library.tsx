@@ -80,7 +80,7 @@ export function Saved() {
                   type="button"
                   class="tool"
                   aria-label={`More for ${pack.title}`}
-                  onClick={() => (only ? menu(only) : packMenu(pack))}
+                  onClick={() => (only ? menu(only, true) : packMenu(pack))}
                 >
                   <Icon name="more" />
                 </button>

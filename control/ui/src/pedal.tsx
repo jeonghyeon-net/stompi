@@ -1,7 +1,7 @@
 import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { Bar } from "./controls";
 import type { DebugReport } from "./gen/debug_pb";
-import { ask, away, Icon, Link, Sheet, Switch, setTuning } from "./parts";
+import { ask, away, Icon, Link, Sheet, Switch } from "./parts";
 import { act, debug, rigState, say, sound, soundState, throttle, update, updateState, wifi, wifiState } from "./state";
 import "./pedal.css";
 
@@ -69,7 +69,7 @@ export function Levels() {
   );
 }
 
-const [sheet, setSheet] = createSignal<"wifi" | "update" | "health">();
+const [sheet, setSheet] = createSignal<"wifi" | "update" | "log">();
 const [report, setReport] = createSignal<DebugReport>();
 
 export function Pedal() {
@@ -93,9 +93,6 @@ export function Pedal() {
     <section class="page">
       <header>
         <h1>Pedal</h1>
-        <button type="button" class="tool" aria-label="Tuner" onClick={() => setTuning(true)}>
-          <Icon name="tuner" />
-        </button>
       </header>
       <main>
         <Device />
@@ -104,12 +101,11 @@ export function Pedal() {
           <Show when={rigState()} fallback={<p class="dim">{away().text}</p>}>
             <p>
               <i class="dot ok" /> Connected
-              <span class="dim"> · {updateState()?.version || "…"}</span>
             </p>
           </Show>
         </div>
         <Show when={rigState()}>
-          <button type="button" class="facts vitals" aria-label="Health" onClick={() => setSheet("health")}>
+          <div class="facts vitals">
             <Vital title="Load" value={share(report()?.load)} />
             <Vital title="Peak" value={share(report()?.mostLoad)} bad={(report()?.mostLoad ?? 0) > 0.8} />
             <Vital
@@ -118,19 +114,17 @@ export function Pedal() {
               bad={(report()?.temperature ?? 0) > 70}
             />
             <Vital title="Dropouts" value={report()?.dropouts.toString()} bad={(report()?.dropouts ?? 0n) > 0n} />
-          </button>
-          <Levels />
+          </div>
           <div class="box">
-            <Entry icon="tuner" title="Tuner" open={() => setTuning(true)} />
             <Entry icon="wifi" title="Wi-Fi" value={wifiState()?.name || "Off"} open={() => setSheet("wifi")} />
             <Entry
               icon="update"
               title="Updates"
-              value={updateState()?.ready ? <span class="new">Ready</span> : ""}
+              value={updateState()?.ready ? <span class="new">Ready</span> : updateState()?.version}
               open={() => setSheet("update")}
             />
-            <Entry icon="chart" title="Health and log" open={() => setSheet("health")} />
             <Entry icon="wave" title="Measure the latency" open={measure} />
+            <Entry icon="chart" title="Log" open={() => setSheet("log")} />
             <Entry icon="power" title="Restart" open={restart} />
           </div>
         </Show>
@@ -144,8 +138,8 @@ export function Pedal() {
       <Show when={sheet() === "update"}>
         <Updates />
       </Show>
-      <Show when={sheet() === "health"}>
-        <Health read={read} />
+      <Show when={sheet() === "log"}>
+        <Log read={read} />
       </Show>
     </section>
   );
@@ -265,12 +259,6 @@ function Updates() {
   };
   return (
     <Sheet title="Updates" close={() => setSheet()}>
-      <div class="box">
-        <div class="item">
-          <span>Version</span>
-          <span class="dim">{updateState()?.version || "–"}</span>
-        </div>
-      </div>
       <Show
         when={updateState()?.ready}
         fallback={
@@ -295,19 +283,15 @@ function Updates() {
   );
 }
 
-function Health(properties: { read: () => void }) {
+function Log(properties: { read: () => void }) {
   return (
-    <Sheet title="Health and log" close={() => setSheet()} full>
+    <Sheet title="Log" close={() => setSheet()} full>
       <Show when={report()} fallback={<div class="spinner" />}>
         {(report) => (
           <>
             <div class="box">
               <For
                 each={[
-                  ["Temperature", `${report().temperature.toFixed(1)} °C`, report().temperature > 70],
-                  ["Load", `${Math.round(report().load * 100)}%`, false],
-                  ["Load at most", `${Math.round(report().mostLoad * 100)}%`, report().mostLoad > 0.8],
-                  ["Dropouts since the start", String(report().dropouts), report().dropouts > 0n],
                   ["Loudest input", `${report().input.toFixed(0)} dBFS`, report().input > -1],
                   ["Faults since the start", String(report().faults), report().faults > 0n],
                 ]}
