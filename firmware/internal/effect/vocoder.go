@@ -1,0 +1,146 @@
+package effect
+
+import (
+	"math"
+	"slices"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
+
+func init() {
+	register(&Kind{Name: "vocoder", Title: "Vocoder", Group: "filter",
+		About: "A robot sings chords in the rhythm of your playing",
+		New:   func() Block { return newVocoder() },
+		Parameters: []Parameter{
+			switchKnob("note", "Note", 12, append(slices.Clone(noteNames), "as played")...),
+			switchKnob("octave", "Octave", 1, "low", "middle", "high"),
+			switchKnob("chord", "Chord", 2, "unison", "octaves", "fifths", "major", "minor", "fourths"),
+			{Name: "voice", Title: "Voice", Unit: "semitones", Min: -12, Max: 12, Default: 0},
+			timeKnob("release", "Release", 10, 1000, 60),
+			percentKnob("breath", "Breath", 0, 15),
+			percentKnob("pick", "Pick", 0, 25),
+			percentKnob("mix", "Mix", 0, 100),
+		}})
+}
+
+const voices = 16 // bands, almost half an octave each
+
+// vocoder listens to how loud the guitar is in each of sixteen bands, and makes
+// the same bands of a chord of saws as loud, after H. Dudley, "Remaking Speech"
+// (1939). The chord stands on a note of choice, or on the one played.
+type vocoder struct {
+	picks        picks
+	melody       melody
+	root         float32    // in octaves above 1 Hz
+	chord        [4]float32 // the strings above it
+	steps        [4]float32
+	phases       [8]float32
+	noise        drift
+	listen       [voices]signal.StateVariable
+	sing         [2][voices]signal.StateVariable
+	loud         [voices]float32 // squared
+	even         [voices]float32 // what it sings at
+	waiting      float32         // every other frame of what it hears
+	voice        glide
+	low, high    signal.OnePole
+	dull         signal.OnePole // makes the noise fall off as saws do
+	breath, pick ease
+	wet          ease
+	ready        bool
+}
+
+func newVocoder() *vocoder {
+	vocoder := &vocoder{melody: newMelody(), noise: drift{seed: 9}}
+	for i := range vocoder.listen {
+		vocoder.listen[i].Tune(2*voiceFrequency(i), voiceQuality) // at half the rate
+	}
+	vocoder.low.Tune(90)
+	vocoder.high.Tune(3000)
+	vocoder.dull.Tune(150)
+	return vocoder
+}
+
+const voiceQuality = 3.5
+
+// voiceFrequency is the middle of a band, from 110 Hz to 7 kHz.
+func voiceFrequency(index int) float32 { return 110 * signal.Exp2(6*float32(index)/(voices-1)) }
+
+func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
+	note, first := choice(knobs[0], 13), v.voice.aim(signal.Exp2(knobs[3]/12))
+	octave, chord := float32(choice(knobs[1], 3)-1), &chords[choice(knobs[2], len(chords))]
+	attack, release, quick := pace(1.5), pace(knobs[4]/2), pace(6)
+	for i, sample := range samples {
+		root := c2 + 2 + float32(note)/12
+		if note == 12 {
+			v.picks.next(sample)
+			v.melody.next(sample, v.picks.onsets)
+			root = signal.Log2(v.melody.note)
+		}
+		root += octave
+		if !v.ready {
+			v.root, v.chord, v.ready = root-0.01, *chord, true
+		}
+		if v.voice.next() || first {
+			first = false
+			for b := range v.sing[0] {
+				v.sing[0][b].Tune(voiceFrequency(b)*v.voice.frequency(), voiceQuality)
+				v.sing[1][b].Follow(&v.sing[0][b])
+			}
+		}
+		v.root += quick * (root - v.root)
+		moved := root-v.root > 1e-5 || v.root-root > 1e-5
+		var carrier float32
+		for j := range v.chord {
+			if away := chord[j] - v.chord[j]; moved || away > 1e-4 || away < -1e-4 {
+				v.chord[j] += quick * away
+				v.steps[j] = signal.Exp2(v.root+v.chord[j]/12) / Rate
+			}
+			step := v.steps[j]
+			for k := range 2 { // two a few cents apart
+				phase := &v.phases[2*j+k]
+				step *= 1 + 0.004*float32(k)
+				if *phase += step; *phase >= 1 {
+					*phase--
+				}
+				carrier += saw(*phase, step)
+			}
+		}
+		breath := v.breath.next(knobs[5] / 100)
+		hiss, _ := v.dull.Process(2*v.noise.random() - 1)
+		carrier = 0.2*(1-breath)*carrier + 8*breath*hiss
+		_, heard := v.low.Process(sample)
+		if v.waiting += heard; i%2 == 1 {
+			for b := range v.listen {
+				_, band, _ := v.listen[b].Process(0.5 * v.waiting)
+				power := band * band
+				if power > v.loud[b] {
+					v.loud[b] += attack * (power - v.loud[b])
+				} else {
+					v.loud[b] += release * (power - v.loud[b])
+				}
+			}
+			v.waiting = 0
+		}
+		if i%16 == 0 {
+			for b := range v.even {
+				v.even[b] = voiceLevels[b] * float32(math.Sqrt(float64(v.loud[b])))
+			}
+		}
+		var sum float32
+		for b := range v.even {
+			_, band, _ := v.sing[0][b].Process(carrier)
+			_, band, _ = v.sing[1][b].Process(band)
+			sum += band * v.even[b]
+		}
+		_, high := v.high.Process(sample)
+		samples[i] = blend(sample, soft(sum+3*v.pick.next(knobs[6]/100)*high), v.wet.next(knobs[7]/100))
+	}
+}
+
+// voiceLevels make up for the saws, whose highs are weak.
+var voiceLevels = func() (levels [voices]float32) {
+	for i := range levels {
+		levels[i] = 0.2 * float32(math.Pow(float64(voiceFrequency(i)/110), 0.35))
+	}
+	return levels
+}()

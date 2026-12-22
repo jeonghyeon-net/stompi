@@ -6,7 +6,7 @@ import (
 )
 
 // tones are the kinds of this file.
-var tones = []string{"passive-equalizer", "pickup", "volume-pedal", "expander", "tamer", "resonator-guitar", "banjo", "muted-strings"}
+var tones = []string{"passive-equalizer", "pickup", "volume-pedal", "expander", "tamer", "resonator-guitar", "banjo", "muted-strings", "vocoder"}
 
 // The kinds that shape the tone, and the knobs of theirs that need others.
 func init() {
