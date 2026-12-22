@@ -14,7 +14,7 @@ func init() {
 			percentKnob("body", "Body", 0, 75),
 			{Name: "size", Title: "Size", Unit: "%", Min: 50, Max: 200, Default: size, Log: true},
 			percentKnob("twang", "Twang", 0, twang),
-			percentKnob("ring", "Ring", 20, ring),
+			percentKnob("ring", "Ring", 10, ring),
 			percentKnob("short", "Short notes", 0, short),
 			percentKnob("mix", "Mix", 0, 100),
 		}
@@ -32,6 +32,8 @@ func init() {
 // that D. Politzer made of a banjo, a resonator guitar and a flat guitar played
 // alike, "An Investigation of Resonator Guitar Sound" (2023).
 type body struct {
+	seed        uint32  // of its resonances, for one that has no dull notes
+	lowest      float64 // Hz of the first of them
 	low, corner float32 // Hz below which it is thin, and how sharp that is
 	bells       [2]bell
 	twang       bell
@@ -46,11 +48,11 @@ type bell struct{ frequency, quality, decibels float32 }
 
 var (
 	resonatorGuitar = body{
-		low: 190, corner: 1, bells: [2]bell{{290, 1.2, 6}, {620, 1, 2}}, twang: bell{1650, 1.6, 14}, high: -3, loud: -2.3,
+		seed: 1114, lowest: 70, low: 135, corner: 0.7, bells: [2]bell{{290, 1.2, 6}, {620, 1, 2}}, twang: bell{1650, 1.6, 14}, high: -3, loud: -3.5,
 		dying: [6]float32{0.5, 1, 0.25, 0.15, 0.1, 0.07},
 	}
 	banjo = body{
-		low: 290, corner: 1.1, bells: [2]bell{{520, 0.9, 3}, {750, 0.7, 8}}, twang: bell{1700, 1.2, 12}, high: -6, loud: -4,
+		seed: 54, lowest: 150, low: 290, corner: 1.1, bells: [2]bell{{520, 0.9, 3}, {750, 0.7, 8}}, twang: bell{1700, 1.2, 12}, high: -6, loud: -4.8,
 		dying: [6]float32{0.36, 0.4, 0.33, 0.24, 0.11, 0.08},
 	}
 )
@@ -65,14 +67,13 @@ func init() {
 			taps:  func(taps int, knobs shape) int { return int(float32(taps) * knobs[0] / 100) },
 			make: func(response []float32, knobs shape, _ *impulse) []float32 {
 				resized := signal.Resample(response, float64(100/knobs[0]))
-				loud := signal.Gain(-3.0103 * signal.Log2(knobs[0]/100))
 				// the less it rings, the sooner all of it dies
 				fall, power := math.Exp(-float64(100/knobs[1]-1)*12/Rate/float64(knobs[0]/100)), 1.0
 				for i := range resized {
-					resized[i] *= loud * float32(power)
+					resized[i] *= float32(power)
 					power *= fall
 				}
-				return resized
+				return unit(resized)
 			},
 		}
 	}
@@ -82,13 +83,13 @@ func init() {
 // every part of the spectrum. It rings for longer than the real one, which is where
 // the ring knob is at first.
 func (b *body) response() []float32 {
-	const taps, count, lowest, octaves = Rate * 2 / 5, 480, 150, 6
-	chance, response := drift{seed: 54}, make([]float32, taps)
-	var power float64
+	const taps = Rate * 2 / 5
+	octaves := math.Log2(9600 / b.lowest)
+	count := int(80 * octaves)
+	chance, response := drift{seed: b.seed}, make([]float32, taps)
 	for n := range count {
-		up := (float64(n) + float64(chance.random())) / count * octaves
-		frequency := lowest * math.Exp2(up)
-		at := min(max(up-0.4, 0), 4.999)
+		frequency := b.lowest * math.Exp2((float64(n)+float64(chance.random()))/float64(count)*octaves)
+		at := min(max(math.Log2(frequency/200), 0), 4.999)
 		part := at - math.Floor(at)
 		dying := math.Exp((1-part)*math.Log(float64(b.dying[int(at)])) + part*math.Log(float64(b.dying[int(at)+1])))
 		size, turn := math.Exp(-6.9078/(1.7*dying*Rate)), 2*math.Pi*frequency/Rate
@@ -105,10 +106,23 @@ func (b *body) response() []float32 {
 	}
 	for i := range response {
 		response[i] *= curve(min(float32(taps-i)/(taps/4), 1))
-		power += float64(response[i] * response[i])
 	}
+	return response
+}
+
+// unit makes a response as loud as every other, as strings hear it, which have most of
+// what they have down low.
+func unit(response []float32) []float32 {
+	var strings signal.OnePole
+	strings.Tune(500)
+	var power float64
+	for _, v := range response {
+		low, _ := strings.Process(v)
+		power += float64(low * low)
+	}
+	scale := 0.25 / float32(math.Sqrt(power))
 	for i := range response {
-		response[i] /= float32(math.Sqrt(power))
+		response[i] *= scale
 	}
 	return response
 }
@@ -164,7 +178,7 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 		s.gone += pace * (gone - s.gone)
 		s.gains[i], s.wets[i] = fromDecibels(-s.gone), s.wet.next(knobs[5])
 		amount := s.amount.next(knobs[0] / 100)
-		dry, wood := 1-amount*amount, 2.4*amount
+		dry, wood := 1-amount*amount, 2.2*amount
 		level := s.level.next(loud) * s.gains[i] / float32(math.Sqrt(float64(dry*dry+wood*wood)))
 		for j, samples := range sides {
 			woods[j][i] = level * (dry*samples[i] + wood*woods[j][i])
