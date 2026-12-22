@@ -85,6 +85,10 @@ func (b *Bluetooth) phones(h http.Handler) error {
 func (b *Bluetooth) known(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		secret := r.Header.Get("Authorization")
+		if _, ok := b.trusted.Load(secret); ok { // without the card, which may be busy
+			next.ServeHTTP(w, r)
+			return
+		}
 		_, err := b.db.Get("phone/" + secret)
 		if err != nil && len(secret) >= 32 && b.newPhone.CompareAndSwap(true, false) {
 			err = b.db.Put("phone/"+secret, nil)
@@ -93,6 +97,7 @@ func (b *Bluetooth) known(next http.Handler) http.Handler {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
+		b.trusted.Store(secret, true)
 		next.ServeHTTP(w, r)
 	})
 }
