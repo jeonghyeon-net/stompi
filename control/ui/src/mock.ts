@@ -191,6 +191,10 @@ function rest(block: (typeof rig.chain)[number]) {
   const { files: folder } = kinds.find((kind) => kind.name === block.kind) ?? {};
   if (folder && !files.some((file) => file.folder === folder && file.name === block.file))
     return all.map((_, at) => at);
+  if (block.kind === "speaker-cabinet") {
+    const second = ["second-position", "second-distance", "second-angle", "second-delay", "balance"];
+    return block.values[index("second")] ? [] : second.map(index);
+  }
   if (block.kind === "wah") {
     const rests = [
       ["rate", "sync", "pedal"],

@@ -17,6 +17,8 @@ export const parameters = {
   position: "position",
   distance: "distance",
   angle: "angle",
+  second: "second",
+  balance: "balance",
   speed: "speed",
   loop: "loop",
 };
@@ -30,8 +32,12 @@ export const bands = [
   { shape: "cut", frequency: "cut2", above: true },
 ];
 
+/** What a cabinet has of the second microphone too. */
+export const ofSecond = (name: string) => `second-${name}`;
+
 /** The controls that players look for side by side, where the pedal keeps them in another order. */
 export const orders: Record<string, string[]> = {
+  [speakerCabinet]: ["angle", "second-angle"],
   [neuralAmpModeler]: ["input", "gate", "tight", "bass", "middle", "treble", "presence", "mix", "level"],
 };
 

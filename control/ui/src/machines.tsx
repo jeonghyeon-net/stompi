@@ -1,9 +1,10 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { Bar } from "./controls";
 import { there } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { plays } from "./look";
-import { bands, parameters } from "./names";
+import { bands, ofSecond, parameters } from "./names";
 import { type } from "./pack";
 import { own } from "./packs";
 import { act, position, rig, rigState, valueAt } from "./state";
@@ -240,8 +241,17 @@ const spots = {
 const levels = [0, 0.35, 0.675, 1]; // the part of the way to each: a new cabinet has the cap edge
 const centimeters = [1, 3, 10, 30, 100]; // as far apart for the ear
 
-/** The microphone before a speaker: a finger moves it from the cap to the edge of the cone, and away from it. */
-export function Microphone(properties: { hold: Holds; dome: boolean }) {
+/**
+ * The microphones before a speaker: a finger moves them from the cap to the edge of the cone, and away from it. With
+ * two, what is said and chosen below belongs to one of them.
+ */
+export function Microphone(properties: {
+  hold: Holds;
+  dome: boolean;
+  pair: boolean; // whether the pedal has a second one
+  second: boolean; // which one is chosen
+  choose: (second: boolean) => void;
+}) {
   const [wide, setWide] = createSignal(358);
   const [word, setWord] = createSignal(54); // the widest of the names, more with large text
   let area!: HTMLDivElement;
@@ -274,9 +284,6 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
   const scale = () => at()[0].y + 30; // of the distances
   const tight = () => right() - left() < 90;
   const high = () => speaker().top + speaker().height;
-  const distance = properties.hold(parameters.distance);
-  const place = { ...properties.hold(parameters.position), ends: ["cap", "cone edge"] as [string, string] };
-  const model = properties.hold(parameters.microphone);
   const across = (part: number) => left() + (right() - left()) * part;
   // the heights are not all as far from each other: how many of them something is up, and back
   const count = (part: number) => {
@@ -293,23 +300,61 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
     const above = limit((at()[below].y - y) / (at()[below].y - at()[below + 1].y), 0, 1);
     return levels[below] + (levels[below + 1] - levels[below]) * above;
   };
-  const now = () => count(portion(place));
-  const nearest = () => Math.round(now());
-  const close = () => Math.abs(now() - nearest()) < 0.17;
-  const named = () =>
-    close() ? heights[nearest()] : `${heights[Math.floor(now())]} to ${heights[Math.ceil(now())].toLowerCase()}`;
+  /** One of the microphones: where it is, and what that is called. */
+  const stand = (called: (name: string) => string) => {
+    const distance = properties.hold(called(parameters.distance));
+    const place = { ...properties.hold(called(parameters.position)), ends: ["cap", "cone edge"] as [string, string] };
+    const now = () => count(portion(place));
+    const nearest = () => Math.round(now());
+    const close = () => Math.abs(now() - nearest()) < 0.17;
+    const named = () =>
+      close() ? heights[nearest()] : `${heights[Math.floor(now())]} to ${heights[Math.ceil(now())].toLowerCase()}`;
+    return { distance, place, now, nearest, close, named, x: () => across(portion(distance)) };
+  };
+  type Stand = ReturnType<typeof stand>;
+  const stands = [stand((name) => name), ...(properties.pair ? [stand(ofSecond)] : [])];
+  const models = [parameters.microphone, ...(properties.pair ? [parameters.second] : [])].map(properties.hold);
+  const both = () => (models[1]?.value() ? stands : stands.slice(0, 1));
+  const mine = () => stands[+properties.second];
+  const color = (one: Stand) => (one === stands[0] ? "var(--accent)" : "var(--second)");
   const [held, setHeld] = createSignal(false);
+  const y = (one: Stand) => up(one.close() && !(held() && one === mine()) ? one.nearest() : one.now());
   /** Where the finger lets go close to a height that has a name, it means that one. */
   const settle = () => {
     setHeld(false);
+    const { close, place, nearest } = mine();
     if (close()) place.set(valueAt(place.range, levels[nearest()]));
   };
-  const line = () => up(close() && !held() ? nearest() : now());
-  const go = (event: Touch) => {
-    setHeld(true);
+  let from = { x: 0, y: 0 }; // the finger to the middle of what it took
+  const go = (event: Touch, first: boolean) => {
     const box = event.currentTarget.getBoundingClientRect();
-    distance.set(valueAt(distance.range, (free() + event.clientX - box.left - left()) / (right() - left())));
-    place.set(valueAt(place.range, height(event.clientY - box.top)));
+    const finger = { x: free() + event.clientX - box.left, y: event.clientY - box.top };
+    if (first) {
+      const far = (one: Stand) => Math.hypot(one.x() - finger.x, y(one) - finger.y);
+      const [taken] = both().toSorted((one, other) => far(one) - far(other));
+      const near = far(taken) < 30;
+      if (near) properties.choose(taken === stands[1]);
+      from = near ? { x: taken.x() - finger.x, y: y(taken) - finger.y } : { x: 0, y: 0 };
+    }
+    setHeld(true);
+    const { distance, place } = mine();
+    distance.set(valueAt(distance.range, (finger.x + from.x - left()) / (right() - left())));
+    place.set(valueAt(place.range, height(finger.y + from.y)));
+  };
+  const [dynamic, condenser] = [0, 1];
+  // the pedal counts those of the second from one: zero is none
+  const model = () => Math.round(models[+properties.second].value()) - +properties.second;
+  /** Adds one that sounds unlike the first, where the first is not. */
+  const add = () => {
+    const [first, second] = stands;
+    models[1].set((Math.round(models[0].value()) === condenser ? dynamic : condenser) + 1);
+    second.place.set(valueAt(second.place.range, portion(first.place) > 0.6 ? 0 : 1));
+    second.distance.set(first.distance.value());
+    properties.choose(true);
+  };
+  const remove = () => {
+    properties.choose(false);
+    models[1].set(0);
   };
   return (
     <>
@@ -325,16 +370,25 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
             <For each={heights}>
               {(name, index) => {
                 const spot = () => at()[index()];
-                const near = () => index() === nearest();
+                const who = () => [mine(), ...both()].find((one) => one.nearest() === index());
+                const near = () => !!who();
+                const line = () => {
+                  const one = who();
+                  return one && color(one);
+                };
                 return (
                   <>
-                    <path classList={{ near: near() }} d={`M${spot().x} ${spot().y}H${beside() - 5}`} />
-                    <circle classList={{ near: near() }} cx={spot().x} cy={spot().y} r="3" />
+                    <path
+                      style={{ stroke: line() }}
+                      classList={{ near: near() }}
+                      d={`M${spot().x} ${spot().y}H${beside() - 5}`}
+                    />
+                    <circle style={{ fill: line() }} cx={spot().x} cy={spot().y} r="3" />
                     <text x={beside()} y={spot().y + 4} classList={{ near: near() }}>
                       {name}
                     </text>
                     <For each={centimeters}>
-                      {(away) => <circle cx={across(position(distance.range, away))} cy={spot().y} r="1.5" />}
+                      {(away) => <circle cx={across(position(mine().distance.range, away))} cy={spot().y} r="1.5" />}
                     </For>
                   </>
                 );
@@ -343,7 +397,7 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
           </g>
           <For each={centimeters.filter((_, index) => !tight() || index % 2 === 0)}>
             {(away) => (
-              <text x={across(position(distance.range, away))} y={scale()} text-anchor="middle">
+              <text x={across(position(mine().distance.range, away))} y={scale()} text-anchor="middle">
                 {away}
               </text>
             )}
@@ -351,43 +405,86 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
           <text x={left() - 14} y={scale()} text-anchor="end">
             cm
           </text>
-          <path class="away" d={`M${left()} ${line()}H${across(portion(distance))}`} />
-          <circle class="here" cx={across(portion(distance))} cy={line()} r="13" />
+          <For each={both().toSorted((one, other) => +(one === mine()) - +(other === mine()))}>
+            {(one) => (
+              <g style={{ color: color(one) }} classList={{ faint: one !== mine() }}>
+                <path class="away" d={`M${left()} ${y(one)}H${one.x()}`} />
+                <circle class="ground" cx={one.x()} cy={y(one)} r="13" />
+                <circle class="here" cx={one.x()} cy={y(one)} r="13" />
+                <Show when={both().length > 1}>
+                  <text class="number" x={one.x()} y={y(one) + 5} text-anchor="middle">
+                    {stands.indexOf(one) + 1}
+                  </text>
+                </Show>
+              </g>
+            )}
+          </For>
         </svg>
         {/* Up and down the speaker, and to the sides away from it */}
         <div
           class="reach"
           style={{ left: `${free()}px`, height: `${scale() + 10}px` }}
-          {...draw(() => [distance, place], go, settle)}
-          {...spoken(place)}
+          {...draw(() => both().flatMap(({ distance, place }) => [distance, place]), go, settle)}
+          {...spoken(mine().place)}
           role="slider"
-          aria-valuenow={place.value()}
+          aria-valuenow={mine().place.value()}
           tabindex="0"
           aria-label="Place of the microphone"
-          aria-valuetext={`${named()}, ${said(distance.range, distance.value())} away`}
-          onKeyDown={keys(place, distance)}
+          aria-valuetext={`${mine().named()}, ${said(mine().distance.range, mine().distance.value())} away`}
+          onKeyDown={(event) => keys(mine().place, mine().distance)(event)}
         />
         <div class="readings" style={{ left: `${beside() - 8}px`, height: `${high() - scale() - 14}px` }}>
-          <For each={[place, distance]}>
-            {(hold) => (
-              <button type="button" onClick={() => setAsked(hold)}>
-                <small>{hold.range.title}</small>
-                <b>{hold === place ? named() : said(hold.range, hold.value())}</b>
-              </button>
-            )}
-          </For>
+          <button type="button" onClick={() => setAsked(mine().place)}>
+            <small>Position</small>
+            <b>{mine().named()}</b>
+          </button>
+          <button type="button" onClick={() => setAsked(mine().distance)}>
+            <small>Distance</small>
+            <b>{said(mine().distance.range, mine().distance.value())}</b>
+          </button>
         </div>
       </div>
-      <div class="microphones" role="radiogroup" aria-label={model.range.title}>
-        <For each={model.range.choices}>
+      <Show when={properties.pair}>
+        <Show
+          when={both().length > 1}
+          fallback={
+            <button type="button" class="pill another" onClick={add}>
+              <Icon name="plus" /> Second microphone
+            </button>
+          }
+        >
+          <div class="couple">
+            <For each={stands}>
+              {(one, index) => (
+                <button
+                  type="button"
+                  class="which"
+                  style={{ color: color(one), order: 2 * index() }}
+                  aria-label={`Microphone ${index() + 1}`}
+                  aria-pressed={one === mine()}
+                  onClick={() => properties.choose(index() === 1)}
+                >
+                  <span>{index() + 1}</span>
+                </button>
+              )}
+            </For>
+            <Bar hold={properties.hold(parameters.balance)} />
+            <button type="button" class="tool" aria-label="Remove the second microphone" onClick={remove}>
+              <Icon name="trash" />
+            </button>
+          </div>
+        </Show>
+      </Show>
+      <div class="microphones" role="radiogroup" aria-label={models[+properties.second].range.title}>
+        <For each={models[0].range.choices}>
           {(name, index) => (
             // biome-ignore lint/a11y/useSemanticElements: a radio input cannot look like this
             <button
               type="button"
               role="radio"
               class="outlined"
-              aria-checked={index() === Math.round(model.value())}
-              onClick={() => model.set(index())}
+              aria-checked={index() === model()}
+              onClick={() => models[+properties.second].set(index() + +properties.second)}
             >
               <Show when={there(`parts/microphone-${index()}.webp`)} fallback={<Icon name="microphone" />}>
                 <img src={`parts/microphone-${index()}.webp`} alt="" draggable={false} />

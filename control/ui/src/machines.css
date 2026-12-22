@@ -176,7 +176,6 @@
 }
 
 .cabinet path.near {
-  stroke: var(--accent);
   stroke-dasharray: none;
 }
 
@@ -188,18 +187,29 @@
   fill: var(--dim);
 }
 
-.cabinet circle.near {
-  fill: var(--accent);
+.cabinet .ground {
+  fill: #0d0f11;
 }
 
 .cabinet .here {
-  fill: rgb(255 181 71 / 0.25);
-  stroke: var(--accent);
+  fill: currentColor;
+  fill-opacity: 0.3;
+  stroke: currentColor;
   stroke-width: 2;
 }
 
+.cabinet .faint .here {
+  fill-opacity: 0;
+}
+
+.cabinet .number {
+  fill: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .cabinet .away {
-  stroke: var(--accent);
+  stroke: currentColor;
   stroke-dasharray: none;
   opacity: 0.5;
 }
@@ -210,7 +220,7 @@
   right: 6px;
   bottom: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 4fr 3fr;
   align-items: center;
 }
 
@@ -233,6 +243,47 @@
 .readings b {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.another {
+  background: var(--surface);
+  color: var(--soft);
+}
+
+.couple {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.couple .bar {
+  order: 1;
+  flex: 1;
+  min-width: 0;
+}
+
+.couple .tool {
+  order: 3;
+  margin-right: -6px;
+  color: var(--dim);
+}
+
+.which {
+  flex: none;
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  font-size: var(--strong);
+  font-weight: 600;
+}
+
+.which[aria-pressed="true"] {
+  background: currentColor;
+}
+
+.which[aria-pressed="true"] span {
+  color: var(--background);
 }
 
 .microphones {

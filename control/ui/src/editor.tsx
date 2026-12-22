@@ -11,6 +11,7 @@ import {
   foot,
   graphicEqualizer,
   looper,
+  ofSecond,
   orders,
   parameters,
   parametricEqualizer,
@@ -243,11 +244,18 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const faders = kind.name === graphicEqualizer ? kind.params.filter(({ name }) => name.startsWith("band")) : [];
   const loop = kind.name === looper && has(parameters.loop, parameters.speed);
   const placed = [parameters.speakers, parameters.microphone, parameters.position, parameters.distance];
+  const pair = has(parameters.second, parameters.balance, ofSecond(parameters.position), ofSecond(parameters.distance));
+  const [second, setSecond] = createSignal(false);
+  /** Whether what is set now belongs to the second microphone. */
+  const other = () => pair && second() && value(properties.block, index(parameters.second)) > 0;
   const microphone = kind.name === speakerCabinet && has(...placed);
   const apart = [
     ...faders.map(({ name }) => name),
     ...(loop ? [parameters.loop] : []),
     ...(microphone ? placed : []),
+    ...(microphone && pair
+      ? [parameters.second, parameters.balance, ofSecond(parameters.position), ofSecond(parameters.distance)]
+      : []),
     ...(curve ? bands.flatMap((band) => [band.frequency, band.gain, band.width]) : []),
   ];
   // what chooses the others comes before them
@@ -262,6 +270,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
       kind.params
         .map(({ name }) => name)
         .filter((name) => !apart.includes(name) && (!idle(name) || synced(name)))
+        .filter((name) => name !== (other() ? parameters.angle : ofSecond(parameters.angle)))
         .sort((one, other) => rank(one) - rank(other)),
     [],
     { equals: (before, after) => before.join() === after.join() },
@@ -324,6 +333,9 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
       <Show when={microphone}>
         <Microphone
           hold={hold}
+          pair={pair}
+          second={other()}
+          choose={setSecond}
           dome={domed.includes(Math.round(value(properties.block, index(parameters.speakers))))}
         />
       </Show>

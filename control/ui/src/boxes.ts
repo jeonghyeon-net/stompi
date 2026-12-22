@@ -37,7 +37,7 @@ export const boxes = () =>
       return {
         box,
         title: name.replace(/(^| )\p{L}/gu, (letter) => letter.toUpperCase()),
-        about: sounds[name] ?? "Speakers and a microphone",
+        about: sounds[name] ?? "Speakers and microphones",
         bass: forBass(name),
         rank: (forBass(name) ? 1e6 : 0) + 100 * count + size,
       };
