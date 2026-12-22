@@ -73,9 +73,9 @@ func (f *frequency) ProcessStereo(left, right, knobs []float32, context *Context
 		f.delay += min(max(time*Rate-f.delay, -most), most)
 		start := f.spin
 		start.Tune(smoothed[0])
-		feedback := 0.9 * smoothed[2] / 100
+		feedback := 0.85 * smoothed[2] / 100
 		dry, wet := equal(smoothed[6] / 100)
-		wet *= float32(math.Sqrt(float64(1 - 0.8*feedback*feedback)))
+		wet *= float32(math.Sqrt(float64(1 - 0.6*feedback*feedback)))
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &f.sides[s]
 			spin := start
