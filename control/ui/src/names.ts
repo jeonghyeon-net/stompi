@@ -33,7 +33,7 @@ export const bands = [
 /** Boards to begin with. */
 export const starters = [
   { title: "Clean", kinds: ["compressor", "clean", "speaker-cabinet", "room"] },
-  { title: "Crunch", kinds: ["overdrive", "crunch", "speaker-cabinet", "spring"] },
+  { title: "Crunch", kinds: ["crunch", "speaker-cabinet", "spring"] },
   { title: "Lead", kinds: ["noise-gate", "lead", "speaker-cabinet", "tape", "plate"] },
-  { title: "Ambient", kinds: ["chime", "speaker-cabinet", "chorus", "dream", "shimmer"] },
+  { title: "Ambient", kinds: ["clean", "speaker-cabinet", "chorus", "dream", "shimmer"] },
 ];
