@@ -19,11 +19,13 @@ import {
   speakerCabinet,
 } from "./names";
 import { Files } from "./pack";
-import { type Action, Away, ask } from "./parts";
+import { type Action, Away, ask, forget } from "./parts";
 import { act, format, kind, rig, rigState } from "./state";
 import { remove } from "./store";
 import { chain, flip, type Hold, knob, lasting, turn, value } from "./turn";
 import "./editor.css";
+
+const sizes = [112, 96, 80, 60]; // of knobs
 
 /** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
 export function Editor(properties: {
@@ -42,16 +44,30 @@ export function Editor(properties: {
     () => whole,
   );
   farewell(() => whole);
+  onCleanup(forget); // a question about a block that is gone
   const about = () => kind(properties.block.kind);
+  const title = () => (about()?.files && !properties.block.file ? "Choose a tone" : called(properties.block));
   const place = () => chain.findIndex((block) => block.id === properties.block.id);
   let whole!: HTMLElement;
   let page!: HTMLElement;
   let strip!: HTMLDivElement;
   let portrait: HTMLDivElement | undefined;
-  /** The gear takes the room that the controls leave, and keeps it when they get more or fewer. */
+  /** Knobs as large as there is room for. The gear takes the rest, and keeps it when they get more or fewer. */
   const fit = () => {
     setTall();
-    requestAnimationFrame(() => innerWidth < 700 && setTall(portrait?.offsetHeight)); // or beside them
+    requestAnimationFrame(() => {
+      const beside = innerWidth >= 700;
+      portrait?.style.removeProperty("min-height");
+      for (const size of sizes) {
+        page.style.setProperty("--knob", `${size}px`);
+        const large = beside || (portrait?.offsetHeight ?? 0) > page.clientHeight * 0.4;
+        if (large && page.scrollHeight <= page.clientHeight) break;
+      }
+      if (beside) return;
+      // what scrolls anyway does not have to save room
+      if (page.scrollHeight > page.clientHeight) portrait?.style.setProperty("min-height", "32vh");
+      setTall(portrait?.offsetHeight);
+    });
   };
   onMount(() => {
     const watch = new ResizeObserver(fit);
@@ -106,19 +122,7 @@ export function Editor(properties: {
         <button type="button" class="tool" aria-label="Back to the board" onClick={() => properties.close()}>
           <Icon name="back" />
         </button>
-        <span class="title short">{called(properties.block)}</span>
-        <button
-          type="button"
-          class="tool"
-          aria-label="Remove"
-          onClick={() => {
-            const { id } = properties.block;
-            properties.close();
-            remove(id);
-          }}
-        >
-          <Icon name="trash" />
-        </button>
+        <span class="title short">{title()}</span>
         <button type="button" class="tool" aria-label="More" onClick={more}>
           <Icon name="more" />
         </button>
@@ -131,38 +135,46 @@ export function Editor(properties: {
             classList={{ low: properties.block.kind === speakerCabinet }}
             style={tall() ? { flex: "none", height: `${tall()}px` } : {}}
           >
-            <button
-              type="button"
-              class="swap"
-              aria-label={`Replace ${called(properties.block)}`}
-              onClick={() => properties.swap()}
-            >
+            <button type="button" class="swap" tabindex="-1" aria-hidden="true" onClick={() => properties.swap()}>
               <Look block={properties.block} />
-              <span>
-                <b class="short">{called(properties.block)}</b>
+            </button>
+            <div class="named">
+              <button
+                type="button"
+                class="stomp"
+                aria-label="On"
+                aria-pressed={properties.block.on}
+                onClick={() => flip(properties.block)}
+              >
+                <i class="lamp" classList={{ out: !properties.block.on }} />
+                {properties.block.on ? "On" : "Off"}
+              </button>
+              <button
+                type="button"
+                class="name"
+                aria-label={`Replace ${called(properties.block)}`}
+                onClick={() => properties.swap()}
+              >
+                <b class="short">{title()}</b>
                 <Icon name="swap" />
-              </span>
-            </button>
-            <button
-              type="button"
-              class="stomp"
-              aria-label="On"
-              aria-pressed={properties.block.on}
-              onClick={() => flip(properties.block)}
-            >
-              <Icon name="power" />
-              {properties.block.on ? "On" : "Off"}
-            </button>
+              </button>
+              <button
+                type="button"
+                class="tool"
+                aria-label="Remove"
+                onClick={() => {
+                  properties.close();
+                  remove(properties.block);
+                }}
+              >
+                <Icon name="trash" />
+              </button>
+            </div>
           </div>
           <Show when={about()} keyed>
             {(kind) => (
               <Show when={properties.block.id} keyed>
-                <Controls
-                  block={properties.block}
-                  kind={kind}
-                  list={() => setListing(true)}
-                  swap={() => properties.swap()}
-                />
+                <Controls block={properties.block} kind={kind} list={() => setListing(true)} />
               </Show>
             )}
           </Show>
@@ -174,6 +186,7 @@ export function Editor(properties: {
             {(block) => (
               <button
                 type="button"
+                class="outlined"
                 aria-label={called(block)}
                 aria-current={block.id === properties.block.id}
                 onClick={() => properties.choose(block.id)}
@@ -190,7 +203,10 @@ export function Editor(properties: {
             pack={pack}
             playing={properties.block.file}
             close={() => setListing(false)}
-            choose={(file) => act(() => rig.choose({ id: properties.block.id, file: file.name }))}
+            choose={(file) => {
+              setListing(false);
+              act(() => rig.choose({ id: properties.block.id, file: file.name }));
+            }}
           />
         )}
       </Show>
@@ -201,7 +217,7 @@ export function Editor(properties: {
 const domed = [4, 5, 14, 15, 16, 17]; // the cabinets whose speakers have a dome: those for a bass
 
 /** Everything of a block that changes its sound now. */
-function Controls(properties: { block: Block; kind: Kind; list: () => void; swap: () => void }) {
+function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const { kind } = properties;
   const { id } = properties.block;
   const index = (name: string) => kind.params.findIndex((parameter) => parameter.name === name);
@@ -215,14 +231,6 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void; swap
       all.set(to);
     };
     return { ...all, set };
-  };
-  /** A slider of the graphic equalizer, by its frequency: the pedal says "80" and "1.25k". */
-  const fader = ({ name, title }: Kind["params"][number]): Hold => {
-    const all = hold(name);
-    return {
-      ...all,
-      range: { ...all.range, title: title.endsWith("k") ? `${title.slice(0, -1)} kHz` : `${title} Hz` },
-    };
   };
   const curve = kind.name === parametricEqualizer && has(...bands.map((band) => band.frequency));
   const faders = kind.name === graphicEqualizer ? kind.params.filter(({ name }) => name.startsWith("band")) : [];
@@ -320,7 +328,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void; swap
   return (
     <div class="controls">
       <Show when={kind.files}>
-        <Tone block={properties.block} list={() => properties.list()} swap={() => properties.swap()} />
+        <Tone block={properties.block} list={() => properties.list()} />
       </Show>
       <Show when={microphone}>
         <Microphone
@@ -332,7 +340,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void; swap
         <Loop hold={hold(parameters.loop)} block={id} slow={value(properties.block, index(parameters.speed)) > 0.5} />
       </Show>
       <Show when={faders.length}>
-        <Faders holds={faders.map(fader)} />
+        <Faders holds={faders.map(({ name }) => hold(name))} />
       </Show>
       <Show when={curve}>
         <Curve hold={hold} band={band()} choose={setBand} />
@@ -349,7 +357,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void; swap
         <For each={["Frequency", "Gain", "Width"] as const}>
           {(title) => (
             <div class="slot third">
-              <Show when={bands[band()][title.toLowerCase() as "frequency"]} keyed fallback={<div class="cell none" />}>
+              <Show when={bands[band()][title.toLowerCase() as "frequency"]} keyed>
                 {(name) => <Knob hold={hold(name)} title={title} />}
               </Show>
             </div>

@@ -28,7 +28,7 @@
   stroke-linecap: round;
 }
 
-.shot img {
+.photograph img {
   border-radius: var(--corner);
 }
 
@@ -58,7 +58,7 @@
   stroke-width: 3;
 }
 
-.front .foot {
+.front .tread {
   fill: #aab0b6;
   stroke: #1c1f22;
   stroke-width: 5;

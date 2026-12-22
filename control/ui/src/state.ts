@@ -24,7 +24,8 @@ export const debug = createClient(Debug, transport);
 
 export const [unknown, setUnknown] = createSignal(false);
 export const [catalog, setCatalog] = createSignal<Catalog>();
-export const [toast, setToast] = createSignal("");
+type Toast = { text: string; undo?: () => void };
+export const [toast, setToast] = createSignal<Toast>();
 
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -155,10 +156,10 @@ export const tunerState = watch((signal) => tuner.watch({}, { signal }));
 export const updateState = watch((signal) => update.watch({}, { signal }));
 
 let shown = 0;
-export function say(text: string) {
-  setToast(text);
+export function say(text: string, undo?: () => void) {
+  setToast({ text, undo });
   const mine = ++shown;
-  setTimeout(() => mine === shown && setToast(""), 4000);
+  setTimeout(() => mine === shown && setToast(), 4000);
 }
 
 /** What went wrong, for somebody who plays the guitar. */

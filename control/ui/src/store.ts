@@ -1,13 +1,14 @@
 import { createSignal } from "solid-js";
-import type { File } from "./gen/rig_pb";
+import type { Block, File } from "./gen/rig_pb";
 import { setTab } from "./layers";
+import { called } from "./look";
 import { flow } from "./names";
 import { bare, player } from "./packs";
 import { ask } from "./parts";
 import { news } from "./sorting";
 import { act, group, kind, library, rig, rigState, say, wifiState } from "./state";
 import { getModel, type Model, type Tone, token } from "./tone3000";
-import { chain } from "./turn";
+import { chain, turn, value } from "./turn";
 
 /** What TONE3000 has: how people call it, where the pedal keeps it, and how its files end. */
 export const formats: Record<string, { title: string; folder?: string; end?: string }> = {
@@ -64,11 +65,32 @@ export async function add(kind: string, where: Where, file = "") {
   return block;
 }
 
-export const remove = (id: number) =>
-  act(async () => {
-    await rig.remove({ id });
-    say("Removed from the board.");
+/** Puts a block on the board as it was: with its file, its settings, and on or off. */
+export async function put({ kind, file, values, on }: Pick<Block, "kind" | "file" | "values" | "on">, place: number) {
+  const twin = await add(kind, { place }, file);
+  if (!twin) return;
+  values.forEach((to, index) => {
+    if (to !== value(twin, index)) turn(twin, index, to);
   });
+  if (!on) act(() => rig.switch({ id: twin.id, on }));
+  return twin;
+}
+
+/** What a block is, whatever happens to it. */
+export const kept = (block: Block) => {
+  const { kind, file, on } = block;
+  return { kind, file, on, values: block.values.map((_, index) => value(block, index)) };
+};
+
+export function remove(block: Block) {
+  const place = chain.indexOf(block);
+  const was = kept(block);
+  const title = called(block);
+  return act(async () => {
+    await rig.remove({ id: block.id });
+    say(`${title} is off the board.`, () => put(was, place));
+  });
+}
 
 export function open(tone: number, glimpse?: Tone) {
   if (glimpse) glimpses.set(tone, glimpse);

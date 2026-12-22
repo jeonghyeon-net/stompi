@@ -13,12 +13,12 @@ import { starters } from "./names";
 import { Away } from "./parts";
 import { Levels, levels } from "./pedal";
 import { Picker } from "./picker";
-import { Power, power } from "./power";
+import { power, tooMuch } from "./power";
 import { arrived, near, playing, save, step } from "./presets";
 import { find } from "./search";
 import { act, kind, presetName, rig, rigState, soundState, throttle } from "./state";
-import { add } from "./store";
-import { chain, describe, flip, type Hold, limit, turn, value } from "./turn";
+import { add, kept, put } from "./store";
+import { chain, describe, flip, type Hold, limit, turn } from "./turn";
 import "./board.css";
 
 const [chosen, setChosen] = createSignal<number>();
@@ -35,15 +35,8 @@ export function clearBoard() {
 }
 
 async function copy(block: Block) {
-  const { kind, file, on } = block;
-  const values = block.values.map((_, index) => value(block, index));
-  const twin = await add(kind, { place: chain.indexOf(block) + 1 }, file);
-  if (!twin) return;
-  setChosen(twin.id);
-  values.forEach((to, index) => {
-    if (to !== value(twin, index)) turn(twin, index, to);
-  });
-  if (!on) act(() => rig.switch({ id: twin.id, on }));
+  const twin = await put(kept(block), chain.indexOf(block) + 1);
+  if (twin) setChosen(twin.id);
 }
 
 const sorted = "sorted the board";
@@ -88,8 +81,7 @@ export function Board() {
               }}
             />
           </Show>
-          <Power />
-          <Show when={!known() && !live() && chain.length > 1 && power() <= 0.7}>
+          <Show when={!known() && !live() && chain.length > 1 && chain.length < 25}>
             <p class="hint">Hold a block to move it</p>
           </Show>
           <Dock />
@@ -139,8 +131,11 @@ export function Board() {
 
 function Head() {
   const state = () => {
+    if (rigState()?.late) return tooMuch;
     const place = playing();
-    return [place < 0 ? "Not saved yet" : `Preset ${place + 1}`, place >= 0 && rigState()?.changed && "edited"];
+    const saved = place < 0 ? "Not saved yet" : `Preset ${place + 1}`;
+    if (power() > 0.7) return `${saved}, ${Math.round(100 * power())}% of the power`;
+    return place >= 0 && rigState()?.changed ? `${saved}, edited` : saved;
   };
   return (
     <header>
@@ -148,7 +143,7 @@ function Head() {
         <h1 class="short" classList={{ long: presetName(playing()).length > 20 }}>
           {presetName(playing())}
         </h1>
-        <small class="dim">{state().filter(Boolean).join(", ")}</small>
+        <small classList={{ late: rigState()?.late }}>{state()}</small>
       </button>
       <button type="button" class="save" classList={{ lit: rigState()?.changed }} onClick={() => save()}>
         Save
@@ -162,11 +157,14 @@ function Live() {
   stayAwake();
   layer(() => setLive(false));
   return (
-    <header class="live" aria-live="polite">
-      <b>{playing() < 0 ? "–" : playing() + 1}</b>
-      <h1 class="short" classList={{ long: presetName(playing()).length > 24 }}>
-        {presetName(playing())}
-      </h1>
+    <header class="live" classList={{ long: presetName(playing()).length > 24 }} aria-live="polite">
+      <Show when={playing() >= 0}>
+        <b>{playing() + 1}</b>
+      </Show>
+      <h1 class="short">{presetName(playing())}</h1>
+      <Show when={rigState()?.late}>
+        <small class="late">{tooMuch}</small>
+      </Show>
     </header>
   );
 }
@@ -209,7 +207,7 @@ function Dock() {
   const Tune = () => <Word icon="tuner" title="Tuner" press={() => setTuning(true)} />;
   return (
     <div class="dock" classList={{ live: live() }}>
-      <Show when={live()}>
+      <Show when={live() && near(1) !== undefined}>
         <Steps />
       </Show>
       <Show when={!live()}>

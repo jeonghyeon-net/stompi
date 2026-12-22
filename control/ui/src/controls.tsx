@@ -196,7 +196,7 @@ export function Stepper(properties: { hold: Hold; done?: () => void }) {
   // as it is shown, but always in its own unit
   const plain = (value: number) => {
     const digits = describe(range, value)[1] === range.unit ? describe(range, value)[0].split(".")[1]?.length : 0;
-    return value.toFixed(digits ?? 0);
+    return value.toFixed(digits ?? 0).replace("-", "−");
   };
   createEffect(on(hold.value, (value) => setText(plain(value))));
   const keep = () => {

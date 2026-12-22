@@ -8,7 +8,7 @@ import { farewell, live, setTab, setTuning, type Tab, tab, tuning } from "./laye
 import { forget, Missing, Questions } from "./parts";
 import { Pedal } from "./pedal";
 import { Presets, Saving } from "./presets";
-import { rigState, toast, unknown } from "./state";
+import { rigState, setToast, toast, unknown } from "./state";
 import { setTrail } from "./store";
 import { Tones } from "./tones";
 import { Tuner } from "./tuner";
@@ -24,9 +24,23 @@ const tabs: [Tab, string][] = [
 function Toast() {
   let whole!: HTMLDivElement;
   farewell(() => whole);
+  const now = untrack(toast);
   return (
     <div class="toast" ref={whole}>
-      {untrack(toast)}
+      {now?.text}
+      <Show when={now?.undo}>
+        {(undo) => (
+          <button
+            type="button"
+            onClick={() => {
+              setToast();
+              undo()();
+            }}
+          >
+            Undo
+          </button>
+        )}
+      </Show>
     </div>
   );
 }

@@ -20,6 +20,8 @@
   --accent: #ffb547;
   --on: #7be27b;
   --danger: #ff6b61;
+  --pressed: #33383e;
+  --lamp-off: #4a5057;
   --ink: #111315;
 
   /* Three corners, seven sizes of text, two heights of what is touched. */
@@ -338,6 +340,13 @@ nav .dot {
   background: var(--raised);
 }
 
+/* The one of several pictures that is chosen */
+.outlined:is([aria-current="true"], [aria-checked="true"]) {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1.5px var(--light, var(--accent));
+  color: var(--text);
+}
+
 .tool.lit {
   color: var(--accent);
 }
@@ -488,6 +497,7 @@ nav .dot {
 .row b {
   font-weight: 500;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .row small {
@@ -533,6 +543,7 @@ nav .dot {
   flex: none;
   width: 60px;
   height: 60px;
+  place-items: center;
 }
 
 .row.now b {
@@ -628,7 +639,7 @@ nav .dot {
   width: 52px;
   height: 30px;
   border-radius: var(--round);
-  background: #4a5057;
+  background: var(--lamp-off);
   transition:
     transform var(--quick),
     background-color var(--quick);
@@ -861,22 +872,30 @@ main > :has(> .missing) {
   line-height: 1.3;
   box-shadow: 0 8px 30px rgb(0 0 0 / 0.5);
   animation: arrive var(--in);
-  pointer-events: none;
+}
+
+.toast button {
+  min-height: var(--touch);
+  margin: -10px -12px -10px 8px;
+  padding: 0 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 body:has(.dock) .toast {
   bottom: calc(200px + var(--bottom));
 }
 
-body:has(.scrim, .editor) .toast {
+body:has(.scrim:not(.leaving), .editor:not(.leaving)) .toast {
   top: calc(8px + var(--top));
   bottom: auto;
 }
 
 /* Between the buttons */
-body:has(.editor):not(:has(.scrim)) .toast {
+body:has(.editor:not(.leaving)):not(:has(.scrim)) .toast {
   left: 60px;
-  right: 108px;
+  right: 60px;
   padding: 6px 14px;
   font-size: var(--small);
   text-align: center;
@@ -885,10 +904,6 @@ body:has(.editor):not(:has(.scrim)) .toast {
 
 .toast.leaving {
   animation: vanish var(--out);
-}
-
-.space {
-  flex: 1;
 }
 
 /* A tablet */

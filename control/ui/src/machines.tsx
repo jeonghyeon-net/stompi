@@ -5,7 +5,7 @@ import { Icon } from "./icons";
 import { plays } from "./look";
 import { bands, parameters } from "./names";
 import { type } from "./pack";
-import { bare, own } from "./packs";
+import { own } from "./packs";
 import { act, library, position, rig, rigState, valueAt } from "./state";
 import { describe, draw, type Hold, keys, knock, limit, portion, said, setAsked, spoken } from "./turn";
 import "./machines.css";
@@ -13,8 +13,8 @@ import "./machines.css";
 type Holds = (name: string) => Hold;
 type Touch = PointerEvent & { currentTarget: HTMLElement };
 
-/** Which of the files of its tone a block plays: a step to the next, all of them in a list, or a tone to find. */
-export function Tone(properties: { block: Block; list: () => void; swap: () => void }) {
+/** Which of the files of its tone a block plays: a step to the next, or all of them in a list. */
+export function Tone(properties: { block: Block; list: () => void }) {
   const now = () => plays(properties.block);
   const files = () => now()?.pack.files ?? [];
   const place = () => files().findIndex((file) => file.name === properties.block.file);
@@ -24,52 +24,71 @@ export function Tone(properties: { block: Block; list: () => void; swap: () => v
   };
   const about = (): string[] => {
     const known = now();
-    if (!properties.block.file) return ["No tone yet", "Choose one"];
-    if (!known) return [bare(properties.block.file), "Not on the pedal. Choose another"];
+    if (!known) return ["This tone is not on the pedal"];
     const { file, pack } = known;
     const more = [files().length > 1 && `${place() + 1} of ${files().length}`, type(file), file.source?.creator];
     const all = [own(file) !== pack.title && own(file), ...more].filter(Boolean) as string[];
     return [all[0], all.slice(1).join(" · ")];
   };
   const Step = (properties: { by: 1 | -1 }) => (
-    <Show when={files().length > 1}>
-      <button
-        type="button"
-        class="tool"
-        aria-label={properties.by < 0 ? "Previous model" : "Next model"}
-        onClick={() => step(properties.by)}
-      >
-        <Icon name={properties.by < 0 ? "back" : "next"} />
-      </button>
-    </Show>
+    <button
+      type="button"
+      class="tool"
+      aria-label={properties.by < 0 ? "Previous model" : "Next model"}
+      onClick={() => step(properties.by)}
+    >
+      <Icon name={properties.by < 0 ? "back" : "next"} />
+    </button>
+  );
+  const About = () => (
+    <>
+      <b class="short">{about()[0]}</b>
+      <Show when={about()[1]}>
+        <small class="short">{about()[1]}</small>
+      </Show>
+    </>
   );
   return (
-    <div class="tone" classList={{ lost: !!properties.block.file && !now() && !!library() }}>
-      <Step by={-1} />
-      <button type="button" class="open" onClick={() => (now() ? properties.list() : properties.swap())}>
-        <b class="short">{about()[0]}</b>
-        <Show when={about()[1]}>
-          <small class="short">{about()[1]}</small>
-        </Show>
-      </button>
-      <Step by={1} />
-    </div>
+    <Show when={properties.block.file && library()}>
+      <Show
+        when={files().length > 1}
+        fallback={
+          <p class="tone alone" classList={{ lost: !now() }}>
+            <About />
+          </p>
+        }
+      >
+        <div class="tone">
+          <Step by={-1} />
+          <button type="button" class="open" onClick={() => properties.list()}>
+            <About />
+            <Icon name="list" />
+          </button>
+          <Step by={1} />
+        </div>
+      </Show>
+    </Show>
   );
 }
 
-/** The sliders of a graphic equalizer: draw the curve with a finger. */
+/** The sliders of a graphic equalizer: draw the curve with a finger, or tap one to set it precisely. */
 export function Faders(properties: { holds: Hold[] }) {
+  let rail!: HTMLElement;
+  let drew = false;
   const go = (event: Touch) => {
     const box = event.currentTarget.getBoundingClientRect();
     const { holds } = properties;
     const hold = holds[limit(Math.floor(((event.clientX - box.left) / box.width) * holds.length), 0, holds.length - 1)];
-    const to = Math.round(valueAt(hold.range, 1 - (event.clientY - box.top - 16) / (box.height - 32)) * 2) / 2;
+    const { top, height } = rail.getBoundingClientRect();
+    const to = Math.round(valueAt(hold.range, 1 - (event.clientY - top) / height) * 2) / 2;
+    drew = true;
     if (to === hold.value()) return;
     if (to === 0) knock(10);
     hold.set(to);
   };
   return (
-    <div class="faders">
+    <div class="field faders" {...draw(() => properties.holds, go)}>
+      <small>{properties.holds[0].range.unit}</small>
       <For each={properties.holds}>
         {(hold) => (
           <div
@@ -78,18 +97,13 @@ export function Faders(properties: { holds: Hold[] }) {
             aria-valuenow={hold.value()}
             tabindex="0"
             onKeyDown={keys(hold)}
-            onClick={() => setAsked(hold)}
+            onPointerDown={() => {
+              drew = false;
+            }}
+            onClick={() => drew || setAsked(hold)}
           >
-            <For each={hold.range.title.split(" ")}>{(part) => <small>{part}</small>}</For>
             <b>{describe(hold.range, hold.value())[0]}</b>
-            <small>{hold.range.unit}</small>
-          </div>
-        )}
-      </For>
-      <div class="field" {...draw(() => properties.holds, go)}>
-        <For each={properties.holds}>
-          {(hold) => (
-            <i>
+            <i ref={rail}>
               <i
                 style={{
                   top: `${50 - Math.max(0, portion(hold) - 0.5) * 100}%`,
@@ -98,9 +112,11 @@ export function Faders(properties: { holds: Hold[] }) {
               />
               <i class="cap" style={{ bottom: `${portion(hold) * 100}%` }} />
             </i>
-          )}
-        </For>
-      </div>
+            <small>{hold.range.title}</small>
+          </div>
+        )}
+      </For>
+      <small>Hz</small>
     </div>
   );
 }
@@ -226,7 +242,7 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
   const [wide, setWide] = createSignal(358);
   let area!: HTMLDivElement;
   onMount(() => {
-    const watch = new ResizeObserver(() => setWide(area.clientWidth));
+    const watch = new ResizeObserver(() => requestAnimationFrame(() => setWide(area.clientWidth)));
     watch.observe(area);
     onCleanup(() => watch.disconnect());
   });
@@ -290,9 +306,9 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
               const near = () => index() === nearest();
               return (
                 <>
-                  <path classList={{ near: near() }} d={`M${spot().x} ${spot().y}H${left() - 72}`} />
+                  <path classList={{ near: near() }} d={`M${spot().x} ${spot().y}H${left() - 82}`} />
                   <circle classList={{ near: near() }} cx={spot().x} cy={spot().y} r="3" />
-                  <text x={left() - 66} y={spot().y + 4} classList={{ near: near() }}>
+                  <text x={left() - 76} y={spot().y + 4} classList={{ near: near() }}>
                     {name}
                   </text>
                   <For each={centimeters}>
@@ -309,8 +325,8 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
               </text>
             )}
           </For>
-          <text x={left() - 66} y={high() - 10}>
-            cm away
+          <text x={left() - 20} y={high() - 10} text-anchor="end">
+            cm
           </text>
           <path class="away" d={`M${left()} ${up(portion(place))}H${across(portion(distance))}`} />
           <circle class="here" cx={across(portion(distance))} cy={up(portion(place))} r="13" />
@@ -344,6 +360,7 @@ export function Microphone(properties: { hold: Holds; dome: boolean }) {
             <button
               type="button"
               role="radio"
+              class="outlined"
               aria-checked={index() === Math.round(model.value())}
               onClick={() => model.set(index())}
             >
@@ -403,7 +420,7 @@ export function Loop(properties: { hold: Hold; block: number; slow: boolean }) {
         onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && press(next())}
       >
         <Show when={!resting()}>
-          <i class="hand" style={{ "animation-duration": `${turnTime()}s` }} />
+          <i class="turn" style={{ "animation-duration": `${turnTime()}s` }} />
         </Show>
         <b>{verb()}</b>
         <small>{state()}</small>

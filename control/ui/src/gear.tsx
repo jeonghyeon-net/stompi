@@ -142,7 +142,7 @@ function Plain(properties: { kind: string; of: Front }) {
         {title()}
       </text>
       <circle class="lit" cx="150" cy={height() - 90} r="7" />
-      <circle class="foot" cx="150" cy={height() - 46} r={amplifier() ? 14 : 24} />
+      <circle class="tread" cx="150" cy={height() - 46} r={amplifier() ? 14 : 24} />
     </svg>
   );
 }
@@ -162,7 +162,7 @@ export function Gear(properties: Face & { turned?: Turned }) {
     return { left: `${-side}%`, top: `${-top}%`, width: `${100 + 2 * side}%`, height: `${100 + 2 * top}%` };
   };
   return (
-    <span class="gear" classList={{ off: properties.on === false, shot: photo() }}>
+    <span class="gear" classList={{ off: properties.on === false, photograph: photo() }}>
       <span class="front" style={{ "--ratio": size().width / size().height }}>
         <Show when={there(from()) !== false} fallback={<Plain kind={properties.kind} of={size()} />}>
           <Show when={there(from())}>
