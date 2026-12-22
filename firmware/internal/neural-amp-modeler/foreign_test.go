@@ -57,7 +57,7 @@ func TestModelKnobs(t *testing.T) {
 }
 
 func TestUnknownFiles(t *testing.T) {
-	for _, c := range []struct{ file, want string }{
+	for _, test := range []struct{ file, want string }{
 		{"", "none of them"},
 		{"AAS1\x00\x01binary", "none of them"},
 		{`{"name":"a snapshot"}`, "none of them"},
@@ -67,9 +67,9 @@ func TestUnknownFiles(t *testing.T) {
 		{`{"version":"0.7.0","architecture":"WaveNet","config":{"layers":[{"input_size":1,"condition_size":1,"channels":4096,` +
 			`"kernel_size":1,"dilations":[1],"activation":"Tanh","groups_input":4096,"layer1x1":{"active":true,"groups":4096},"head_size":1}]},"weights":[` + strings.Repeat("0,", 30000) + `0]}`, "too big"},
 	} {
-		_, err := Load([]byte(c.file))
-		if err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%.40s: %v", c.file, err)
+		_, err := Load([]byte(test.file))
+		if err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%.40s: %v", test.file, err)
 		}
 	}
 }
@@ -77,11 +77,11 @@ func TestUnknownFiles(t *testing.T) {
 // Weights may be arrays within arrays, and the parts of a file that the core
 // does without may be missing.
 func TestLooseFile(t *testing.T) {
-	config := `"architecture":"LSTM","config":{"input_size":1,"hidden_size":1,"num_layers":1},`
+	configuration := `"architecture":"LSTM","config":{"input_size":1,"hidden_size":1,"num_layers":1},`
 	want := make([]float32, 64)
 	for i, file := range []string{
-		`{"version":"0.5.0",` + config + `"weights":[1,2,3,4,5,6,7,8,0,1,0,0,0,0,1,0.5]}`,
-		"\ufeff" + `{"version":"0.5.0","metadata":null,"sample_rate":null,` + config + `"weights":[[[1,2],[3,4],[5,6],[7,8]],[0,1,0,0],[0,0],[1],0.5]}`,
+		`{"version":"0.5.0",` + configuration + `"weights":[1,2,3,4,5,6,7,8,0,1,0,0,0,0,1,0.5]}`,
+		"\ufeff" + `{"version":"0.5.0","metadata":null,"sample_rate":null,` + configuration + `"weights":[[[1,2],[3,4],[5,6],[7,8]],[0,1,0,0],[0,0],[1],0.5]}`,
 	} {
 		model, err := Load([]byte(file))
 		if err != nil {
@@ -122,8 +122,8 @@ func BenchmarkForeignModels(b *testing.B) {
 			b.Run(fmt.Sprintf("%s/%d", unit, hidden), func(b *testing.B) {
 				cells := &recurrent{inputs: 1, hidden: hidden, outputs: 1, bias: make([]float32, 4*hidden), stateBias: make([]float32, 4*hidden),
 					input: func(row, _ int) float32 { return float32(math.Sin(float64(row))) },
-					state: func(row, i int) float32 { return float32(math.Sin(float64(row*i))) / float32(hidden) },
-					head:  func(_, i, _ int) float32 { return float32(math.Cos(float64(i))) }}
+					state: func(row, input int) float32 { return float32(math.Sin(float64(row*input))) / float32(hidden) },
+					head:  func(_, input, _ int) float32 { return float32(math.Cos(float64(input))) }}
 				create := newLongShortTermMemory
 				if unit == "gru" {
 					create = newGatedRecurrentUnit
@@ -132,9 +132,9 @@ func BenchmarkForeignModels(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				x := make([]float32, MaxFrames)
+				input := make([]float32, MaxFrames)
 				for b.Loop() {
-					network.run(x, 0, x, 0, len(x))
+					network.run(input, 0, input, 0, len(input))
 				}
 				b.ReportMetric(100*float64(b.Elapsed().Nanoseconds())/float64(b.N)*Rate/MaxFrames/1e9, "%block")
 			})
@@ -158,16 +158,16 @@ func TestTrainerActivations(t *testing.T) {
 		`{"type":"Hardtanh","min_val":-0.2,"max_val":3}`: {-0.2, -0.2, 0.7, 3},
 		`{"name":"Softsigmoid"}`:                         {1.0 / 6, 1.0 / 3, 0.5 + 0.35/1.7, 0.5 + 4.0/9},
 	} {
-		a, err := parseActivation([]byte(raw))
+		activation, err := parseActivation([]byte(raw))
 		if err != nil {
 			t.Error(err)
 			continue
 		}
-		x := []float32{-2, -0.5, 0.7, 8}
-		a.apply(x, 4)
-		for i, v := range x {
+		input := []float32{-2, -0.5, 0.7, 8}
+		activation.apply(input, 4)
+		for i, v := range input {
 			if math.Abs(float64(v-want[i])) > 2e-6 {
-				t.Errorf("%s makes %g, not %g", raw, x, want)
+				t.Errorf("%s makes %g, not %g", raw, input, want)
 				break
 			}
 		}

@@ -25,7 +25,7 @@ func (l *numberList) UnmarshalJSON(data []byte) (err error) {
 // two knobs of the amp beside the sound.
 // https://github.com/GuitarML/Proteus/blob/main/src/RTNeuralLSTM.cpp
 // https://github.com/Alec-Wright/CoreAudioML/blob/master/networks.py
-func (l *loader) proteus(data []byte) (net, error) {
+func (l *loader) proteus(data []byte) (neuralNetwork, error) {
 	var file struct {
 		Model struct {
 			Name    string      `json:"model"`
@@ -68,7 +68,7 @@ func (l *loader) proteus(data []byte) (net, error) {
 		}
 		return all
 	}
-	all := &sequence{x: make([]float32, hidden*MaxFrames), y: make([]float32, hidden*MaxFrames)}
+	all := &sequence{input: make([]float32, hidden*MaxFrames), output: make([]float32, hidden*MaxFrames)}
 	for i := range model.Layers {
 		at := fmt.Sprintf("_l%d", i)
 		input, state := list("rec.weight_ih"+at, gates*hidden*inputs), list("rec.weight_hh"+at, gates*hidden*hidden)
@@ -76,7 +76,7 @@ func (l *loader) proteus(data []byte) (net, error) {
 		cells := &recurrent{inputs: inputs, hidden: hidden, outputs: hidden, head: identity}
 		if i == model.Layers-1 {
 			head := list("lin.weight", hidden)
-			cells.outputs, cells.head = 1, func(_, i, _ int) float32 { return head[i] }
+			cells.outputs, cells.head = 1, func(_, column, _ int) float32 { return head[column] }
 			if bias := file.States["lin.bias"]; len(bias) > 0 {
 				cells.headBias = func(int) float32 { return bias[0] }
 			}
@@ -85,8 +85,8 @@ func (l *loader) proteus(data []byte) (net, error) {
 			return nil, broken
 		}
 		width, place := inputs, func(row int) int { return order[row/hidden]*hidden + row%hidden }
-		cells.input = func(row, i int) float32 { return input[place(row)*width+i] }
-		cells.state = func(row, i int) float32 { return state[place(row)*hidden+i] }
+		cells.input = func(row, column int) float32 { return input[place(row)*width+column] }
+		cells.state = func(row, column int) float32 { return state[place(row)*hidden+column] }
 		for row := range gates * hidden {
 			cells.bias = append(cells.bias, inputBias[place(row)])
 			cells.stateBias = append(cells.stateBias, stateBias[place(row)])
@@ -102,17 +102,17 @@ func (l *loader) proteus(data []byte) (net, error) {
 		if err != nil {
 			return nil, err
 		}
-		all.nets = append(all.nets, network)
+		all.networks = append(all.networks, network)
 		inputs = hidden
 	}
-	return &adjusted{net: all, in: 1, out: 1, skip: skip == 1}, nil
+	return &adjusted{neuralNetwork: all, in: 1, out: 1, skip: skip == 1}, nil
 }
 
 // olderWaveNet reads a model of SmartGuitarAmp, a WaveNet whose head takes the
 // layers side by side, and makes the .nam one that is the same. What its input
 // layer adds goes into the biases of the convolutions.
 // https://github.com/GuitarML/SmartGuitarAmp/tree/main/src
-func (l *loader) olderWaveNet(data []byte) (net, error) {
+func (l *loader) olderWaveNet(data []byte) (neuralNetwork, error) {
 	var file struct {
 		Activation string      `json:"activation"`
 		Level      looseNumber `json:"level_adjust"`
@@ -147,8 +147,8 @@ func (l *loader) olderWaveNet(data []byte) (net, error) {
 		name  string
 	}
 	lists := map[key][]float32{}
-	for _, v := range file.Variables {
-		lists[key{v.Layer, v.Name}] = v.Data
+	for _, variable := range file.Variables {
+		lists[key{variable.Layer, variable.Name}] = variable.Data
 	}
 	var broken error
 	list := func(layer int, name string, size int) []float32 {
@@ -195,7 +195,7 @@ func (l *loader) olderWaveNet(data []byte) (net, error) {
 	if err := l.setRate(proteusRate); err != nil {
 		return nil, err
 	}
-	config, err := json.Marshal(map[string]any{"layers": []any{map[string]any{
+	configuration, err := json.Marshal(map[string]any{"layers": []any{map[string]any{
 		"input_size": 1, "condition_size": 1, "channels": channels, "kernel_size": kernel, "dilations": file.Dilations,
 		"activation": activation[0], "gating_mode": mode, "secondary_activation": activation[1],
 		"head_size": 1, "head_bias": true, "head1x1": map[string]any{"active": true, "out_channels": 1},
@@ -203,7 +203,7 @@ func (l *loader) olderWaveNet(data []byte) (net, error) {
 	if err != nil {
 		return nil, err
 	}
-	parts, err := l.waveNet(config, all)
+	parts, err := l.waveNet(configuration, all)
 	if err != nil {
 		return nil, err
 	}
@@ -211,5 +211,5 @@ func (l *loader) olderWaveNet(data []byte) (net, error) {
 	if gain == 0 {
 		gain = 1
 	}
-	return &adjusted{net: parts[0].net, in: 1, out: gain}, nil
+	return &adjusted{neuralNetwork: parts[0].network, in: 1, out: gain}, nil
 }

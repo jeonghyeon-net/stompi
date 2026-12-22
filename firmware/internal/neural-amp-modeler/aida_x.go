@@ -42,7 +42,7 @@ type kerasLayer struct {
 // may take one or two knobs of the amp beside the sound.
 // https://github.com/jatinchowdhury18/RTNeural/blob/main/RTNeural/model_loader.h
 // https://github.com/AidaDSP/aidadsp-lv2
-func (l *loader) aidaX(data []byte) (net, error) {
+func (l *loader) aidaX(data []byte) (neuralNetwork, error) {
 	var file struct {
 		Shape    []*int       `json:"in_shape"`
 		Layers   []kerasLayer `json:"layers"`
@@ -84,20 +84,20 @@ func (l *loader) aidaX(data []byte) (net, error) {
 		if err != nil {
 			return nil, fmt.Errorf("layer %d, %s: %w", i, layer.Type, err)
 		}
-		all.nets = append(all.nets, network)
+		all.networks = append(all.networks, network)
 		inputs = network.outputs()
 		widest = max(widest, inputs)
 	}
-	if len(all.nets) == 0 || inputs != 1 {
+	if len(all.networks) == 0 || inputs != 1 {
 		return nil, errors.New("a model of more or less than one output")
 	}
-	all.x, all.y = make([]float32, widest*MaxFrames), make([]float32, widest*MaxFrames)
+	all.input, all.output = make([]float32, widest*MaxFrames), make([]float32, widest*MaxFrames)
 	skip := file.Skip.or(0)
 	if skip != 0 && skip != 1 {
 		return nil, fmt.Errorf("a model that skips %g inputs", skip)
 	}
-	decibels := func(n looseNumber) float32 { return float32(math.Pow(10, n.or(0)/20)) }
-	return &adjusted{net: all, in: decibels(file.In), out: decibels(file.Out), skip: skip == 1}, nil
+	decibels := func(gain looseNumber) float32 { return float32(math.Pow(10, gain.or(0)/20)) }
+	return &adjusted{neuralNetwork: all, in: decibels(file.In), out: decibels(file.Out), skip: skip == 1}, nil
 }
 
 // setRate is for the rate of a file that is no .nam file.
@@ -127,20 +127,20 @@ func (layer *kerasLayer) dense() bool {
 
 // denseWeights reads the weights of a dense layer, those of each input in
 // turn, and its biases, if it has any.
-func denseWeights(from *weights, inputs, outputs int) (weight func(o, i, t int) float32, bias func(int) float32) {
+func denseWeights(from *weightReader, inputs, outputs int) (weight func(output, input, tap int) float32, bias func(int) float32) {
 	raw := from.take(inputs * outputs)
-	return func(o, i, _ int) float32 { return raw[i*outputs+o] }, from.bias(outputs, from.at < len(from.w))
+	return func(output, input, _ int) float32 { return raw[input*outputs+output] }, from.bias(outputs, from.at < len(from.values))
 }
 
-func (l *loader) layer(layer, head *kerasLayer, inputs, outputs int) (net, error) {
-	read := func(layer *kerasLayer) *weights {
+func (l *loader) layer(layer, head *kerasLayer, inputs, outputs int) (neuralNetwork, error) {
+	read := func(layer *kerasLayer) *weightReader {
 		if layer.Weights == nil || *layer.Weights < 0 || *layer.Weights >= len(l.lists) {
-			return &weights{}
+			return &weightReader{}
 		}
-		return &weights{w: l.lists[*layer.Weights]}
+		return &weightReader{values: l.lists[*layer.Weights]}
 	}
 	from := read(layer)
-	var network net
+	var network neuralNetwork
 	var err error
 	switch {
 	case layer.Type == "lstm" || layer.Type == "gru":
@@ -163,8 +163,8 @@ func (l *loader) layer(layer, head *kerasLayer, inputs, outputs int) (net, error
 			gates = 3
 		}
 		input, state := from.take(inputs*gates*outputs), from.take(outputs*gates*outputs)
-		cells.input = func(row, i int) float32 { return input[i*gates*outputs+row] }
-		cells.state = func(row, i int) float32 { return state[i*gates*outputs+row] }
+		cells.input = func(row, column int) float32 { return input[column*gates*outputs+row] }
+		cells.state = func(row, column int) float32 { return state[column*gates*outputs+row] }
 		cells.bias = from.take(gates * outputs)
 		if layer.Type == "gru" {
 			cells.stateBias = from.take(gates * outputs)
@@ -178,9 +178,9 @@ func (l *loader) layer(layer, head *kerasLayer, inputs, outputs int) (net, error
 			layer = &kerasLayer{} // its own is the tanh of its cells
 		}
 		if err == nil && layer.Activation != "" && layer.Activation != "linear" {
-			var after net
+			var after neuralNetwork
 			if after, err = kerasActivation(layer.Activation, heads); err == nil {
-				network = &sequence{nets: []net{network, after}, x: make([]float32, heads*MaxFrames), y: make([]float32, heads*MaxFrames)}
+				network = &sequence{networks: []neuralNetwork{network, after}, input: make([]float32, heads*MaxFrames), output: make([]float32, heads*MaxFrames)}
 			}
 		}
 	case layer.dense():
@@ -196,42 +196,42 @@ func (l *loader) layer(layer, head *kerasLayer, inputs, outputs int) (net, error
 		}
 		each := inputs / groups
 		raw := from.take(kernel * each * outputs)
-		weight := func(o, i, t int) float32 {
-			if i/each != o/(outputs/groups) {
+		weight := func(output, input, tap int) float32 {
+			if input/each != output/(outputs/groups) {
 				return 0
 			}
-			return raw[(t*each+i%each)*outputs+o]
+			return raw[(tap*each+input%each)*outputs+output]
 		}
 		network, err = convolved(inputs, outputs, taps(kernel, dilation), weight, from.bias(outputs, true), layer.Activation, nil)
 	case layer.Type == "batchnorm":
 		scale, shift := from.take(inputs), from.take(inputs)
 		mean, variance := scale, shift
-		if affine := from.at < len(from.w); affine {
+		if affine := from.at < len(from.values); affine {
 			mean, variance = from.take(inputs), from.take(inputs)
 		} else {
 			scale, shift = nil, nil
 		}
-		gain := func(i int) float32 {
-			g := 1 / float32(math.Sqrt(float64(variance[i])+layer.Epsilon.or(0)))
+		gain := func(input int) float32 {
+			g := 1 / float32(math.Sqrt(float64(variance[input])+layer.Epsilon.or(0)))
 			if scale != nil {
-				g *= scale[i]
+				g *= scale[input]
 			}
 			return g
 		}
-		network, err = convolved(inputs, inputs, taps(1, 1), func(o, i, _ int) float32 {
-			if o != i {
+		network, err = convolved(inputs, inputs, taps(1, 1), func(output, input, _ int) float32 {
+			if output != input {
 				return 0
 			}
-			return gain(i)
-		}, func(i int) float32 {
-			b := -mean[i] * gain(i)
+			return gain(input)
+		}, func(input int) float32 {
+			b := -mean[input] * gain(input)
 			if shift != nil {
-				b += shift[i]
+				b += shift[input]
 			}
 			return b
 		}, "", nil)
 	case layer.Type == "prelu":
-		slopes := from.w
+		slopes := from.values
 		if from.at = len(slopes); len(slopes) != 1 && len(slopes) != inputs {
 			return nil, fmt.Errorf("%d slopes for %d channels", len(slopes), inputs)
 		}
@@ -247,20 +247,20 @@ func (l *loader) layer(layer, head *kerasLayer, inputs, outputs int) (net, error
 	return network, from.check()
 }
 
-func identity(o, i, _ int) float32 {
-	if o == i {
+func identity(output, input, _ int) float32 {
+	if output == input {
 		return 1
 	}
 	return 0
 }
 
-func kerasActivation(name string, channels int) (net, error) {
+func kerasActivation(name string, channels int) (neuralNetwork, error) {
 	return convolved(channels, channels, taps(1, 1), identity, nil, name, nil)
 }
 
 // convolved makes a network of one convolution and an activation, by the name
 // that Keras has for it, or another.
-func convolved(inputs, outputs int, taps []int, weight func(o, i, t int) float32, bias func(int) float32,
+func convolved(inputs, outputs int, taps []int, weight func(output, input, tap int) float32, bias func(int) float32,
 	name string, after *activation) (*graph, error) {
 	if name != "" && name != "linear" {
 		known := map[string]string{"tanh": "exact tanh", "relu": "ReLU", "sigmoid": "Sigmoid", "elu": "ELU"}[name]
@@ -270,14 +270,14 @@ func convolved(inputs, outputs int, taps []int, weight func(o, i, t int) float32
 		after = &activation{kind: known, other: others[known]}
 	}
 	network := &graph{}
-	memory := &network.m
+	memory := &network.store
 	network.input = memory.line(inputs, taps[0])
 	network.out = memory.line(outputs, 0)
-	step := memory.product(product{y: network.out, rows: outputs, from: network.input, n: inputs}, taps, weight, nil, bias)
-	network.step(func(i int) {
-		step.run(memory, i)
+	step := memory.product(product{to: network.out, rows: outputs, from: network.input, inputs: inputs}, taps, weight, nil, bias)
+	network.step(func(index int) {
+		step.run(memory, index)
 		if after != nil {
-			after.apply(network.out.frames(memory, i), network.out.step)
+			after.apply(network.out.frames(memory, index), network.out.step)
 		}
 	})
 	memory.ready()
@@ -287,40 +287,40 @@ func convolved(inputs, outputs int, taps []int, weight func(o, i, t int) float32
 // adjusted is a network with a gain before and after it, which may add its
 // input to its output.
 type adjusted struct {
-	net
+	neuralNetwork
 	in, out float32
 	skip    bool
-	x       [3 * MaxFrames]float32
+	input   [3 * MaxFrames]float32
 }
 
-func (a *adjusted) run(x []float32, xs int, y []float32, ys, frames int) {
+func (a *adjusted) run(input []float32, inputStep int, output []float32, outputStep, frames int) {
 	for i := range a.inputs() {
-		copy(a.x[i*MaxFrames:][:frames], x[i*xs:])
+		copy(a.input[i*MaxFrames:][:frames], input[i*inputStep:])
 	}
 	for t := range frames {
-		a.x[t] *= a.in
+		a.input[t] *= a.in
 	}
-	a.net.run(a.x[:], MaxFrames, y, ys, frames)
+	a.neuralNetwork.run(a.input[:], MaxFrames, output, outputStep, frames)
 	for t := range frames {
 		if a.skip {
-			y[t] += a.x[t]
+			output[t] += a.input[t]
 		}
-		y[t] *= a.out
+		output[t] *= a.out
 	}
 }
 
-func (a *adjusted) follow(from net) bool {
+func (a *adjusted) follow(from neuralNetwork) bool {
 	if other, ok := from.(*adjusted); ok {
-		return a.net.follow(other.net)
+		return a.neuralNetwork.follow(other.neuralNetwork)
 	}
-	return a.net.follow(nil)
+	return a.neuralNetwork.follow(nil)
 }
 
-func (a *adjusted) settle(x []float32) []float32 {
-	y := a.net.settle(x)
+func (a *adjusted) settle(input []float32) []float32 {
+	output := a.neuralNetwork.settle(input)
 	if a.skip {
-		y[0] += x[0] * a.in
+		output[0] += input[0] * a.in
 	}
-	y[0] *= a.out
-	return y
+	output[0] *= a.out
+	return output
 }

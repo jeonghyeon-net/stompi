@@ -21,9 +21,9 @@ const most = 1 << 24
 // together lie together: many models play at once, and the caches of the
 // processor are small.
 type memory struct {
-	f        []float32 // made when all lines are known
-	size     int       // of f
-	w        []float32 // the weights and biases of the products
+	numbers  []float32 // made when all lines are known
+	size     int       // of numbers
+	weights  []float32 // the weights and biases of the products
 	lines    []*line
 	products []*product
 }
@@ -32,8 +32,8 @@ type memory struct {
 // step numbers from those of the next frame. It is a ring of span frames when it keeps back frames of the past, and a
 // tile longer, where its start is once more: so any tile is in one piece.
 type line struct {
-	at, rows, step, back, span, pos int
-	steady                          []float32
+	at, rows, step, back, span, position int
+	steady                               []float32
 }
 
 func (m *memory) line(rows, back int) *line {
@@ -41,55 +41,55 @@ func (m *memory) line(rows, back int) *line {
 		panic(errTooBig)
 	}
 	// the kernels write four rows at a time, so up to three frames too far
-	l := &line{at: m.size, rows: rows, step: rows, back: back, span: back + MaxFrames + 3, steady: make([]float32, rows)}
+	line := &line{at: m.size, rows: rows, step: rows, back: back, span: back + MaxFrames + 3, steady: make([]float32, rows)}
 	if back < 64 || rows > 4 {
-		l.step = (rows + 3) &^ 3 // what a kernel has just written is quicker to read in whole fours
+		line.step = (rows + 3) &^ 3 // what a kernel has just written is quicker to read in whole fours
 	}
-	size := l.span * l.step
+	size := line.span * line.step
 	if back > 0 {
-		size += tile * l.step
+		size += tile * line.step
 	}
 	if m.size+size > most {
 		panic(errTooBig)
 	}
 	m.size += size + 4
-	m.lines = append(m.lines, l)
-	return l
+	m.lines = append(m.lines, line)
+	return line
 }
 
-// tile returns where tile i of the block is.
-func (l *line) tile(i int) int {
-	p := l.pos + i*tile
+// tile returns where a tile of the block is.
+func (l *line) tile(index int) int {
+	p := l.position + index*tile
 	if p >= l.span {
 		p -= l.span
 	}
 	return l.at + p*l.step
 }
 
-// frames returns tile i of the block.
-func (l *line) frames(m *memory, i int) []float32 {
-	at := l.tile(i)
-	return m.f[at : at+tile*l.step]
+// frames returns a tile of the block.
+func (l *line) frames(memory *memory, index int) []float32 {
+	at := l.tile(index)
+	return memory.numbers[at : at+tile*l.step]
 }
 
-// weave puts in a block of rows of x, which are xs apart.
-func (l *line) weave(m *memory, x []float32, xs, frames int) {
+// weave puts in a block of rows of input, which are inputStep apart.
+func (l *line) weave(memory *memory, input []float32, inputStep, frames int) {
 	for i := 0; i*tile < frames; i++ {
-		y := l.frames(m, i)
-		clear(y)
+		output := l.frames(memory, i)
+		clear(output)
 		for r := range l.rows {
-			for t, v := range x[r*xs+i*tile : r*xs+min((i+1)*tile, frames)] {
-				y[t*l.step+r] = v
+			for t, v := range input[r*inputStep+i*tile : r*inputStep+min((i+1)*tile, frames)] {
+				output[t*l.step+r] = v
 			}
 		}
 	}
 }
 
 // join keeps the start of the ring and its copy after the end the same, once
-// tile i is written.
-func (l *line) join(m *memory, i int) {
-	at := l.tile(i)
-	start, end := m.f[l.at:l.at+tile*l.step], m.f[l.at+l.span*l.step:][:tile*l.step]
+// a tile is written.
+func (l *line) join(memory *memory, index int) {
+	at := l.tile(index)
+	start, end := memory.numbers[l.at:l.at+tile*l.step], memory.numbers[l.at+l.span*l.step:][:tile*l.step]
 	if p := at - l.at; p < len(start) {
 		copy(end[p:], start[p:])
 	} else if p += tile*l.step - l.span*l.step; p > 0 {
@@ -99,10 +99,10 @@ func (l *line) join(m *memory, i int) {
 
 // advance moves every line on by frames.
 func (m *memory) advance(frames int) {
-	for _, l := range m.lines {
-		if l.back > 0 {
-			if l.pos += frames; l.pos >= l.span {
-				l.pos -= l.span
+	for _, line := range m.lines {
+		if line.back > 0 {
+			if line.position += frames; line.position >= line.span {
+				line.position -= line.span
 			}
 		}
 	}
@@ -111,16 +111,16 @@ func (m *memory) advance(frames int) {
 // still fills the past of the lines with their first frame, in which steps of
 // the network left something new.
 func (m *memory) still() {
-	for _, l := range m.lines {
-		if now := m.f[l.at : l.at+l.rows]; !slices.Equal(now, l.steady) {
-			copy(l.steady, now)
-			l.fill(m)
+	for _, line := range m.lines {
+		if now := m.numbers[line.at : line.at+line.rows]; !slices.Equal(now, line.steady) {
+			copy(line.steady, now)
+			line.fill(m)
 		}
 	}
 }
 
-func (l *line) fill(m *memory) {
-	past := m.f[l.at+(l.span-l.back)*l.step:][:l.back*l.step]
+func (l *line) fill(memory *memory) {
+	past := memory.numbers[l.at+(l.span-l.back)*l.step:][:l.back*l.step]
 	copy(past, l.steady)
 	for n := l.step; n < len(past); n *= 2 {
 		copy(past[n:], past[:n])
@@ -129,81 +129,81 @@ func (l *line) fill(m *memory) {
 
 // reset brings back the state that still left.
 func (m *memory) reset() {
-	for _, l := range m.lines {
-		l.pos = 0
-		l.fill(m)
+	for _, line := range m.lines {
+		line.position = 0
+		line.fill(m)
 	}
 }
 
-// product is y = W·x + b (+ c), done by the kernel gemm. x is n rows of a
-// line at each of its taps, which are frames before now, and then the rows of
+// product is to = weights·input + biases (+ carry), done by the kernel
+// multiplyTile. The input is rows of a line at each of its taps, which are frames before now, and then the rows of
 // another line, if there is one.
 type product struct {
-	y, c, from, with *line
-	rows, n          int
-	taps             []int32 // times the step of the line
+	to, carry, from, with *line
+	rows, inputs          int
+	taps                  []int32 // times the step of the line
 
-	w, b  int
-	shape []run
-	runs  int     // what the kernel reads for a tile, and
-	at    []int32 // where, for each tile of the block
-	next  *product
-	dot   bool // it is done by dots
+	weights, biases int
+	shape           []run
+	runs            int     // what the kernel reads for a tile, and
+	at              []int32 // where, for each tile of the block
+	next            *product
+	dot             bool // it is done by dots
 
-	sum   *line // for a whole layer, as gemm does it
+	sum   *line // for a whole layer, as multiplyTile does it
 	slope float32
 }
 
 // run is rows of a line over a tile: how many, and the bytes between frames.
-type run struct{ stride, n int32 }
+type run struct{ stride, rows int32 }
 
-// product makes a product with weights from input i at tap t to row r, those
+// product makes a product with weights from each input at each tap to each row, those
 // of the other line, and biases, which may be nil.
-func (m *memory) product(p product, taps []int, w, with func(r, i, t int) float32, b func(r int) float32) *product {
+func (m *memory) product(product product, taps []int, weight, with func(row, input, tap int) float32, bias func(row int) float32) *product {
 	for _, d := range taps {
-		p.taps = append(p.taps, int32(d*p.from.step))
-		p.shape = append(p.shape, run{int32(4 * p.from.step), int32(p.n)})
+		product.taps = append(product.taps, int32(d*product.from.step))
+		product.shape = append(product.shape, run{int32(4 * product.from.step), int32(product.inputs)})
 	}
-	if p.with != nil {
-		p.shape = append(p.shape, run{int32(4 * p.with.step), int32(p.with.rows)})
+	if product.with != nil {
+		product.shape = append(product.shape, run{int32(4 * product.with.step), int32(product.with.rows)})
 	}
-	p.runs = len(p.shape)
-	p.dot = p.rows == 1 && p.c == nil && p.sum == nil
-	p.b, p.w = m.pack(p.rows, p.dot, p.shape, func(r, i, j int) float32 {
-		if j < len(taps) {
-			return w(r, i, j)
+	product.runs = len(product.shape)
+	product.dot = product.rows == 1 && product.carry == nil && product.sum == nil
+	product.biases, product.weights = m.pack(product.rows, product.dot, product.shape, func(row, input, part int) float32 {
+		if part < len(taps) {
+			return weight(row, input, part)
 		}
-		return with(r, i, 0)
-	}, b)
-	m.products = append(m.products, &p)
-	return &p
+		return with(row, input, 0)
+	}, bias)
+	m.products = append(m.products, &product)
+	return &product
 }
 
-// pack puts biases and weights in the order of gemm, or of dots, and says where.
-func (m *memory) pack(rows int, dot bool, shape []run, w func(r, i, j int) float32, b func(r int) float32) (int, int) {
-	biases := len(m.w)
+// pack puts biases and weights in the order of multiplyTile, or of dots, and says where.
+func (m *memory) pack(rows int, dot bool, shape []run, weight func(row, input, part int) float32, bias func(row int) float32) (int, int) {
+	biases := len(m.weights)
 	inputs := 1
-	for _, s := range shape {
-		inputs += int(s.n)
+	for _, run := range shape {
+		inputs += int(run.rows)
 	}
-	if len(m.w)+rows*inputs > mostWeights {
+	if len(m.weights)+rows*inputs > mostWeights {
 		panic(errTooBig)
 	}
 	for r := range (rows + 3) &^ 3 {
-		if r < rows && b != nil {
-			m.w = append(m.w, b(r))
+		if r < rows && bias != nil {
+			m.weights = append(m.weights, bias(r))
 		} else {
-			m.w = append(m.w, 0)
+			m.weights = append(m.weights, 0)
 		}
 	}
-	weights := len(m.w)
+	weights := len(m.weights)
 	if dot {
-		for j, s := range shape {
-			for i := range int(s.n+3) &^ 3 {
-				if i < int(s.n) {
-					m.w = append(m.w, w(0, i, j))
+		for j, run := range shape {
+			for i := range int(run.rows+3) &^ 3 {
+				if i < int(run.rows) {
+					m.weights = append(m.weights, weight(0, i, j))
 				} else {
-					m.w = append(m.w, 0)
+					m.weights = append(m.weights, 0)
 				}
 			}
 		}
@@ -214,13 +214,13 @@ func (m *memory) pack(rows int, dot bool, shape []run, w func(r, i, j int) float
 		if rows-from <= 4 {
 			wide = 4
 		}
-		for j, s := range shape {
-			for i := range int(s.n) {
+		for j, run := range shape {
+			for i := range int(run.rows) {
 				for r := from; r < from+wide; r++ {
 					if r < rows {
-						m.w = append(m.w, w(r, i, j))
+						m.weights = append(m.weights, weight(r, i, j))
 					} else {
-						m.w = append(m.w, 0)
+						m.weights = append(m.weights, 0)
 					}
 				}
 			}
@@ -229,20 +229,20 @@ func (m *memory) pack(rows int, dot bool, shape []run, w func(r, i, j int) float
 	return biases, weights
 }
 
-// follow tells that q comes after p: then p fetches what q reads into the
+// follow tells which product comes next: this one fetches what that reads into the
 // cache on its way.
-func (p *product) follow(q *product) {
-	p.next = q
-	q.runs = max(q.runs, len(p.shape))
+func (p *product) follow(next *product) {
+	p.next = next
+	next.runs = max(next.runs, len(p.shape))
 }
 
 // ready ends the making of the network.
 func (m *memory) ready() {
-	m.w = share(append(m.w, 0, 0, 0, 0)) // for the kernel to read four at a time
-	m.f = gentle.Make[float32](m.size)
-	for _, p := range m.products {
-		p.at = make([]int32, MaxFrames/tile*p.runs)
-		p.locate(MaxFrames / tile)
+	m.weights = share(append(m.weights, 0, 0, 0, 0)) // for the kernel to read four at a time
+	m.numbers = gentle.Make[float32](m.size)
+	for _, product := range m.products {
+		product.at = make([]int32, MaxFrames/tile*product.runs)
+		product.locate(MaxFrames / tile)
 	}
 }
 
@@ -264,74 +264,74 @@ func (p *product) locate(tiles int) {
 	}
 }
 
-func (p *product) run(m *memory, i int) {
+func (p *product) run(memory *memory, index int) {
 	if p.from.back > 0 {
-		p.from.join(m, i)
+		p.from.join(memory, index)
 	}
-	at := &p.at[i*p.runs]
+	at := &p.at[index*p.runs]
 	if p.dot {
-		dots(&m.f[p.y.tile(i)], p.y.step, &m.f[0], at, &p.shape[0], len(p.shape), &m.w[p.w], &m.w[p.b])
+		dots(&memory.numbers[p.to.tile(index)], p.to.step, &memory.numbers[0], at, &p.shape[0], len(p.shape), &memory.weights[p.weights], &memory.weights[p.biases])
 		return
 	}
 	ahead := at
 	if p.next != nil {
-		ahead = &p.next.at[i*p.next.runs]
+		ahead = &p.next.at[index*p.next.runs]
 	}
-	var y, c, sum *float32
-	ys, cs := 0, 0
-	if p.y != nil {
-		y, ys = &m.f[p.y.tile(i)], p.y.step
+	var output, carry, sum *float32
+	outputStep, carryStep := 0, 0
+	if p.to != nil {
+		output, outputStep = &memory.numbers[p.to.tile(index)], p.to.step
 	}
-	if p.c != nil {
-		c, cs = &m.f[p.c.tile(i)], p.c.step
+	if p.carry != nil {
+		carry, carryStep = &memory.numbers[p.carry.tile(index)], p.carry.step
 	}
 	if p.sum != nil {
-		sum = &m.f[p.sum.tile(i)]
+		sum = &memory.numbers[p.sum.tile(index)]
 	}
-	gemm(y, ys, c, cs, &m.f[0], at, ahead, &p.shape[0], len(p.shape), &m.w[p.w], &m.w[p.b], p.rows, sum, p.slope)
+	multiplyTile(output, outputStep, carry, carryStep, &memory.numbers[0], at, ahead, &p.shape[0], len(p.shape), &memory.weights[p.weights], &memory.weights[p.biases], p.rows, sum, p.slope)
 }
 
-// taps are those of a convolution of k frames, the oldest first.
-func taps(k, dilation int) []int {
-	t := make([]int, k)
-	for i := range t {
-		t[i] = (k - 1 - i) * dilation
+// taps are those of a convolution of so many frames, the oldest first.
+func taps(kernel, dilation int) []int {
+	all := make([]int, kernel)
+	for i := range all {
+		all[i] = (kernel - 1 - i) * dilation
 	}
-	return t
+	return all
 }
 
 // shared finds weights by a hash, as long as a model has them.
 var shared struct {
 	sync.Mutex
-	seed maphash.Seed
-	w    map[uint64]weak.Pointer[float32]
+	seed    maphash.Seed
+	weights map[uint64]weak.Pointer[float32]
 }
 
-// share returns weights that are the same as w: those of another model, if one
+// share returns weights that are the same: those of another model, if one
 // has them already.
-func share(w []float32) []float32 {
-	if len(w) == 0 {
-		return w
+func share(weights []float32) []float32 {
+	if len(weights) == 0 {
+		return weights
 	}
-	w = slices.Clip(slices.Clone(w))
+	weights = slices.Clip(slices.Clone(weights))
 	shared.Lock()
 	defer shared.Unlock()
-	if shared.w == nil {
-		shared.w, shared.seed = map[uint64]weak.Pointer[float32]{}, maphash.MakeSeed()
+	if shared.weights == nil {
+		shared.weights, shared.seed = map[uint64]weak.Pointer[float32]{}, maphash.MakeSeed()
 	}
-	for key, p := range shared.w {
-		if p.Value() == nil {
-			delete(shared.w, key)
+	for key, known := range shared.weights {
+		if known.Value() == nil {
+			delete(shared.weights, key)
 		}
 	}
 	// the length is part of the key, so what is found is as long
-	key := maphash.Bytes(shared.seed, unsafe.Slice((*byte)(unsafe.Pointer(&w[0])), 4*len(w)))
-	key = key&^(1<<24-1) | uint64(len(w))&(1<<24-1)
-	if p := shared.w[key].Value(); p != nil && len(w) < 1<<24 {
-		if same := unsafe.Slice(p, len(w)); slices.Equal(same, w) {
+	key := maphash.Bytes(shared.seed, unsafe.Slice((*byte)(unsafe.Pointer(&weights[0])), 4*len(weights)))
+	key = key&^(1<<24-1) | uint64(len(weights))&(1<<24-1)
+	if known := shared.weights[key].Value(); known != nil && len(weights) < 1<<24 {
+		if same := unsafe.Slice(known, len(weights)); slices.Equal(same, weights) {
 			return same
 		}
 	}
-	shared.w[key] = weak.Make(&w[0])
-	return w
+	shared.weights[key] = weak.Make(&weights[0])
+	return weights
 }

@@ -11,22 +11,22 @@ import (
 // graph is a network of steps over lines in memory, as WaveNets, ConvNets
 // and Linear filters are made.
 type graph struct {
-	m         memory
+	store     memory
 	input     *line
-	condition *line // what conditions a WaveNet: the input, or what the condition network makes of it
-	inner     net   // the condition network
+	condition *line         // what conditions a WaveNet: the input, or what the condition network makes of it
+	inner     neuralNetwork // the condition network
 	steps     []step
 	out       *line
 	planar    []float32 // what comes out of the condition network
 }
 
-// step works on tile i of the block: a product or something else.
+// step works on a tile of the block: a product or something else.
 type step struct {
-	p *product
-	f func(i int)
+	product *product
+	work    func(index int)
 }
 
-type arrayConfig struct {
+type arrayConfiguration struct {
 	InputSize           int             `json:"input_size"`
 	ConditionSize       int             `json:"condition_size"`
 	Channels            int             `json:"channels"`
@@ -58,60 +58,60 @@ type arrayConfig struct {
 		Groups      int  `json:"groups"`
 	} `json:"head1x1"`
 	Slim *struct {
-		Method string `json:"method"`
-		Args   struct {
+		Method    string `json:"method"`
+		Arguments struct {
 			Channels []int `json:"allowed_channels"`
 		} `json:"kwargs"`
 	} `json:"slimmable"`
 
-	ConvPre      json.RawMessage `json:"conv_pre_film"`
-	ConvPost     json.RawMessage `json:"conv_post_film"`
-	MixPre       json.RawMessage `json:"input_mixin_pre_film"`
-	MixPost      json.RawMessage `json:"input_mixin_post_film"`
-	ActPre       json.RawMessage `json:"activation_pre_film"`
-	ActPost      json.RawMessage `json:"activation_post_film"`
-	ResidualPost json.RawMessage `json:"layer1x1_post_film"`
-	HeadMixPost  json.RawMessage `json:"head1x1_post_film"`
+	ConvolutionBefore json.RawMessage `json:"conv_pre_film"`
+	ConvolutionPost   json.RawMessage `json:"conv_post_film"`
+	MixBefore         json.RawMessage `json:"input_mixin_pre_film"`
+	MixPost           json.RawMessage `json:"input_mixin_post_film"`
+	ActivationBefore  json.RawMessage `json:"activation_pre_film"`
+	ActivationPost    json.RawMessage `json:"activation_post_film"`
+	ResidualPost      json.RawMessage `json:"layer1x1_post_film"`
+	HeadMixPost       json.RawMessage `json:"head1x1_post_film"`
 }
 
-type film struct {
+type modulation struct {
 	active, shift bool
 	groups        int
 }
 
-func parseFilm(raw json.RawMessage) (film, error) {
+func parseModulation(raw json.RawMessage) (modulation, error) {
 	var on bool
 	if len(raw) == 0 || string(raw) == "null" || json.Unmarshal(raw, &on) == nil {
-		return film{}, nil
+		return modulation{}, nil
 	}
-	o := struct {
+	options := struct {
 		Active *bool `json:"active"`
 		Shift  *bool `json:"shift"`
 		Groups int   `json:"groups"`
 	}{}
-	if err := json.Unmarshal(raw, &o); err != nil {
-		return film{}, err
+	if err := json.Unmarshal(raw, &options); err != nil {
+		return modulation{}, err
 	}
-	f := film{active: o.Active == nil || *o.Active, shift: o.Shift == nil || *o.Shift, groups: max(o.Groups, 1)}
-	return f, nil
+	made := modulation{active: options.Active == nil || *options.Active, shift: options.Shift == nil || *options.Shift, groups: max(options.Groups, 1)}
+	return made, nil
 }
 
-// list reads a value or a list of one value for each of n layers.
-func list(raw json.RawMessage, n int) ([]json.RawMessage, error) {
-	var l []json.RawMessage
+// list reads a value or a list of one value for each of so many layers.
+func list(raw json.RawMessage, count int) ([]json.RawMessage, error) {
+	var all []json.RawMessage
 	if len(raw) > 0 && raw[0] == '[' {
-		if err := json.Unmarshal(raw, &l); err != nil {
+		if err := json.Unmarshal(raw, &all); err != nil {
 			return nil, err
 		}
-		if len(l) != n {
-			return nil, fmt.Errorf("%d values for %d layers", len(l), n)
+		if len(all) != count {
+			return nil, fmt.Errorf("%d values for %d layers", len(all), count)
 		}
-		return l, nil
+		return all, nil
 	}
-	for range n {
-		l = append(l, raw)
+	for range count {
+		all = append(all, raw)
 	}
-	return l, nil
+	return all, nil
 }
 
 const (
@@ -121,49 +121,49 @@ const (
 )
 
 type layer struct {
-	k, d           int
-	act, secondary *activation
-	mode           int
+	kernel, dilation      int
+	activation, secondary *activation
+	mode                  int
 }
 
 type array struct {
-	arrayConfig
-	layers                        []layer
-	headOut, headK, headD         int
-	headBias                      bool
-	sum                           int // rows that the layers add up for the head
-	residual, headMix             bool
-	residualGroups, headMixGroups int
-	films                         [8]film
-	allowed                       []int // the channels that it may be slimmed to, ascending
-	slim                          shape
+	arrayConfiguration
+	layers                                []layer
+	headOutputs, headKernel, headDilation int
+	headBias                              bool
+	sum                                   int // rows that the layers add up for the head
+	residual, headMix                     bool
+	residualGroups, headMixGroups         int
+	modulations                           [8]modulation
+	allowed                               []int // the channels that it may be slimmed to, ascending
+	slim                                  shape
 }
 
 // shape is what is left of an array when it is slimmed: the first of its
 // input, channels, bottleneck, head and sum.
-type shape struct{ in, c, b, head, sum int }
+type shape struct{ inputs, channels, bottleneck, head, sum int }
 
 const (
-	convPre = iota
-	convPost
-	mixPre
+	convolutionBefore = iota
+	convolutionPost
+	mixBefore
 	mixPost
-	actPre
-	actPost
+	activationBefore
+	activationPost
 	residualPost
 	headMixPost
 )
 
 func (a *array) parse() error {
-	n := len(a.Dilations)
-	if n == 0 || a.Channels < 1 || a.Channels > 4096 {
+	layers := len(a.Dilations)
+	if layers == 0 || a.Channels < 1 || a.Channels > 4096 {
 		return errors.New("a layer array without layers, or too large")
 	}
-	if s := a.Slim; s != nil && s.Method != "" {
-		if s.Method != "slice_channels_uniform" {
-			return fmt.Errorf("unknown way %q to make it slimmer", s.Method)
+	if slim := a.Slim; slim != nil && slim.Method != "" {
+		if slim.Method != "slice_channels_uniform" {
+			return fmt.Errorf("unknown way %q to make it slimmer", slim.Method)
 		}
-		if a.allowed = s.Args.Channels; a.allowed == nil {
+		if a.allowed = slim.Arguments.Channels; a.allowed == nil {
 			for c := range a.Channels {
 				a.allowed = append(a.allowed, c+1)
 			}
@@ -178,20 +178,20 @@ func (a *array) parse() error {
 	a.GroupsIn, a.GroupsMix = max(a.GroupsIn, 1), max(a.GroupsMix, 1)
 	kernels := a.KernelSizes
 	if kernels == nil {
-		for range n {
+		for range layers {
 			kernels = append(kernels, a.KernelSize)
 		}
 	}
-	if len(kernels) != n {
-		return fmt.Errorf("%d kernel sizes for %d layers", len(kernels), n)
+	if len(kernels) != layers {
+		return fmt.Errorf("%d kernel sizes for %d layers", len(kernels), layers)
 	}
-	acts, err := list(a.Activation, n)
+	activations, err := list(a.Activation, layers)
 	if err != nil {
 		return err
 	}
-	modes := make([]json.RawMessage, n)
+	modes := make([]json.RawMessage, layers)
 	if len(a.GatingMode) > 0 {
-		if modes, err = list(a.GatingMode, n); err != nil {
+		if modes, err = list(a.GatingMode, layers); err != nil {
 			return err
 		}
 	} else if a.Gated {
@@ -199,18 +199,18 @@ func (a *array) parse() error {
 			modes[i] = json.RawMessage(`"gated"`)
 		}
 	}
-	seconds := make([]json.RawMessage, n)
+	seconds := make([]json.RawMessage, layers)
 	if len(a.SecondaryActivation) > 0 && len(a.GatingMode) > 0 { // before there were modes, it was a sigmoid
-		if seconds, err = list(a.SecondaryActivation, n); err != nil {
+		if seconds, err = list(a.SecondaryActivation, layers); err != nil {
 			return err
 		}
 	}
-	for i := range n {
-		l := layer{k: kernels[i], d: a.Dilations[i]}
-		if l.k < 1 || l.d < 1 {
-			return fmt.Errorf("a layer with kernel %d and dilation %d", l.k, l.d)
+	for i := range layers {
+		layer := layer{kernel: kernels[i], dilation: a.Dilations[i]}
+		if layer.kernel < 1 || layer.dilation < 1 {
+			return fmt.Errorf("a layer with kernel %d and dilation %d", layer.kernel, layer.dilation)
 		}
-		if l.act, err = parseActivation(acts[i]); err != nil {
+		if layer.activation, err = parseActivation(activations[i]); err != nil {
 			return err
 		}
 		mode := "none"
@@ -222,44 +222,44 @@ func (a *array) parse() error {
 		switch mode {
 		case "none":
 		case "gated", "blended":
-			l.mode = gated
+			layer.mode = gated
 			if mode == "blended" {
-				l.mode = blended
+				layer.mode = blended
 			}
 			second := seconds[i]
 			if len(second) == 0 || string(second) == "null" {
 				second = json.RawMessage(`"Sigmoid"`)
 			}
-			if l.secondary, err = parseActivation(second); err != nil {
+			if layer.secondary, err = parseActivation(second); err != nil {
 				return err
 			}
 		default:
 			return fmt.Errorf("unknown gating mode %q", mode)
 		}
-		a.layers = append(a.layers, l)
+		a.layers = append(a.layers, layer)
 	}
-	if h := a.Head; h != nil {
-		a.headOut, a.headK, a.headD, a.headBias = h.OutChannels, h.KernelSize, max(h.Dilation, 1), h.Bias
+	if head := a.Head; head != nil {
+		a.headOutputs, a.headKernel, a.headDilation, a.headBias = head.OutChannels, head.KernelSize, max(head.Dilation, 1), head.Bias
 	} else {
-		a.headOut, a.headK, a.headD, a.headBias = a.HeadSize, 1, 1, a.HeadBias
+		a.headOutputs, a.headKernel, a.headDilation, a.headBias = a.HeadSize, 1, 1, a.HeadBias
 	}
-	if a.headOut < 1 || a.headK < 1 {
+	if a.headOutputs < 1 || a.headKernel < 1 {
 		return errors.New("a layer array without a head")
 	}
 	a.residual, a.residualGroups = true, 1
-	if r := a.Residual; r != nil {
-		a.residual, a.residualGroups = r.Active, max(r.Groups, 1)
+	if residual := a.Residual; residual != nil {
+		a.residual, a.residualGroups = residual.Active, max(residual.Groups, 1)
 	}
 	a.sum = a.Bottleneck
-	if h := a.HeadMix; h != nil && h.Active {
-		a.headMix, a.headMixGroups, a.sum = true, max(h.Groups, 1), h.OutChannels
+	if mix := a.HeadMix; mix != nil && mix.Active {
+		a.headMix, a.headMixGroups, a.sum = true, max(mix.Groups, 1), mix.OutChannels
 	}
-	for i, raw := range []json.RawMessage{a.ConvPre, a.ConvPost, a.MixPre, a.MixPost, a.ActPre, a.ActPost, a.ResidualPost, a.HeadMixPost} {
-		if a.films[i], err = parseFilm(raw); err != nil {
+	for i, raw := range []json.RawMessage{a.ConvolutionBefore, a.ConvolutionPost, a.MixBefore, a.MixPost, a.ActivationBefore, a.ActivationPost, a.ResidualPost, a.HeadMixPost} {
+		if a.modulations[i], err = parseModulation(raw); err != nil {
 			return err
 		}
 	}
-	if a.films[residualPost].active && !a.residual {
+	if a.modulations[residualPost].active && !a.residual {
 		return errors.New("a FiLM after a layer1x1 that is off")
 	}
 	return nil
@@ -271,32 +271,32 @@ func (a *array) parse() error {
 // calls of the kernels. One that is slimmable comes in every size it can have,
 // which are the first channels of the full one.
 // https://github.com/sdatkinson/NeuralAmpModelerCore/tree/main/NAM/wavenet
-func (l *loader) waveNet(config json.RawMessage, w []float32) ([]part, error) {
-	c := waveNetConfig{In: 1}
-	if err := json.Unmarshal(config, &c); err != nil {
+func (l *loader) waveNet(configuration json.RawMessage, weights []float32) ([]part, error) {
+	waveNetConfiguration := waveNetConfiguration{In: 1}
+	if err := json.Unmarshal(configuration, &waveNetConfiguration); err != nil {
 		return nil, err
 	}
-	if len(c.Layers) == 0 || c.In < 1 {
+	if len(waveNetConfiguration.Layers) == 0 || waveNetConfiguration.In < 1 {
 		return nil, errors.New("a WaveNet without layers or inputs")
 	}
-	if len(w) == 0 {
+	if len(weights) == 0 {
 		return nil, errors.New("a WaveNet without weights")
 	}
 	ends := map[float64]bool{1: true}
 	fixed := false // it has no first channels that would play alone
-	for i, a := range c.Layers {
-		if err := a.parse(); err != nil {
+	for i, array := range waveNetConfiguration.Layers {
+		if err := array.parse(); err != nil {
 			return nil, fmt.Errorf("layer array %d: %w", i, err)
 		}
-		if i == 0 && a.InputSize != c.In {
+		if i == 0 && array.InputSize != waveNetConfiguration.In {
 			return nil, errors.New("the first layer array does not take the input")
 		}
-		if b := i - 1; b >= 0 && (a.InputSize != c.Layers[b].Channels || a.Channels != c.Layers[b].headOut || a.sum != a.Channels) {
+		if b := i - 1; b >= 0 && (array.InputSize != waveNetConfiguration.Layers[b].Channels || array.Channels != waveNetConfiguration.Layers[b].headOutputs || array.sum != array.Channels) {
 			return nil, fmt.Errorf("layer array %d does not fit the one before", i)
 		}
-		fixed = fixed || a.GroupsIn*a.GroupsMix*a.residualGroups*max(a.headMixGroups, 1) > 1 || i > 0 && a.headMix
-		for j := range a.allowed {
-			ends[float64(j+1)/float64(len(a.allowed))] = true
+		fixed = fixed || array.GroupsIn*array.GroupsMix*array.residualGroups*max(array.headMixGroups, 1) > 1 || i > 0 && array.headMix
+		for j := range array.allowed {
+			ends[float64(j+1)/float64(len(array.allowed))] = true
 		}
 	}
 	if fixed {
@@ -305,126 +305,126 @@ func (l *loader) waveNet(config json.RawMessage, w []float32) ([]part, error) {
 	var parts []part
 	from := 0.0
 	for _, end := range slices.Sorted(maps.Keys(ends)) {
-		for i, a := range c.Layers {
-			a.slim = shape{a.InputSize, a.Channels, a.Bottleneck, a.headOut, a.sum}
-			if n := len(a.allowed); n > 0 {
-				a.slim.c = a.allowed[int((from+end)/2*float64(n))]
+		for i, array := range waveNetConfiguration.Layers {
+			array.slim = shape{array.InputSize, array.Channels, array.Bottleneck, array.headOutputs, array.sum}
+			if n := len(array.allowed); n > 0 {
+				array.slim.channels = array.allowed[int((from+end)/2*float64(n))]
 			}
-			if a.slim.b = max(1, a.Bottleneck*a.slim.c/a.Channels); !a.residual {
-				a.slim.b = a.slim.c
+			if array.slim.bottleneck = max(1, array.Bottleneck*array.slim.channels/array.Channels); !array.residual {
+				array.slim.bottleneck = array.slim.channels
 			}
-			if !a.headMix {
-				a.slim.sum = a.slim.b
+			if !array.headMix {
+				array.slim.sum = array.slim.bottleneck
 			}
 			if i > 0 {
-				a.slim.in, c.Layers[i-1].slim.head = c.Layers[i-1].slim.c, a.slim.c
+				array.slim.inputs, waveNetConfiguration.Layers[i-1].slim.head = waveNetConfiguration.Layers[i-1].slim.channels, array.slim.channels
 			}
 		}
-		n, err := l.newWaveNet(&c, w)
+		graph, err := l.newWaveNet(&waveNetConfiguration, weights)
 		if err != nil {
 			return nil, err
 		}
-		parts = append(parts, part{net: n, most: end})
+		parts = append(parts, part{network: graph, most: end})
 		from = end
 	}
 	return parts, nil
 }
 
-type waveNetConfig struct {
+type waveNetConfiguration struct {
 	Layers    []*array        `json:"layers"`
 	Head      *postHead       `json:"head"`
 	In        int             `json:"in_channels"`
 	Condition json.RawMessage `json:"condition_dsp"`
 }
 
-func (l *loader) newWaveNet(c *waveNetConfig, w []float32) (*graph, error) {
-	n := &graph{}
-	m := &n.m
-	n.input = m.line(c.In, 0)
-	n.condition = n.input
-	if len(c.Condition) > 0 && string(c.Condition) != "null" {
-		inner, err := l.whole(c.Condition)
+func (l *loader) newWaveNet(waveNetConfiguration *waveNetConfiguration, weights []float32) (*graph, error) {
+	graph := &graph{}
+	memory := &graph.store
+	graph.input = memory.line(waveNetConfiguration.In, 0)
+	graph.condition = graph.input
+	if len(waveNetConfiguration.Condition) > 0 && string(waveNetConfiguration.Condition) != "null" {
+		inner, err := l.whole(waveNetConfiguration.Condition)
 		if err != nil {
 			return nil, fmt.Errorf("its condition network: %w", err)
 		}
-		if inner.inputs() != c.In {
+		if inner.inputs() != waveNetConfiguration.In {
 			return nil, errors.New("its condition network does not take its input")
 		}
-		n.inner = inner
-		n.condition = m.line(inner.outputs(), 0)
-		n.planar = make([]float32, inner.outputs()*MaxFrames)
+		graph.inner = inner
+		graph.condition = memory.line(inner.outputs(), 0)
+		graph.planar = make([]float32, inner.outputs()*MaxFrames)
 	}
-	r := &weights{w: w[:len(w)-1]}
-	scale := w[len(w)-1]
-	last := c.Layers[len(c.Layers)-1]
-	sums := make([]*line, len(c.Layers))
-	for i, a := range c.Layers {
-		if a.ConditionSize != n.condition.rows {
-			return nil, fmt.Errorf("layer array %d takes %d conditions, not %d", i, a.ConditionSize, n.condition.rows)
+	source := &weightReader{values: weights[:len(weights)-1]}
+	scale := weights[len(weights)-1]
+	last := waveNetConfiguration.Layers[len(waveNetConfiguration.Layers)-1]
+	sums := make([]*line, len(waveNetConfiguration.Layers))
+	for i, array := range waveNetConfiguration.Layers {
+		if array.ConditionSize != graph.condition.rows {
+			return nil, fmt.Errorf("layer array %d takes %d conditions, not %d", i, array.ConditionSize, graph.condition.rows)
 		}
-		sums[i] = m.line(a.slim.sum, a.headD*(a.headK-1))
+		sums[i] = memory.line(array.slim.sum, array.headDilation*(array.headKernel-1))
 	}
-	outs := last.headOut
-	post := c.Head
+	outputs := last.headOutputs
+	post := waveNetConfiguration.Head
 	var postLines []*line
-	var postAct *activation
+	var postActivation *activation
 	if post != nil {
 		if len(post.KernelSizes) == 0 || post.Channels < 1 || post.OutChannels < 1 {
 			return nil, errors.New("a head without kernels or channels")
 		}
 		var err error
-		if postAct, err = parseActivation(post.Activation); err != nil {
+		if postActivation, err = parseActivation(post.Activation); err != nil {
 			return nil, err
 		}
-		rows := last.headOut
+		rows := last.headOutputs
 		for _, k := range post.KernelSizes {
 			if k < 1 {
 				return nil, errors.New("a head kernel under 1")
 			}
-			postLines = append(postLines, m.line(rows, k-1))
+			postLines = append(postLines, memory.line(rows, k-1))
 			rows = post.Channels
 		}
-		outs = post.OutChannels
+		outputs = post.OutChannels
 	}
-	n.out = m.line(outs, 0)
+	graph.out = memory.line(outputs, 0)
 
-	from := n.input
-	var conv *product
-	for i, a := range c.Layers {
-		next := n.out
+	from := graph.input
+	var convolution *product
+	for i, array := range waveNetConfiguration.Layers {
+		next := graph.out
 		switch {
-		case i+1 < len(c.Layers):
+		case i+1 < len(waveNetConfiguration.Layers):
 			next = sums[i+1]
 		case post != nil:
 			next = postLines[0]
 		}
 		var err error
-		if from, err = n.build(a, from, sums[i], i == 0, next, r, scale, a == last, &conv); err != nil {
+		if from, err = graph.build(array, from, sums[i], i == 0, next, source, scale, array == last, &convolution); err != nil {
 			return nil, fmt.Errorf("layer array %d: %w", i, err)
 		}
 	}
 	if post == nil {
-		m.ready()
-		return n, r.check()
+		memory.ready()
+		return graph, source.check()
 	}
-	for i, k := range post.KernelSizes {
+	for i, kernel := range post.KernelSizes {
 		in := postLines[i]
-		rows, y := post.Channels, n.out
+		rows, line := post.Channels, graph.out
 		if i+1 < len(postLines) {
-			y = postLines[i+1]
+			line = postLines[i+1]
 		} else {
 			rows = post.OutChannels
 		}
-		conv, err := r.conv(rows, in.rows, k, 1)
+		convolution, err := source.convolution(rows, in.rows, kernel, 1)
 		if err != nil {
 			return nil, err
 		}
-		p := m.product(product{y: y, rows: rows, from: in, n: in.rows}, taps(k, 1), conv, nil, r.bias(rows, true))
-		n.step(func(i int) { postAct.apply(in.frames(m, i), in.step) })
-		n.multiply(p)
+		product := memory.product(product{to: line, rows: rows, from: in, inputs: in.rows}, taps(kernel, 1), convolution, nil, source.bias(rows, true))
+		graph.step(func(index int) { postActivation.apply(in.frames(memory, index), in.step) })
+		graph.multiply(product)
 	}
-	m.ready()
-	return n, r.check()
+	memory.ready()
+	return graph, source.check()
 }
 
 // postHead is the head after the layer arrays that some 0.6 and later
@@ -436,333 +436,335 @@ type postHead struct {
 	Activation  json.RawMessage `json:"activation"`
 }
 
-func scale(w func(o, i, t int) float32, by float32) func(o, i, t int) float32 {
-	return func(o, i, t int) float32 { return w(o, i, t) * by }
+func scale(weight func(output, input, tap int) float32, by float32) func(output, input, tap int) float32 {
+	return func(output, input, tap int) float32 { return weight(output, input, tap) * by }
 }
 
-func scaled(b func(int) float32, scale float32) func(int) float32 {
-	if b == nil {
+func scaled(bias func(int) float32, scale float32) func(int) float32 {
+	if bias == nil {
 		return nil
 	}
-	return func(i int) float32 { return scale * b(i) }
+	return func(index int) float32 { return scale * bias(index) }
 }
 
-func (n *graph) step(f func(i int)) { n.steps = append(n.steps, step{f: f}) }
+func (n *graph) step(work func(index int)) { n.steps = append(n.steps, step{work: work}) }
 
-func (n *graph) multiply(p *product) { n.steps = append(n.steps, step{p: p}) }
+func (n *graph) multiply(product *product) { n.steps = append(n.steps, step{product: product}) }
 
 // build adds the steps of a layer array, which takes its input from a line,
 // adds up its layers in sum, and writes its head to next. It returns the line
 // of its output.
-func (n *graph) build(a *array, from, sum *line, first bool, next *line, r *weights, headScale float32, last bool, before **product) (*line, error) {
-	m := &n.m
-	c, cond, slim := a.Channels, n.condition, a.slim
-	xs := make([]*line, len(a.layers)+1)
-	ins := make([]*line, len(a.layers))
-	for i, l := range a.layers {
-		back := l.d * (l.k - 1)
-		if a.films[convPre].active {
-			xs[i], ins[i] = m.line(slim.c, 0), m.line(slim.c, back)
+func (n *graph) build(array *array, from, sum *line, first bool, next *line, source *weightReader, headScale float32, last bool, before **product) (*line, error) {
+	memory := &n.store
+	channels, condition, slim := array.Channels, n.condition, array.slim
+	inputs := make([]*line, len(array.layers)+1)
+	taken := make([]*line, len(array.layers))
+	for i, layer := range array.layers {
+		back := layer.dilation * (layer.kernel - 1)
+		if array.modulations[convolutionBefore].active {
+			inputs[i], taken[i] = memory.line(slim.channels, 0), memory.line(slim.channels, back)
 		} else {
-			xs[i] = m.line(slim.c, back)
-			ins[i] = xs[i]
+			inputs[i] = memory.line(slim.channels, back)
+			taken[i] = inputs[i]
 		}
 	}
 	if !last { // the layers of the last array go to the head alone
-		xs[len(a.layers)] = m.line(slim.c, 0)
+		inputs[len(array.layers)] = memory.line(slim.channels, 0)
 	}
 	type key struct {
 		name string
 		rows int
 	}
 	scratch := map[key]*line{}
-	temp := func(name string, rows int) *line {
-		k := key{name, rows}
-		if scratch[k] == nil {
-			scratch[k] = m.line(rows, 0)
+	temporary := func(name string, rows int) *line {
+		wanted := key{name, rows}
+		if scratch[wanted] == nil {
+			scratch[wanted] = memory.line(rows, 0)
 		}
-		return scratch[k]
+		return scratch[wanted]
 	}
-	// film applies a FiLM of the condition to dim rows of x, of full before they
-	// were slimmed, into y.
-	film := func(f film, full, dim int, x, y *line) (func(i int), error) {
-		rows, shift := full, dim
-		if f.shift {
-			rows, shift = 2*full, 2*dim
+	// modulation applies a FiLM of the condition to the rows that are kept, of full
+	// before they were slimmed.
+	modulation := func(options modulation, full, kept int, input, output *line) (func(index int), error) {
+		rows, shift := full, kept
+		if options.shift {
+			rows, shift = 2*full, 2*kept
 		}
-		w, err := r.conv(rows, cond.rows, 1, f.groups)
+		weight, err := source.convolution(rows, condition.rows, 1, options.groups)
 		if err != nil {
 			return nil, err
 		}
-		s := temp("film", shift)
-		p := m.product(product{y: s, rows: shift, from: cond, n: cond.rows}, taps(1, 1), w, nil, r.bias(rows, true))
-		return func(i int) {
-			p.run(m, i)
-			in, out, by := x.frames(m, i), y.frames(m, i), s.frames(m, i)
+		factors := temporary("modulation", shift)
+		factor := memory.product(product{to: factors, rows: shift, from: condition, inputs: condition.rows}, taps(1, 1), weight, nil, source.bias(rows, true))
+		return func(index int) {
+			factor.run(memory, index)
+			in, out, by := input.frames(memory, index), output.frames(memory, index), factors.frames(memory, index)
 			for t := range tile {
-				in, out, by := in[t*x.step:][:dim], out[t*y.step:][:dim], by[t*s.step:][:shift]
+				in, out, by := in[t*input.step:][:kept], out[t*output.step:][:kept], by[t*factors.step:][:shift]
 				for j := range out {
 					out[j] = in[j] * by[j]
-					if f.shift {
-						out[j] += by[dim+j]
+					if options.shift {
+						out[j] += by[kept+j]
 					}
 				}
 			}
 		}, nil
 	}
 
-	re, err := r.conv(c, a.InputSize, 1, 1)
+	entry, err := source.convolution(channels, array.InputSize, 1, 1)
 	if err != nil {
 		return nil, err
 	}
-	p := m.product(product{y: xs[0], rows: slim.c, from: from, n: slim.in}, taps(1, 1), re, nil, nil)
-	n.multiply(p)
+	entrance := memory.product(product{to: inputs[0], rows: slim.channels, from: from, inputs: slim.inputs}, taps(1, 1), entry, nil, nil)
+	n.multiply(entrance)
 	if first {
-		n.step(func(i int) { clear(sum.frames(m, i)) })
+		n.step(func(index int) { clear(sum.frames(memory, index)) })
 	}
-	for i, l := range a.layers {
-		conv, err := n.layer(a, l, xs[i], ins[i], xs[i+1], sum, temp, film, r)
+	for i, layer := range array.layers {
+		convolution, err := n.layer(array, layer, inputs[i], taken[i], inputs[i+1], sum, temporary, modulation, source)
 		if err != nil {
 			return nil, fmt.Errorf("layer %d: %w", i, err)
 		}
 		if *before != nil {
-			(*before).follow(conv)
+			(*before).follow(convolution)
 		}
-		*before = conv
+		*before = convolution
 	}
-	hw, err := r.conv(a.headOut, a.sum, a.headK, 1)
+	headWeight, err := source.convolution(array.headOutputs, array.sum, array.headKernel, 1)
 	if err != nil {
 		return nil, err
 	}
-	s := float32(1)
+	loudness := float32(1)
 	if last {
-		s = headScale
+		loudness = headScale
 	}
-	h := m.product(product{y: next, rows: slim.head, from: sum, n: slim.sum}, taps(a.headK, a.headD), scale(hw, s), nil, scaled(r.bias(a.headOut, a.headBias), s))
-	n.multiply(h)
-	return xs[len(a.layers)], nil
+	head := memory.product(product{to: next, rows: slim.head, from: sum, inputs: slim.sum}, taps(array.headKernel, array.headDilation), scale(headWeight, loudness), nil, scaled(source.bias(array.headOutputs, array.headBias), loudness))
+	n.multiply(head)
+	return inputs[len(array.layers)], nil
 }
 
 // layer adds the steps of a layer, and returns its convolution.
-func (n *graph) layer(a *array, l layer, x, in, out, sum *line, temp func(string, int) *line,
-	film func(film, int, int, *line, *line) (func(int), error), r *weights) (*product, error) {
-	m := &n.m
-	cond, slim := n.condition, a.slim
-	c, b := a.Channels, a.Bottleneck
-	both, slimBoth := b, slim.b // with the gates
-	if l.mode != none {
-		both, slimBoth = 2*b, 2*slim.b
+func (n *graph) layer(array *array, layer layer, input, taken, out, sum *line, temporary func(string, int) *line,
+	modulation func(modulation, int, int, *line, *line) (func(int), error), source *weightReader) (*product, error) {
+	memory := &n.store
+	condition, slim := n.condition, array.slim
+	channels, bottleneck := array.Channels, array.Bottleneck
+	both, slimBoth := bottleneck, slim.bottleneck // with the gates
+	if layer.mode != none {
+		both, slimBoth = 2*bottleneck, 2*slim.bottleneck
 	}
-	conv, err := r.conv(both, c, l.k, a.GroupsIn)
+	convolution, err := source.convolution(both, channels, layer.kernel, array.GroupsIn)
 	if err != nil {
 		return nil, err
 	}
-	bias := r.bias(both, true)
-	mix, err := r.conv(both, cond.rows, 1, a.GroupsMix)
+	bias := source.bias(both, true)
+	mix, err := source.convolution(both, condition.rows, 1, array.GroupsMix)
 	if err != nil {
 		return nil, err
 	}
-	var res, headMix func(o, i, t int) float32
-	var resBias, headMixBias func(int) float32
-	if a.residual {
-		if res, err = r.conv(c, b, 1, a.residualGroups); err != nil {
+	var residual, headMix func(output, column, tap int) float32
+	var residualBias, headMixBias func(int) float32
+	if array.residual {
+		if residual, err = source.convolution(channels, bottleneck, 1, array.residualGroups); err != nil {
 			return nil, err
 		}
-		resBias = r.bias(c, true)
+		residualBias = source.bias(channels, true)
 	}
-	if a.headMix {
-		if headMix, err = r.conv(a.sum, b, 1, a.headMixGroups); err != nil {
+	if array.headMix {
+		if headMix, err = source.convolution(array.sum, bottleneck, 1, array.headMixGroups); err != nil {
 			return nil, err
 		}
-		headMixBias = r.bias(a.sum, true)
+		headMixBias = source.bias(array.sum, true)
 	}
-	y := temp("y", slimBoth) // of the convolution
-	z, gate := y, y          // of the activations
-	if l.mode != none {
-		z, gate = temp("z", slim.b), temp("gate", slim.b)
+	convolved := temporary("y", slimBoth)   // of the convolution
+	activated, gate := convolved, convolved // of the activations
+	if layer.mode != none {
+		activated, gate = temporary("z", slim.bottleneck), temporary("gate", slim.bottleneck)
 	}
 	// The FiLMs take their weights last, in this order.
-	films := [8]func(int){}
-	for i, f := range a.films {
-		if !f.active || i == headMixPost && !a.headMix {
+	modulations := [8]func(int){}
+	for i, options := range array.modulations {
+		if !options.active || i == headMixPost && !array.headMix {
 			continue
 		}
-		full := [8]int{c, both, cond.rows, both, both, b, c, a.sum}[i]
-		dim := [8]int{slim.c, slimBoth, cond.rows, slimBoth, slimBoth, slim.b, slim.c, slim.sum}[i]
-		from, to := y, y
+		full := [8]int{channels, both, condition.rows, both, both, bottleneck, channels, array.sum}[i]
+		kept := [8]int{slim.channels, slimBoth, condition.rows, slimBoth, slimBoth, slim.bottleneck, slim.channels, slim.sum}[i]
+		from, to := convolved, convolved
 		switch i {
-		case convPre:
-			from, to = x, in
-		case mixPre:
-			from, to = cond, temp("condition", cond.rows)
+		case convolutionBefore:
+			from, to = input, taken
+		case mixBefore:
+			from, to = condition, temporary("condition", condition.rows)
 		case mixPost:
-			from = temp("mix", slimBoth)
+			from = temporary("mix", slimBoth)
 			to = from
-		case actPost:
-			from, to = z, z
+		case activationPost:
+			from, to = activated, activated
 		case residualPost:
-			from = temp("residual", slim.c)
+			from = temporary("residual", slim.channels)
 			to = from
 		case headMixPost:
-			from = temp("head", slim.sum)
+			from = temporary("head", slim.sum)
 			to = from
 		}
-		if films[i], err = film(f, full, dim, from, to); err != nil {
+		if modulations[i], err = modulation(options, full, kept, from, to); err != nil {
 			return nil, err
 		}
 	}
-	step := func(f func(int)) {
-		if f != nil {
-			n.step(f)
+	step := func(work func(int)) {
+		if work != nil {
+			n.step(work)
 		}
 	}
-	multiply := func(p product, taps []int, w, with func(r, i, t int) float32, b func(int) float32) *product {
-		q := m.product(p, taps, w, with, b)
-		n.multiply(q)
-		return q
+	multiply := func(product product, taps []int, weight, with func(row, input, tap int) float32, biases func(int) float32) *product {
+		made := memory.product(product, taps, weight, with, biases)
+		n.multiply(made)
+		return made
 	}
 	add := func(to, from *line) {
-		n.step(func(i int) {
-			y, x := to.frames(m, i), from.frames(m, i)
+		n.step(func(index int) {
+			output, input := to.frames(memory, index), from.frames(memory, index)
 			for t := range tile {
-				for j, v := range x[t*from.step:][:from.rows] {
-					y[t*to.step+j] += v
+				for j, v := range input[t*from.step:][:from.rows] {
+					output[t*to.step+j] += v
 				}
 			}
 		})
 	}
 
-	step(films[convPre])
-	first := product{y: y, rows: slimBoth, from: in, n: slim.c}
-	if films[convPost] == nil && films[mixPre] == nil && films[mixPost] == nil {
-		first.with = cond
+	step(modulations[convolutionBefore])
+	first := product{to: convolved, rows: slimBoth, from: taken, inputs: slim.channels}
+	if modulations[convolutionPost] == nil && modulations[mixBefore] == nil && modulations[mixPost] == nil {
+		first.with = condition
 	}
-	ok, tanh, slope := l.act.kernel()
-	plain := ok && l.mode == none && films[actPost] == nil && !a.headMix && sum.step == z.step
-	if plain && !tanh && first.with != nil && films[actPre] == nil && films[residualPost] == nil && a.residual &&
-		(slim.b+3)/4 == (slim.c+3)/4 && slim.b <= 8 {
-		first.y, first.c, first.sum, first.slope = out, x, sum, slope
-		q := multiply(first, taps(l.k, l.d), conv, mix, bias)
-		m.pack(slim.c, false, []run{{n: int32(slim.b)}}, res, resBias)
-		return q, nil
+	simple, tanh, slope := layer.activation.kernel()
+	plain := simple && layer.mode == none && modulations[activationPost] == nil && !array.headMix && sum.step == activated.step
+	if plain && !tanh && first.with != nil && modulations[activationBefore] == nil && modulations[residualPost] == nil && array.residual &&
+		(slim.bottleneck+3)/4 == (slim.channels+3)/4 && slim.bottleneck <= 8 {
+		first.to, first.carry, first.sum, first.slope = out, input, sum, slope
+		made := multiply(first, taps(layer.kernel, layer.dilation), convolution, mix, bias)
+		memory.pack(slim.channels, false, []run{{rows: int32(slim.bottleneck)}}, residual, residualBias)
+		return made, nil
 	}
-	q := multiply(first, taps(l.k, l.d), conv, mix, bias)
+	made := multiply(first, taps(layer.kernel, layer.dilation), convolution, mix, bias)
 	if first.with == nil {
-		step(films[convPost])
-		from := cond
-		if films[mixPre] != nil {
-			step(films[mixPre])
-			from = temp("condition", cond.rows)
+		step(modulations[convolutionPost])
+		from := condition
+		if modulations[mixBefore] != nil {
+			step(modulations[mixBefore])
+			from = temporary("condition", condition.rows)
 		}
-		mixed := temp("mix", slimBoth)
-		multiply(product{y: mixed, rows: slimBoth, from: from, n: cond.rows}, taps(1, 1), mix, nil, nil)
-		step(films[mixPost])
-		add(y, mixed)
+		mixed := temporary("mix", slimBoth)
+		multiply(product{to: mixed, rows: slimBoth, from: from, inputs: condition.rows}, taps(1, 1), mix, nil, nil)
+		step(modulations[mixPost])
+		add(convolved, mixed)
 	}
-	step(films[actPre])
+	step(modulations[activationBefore])
 	if plain {
-		k := newConstants(slope)
-		n.step(func(i int) { activate(&m.f[z.tile(i)], &m.f[sum.tile(i)], tile*z.step, k, tanh) })
+		constants := newConstants(slope)
+		n.step(func(index int) {
+			activate(&memory.numbers[activated.tile(index)], &memory.numbers[sum.tile(index)], tile*activated.step, constants, tanh)
+		})
 	} else {
-		n.step(func(i int) {
-			v := z.frames(m, i)
-			if l.mode == none {
-				l.act.apply(v, z.step)
+		n.step(func(index int) {
+			values := activated.frames(memory, index)
+			if layer.mode == none {
+				layer.activation.apply(values, activated.step)
 				return
 			}
-			both, g := y.frames(m, i), gate.frames(m, i)
+			both, gains := convolved.frames(memory, index), gate.frames(memory, index)
 			for t := range tile {
-				copy(v[t*z.step:][:slim.b], both[t*y.step:])
-				copy(g[t*z.step:][:slim.b], both[t*y.step+slim.b:])
+				copy(values[t*activated.step:][:slim.bottleneck], both[t*convolved.step:])
+				copy(gains[t*activated.step:][:slim.bottleneck], both[t*convolved.step+slim.bottleneck:])
 			}
-			l.act.apply(v, z.step)
-			l.secondary.apply(g, z.step)
-			for j := range v {
-				if v[j] *= g[j]; l.mode == blended {
-					v[j] += (1 - g[j]) * both[j/z.step*y.step+j%z.step]
+			layer.activation.apply(values, activated.step)
+			layer.secondary.apply(gains, activated.step)
+			for j := range values {
+				if values[j] *= gains[j]; layer.mode == blended {
+					values[j] += (1 - gains[j]) * both[j/activated.step*convolved.step+j%activated.step]
 				}
 			}
 		})
-		step(films[actPost])
+		step(modulations[activationPost])
 	}
-	pass := func(i int) {
-		y, x := out.frames(m, i), x.frames(m, i)
+	pass := func(index int) {
+		output, input := out.frames(memory, index), input.frames(memory, index)
 		for t := range tile {
-			copy(y[t*out.step:][:slim.c], x[t*len(x)/tile:])
+			copy(output[t*out.step:][:slim.channels], input[t*len(input)/tile:])
 		}
 	}
 	switch {
 	case out == nil:
-	case !a.residual:
+	case !array.residual:
 		n.step(pass)
-	case films[residualPost] != nil:
-		mixed := temp("residual", slim.c)
-		multiply(product{y: mixed, rows: slim.c, from: z, n: slim.b}, taps(1, 1), res, nil, resBias)
-		step(films[residualPost])
+	case modulations[residualPost] != nil:
+		mixed := temporary("residual", slim.channels)
+		multiply(product{to: mixed, rows: slim.channels, from: activated, inputs: slim.bottleneck}, taps(1, 1), residual, nil, residualBias)
+		step(modulations[residualPost])
 		n.step(pass)
 		add(out, mixed)
 	default:
-		multiply(product{y: out, c: x, rows: slim.c, from: z, n: slim.b}, taps(1, 1), res, nil, resBias)
+		multiply(product{to: out, carry: input, rows: slim.channels, from: activated, inputs: slim.bottleneck}, taps(1, 1), residual, nil, residualBias)
 	}
 	switch {
 	case plain:
-	case a.headMix:
-		mixed := temp("head", slim.sum)
-		multiply(product{y: mixed, rows: slim.sum, from: z, n: slim.b}, taps(1, 1), headMix, nil, headMixBias)
-		step(films[headMixPost])
+	case array.headMix:
+		mixed := temporary("head", slim.sum)
+		multiply(product{to: mixed, rows: slim.sum, from: activated, inputs: slim.bottleneck}, taps(1, 1), headMix, nil, headMixBias)
+		step(modulations[headMixPost])
 		add(sum, mixed)
 	default:
-		add(sum, z)
+		add(sum, activated)
 	}
-	return q, nil
+	return made, nil
 }
 
-func (n *graph) run(x []float32, xs int, y []float32, ys, frames int) {
-	m := &n.m
-	n.input.weave(m, x, xs, frames)
+func (n *graph) run(input []float32, inputStep int, output []float32, outputStep, frames int) {
+	memory := &n.store
+	n.input.weave(memory, input, inputStep, frames)
 	if n.inner != nil {
-		n.inner.run(x, xs, n.planar, MaxFrames, frames)
-		n.condition.weave(m, n.planar, MaxFrames, frames)
+		n.inner.run(input, inputStep, n.planar, MaxFrames, frames)
+		n.condition.weave(memory, n.planar, MaxFrames, frames)
 	}
 	tiles := (frames + tile - 1) / tile
-	for _, p := range m.products {
-		if p.from.back > 0 {
-			p.locate(tiles)
+	for _, product := range memory.products {
+		if product.from.back > 0 {
+			product.locate(tiles)
 		}
 	}
 	for i := range n.steps {
-		s := &n.steps[i]
+		step := &n.steps[i]
 		for i := range tiles {
-			if s.p != nil {
-				s.p.run(m, i)
+			if step.product != nil {
+				step.product.run(memory, i)
 			} else {
-				s.f(i)
+				step.work(i)
 			}
 		}
 	}
-	out := m.f[n.out.tile(0):]
+	out := memory.numbers[n.out.tile(0):]
 	for r := range n.out.rows {
 		for t := range frames {
-			y[r*ys+t] = out[t*n.out.step+r]
+			output[r*outputStep+t] = out[t*n.out.step+r]
 		}
 	}
-	m.advance(frames)
+	memory.advance(frames)
 }
 
 func (n *graph) memory() [][]float32 {
-	all := [][]float32{n.m.f, n.m.w}
+	all := [][]float32{n.store.numbers, n.store.weights}
 	if n.inner != nil {
 		all = append(all, n.inner.memory()...)
 	}
 	return all
 }
 
-func (n *graph) follow(from net) bool {
+func (n *graph) follow(from neuralNetwork) bool {
 	other, _ := from.(*graph)
 	if other != nil {
-		copy(n.m.f, other.m.f)
-		for i, l := range other.m.lines {
-			n.m.lines[i].pos = l.pos
+		copy(n.store.numbers, other.store.numbers)
+		for i, line := range other.store.lines {
+			n.store.lines[i].position = line.position
 		}
 	}
 	if n.inner == nil {
@@ -779,31 +781,31 @@ func (n *graph) outputs() int { return n.out.rows }
 
 // settle runs each step once: when what it reads has always been the same, so
 // is what it writes.
-func (n *graph) settle(x []float32) []float32 {
-	m := &n.m
-	set := func(l *line, to []float32) {
+func (n *graph) settle(input []float32) []float32 {
+	memory := &n.store
+	set := func(line *line, to []float32) {
 		for t := range tile {
-			copy(m.f[l.at+t*l.step:][:l.rows], to)
+			copy(memory.numbers[line.at+t*line.step:][:line.rows], to)
 		}
 	}
-	set(n.input, x)
+	set(n.input, input)
 	if n.inner != nil {
-		set(n.condition, n.inner.settle(x))
+		set(n.condition, n.inner.settle(input))
 	}
-	m.still()
-	for _, s := range n.steps {
-		if s.p != nil {
-			s.p.run(m, 0)
+	memory.still()
+	for _, step := range n.steps {
+		if step.product != nil {
+			step.product.run(memory, 0)
 		} else {
-			s.f(0)
+			step.work(0)
 		}
-		m.still()
+		memory.still()
 	}
-	return slices.Clone(m.f[n.out.at:][:n.out.rows])
+	return slices.Clone(memory.numbers[n.out.at:][:n.out.rows])
 }
 
 func (n *graph) reset() {
-	n.m.reset()
+	n.store.reset()
 	if n.inner != nil {
 		n.inner.reset()
 	}

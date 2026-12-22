@@ -18,8 +18,8 @@ GLOBL rational<>(SB), RODATA|NOPTR, $52
 
 // func tanh(x *float32, n int)
 TEXT ·tanh(SB), NOSPLIT, $0-16
-	MOVD    x+0(FP), R0
-	MOVD    n+8(FP), R1
+	MOVD    values+0(FP), R0
+	MOVD    count+8(FP), R1
 	MOVD    $rational<>(SB), R2
 	VLD1R.P 4(R2), [V16.S4]
 	VLD1R.P 4(R2), [V17.S4]

@@ -134,18 +134,18 @@
 //
 // V0 to V15 are the sums: eight rows of eight frames, the first four of each
 // frame in V0 to V7, or four rows of sixteen frames.
-TEXT ·gemm(SB), NOSPLIT, $0-108
-	MOVD y+0(FP), R0
-	MOVD ys+8(FP), R1
-	MOVD c+16(FP), R2
-	MOVD cs+24(FP), R3
-	MOVD f+32(FP), R4
+TEXT ·multiplyTile(SB), NOSPLIT, $0-108
+	MOVD output+0(FP), R0
+	MOVD outputStep+8(FP), R1
+	MOVD carry+16(FP), R2
+	MOVD carryStep+24(FP), R3
+	MOVD numbers+32(FP), R4
 	MOVD at+40(FP), R5
 	MOVD ahead+48(FP), R6
 	MOVD shape+56(FP), R7
 	MOVD runs+64(FP), R8
-	MOVD w+72(FP), R9
-	MOVD b+80(FP), R10
+	MOVD weights+72(FP), R9
+	MOVD biases+80(FP), R10
 	MOVD rows+88(FP), R11
 	LSL  $2, R1
 	LSL  $2, R3
@@ -391,10 +391,10 @@ layer:
 
 // func dots(y *float32, ys int, f *float32, at *int32, shape *run, runs int, w, b *float32)
 TEXT ·dots(SB), NOSPLIT, $0-64
-	MOVD  y+0(FP), R0
-	MOVD  ys+8(FP), R1
-	MOVD  f+16(FP), R4
-	MOVD  b+56(FP), R10
+	MOVD  output+0(FP), R0
+	MOVD  outputStep+8(FP), R1
+	MOVD  numbers+16(FP), R4
+	MOVD  biases+56(FP), R10
 	VLD1R (R10), [V30.S4]
 	LSL   $2, R1
 	MOVD  $0, R12
@@ -403,7 +403,7 @@ dotHalf:
 	MOVD at+24(FP), R5
 	MOVD shape+32(FP), R7
 	MOVD runs+40(FP), R8
-	MOVD w+48(FP), R9
+	MOVD weights+48(FP), R9
 	VEOR V0.B16, V0.B16, V0.B16
 	SAME(V0, V0, V1, V2, V3, V4, V5, V6, V7)
 
@@ -448,10 +448,10 @@ dotInputs:
 
 // func activate(z, s *float32, n int, k *constants, tanh bool)
 TEXT ·activate(SB), NOSPLIT, $0-33
-	MOVD    z+0(FP), R0
-	MOVD    s+8(FP), R1
-	MOVD    n+16(FP), R2
-	MOVD    k+24(FP), R6
+	MOVD    frames+0(FP), R0
+	MOVD    sum+8(FP), R1
+	MOVD    count+16(FP), R2
+	MOVD    constants+24(FP), R6
 	MOVBU   tanh+32(FP), R7
 	VLD1R.P 4(R6), [V29.S4]
 	VLD1R.P 4(R6), [V24.S4]
@@ -488,9 +488,9 @@ more:
 
 // func gates(y, w, x *float32, rows, columns int)
 TEXT ·gates(SB), NOSPLIT, $0-40
-	MOVD y+0(FP), R0
-	MOVD w+8(FP), R1
-	MOVD x+16(FP), R2
+	MOVD output+0(FP), R0
+	MOVD weights+8(FP), R1
+	MOVD input+16(FP), R2
 	MOVD rows+24(FP), R3
 	MOVD columns+32(FP), R4
 
@@ -545,11 +545,11 @@ sum:
 
 // func cells(y, c, h *float32, n int, k *[8]float32)
 TEXT ·cells(SB), NOSPLIT, $0-40
-	MOVD  y+0(FP), R0
-	MOVD  c+8(FP), R1
-	MOVD  h+16(FP), R2
-	MOVD  n+24(FP), R3
-	MOVD  k+32(FP), R6
+	MOVD  gates+0(FP), R0
+	MOVD  kept+8(FP), R1
+	MOVD  output+16(FP), R2
+	MOVD  count+24(FP), R3
+	MOVD  constants+32(FP), R6
 	ADD   R3<<2, R0, R4
 	ADD   R3<<2, R4, R5
 	ADD   R3<<2, R5, R7

@@ -20,51 +20,51 @@ import (
 // random weights and nearly every option between them.
 
 func samples(t testing.TB, name string) []float32 {
-	b, err := os.ReadFile(filepath.Join("testdata", name))
+	data, err := os.ReadFile(filepath.Join("testdata", name))
 	if err != nil {
 		t.Fatal(err)
 	}
-	x := make([]float32, len(b)/4)
-	for i := range x {
-		x[i] = math.Float32frombits(binary.LittleEndian.Uint32(b[4*i:]))
+	input := make([]float32, len(data)/4)
+	for i := range input {
+		input[i] = math.Float32frombits(binary.LittleEndian.Uint32(data[4*i:]))
 	}
-	return x
+	return input
 }
 
 func load(t testing.TB, name string) *Model {
-	b, err := os.ReadFile(filepath.Join("testdata", name))
+	data, err := os.ReadFile(filepath.Join("testdata", name))
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := Load(b)
+	model, err := Load(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return m
+	return model
 }
 
 // container wraps the A2 Lite and Full of testdata as the A2 files do.
 func container(t testing.TB) []byte {
 	var models []json.RawMessage
 	for _, name := range []string{"a2_lite.nam", "a2_full.nam"} {
-		b, err := os.ReadFile(filepath.Join("testdata", name))
+		data, err := os.ReadFile(filepath.Join("testdata", name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		models = append(models, b)
+		models = append(models, data)
 	}
-	b, err := json.Marshal(map[string]any{"version": "0.7.0", "architecture": "SlimmableContainer", "sample_rate": 48000,
+	data, err := json.Marshal(map[string]any{"version": "0.7.0", "architecture": "SlimmableContainer", "sample_rate": 48000,
 		"metadata": map[string]any{"loudness": -26}, "weights": []float32{},
 		"config": map[string]any{"submodels": []map[string]any{
 			{"max_value": 0.5, "model": models[0]}, {"max_value": 1, "model": models[1]}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return b
+	return data
 }
 
 func TestReferences(t *testing.T) {
-	for _, c := range []struct {
+	for _, test := range []struct {
 		model, reference string
 		size             float64
 		block            int
@@ -95,39 +95,39 @@ func TestReferences(t *testing.T) {
 		{"sequential.nam", "sequential.samples", 1, 64},
 		{"sequential.nam", "sequential.samples", 1, 16},
 	} {
-		t.Run(c.reference, func(t *testing.T) {
-			var m *Model
-			if c.model == "" {
+		t.Run(test.reference, func(t *testing.T) {
+			var model *Model
+			if test.model == "" {
 				var err error
-				if m, err = Load(container(t)); err != nil {
+				if model, err = Load(container(t)); err != nil {
 					t.Fatal(err)
 				}
 			} else {
-				m = load(t, c.model)
+				model = load(t, test.model)
 			}
-			m.SetSize(c.size)
-			x := samples(t, "chirp2048.samples")
-			want := samples(t, c.reference)
+			model.SetSize(test.size)
+			input := samples(t, "chirp2048.samples")
+			want := samples(t, test.reference)
 			var right []float32
-			if m.Outputs() == 2 {
-				right = make([]float32, len(x))
+			if model.Outputs() == 2 {
+				right = make([]float32, len(input))
 			}
-			for i := 0; i < len(x); i += c.block {
-				end := min(i+c.block, len(x))
+			for i := 0; i < len(input); i += test.block {
+				end := min(i+test.block, len(input))
 				if right != nil {
-					m.Process(x[i:end], right[i:end])
+					model.Process(input[i:end], right[i:end])
 				} else {
-					m.Process(x[i:end], nil)
+					model.Process(input[i:end], nil)
 				}
 			}
-			x = append(x, right...)
-			if len(x) != len(want) {
-				t.Fatalf("%d frames, not %d", len(x), len(want))
+			input = append(input, right...)
+			if len(input) != len(want) {
+				t.Fatalf("%d frames, not %d", len(input), len(want))
 			}
 			peak, most := 0.0, 0.0
 			for i := range want {
 				peak = max(peak, math.Abs(float64(want[i])))
-				most = max(most, math.Abs(float64(x[i]-want[i])))
+				most = max(most, math.Abs(float64(input[i]-want[i])))
 			}
 			t.Logf("off by %.2g of a peak of %.3g", most/peak, peak)
 			if !(most <= 1e-5*peak) {
@@ -140,27 +140,27 @@ func TestReferences(t *testing.T) {
 // a1 makes a WaveNet of the A1 shapes that the trainer had, with random
 // weights.
 func a1(t testing.TB, c1, c2 int, d1, d2 []int) []byte {
-	count := func(in, c, head int, d []int, bias bool) int {
-		n := c*in + len(d)*(3*c*c+c+c+c*c+c) + head*c
+	count := func(in, channels, head int, dilations []int, bias bool) int {
+		n := channels*in + len(dilations)*(3*channels*channels+channels+channels+channels*channels+channels) + head*channels
 		if bias {
 			n += head
 		}
 		return n
 	}
-	w := make([]float32, count(1, c1, c2, d1, false)+count(c1, c2, 1, d2, true)+1)
-	for i := range w {
-		w[i] = float32(math.Sin(float64(i)*0.7)) * 0.2
+	weights := make([]float32, count(1, c1, c2, d1, false)+count(c1, c2, 1, d2, true)+1)
+	for i := range weights {
+		weights[i] = float32(math.Sin(float64(i)*0.7)) * 0.2
 	}
-	layer := func(in, c, head int, d []int, bias bool) map[string]any {
-		return map[string]any{"input_size": in, "condition_size": 1, "channels": c, "dilations": d, "activation": "Tanh",
+	layer := func(in, channels, head int, dilations []int, bias bool) map[string]any {
+		return map[string]any{"input_size": in, "condition_size": 1, "channels": channels, "dilations": dilations, "activation": "Tanh",
 			"head_size": head, "kernel_size": 3, "gated": false, "head_bias": bias}
 	}
-	b, err := json.Marshal(map[string]any{"version": "0.5.4", "architecture": "WaveNet", "sample_rate": 48000, "weights": w,
+	data, err := json.Marshal(map[string]any{"version": "0.5.4", "architecture": "WaveNet", "sample_rate": 48000, "weights": weights,
 		"config": map[string]any{"layers": []any{layer(1, c1, c2, d1, false), layer(c1, c2, 1, d2, true)}, "head": nil, "head_scale": 0.02}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return b
+	return data
 }
 
 // BenchmarkModels measures the quickest blocks, against the time that they last.
@@ -169,18 +169,18 @@ func BenchmarkModels(b *testing.B) {
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		for _, frames := range []int{16, 32, 64} {
 			b.Run(fmt.Sprintf("%s/%d", name, frames), func(b *testing.B) {
-				m, err := Load(files[name])
+				model, err := Load(files[name])
 				if err != nil {
 					b.Fatal(err)
 				}
 				in := samples(b, "chirp2048.samples")
-				x := make([]float32, frames)
+				input := make([]float32, frames)
 				best := time.Hour // the machine does other things too
 				for b.Loop() {
 					start := time.Now()
 					for i := range 50 {
-						copy(x, in[i*frames%(len(in)-frames):])
-						m.Process(x, nil)
+						copy(input, in[i*frames%(len(in)-frames):])
+						model.Process(input, nil)
 					}
 					best = min(best, time.Since(start))
 				}
@@ -231,20 +231,20 @@ func TestFootprint(t *testing.T) {
 	for name, most := range map[string]int{
 		"a2_full": 300, "a2_lite": 110, "a1-standard": 310, "a1-lite": 210, "a1-feather": 112, "a1-nano": 60, "lstm_feather": 20,
 	} {
-		m, err := Load(files[name])
+		model, err := Load(files[name])
 		if err != nil {
 			t.Fatal(err)
 		}
 		size := 0
-		switch n := m.parts[m.active].net.(type) {
+		switch network := model.parts[model.active].network.(type) {
 		case *graph:
-			size = 4 * (len(n.m.f) + len(n.m.w))
-			for _, p := range n.m.products {
-				size += 4 * (len(p.at) + len(p.taps) + 2*len(p.shape))
+			size = 4 * (len(network.store.numbers) + len(network.store.weights))
+			for _, product := range network.store.products {
+				size += 4 * (len(product.at) + len(product.taps) + 2*len(product.shape))
 			}
-		case *lstm:
-			for _, l := range n.layers {
-				size += 4 * (len(l.w) + len(l.x) + len(l.y) + len(l.c))
+		case *longShortTermMemory:
+			for _, layerLongShortTermMemory := range network.layers {
+				size += 4 * (len(layerLongShortTermMemory.weights) + len(layerLongShortTermMemory.state) + len(layerLongShortTermMemory.products) + len(layerLongShortTermMemory.kept))
 			}
 		}
 		t.Logf("%s: %.0f KB", name, float64(size)/1024)
@@ -257,12 +257,12 @@ func TestFootprint(t *testing.T) {
 // Models of the same file share their weights.
 func TestShared(t *testing.T) {
 	data := models(t)["a2_lite"]
-	a, err := Load(data)
+	first, err := Load(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := Load(data)
-	if &a.parts[0].net.(*graph).m.w[0] != &b.parts[0].net.(*graph).m.w[0] {
+	second, _ := Load(data)
+	if &first.parts[0].network.(*graph).store.weights[0] != &second.parts[0].network.(*graph).store.weights[0] {
 		t.Error("the weights are there twice")
 	}
 }
@@ -273,7 +273,7 @@ func TestShared(t *testing.T) {
 func TestRates(t *testing.T) {
 	for _, rate := range []int{22050, 44100, 88200, 96000, 192000} {
 		data := fmt.Appendf(nil, `{"version":"0.5.4","architecture":"ConvNet","config":{"channels":1,"dilations":[1],"batchnorm":false,"activation":"ReLU"},"weights":[0, 1, 2, 0.5, -1.5],"sample_rate":%d}`, rate)
-		m, err := Load(data)
+		model, err := Load(data)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -284,32 +284,32 @@ func TestRates(t *testing.T) {
 		}
 		var want []float32
 		for _, frames := range []int{32, 16, 64, 7, 300} {
-			m.Reset()
-			x := slices.Clone(in)
-			for n := 0; n < len(x); n += frames {
-				m.Process(x[n:min(n+frames, len(x))], nil)
+			model.Reset()
+			input := slices.Clone(in)
+			for n := 0; n < len(input); n += frames {
+				model.Process(input[n:min(n+frames, len(input))], nil)
 			}
 			if want == nil {
-				want = x
+				want = input
 			}
-			if !slices.Equal(x, want) {
+			if !slices.Equal(input, want) {
 				t.Errorf("%d Hz: blocks of %d play otherwise", rate, frames)
 			}
 		}
-		late, sign := m.Delay()
+		late, sign := model.Delay()
 		if late > 12 || sign != 1 {
 			t.Errorf("%d Hz: %d frames late, sign %g", rate, late, sign)
 		}
-		peak := slices.Max(want[2400:]) - m.Rest(0)
-		if math.Abs(float64(peak)-0.25) > 0.002 || math.Abs(float64(m.Rest(0))+0.5) > 1e-6 {
-			t.Errorf("%d Hz: it reaches %g from a rest of %g", rate, peak, m.Rest(0))
+		peak := slices.Max(want[2400:]) - model.Rest(0)
+		if math.Abs(float64(peak)-0.25) > 0.002 || math.Abs(float64(model.Rest(0))+0.5) > 1e-6 {
+			t.Errorf("%d Hz: it reaches %g from a rest of %g", rate, peak, model.Rest(0))
 		}
-		m.Reset()
+		model.Reset()
 		silence := make([]float32, 480)
-		m.Process(silence, nil)
+		model.Process(silence, nil)
 		for _, v := range silence {
-			if d := math.Abs(float64(v - m.Rest(0))); d > 1e-4 {
-				t.Fatalf("%d Hz: silence plays %g, not %g", rate, v, m.Rest(0))
+			if d := math.Abs(float64(v - model.Rest(0))); d > 1e-4 {
+				t.Fatalf("%d Hz: silence plays %g, not %g", rate, v, model.Rest(0))
 			}
 		}
 	}

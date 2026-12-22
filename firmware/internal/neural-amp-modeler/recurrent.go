@@ -11,15 +11,15 @@ import (
 // reset and candidate of a GRU.
 type recurrent struct {
 	inputs, hidden, outputs int
-	input, state            func(row, i int) float32
+	input, state            func(row, input int) float32
 	bias                    []float32
 	stateBias               []float32 // of a GRU, whose candidates take those after the reset
-	head                    func(o, i, t int) float32
+	head                    func(output, input, tap int) float32
 	headBias                func(int) float32
 }
 
 // newLongShortTermMemory makes the LSTM of a .nam file that is the same.
-func newLongShortTermMemory(from *recurrent) (net, error) {
+func newLongShortTermMemory(from *recurrent) (neuralNetwork, error) {
 	if 4*from.hidden*(from.inputs+from.hidden) > mostWeights {
 		return nil, errTooBig
 	}
@@ -42,9 +42,9 @@ func newLongShortTermMemory(from *recurrent) (net, error) {
 	for o := range from.outputs {
 		all = append(all, from.headBiasOf(o))
 	}
-	config := fmt.Appendf(nil, `{"input_size":%d,"in_channels":%[1]d,"hidden_size":%d,"num_layers":1,"out_channels":%d}`,
+	configuration := fmt.Appendf(nil, `{"input_size":%d,"in_channels":%[1]d,"hidden_size":%d,"num_layers":1,"out_channels":%d}`,
 		from.inputs, from.hidden, from.outputs)
-	cells, err := newLSTM(config, all)
+	cells, err := loadLongShortTermMemory(configuration, all)
 	if err != nil {
 		return nil, err
 	}
@@ -52,11 +52,11 @@ func newLongShortTermMemory(from *recurrent) (net, error) {
 	return cells, nil
 }
 
-func (from *recurrent) headBiasOf(o int) float32 {
+func (from *recurrent) headBiasOf(output int) float32 {
 	if from.headBias == nil {
 		return 0
 	}
-	return from.headBias(o)
+	return from.headBias(output)
 }
 
 // gatedRecurrentUnit is a layer of a GRU and a linear head. As in Keras and
@@ -68,20 +68,20 @@ type gatedRecurrentUnit struct {
 	head                   []float32 // for each output, a weight for each cell, then a bias
 }
 
-func newGatedRecurrentUnit(from *recurrent) (net, error) {
+func newGatedRecurrentUnit(from *recurrent) (neuralNetwork, error) {
 	cells, columns := (from.hidden+3)&^3, 1+from.inputs+from.hidden
 	if 4*cells*columns+from.hidden*from.outputs > mostWeights {
 		return nil, errTooBig
 	}
-	g := &gatedRecurrentUnit{in: from.inputs, out: from.outputs, hidden: from.hidden, cells: cells,
+	unit := &gatedRecurrentUnit{in: from.inputs, out: from.outputs, hidden: from.hidden, cells: cells,
 		weights: make([]float32, 4*cells*columns), products: make([]float32, 4*cells), state: make([]float32, 1+from.inputs+cells)}
-	g.state[0] = 1
-	put := func(gate, cell, column int, v float32) {
+	unit.state[0] = 1
+	put := func(gate, cell, column int, value float32) {
 		if gate < 2 { // a sigmoid
-			v *= 0.5
+			value *= 0.5
 		}
 		row := gate*cells + cell
-		g.weights[(row/16*columns+column)*16+row%16] = v
+		unit.weights[(row/16*columns+column)*16+row%16] = value
 	}
 	for row := range 3 * from.hidden {
 		gate, cell := row/from.hidden, row%from.hidden
@@ -102,48 +102,48 @@ func newGatedRecurrentUnit(from *recurrent) (net, error) {
 	}
 	for o := range from.outputs {
 		for i := range from.hidden {
-			g.head = append(g.head, from.head(o, i, 0))
+			unit.head = append(unit.head, from.head(o, i, 0))
 		}
-		g.head = append(g.head, from.headBiasOf(o))
+		unit.head = append(unit.head, from.headBiasOf(o))
 	}
-	return g, nil
+	return unit, nil
 }
 
-func (g *gatedRecurrentUnit) run(x []float32, xs int, y []float32, ys, frames int) {
-	n := g.cells
-	update, reset, candidate, fromState := g.products[:n], g.products[n:2*n], g.products[2*n:3*n], g.products[3*n:]
-	output := g.state[1+g.in:]
+func (g *gatedRecurrentUnit) run(input []float32, inputStep int, output []float32, outputStep, frames int) {
+	count := g.cells
+	update, reset, candidate, fromState := g.products[:count], g.products[count:2*count], g.products[2*count:3*count], g.products[3*count:]
+	state := g.state[1+g.in:]
 	for t := range frames {
 		for i := range g.in {
-			v := x[i*xs+t]
+			v := input[i*inputStep+t]
 			if v-v != 0 {
 				v = 0 // it would never forget it
 			}
 			g.state[1+i] = v
 		}
-		gates(&g.products[0], &g.weights[0], &g.state[0], 4*n, 1+g.in+g.hidden)
-		tanh(&update[0], 2*n)
+		gates(&g.products[0], &g.weights[0], &g.state[0], 4*count, 1+g.in+g.hidden)
+		tanh(&update[0], 2*count)
 		for i, v := range fromState {
 			candidate[i] += (0.5 + 0.5*reset[i]) * v
 		}
-		tanh(&candidate[0], n)
+		tanh(&candidate[0], count)
 		for i, v := range candidate {
-			output[i] = v + (0.5+0.5*update[i])*(output[i]-v)
+			state[i] = v + (0.5+0.5*update[i])*(state[i]-v)
 		}
-		for o := range g.out {
-			head := g.head[o*(g.hidden+1):][:g.hidden+1]
+		for channel := range g.out {
+			head := g.head[channel*(g.hidden+1):][:g.hidden+1]
 			sum := head[g.hidden]
-			for i, v := range output[:g.hidden] {
+			for i, v := range state[:g.hidden] {
 				sum += head[i] * v
 			}
-			y[o*ys+t] = sum
+			output[channel*outputStep+t] = sum
 		}
 	}
 }
 
 func (g *gatedRecurrentUnit) memory() [][]float32 { return [][]float32{g.weights} }
 
-func (g *gatedRecurrentUnit) follow(from net) bool {
+func (g *gatedRecurrentUnit) follow(from neuralNetwork) bool {
 	if other, ok := from.(*gatedRecurrentUnit); ok {
 		copy(g.state, other.state)
 	}
@@ -153,8 +153,8 @@ func (g *gatedRecurrentUnit) follow(from net) bool {
 func (g *gatedRecurrentUnit) inputs() int  { return g.in }
 func (g *gatedRecurrentUnit) outputs() int { return g.out }
 
-func (g *gatedRecurrentUnit) settle(x []float32) []float32 {
-	return hold(g, x, Rate/2, func() bool {
+func (g *gatedRecurrentUnit) settle(input []float32) []float32 {
+	return hold(g, input, Rate/2, func() bool {
 		still := slices.Equal(g.state, g.rest)
 		g.rest = append(g.rest[:0], g.state...)
 		return still

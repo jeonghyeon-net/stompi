@@ -8,53 +8,53 @@ import (
 
 // weights reads the weights of a network in the order that
 // NeuralAmpModelerCore takes them.
-type weights struct {
-	w  []float32
-	at int
+type weightReader struct {
+	values []float32
+	at     int
 }
 
-func (r *weights) take(n int) []float32 {
-	if n < 0 || n > most {
+func (r *weightReader) take(count int) []float32 {
+	if count < 0 || count > most {
 		panic(errTooBig)
 	}
-	if r.at+n > len(r.w) {
-		panic(fmt.Sprintf("its %d weights are too few for its configuration", len(r.w)))
+	if r.at+count > len(r.values) {
+		panic(fmt.Sprintf("its %d weights are too few for its configuration", len(r.values)))
 	}
-	s := r.w[r.at : r.at+n]
-	r.at += n
-	return s
+	some := r.values[r.at : r.at+count]
+	r.at += count
+	return some
 }
 
-func (r *weights) check() error {
-	if r.at != len(r.w) {
-		return fmt.Errorf("the model has %d weights, which its configuration does not match", len(r.w))
+func (r *weightReader) check() error {
+	if r.at != len(r.values) {
+		return fmt.Errorf("the model has %d weights, which its configuration does not match", len(r.values))
 	}
 	return nil
 }
 
-// conv reads a convolution of k taps from in to out channels in groups, the
-// oldest tap first, and returns its weight from input i to output o at tap
-// t, which is 0 between groups.
-func (r *weights) conv(out, in, k, groups int) (func(o, i, t int) float32, error) {
+// convolution reads one of as many taps as the kernel from in to out channels in
+// groups, the oldest tap first, and returns its weights, which are 0 between
+// groups.
+func (r *weightReader) convolution(out, in, kernel, groups int) (func(output, input, tap int) float32, error) {
 	if groups < 1 || in%groups != 0 || out%groups != 0 {
 		return nil, fmt.Errorf("%d to %d channels do not go in %d groups", in, out, groups)
 	}
-	raw := r.take(out * in / groups * k)
-	op, ip := out/groups, in/groups
-	return func(o, i, t int) float32 {
-		if i/ip != o/op {
+	raw := r.take(out * in / groups * kernel)
+	outputs, inputs := out/groups, in/groups
+	return func(output, input, tap int) float32 {
+		if input/inputs != output/outputs {
 			return 0
 		}
-		return raw[(o*ip+i%ip)*k+t]
+		return raw[(output*inputs+input%inputs)*kernel+tap]
 	}, nil
 }
 
-func (r *weights) bias(n int, on bool) func(int) float32 {
+func (r *weightReader) bias(count int, on bool) func(int) float32 {
 	if !on {
 		return nil
 	}
-	b := r.take(n)
-	return func(i int) float32 { return b[i] }
+	biases := r.take(count)
+	return func(index int) float32 { return biases[index] }
 }
 
 // lift takes the lists of numbers named "weights" out of a file, nearly all of
@@ -62,11 +62,11 @@ func (r *weights) bias(n int, on bool) func(int) float32 {
 // leaves which list it was.
 func lift(data []byte) (rest []byte, lists [][]float32, err error) {
 	const name = `"weights"`
-	space := func(i int) int {
-		for i < len(data) && (data[i] == ' ' || data[i] == '\n' || data[i] == '\r' || data[i] == '\t') {
-			i++
+	space := func(index int) int {
+		for index < len(data) && (data[index] == ' ' || data[index] == '\n' || data[index] == '\r' || data[index] == '\t') {
+			index++
 		}
-		return i
+		return index
 	}
 	at := 0 // from here on, it is yet to be copied
 	for i := 0; i < len(data); i++ {
@@ -82,20 +82,20 @@ func lift(data []byte) (rest []byte, lists [][]float32, err error) {
 		if i >= len(data) || string(data[start:i+1]) != name {
 			continue
 		}
-		j := space(i + 1)
-		if j >= len(data) || data[j] != ':' {
+		next := space(i + 1)
+		if next >= len(data) || data[next] != ':' {
 			continue
 		}
-		if j = space(j + 1); j >= len(data) || data[j] != '[' {
+		if next = space(next + 1); next >= len(data) || data[next] != '[' {
 			continue
 		}
-		rest = fmt.Append(append(rest, data[at:j]...), len(lists))
-		list, n, err := numbers(data[j:])
+		rest = fmt.Append(append(rest, data[at:next]...), len(lists))
+		list, count, err := numbers(data[next:])
 		if err != nil {
 			return nil, nil, err
 		}
 		lists = append(lists, list)
-		at, i = j+n, j+n-1
+		at, i = next+count, next+count-1
 	}
 	return append(rest, data[at:]...), lists, nil
 }
@@ -118,29 +118,29 @@ func numbers(data []byte) (list []float32, length int, err error) {
 		case ' ', '\n', '\r', '\t', ',', '"':
 			i++
 		default:
-			v, n := number(data[i:])
-			if n == 0 {
+			v, length := number(data[i:])
+			if length == 0 {
 				return nil, 0, fmt.Errorf("weight %d is no number", len(list))
 			}
 			list = append(list, v)
-			i += n
+			i += length
 		}
 	}
 	return nil, 0, errors.New("the weights do not end")
 }
 
-// number reads a number of JSON, n bytes long, or 0 when there is none.
-func number(b []byte) (v float32, n int) {
+// number reads a number of JSON and returns its length in bytes, or 0 when there is none.
+func number(data []byte) (result float32, length int) {
 	var digits uint64
 	var power int
-	i, minus := 0, false
-	if len(b) > 0 && b[0] == '-' {
+	index, minus := 0, false
+	if len(data) > 0 && data[0] == '-' {
 		minus = true
-		i++
+		index++
 	}
-	first, point := i, -1
-	for ; i < len(b); i++ {
-		if d := b[i] - '0'; d <= 9 {
+	first, point := index, -1
+	for ; index < len(data); index++ {
+		if d := data[index] - '0'; d <= 9 {
 			if digits < 1e18 {
 				digits = digits*10 + uint64(d)
 				if point >= 0 {
@@ -149,40 +149,40 @@ func number(b []byte) (v float32, n int) {
 			} else if point < 0 {
 				power++
 			}
-		} else if b[i] == '.' && point < 0 {
-			point = i
+		} else if data[index] == '.' && point < 0 {
+			point = index
 		} else {
 			break
 		}
 	}
-	if i == first {
+	if index == first {
 		return 0, 0
 	}
-	if i < len(b) && b[i]|0x20 == 'e' {
-		e, sign := 0, 1
-		if i++; i < len(b) && (b[i] == '-' || b[i] == '+') {
-			if b[i] == '-' {
+	if index < len(data) && data[index]|0x20 == 'e' {
+		exponent, sign := 0, 1
+		if index++; index < len(data) && (data[index] == '-' || data[index] == '+') {
+			if data[index] == '-' {
 				sign = -1
 			}
-			i++
+			index++
 		}
-		for ; i < len(b) && b[i]-'0' <= 9; i++ {
-			e = min(10*e+int(b[i]-'0'), 1000)
+		for ; index < len(data) && data[index]-'0' <= 9; index++ {
+			exponent = min(10*exponent+int(data[index]-'0'), 1000)
 		}
-		power += sign * e
+		power += sign * exponent
 	}
-	x := float64(digits)
+	value := float64(digits)
 	switch {
 	case digits == 0:
 	case power >= 0:
-		x *= math.Pow10(power)
+		value *= math.Pow10(power)
 	case power > -300:
-		x /= math.Pow10(-power)
+		value /= math.Pow10(-power)
 	default:
-		x = 0
+		value = 0
 	}
 	if minus {
-		x = -x
+		value = -value
 	}
-	return float32(x), i
+	return float32(value), index
 }
