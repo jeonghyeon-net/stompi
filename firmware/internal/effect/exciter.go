@@ -11,7 +11,7 @@ func init() {
 		About: "New sparkle on top and weight below",
 		New:   func() Block { return &exciter{} },
 		Parameters: []Parameter{
-			percentKnob("highs", "Sparkle", 0, 50),
+			percentKnob("highs", "Sparkle", 0, 60),
 			{Name: "frequency", Title: "Sparkle from", Unit: "Hz", Min: 700, Max: 7000, Default: 2000, Log: true},
 			percentKnob("lows", "Weight", 0, 20),
 			{Name: "bass", Title: "Weight up to", Unit: "Hz", Min: 60, Max: 500, Default: 110, Log: true},
