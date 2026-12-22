@@ -63,12 +63,12 @@ func (u *Update) Keep() error {
 // with the build ID, which the program leaves as it was loaded.
 func runs(card *disk.FS, name string) bool {
 	const base, page, size = 0x200000, 0xf000, 0x1000
-	f, err := card.Open(name)
+	file, err := card.Open(name)
 	if err != nil {
 		return false
 	}
-	defer f.Close()
-	b := make([]byte, size)
-	_, err = f.(io.ReaderAt).ReadAt(b, page)
-	return err == nil && bytes.Equal(b, unsafe.Slice((*byte)(unsafe.Pointer(uintptr(base+page))), size))
+	defer file.Close()
+	data := make([]byte, size)
+	_, err = file.(io.ReaderAt).ReadAt(data, page)
+	return err == nil && bytes.Equal(data, unsafe.Slice((*byte)(unsafe.Pointer(uintptr(base+page))), size))
 }

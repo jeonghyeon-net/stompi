@@ -20,4 +20,4 @@ type Debug struct {
 	sound Sound
 }
 
-func New(s Sound) *Debug { return &Debug{sound: s} }
+func New(sound Sound) *Debug { return &Debug{sound: sound} }

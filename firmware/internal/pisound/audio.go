@@ -9,9 +9,9 @@ import (
 	"github.com/jeonghyeon-net/go-raspi5/i2s"
 )
 
-// osr is how the ADC is told the rate: OSR0, OSR1 and OSR2, read while it is
+// oversampling is how the converter is told the rate, by three pins that it reads while it is
 // held in reset. The ADC is the master of the clocks, so the Pi follows.
-var osr = map[int][3]bool{
+var oversampling = map[int][3]bool{
 	48000:  {true, false, false},
 	96000:  {true, false, true},
 	192000: {true, true, true},
@@ -23,7 +23,7 @@ var osr = map[int][3]bool{
 // guitar cable only reaches the left channel. The stream starts even without
 // the Pisound, but then Read fails.
 func OpenAudio(rate, block int) (*i2s.Stream, error) {
-	levels, ok := osr[rate]
+	levels, ok := oversampling[rate]
 	if !ok {
 		return nil, fmt.Errorf("pisound: no rate %d", rate)
 	}
@@ -31,7 +31,7 @@ func OpenAudio(rate, block int) (*i2s.Stream, error) {
 	if err != nil {
 		return nil, err
 	}
-	for i, n := range [...]int{pinOSR0, pinOSR1, pinOSR2} {
+	for i, n := range [...]int{pinOversampling0, pinOversampling1, pinOversampling2} {
 		if _, err := output(n, levels[i]); err != nil {
 			return nil, err
 		}

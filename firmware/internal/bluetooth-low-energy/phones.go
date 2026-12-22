@@ -23,8 +23,8 @@ var (
 // packet fits into the notifications of every phone.
 const packet = 182
 
-// phones waits for phones and answers the ones it knows with h.
-func (b *Bluetooth) phones(h http.Handler) error {
+// phones waits for phones and answers the ones it knows with handler.
+func (b *Bluetooth) phones(handler http.Handler) error {
 	certificate, err := b.certificate()
 	if err != nil {
 		return err
@@ -32,14 +32,14 @@ func (b *Bluetooth) phones(h http.Handler) error {
 	phones := make(listener)
 	go func() {
 		log.Print("phones: ", (&http.Server{
-			Handler:   b.known(h),
+			Handler:   b.known(handler),
 			TLSConfig: &tls.Config{Certificates: []tls.Certificate{certificate}},
 		}).ServeTLS(phones, "", ""))
 	}()
 	received := make(chan []byte, 1024)
-	in := &bluetooth.Characteristic{UUID: toPedal, Flags: bluetooth.WriteCommand, OnWrite: func(p []byte) error {
+	in := &bluetooth.Characteristic{UUID: toPedal, Flags: bluetooth.WriteCommand, OnWrite: func(data []byte) error {
 		select {
-		case received <- p:
+		case received <- data:
 			return nil
 		default:
 			return errors.New("too much at once")
@@ -53,23 +53,23 @@ func (b *Bluetooth) phones(h http.Handler) error {
 		for len(received) > 0 {
 			<-received
 		}
-		conn, far := net.Pipe()
-		defer conn.Close()
+		connection, far := net.Pipe()
+		defer connection.Close()
 		phones <- far
 		go func() {
 			defer phone.Close()
-			p := make([]byte, packet)
+			data := make([]byte, packet)
 			for {
-				n, err := conn.Read(p)
-				if err != nil || out.Set(p[:n]) != nil {
+				n, err := connection.Read(data)
+				if err != nil || out.Set(data[:n]) != nil {
 					return
 				}
 			}
 		}()
 		for {
 			select {
-			case p := <-received:
-				if _, err := conn.Write(p); err != nil {
+			case data := <-received:
+				if _, err := connection.Write(data); err != nil {
 					return
 				}
 			case <-phone.Done():
@@ -83,22 +83,22 @@ func (b *Bluetooth) phones(h http.Handler) error {
 // known lets a phone in by the secret it made for this pedal. A new one is
 // learned while pairing.
 func (b *Bluetooth) known(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		secret := r.Header.Get("Authorization")
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		secret := request.Header.Get("Authorization")
 		if _, ok := b.trusted.Load(secret); ok { // without the card, which may be busy
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(writer, request)
 			return
 		}
-		_, err := b.db.Get("phone/" + secret)
+		_, err := b.database.Get("phone/" + secret)
 		if err != nil && len(secret) >= 32 && b.newPhone.CompareAndSwap(true, false) {
-			err = b.db.Put("phone/"+secret, nil)
+			err = b.database.Put("phone/"+secret, nil)
 		}
 		if err != nil {
-			w.WriteHeader(http.StatusUnauthorized)
+			writer.WriteHeader(http.StatusUnauthorized)
 			return
 		}
 		b.trusted.Store(secret, true)
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(writer, request)
 	})
 }
 

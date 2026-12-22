@@ -36,26 +36,26 @@ type gently struct {
 	rig *Rig
 }
 
-func (g gently) Read(p []byte) (int, error) {
-	n, err := g.Reader.Read(p)
+func (g gently) Read(data []byte) (int, error) {
+	n, err := g.Reader.Read(data)
 	time.Sleep(time.Duration(float32(3*n)*g.rig.state.Get().Full) * time.Microsecond)
 	return n, err
 }
 
 // Fetch takes a file from the internet, once a block can play it. The sound
 // plays on, and so may the app do other things meanwhile.
-func (r *Rig) Fetch(ctx context.Context, q *proto.FetchRequest) (*emptypb.Empty, error) {
+func (r *Rig) Fetch(context context.Context, request *proto.FetchRequest) (*emptypb.Empty, error) {
 	r.mu.Lock()
-	name, err := r.path(q.File)
+	name, err := r.path(request.File)
 	r.mu.Unlock()
 	if err != nil {
 		return service.Answer(err)
 	}
-	get, err := http.NewRequestWithContext(ctx, http.MethodGet, q.Url, nil)
+	get, err := http.NewRequestWithContext(context, http.MethodGet, request.Url, nil)
 	if err != nil {
 		return service.Answer(err)
 	}
-	get.Header.Set("Authorization", "Bearer "+q.Token)
+	get.Header.Set("Authorization", "Bearer "+request.Token)
 	answer, err := web.Do(get)
 	if err != nil {
 		return service.Answer(err)
@@ -70,13 +70,13 @@ func (r *Rig) Fetch(ctx context.Context, q *proto.FetchRequest) (*emptypb.Empty,
 		data, err = read(r.card, name+unfinished)
 	}
 	if err == nil {
-		err = playable(q.File, data)
+		err = playable(request.File, data)
 	}
 	if err != nil {
 		_ = r.card.Remove(name + unfinished) // there may be none
 		return service.Answer(err)
 	}
-	if err := r.remember(name, q.File.Source); err != nil {
+	if err := r.remember(name, request.File.Source); err != nil {
 		return service.Answer(err)
 	}
 	err = r.shelf.put(name, data, func() error { return r.card.Rename(name+unfinished, name) })
@@ -85,7 +85,7 @@ func (r *Rig) Fetch(ctx context.Context, q *proto.FetchRequest) (*emptypb.Empty,
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.replace(q.File, &proto.File{Folder: q.File.Folder, Name: q.File.Name, Size: uint32(len(data)), Source: q.File.Source})
+	r.replace(request.File, &proto.File{Folder: request.File.Folder, Name: request.File.Name, Size: uint32(len(data)), Source: request.File.Source})
 	return service.Answer(nil)
 }
 
@@ -109,60 +109,60 @@ func (r *Rig) write(name string, from io.Reader) error {
 }
 
 // playable reports what keeps a block from playing a file.
-func playable(f *proto.File, data []byte) error {
-	for _, k := range effect.Kinds() {
-		if k.Files != f.Folder {
+func playable(file *proto.File, data []byte) error {
+	for _, kind := range effect.Kinds() {
+		if kind.Files != file.Folder {
 			continue
 		}
-		if l, ok := k.New().(effect.Loader); ok {
-			return l.Load(f.Name, data)
+		if loader, ok := kind.New().(effect.Loader); ok {
+			return loader.Load(file.Name, data)
 		}
 	}
 	return nil
 }
 
 // remember notes where a file came from.
-func (r *Rig) remember(name string, s *proto.Source) error {
-	if s == nil {
-		return r.db.Delete("source/" + name)
+func (r *Rig) remember(name string, source *proto.Source) error {
+	if source == nil {
+		return r.database.Delete("source/" + name)
 	}
-	b, err := protobuf.Marshal(s)
+	data, err := protobuf.Marshal(source)
 	if err != nil {
 		return err
 	}
-	return r.db.Put("source/"+name, b)
+	return r.database.Put("source/"+name, data)
 }
 
 func (r *Rig) source(name string) *proto.Source {
-	b, err := r.db.Get("source/" + name)
-	s := &proto.Source{}
-	if err != nil || protobuf.Unmarshal(b, s) != nil {
+	data, err := r.database.Get("source/" + name)
+	source := &proto.Source{}
+	if err != nil || protobuf.Unmarshal(data, source) != nil {
 		return nil
 	}
-	return s
+	return source
 }
 
 // RenameFile renames a file in every place that plays it. The new file is
 // written first, so that a power cut leaves both rather than none.
-func (r *Rig) RenameFile(_ context.Context, q *proto.RenameFileRequest) (*emptypb.Empty, error) {
+func (r *Rig) RenameFile(_ context.Context, request *proto.RenameFileRequest) (*emptypb.Empty, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return service.Answer(r.rename(q.File, q.Name))
+	return service.Answer(r.rename(request.File, request.Name))
 }
 
-func (r *Rig) rename(f *proto.File, to string) error {
-	from, err := r.path(f)
+func (r *Rig) rename(file *proto.File, to string) error {
+	from, err := r.path(file)
 	if err != nil {
 		return err
 	}
-	name, err := r.path(&proto.File{Folder: f.Folder, Name: to})
+	name, err := r.path(&proto.File{Folder: file.Folder, Name: to})
 	if err != nil {
 		return err
 	}
-	if r.file(f.Folder, to) != nil {
+	if r.file(file.Folder, to) != nil {
 		return errors.New("a file has that name already")
 	}
-	old := r.file(f.Folder, f.Name)
+	old := r.file(file.Folder, file.Name)
 	if old == nil {
 		return errors.New("no such file")
 	}
@@ -177,37 +177,37 @@ func (r *Rig) rename(f *proto.File, to string) error {
 		return err
 	}
 	change := func(chain []*proto.Block) (changed bool) {
-		for _, b := range chain {
-			if k := effect.Find(b.Kind); k != nil && k.Files == f.Folder && b.File == f.Name {
-				b.File, changed = to, true
+		for _, block := range chain {
+			if kind := effect.Find(block.Kind); kind != nil && kind.Files == file.Folder && block.File == file.Name {
+				block.File, changed = to, true
 			}
 		}
 		return changed
 	}
 	changed := map[int]*proto.Preset{}
-	for place, p := range r.presets {
-		if p = protobuf.CloneOf(p); p != nil && change(p.Chain) {
-			changed[place] = p
+	for place, preset := range r.presets {
+		if preset = protobuf.CloneOf(preset); preset != nil && change(preset.Chain) {
+			changed[place] = preset
 		}
 	}
 	if err := r.put(changed); err != nil {
 		return err
 	}
-	r.state.Change(func(n *proto.RigState) { change(n.Chain) })
+	r.state.Change(func(state *proto.RigState) { change(state.Chain) })
 	if err := r.shelf.put(from, nil, func() error { return r.card.Remove(from) }); err != nil {
 		return err
 	}
 	if err := r.remember(from, nil); err != nil {
 		return err
 	}
-	r.replace(f, &proto.File{Folder: f.Folder, Name: to, Size: old.Size, Source: old.Source})
+	r.replace(file, &proto.File{Folder: file.Folder, Name: to, Size: old.Size, Source: old.Source})
 	return nil
 }
 
-func (r *Rig) DeleteFile(_ context.Context, q *proto.File) (*emptypb.Empty, error) {
+func (r *Rig) DeleteFile(_ context.Context, file *proto.File) (*emptypb.Empty, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	name, err := r.path(q)
+	name, err := r.path(file)
 	if err == nil {
 		err = r.shelf.put(name, nil, func() error { return r.card.Remove(name) })
 	}
@@ -217,24 +217,24 @@ func (r *Rig) DeleteFile(_ context.Context, q *proto.File) (*emptypb.Empty, erro
 	if err != nil {
 		return service.Answer(err)
 	}
-	r.replace(q, nil)
+	r.replace(file, nil)
 	return service.Answer(nil)
 }
 
 // path checks that a file is in a folder of a kind's files, by a plain name.
-func (r *Rig) path(f *proto.File) (string, error) {
-	if r.card == nil || f == nil || !slices.Contains(folders(), f.Folder) ||
-		f.Name == "" || strings.ContainsAny(f.Name, `/\:`) || strings.HasPrefix(f.Name, ".") {
+func (r *Rig) path(file *proto.File) (string, error) {
+	if r.card == nil || file == nil || !slices.Contains(folders(), file.Folder) ||
+		file.Name == "" || strings.ContainsAny(file.Name, `/\:`) || strings.HasPrefix(file.Name, ".") {
 		return "", errors.New("not a file for a block")
 	}
-	return path.Join(f.Folder, f.Name), nil
+	return path.Join(file.Folder, file.Name), nil
 }
 
 // folders are those of the kinds that play files.
 func folders() (all []string) {
-	for _, k := range effect.Kinds() {
-		if k.Files != "" && !slices.Contains(all, k.Files) {
-			all = append(all, k.Files)
+	for _, kind := range effect.Kinds() {
+		if kind.Files != "" && !slices.Contains(all, kind.Files) {
+			all = append(all, kind.Files)
 		}
 	}
 	return all
@@ -242,9 +242,9 @@ func folders() (all []string) {
 
 // file finds a file on the card, where names ignore case.
 func (r *Rig) file(folder, name string) *proto.File {
-	for _, f := range r.files {
-		if f.Folder == folder && strings.EqualFold(f.Name, name) {
-			return f
+	for _, file := range r.files {
+		if file.Folder == folder && strings.EqualFold(file.Name, name) {
+			return file
 		}
 	}
 	return nil
@@ -253,17 +253,17 @@ func (r *Rig) file(folder, name string) *proto.File {
 // replace lists a file, or none, in the place of another.
 func (r *Rig) replace(old, file *proto.File) {
 	listed := r.file(old.Folder, old.Name)
-	files := slices.DeleteFunc(slices.Clone(r.files), func(f *proto.File) bool { return f == listed })
+	files := slices.DeleteFunc(slices.Clone(r.files), func(listedFile *proto.File) bool { return listedFile == listed })
 	if file != nil {
 		files = append(files, file)
 	}
-	r.files = slices.SortedFunc(slices.Values(files), func(a, b *proto.File) int {
-		return cmp.Or(cmp.Compare(a.Folder, b.Folder), cmp.Compare(a.Name, b.Name))
+	r.files = slices.SortedFunc(slices.Values(files), func(first, second *proto.File) int {
+		return cmp.Or(cmp.Compare(first.Folder, second.Folder), cmp.Compare(first.Name, second.Name))
 	})
 	maps.DeleteFunc(r.ahead, func(_ int, next *prepared) bool {
-		return slices.ContainsFunc(next.blocks, func(b *proto.Block) bool {
-			k := effect.Find(b.Kind)
-			return k != nil && k.Files == old.Folder && strings.EqualFold(b.File, old.Name)
+		return slices.ContainsFunc(next.blocks, func(block *proto.Block) bool {
+			kind := effect.Find(block.Kind)
+			return kind != nil && kind.Files == old.Folder && strings.EqualFold(block.File, old.Name)
 		})
 	})
 	r.publish()
@@ -272,20 +272,20 @@ func (r *Rig) replace(old, file *proto.File) {
 func (r *Rig) readFiles() {
 	for _, folder := range folders() {
 		entries, _ := r.card.ReadDir(folder) // none yet
-		for _, e := range entries {
-			name := path.Join(folder, e.Name())
+		for _, entry := range entries {
+			name := path.Join(folder, entry.Name())
 			if strings.HasSuffix(name, unfinished) { // the power failed
 				_ = r.card.Remove(name)
 				continue
 			}
-			if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			if entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 				continue
 			}
-			f := &proto.File{Folder: folder, Name: e.Name(), Source: r.source(name)}
-			if info, err := e.Info(); err == nil {
-				f.Size = uint32(info.Size())
+			file := &proto.File{Folder: folder, Name: entry.Name(), Source: r.source(name)}
+			if information, err := entry.Info(); err == nil {
+				file.Size = uint32(information.Size())
 			}
-			r.files = append(r.files, f)
+			r.files = append(r.files, file)
 		}
 	}
 }
@@ -294,12 +294,12 @@ func (r *Rig) readFiles() {
 // each. What was prepared may be out of date then.
 func (r *Rig) publish() {
 	names, gear, users := make([]string, places), make([]*proto.Gear, places), map[string][]uint32{}
-	for place, p := range r.presets {
-		names[place], gear[place] = p.GetName(), &proto.Gear{}
-		for _, b := range p.GetChain() {
-			gear[place].Kinds = append(gear[place].Kinds, b.Kind)
-			if k := effect.Find(b.Kind); k != nil && k.Files != "" && b.File != "" {
-				name := path.Join(k.Files, b.File)
+	for place, preset := range r.presets {
+		names[place], gear[place] = preset.GetName(), &proto.Gear{}
+		for _, block := range preset.GetChain() {
+			gear[place].Kinds = append(gear[place].Kinds, block.Kind)
+			if kind := effect.Find(block.Kind); kind != nil && kind.Files != "" && block.File != "" {
+				name := path.Join(kind.Files, block.File)
 				if !slices.Contains(users[name], uint32(place)) {
 					users[name] = append(users[name], uint32(place))
 				}
@@ -307,9 +307,9 @@ func (r *Rig) publish() {
 		}
 	}
 	files := make([]*proto.File, len(r.files))
-	for i, f := range r.files {
-		files[i] = &proto.File{Folder: f.Folder, Name: f.Name, Size: f.Size, Source: f.Source, Presets: users[path.Join(f.Folder, f.Name)]}
+	for i, file := range r.files {
+		files[i] = &proto.File{Folder: file.Folder, Name: file.Name, Size: file.Size, Source: file.Source, Presets: users[path.Join(file.Folder, file.Name)]}
 	}
-	r.library.Change(func(n *proto.Library) { n.Presets, n.Gear, n.Files = names, gear, files })
+	r.library.Change(func(library *proto.Library) { library.Presets, library.Gear, library.Files = names, gear, files })
 	r.lookAheadSoon()
 }

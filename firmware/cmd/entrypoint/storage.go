@@ -37,6 +37,6 @@ func storage() (*disk.FS, *kv.DB, error) {
 			return nil, nil, err
 		}
 	}
-	db, err := kv.Open(files[0], files[1])
-	return fs, db, err
+	database, err := kv.Open(files[0], files[1])
+	return fs, database, err
 }

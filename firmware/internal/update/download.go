@@ -43,30 +43,30 @@ func (u *Update) latest() error {
 	if err := network.SetClock("pool.ntp.org"); err != nil {
 		return err
 	}
-	r, err := web.Head(releases + "latest")
+	response, err := web.Head(releases + "latest")
 	if err != nil {
 		return err
 	}
-	r.Body.Close()
-	latest := path.Base(r.Request.URL.Path) // it leads to releases/tag/…
-	had, _ := u.db.Get("downloaded")
+	response.Body.Close()
+	latest := path.Base(response.Request.URL.Path) // it leads to releases/tag/…
+	had, _ := u.database.Get("downloaded")
 	if latest == u.state.Get().Version || latest == string(had) {
 		return nil
 	}
 	if err := u.fetch(releases + "download/" + latest + "/stompi.update"); err != nil {
 		return err
 	}
-	return u.db.Put("downloaded", []byte(latest))
+	return u.database.Put("downloaded", []byte(latest))
 }
 
 func (u *Update) fetch(url string) error {
-	r, err := web.Get(url)
+	response, err := web.Get(url)
 	if err != nil {
 		return err
 	}
-	defer r.Body.Close()
-	if r.StatusCode != http.StatusOK {
-		return errors.New(r.Status)
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return errors.New(response.Status)
 	}
-	return u.install(r.Body)
+	return u.install(response.Body)
 }

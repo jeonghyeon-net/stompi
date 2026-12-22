@@ -29,14 +29,14 @@ func (w *Wifi) Online() (*network.Interface, error) {
 }
 
 func (w *Wifi) rejoin() error {
-	b, err := w.db.Get("wifi")
+	data, err := w.database.Get("wifi")
 	if err != nil || w.state.Get().Name != "" {
 		return nil // none known, or in it
 	}
-	var r proto.JoinRequest
-	if err := protobuf.Unmarshal(b, &r); err != nil {
+	var joinRequest proto.JoinRequest
+	if err := protobuf.Unmarshal(data, &joinRequest); err != nil {
 		return err
 	}
-	_, err = w.Join(context.Background(), &r)
+	_, err = w.Join(context.Background(), &joinRequest)
 	return err
 }

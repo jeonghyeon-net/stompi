@@ -13,99 +13,101 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 )
 
-func cents(a, b float64) float64 { return 1200 * math.Log2(a/b) }
+func cents(frequency, reference float64) float64 { return 1200 * math.Log2(frequency/reference) }
 
-func midi(f, reference float64) int { return 69 + int(math.Round(cents(f, reference)/100)) }
+func midi(frequency, reference float64) int {
+	return 69 + int(math.Round(cents(frequency, reference)/100))
+}
 
-// tone sums harmonics of f with the amplitudes given, each decaying faster
+// tone sums harmonics of frequency with the amplitudes given, each decaying faster
 // than the one below, as on a plucked string. stretch makes the string stiff:
-// harmonic n is at n·f·√(1 + stretch·n²).
-func tone(f, seconds float64, amplitudes []float64, stretch float64, seed int64) []float32 {
+// harmonic number is at number·frequency·√(1 + stretch·number²).
+func tone(frequency, seconds float64, amplitudes []float64, stretch float64, seed int64) []float32 {
 	random := rand.New(rand.NewSource(seed))
 	phases := make([]float64, len(amplitudes))
 	for i := range phases {
 		phases[i] = random.Float64() * 2 * math.Pi
 	}
-	x := make([]float32, int(seconds*rate))
-	for i := range x {
-		t, s := float64(i)/rate, 0.0
-		for h, a := range amplitudes {
-			n := float64(h + 1)
-			fh := n * f * math.Sqrt(1+stretch*n*n)
-			if a == 0 || fh > 20000 {
+	samples := make([]float32, int(seconds*rate))
+	for i := range samples {
+		at, sum := float64(i)/rate, 0.0
+		for harmonic, amplitude := range amplitudes {
+			number := float64(harmonic + 1)
+			overtone := number * frequency * math.Sqrt(1+stretch*number*number)
+			if amplitude == 0 || overtone > 20000 {
 				continue
 			}
-			s += a * math.Exp(-t*(0.7+0.4*float64(h))) * math.Sin(2*math.Pi*fh*t+phases[h])
+			sum += amplitude * math.Exp(-at*(0.7+0.4*float64(harmonic))) * math.Sin(2*math.Pi*overtone*at+phases[harmonic])
 		}
-		x[i] = float32(0.3 * s * min(1, t/0.002))
+		samples[i] = float32(0.3 * sum * min(1, at/0.002))
 	}
-	return x
+	return samples
 }
 
-func harmonics(n int, fundamental float64) []float64 {
-	a := make([]float64, n)
-	for i := range a {
-		a[i] = 1 / float64(i+1)
+func harmonics(count int, fundamental float64) []float64 {
+	amplitudes := make([]float64, count)
+	for i := range amplitudes {
+		amplitudes[i] = 1 / float64(i+1)
 	}
-	a[0] = fundamental
-	return a
+	amplitudes[0] = fundamental
+	return amplitudes
 }
 
 // sine is a steady sine with a random phase.
-func sine(f, seconds float64, seed int64) []float32 {
+func sine(frequency, seconds float64, seed int64) []float32 {
 	phase := rand.New(rand.NewSource(seed)).Float64() * 2 * math.Pi
-	x := make([]float32, int(seconds*rate))
-	for i := range x {
-		x[i] = float32(0.3 * math.Sin(2*math.Pi*f*float64(i)/rate+phase))
+	samples := make([]float32, int(seconds*rate))
+	for i := range samples {
+		samples[i] = float32(0.3 * math.Sin(2*math.Pi*frequency*float64(i)/rate+phase))
 	}
-	return x
+	return samples
 }
 
 // strum is a Karplus-Strong string tuned by an allpass, and the frequency it
 // truly rings at, from the phase delay of its loop.
-func strum(f, seconds float64, seed int64) ([]float32, float64) {
+func strum(frequency, seconds float64, seed int64) ([]float32, float64) {
 	random := rand.New(rand.NewSource(seed))
-	p := rate / f
-	n := int(p - 0.6)
-	d := p - 0.5 - float64(n)
-	c := (1 - d) / (1 + d)
-	line := make([]float64, n)
+	period := rate / frequency
+	count := int(period - 0.6)
+	fraction := period - 0.5 - float64(count)
+	coefficient := (1 - fraction) / (1 + fraction)
+	line := make([]float64, count)
 	for i := range line {
 		line[i] = random.Float64()*2 - 1
 	}
-	x := make([]float32, int(seconds*rate))
-	g := math.Pow(0.001, 1/(f*3))
-	at, previous, ax, ay := 0, 0.0, 0.0, 0.0
-	for i := range x {
-		v := line[at]
-		average := g * 0.5 * (v + previous)
-		previous = v
-		y := c*average + ax - c*ay
-		ax, ay = average, y
-		line[at] = y
-		at = (at + 1) % n
-		x[i] = float32(0.5 * v)
+	samples := make([]float32, int(seconds*rate))
+	gain := math.Pow(0.001, 1/(frequency*3))
+	at, previous, input, output := 0, 0.0, 0.0, 0.0
+	for i := range samples {
+		value := line[at]
+		average := gain * 0.5 * (value + previous)
+		previous = value
+		delayed := coefficient*average + input - coefficient*output
+		input, output = average, delayed
+		line[at] = delayed
+		at = (at + 1) % count
+		samples[i] = float32(0.5 * value)
 	}
-	w := 2 * math.Pi * f / rate
+	angle := 2 * math.Pi * frequency / rate
 	for range 50 {
-		phase := math.Atan2(-math.Sin(w), c+math.Cos(w)) - math.Atan2(-c*math.Sin(w), 1+c*math.Cos(w))
-		w = 2 * math.Pi / (float64(n) + 0.5 - phase/w)
+		phase := math.Atan2(-math.Sin(angle), coefficient+math.Cos(angle)) - math.Atan2(-coefficient*math.Sin(angle), 1+coefficient*math.Cos(angle))
+		angle = 2 * math.Pi / (float64(count) + 0.5 - phase/angle)
 	}
-	return x, w * rate / (2 * math.Pi)
+	return samples, angle * rate / (2 * math.Pi)
 }
 
-func noisy(x []float32, snr float64, seed int64) []float32 {
+func noisy(samples []float32, signalToNoise float64, seed int64) []float32 {
 	random := rand.New(rand.NewSource(seed))
-	e := 0.0
-	for _, v := range x {
-		e += float64(v) * float64(v)
+	energy := 0.0
+	for _, v := range samples {
+		energy += float64(v) * float64(v)
 	}
-	level := math.Sqrt(e/float64(len(x))) * math.Pow(10, -snr/20)
-	y := make([]float32, len(x))
-	for i, v := range x {
-		y[i] = v + float32(random.NormFloat64()*level)
+	level := math.Sqrt(energy/float64(len(samples))) * math.Pow(10, -signalToNoise/20)
+	output := make([]float32, len(samples))
+	for i, v := range samples {
+		output[i] = v + float32(random.NormFloat64()*level)
 	}
-	return y
+	return output
 }
 
 type result struct {
@@ -117,50 +119,52 @@ type result struct {
 	readings  []reading
 }
 
-// listen runs x through an analyzer; truth gives the frequency at a time in
+// listen runs samples through an analyzer; truth gives the frequency at a time in
 // seconds.
-func listen(x []float32, truth func(float64) float64, reference float64) result {
-	a := newAnalyzer(reference)
-	r := result{first: -1, low: math.Inf(1), high: math.Inf(-1)}
-	for i, v := range x {
-		if !a.step(v) {
+func listen(samples []float32, truth func(float64) float64, reference float64) result {
+	analyzer := newAnalyzer(reference)
+	result := result{first: -1, low: math.Inf(1), high: math.Inf(-1)}
+	for i, v := range samples {
+		if !analyzer.step(v) {
 			continue
 		}
-		r.readings = append(r.readings, a.now)
-		if a.now.note < 0 {
+		result.readings = append(result.readings, analyzer.now)
+		if analyzer.now.note < 0 {
 			continue
 		}
-		r.notes++
-		ms := float64(i+1) / rate * 1000
-		if r.first < 0 {
-			r.first = ms
+		result.notes++
+		milliseconds := float64(i+1) / rate * 1000
+		if result.first < 0 {
+			result.first = milliseconds
 		}
-		f := truth(ms / 1000)
-		e := cents(a.now.frequency, f)
-		if math.Abs(e) > 600 || a.now.note != midi(f, reference) && math.Abs(cents(f, reference)-100*float64(midi(f, reference)-69)) < 40 {
-			r.octaves++
+		f := truth(milliseconds / 1000)
+		distance := cents(analyzer.now.frequency, f)
+		if math.Abs(distance) > 600 || analyzer.now.note != midi(f, reference) && math.Abs(cents(f, reference)-100*float64(midi(f, reference)-69)) < 40 {
+			result.octaves++
 		}
-		if ms > 300 {
-			r.worst = max(r.worst, math.Abs(e))
-			r.low, r.high = min(r.low, a.now.cents), max(r.high, a.now.cents)
+		if milliseconds > 300 {
+			result.worst = max(result.worst, math.Abs(distance))
+			result.low, result.high = min(result.low, analyzer.now.cents), max(result.high, analyzer.now.cents)
 		}
 	}
-	return r
+	return result
 }
 
-func steady(f float64) func(float64) float64 { return func(float64) float64 { return f } }
+func steady(frequency float64) func(float64) float64 {
+	return func(float64) float64 { return frequency }
+}
 
 // check fails unless the note is found within accuracy cents, with no octave
 // error, and in time: 72 ms from 80 Hz up and 122 ms below. A note shows
 // after two readings agree on it, one step of 10.7 ms after the first.
-func check(t *testing.T, name string, f float64, r result, accuracy float64) {
+func check(t *testing.T, name string, frequency float64, result result, accuracy float64) {
 	t.Helper()
 	late := 72.0
-	if f < 80 {
+	if frequency < 80 {
 		late = 122
 	}
-	if r.first < 0 || r.first > late || r.worst > accuracy || r.octaves > 0 {
-		t.Errorf("%s %.2f Hz: first %.1f ms, error %.3f cents, %d octave errors", name, f, r.first, r.worst, r.octaves)
+	if result.first < 0 || result.first > late || result.worst > accuracy || result.octaves > 0 {
+		t.Errorf("%s %.2f Hz: first %.1f ms, error %.3f cents, %d octave errors", name, frequency, result.first, result.worst, result.octaves)
 	}
 }
 
@@ -169,12 +173,12 @@ func TestSines(t *testing.T) {
 	for _, reference := range []float64{435, 440, 445} {
 		for note := 21; note <= 88; note++ {
 			f := reference * math.Pow(2, (float64(note-69)*100+[]float64{0, 17, -23, 41}[note%4])/1200)
-			r := listen(sine(f, 0.6, int64(note)), steady(f), reference)
-			check(t, "sine", f, r, 0.5)
-			if r.notes > 0 && r.readings[len(r.readings)-1].note != note {
-				t.Errorf("sine %.2f Hz at A4 = %v: note %d, not %d", f, reference, r.readings[len(r.readings)-1].note, note)
+			result := listen(sine(f, 0.6, int64(note)), steady(f), reference)
+			check(t, "sine", f, result, 0.5)
+			if result.notes > 0 && result.readings[len(result.readings)-1].note != note {
+				t.Errorf("sine %.2f Hz at A4 = %v: note %d, not %d", f, reference, result.readings[len(result.readings)-1].note, note)
 			}
-			worst, steadiness = max(worst, r.worst), max(steadiness, r.high-r.low)
+			worst, steadiness = max(worst, result.worst), max(steadiness, result.high-result.low)
 		}
 	}
 	t.Logf("sines A0 to E6: error up to %.3f cents, shown cents move %.3f", worst, steadiness)
@@ -183,37 +187,37 @@ func TestSines(t *testing.T) {
 // TestOffset plays notes over an offset of 0.1 that was there before them, as
 // the converter's would be.
 func TestOffset(t *testing.T) {
-	for _, f := range []float64{27.5, 32.7, 41.2, 110, 1318.51} {
-		x := append(make([]float32, rate/4), sine(f, 0.6, 15)...)
-		for i := range x {
-			x[i] += 0.1
+	for _, frequency := range []float64{27.5, 32.7, 41.2, 110, 1318.51} {
+		samples := append(make([]float32, rate/4), sine(frequency, 0.6, 15)...)
+		for i := range samples {
+			samples[i] += 0.1
 		}
-		a, worst := newAnalyzer(440), 0.0
-		for i, v := range x {
-			if a.step(v) && i > rate*55/100 {
-				worst = max(worst, math.Abs(cents(a.now.frequency, f)))
+		analyzer, worst := newAnalyzer(440), 0.0
+		for i, v := range samples {
+			if analyzer.step(v) && i > rate*55/100 {
+				worst = max(worst, math.Abs(cents(analyzer.now.frequency, frequency)))
 			}
 		}
 		if worst > 0.5 {
-			t.Errorf("%.2f Hz over an offset: %.3f cents off", f, worst)
+			t.Errorf("%.2f Hz over an offset: %.3f cents off", frequency, worst)
 		}
 	}
 }
 
 func TestPlucks(t *testing.T) {
 	for _, f := range []float64{27.5, 30.87, 41.2, 55, 82.41, 110, 146.83, 196, 246.94, 329.63, 659.26, 987.77, 1318.51} {
-		r := listen(tone(f, 1, harmonics(12, 1), 0, 1), steady(f), 440)
-		check(t, "pluck", f, r, 0.5)
-		t.Logf("pluck %7.2f Hz: first %5.1f ms, error %.3f cents", f, r.first, r.worst)
+		result := listen(tone(f, 1, harmonics(12, 1), 0, 1), steady(f), 440)
+		check(t, "pluck", f, result, 0.5)
+		t.Logf("pluck %7.2f Hz: first %5.1f ms, error %.3f cents", f, result.first, result.worst)
 	}
 }
 
 func TestStrings(t *testing.T) {
 	for _, f := range []float64{27.5, 30.87, 41.2, 46.25, 55, 61.74, 82.41, 110, 146.83, 196, 246.94, 329.63, 659.26, 1318.51} {
-		x, truth := strum(f, 1.5, 4)
-		r := listen(x, steady(truth), 440)
-		check(t, "Karplus-Strong", truth, r, 0.5)
-		t.Logf("Karplus-Strong %7.2f Hz: first %5.1f ms, error %.3f cents", f, r.first, r.worst)
+		samples, truth := strum(f, 1.5, 4)
+		result := listen(samples, steady(truth), 440)
+		check(t, "Karplus-Strong", truth, result, 0.5)
+		t.Logf("Karplus-Strong %7.2f Hz: first %5.1f ms, error %.3f cents", f, result.first, result.worst)
 	}
 }
 
@@ -233,23 +237,23 @@ func TestMissingFundamental(t *testing.T) {
 func TestStiffStrings(t *testing.T) {
 	for _, f := range []float64{30.87, 41.2, 82.41, 110, 329.63} {
 		for _, stretch := range []float64{1e-4, 5e-4} {
-			r := listen(tone(f, 1, harmonics(12, 1), stretch, 5), steady(f), 440)
-			if r.first < 0 || r.worst > 25 || r.octaves > 0 || r.high-r.low > 10 {
-				t.Errorf("stiff %.2f Hz, %v: first %.1f ms, off %.2f cents, moves %.2f, %d octave errors", f, stretch, r.first, r.worst, r.high-r.low, r.octaves)
+			result := listen(tone(f, 1, harmonics(12, 1), stretch, 5), steady(f), 440)
+			if result.first < 0 || result.worst > 25 || result.octaves > 0 || result.high-result.low > 10 {
+				t.Errorf("stiff %.2f Hz, %v: first %.1f ms, off %.2f cents, moves %.2f, %d octave errors", f, stretch, result.first, result.worst, result.high-result.low, result.octaves)
 			}
 		}
 	}
 }
 
 func TestNoise(t *testing.T) {
-	for _, f := range []float64{41.2, 82.41, 329.63, 1318.51} {
+	for _, frequency := range []float64{41.2, 82.41, 329.63, 1318.51} {
 		accuracy := 0.5
-		if f < 80 {
+		if frequency < 80 {
 			accuracy = 1
 		}
-		r := listen(noisy(tone(f, 1, harmonics(12, 1), 0, 6), 20, 7), steady(f), 440)
-		check(t, "20 dB SNR", f, r, accuracy)
-		t.Logf("20 dB SNR %7.2f Hz: error %.3f cents", f, r.worst)
+		result := listen(noisy(tone(frequency, 1, harmonics(12, 1), 0, 6), 20, 7), steady(frequency), 440)
+		check(t, "20 dB SNR", frequency, result, accuracy)
+		t.Logf("20 dB SNR %7.2f Hz: error %.3f cents", frequency, result.worst)
 	}
 }
 
@@ -261,60 +265,60 @@ func TestNothing(t *testing.T) {
 		s := 2 * math.Pi * 60 * float64(i) / rate
 		hum[i] = float32(0.001 * (math.Sin(s) + 0.5*math.Sin(3*s)))
 	}
-	for name, x := range map[string][]float32{"noise": white, "hum": hum, "silence": make([]float32, rate)} {
-		if r := listen(x, steady(1), 440); r.notes > 0 {
-			t.Errorf("%s: %d notes", name, r.notes)
+	for name, samples := range map[string][]float32{"noise": white, "hum": hum, "silence": make([]float32, rate)} {
+		if result := listen(samples, steady(1), 440); result.notes > 0 {
+			t.Errorf("%s: %d notes", name, result.notes)
 		}
 	}
 }
 
 func TestBroken(t *testing.T) {
-	x := tone(110, 1.5, harmonics(12, 1), 0, 9)
+	samples := tone(110, 1.5, harmonics(12, 1), 0, 9)
 	for i := 24000; i < 24064; i++ {
-		x[i] = float32(math.NaN())
+		samples[i] = float32(math.NaN())
 	}
 	for i := 36000; i < 36010; i++ {
-		x[i] = 1
+		samples[i] = 1
 	}
-	r := listen(x, steady(110), 440)
-	check(t, "broken", 110, r, 0.5)
-	for _, n := range r.readings {
-		if math.IsNaN(n.frequency) || n.note >= 0 && n.note != 45 {
-			t.Fatalf("broken input shown as %+v", n)
+	result := listen(samples, steady(110), 440)
+	check(t, "broken", 110, result, 0.5)
+	for _, reading := range result.readings {
+		if math.IsNaN(reading.frequency) || reading.note >= 0 && reading.note != 45 {
+			t.Fatalf("broken input shown as %+v", reading)
 		}
 	}
 }
 
 func TestVibrato(t *testing.T) {
-	const f = 196
-	x, phase := make([]float32, rate), 0.0
-	for i := range x {
-		phase += 2 * math.Pi * f * math.Pow(2, 20*math.Sin(2*math.Pi*5.5*float64(i)/rate)/1200) / rate
-		x[i] = float32(0.3*math.Sin(phase) + 0.15*math.Sin(2*phase) + 0.1*math.Sin(3*phase))
+	const frequency = 196
+	samples, phase := make([]float32, rate), 0.0
+	for i := range samples {
+		phase += 2 * math.Pi * frequency * math.Pow(2, 20*math.Sin(2*math.Pi*5.5*float64(i)/rate)/1200) / rate
+		samples[i] = float32(0.3*math.Sin(phase) + 0.15*math.Sin(2*phase) + 0.1*math.Sin(3*phase))
 	}
-	a, sum, n, low, high := newAnalyzer(440), 0.0, 0, math.Inf(1), math.Inf(-1)
-	for i, v := range x {
-		if a.step(v) && i > rate*3/10 {
-			c := cents(a.now.frequency, f)
-			sum, n, low, high = sum+c, n+1, min(low, c), max(high, c)
+	analyzer, sum, count, low, high := newAnalyzer(440), 0.0, 0, math.Inf(1), math.Inf(-1)
+	for i, v := range samples {
+		if analyzer.step(v) && i > rate*3/10 {
+			c := cents(analyzer.now.frequency, frequency)
+			sum, count, low, high = sum+c, count+1, min(low, c), max(high, c)
 		}
 	}
-	if math.Abs(sum/float64(n)) > 1 || high-low > 10 {
-		t.Errorf("vibrato of 40 cents shown off by %.2f on average, moving %.2f", sum/float64(n), high-low)
+	if math.Abs(sum/float64(count)) > 1 || high-low > 10 {
+		t.Errorf("vibrato of 40 cents shown off by %.2f on average, moving %.2f", sum/float64(count), high-low)
 	}
 }
 
 // TestChanges plays one note after another and times how soon the second is
 // shown within a cent.
 func TestChanges(t *testing.T) {
-	for _, c := range []struct{ from, to, fundamental, within float64 }{{82.41, 110, 1, 60}, {41.2, 30.87, 0.1, 120}} {
-		x := append(tone(c.from, 0.5, harmonics(16, c.fundamental), 0, 10), tone(c.to, 0.8, harmonics(16, c.fundamental), 0, 11)...)
-		a, settled := newAnalyzer(440), -1.0
-		for i, v := range x {
-			if !a.step(v) || i < rate/2 {
+	for _, test := range []struct{ from, to, fundamental, within float64 }{{82.41, 110, 1, 60}, {41.2, 30.87, 0.1, 120}} {
+		samples := append(tone(test.from, 0.5, harmonics(16, test.fundamental), 0, 10), tone(test.to, 0.8, harmonics(16, test.fundamental), 0, 11)...)
+		analyzer, settled := newAnalyzer(440), -1.0
+		for i, v := range samples {
+			if !analyzer.step(v) || i < rate/2 {
 				continue
 			}
-			if math.Abs(cents(a.now.frequency, c.to)) < 1 {
+			if math.Abs(cents(analyzer.now.frequency, test.to)) < 1 {
 				if settled < 0 {
 					settled = float64(i-rate/2) / rate * 1000
 				}
@@ -322,25 +326,25 @@ func TestChanges(t *testing.T) {
 				settled = -1
 			}
 		}
-		if settled < 0 || settled > c.within {
-			t.Errorf("%.2f to %.2f Hz: settled after %.1f ms", c.from, c.to, settled)
+		if settled < 0 || settled > test.within {
+			t.Errorf("%.2f to %.2f Hz: settled after %.1f ms", test.from, test.to, settled)
 		}
-		t.Logf("%.2f to %.2f Hz: settled after %.1f ms", c.from, c.to, settled)
+		t.Logf("%.2f to %.2f Hz: settled after %.1f ms", test.from, test.to, settled)
 	}
 }
 
 // TestGlide bends A2 up a semitone in a second: the note changes once.
 func TestGlide(t *testing.T) {
-	x, phase := make([]float32, 3*rate/2), 0.0
-	for i := range x {
+	samples, phase := make([]float32, 3*rate/2), 0.0
+	for i := range samples {
 		bend := min(1, max(0, float64(i)/rate-0.25))
 		phase += 2 * math.Pi * 110 * math.Pow(2, bend/12) / rate
-		x[i] = float32(0.3*math.Sin(phase) + 0.1*math.Sin(2*phase))
+		samples[i] = float32(0.3*math.Sin(phase) + 0.1*math.Sin(2*phase))
 	}
 	changes, last := 0, -1
-	for _, r := range listen(x, steady(110), 440).readings {
-		if r.note >= 0 && r.note != last {
-			changes, last = changes+1, r.note
+	for _, reading := range listen(samples, steady(110), 440).readings {
+		if reading.note >= 0 && reading.note != last {
+			changes, last = changes+1, reading.note
 		}
 	}
 	if changes != 2 || last != 46 {
@@ -349,32 +353,32 @@ func TestGlide(t *testing.T) {
 }
 
 func TestReferenceKeepsTheNote(t *testing.T) {
-	a := newAnalyzer(440)
+	analyzer := newAnalyzer(440)
 	for _, v := range tone(110, 0.6, harmonics(12, 1), 0, 12) {
-		a.step(v)
+		analyzer.step(v)
 	}
-	before := a.now
-	a.reference = 445
-	a.show()
-	if d := before.cents - a.now.cents - cents(445, 440); math.Abs(d) > 1e-9 || a.now.frequency != before.frequency {
+	before := analyzer.now
+	analyzer.reference = 445
+	analyzer.show()
+	if d := before.cents - analyzer.now.cents - cents(445, 440); math.Abs(d) > 1e-9 || analyzer.now.frequency != before.frequency {
 		t.Errorf("A4 = 445 moved the cents by %v more than it should", d)
 	}
 }
 
-func set(t *testing.T, tuner *Tuner, s *proto.TunerSettings) {
+func set(t *testing.T, tuner *Tuner, settings *proto.TunerSettings) {
 	t.Helper()
-	if _, err := tuner.Set(context.Background(), s); err != nil {
+	if _, err := tuner.Set(context.Background(), settings); err != nil {
 		t.Fatal(err)
 	}
 }
 
 // watch stands for a phone with the tuner open, until stop is called.
 func watch(tuner *Tuner, seen func(*proto.TunerState)) (stop func()) {
-	ctx, cancel := context.WithCancel(context.Background())
+	context, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = tuner.follow(ctx, func(s *proto.TunerState) error { seen(s); return nil })
+		_ = tuner.follow(context, func(state *proto.TunerState) error { seen(state); return nil })
 	}()
 	for !tuner.on.Load() {
 		time.Sleep(time.Millisecond)
@@ -392,8 +396,8 @@ func TestSet(t *testing.T) {
 	}
 	set(t, tuner, &proto.TunerSettings{Mute: true}) // not watched: nothing is muted
 	stop := watch(tuner, func(*proto.TunerState) {})
-	if s := tuner.state.Get().Settings; s.Reference != 440 || !s.On || !s.Mute {
-		t.Errorf("settings %v", s)
+	if settings := tuner.state.Get().Settings; settings.Reference != 440 || !settings.On || !settings.Mute {
+		t.Errorf("settings %v", settings)
 	}
 	set(t, tuner, &proto.TunerSettings{On: false, Reference: 441})
 	if !tuner.on.Load() {
@@ -401,8 +405,8 @@ func TestSet(t *testing.T) {
 	}
 	set(t, tuner, &proto.TunerSettings{Reference: 441, Mute: true})
 	stop() // the phone went: the sound comes back
-	if s := tuner.state.Get().Settings; s.On {
-		t.Errorf("settings %v after the phone went", s)
+	if settings := tuner.state.Get().Settings; settings.On {
+		t.Errorf("settings %v after the phone went", settings)
 	}
 	if want := []bool{false, true, false, true, false}; !slices.Equal(muted, want) {
 		t.Errorf("muted %v, want %v", muted, want)
@@ -414,10 +418,10 @@ func TestTuner(t *testing.T) {
 	tuner := New(func(bool) {})
 	var all []*proto.TunerState
 	var mu sync.Mutex
-	stop := watch(tuner, func(s *proto.TunerState) { mu.Lock(); all = append(all, s); mu.Unlock() })
-	x := tone(110, 1, harmonics(12, 1), 0, 13)
-	for i := 0; i < len(x); i += 64 {
-		tuner.Listen(x[i : i+64])
+	stop := watch(tuner, func(state *proto.TunerState) { mu.Lock(); all = append(all, state); mu.Unlock() })
+	samples := tone(110, 1, harmonics(12, 1), 0, 13)
+	for i := 0; i < len(samples); i += 64 {
+		tuner.Listen(samples[i : i+64])
 		if i%512 == 0 {
 			time.Sleep(10 * time.Millisecond)
 		}
@@ -433,8 +437,8 @@ func TestTuner(t *testing.T) {
 		t.Errorf("told the phone %d times in a second", len(all))
 	}
 	heard := false
-	for _, s := range all {
-		heard = heard || s.Note == 45 && math.Abs(float64(s.Cents)) < 0.5
+	for _, state := range all {
+		heard = heard || state.Note == 45 && math.Abs(float64(state.Cents)) < 0.5
 	}
 	if last := all[len(all)-1]; !heard || last.Note != -1 || last.Settings.On {
 		t.Errorf("heard %v, last %v", heard, last)
@@ -454,12 +458,12 @@ func TestListenAllocates(t *testing.T) {
 // low bass note, the dearest, takes.
 func BenchmarkAnalysis(b *testing.B) {
 	for _, f := range []float64{30.87, 41.2, 329.63} {
-		x := tone(f, 1, harmonics(12, 1), 0, 14)
+		samples := tone(f, 1, harmonics(12, 1), 0, 14)
 		b.Run(fmt.Sprint(f, " Hz"), func(b *testing.B) {
-			a := newAnalyzer(440)
+			analyzer := newAnalyzer(440)
 			for b.Loop() {
-				for _, v := range x {
-					a.step(v)
+				for _, v := range samples {
+					analyzer.step(v)
 				}
 			}
 			b.ReportMetric(100*float64(b.Elapsed().Nanoseconds())/float64(b.N)/1e9, "%core")
@@ -471,15 +475,15 @@ func BenchmarkAnalysis(b *testing.B) {
 // their note: a clipped string keeps its pitch.
 func TestLevels(t *testing.T) {
 	for _, level := range []float64{0.01, 3} {
-		x := tone(110, 1.5, harmonics(12, 1), 0, 9)
-		for i := range x {
-			x[i] = float32(max(-1, min(1, level*float64(x[i]))))
+		samples := tone(110, 1.5, harmonics(12, 1), 0, 9)
+		for i := range samples {
+			samples[i] = float32(max(-1, min(1, level*float64(samples[i]))))
 		}
-		var e float64
-		for _, v := range x {
-			e += float64(v) * float64(v)
+		var energy float64
+		for _, v := range samples {
+			energy += float64(v) * float64(v)
 		}
-		r := listen(x, steady(110), 440)
-		check(t, fmt.Sprintf("at %.0f dBFS", 10*math.Log10(e/float64(len(x)))), 110, r, 0.5)
+		result := listen(samples, steady(110), 440)
+		check(t, fmt.Sprintf("at %.0f dBFS", 10*math.Log10(energy/float64(len(samples)))), 110, result, 0.5)
 	}
 }

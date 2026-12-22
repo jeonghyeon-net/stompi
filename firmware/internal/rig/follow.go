@@ -10,9 +10,9 @@ import (
 )
 
 // Follow sends the chain in full once, and then the blocks that changed.
-func (r *Rig) Follow(ctx context.Context, _ *emptypb.Empty, stream proto.RigFollowServerStream) error {
+func (r *Rig) Follow(context context.Context, _ *emptypb.Empty, stream proto.RigFollowServerStream) error {
 	before := &proto.RigState{}
-	return r.state.Watch(ctx, func(now *proto.RigState) error {
+	return r.state.Watch(context, func(now *proto.RigState) error {
 		message := &proto.RigState{Preset: now.Preset, Changed: now.Changed, Tempo: now.Tempo, Catalog: now.Catalog,
 			Full: now.Full, Late: now.Late}
 		for _, block := range now.Chain {
@@ -28,9 +28,9 @@ func (r *Rig) Follow(ctx context.Context, _ *emptypb.Empty, stream proto.RigFoll
 
 // FollowLibrary sends the library in full, or only its version if the app has it
 // already, and then what changes.
-func (r *Rig) FollowLibrary(ctx context.Context, request *proto.FollowLibraryRequest, stream proto.RigFollowLibraryServerStream) error {
+func (r *Rig) FollowLibrary(context context.Context, request *proto.FollowLibraryRequest, stream proto.RigFollowLibraryServerStream) error {
 	before, first := &proto.Library{}, true
-	return r.library.Watch(ctx, func(now *proto.Library) error {
+	return r.library.Watch(context, func(now *proto.Library) error {
 		change := &proto.LibraryChange{}
 		current := version(now)
 		if !first || current != request.Version {

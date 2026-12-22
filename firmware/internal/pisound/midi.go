@@ -18,15 +18,15 @@ const (
 )
 
 // Send queues bytes for MIDI OUT.
-func (m *MCU) Send(b ...byte) {
-	for _, v := range b {
+func (m *Microcontroller) Send(data ...byte) {
+	for _, v := range data {
 		m.out <- v
 	}
 }
 
 // Flash flashes the lights of MIDI IN and OUT. What the length means the
 // maker does not say.
-func (m *MCU) Flash(length byte) {
+func (m *Microcontroller) Flash(length byte) {
 	select {
 	case m.flash <- length:
 	default: // one is on its way
@@ -37,7 +37,7 @@ func (m *MCU) Flash(length byte) {
 // microcontroller the bytes for MIDI OUT and the flashes. It exchanges two
 // words at a time, while either side has something, and else waits for the
 // microcontroller to raise its line.
-func (m *MCU) Run(receive func(midi.Message)) error {
+func (m *Microcontroller) Run(receive func(midi.Message)) error {
 	coming := m.data.Watch(gpio.Rising)
 	var (
 		parser   midi.Parser
@@ -97,13 +97,13 @@ func (m *MCU) Run(receive func(midi.Message)) error {
 			return err
 		}
 		received = false
-		for _, a := range answers {
-			if a>>8 == 0 {
+		for _, answer := range answers {
+			if answer>>8 == 0 {
 				continue
 			}
 			received = true
-			if msg, ok := parser.Feed(byte(a)); ok {
-				receive(msg)
+			if message, ok := parser.Feed(byte(answer)); ok {
+				receive(message)
 			}
 		}
 	}

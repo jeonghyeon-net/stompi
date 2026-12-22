@@ -13,16 +13,16 @@ type packets struct {
 	receive func(midi.Message)
 }
 
-func (r *packets) read(p []byte) {
+func (r *packets) read(data []byte) {
 	stamped := false
-	for _, b := range p[min(1, len(p)):] {
-		if b&0x80 != 0 && !stamped {
+	for _, value := range data[min(1, len(data)):] {
+		if value&0x80 != 0 && !stamped {
 			stamped = true
 			continue
 		}
 		stamped = false
-		if m, ok := r.Feed(b); ok {
-			r.receive(m)
+		if message, ok := r.Feed(value); ok {
+			r.receive(message)
 		}
 	}
 }

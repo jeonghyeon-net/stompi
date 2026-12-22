@@ -26,11 +26,11 @@ func (s *State[T]) Get() T {
 	return s.now
 }
 
-func (s *State[T]) Change(f func(T)) {
+func (s *State[T]) Change(change func(T)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := proto.CloneOf(s.now)
-	f(next)
+	change(next)
 	s.now = next
 	close(s.changed)
 	s.changed = make(chan struct{})
@@ -38,16 +38,16 @@ func (s *State[T]) Change(f func(T)) {
 
 // Quietly changes the state without telling the watchers: they see it with
 // the next change. It suits what changes often, such as a knob turning.
-func (s *State[T]) Quietly(f func(T)) {
+func (s *State[T]) Quietly(change func(T)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := proto.CloneOf(s.now)
-	f(next)
+	change(next)
 	s.now = next
 }
 
 // Watch sends the state now and after each change.
-func (s *State[T]) Watch(ctx context.Context, send func(T) error) error {
+func (s *State[T]) Watch(context context.Context, send func(T) error) error {
 	var last T
 	for {
 		s.mu.Lock()
@@ -61,7 +61,7 @@ func (s *State[T]) Watch(ctx context.Context, send func(T) error) error {
 		}
 		select {
 		case <-changed:
-		case <-ctx.Done():
+		case <-context.Done():
 			return nil
 		}
 	}

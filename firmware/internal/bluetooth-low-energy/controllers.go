@@ -29,44 +29,44 @@ func (b *Bluetooth) controllers(receive func(midi.Message)) {
 }
 
 func (b *Bluetooth) controller(receive func(midi.Message)) error {
-	known, _ := b.db.Get("controller")
+	known, _ := b.database.Get("controller")
 	if known == nil && !b.newController.Load() {
 		return nil
 	}
-	ctx, found := context.WithTimeout(context.Background(), 5*time.Second)
+	lifetime, found := context.WithTimeout(context.Background(), 5*time.Second)
 	defer found()
 	var to bluetooth.Address
-	err := b.adapter.Scan(ctx, func(r bluetooth.ScanResult) {
-		if to == (bluetooth.Address{}) && (r.Address.String() == string(known) ||
-			r.Connectable && slices.Contains(r.Services, midiService) && b.newController.Load()) {
-			to = r.Address
+	err := b.adapter.Scan(lifetime, func(result bluetooth.ScanResult) {
+		if to == (bluetooth.Address{}) && (result.Address.String() == string(known) ||
+			result.Connectable && slices.Contains(result.Services, midiService) && b.newController.Load()) {
+			to = result.Address
 			found()
 		}
 	})
 	if err != nil || to == (bluetooth.Address{}) {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	lifetime, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	d, err := b.adapter.Connect(ctx, to)
+	device, err := b.adapter.Connect(lifetime, to)
 	if err != nil {
 		return err
 	}
-	defer d.Close()
-	c, err := d.Characteristic(midiService, midiIO)
+	defer device.Close()
+	characteristic, err := device.Characteristic(midiService, midiIO)
 	if err != nil {
 		return err
 	}
-	if err := c.Subscribe((&packets{receive: receive}).read); err != nil {
+	if err := characteristic.Subscribe((&packets{receive: receive}).read); err != nil {
 		return err
 	}
 	if to.String() != string(known) {
-		if err := b.db.Put("controller", []byte(to.String())); err != nil {
+		if err := b.database.Put("controller", []byte(to.String())); err != nil {
 			return err
 		}
 		b.newController.Store(false)
 	}
 	log.Print("controller connected")
-	<-d.Done()
-	return d.Err()
+	<-device.Done()
+	return device.Err()
 }

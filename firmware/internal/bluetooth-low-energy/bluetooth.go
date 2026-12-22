@@ -15,25 +15,25 @@ import (
 )
 
 type Bluetooth struct {
-	adapter *bluetooth.Adapter
-	db      *kv.DB
-	trusted sync.Map // the secrets of phones that were looked up in db
+	adapter  *bluetooth.Adapter
+	database *kv.DB
+	trusted  sync.Map // the secrets of phones that were looked up in the database
 	// set by Pair, for a minute or until one is learned
 	newPhone, newController atomic.Bool
 }
 
 func New() *Bluetooth { return &Bluetooth{} }
 
-// Start answers the phones with h and passes what the controller sends to
-// receive. db holds the phones and the controller it knows.
-func (b *Bluetooth) Start(db *kv.DB, h http.Handler, receive func(midi.Message)) error {
-	b.db = db
+// Start answers the phones with handler and passes what the controller sends to
+// receive. The database holds the phones and the controller it knows.
+func (b *Bluetooth) Start(database *kv.DB, handler http.Handler, receive func(midi.Message)) error {
+	b.database = database
 	adapter, err := bluetooth.Open(bluetooth.Config{Name: "stompi"})
 	if err != nil {
 		return err
 	}
 	b.adapter = adapter
-	if err := b.phones(h); err != nil {
+	if err := b.phones(handler); err != nil {
 		return err
 	}
 	go b.controllers(receive)

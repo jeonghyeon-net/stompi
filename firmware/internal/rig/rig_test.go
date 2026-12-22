@@ -27,42 +27,42 @@ import (
 // card is a folder that stands for the SD card.
 type card struct {
 	fs.ReadDirFS
-	dir string
+	folder string
 }
 
 func (c card) Create(name string) (io.WriteCloser, error) {
-	return os.Create(filepath.Join(c.dir, name))
+	return os.Create(filepath.Join(c.folder, name))
 }
 func (c card) Rename(from, to string) error {
-	return os.Rename(filepath.Join(c.dir, from), filepath.Join(c.dir, to))
+	return os.Rename(filepath.Join(c.folder, from), filepath.Join(c.folder, to))
 }
-func (c card) MkdirAll(name string, p fs.FileMode) error {
-	return os.MkdirAll(filepath.Join(c.dir, name), p)
+func (c card) MkdirAll(name string, mode fs.FileMode) error {
+	return os.MkdirAll(filepath.Join(c.folder, name), mode)
 }
-func (c card) Remove(name string) error { return os.Remove(filepath.Join(c.dir, name)) }
+func (c card) Remove(name string) error { return os.Remove(filepath.Join(c.folder, name)) }
 
-func open(t testing.TB, dir string) (*Rig, *effect.Engine, *int) {
+func open(t testing.TB, folder string) (*Rig, *effect.Engine, *int) {
 	t.Helper()
 	var files [2]*os.File
 	for i := range files {
-		f, err := os.OpenFile(filepath.Join(dir, []string{"db", "db2"}[i]), os.O_RDWR|os.O_CREATE, 0o644)
+		file, err := os.OpenFile(filepath.Join(folder, []string{"db", "db2"}[i]), os.O_RDWR|os.O_CREATE, 0o644)
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { f.Close() })
-		files[i] = f
+		t.Cleanup(func() { file.Close() })
+		files[i] = file
 	}
-	db, err := kv.Open(files[0], files[1])
+	database, err := kv.Open(files[0], files[1])
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := effect.NewEngine()
+	engine := effect.NewEngine()
 	bypassed := new(int)
-	r := New(e, func() { *bypassed++ })
-	if err := r.Start(db, card{os.DirFS(dir).(fs.ReadDirFS), dir}); err != nil {
+	rig := New(engine, func() { *bypassed++ })
+	if err := rig.Start(database, card{os.DirFS(folder).(fs.ReadDirFS), folder}); err != nil {
 		t.Fatal(err)
 	}
-	return r, e, bypassed
+	return rig, engine, bypassed
 }
 
 // check returns a function that fails the test on an error of a call.
@@ -76,92 +76,92 @@ func check(t *testing.T) func(*emptypb.Empty, error) {
 }
 
 // run plays blocks of silence, so that fades end.
-func run(e *effect.Engine, blocks int) {
+func run(engine *effect.Engine, blocks int) {
 	for range blocks {
-		e.Run(make([]int32, 128), func([]float32) {})
+		engine.Run(make([]int32, 128), func([]float32) {})
 	}
 }
 
 func TestChain(t *testing.T) {
-	ctx, ok := context.Background(), check(t)
-	r, e, _ := open(t, t.TempDir())
-	ok(r.Add(ctx, &proto.AddRequest{Kind: "level"}))
-	ok(r.Add(ctx, &proto.AddRequest{Kind: "level", Place: 0}))
-	chain := r.state.Get().Chain
+	context, ok := context.Background(), check(t)
+	rig, engine, _ := open(t, t.TempDir())
+	ok(rig.Add(context, &proto.AddRequest{Kind: "level"}))
+	ok(rig.Add(context, &proto.AddRequest{Kind: "level", Place: 0}))
+	chain := rig.state.Get().Chain
 	if len(chain) != 2 || chain[0].Id != 2 || chain[1].Id != 1 {
 		t.Fatalf("chain %v", chain)
 	}
-	ok(r.Set(ctx, &proto.SetRequest{Id: 1, Param: 0, Value: 99}))
-	if v := r.state.Get().Chain[1].Values[0]; v != 12 {
+	ok(rig.Set(context, &proto.SetRequest{Id: 1, Param: 0, Value: 99}))
+	if v := rig.state.Get().Chain[1].Values[0]; v != 12 {
 		t.Errorf("a knob beyond its range is %v", v)
 	}
-	ok(r.Move(ctx, &proto.MoveRequest{Id: 2, Place: 5}))
-	if r.state.Get().Chain[1].Id != 2 {
-		t.Errorf("moved to the end: %v", r.state.Get().Chain)
+	ok(rig.Move(context, &proto.MoveRequest{Id: 2, Place: 5}))
+	if rig.state.Get().Chain[1].Id != 2 {
+		t.Errorf("moved to the end: %v", rig.state.Get().Chain)
 	}
-	go run(e, 100)
-	ok(r.Remove(ctx, &proto.BlockRequest{Id: 1}))
-	if len(r.state.Get().Chain) != 1 || len(r.chain.Slots) != 1 {
-		t.Errorf("after Remove: %v", r.state.Get().Chain)
+	go run(engine, 100)
+	ok(rig.Remove(context, &proto.BlockRequest{Id: 1}))
+	if len(rig.state.Get().Chain) != 1 || len(rig.chain.Slots) != 1 {
+		t.Errorf("after Remove: %v", rig.state.Get().Chain)
 	}
-	if _, err := r.Add(ctx, &proto.AddRequest{Kind: "nothing"}); err == nil {
+	if _, err := rig.Add(context, &proto.AddRequest{Kind: "nothing"}); err == nil {
 		t.Error("added a kind that is not")
 	}
 }
 
 func TestPresets(t *testing.T) {
-	ctx, ok := context.Background(), check(t)
-	dir := t.TempDir()
-	r, _, _ := open(t, dir)
-	ok(r.Add(ctx, &proto.AddRequest{Kind: "level"}))
-	ok(r.Set(ctx, &proto.SetRequest{Id: 1, Param: 0, Value: -6}))
-	ok(r.SetTempo(ctx, &proto.SetTempoRequest{Tempo: 90}))
-	ok(r.Save(ctx, &proto.SaveRequest{Place: 3, Name: "Clean"}))
-	if s := r.state.Get(); s.Preset != 3 || s.Changed {
-		t.Errorf("after Save: %v", s)
+	context, ok := context.Background(), check(t)
+	folder := t.TempDir()
+	rig, _, _ := open(t, folder)
+	ok(rig.Add(context, &proto.AddRequest{Kind: "level"}))
+	ok(rig.Set(context, &proto.SetRequest{Id: 1, Param: 0, Value: -6}))
+	ok(rig.SetTempo(context, &proto.SetTempoRequest{Tempo: 90}))
+	ok(rig.Save(context, &proto.SaveRequest{Place: 3, Name: "Clean"}))
+	if state := rig.state.Get(); state.Preset != 3 || state.Changed {
+		t.Errorf("after Save: %v", state)
 	}
-	ok(r.Add(ctx, &proto.AddRequest{Kind: "level"}))
-	ok(r.Save(ctx, &proto.SaveRequest{Place: 4, Name: "Two"}))
+	ok(rig.Add(context, &proto.AddRequest{Kind: "level"}))
+	ok(rig.Save(context, &proto.SaveRequest{Place: 4, Name: "Two"}))
 
 	// a new start loads the last one
-	r.later.Write()
-	again, _, _ := open(t, dir)
-	if s := again.state.Get(); s.Preset != 4 || len(s.Chain) != 2 {
-		t.Errorf("after a start: %v", s)
+	rig.later.Write()
+	again, _, _ := open(t, folder)
+	if state := again.state.Get(); state.Preset != 4 || len(state.Chain) != 2 {
+		t.Errorf("after a start: %v", state)
 	}
 	if names := again.library.Get().Presets; names[3] != "Clean" || names[4] != "Two" {
 		t.Errorf("names %q", names[:5])
 	}
 	again.Receive(midi.Message{Status: 0xc0, Data: [2]byte{3}})
-	s := again.state.Get()
-	if s.Preset != 3 || len(s.Chain) != 1 || s.Chain[0].Values[0] != -6 || s.Tempo != 90 {
-		t.Errorf("after Program Change 3: %v", s)
+	state := again.state.Get()
+	if state.Preset != 3 || len(state.Chain) != 1 || state.Chain[0].Values[0] != -6 || state.Tempo != 90 {
+		t.Errorf("after Program Change 3: %v", state)
 	}
-	ok(again.Delete(ctx, &proto.PresetRequest{Place: 3}))
-	if s := again.state.Get(); s.Preset != -1 || again.library.Get().Presets[3] != "" {
-		t.Errorf("after Delete: %v", s)
+	ok(again.Delete(context, &proto.PresetRequest{Place: 3}))
+	if state := again.state.Get(); state.Preset != -1 || again.library.Get().Presets[3] != "" {
+		t.Errorf("after Delete: %v", state)
 	}
 }
 
 // Presets move past each other over the empty places, and the one loaded
 // stays loaded.
 func TestMovePreset(t *testing.T) {
-	ctx, ok := context.Background(), check(t)
-	dir := t.TempDir()
-	r, _, _ := open(t, dir)
+	context, ok := context.Background(), check(t)
+	folder := t.TempDir()
+	rig, _, _ := open(t, folder)
 	for _, preset := range []struct {
 		place uint32
 		name  string
 	}{{0, "a"}, {1, "b"}, {4, "c"}, {5, "d"}} {
-		ok(r.Add(ctx, &proto.AddRequest{Kind: "level"}))
-		ok(r.Save(ctx, &proto.SaveRequest{Place: preset.place, Name: preset.name}))
+		ok(rig.Add(context, &proto.AddRequest{Kind: "level"}))
+		ok(rig.Save(context, &proto.SaveRequest{Place: preset.place, Name: preset.name}))
 	}
-	ok(r.Load(ctx, &proto.PresetRequest{Place: 1}))
-	ok(r.MovePreset(ctx, &proto.MovePresetRequest{From: 0, To: 4}))
-	ok(r.RenamePreset(ctx, &proto.SaveRequest{Place: 5, Name: "e"}))
-	r.later.Write()
-	r, _, _ = open(t, dir)
-	library := r.library.Get()
+	ok(rig.Load(context, &proto.PresetRequest{Place: 1}))
+	ok(rig.MovePreset(context, &proto.MovePresetRequest{From: 0, To: 4}))
+	ok(rig.RenamePreset(context, &proto.SaveRequest{Place: 5, Name: "e"}))
+	rig.later.Write()
+	rig, _, _ = open(t, folder)
+	library := rig.library.Get()
 	if want := []string{"b", "c", "", "", "a", "e"}; !slices.Equal(library.Presets[:6], want) {
 		t.Errorf("names %q", library.Presets[:6])
 	}
@@ -170,22 +170,22 @@ func TestMovePreset(t *testing.T) {
 			t.Errorf("place %d has %d blocks", place, count)
 		}
 	}
-	if state := r.state.Get(); state.Preset != 0 || len(state.Chain) != 2 {
+	if state := rig.state.Get(); state.Preset != 0 || len(state.Chain) != 2 {
 		t.Errorf("loaded %v", state)
 	}
-	ok(r.MovePreset(ctx, &proto.MovePresetRequest{From: 5, To: 0}))
-	if names := r.library.Get().Presets[:6]; !slices.Equal(names, []string{"e", "b", "", "", "c", "a"}) || r.state.Get().Preset != 1 {
+	ok(rig.MovePreset(context, &proto.MovePresetRequest{From: 5, To: 0}))
+	if names := rig.library.Get().Presets[:6]; !slices.Equal(names, []string{"e", "b", "", "", "c", "a"}) || rig.state.Get().Preset != 1 {
 		t.Errorf("moved back: %q", names)
 	}
-	if _, err := r.MovePreset(ctx, &proto.MovePresetRequest{From: 0, To: 2}); err == nil {
+	if _, err := rig.MovePreset(context, &proto.MovePresetRequest{From: 0, To: 2}); err == nil {
 		t.Error("moved to an empty place")
 	}
 }
 
 // TestRenamedKinds reads a preset that was saved when kinds had other names.
 func TestRenamedKinds(t *testing.T) {
-	dir := t.TempDir()
-	r, _, _ := open(t, dir)
+	folder := t.TempDir()
+	rig, _, _ := open(t, folder)
 	preset := &proto.Preset{Name: "old"}
 	for old, kind := range renamed {
 		if effect.Find(kind) == nil || effect.Find(old) != nil {
@@ -194,57 +194,57 @@ func TestRenamedKinds(t *testing.T) {
 		preset.Chain = append(preset.Chain, &proto.Block{Id: uint32(len(preset.Chain) + 1), Kind: old})
 	}
 	preset.Chain = append(preset.Chain, &proto.Block{Id: 99, Kind: "chorus"})
-	if err := r.put(map[int]*proto.Preset{3: preset}); err != nil {
+	if err := rig.put(map[int]*proto.Preset{3: preset}); err != nil {
 		t.Fatal(err)
 	}
-	r, _, _ = open(t, dir)
-	for i, kind := range r.library.Get().Gear[3].Kinds {
+	rig, _, _ = open(t, folder)
+	for i, kind := range rig.library.Get().Gear[3].Kinds {
 		if old := preset.Chain[i].Kind; kind != cmp.Or(renamed[old], old) {
 			t.Errorf("%q came out as %q", old, kind)
 		}
 	}
-	if _, err := r.prepare(r.presets[3], func() {}); err != nil {
+	if _, err := rig.prepare(rig.presets[3], func() {}); err != nil {
 		t.Error(err)
 	}
 }
 
 func TestTempo(t *testing.T) {
-	r, _, bypassed := open(t, t.TempDir())
+	rig, _, bypassed := open(t, t.TempDir())
 	start := time.Now()
 	for i := range 4 {
-		r.tap(start.Add(time.Duration(i) * 500 * time.Millisecond))
+		rig.tap(start.Add(time.Duration(i) * 500 * time.Millisecond))
 	}
-	if bpm := r.state.Get().Tempo; bpm != 120 {
-		t.Errorf("taps every 0.5 s make %v", bpm)
+	if tempo := rig.state.Get().Tempo; tempo != 120 {
+		t.Errorf("taps every 0.5 s make %v", tempo)
 	}
-	r.tap(start.Add(10 * time.Second))
-	r.tap(start.Add(10*time.Second + 400*time.Millisecond))
-	if bpm := r.state.Get().Tempo; bpm != 150 {
-		t.Errorf("taps after a pause make %v", bpm)
+	rig.tap(start.Add(10 * time.Second))
+	rig.tap(start.Add(10*time.Second + 400*time.Millisecond))
+	if tempo := rig.state.Get().Tempo; tempo != 150 {
+		t.Errorf("taps after a pause make %v", tempo)
 	}
-	r.tap(start.Add(10*time.Second + 420*time.Millisecond)) // the switch bounced
-	r.tap(start.Add(10*time.Second + 800*time.Millisecond))
-	r.tap(start.Add(10*time.Second + 1200*time.Millisecond))
-	if bpm := r.state.Get().Tempo; bpm != 150 {
-		t.Errorf("a bounce makes %v", bpm)
+	rig.tap(start.Add(10*time.Second + 420*time.Millisecond)) // the switch bounced
+	rig.tap(start.Add(10*time.Second + 800*time.Millisecond))
+	rig.tap(start.Add(10*time.Second + 1200*time.Millisecond))
+	if tempo := rig.state.Get().Tempo; tempo != 150 {
+		t.Errorf("a bounce makes %v", tempo)
 	}
-	r.tap(start.Add(10*time.Second + 1700*time.Millisecond)) // a new tempo
-	if bpm := r.state.Get().Tempo; bpm != 120 {
-		t.Errorf("a beat far from the others makes %v", bpm)
+	rig.tap(start.Add(10*time.Second + 1700*time.Millisecond)) // a new tempo
+	if tempo := rig.state.Get().Tempo; tempo != 120 {
+		t.Errorf("a beat far from the others makes %v", tempo)
 	}
 	for i := range 3 {
-		r.tap(start.Add(10*time.Second + 1700*time.Millisecond + time.Duration(i+1)*time.Second))
+		rig.tap(start.Add(10*time.Second + 1700*time.Millisecond + time.Duration(i+1)*time.Second))
 	}
-	if bpm := r.state.Get().Tempo; bpm != 60 {
-		t.Errorf("slower taps make %v", bpm)
+	if tempo := rig.state.Get().Tempo; tempo != 60 {
+		t.Errorf("slower taps make %v", tempo)
 	}
 	for i := range 30 {
-		r.tick(start.Add(time.Duration(i) * time.Minute / (100 * 24)))
+		rig.tick(start.Add(time.Duration(i) * time.Minute / (100 * 24)))
 	}
-	if bpm := r.state.Get().Tempo; bpm < 99.5 || bpm > 100.5 {
-		t.Errorf("MIDI clock at 100 makes %v", bpm)
+	if tempo := rig.state.Get().Tempo; tempo < 99.5 || tempo > 100.5 {
+		t.Errorf("MIDI clock at 100 makes %v", tempo)
 	}
-	r.Receive(midi.Message{Status: 0xb0, Data: [2]byte{80, 127}})
+	rig.Receive(midi.Message{Status: 0xb0, Data: [2]byte{80, 127}})
 	if *bypassed != 1 {
 		t.Error("a footswitch did not switch the bypass")
 	}
@@ -255,46 +255,46 @@ const impulse = "RIFF\x26\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x8
 // A file from the internet keeps where it came from, plays in a preset under
 // a new name, and leaves the preset in one piece when it is gone.
 func TestFiles(t *testing.T) {
-	ctx, ok := context.Background(), check(t)
-	dir := t.TempDir()
-	r, _, _ := open(t, dir)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
-		if q.Header.Get("Authorization") != "Bearer secret" {
-			w.WriteHeader(http.StatusUnauthorized)
+	context, ok := context.Background(), check(t)
+	folder := t.TempDir()
+	rig, _, _ := open(t, folder)
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Header.Get("Authorization") != "Bearer secret" {
+			writer.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		_, _ = io.WriteString(w, impulse)
+		_, _ = io.WriteString(writer, impulse)
 	}))
 	defer server.Close()
-	f := &proto.File{Folder: "impulses", Name: "a.wav", Source: &proto.Source{Tone: 7, Title: "A cabinet"}}
-	if _, err := r.Fetch(ctx, &proto.FetchRequest{File: f, Url: server.URL, Token: "wrong"}); err == nil {
+	file := &proto.File{Folder: "impulses", Name: "a.wav", Source: &proto.Source{Tone: 7, Title: "A cabinet"}}
+	if _, err := rig.Fetch(context, &proto.FetchRequest{File: file, Url: server.URL, Token: "wrong"}); err == nil {
 		t.Error("fetched without the right token")
 	}
 	broken := &proto.File{Folder: "models", Name: "a.nam"}
-	if _, err := r.Fetch(ctx, &proto.FetchRequest{File: broken, Url: server.URL, Token: "secret"}); err == nil {
+	if _, err := rig.Fetch(context, &proto.FetchRequest{File: broken, Url: server.URL, Token: "secret"}); err == nil {
 		t.Error("fetched a model that no block can play")
 	}
-	if left, _ := r.card.ReadDir("models"); len(left) > 0 || len(r.library.Get().Files) > 0 {
+	if left, _ := rig.card.ReadDir("models"); len(left) > 0 || len(rig.library.Get().Files) > 0 {
 		t.Errorf("a broken file left %v", left)
 	}
-	ok(r.Fetch(ctx, &proto.FetchRequest{File: f, Url: server.URL, Token: "secret"}))
-	ok(r.Add(ctx, &proto.AddRequest{Kind: "level"}))
-	ok(r.Add(ctx, &proto.AddRequest{Kind: "impulse-response"}))
-	ok(r.Choose(ctx, &proto.ChooseRequest{Id: r.state.Get().Chain[0].Id, File: "a.wav"}))
-	ok(r.Save(ctx, &proto.SaveRequest{Place: 3, Name: "Mine"}))
-	ok(r.RenameFile(ctx, &proto.RenameFileRequest{File: f, Name: "b.wav"}))
-	files := r.library.Get().Files
+	ok(rig.Fetch(context, &proto.FetchRequest{File: file, Url: server.URL, Token: "secret"}))
+	ok(rig.Add(context, &proto.AddRequest{Kind: "level"}))
+	ok(rig.Add(context, &proto.AddRequest{Kind: "impulse-response"}))
+	ok(rig.Choose(context, &proto.ChooseRequest{Id: rig.state.Get().Chain[0].Id, File: "a.wav"}))
+	ok(rig.Save(context, &proto.SaveRequest{Place: 3, Name: "Mine"}))
+	ok(rig.RenameFile(context, &proto.RenameFileRequest{File: file, Name: "b.wav"}))
+	files := rig.library.Get().Files
 	if len(files) != 1 || files[0].Name != "b.wav" || files[0].Source.GetTone() != 7 ||
 		files[0].Size != uint32(len(impulse)) || !slices.Equal(files[0].Presets, []uint32{3}) {
 		t.Errorf("files %v", files)
 	}
-	if b := r.state.Get().Chain[0]; b.File != "b.wav" {
-		t.Errorf("the chain plays %q", b.File)
+	if block := rig.state.Get().Chain[0]; block.File != "b.wav" {
+		t.Errorf("the chain plays %q", block.File)
 	}
-	ok(r.DeleteFile(ctx, files[0]))
-	ok(r.Load(ctx, &proto.PresetRequest{Place: 3}))
-	if c := r.state.Get().Chain; len(c) != 2 || c[0].File != "b.wav" {
-		t.Errorf("chain %v", c)
+	ok(rig.DeleteFile(context, files[0]))
+	ok(rig.Load(context, &proto.PresetRequest{Place: 3}))
+	if chain := rig.state.Get().Chain; len(chain) != 2 || chain[0].File != "b.wav" {
+		t.Errorf("chain %v", chain)
 	}
 }
 
@@ -303,9 +303,9 @@ func TestFiles(t *testing.T) {
 func TestGently(t *testing.T) {
 	const size = 1 << 20
 	var sent atomic.Int64
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		for range size >> 10 {
-			n, _ := w.Write(make([]byte, 1<<10))
+			n, _ := writer.Write(make([]byte, 1<<10))
 			sent.Add(int64(n))
 		}
 	}))
@@ -319,11 +319,11 @@ func TestGently(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer answer.Body.Close()
-	r, _, _ := open(t, t.TempDir())
-	r.state.Change(func(n *proto.RigState) { n.Full = 1 })
+	rig, _, _ := open(t, t.TempDir())
+	rig.state.Change(func(state *proto.RigState) { state.Full = 1 })
 	start := time.Now()
 	const read = 128 << 10
-	if _, err := io.CopyN(io.Discard, gently{answer.Body, r}, read); err != nil {
+	if _, err := io.CopyN(io.Discard, gently{answer.Body, rig}, read); err != nil {
 		t.Fatal(err)
 	}
 	if took := time.Since(start); answer.ProtoMajor != 2 || took < 350*time.Millisecond || sent.Load() > 2*read {
@@ -333,54 +333,54 @@ func TestGently(t *testing.T) {
 
 // A preset may be from before a kind got more knobs.
 func TestOldPreset(t *testing.T) {
-	r := New(effect.NewEngine(), func() {})
-	b := &proto.Block{Id: 1, Kind: "neural-amp-modeler", Values: []float32{3}}
-	if _, err := r.slot(b); err != nil {
+	rig := New(effect.NewEngine(), func() {})
+	block := &proto.Block{Id: 1, Kind: "neural-amp-modeler", Values: []float32{3}}
+	if _, err := rig.slot(block); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(effect.Find("neural-amp-modeler").Params); len(b.Values) != n || b.Values[0] != 3 {
-		t.Errorf("values %v of %d knobs", b.Values, n)
+	if n := len(effect.Find("neural-amp-modeler").Params); len(block.Values) != n || block.Values[0] != 3 {
+		t.Errorf("values %v of %d knobs", block.Values, n)
 	}
 }
 
 // The presets beside the one that plays are ready, as they are now.
 func TestAhead(t *testing.T) {
 	background, ok := context.Background(), check(t)
-	r, _, _ := open(t, t.TempDir())
-	ok(r.Add(background, &proto.AddRequest{Kind: "level"}))
+	rig, _, _ := open(t, t.TempDir())
+	ok(rig.Add(background, &proto.AddRequest{Kind: "level"}))
 	for _, place := range []uint32{0, 1, 2, 5, 127} {
-		ok(r.Save(background, &proto.SaveRequest{Place: place, Name: "Some"}))
+		ok(rig.Save(background, &proto.SaveRequest{Place: place, Name: "Some"}))
 	}
 	load := func(place int) {
 		t.Helper()
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		if err := r.load(place); err != nil {
+		rig.mu.Lock()
+		defer rig.mu.Unlock()
+		if err := rig.load(place); err != nil {
 			t.Fatal(err)
 		}
 	}
 	load(1)
-	r.lookAhead()
-	next := r.ahead[2]
-	if len(r.ahead) != 2 || r.ahead[0] == nil || next == nil {
-		t.Fatalf("beside 1, ready are %v", r.ahead)
+	rig.lookAhead()
+	next := rig.ahead[2]
+	if len(rig.ahead) != 2 || rig.ahead[0] == nil || next == nil {
+		t.Fatalf("beside 1, ready are %v", rig.ahead)
 	}
-	if load(2); r.chain != next.chain || r.ahead[2] != nil {
+	if load(2); rig.chain != next.chain || rig.ahead[2] != nil {
 		t.Error("the chain that was ready does not play, or would once more")
 	}
 	load(0)
-	r.lookAhead()
-	if len(r.ahead) != 2 || r.ahead[127] == nil || r.ahead[1] == nil {
-		t.Errorf("beside 0, ready are %v", r.ahead)
+	rig.lookAhead()
+	if len(rig.ahead) != 2 || rig.ahead[127] == nil || rig.ahead[1] == nil {
+		t.Errorf("beside 0, ready are %v", rig.ahead)
 	}
-	r.replace(&proto.File{Folder: "models", Name: "a.nam"}, &proto.File{Folder: "models", Name: "a.nam"})
-	if len(r.ahead) != 2 {
+	rig.replace(&proto.File{Folder: "models", Name: "a.nam"}, &proto.File{Folder: "models", Name: "a.nam"})
+	if len(rig.ahead) != 2 {
 		t.Error("another file is no reason to prepare again")
 	}
-	old := r.ahead[1]
-	ok(r.Set(background, &proto.SetRequest{Id: 1, Param: 0, Value: 3}))
-	ok(r.Save(background, &proto.SaveRequest{Place: 1, Name: "Changed"}))
-	if load(1); r.chain == old.chain || r.state.Get().Chain[0].Values[0] != 3 {
+	old := rig.ahead[1]
+	ok(rig.Set(background, &proto.SetRequest{Id: 1, Param: 0, Value: 3}))
+	ok(rig.Save(background, &proto.SaveRequest{Place: 1, Name: "Changed"}))
+	if load(1); rig.chain == old.chain || rig.state.Get().Chain[0].Values[0] != 3 {
 		t.Error("a preset plays as it was before it was saved")
 	}
 }
@@ -415,74 +415,74 @@ func TestDifference(t *testing.T) {
 
 // A chain that is too much is refused, and the one before plays on.
 func TestFull(t *testing.T) {
-	ctx, ok := context.Background(), check(t)
-	dir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(dir, "models"), 0o755); err != nil {
+	context, ok := context.Background(), check(t)
+	folder := t.TempDir()
+	if err := os.Mkdir(filepath.Join(folder, "models"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	model, err := os.ReadFile("../neural-amp-modeler/testdata/core_example_A2.nam")
 	if err == nil {
-		err = os.WriteFile(filepath.Join(dir, "models", "a.nam"), model, 0o644)
+		err = os.WriteFile(filepath.Join(folder, "models", "a.nam"), model, 0o644)
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, _, _ := open(t, dir)
-	amp := &proto.AddRequest{Kind: "neural-amp-modeler", File: "a.nam", Place: 99}
+	rig, _, _ := open(t, folder)
+	amplifier := &proto.AddRequest{Kind: "neural-amp-modeler", File: "a.nam", Place: 99}
 	refused := func(_ *emptypb.Empty, err error) {
 		t.Helper()
 		if err == nil {
 			t.Error("not refused")
 		}
 	}
-	amps := 0
+	amplifiers := 0
 	for err == nil {
-		if _, err = r.Add(ctx, amp); err == nil {
-			amps++
+		if _, err = rig.Add(context, amplifier); err == nil {
+			amplifiers++
 		}
 	}
-	state := r.state.Get()
-	if amps < 12 || amps > 15 || len(state.Chain) != amps || len(r.chain.Slots) != amps || state.Full < 0.9 || state.Full > 1 {
-		t.Fatalf("%d amps, full %v: %v", amps, state.Full, err)
+	state := rig.state.Get()
+	if amplifiers < 12 || amplifiers > 15 || len(state.Chain) != amplifiers || len(rig.chain.Slots) != amplifiers || state.Full < 0.9 || state.Full > 1 {
+		t.Fatalf("%d amps, full %v: %v", amplifiers, state.Full, err)
 	}
-	ok(r.Save(ctx, &proto.SaveRequest{Place: 1, Name: "Full"}))
-	ok(r.Load(ctx, &proto.PresetRequest{Place: 1}))
-	for _, block := range r.state.Get().Chain[amps/2:] {
-		ok(r.Remove(ctx, &proto.BlockRequest{Id: block.Id}))
+	ok(rig.Save(context, &proto.SaveRequest{Place: 1, Name: "Full"}))
+	ok(rig.Load(context, &proto.PresetRequest{Place: 1}))
+	for _, block := range rig.state.Get().Chain[amplifiers/2:] {
+		ok(rig.Remove(context, &proto.BlockRequest{Id: block.Id}))
 	}
-	half := r.state.Get().Full
-	ok(r.Add(ctx, &proto.AddRequest{Kind: "ping-pong", Place: 99}))
-	stereo := r.state.Get().Chain[amps/2].Id
-	ok(r.Add(ctx, amp)) // the twin of which leaves no room for those of the others
-	refused(r.Move(ctx, &proto.MoveRequest{Id: stereo, Place: 0}))
-	if now := r.state.Get(); now.Chain[amps/2].Id != stereo || now.Full <= half {
+	half := rig.state.Get().Full
+	ok(rig.Add(context, &proto.AddRequest{Kind: "ping-pong", Place: 99}))
+	stereo := rig.state.Get().Chain[amplifiers/2].Id
+	ok(rig.Add(context, amplifier)) // the twin of which leaves no room for those of the others
+	refused(rig.Move(context, &proto.MoveRequest{Id: stereo, Place: 0}))
+	if now := rig.state.Get(); now.Chain[amplifiers/2].Id != stereo || now.Full <= half {
 		t.Errorf("chain %v", now)
 	}
 
 	// the size of a model counts, also when it is chosen by the knob
-	small := r.state.Get().Chain[0].Id
-	before := r.state.Get().Full
-	ok(r.Set(ctx, &proto.SetRequest{Id: small, Param: 3, Value: 1}))
-	if now := r.state.Get().Full; now >= before {
+	small := rig.state.Get().Chain[0].Id
+	before := rig.state.Get().Full
+	ok(rig.Set(context, &proto.SetRequest{Id: small, Param: 3, Value: 1}))
+	if now := rig.state.Get().Full; now >= before {
 		t.Errorf("full %v with a smaller model, %v before", now, before)
 	}
-	r.presets[2] = protobuf.CloneOf(r.presets[1])
+	rig.presets[2] = protobuf.CloneOf(rig.presets[1])
 	for range 3 {
-		r.presets[2].Chain = append(r.presets[2].Chain, r.presets[2].Chain[0])
+		rig.presets[2].Chain = append(rig.presets[2].Chain, rig.presets[2].Chain[0])
 	}
-	chain := r.chain
-	refused(r.Load(ctx, &proto.PresetRequest{Place: 2}))
-	if r.chain != chain {
+	chain := rig.chain
+	refused(rig.Load(context, &proto.PresetRequest{Place: 2}))
+	if rig.chain != chain {
 		t.Error("the chain changed")
 	}
 }
 
 func TestLate(t *testing.T) {
-	r, _, _ := open(t, t.TempDir())
-	if r.judge(true); !r.state.Get().Late {
+	rig, _, _ := open(t, t.TempDir())
+	if rig.judge(true); !rig.state.Get().Late {
 		t.Error("not told")
 	}
-	if r.judge(false); r.state.Get().Late {
+	if rig.judge(false); rig.state.Get().Late {
 		t.Error("told for ever")
 	}
 }
@@ -494,31 +494,31 @@ func BenchmarkLoad(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	background, dir := context.Background(), b.TempDir()
-	if err := errors.Join(os.Mkdir(filepath.Join(dir, "models"), 0o755), os.WriteFile(filepath.Join(dir, "models", "a.nam"), model, 0o644)); err != nil {
+	background, folder := context.Background(), b.TempDir()
+	if err := errors.Join(os.Mkdir(filepath.Join(folder, "models"), 0o755), os.WriteFile(filepath.Join(folder, "models", "a.nam"), model, 0o644)); err != nil {
 		b.Fatal(err)
 	}
-	r, _, _ := open(b, dir)
+	rig, _, _ := open(b, folder)
 	for _, request := range []*proto.AddRequest{{Kind: "overdrive"}, {Kind: "neural-amp-modeler", File: "a.nam"}, {Kind: "delay"}, {Kind: "reverb"}} {
 		request.Place = most
-		if _, err := r.Add(background, request); err != nil {
+		if _, err := rig.Add(background, request); err != nil {
 			b.Fatal(err)
 		}
 	}
-	if _, err := r.Save(background, &proto.SaveRequest{Place: 1, Name: "One"}); err != nil {
+	if _, err := rig.Save(background, &proto.SaveRequest{Place: 1, Name: "One"}); err != nil {
 		b.Fatal(err)
 	}
 	for name, before := range map[string]func(){
-		"ready": func() { r.ahead[1], _ = r.prepare(r.presets[1], runtime.Gosched) },
-		"known": func() { clear(r.ahead) },
-		"new":   func() { clear(r.ahead); r.shelf.files = nil },
+		"ready": func() { rig.ahead[1], _ = rig.prepare(rig.presets[1], runtime.Gosched) },
+		"known": func() { clear(rig.ahead) },
+		"new":   func() { clear(rig.ahead); rig.shelf.files = nil },
 	} {
 		b.Run(name, func(b *testing.B) {
 			for b.Loop() {
 				b.StopTimer()
 				before()
 				b.StartTimer()
-				if err := r.load(1); err != nil {
+				if err := rig.load(1); err != nil {
 					b.Fatal(err)
 				}
 			}

@@ -10,7 +10,7 @@ import (
 	"log"
 	"os"
 	"runtime"
-	gc "runtime/debug"
+	garbage "runtime/debug"
 	"runtime/goos"
 	"runtime/metrics"
 	"time"
@@ -38,54 +38,54 @@ func main() {
 	board.Watchdog(panel.Watchdog)
 	// Go collects garbage only while nobody plays, see tidy, or when a good part of
 	// the memory is used: it stops the sound's cores for a moment each time.
-	gc.SetGCPercent(-1)
-	gc.SetMemoryLimit(int64(board.Memory() / 2))
+	garbage.SetGCPercent(-1)
+	garbage.SetMemoryLimit(int64(board.Memory() / 2))
 	engine := effect.NewEngine()
-	t := tuner.New(engine.Mute)
-	s := sound.New(engine, t.Listen)
-	r := rig.New(engine, s.Switch)
-	d := debug.New(s)
-	log.SetOutput(io.MultiWriter(os.Stdout, d))
+	tuner := tuner.New(engine.Mute)
+	sound := sound.New(engine, tuner.Listen)
+	rig := rig.New(engine, sound.Switch)
+	debug := debug.New(sound)
+	log.SetOutput(io.MultiWriter(os.Stdout, debug))
 	log.Print("stompi ", version)
-	go func() { log.Print("sound: ", s.Play()) }()
+	go func() { log.Print("sound: ", sound.Play()) }()
 	go cool()
-	go tidy(s)
-	go r.Guard()
-	go func() { log.Print("pisound: ", midi(r)) }()
-	b := bluetooth_low_energy.New()
-	go func() { log.Print(start(s, r, d, b, t)) }()
-	log.Fatal(panel.Run(s, b))
+	go tidy(sound)
+	go rig.Guard()
+	go func() { log.Print("pisound: ", midi(rig)) }()
+	bluetooth := bluetooth_low_energy.New()
+	go func() { log.Print(start(sound, rig, debug, bluetooth, tuner)) }()
+	log.Fatal(panel.Run(sound, bluetooth))
 }
 
 // cool keeps the chip cool, with the fan of the Pi's case.
 func cool() {
-	f, err := fan.Open()
+	fan, err := fan.Open()
 	if err != nil {
 		log.Print("fan: ", err)
 		return
 	}
-	log.Print("fan: ", f.Auto(context.Background()))
+	log.Print("fan: ", fan.Auto(context.Background()))
 }
 
 // tidy collects garbage while nobody plays and nothing rings on, once there is
 // some. An amp that hisses is never silent, so a lot of garbage does not wait.
-func tidy(s *sound.Sound) {
+func tidy(sound *sound.Sound) {
 	memory := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/gc/heap/live:bytes"}}
 	for ; ; time.Sleep(10 * time.Second) {
 		metrics.Read(memory)
 		garbage := int64(memory[0].Value.Uint64()) - int64(memory[1].Value.Uint64())
-		if garbage > 64<<20 && s.Silence() > 10*time.Second || garbage > int64(board.Memory()/8) {
+		if garbage > 64<<20 && sound.Silence() > 10*time.Second || garbage > int64(board.Memory()/8) {
 			runtime.GC()
 		}
 	}
 }
 
 // midi passes what comes into the MIDI port of the Pisound to the rig.
-func midi(r *rig.Rig) error {
-	mcu, err := pisound.OpenMCU()
+func midi(rig *rig.Rig) error {
+	microcontroller, err := pisound.OpenMicrocontroller()
 	if err != nil {
 		return err
 	}
-	log.Printf("pisound: %+v", mcu.Info)
-	return mcu.Run(r.Receive)
+	log.Printf("pisound: %+v", microcontroller.Information)
+	return microcontroller.Run(rig.Receive)
 }

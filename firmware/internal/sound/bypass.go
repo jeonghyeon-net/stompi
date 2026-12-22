@@ -19,41 +19,41 @@ func (s *Sound) Switch() { s.bypass(!s.Bypassed()) }
 
 func (s *Sound) bypass(on bool) {
 	s.engine.Bypass(on)
-	s.state.Change(func(n *proto.SoundState) { n.Bypass = on })
+	s.state.Change(func(state *proto.SoundState) { state.Bypass = on })
 }
 
-func (s *Sound) Watch(ctx context.Context, _ *emptypb.Empty, stream proto.SoundWatchServerStream) error {
-	return s.state.Watch(ctx, stream.Send)
+func (s *Sound) Watch(context context.Context, _ *emptypb.Empty, stream proto.SoundWatchServerStream) error {
+	return s.state.Watch(context, stream.Send)
 }
 
-func (s *Sound) SetBypass(_ context.Context, r *proto.SetBypassRequest) (*emptypb.Empty, error) {
-	s.bypass(r.Bypass)
+func (s *Sound) SetBypass(_ context.Context, request *proto.SetBypassRequest) (*emptypb.Empty, error) {
+	s.bypass(request.Bypass)
 	return &emptypb.Empty{}, nil
 }
 
 // Start sets the levels and the output as they were set last.
-func (s *Sound) Start(db *kv.DB) {
-	s.later.Database = db
-	n := &proto.SoundSettings{}
-	if b, err := db.Get("sound"); err == nil && protobuf.Unmarshal(b, n) == nil {
-		s.set(n)
+func (s *Sound) Start(database *kv.DB) {
+	s.later.Database = database
+	settings := &proto.SoundSettings{}
+	if data, err := database.Get("sound"); err == nil && protobuf.Unmarshal(data, settings) == nil {
+		s.set(settings)
 	}
 }
 
-func (s *Sound) set(n *proto.SoundSettings) {
-	s.engine.SetGains(n.Input, n.Output)
-	s.engine.SetMono(n.Mono)
-	s.state.Change(func(state *proto.SoundState) { state.Settings = n })
+func (s *Sound) set(settings *proto.SoundSettings) {
+	s.engine.SetGains(settings.Input, settings.Output)
+	s.engine.SetMono(settings.Mono)
+	s.state.Change(func(state *proto.SoundState) { state.Settings = settings })
 }
 
-func (s *Sound) Set(_ context.Context, r *proto.SoundSettings) (*emptypb.Empty, error) {
-	if s.later.Database == nil || !(max(r.Input, -r.Input, r.Output, -r.Output) <= 24) {
+func (s *Sound) Set(_ context.Context, settings *proto.SoundSettings) (*emptypb.Empty, error) {
+	if s.later.Database == nil || !(max(settings.Input, -settings.Input, settings.Output, -settings.Output) <= 24) {
 		return service.Answer(errors.New("the levels are from -24 to 24 dB"))
 	}
-	s.set(r)
-	b, err := protobuf.Marshal(r)
+	s.set(settings)
+	data, err := protobuf.Marshal(settings)
 	if err == nil {
-		s.later.Put("sound", b)
+		s.later.Put("sound", data)
 	}
 	return service.Answer(err)
 }

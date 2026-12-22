@@ -17,27 +17,27 @@ import (
 )
 
 type Update struct {
-	card  *disk.FS
-	db    *kv.DB
-	state *service.State[*proto.UpdateState]
+	card     *disk.FS
+	database *kv.DB
+	state    *service.State[*proto.UpdateState]
 
 	mu sync.Mutex // one update at a time
 }
 
-func New(version string, card *disk.FS, db *kv.DB) *Update {
-	return &Update{card: card, db: db, state: service.NewState(&proto.UpdateState{Version: version})}
+func New(version string, card *disk.FS, database *kv.DB) *Update {
+	return &Update{card: card, database: database, state: service.NewState(&proto.UpdateState{Version: version})}
 }
 
-func (u *Update) Watch(ctx context.Context, _ *emptypb.Empty, stream proto.UpdateWatchServerStream) error {
-	return u.state.Watch(ctx, stream.Send)
+func (u *Update) Watch(context context.Context, _ *emptypb.Empty, stream proto.UpdateWatchServerStream) error {
+	return u.state.Watch(context, stream.Send)
 }
 
 // Download takes the update at the URL, or the newest release without one.
-func (u *Update) Download(_ context.Context, r *proto.DownloadRequest) (*emptypb.Empty, error) {
+func (u *Update) Download(_ context.Context, request *proto.DownloadRequest) (*emptypb.Empty, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if r.Url != "" {
-		return service.Answer(u.fetch(r.Url))
+	if request.Url != "" {
+		return service.Answer(u.fetch(request.Url))
 	}
 	return service.Answer(u.latest())
 }

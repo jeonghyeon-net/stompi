@@ -13,12 +13,14 @@ import (
 )
 
 type Wifi struct {
-	db    *kv.DB
-	radio *wifi.Device
-	state *service.State[*proto.WifiState]
+	database *kv.DB
+	radio    *wifi.Device
+	state    *service.State[*proto.WifiState]
 }
 
-func New(db *kv.DB) *Wifi { return &Wifi{db: db, state: service.NewState(&proto.WifiState{})} }
+func New(database *kv.DB) *Wifi {
+	return &Wifi{database: database, state: service.NewState(&proto.WifiState{})}
+}
 
 // Open starts the chip with its firmware from the card.
 func (w *Wifi) Open(card fs.FS) error {

@@ -8,12 +8,12 @@ import "github.com/jeonghyeon-net/go-raspi5/gpio"
 type Button struct{ pin *gpio.Pin }
 
 func OpenButton() (*Button, error) {
-	p, err := gpio.Open(pinButton)
+	pin, err := gpio.Open(pinButton)
 	if err != nil {
 		return nil, err
 	}
-	p.Input(gpio.PullUp)
-	return &Button{p}, nil
+	pin.Input(gpio.PullUp)
+	return &Button{pin}, nil
 }
 
 // Down reports whether the button is pressed.

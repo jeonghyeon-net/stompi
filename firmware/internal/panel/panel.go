@@ -21,7 +21,7 @@ const (
 	hold = 100 // ticks
 )
 
-func Run(s *sound.Sound, b *bluetooth_low_energy.Bluetooth) error {
+func Run(sound *sound.Sound, bluetooth *bluetooth_low_energy.Bluetooth) error {
 	button, err := pisound.OpenButton()
 	if err != nil {
 		return err
@@ -29,18 +29,18 @@ func Run(s *sound.Sound, b *bluetooth_low_energy.Bluetooth) error {
 	for n, held := 0, 0; ; n++ {
 		if button.Down() {
 			if held++; held == hold {
-				b.Pair()
+				bluetooth.Pair()
 			}
 		} else {
 			if held > 1 && held < hold {
-				s.Switch()
+				sound.Switch()
 			}
 			held = 0
 		}
-		if b.Pairing() {
+		if bluetooth.Pairing() {
 			board.ACTLED(n/10%2 == 0)
 		} else {
-			board.ACTLED(!s.Bypassed())
+			board.ACTLED(!sound.Bypassed())
 		}
 		board.Watchdog(Watchdog)
 		time.Sleep(tick)

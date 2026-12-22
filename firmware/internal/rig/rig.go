@@ -25,22 +25,22 @@ type Card interface {
 	fs.ReadDirFS
 	Create(name string) (io.WriteCloser, error)
 	Rename(from, to string) error
-	MkdirAll(name string, perm fs.FileMode) error
+	MkdirAll(name string, mode fs.FileMode) error
 	Remove(name string) error
 }
 
 type Rig struct {
-	engine *effect.Engine
-	bypass func()
-	db     *kv.DB
-	later  service.Later
-	card   Card
-	shelf  shelf
+	engine   *effect.Engine
+	bypass   func()
+	database *kv.DB
+	later    service.Later
+	card     Card
+	shelf    shelf
 
 	mu      sync.Mutex // one change at a time
 	state   *service.State[*proto.RigState]
 	library *service.State[*proto.Library]
-	presets [places]*proto.Preset // as in db, nil for none: replaced, not changed
+	presets [places]*proto.Preset // as in the database, nil for none: replaced, not changed
 	files   []*proto.File         // on the card, by folder and name: also replaced
 	chain   *effect.Chain         // that plays
 	ahead   map[int]*prepared     // presets that may be next
@@ -63,50 +63,50 @@ func New(engine *effect.Engine, bypass func()) *Rig {
 	}
 }
 
-// Start loads the preset loaded last, from db, and then lists the files on
+// Start loads the preset loaded last, from the database, and then lists the files on
 // card.
-func (r *Rig) Start(db *kv.DB, card Card) error {
+func (r *Rig) Start(database *kv.DB, card Card) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.db, r.later.Database, r.card, r.shelf.card = db, db, card, card
+	r.database, r.later.Database, r.card, r.shelf.card = database, database, card, card
 	if err := r.readPresets(); err != nil {
 		return err
 	}
 	var err error
 	// a preset that was deleted leaves the chain empty
-	if b, _ := db.Get("preset"); len(b) == 1 && b[0] < places && r.presets[b[0]] != nil {
-		err = r.load(int(b[0]))
+	if data, _ := database.Get("preset"); len(data) == 1 && data[0] < places && r.presets[data[0]] != nil {
+		err = r.load(int(data[0]))
 	}
 	r.readFiles()
 	r.publish()
 	return err
 }
 
-func (r *Rig) Watch(ctx context.Context, _ *emptypb.Empty, stream proto.RigWatchServerStream) error {
-	return r.state.Watch(ctx, stream.Send)
+func (r *Rig) Watch(context context.Context, _ *emptypb.Empty, stream proto.RigWatchServerStream) error {
+	return r.state.Watch(context, stream.Send)
 }
 
-func (r *Rig) WatchLibrary(ctx context.Context, _ *emptypb.Empty, stream proto.RigWatchLibraryServerStream) error {
-	return r.library.Watch(ctx, stream.Send)
+func (r *Rig) WatchLibrary(context context.Context, _ *emptypb.Empty, stream proto.RigWatchLibraryServerStream) error {
+	return r.library.Watch(context, stream.Send)
 }
 
 func (r *Rig) Kinds(context.Context, *emptypb.Empty) (*proto.Catalog, error) { return catalog(), nil }
 
 func catalog() *proto.Catalog {
-	c := &proto.Catalog{}
-	for _, k := range effect.Kinds() {
-		kind := &proto.Kind{Name: k.Name, Title: k.Title, Group: k.Group, Files: k.Files, About: k.About}
-		for _, p := range k.Params {
-			kind.Params = append(kind.Params, &proto.Param{Name: p.Name, Title: p.Title, Unit: p.Unit,
-				Min: p.Min, Max: p.Max, DefaultValue: p.Default, Choices: p.Choices, Log: p.Log})
+	catalog := &proto.Catalog{}
+	for _, known := range effect.Kinds() {
+		kind := &proto.Kind{Name: known.Name, Title: known.Title, Group: known.Group, Files: known.Files, About: known.About}
+		for _, parameter := range known.Params {
+			kind.Params = append(kind.Params, &proto.Param{Name: parameter.Name, Title: parameter.Title, Unit: parameter.Unit,
+				Min: parameter.Min, Max: parameter.Max, DefaultValue: parameter.Default, Choices: parameter.Choices, Log: parameter.Log})
 		}
-		c.Kinds = append(c.Kinds, kind)
+		catalog.Kinds = append(catalog.Kinds, kind)
 	}
-	return c
+	return catalog
 }
 
 // version tells whether a message is the same as one that the app kept.
-func version(m protobuf.Message) string {
-	b, _ := protobuf.MarshalOptions{Deterministic: true}.Marshal(m)
-	return fmt.Sprintf("%08x", crc32.ChecksumIEEE(b))
+func version(message protobuf.Message) string {
+	data, _ := protobuf.MarshalOptions{Deterministic: true}.Marshal(message)
+	return fmt.Sprintf("%08x", crc32.ChecksumIEEE(data))
 }

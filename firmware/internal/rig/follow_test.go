@@ -17,15 +17,15 @@ import (
 // and the library are.
 func TestFollow(t *testing.T) {
 	background, ok := context.Background(), check(t)
-	r, _, _ := open(t, t.TempDir())
+	rig, _, _ := open(t, t.TempDir())
 	for range most {
-		ok(r.Add(background, &proto.AddRequest{Kind: "graphic-equalizer"}))
+		ok(rig.Add(background, &proto.AddRequest{Kind: "graphic-equalizer"}))
 	}
 	for place := range uint32(places) {
-		ok(r.Save(background, &proto.SaveRequest{Place: place, Name: "Some name"}))
+		ok(rig.Save(background, &proto.SaveRequest{Place: place, Name: "Some name"}))
 	}
 	server, handler := connect.NewServer(), http.NewServeMux()
-	proto.RegisterRigHandler(server, r)
+	proto.RegisterRigHandler(server, rig)
 	connecthttp.Mount(handler, server)
 	web := httptest.NewServer(handler)
 	defer web.Close()
@@ -37,10 +37,10 @@ func TestFollow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if state, err := chain.Receive(); err != nil || !protobuf.Equal(state, r.state.Get()) {
+	if state, err := chain.Receive(); err != nil || !protobuf.Equal(state, rig.state.Get()) {
 		t.Fatalf("first %v, %v", state, err)
 	}
-	ok(r.Switch(background, &proto.SwitchRequest{Id: 3, On: false}))
+	ok(rig.Switch(background, &proto.SwitchRequest{Id: 3, On: false}))
 	state, err := chain.Receive()
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +54,7 @@ func TestFollow(t *testing.T) {
 		t.Errorf("%d blocks in %d bytes", len(state.Chain), size)
 	}
 
-	kept := version(r.library.Get())
+	kept := version(rig.library.Get())
 	library, err := client.FollowLibrary(context, &proto.FollowLibraryRequest{Version: kept})
 	if err != nil {
 		t.Fatal(err)
@@ -62,10 +62,10 @@ func TestFollow(t *testing.T) {
 	if first, err := library.Receive(); err != nil || !protobuf.Equal(first, &proto.LibraryChange{Version: kept}) {
 		t.Fatalf("the app has it, but got %v, %v", first, err)
 	}
-	ok(r.Save(background, &proto.SaveRequest{Place: 7, Name: "Other"}))
+	ok(rig.Save(background, &proto.SaveRequest{Place: 7, Name: "Other"}))
 	change, err := library.Receive()
 	if err != nil || change.Whole || len(change.Presets) != 1 || change.Presets[7].GetName() != "Other" ||
-		change.Version != version(r.library.Get()) {
+		change.Version != version(rig.library.Get()) {
 		t.Errorf("after a name changed came %v, %v", change, err)
 	}
 	other, err := client.FollowLibrary(context, &proto.FollowLibraryRequest{Version: kept})

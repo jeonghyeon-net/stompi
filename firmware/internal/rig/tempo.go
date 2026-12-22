@@ -26,15 +26,15 @@ func (r *Rig) Tap(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
 }
 
 func (r *Rig) tap(now time.Time) {
-	if n := len(r.taps); n > 0 {
-		beat := now.Sub(r.taps[n-1])
+	if count := len(r.taps); count > 0 {
+		beat := now.Sub(r.taps[count-1])
 		switch {
 		case beat < 50*time.Millisecond:
 			return
 		case beat > 2*time.Second:
 			r.taps = r.taps[:0]
-		case n >= 3 && !near(beat, median(r.taps)):
-			r.taps = r.taps[n-1:]
+		case count >= 3 && !near(beat, median(r.taps)):
+			r.taps = r.taps[count-1:]
 		}
 	}
 	r.taps = append(r.taps, now)
@@ -68,28 +68,28 @@ func median(taps []time.Time) time.Duration {
 
 func near(beat, to time.Duration) bool { return beat*5 >= to*4 && beat*5 <= to*6 }
 
-func (r *Rig) SetTempo(_ context.Context, q *proto.SetTempoRequest) (*emptypb.Empty, error) {
+func (r *Rig) SetTempo(_ context.Context, request *proto.SetTempoRequest) (*emptypb.Empty, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.tempo(q.Tempo)
+	r.tempo(request.Tempo)
 	return service.Answer(nil)
 }
 
 // tempo sets the tempo, which delays and modulations follow.
-func (r *Rig) tempo(bpm float32) {
-	bpm = inRange(bpm)
-	r.engine.SetTempo(bpm)
-	r.state.Change(func(n *proto.RigState) {
-		n.Changed = n.Changed || n.Tempo != bpm
-		n.Tempo = bpm
+func (r *Rig) tempo(tempo float32) {
+	tempo = inRange(tempo)
+	r.engine.SetTempo(tempo)
+	r.state.Change(func(state *proto.RigState) {
+		state.Changed = state.Changed || state.Tempo != tempo
+		state.Tempo = tempo
 	})
 }
 
-func inRange(bpm float32) float32 {
-	if bpm == 0 {
-		bpm = 120 // presets from before the tempo
+func inRange(tempo float32) float32 {
+	if tempo == 0 {
+		tempo = 120 // presets from before the tempo
 	}
-	return float32(math.Round(float64(min(max(bpm, slowest), fastest))*100) / 100)
+	return float32(math.Round(float64(min(max(tempo, slowest), fastest))*100) / 100)
 }
 
 // tick counts a MIDI clock, 24 to a beat: the tempo follows the last beat.
@@ -102,8 +102,8 @@ func (r *Rig) tick(now time.Time) {
 		return
 	}
 	r.ticks = r.ticks[1:]
-	bpm := float32(time.Minute) / float32(r.ticks[24-1].Sub(r.ticks[0])*24/23)
-	if d := bpm - r.state.Get().Tempo; d > 0.5 || d < -0.5 {
-		r.tempo(bpm)
+	tempo := float32(time.Minute) / float32(r.ticks[24-1].Sub(r.ticks[0])*24/23)
+	if d := tempo - r.state.Get().Tempo; d > 0.5 || d < -0.5 {
+		r.tempo(tempo)
 	}
 }

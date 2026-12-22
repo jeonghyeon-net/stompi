@@ -16,18 +16,18 @@ const (
 	pause = 300 * time.Microsecond
 )
 
-// Pieces goes through x, and rests after each piece but the last.
-func Pieces[T byte | float32](x []T) iter.Seq[[]T] {
+// Pieces goes through values, and rests after each piece but the last.
+func Pieces[T byte | float32](values []T) iter.Seq[[]T] {
 	return func(yield func([]T) bool) {
-		n := piece / int(unsafe.Sizeof(*new(T)))
-		for len(x) > n {
-			if !yield(x[:n]) {
+		count := piece / int(unsafe.Sizeof(*new(T)))
+		for len(values) > count {
+			if !yield(values[:count]) {
 				return
 			}
-			x = x[n:]
+			values = values[count:]
 			Rest()
 		}
-		yield(x)
+		yield(values)
 	}
 }
 
@@ -35,33 +35,33 @@ func Pieces[T byte | float32](x []T) iter.Seq[[]T] {
 func Rest() { time.Sleep(pause) }
 
 // Make is make, which would clear all of a long slice at once.
-func Make[T byte | float32](n int) []T {
-	x := blank[T](n)
-	for part := range Pieces(x) {
+func Make[T byte | float32](count int) []T {
+	values := blank[T](count)
+	for part := range Pieces(values) {
 		clear(part)
 	}
-	return x
+	return values
 }
 
 // Clone is slices.Clone.
 func Clone[T byte | float32](from []T) []T {
-	x := blank[T](len(from))
+	values := blank[T](len(from))
 	at := 0
-	for part := range Pieces(x) {
+	for part := range Pieces(values) {
 		at += copy(part, from[at:])
 	}
-	return x
+	return values
 }
 
 // blank returns a slice that holds anything. A strings.Builder is how Go gives
 // memory that it has not cleared.
-func blank[T byte | float32](n int) []T {
-	size := n * int(unsafe.Sizeof(*new(T)))
+func blank[T byte | float32](count int) []T {
+	size := count * int(unsafe.Sizeof(*new(T)))
 	if size <= piece {
-		return make([]T, n)
+		return make([]T, count)
 	}
-	var b strings.Builder
-	b.Grow(size)
-	b.WriteByte(0)
-	return unsafe.Slice((*T)(unsafe.Pointer(unsafe.StringData(b.String()))), n)
+	var builder strings.Builder
+	builder.Grow(size)
+	builder.WriteByte(0)
+	return unsafe.Slice((*T)(unsafe.Pointer(unsafe.StringData(builder.String()))), count)
 }

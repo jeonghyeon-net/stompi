@@ -53,32 +53,32 @@ func New(mute func(bool)) *Tuner {
 
 // Listen takes a block of the input. It is called in the audio loop, so it
 // neither waits nor allocates.
-func (t *Tuner) Listen(x []float32) {
+func (t *Tuner) Listen(samples []float32) {
 	if !t.on.Load() {
 		return
 	}
 	w := t.written.Load()
-	for i, v := range x {
+	for i, v := range samples {
 		t.input[(w+uint64(i))%inputSize] = v
 	}
-	t.written.Store(w + uint64(len(x)))
+	t.written.Store(w + uint64(len(samples)))
 }
 
-func (t *Tuner) Watch(ctx context.Context, _ *emptypb.Empty, stream proto.TunerWatchServerStream) error {
-	return t.follow(ctx, stream.Send)
+func (t *Tuner) Watch(context context.Context, _ *emptypb.Empty, stream proto.TunerWatchServerStream) error {
+	return t.follow(context, stream.Send)
 }
 
 // follow keeps the tuner running while it sends the state.
-func (t *Tuner) follow(ctx context.Context, send func(*proto.TunerState) error) error {
+func (t *Tuner) follow(context context.Context, send func(*proto.TunerState) error) error {
 	t.watching(1)
 	defer t.watching(-1)
-	return t.state.Watch(ctx, send)
+	return t.state.Watch(context, send)
 }
 
 // Set changes the reference and the mute. Whether the tuner runs is up to
 // the watchers, so the on that it is sent is left out.
-func (t *Tuner) Set(_ context.Context, s *proto.TunerSettings) (*emptypb.Empty, error) {
-	reference := s.GetReference()
+func (t *Tuner) Set(_ context.Context, settings *proto.TunerSettings) (*emptypb.Empty, error) {
+	reference := settings.GetReference()
 	if reference == 0 {
 		reference = 440
 	}
@@ -87,24 +87,24 @@ func (t *Tuner) Set(_ context.Context, s *proto.TunerSettings) (*emptypb.Empty, 
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.state.Change(func(n *proto.TunerState) {
-		n.Settings.Reference, n.Settings.Mute = reference, s.GetMute()
+	t.state.Change(func(state *proto.TunerState) {
+		state.Settings.Reference, state.Settings.Mute = reference, settings.GetMute()
 	})
-	t.mute(t.on.Load() && s.GetMute())
+	t.mute(t.on.Load() && settings.GetMute())
 	return service.Answer(nil)
 }
 
-func (t *Tuner) watching(d int) {
+func (t *Tuner) watching(change int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.watchers += d
+	t.watchers += change
 	on := t.watchers > 0
 	if on == t.on.Load() {
 		return
 	}
-	t.state.Change(func(n *proto.TunerState) {
-		n.Settings.On = on
-		n.Note, n.Cents, n.Frequency = -1, 0, 0
+	t.state.Change(func(state *proto.TunerState) {
+		state.Settings.On = on
+		state.Note, state.Cents, state.Frequency = -1, 0, 0
 	})
 	if on {
 		t.session.Add(1) // before on, so that run starts afresh
@@ -126,17 +126,17 @@ func (t *Tuner) run() {
 			<-t.wake
 			continue
 		}
-		w := t.written.Load()
+		written := t.written.Load()
 		// Fallen behind, the audio loop may have written over what is read.
-		if s := t.session.Load(); s != t.seen || w-t.read > inputSize/2 {
-			t.seen, t.read, t.shown = s, w, reading{note: -1}
+		if s := t.session.Load(); s != t.seen || written-t.read > inputSize/2 {
+			t.seen, t.read, t.shown = s, written, reading{note: -1}
 			t.analyzer = newAnalyzer(440)
 		}
 		if r := float64(t.state.Get().GetSettings().GetReference()); r != t.analyzer.reference {
 			t.analyzer.reference = r
 			t.analyzer.show()
 		}
-		for ; t.read < w; t.read++ {
+		for ; t.read < written; t.read++ {
 			if t.analyzer.step(t.input[t.read%inputSize]) {
 				t.show(t.analyzer.now)
 			}
@@ -147,17 +147,17 @@ func (t *Tuner) run() {
 
 // show tells the phone of a new note at once, and of a change within the
 // note at most every 50 ms of sound, to keep Bluetooth quiet.
-func (t *Tuner) show(r reading) {
-	r.cents = math.Round(r.cents*10) / 10
-	r.frequency = math.Round(r.frequency*100) / 100
+func (t *Tuner) show(reading reading) {
+	reading.cents = math.Round(reading.cents*10) / 10
+	reading.frequency = math.Round(reading.frequency*100) / 100
 	now := t.analyzer.samples
-	if r == t.shown || r.note == t.shown.note && now-t.shownAt < rate/20 {
+	if reading == t.shown || reading.note == t.shown.note && now-t.shownAt < rate/20 {
 		return
 	}
-	t.shown, t.shownAt = r, now
-	t.state.Change(func(n *proto.TunerState) {
-		if n.GetSettings().GetOn() {
-			n.Note, n.Cents, n.Frequency = int32(r.note), float32(r.cents), float32(r.frequency)
+	t.shown, t.shownAt = reading, now
+	t.state.Change(func(state *proto.TunerState) {
+		if state.GetSettings().GetOn() {
+			state.Note, state.Cents, state.Frequency = int32(reading.note), float32(reading.cents), float32(reading.frequency)
 		}
 	})
 }

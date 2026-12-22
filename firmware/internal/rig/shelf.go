@@ -40,11 +40,11 @@ func read(card fs.FS, name string) ([]byte, error) {
 		return nil, err
 	}
 	defer file.Close()
-	info, err := file.Stat()
+	information, err := file.Stat()
 	if err != nil {
 		return nil, err
 	}
-	data := gentle.Make[byte](int(info.Size()))
+	data := gentle.Make[byte](int(information.Size()))
 	for part := range gentle.Pieces(data) {
 		if _, err := io.ReadFull(file, part); err != nil {
 			return nil, err
@@ -53,13 +53,13 @@ func read(card fs.FS, name string) ([]byte, error) {
 	return data, nil
 }
 
-// put replaces a file by what f put on the card.
-func (s *shelf) put(name string, data []byte, f func() error) error {
+// put replaces a file by what change puts on the card.
+func (s *shelf) put(name string, data []byte, change func() error) error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	s.size -= len(s.files[name])
 	delete(s.files, name)
-	err := f()
+	err := change()
 	if err == nil && data != nil {
 		s.keep(name, data)
 	}
