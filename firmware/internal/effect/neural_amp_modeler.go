@@ -3,6 +3,7 @@ package effect
 import (
 	"errors"
 	"math"
+	"slices"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/neural-amp-modeler"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
@@ -90,6 +91,24 @@ func (a *neuralAmpModeler) memory(knob func(int) float32) [][]float32 {
 		return nil
 	}
 	return a.model.Memory(sizes[choice(knob(3), len(sizes))])
+}
+
+// idle depends on what the model came with: sizes, knobs and levels.
+func (a *neuralAmpModeler) idle() (knobs []uint32) {
+	if a.model == nil {
+		return nil
+	}
+	_, loudness := a.model.Loudness()
+	_, input := a.model.InputLevel()
+	_, output := a.model.OutputLevel()
+	for knob, works := range map[uint32]bool{2: loudness || output, 3: a.model.Sizes() > 1, 11: input, 12: input || output,
+		13: a.model.Knobs() > 0, 14: a.model.Knobs() > 1} {
+		if !works {
+			knobs = append(knobs, knob)
+		}
+	}
+	slices.Sort(knobs)
+	return knobs
 }
 
 func (a *neuralAmpModeler) sleeps() bool { return a.model != nil && a.model.Follows() }

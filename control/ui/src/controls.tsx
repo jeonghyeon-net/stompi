@@ -8,7 +8,12 @@ import { act, rig } from "./state";
 import { describe, dial, type Hold, knock, portion, setChoosing, setTyping, spoken, turn, value } from "./turn";
 import "./controls.css";
 
-type Shown = { control: Control; hold: Hold; room: number }; // to the next control beside it
+type Shown = {
+  control: Control;
+  hold: Hold;
+  room: number; // to the next control beside it
+  idle: boolean; // turning it changes nothing now
+};
 
 const place = ({ x, y, size }: Control, room: number) => ({
   ...at(x, y),
@@ -26,7 +31,7 @@ const Label = (properties: Shown) => {
     <button
       type="button"
       class="label"
-      classList={{ long: properties.hold.range.title.length > 12 }}
+      classList={{ long: properties.hold.range.title.length > 12, idle: properties.idle }}
       style={{
         left: `${properties.control.x}px`,
         top: `${properties.control.y - properties.control.size / 2 - 5}px`,
@@ -50,7 +55,7 @@ const Choice = (properties: Shown) => (
   </span>
 );
 
-const Knob = (properties: Shown & { look: string; led: string; idle: boolean }) => (
+const Knob = (properties: Shown & { look: string; led: string }) => (
   <span
     class="control-knob anchor"
     classList={{ idle: properties.idle }}
@@ -75,6 +80,7 @@ function Select(properties: Shown) {
     <>
       <span
         class="control-knob anchor"
+        classList={{ idle: properties.idle }}
         style={place(properties.control, properties.room)}
         {...dial({ hold: properties.hold, tap: () => setChoosing(properties.hold) })}
         {...spoken(properties.hold)}
@@ -104,6 +110,7 @@ function Toggle(properties: Shown) {
       <button
         type="button"
         class="control-knob anchor"
+        classList={{ idle: properties.idle }}
         style={place(properties.control, properties.room)}
         aria-label={`${title}: ${text(properties.hold)}`}
         onClick={() => {
@@ -193,9 +200,10 @@ export function Controls(properties: { block: Block; kind: Kind }) {
     value: () => value(properties.block, index(name)),
     set: (to) => turn(properties.block, index(name), to),
   });
-  /** A time or a rate rests while the tempo sets it. */
+  /** A time or a rate rests while the tempo sets it, and what a model lacks always does. */
   const idle = (name: string) => {
     const next = index(name) + 1;
+    if (properties.block.idle.includes(next - 1)) return true;
     return !!kind.params[next]?.name.startsWith(parameters.sync) && value(properties.block, next) > 0.5;
   };
   const room = ({ x, y, size }: Control) =>
@@ -231,10 +239,17 @@ export function Controls(properties: { block: Block; kind: Kind }) {
       <Stomp face={face} on={properties.block.on} press={press} />
       <For each={face.controls.filter((control) => index(control.parameter) >= 0)}>
         {(control) => {
-          const shown = { control, hold: hold(control.parameter), room: room(control) };
+          const shown = {
+            control,
+            hold: hold(control.parameter),
+            room: room(control),
+            get idle() {
+              return idle(control.parameter);
+            },
+          };
           return (
             <>
-              <Switch fallback={<Knob {...shown} look={face.knob} led={face.led} idle={idle(control.parameter)} />}>
+              <Switch fallback={<Knob {...shown} look={face.knob} led={face.led} />}>
                 <Match when={control.type === "toggle"}>
                   <Toggle {...shown} />
                 </Match>

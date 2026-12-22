@@ -27,6 +27,10 @@
   opacity: 0.45;
 }
 
+.label.idle {
+  opacity: 0.55;
+}
+
 .label {
   position: absolute;
   height: 16px;

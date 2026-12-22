@@ -15,6 +15,7 @@ const block = (name: string, values: Values = {}, on = true, file = "") => ({
   kind: name,
   on,
   file,
+  idle: name === "neural-amp-modeler" ? [3, 13, 14] : [],
   values:
     kinds
       .find((kind) => kind.name === name)

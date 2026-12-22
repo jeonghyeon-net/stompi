@@ -121,6 +121,7 @@ type Block struct {
 	On            bool                   `protobuf:"varint,3,opt,name=on,proto3" json:"on,omitempty"`
 	Values        []float32              `protobuf:"fixed32,4,rep,packed,name=values,proto3" json:"values,omitempty"` // of the knobs, in the order of the kind's
 	File          string                 `protobuf:"bytes,5,opt,name=file,proto3" json:"file,omitempty"`
+	Idle          []uint32               `protobuf:"varint,6,rep,packed,name=idle,proto3" json:"idle,omitempty"` // knobs that change nothing with this file
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -188,6 +189,13 @@ func (x *Block) GetFile() string {
 		return x.File
 	}
 	return ""
+}
+
+func (x *Block) GetIdle() []uint32 {
+	if x != nil {
+		return x.Idle
+	}
+	return nil
 }
 
 type Library struct {
@@ -1632,13 +1640,14 @@ const file_rig_proto_rawDesc = "" +
 	"\x05tempo\x18\x04 \x01(\x02R\x05tempo\x12\x18\n" +
 	"\acatalog\x18\x05 \x01(\tR\acatalog\x12\x12\n" +
 	"\x04full\x18\x06 \x01(\x02R\x04full\x12\x12\n" +
-	"\x04late\x18\a \x01(\bR\x04late\"g\n" +
+	"\x04late\x18\a \x01(\bR\x04late\"{\n" +
 	"\x05Block\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x0e\n" +
 	"\x02on\x18\x03 \x01(\bR\x02on\x12\x16\n" +
 	"\x06values\x18\x04 \x03(\x02R\x06values\x12\x12\n" +
-	"\x04file\x18\x05 \x01(\tR\x04file\"\x93\x01\n" +
+	"\x04file\x18\x05 \x01(\tR\x04file\x12\x12\n" +
+	"\x04idle\x18\x06 \x03(\rR\x04idle\"\x93\x01\n" +
 	"\aLibrary\x12\x18\n" +
 	"\apresets\x18\x01 \x03(\tR\apresets\x12\"\n" +
 	"\x05files\x18\x02 \x03(\v2\f.stompi.FileR\x05files\x12 \n" +

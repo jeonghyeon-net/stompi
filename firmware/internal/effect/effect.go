@@ -107,6 +107,14 @@ type Loader interface {
 	Load(name string, data []byte) error
 }
 
+// Idle returns which knobs of a block change nothing with the file it plays.
+func Idle(block Block) []uint32 {
+	if idler, ok := block.(interface{ idle() []uint32 }); ok {
+		return idler.idle()
+	}
+	return nil
+}
+
 // Context is what each block may know of the moment.
 type Context struct {
 	Tempo float32 // beats a minute

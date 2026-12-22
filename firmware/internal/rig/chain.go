@@ -227,7 +227,9 @@ func (r *Rig) slot(block *proto.Block) (*effect.Slot, error) {
 	for i := len(block.Values); i < len(kind.Parameters); i++ { // the kind may have got more since it was saved
 		block.Values = append(block.Values, kind.Parameters[i].Default)
 	}
-	return effect.NewSlot(block.Id, kind, r.block(kind, block.File), block.On, block.Values), nil
+	made := r.block(kind, block.File)
+	block.Idle = effect.Idle(made)
+	return effect.NewSlot(block.Id, kind, made, block.On, block.Values), nil
 }
 
 // block makes a block of a kind. One whose file is gone passes the sound
