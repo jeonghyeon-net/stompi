@@ -150,7 +150,7 @@ function Fader(properties: Shown) {
     >
       <i class="slot" />
       <span class="fader-cap" style={{ transform: `translateY(${(0.5 - portion(properties.hold)) * travel}px)` }}>
-        <Picture of="fader_v" scale={0.6} />
+        <Picture of="fader-vertical" scale={0.6} />
       </span>
       <small style={{ top: `${properties.control.size + 4}px` }}>{text(properties.hold)}</small>
     </span>
@@ -214,12 +214,12 @@ export function Controls(properties: { block: Block; kind: Kind }) {
     if (face.screen && kind.name === parametricEqualizer) return <Curve box={face.screen} hold={hold} />;
     if (face.grille) return <Microphone box={face.grille} hold={hold} />;
     if (face.window) return <Window face={face} box={face.window} on={properties.block.on} />;
-    if (face.treadle) return <Treadle place={face.treadle} hold={hold(face.treadle.param)} />;
+    if (face.treadle) return <Treadle place={face.treadle} hold={hold(face.treadle.parameter)} />;
     if (face.loop)
       return (
         <Loop
           place={face.loop}
-          hold={hold(face.loop.param)}
+          hold={hold(face.loop.parameter)}
           block={properties.block.id}
           slow={value(properties.block, index(parameters.speed)) > 0.5}
         />
@@ -229,12 +229,12 @@ export function Controls(properties: { block: Block; kind: Kind }) {
     <div class="hands" style={{ color: legible(face.ink, face.panel ?? face.body, properties.block.on) }}>
       <Machine />
       <Stomp face={face} on={properties.block.on} press={press} />
-      <For each={face.controls.filter((control) => index(control.param) >= 0)}>
+      <For each={face.controls.filter((control) => index(control.parameter) >= 0)}>
         {(control) => {
-          const shown = { control, hold: hold(control.param), room: room(control) };
+          const shown = { control, hold: hold(control.parameter), room: room(control) };
           return (
             <>
-              <Switch fallback={<Knob {...shown} look={face.knob} led={face.led} idle={idle(control.param)} />}>
+              <Switch fallback={<Knob {...shown} look={face.knob} led={face.led} idle={idle(control.parameter)} />}>
                 <Match when={control.type === "toggle"}>
                   <Toggle {...shown} />
                 </Match>

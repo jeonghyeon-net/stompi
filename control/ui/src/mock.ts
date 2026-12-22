@@ -21,24 +21,24 @@ const block = (name: string, values: Values = {}, on = true, file = "") => ({
       ?.params.map((parameter) => values[parameter.name] ?? parameter.defaultValue) ?? [],
 });
 const named: [string, string][] = [
-  ["Sunday clean", "opto clean speaker room"],
-  ["Edge of breakup", "compressor blues chime speaker spring"],
-  ["Crunch", "gate overdrive crunch speaker eq tape plate"],
+  ["Sunday clean", "optical-compressor clean speaker-cabinet room"],
+  ["Edge of breakup", "compressor blues chime speaker-cabinet spring"],
+  ["Crunch", "noise-gate overdrive crunch speaker-cabinet graphic-equalizer tape plate"],
   ["", ""],
-  ["Lead", "gate tube lead speaker eq tape plate"],
+  ["Lead", "noise-gate tube lead speaker-cabinet graphic-equalizer tape plate"],
   ["Slow ambient swells", "swell shimmer dream cloud-reverb widener"],
-  ["Funk", "fet autowah solid speaker phaser"],
-  ["Doom", "gate octafuzz modern cabinet eq"],
+  ["Funk", "transistor-compressor auto-wah solid speaker-cabinet phaser"],
+  ["Doom", "noise-gate octave-fuzz modern impulse-response graphic-equalizer"],
   ["", ""],
-  ["Surf", "treble tweed speaker tremolo spring"],
-  ["Eighties chorus", "compressor clean dimension chorus pingpong reverb"],
+  ["Surf", "treble tweed speaker-cabinet tremolo spring"],
+  ["Eighties chorus", "compressor clean dimension chorus ping-pong reverb"],
   [
     "Everything at once",
-    "gate wah compressor overdrive fuzz amp cabinet eq chorus phaser delay tape spring plate widener level",
+    "noise-gate wah compressor overdrive fuzz neural-amp-modeler impulse-response graphic-equalizer chorus phaser delay tape spring plate widener level",
   ],
-  ["Captured", "wah amp cabinet parametric looper"],
+  ["Captured", "wah neural-amp-modeler impulse-response parametric-equalizer looper"],
   ["Empty board", ""],
-  ["Missing tone", "amp cabinet shimmer"],
+  ["Missing tone", "neural-amp-modeler impulse-response shimmer"],
 ];
 const presets = Array.from({ length: 128 }, (_, index) => named[index]?.[0] ?? (index < 40 ? `Song ${index + 1}` : ""));
 const gear = presets.map((name, index) => ({
@@ -46,22 +46,26 @@ const gear = presets.map((name, index) => ({
 }));
 const boards: Record<string, () => ReturnType<typeof block>[]> = {
   Crunch: () => [
-    block("gate", {}, false),
+    block("noise-gate", {}, false),
     block("overdrive", { drive: 32, tone: 58, level: 3 }),
     block("crunch", { gain: 72, presence: 60 }),
-    block("speaker", { position: 30, distance: 6 }),
-    block("eq", { band1: -4, band2: 2, band4: -3, band6: 4, band7: 5, band8: -2 }),
+    block("speaker-cabinet", { position: 30, distance: 6 }),
+    block("graphic-equalizer", { band1: -4, band2: 2, band4: -3, band6: 4, band7: 5, band8: -2 }),
     block("tape", { sync: 9, time: 380, mix: 30 }),
     block("plate", { mix: 22 }),
   ],
   Captured: () => [
     block("wah", { mode: 2, pedal: 60 }),
-    block("amp", {}, true, "Bright crunch.nam"),
-    block("cabinet", {}, true, "4x12 V30.wav"),
-    block("parametric", { cut1: 80, gain1: 4, frequency2: 420, gain2: -6, gain3: 5, gain4: 3, cut2: 12000 }),
+    block("neural-amp-modeler", {}, true, "Bright crunch.nam"),
+    block("impulse-response", {}, true, "4x12 V30.wav"),
+    block("parametric-equalizer", { cut1: 80, gain1: 4, frequency2: 420, gain2: -6, gain3: 5, gain4: 3, cut2: 12000 }),
     block("looper"),
   ],
-  "Missing tone": () => [block("amp", {}, true, "Gone.nam"), block("cabinet"), block("shimmer")],
+  "Missing tone": () => [
+    block("neural-amp-modeler", {}, true, "Gone.nam"),
+    block("impulse-response"),
+    block("shimmer"),
+  ],
 };
 const board = (place: number) => boards[presets[place]]?.() ?? gear[place].kinds.map((kind) => block(kind));
 const rig = { chain: board(2), preset: 2, changed: true, tempo: 120, catalog: `mock ${JSON.stringify(kinds).length}` };

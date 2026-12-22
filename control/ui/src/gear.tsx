@@ -6,7 +6,7 @@ import { bands, parameters, parametricEqualizer } from "./names";
 import { group } from "./state";
 import "./gear.css";
 
-export type Control = { param: string; type: string; x: number; y: number; size: number };
+export type Control = { parameter: string; type: string; x: number; y: number; size: number };
 type Look = {
   title: string;
   shape: string;
@@ -25,8 +25,8 @@ type Look = {
   meter?: number[];
   window?: number[];
   grille?: number[];
-  treadle?: { param: string; x: number; y: number; w: number; h: number };
-  loop?: { param: string; x: number; y: number; r: number };
+  treadle?: { parameter: string; x: number; y: number; width: number; height: number };
+  loop?: { parameter: string; x: number; y: number; radius: number };
 };
 /** How a piece of gear looks and where everything is, in points from its top left corner. */
 export type Face = Look & {
@@ -37,16 +37,16 @@ export type Face = Look & {
   drawer?: number[]; // for the knobs that the picture does not know
   plain?: boolean;
 };
-type Drawing = Look & { w: number; h: number; microphone?: Record<string, string> };
+type Drawing = Look & { width: number; height: number; microphone?: Record<string, string> };
 
 const drawings = faces as unknown as Record<string, Drawing | undefined>;
 
 const colors: Record<string, string> = {
   dynamics: "#3d6b63",
   drive: "#b0552b",
-  amp: "#2a2b2f",
+  amplifier: "#2a2b2f",
   cabinet: "#33302c",
-  eq: "#5d6670",
+  equalizer: "#5d6670",
   filter: "#7a8b3a",
   modulation: "#5a4a92",
   pitch: "#9a4470",
@@ -62,12 +62,12 @@ const typeOf = ({ name, choices }: Param) => {
 };
 
 /** Controls in rows, each row in the middle. */
-function rows(params: Param[], width: number, across: number, size: number, top: number, step: number): Control[] {
-  return params.map((parameter, index) => {
+function rows(list: Param[], width: number, across: number, size: number, top: number, step: number): Control[] {
+  return list.map((parameter, index) => {
     const row = Math.floor(index / across);
-    const inRow = Math.min(across, params.length - row * across);
+    const inRow = Math.min(across, list.length - row * across);
     return {
-      param: parameter.name,
+      parameter: parameter.name,
       type: typeOf(parameter),
       x: width / 2 + ((index % across) - (inRow - 1) / 2) * ((width - 24) / across),
       y: top + size / 2 + row * step,
@@ -111,8 +111,8 @@ function plain(kind: Kind, drawing?: Drawing): Face {
 
 /** What a kind needs, besides knobs, for its picture to work. */
 const needs = (kind: Kind, look: Look) => [
-  ...(look.treadle ? [look.treadle.param] : []),
-  ...(look.loop ? [look.loop.param] : []),
+  ...(look.treadle ? [look.treadle.parameter] : []),
+  ...(look.loop ? [look.loop.parameter] : []),
   ...(look.grille
     ? [parameters.speakers, parameters.microphone, parameters.position, parameters.distance, parameters.angle]
     : []),
@@ -126,18 +126,18 @@ const needs = (kind: Kind, look: Look) => [
 function read(kind: Kind): Face {
   const drawing = drawings[kind.name];
   if (!drawing) return plain(kind);
-  const { w: width, h: shell, ...look } = drawing;
+  const { width, height: shell, ...look } = drawing;
   const parameter = (name: string) => kind.params.find((one) => one.name === name);
   const needed = needs(kind, look).filter((name) => name !== undefined);
   if (!needed.every(parameter) || (kind.files && !look.screen)) return plain(kind, drawing);
   const controls = look.controls.flatMap((control) => {
-    const known = parameter(control.param);
+    const known = parameter(control.parameter);
     if (!known) return [];
     const turns = control.type === "knob" || control.type === "fader";
     const fits = control.type === "toggle" ? typeOf(known) === "toggle" : turns || known.choices.length;
     return { ...control, type: fits ? control.type : typeOf(known) };
   });
-  const placed = [...needed, ...controls.map((control) => control.param)];
+  const placed = [...needed, ...controls.map((control) => control.parameter)];
   const more = kind.params.filter((one) => !placed.includes(one.name));
   const across = Math.floor((width - 24) / 64);
   const height = shell + (more.length && 12 + Math.ceil(more.length / across) * 84);
@@ -194,7 +194,7 @@ const cloth = "#3f3c35";
 
 const Still = (properties: { face: Face; of: Control[] }) => {
   const picture = (type: string) => {
-    if (type !== "knob") return type === "fader" ? "fader_v" : type;
+    if (type !== "knob") return type === "fader" ? "fader-vertical" : type;
     return hasPart(properties.face.knob) ? properties.face.knob : "fluted";
   };
   return (
@@ -249,8 +249,8 @@ function Drawn(properties: { face: Face; still: boolean }) {
   );
 }
 
-const smallSwitch = ["rack", "head", "cab", "treadle", "looper"];
-const jewels = ["head", "cab", "rotor"];
+const smallSwitch = ["rack", "head", "cabinet", "treadle", "looper"];
+const jewels = ["head", "cabinet", "rotor"];
 
 /** The lamp and the switch. */
 export const Foot = (properties: { face: Face; on: boolean; down?: boolean }) => (
@@ -261,7 +261,7 @@ export const Foot = (properties: { face: Face; on: boolean; down?: boolean }) =>
     <Show when={properties.face.shape !== "pad"}>
       <span class="anchor" style={at(properties.face.switch[0], properties.face.switch[1])}>
         <Picture
-          of={smallSwitch.includes(properties.face.shape) ? "button" : "footswitch"}
+          of={smallSwitch.includes(properties.face.shape) ? "button" : "foot-switch"}
           frame={properties.down ? 1 : 0}
         />
       </span>
@@ -293,7 +293,7 @@ export function Gear(properties: { kind: Kind; scale: number; on?: boolean; chil
         </Show>
         <div class="shell" style={{ height: `${face().shell}px` }}>
           <Show when={!face().plain} fallback={drawn()}>
-            <Rendered file={`gear/${face().kind}${still() ? "-s" : ""}`} class="body" fallback={drawn()} />
+            <Rendered file={`gear/${face().kind}${still() ? "-small" : ""}`} class="body" fallback={drawn()} />
           </Show>
         </div>
         <Show when={still()}>

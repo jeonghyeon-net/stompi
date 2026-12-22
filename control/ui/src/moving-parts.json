@@ -1,6 +1,6 @@
 {
  "about": {
-  "sizes": "w, h, pivot, d are points; px = pixels per point; frames lie in a grid of `columns`, each w x h.",
+  "sizes": "width, height, pivot and diameter are points; pixels are those of a point; frames lie in a grid of `columns`, each width x height.",
   "reels": {
    "tape": {
     "sprite": "reel",
@@ -54,55 +54,55 @@
   "order": "body, then the parts that turn, then the glass, then knobs and switches of parts.json",
   "needle": "turn it about its pivot; `travel` are the angles at the ends of the scale, 0 = upright",
   "microphone": "pivot = the point that hears; put it at the place on the grille",
-  "speaker": "gear/speaker-0..5.webp fill `grille` of speaker exactly (choices of `type`)"
+  "speaker": "gear/speaker-cabinet-0..5.webp fill `grille` of speaker-cabinet exactly (choices of `type`)"
  },
  "parts": {
   "drum": {
-   "w": 94,
-   "h": 94,
-   "px": 3.0,
+   "width": 94,
+   "height": 94,
+   "pixels": 3.0,
    "role": "turns",
-   "d": 88,
+   "diameter": 88,
    "bytes": 7738
   },
   "horn": {
-   "w": 304,
-   "h": 108,
-   "px": 2.0,
+   "width": 304,
+   "height": 108,
+   "pixels": 2.0,
    "frames": 12,
    "columns": 3,
    "role": "frames",
-   "note": "the whole window with its slats; put it at `window` of rotary and show frame k = turn / 15 mod 12",
+   "note": "the whole window with its slats; put it at `window` of rotary and show frame k = turn / 15 modulo 12",
    "step": 15.0,
    "bytes": 60270
   },
   "hub": {
-   "w": 22,
-   "h": 22,
-   "px": 3.0,
+   "width": 22,
+   "height": 22,
+   "pixels": 3.0,
    "role": "turns",
-   "d": 19,
+   "diameter": 19,
    "bytes": 1500
   },
   "loop-button": {
-   "w": 112,
-   "h": 112,
-   "px": 3.0,
+   "width": 112,
+   "height": 112,
+   "pixels": 3.0,
    "frames": 2,
    "columns": 2,
    "role": "frames",
-   "note": "centred on `loop`; frame 1 = pressed; the ring for the progress runs between the two radii of `ring`",
+   "note": "centered on `loop`; frame 1 = pressed; the ring for the progress runs between the two radii of `ring`",
    "ring": [
     55.5,
     63.0
    ],
-   "d": 108,
+   "diameter": 108,
    "bytes": 13624
   },
   "microphone-0": {
-   "w": 150,
-   "h": 150,
-   "px": 3.0,
+   "width": 150,
+   "height": 150,
+   "pixels": 3.0,
    "role": "microphone",
    "pivot": [
     42,
@@ -111,9 +111,9 @@
    "bytes": 5986
   },
   "microphone-0-shadow": {
-   "w": 150,
-   "h": 150,
-   "px": 1,
+   "width": 150,
+   "height": 150,
+   "pixels": 1,
    "pivot": [
     42,
     30
@@ -123,9 +123,9 @@
    "note": "under the microphone; move it down and to the right and blur it more with the distance"
   },
   "microphone-1": {
-   "w": 150,
-   "h": 150,
-   "px": 3.0,
+   "width": 150,
+   "height": 150,
+   "pixels": 3.0,
    "role": "microphone",
    "pivot": [
     42,
@@ -134,9 +134,9 @@
    "bytes": 11530
   },
   "microphone-1-shadow": {
-   "w": 150,
-   "h": 150,
-   "px": 1,
+   "width": 150,
+   "height": 150,
+   "pixels": 1,
    "pivot": [
     42,
     30
@@ -146,9 +146,9 @@
    "note": "under the microphone; move it down and to the right and blur it more with the distance"
   },
   "microphone-2": {
-   "w": 150,
-   "h": 150,
-   "px": 3.0,
+   "width": 150,
+   "height": 150,
+   "pixels": 3.0,
    "role": "microphone",
    "pivot": [
     42,
@@ -157,9 +157,9 @@
    "bytes": 9230
   },
   "microphone-2-shadow": {
-   "w": 150,
-   "h": 150,
-   "px": 1,
+   "width": 150,
+   "height": 150,
+   "pixels": 1,
    "pivot": [
     42,
     30
@@ -168,18 +168,18 @@
    "bytes": 1238,
    "note": "under the microphone; move it down and to the right and blur it more with the distance"
   },
-  "rackmeter-glass": {
-   "w": 160,
-   "h": 100,
-   "px": 3.0,
+  "rack-meter-glass": {
+   "width": 160,
+   "height": 100,
+   "pixels": 3.0,
    "role": "glass",
    "note": "over the needle, at `meter` of the face",
    "bytes": 3002
   },
-  "rackmeter-needle": {
-   "w": 12,
-   "h": 78,
-   "px": 3.0,
+  "rack-meter-needle": {
+   "width": 12,
+   "height": 78,
+   "pixels": 3.0,
    "role": "needle",
    "pivot": [
     6,
@@ -189,7 +189,7 @@
     -46,
     46
    ],
-   "at": "pivot lies at the middle of `meter`, 44 pt below its centre",
+   "at": "pivot lies at the middle of `meter`, 44 points below its center",
    "marks": {
     "-20": -46,
     "-10": -30,
@@ -205,81 +205,81 @@
    "bytes": 392
   },
   "reel": {
-   "w": 100,
-   "h": 100,
-   "px": 3.0,
+   "width": 100,
+   "height": 100,
+   "pixels": 3.0,
    "role": "turns",
-   "d": 92,
+   "diameter": 92,
    "bytes": 9226
   },
   "reel-dark": {
-   "w": 100,
-   "h": 100,
-   "px": 3.0,
+   "width": 100,
+   "height": 100,
+   "pixels": 3.0,
    "role": "turns",
-   "d": 92,
+   "diameter": 92,
    "bytes": 10682
   },
   "stage": {
-   "w": 390,
-   "h": 844,
-   "px": 2.0,
+   "width": 390,
+   "height": 844,
+   "pixels": 2.0,
    "role": "picture",
    "bytes": 7318
   },
   "stompi": {
-   "w": 340,
-   "h": 200,
-   "px": 3.0,
+   "width": 340,
+   "height": 200,
+   "pixels": 3.0,
    "role": "picture",
    "bytes": 66228
   },
   "treadle": {
-   "w": 214,
-   "h": 230,
-   "px": 2.0,
+   "width": 214,
+   "height": 230,
+   "pixels": 2.0,
    "frames": 9,
    "columns": 3,
    "role": "frames",
-   "note": "centred on treadle x, y of the face; frame 0 = heel down (lowest value), 8 = toe down",
-   "d": [
+   "note": "centered on treadle x, y of the face; frame 0 = heel down (lowest value), 8 = toe down",
+   "diameter": [
     190,
     206
    ],
    "bytes": 53472
   },
   "tube-window": {
-   "w": 76,
-   "h": 76,
-   "px": 3.0,
+   "width": 76,
+   "height": 76,
+   "pixels": 3.0,
    "role": "window",
    "note": "for `window` of the kind tube, drawn over the body",
-   "d": 76,
+   "diameter": 76,
    "bytes": 9482
   },
   "tuner": {
-   "w": 388,
-   "h": 248,
-   "px": 3.0,
+   "width": 388,
+   "height": 248,
+   "pixels": 3.0,
    "role": "tuner",
-   "d": [
+   "diameter": [
     340,
     200
    ],
    "bytes": 38152
   },
   "tuner-glass": {
-   "w": 340,
-   "h": 200,
-   "px": 2.0,
+   "width": 340,
+   "height": 200,
+   "pixels": 2.0,
    "role": "glass",
    "note": "over the needle: rim, cover of the axle, pane",
    "bytes": 12912
   },
   "tuner-needle": {
-   "w": 24,
-   "h": 188,
-   "px": 3.0,
+   "width": 24,
+   "height": 188,
+   "pixels": 3.0,
    "role": "needle",
    "pivot": [
     12,
@@ -289,7 +289,7 @@
     -40,
     40
    ],
-   "at": "pivot lies on the middle of the tuner, 128 pt below its centre",
+   "at": "pivot lies on the middle of the tuner, 128 points below its center",
    "scale": [
     -50,
     50
@@ -297,9 +297,9 @@
    "bytes": 1046
   },
   "window-glass": {
-   "w": 312,
-   "h": 112,
-   "px": 2.0,
+   "width": 312,
+   "height": 112,
+   "pixels": 2.0,
    "role": "glass",
    "note": "over the reels, at `window` of the shape tape",
    "bytes": 13812

@@ -11,7 +11,7 @@ export function Stage() {
   const [wanted, setWanted] = createSignal<number>(); // ahead of the pedal, for fast steps
   const place = () => wanted() ?? rigState()?.preset ?? -1;
   createEffect(on(rigState, (state) => state?.preset === wanted() && setWanted()));
-  // Like a footswitch: changes that were not saved go, without a question.
+  // Like a foot switch: changes that were not saved go, without a question.
   const load = throttle((to) =>
     rig.load({ place: to }).catch((problem) => {
       setWanted();

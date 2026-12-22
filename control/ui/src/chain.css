@@ -212,6 +212,12 @@
   text-wrap: balance;
 }
 
+.mini small.long {
+  left: -22px;
+  right: -22px;
+  font-size: 10px;
+}
+
 .mini.chosen small {
   color: var(--text);
 }

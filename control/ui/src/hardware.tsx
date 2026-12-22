@@ -11,13 +11,13 @@ type Layer = {
   start?: number;
   tint?: number;
 };
-type Part = { w: number; h: number; d?: number; ref?: number; layers: Record<string, Layer> };
+type Part = { width: number; height: number; diameter?: number; reference?: number; layers: Record<string, Layer> };
 
 const parts = list.parts as unknown as Record<string, Part | undefined>;
 export const hasPart = (name: string) => !!parts[name];
 
-const caps = list.about.capColour as Record<string, string>;
-const lights = parts.led as unknown as { colours: string[] };
+const caps = list.about.capColor as Record<string, string>;
+const lights = parts.led as unknown as { colors: string[] };
 const glow: Record<string, string> = {
   red: "#ff3b30",
   amber: "#ffb020",
@@ -40,7 +40,7 @@ export function Picture(properties: {
 }) {
   const part = () => parts[properties.of] as Part;
   const scale = () =>
-    (properties.scale ?? 1) * (properties.size ? properties.size / (part().ref ?? properties.size) : 1);
+    (properties.scale ?? 1) * (properties.size ? properties.size / (part().reference ?? properties.size) : 1);
   const size = (points: number) => `${points * scale()}px`;
   const picture = (layer: Layer): JSX.CSSProperties => {
     const { frames = 1, columns = 1, start = 0, step = 0, turn } = layer;
@@ -58,7 +58,7 @@ export function Picture(properties: {
     };
   };
   return (
-    <span class="rendering" style={{ width: size(part().w), height: size(part().h) }}>
+    <span class="rendering" style={{ width: size(part().width), height: size(part().height) }}>
       <For each={properties.layers ?? Object.keys(part().layers)}>
         {(name) => (
           <>
@@ -80,13 +80,13 @@ export function Picture(properties: {
 
 /** A lamp and its glow. */
 export function Lamp(properties: { color: string; on: boolean; jewel: boolean }) {
-  const frame = () => Math.max(0, lights.colours.indexOf(properties.color));
+  const frame = () => Math.max(0, lights.colors.indexOf(properties.color));
   const kind = () => (properties.jewel ? "jewel" : "led");
   return (
     <span
       class="lamp"
       classList={{ lit: properties.on }}
-      style={{ "--glow": glow[properties.color] ?? glow.red, "--across": `${parts[kind()]?.d ?? 18}px` }}
+      style={{ "--glow": glow[properties.color] ?? glow.red, "--across": `${parts[kind()]?.diameter ?? 18}px` }}
     >
       <Picture of={kind()} layers={["off"]} frame={frame()} />
       <Picture of={kind()} layers={["on"]} frame={frame()} />
@@ -97,7 +97,7 @@ export function Lamp(properties: { color: string; on: boolean; jewel: boolean })
 /** A level meter. The pedal does not tell a block's level, so the needle rests. */
 export const Meter = (properties: { width: number }) => (
   <span class="level-meter">
-    <Picture of="meter" scale={properties.width / (parts.meter?.w ?? 236)} />
+    <Picture of="meter" scale={properties.width / (parts.meter?.width ?? 236)} />
   </span>
 );
 
@@ -124,7 +124,7 @@ export const Rendered = (properties: {
   </Show>
 );
 
-type Moving = { w: number; h: number; frames?: number; columns?: number; pivot?: number[] };
+type Moving = { width: number; height: number; frames?: number; columns?: number; pivot?: number[] };
 const movingParts = moving.parts as Record<string, Moving | undefined>;
 export const reels = moving.about.reels as unknown as Record<string, { sprite: string; at: number[][] } | undefined>;
 
@@ -134,7 +134,7 @@ export function Sprite(properties: { of: string; frame?: number; class?: string;
   return (
     <Show when={!isAbsent(file()) && movingParts[properties.of]} fallback={properties.fallback}>
       {(part) => {
-        const [x, y] = part().pivot ?? [part().w / 2, part().h / 2];
+        const [x, y] = part().pivot ?? [part().width / 2, part().height / 2];
         const { frames = 1, columns = 1 } = part();
         const rows = Math.ceil(frames / columns);
         const across = () => ((properties.frame ?? 0) % columns) / columns;
@@ -142,7 +142,7 @@ export function Sprite(properties: { of: string; frame?: number; class?: string;
         return (
           <span
             class={`sprite ${properties.class ?? ""}`}
-            style={{ left: `${-x}px`, top: `${-y}px`, width: `${part().w}px`, height: `${part().h}px` }}
+            style={{ left: `${-x}px`, top: `${-y}px`, width: `${part().width}px`, height: `${part().height}px` }}
           >
             <Rendered
               file={file()}

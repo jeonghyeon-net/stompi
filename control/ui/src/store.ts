@@ -6,14 +6,15 @@ import { getModel, type Model, type Tone, token } from "./tone3000";
 
 /** What TONE3000 has: how people call it, where the pedal keeps it, and how its files end. */
 export const formats: Record<string, { title: string; folder: string; end?: string }> = {
-  nam: { title: "NAM", folder: "models", end: ".nam" },
+  nam: { title: "Neural Amp Modeler", folder: "models", end: ".nam" },
   ir: { title: "Impulse response", folder: "impulses", end: ".wav" },
   "aida-x": { title: "AIDA-X", folder: "models", end: ".json" },
   proteus: { title: "Proteus", folder: "models", end: ".json" },
   "aa-snapshot": { title: "AA Snapshot", folder: "models" },
 };
-/** What a file is in short, by the architecture of a NAM model or its format. */
-export const sort = (of: string) => ({ "1": "A1", "2": "A2", custom: "Custom" })[of] ?? formats[of]?.title ?? "NAM";
+/** What a file is in short, by the architecture of a Neural Amp Modeler model or its format. */
+export const sort = (of: string) =>
+  ({ "1": "A1", "2": "A2", custom: "Custom" })[of] ?? formats[of]?.title ?? formats.nam.title;
 export const bare = (file: string) => file.replace(/\.(nam|wav|json|\w*snapshot)$/i, "");
 
 /** The block that waits for a tone, while the user looks for one. */

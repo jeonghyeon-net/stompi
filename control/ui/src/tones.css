@@ -162,6 +162,10 @@
   white-space: nowrap;
 }
 
+.row small:last-child {
+  white-space: normal;
+}
+
 .row b {
   overflow: hidden;
   display: -webkit-box;

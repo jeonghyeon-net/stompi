@@ -13,7 +13,7 @@ const licenses: Record<string, string> = {
   ...Object.fromEntries(
     ["by", "by-sa", "by-nc", "by-nc-sa", "by-nd", "by-nc-nd"].map((license) => [
       `cc-${license}`,
-      `CC ${license.toUpperCase()} 4.0`,
+      `Creative Commons ${license.toUpperCase()} 4.0`,
     ]),
   ),
 };
@@ -28,7 +28,7 @@ const day = (date: string | null) => (date ? new Date(date).toLocaleDateString("
 const sorts = (tone: Tone) =>
   tone.format === "nam"
     ? [tone.a2_models_count && "A2", tone.a1_models_count && "A1", tone.custom_models_count && "Custom"].filter(Boolean)
-    : [tone.format === "ir" ? "IR" : (formats[tone.format]?.title ?? tone.format)];
+    : [formats[tone.format]?.title ?? tone.format];
 /** An A2 file holds both of its sizes, one of A1 has one of many. */
 const size = (tone: Tone, model: Model) =>
   model.architecture_version === "2"
@@ -47,7 +47,7 @@ export function Card(properties: { tone: Tone; open: () => void; note?: string }
   return (
     <button type="button" class="card" onClick={properties.open}>
       <span class="shot">
-        <Picture class="photo" of={tone().images?.[0]} icon={tone().format === "ir" ? "cabinet" : "amp"} />
+        <Picture class="photo" of={tone().images?.[0]} icon={tone().format === "ir" ? "cabinet" : "amplifier"} />
         <span class="badges">
           <For each={sorts(tone())}>{(title) => <i>{title}</i>}</For>
           <i>{gears[tone().gear] ?? tone().gear}</i>
@@ -143,9 +143,9 @@ function Gallery(properties: { tone: Tone }) {
       >
         <For
           each={images()}
-          fallback={<Picture class="photo" icon={properties.tone.format === "ir" ? "cabinet" : "amp"} />}
+          fallback={<Picture class="photo" icon={properties.tone.format === "ir" ? "cabinet" : "amplifier"} />}
         >
-          {(image) => <Picture class="photo" of={image} icon="amp" />}
+          {(image) => <Picture class="photo" of={image} icon="amplifier" />}
         </For>
       </div>
       <Show when={images().length > 1}>

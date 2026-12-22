@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { Capacity } from "./capacity";
 import { Mini } from "./gear";
 import type { File, Kind } from "./gen/rig_pb";
-import { emblems, groupTitles } from "./names";
+import { emblems } from "./names";
 import { Picture, Search, Sheet } from "./parts";
 import { catalog, group, groups, kind, library } from "./state";
 import { bare } from "./store";
@@ -11,6 +11,7 @@ import "./picker.css";
 const recentKinds = "recent kinds";
 const [recent, setRecent] = createSignal<string[]>(JSON.parse(localStorage.getItem(recentKinds) ?? "[]"));
 const [last, setLast] = createSignal("drive");
+const initials = (title: string) => title.replace(/\B\w|\W/g, "").toLowerCase();
 
 /** Chooses a kind of block, or a file on the pedal that a kind plays. */
 export function Picker(properties: {
@@ -24,7 +25,11 @@ export function Picker(properties: {
   const all = () => catalog()?.kinds ?? [];
   const matching = () => {
     const text = words().toLowerCase().trim();
-    if (text) return all().filter((kind) => `${kind.title} ${kind.group} ${kind.about}`.toLowerCase().includes(text));
+    if (text) {
+      const short = all().filter((kind) => initials(kind.title).startsWith(text));
+      const long = all().filter((kind) => `${kind.title} ${kind.group} ${kind.about}`.toLowerCase().includes(text));
+      return [...new Set([...short, ...long])];
+    }
     if (chosen() === "recent") return recent().flatMap((name) => kind(name) ?? []);
     return all().filter((kind) => group(kind.group) === chosen());
   };
@@ -80,7 +85,7 @@ export function Picker(properties: {
                 <Show when={kind(name === "recent" ? recent()[0] : emblems[name])} keyed>
                   {(kind) => <Mini kind={kind} width={46} height={40} />}
                 </Show>
-                {groupTitles[name] ?? name}
+                {name}
               </button>
             )}
           </For>
