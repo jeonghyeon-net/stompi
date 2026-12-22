@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "fuzzy", Title: "Fuzzy Crunch Amp", Group: "amplifier",
-		About: "Fat middles with fur on them, and a cut for the lows",
+		About: "Thick and furry, with a cut for the lows",
 		New:   func() Block { return newAmplifier(&fuzzyAmplifier) },
 		Parameters: []Parameter{
 			percentKnob("gain", "Gain", 0, 60),
