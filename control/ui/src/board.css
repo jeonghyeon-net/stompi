@@ -214,7 +214,11 @@
 
 .live .tempo {
   grid-column: auto;
-  gap: 4px;
+  gap: min(1.2vw, 8px);
+}
+
+.live .tempo small {
+  margin: 0;
 }
 
 /* What the feet need least gives way to a long chain, and on a small phone. */
