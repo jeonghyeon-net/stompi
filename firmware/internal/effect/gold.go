@@ -6,8 +6,8 @@ func init() {
 	register(&Kind{Name: "gold", Title: "Clear Drive", Group: "drive",
 		About: "Adds some grit and keeps every note clear",
 		New:   newGold,
-		Parameters: []Parameter{percentKnob("gain", "Gain", 0, 55), {Name: "treble", Title: "Treble", Unit: "dB", Min: -12, Max: 12, Default: 2},
-			percentKnob("clean", "Clean", 0, 60), levelParameter}})
+		Parameters: []Parameter{percentKnob("gain", "Gain", 0, 68), {Name: "treble", Title: "Treble", Unit: "dB", Min: -12, Max: 12, Default: 4},
+			percentKnob("clean", "Clean", 0, 65), levelParameter}})
 }
 
 // gold keeps a clean path beside the one that clips: the whole guitar goes
@@ -49,5 +49,5 @@ func (g *gold) Process(samples, knobs []float32, _ *Context) {
 	}
 	g.down(samples, values)
 	filtered(samples, &g.treble)
-	g.out(samples, knobs[3]-15)
+	g.out(samples, knobs[3]-16)
 }

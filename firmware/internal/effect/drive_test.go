@@ -10,6 +10,7 @@ var drives = []string{"boost", "overdrive", "distortion", "fuzz", "gold", "blues
 
 func init() {
 	setup("gated", "pitch", map[string]float32{"squeal": 70})
+	setup("metal", "middle-frequency", map[string]float32{"middle": -12})
 }
 
 // at returns the level in dB of the part of a sound at a frequency, which
@@ -44,6 +45,14 @@ func settled(kind *Kind, frequency, amplitude float64, values map[string]float32
 // guitar.
 func TestLoudness(t *testing.T) {
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
+	dull := pole(300, 1) // as pickups and strings are
+	for i, v := range in {
+		in[i], _ = dull.Process(v)
+	}
+	level := float32(0.04 / rootMeanSquare(in))
+	for i := range in {
+		in[i] *= level
+	}
 	for _, name := range append([]string{"noise-gate", "compressor", "graphic-equalizer", "parametric-equalizer"}, drives...) {
 		kind := Find(name)
 		count := 1

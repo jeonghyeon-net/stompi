@@ -10,7 +10,7 @@ func init() {
 	register(&Kind{Name: "overdrive", Title: "Overdrive", Group: "drive",
 		About:      "A smooth push in the middles that stays clear",
 		New:        newOverdrive,
-		Parameters: driveParameters(percentKnob("drive", "Drive", 0, 50), percentKnob("tone", "Tone", 0, 55))})
+		Parameters: driveParameters(percentKnob("drive", "Drive", 0, 50), percentKnob("tone", "Tone", 0, 65))})
 }
 
 // overdrive is the clipping stage of the classic green overdrive as Yeh, Abel
@@ -60,5 +60,5 @@ func (o *overdrive) Process(samples, knobs []float32, _ *Context) {
 	}
 	o.down(samples, values)
 	filtered(samples, &o.tone, &o.shelf)
-	o.join(samples, knobs, -14)
+	o.join(samples, knobs, -15.5)
 }

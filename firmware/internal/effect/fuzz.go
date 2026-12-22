@@ -45,5 +45,5 @@ func (f *fuzz) Process(samples, knobs []float32, _ *Context) {
 		samples[i] = 1.5*((1-m)*l+m*h) + middles*(y-l-h)
 	}
 	filtered(samples, &f.top)
-	f.join(samples, knobs, -19)
+	f.join(samples, knobs, -20)
 }

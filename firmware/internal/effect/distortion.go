@@ -22,9 +22,9 @@ var clips = [4]struct {
 	trim float32
 }{
 	{0.5, true, 0, 0, -17.5},
-	{0.08, true, 2, -7, -18},
-	{1.1, false, 0, 4, -16.5},
-	{3, false, 0, 0, -10},
+	{0.08, true, 2, -7, -16.5},
+	{1.1, false, 0, 8, -20.5},
+	{3, false, 0, 0, -12.5},
 }
 
 // distortion is an op-amp distortion modelled by its blocks, as in Yeh's
@@ -43,12 +43,14 @@ type distortion struct {
 }
 
 func newDistortion() Block {
-	return &distortion{coupling: pole(180, 1), lows: pole(700, 1), highs: pole(900, 1)}
+	return &distortion{coupling: pole(165, 1), lows: pole(700, 1), highs: pole(900, 1)}
 }
 
 func (d *distortion) Process(samples, knobs []float32, _ *Context) {
 	want := choice(knobs[2], len(clips))
+	before := clips[d.swap.now]
 	clip := clips[d.swap.turn(want)]
+	d.gain.Value *= before.knee / clip.knee // at once, while the sound is out
 	d.push.aim(signal.Bell, 1800, 0.5, 9)
 	d.part(samples, knobs)
 	d.coupling.HighPass(samples)
@@ -62,7 +64,7 @@ func (d *distortion) Process(samples, knobs []float32, _ *Context) {
 	}
 	d.down(samples, values)
 	d.lean.aim(signal.HighShelf, 1500, 0.7, clip.lean)
-	d.top.aim(signal.LowPass, 4500, 0.6, 0)
+	d.top.aim(signal.LowPass, 9000, 0.7071, 0)
 	filtered(samples, &d.lean, &d.top)
 	d.swap.fade(samples, want, clip.trim)
 	for i, y := range samples {
@@ -71,5 +73,5 @@ func (d *distortion) Process(samples, knobs []float32, _ *Context) {
 		_, h := d.highs.Process(y)
 		samples[i] = (1-m)*l + m*h
 	}
-	d.join(samples, knobs, 0)
+	d.join(samples, knobs, -0.5)
 }

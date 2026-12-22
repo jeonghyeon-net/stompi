@@ -7,7 +7,7 @@ func init() {
 		About: "Torn, spitting fuzz that shuts between notes",
 		New:   newVelcro,
 		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 50), percentKnob("starve", "Starve", 0, 55),
-			Parameter{Name: "gate", Title: "Gate", Unit: "dB", Min: -56, Max: -20, Default: -44},
+			Parameter{Name: "gate", Title: "Gate", Unit: "dB", Min: -50, Max: -12, Default: -44},
 			percentKnob("squeal", "Squeal", 0, 0),
 			Parameter{Name: "pitch", Title: "Squeal pitch", Unit: "Hz", Min: 80, Max: 3000, Default: 500, Log: true})})
 }
@@ -68,5 +68,5 @@ func (g *velcro) Process(samples, knobs []float32, _ *Context) {
 		samples[i] *= g.shutter[i]
 	}
 	filtered(samples, &g.tone)
-	g.join(samples, knobs, -11.5)
+	g.join(samples, knobs, -13.5)
 }

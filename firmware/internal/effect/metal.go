@@ -11,9 +11,9 @@ func init() {
 		New:   newMetal,
 		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 50),
 			Parameter{Name: "tight", Title: "Tight", Unit: "Hz", Min: 40, Max: 800, Default: 150, Log: true},
-			equalizer("low", "Low", 3), equalizer("middle", "Middle", -4),
+			equalizer("low", "Low", 3), equalizer("middle", "Middle", -6),
 			Parameter{Name: "middle-frequency", Title: "Middle frequency", Unit: "Hz", Min: 150, Max: 6000, Default: 700, Log: true},
-			equalizer("high", "High", 0))})
+			equalizer("high", "High", 4))})
 }
 
 // metal is high gain with nothing loose in it: the lows are cut before two
@@ -35,7 +35,7 @@ func (m *metal) Process(samples, knobs []float32, _ *Context) {
 	m.between.aim(signal.HighPass, knobs[1]/4, 0.7071, 0)
 	m.push.aim(signal.Bell, 1100, 0.7, 10)
 	m.thump.aim(signal.Bell, 110, 1, 7)
-	m.notch.aim(signal.Bell, 420, 0.9, -4)
+	m.notch.aim(signal.Bell, 420, 0.9, -1)
 	m.bite.aim(signal.Bell, 3000, 0.8, 4)
 	m.low.aim(signal.LowShelf, 160, 0.7071, knobs[2])
 	m.middle.aim(signal.Bell, knobs[4], 1.2, knobs[3])
@@ -54,5 +54,5 @@ func (m *metal) Process(samples, knobs []float32, _ *Context) {
 	m.last.Process(values)
 	m.down(samples, values)
 	filtered(samples, &m.thump, &m.notch, &m.bite, &m.low, &m.middle, &m.top, &m.air)
-	m.join(samples, knobs, -26)
+	m.join(samples, knobs, -27.5)
 }

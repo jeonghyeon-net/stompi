@@ -21,7 +21,7 @@ type treble struct {
 }
 
 func (t *treble) Process(samples, knobs []float32, _ *Context) {
-	shelf := [3][3]float32{{700, -14, -12}, {250, -12, -16}, {100, -4, -21}}[choice(knobs[1], 3)]
+	shelf := [3][3]float32{{700, -14, -13}, {250, -12, -16}, {100, -4, -21}}[choice(knobs[1], 3)]
 	t.cap.aim(signal.LowShelf, shelf[0], 0.5, shelf[1])
 	t.body.aim(signal.LowPass, 4000, 0.7071, 0)
 	filtered(samples, &t.cap, &t.body)
