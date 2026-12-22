@@ -51,7 +51,7 @@ func (t *touchPhaser) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		var loud float32
 		for i, v := range left[:count] {
 			in := 0.5 * (v + right[i])
-			loud = t.follower.next(in)
+			loud = t.next(in)
 			t.strokes.next(in)
 		}
 		if t.onsets != t.strokes.onsets {
