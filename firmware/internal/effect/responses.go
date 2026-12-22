@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 )
 
 // responses plays the channels of an impulse response, and shapes them anew
@@ -46,7 +47,7 @@ func (r *responses) load(file [][]float32, room int, make func(h []float32, p []
 
 func (r *responses) shaped(p []float32) (all []*dsp.Response) {
 	for i, h := range r.file {
-		all = append(all, r.play[min(i, len(r.play)-1)].Prepare(r.make(append([]float32(nil), h...), p)))
+		all = append(all, r.play[min(i, len(r.play)-1)].Prepare(r.make(gentle.Clone(h), p)))
 	}
 	return all
 }

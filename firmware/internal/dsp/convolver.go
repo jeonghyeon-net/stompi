@@ -1,6 +1,10 @@
 package dsp
 
-import "runtime"
+import (
+	"runtime"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
+)
 
 // Convolver runs a sound through an impulse response of any length, such as of
 // a cabinet or a hall, with no delay. The first taps are a plain filter; the
@@ -97,7 +101,7 @@ func (c *Convolver) Prepare(ir []float32) *Response {
 		n := 2 * s.n
 		rest := ir[min(len(ir), n):]
 		parts := min(s.parts, (len(rest)+s.n-1)/s.n)
-		h := make([]float32, parts*n)
+		h := gentle.Make[float32](parts * n)
 		fft, frame, spectrum := NewFFT(n), make([]float32, n), make([]float32, n)
 		for p := range parts {
 			clear(frame)
@@ -184,7 +188,7 @@ type level struct {
 
 func newLevel(s size, h []float32) *level {
 	n := 2 * s.n
-	l := &level{size: s, fft: NewFFT(n), past: make([]float32, s.parts*n), spectrum: make([]float32, n), from: h}
+	l := &level{size: s, fft: NewFFT(n), past: gentle.Make[float32](s.parts * n), spectrum: make([]float32, n), from: h}
 	for i := range l.frames {
 		l.frames[i] = make([]float32, n)
 	}

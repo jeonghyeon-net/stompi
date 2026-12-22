@@ -1,5 +1,7 @@
 package dsp
 
+import "github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
+
 // Delay is a line of past frames that can be read between frames, for delays,
 // choruses and flangers. Its length is a power of two.
 type Delay struct {
@@ -14,7 +16,7 @@ func NewDelay(frames int) *Delay {
 	for n < frames+4 {
 		n *= 2
 	}
-	return &Delay{buf: make([]float32, n), mask: n - 1}
+	return &Delay{buf: gentle.Make[float32](n), mask: n - 1}
 }
 
 // Write puts the next frame in.

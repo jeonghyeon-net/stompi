@@ -6,6 +6,8 @@ import (
 	"sync"
 	"unsafe"
 	"weak"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 )
 
 // MaxFrames is the most frames that a network takes at a time.
@@ -19,7 +21,8 @@ const most = 1 << 24
 // together lie together: many models play at once, and the caches of the
 // processor are small.
 type memory struct {
-	f        []float32
+	f        []float32 // made when all lines are known
+	size     int       // of f
 	w        []float32 // the weights and biases of the products
 	lines    []*line
 	products []*product
@@ -38,7 +41,7 @@ func (m *memory) line(rows, back int) *line {
 		panic(errTooBig)
 	}
 	// the kernels write four rows at a time, so up to three frames too far
-	l := &line{at: len(m.f), rows: rows, step: rows, back: back, span: back + MaxFrames + 3, steady: make([]float32, rows)}
+	l := &line{at: m.size, rows: rows, step: rows, back: back, span: back + MaxFrames + 3, steady: make([]float32, rows)}
 	if back < 64 || rows > 4 {
 		l.step = (rows + 3) &^ 3 // what a kernel has just written is quicker to read in whole fours
 	}
@@ -46,10 +49,10 @@ func (m *memory) line(rows, back int) *line {
 	if back > 0 {
 		size += tile * l.step
 	}
-	if len(m.f)+size > most {
+	if m.size+size > most {
 		panic(errTooBig)
 	}
-	m.f = append(m.f, make([]float32, size+4)...)
+	m.size += size + 4
 	m.lines = append(m.lines, l)
 	return l
 }
@@ -236,7 +239,7 @@ func (p *product) follow(q *product) {
 // ready ends the making of the network.
 func (m *memory) ready() {
 	m.w = share(append(m.w, 0, 0, 0, 0)) // for the kernel to read four at a time
-	m.f = slices.Clip(m.f)
+	m.f = gentle.Make[float32](m.size)
 	for _, p := range m.products {
 		p.at = make([]int32, MaxFrames/tile*p.runs)
 		p.locate(MaxFrames / tile)

@@ -346,6 +346,10 @@ func TestAhead(t *testing.T) {
 	if len(r.ahead) != 2 || r.ahead[127] == nil || r.ahead[1] == nil {
 		t.Errorf("beside 0, ready are %v", r.ahead)
 	}
+	r.replace(&proto.File{Folder: "models", Name: "a.nam"}, &proto.File{Folder: "models", Name: "a.nam"})
+	if len(r.ahead) != 2 {
+		t.Error("another file is no reason to prepare again")
+	}
 	old := r.ahead[1]
 	ok(r.Set(background, &proto.SetRequest{Id: 1, Param: 0, Value: 3}))
 	ok(r.Save(background, &proto.SaveRequest{Place: 1, Name: "Changed"}))

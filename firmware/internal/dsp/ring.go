@@ -1,5 +1,7 @@
 package dsp
 
+import "github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
+
 // Ring is a line of past frames like Delay, but written and read by the block,
 // which is much faster. Times are frames before the frames of the block written
 // last. A loop reads before it writes, so there a time is shorter by the
@@ -16,7 +18,7 @@ func NewRing(frames int) *Ring {
 	for n < frames+72 {
 		n *= 2
 	}
-	return &Ring{buf: make([]float32, n), mask: n - 1}
+	return &Ring{buf: gentle.Make[float32](n), mask: n - 1}
 }
 
 // Write puts the next block in.

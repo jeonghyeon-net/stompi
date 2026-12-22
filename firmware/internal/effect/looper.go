@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 )
 
 func init() {
@@ -56,7 +57,7 @@ type looper struct {
 	keep      dsp.Smooth
 }
 
-func newLooper() Block { return &looper{tape: make([]float32, longestLoop+fade)} }
+func newLooper() Block { return &looper{tape: gentle.Make[float32](longestLoop + fade)} }
 
 func (k *looper) Process(x, p []float32, c *Context) {
 	want := choice(p[0], 5)

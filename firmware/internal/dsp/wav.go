@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"slices"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 )
 
 // ReadWAV returns the channels of a WAV file, from -1 to 1, and its rate: PCM of
@@ -71,13 +73,16 @@ func ReadWAV(data []byte, most int) ([][]float32, int, error) {
 		all = make([][]float32, 4)
 	}
 	for c := range all {
-		x := make([]float32, min(len(samples)/frame, most*rate))
-		for i := range x {
-			v := read(samples[i*frame+c*bits/8:])
-			if v != v || v > math.MaxFloat32 || v < -math.MaxFloat32 {
-				return nil, 0, errors.New("a WAV file with numbers that are not")
+		x, at := gentle.Make[float32](min(len(samples)/frame, most*rate)), c*bits/8
+		for part := range gentle.Pieces(x) {
+			for i := range part {
+				v := read(samples[at:])
+				if v != v || v > math.MaxFloat32 || v < -math.MaxFloat32 {
+					return nil, 0, errors.New("a WAV file with numbers that are not")
+				}
+				part[i] = v
+				at += frame
 			}
-			x[i] = v
 		}
 		all[c] = x
 	}

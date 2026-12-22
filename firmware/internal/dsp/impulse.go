@@ -4,6 +4,8 @@ import (
 	"errors"
 	"math"
 	"slices"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 )
 
 // longest is the most seconds of an impulse response that are read.
@@ -23,16 +25,20 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 	}
 	var peak float32
 	for _, x := range channels {
-		for _, v := range x {
-			peak = max(peak, v, -v)
+		for part := range gentle.Pieces(x) {
+			for _, v := range part {
+				peak = max(peak, v, -v)
+			}
 		}
 	}
 	if peak < 1e-20 {
 		return nil, errors.New("the impulse response is silent")
 	}
 	for _, x := range channels {
-		for i := range x {
-			x[i] /= peak // which may be anything in floating point
+		for part := range gentle.Pieces(x) {
+			for i := range part {
+				part[i] /= peak // which may be anything in floating point
+			}
 		}
 	}
 	peak = 1
@@ -67,8 +73,10 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 	}
 	g := float32(min(1/loudness(channels), 4/float64(peak))) // no louder than +12 dB
 	for _, x := range channels {
-		for i := range x {
-			x[i] *= g
+		for part := range gentle.Pieces(x) {
+			for i := range part {
+				part[i] *= g
+			}
 		}
 	}
 	return channels, nil
@@ -108,7 +116,7 @@ func loudness(channels [][]float32) float64 {
 // for the audio loop. https://ccrma.stanford.edu/~jos/resample/
 func Resample(x []float32, step float64) []float32 {
 	if step == 1 || len(x) == 0 {
-		return slices.Clone(x)
+		return gentle.Clone(x)
 	}
 	const zeros, beta = 32, 9.0
 	cut := 0.9 * min(1, 1/step) // of half the rate of x
@@ -137,9 +145,9 @@ func Resample(x []float32, step float64) []float32 {
 			table[p*taps+k] = float32(sinc * bessel(beta*math.Sqrt(1-d*d/half/half)) / norm)
 		}
 	}
-	padded := make([]float32, len(x)+2*taps)
+	padded := gentle.Make[float32](len(x) + 2*taps)
 	copy(padded[taps:], x)
-	y := make([]float32, int(float64(len(x))/step))
+	y := gentle.Make[float32](int(float64(len(x)) / step))
 	for n := range y {
 		t := float64(n) * step
 		i := int(t)
@@ -172,7 +180,7 @@ func MinimumPhase(h []float32) []float32 {
 	for n < 8*len(h) && n < 1<<20 {
 		n *= 2
 	}
-	fft, x, s := NewFFT(n), make([]float32, n), make([]float32, n)
+	fft, x, s := NewFFT(n), gentle.Make[float32](n), gentle.Make[float32](n)
 	copy(x, h)
 	fft.Forward(s, x)
 	var most float32
