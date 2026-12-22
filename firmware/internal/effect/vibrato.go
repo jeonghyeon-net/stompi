@@ -4,72 +4,70 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "vibrato", Title: "Vibrato", Group: "modulation",
-		New: func() Block { return newVibrato() },
+		New: func() Block { return wide(newVibrato()) },
 		Params: []Param{
-			sweepRate(0.1, 12, 5),
+			sweepRate(0.1, 12, 5.5),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 30),
-			switchKnob("voicing", "Voicing", 0, "delay", "vibe"),
+			percentKnob("depth", "Depth", 0, 35),
+			percentKnob("throb", "Throb", 0, 50),
+			toneKnob(6000),
+			spreadKnob(15),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
 
-// vibe are the frequencies of the four allpass stages of the vibe voicing
-// against the swept one: spread, as the capacitors of the old photocell
-// phasers were, so that the sweep throbs rather than whooshes.
-var vibe = [...]float32{1, 3.3, 0.24, 9}
-
-// vibrato bends the pitch up and down. The delay voicing reads the sound
-// from a delay that an LFO sweeps, as a chorus does with nothing dry, and
-// sizes the sweep so that depth 100% is a semitone each way at any rate.
-// The vibe voicing sweeps four spread allpass stages with a lamp and a photo
-// resistor, which bends the pitch less evenly and colors it. At mix 50% the
-// vibe becomes a throbbing phaser.
+// vibrato bends the pitch up and down by reading the sound from a delay that
+// an LFO sweeps, as a chorus does with nothing dry. Depth 100% is two
+// semitones each way at any rate. Throb makes the flat side darker and
+// quieter, as the slower clock of a bucket brigade and a hand on a string do.
 type vibrato struct {
-	lfo     lfo
-	line    *dsp.Delay
-	wet     dsp.Smooth
-	voicing crossfade
-	lamp    lamp
-	stages  [len(vibe)]dsp.Allpass
-	depth   dsp.Smooth
-	swing   float32 // of the delay, in frames
+	lfo   lfo
+	knobs eased
+	swing creep // of the delay, in frames
+	sides [2]struct {
+		line            *dsp.Delay
+		low             dsp.Allpass
+		at, tone, level slide
+		mix             mixer
+	}
 }
 
 func newVibrato() *vibrato {
-	return &vibrato{lfo: newLFO(5), line: dsp.NewDelay(Rate / 40), wet: dsp.Smooth{Value: 1},
-		depth: dsp.Smooth{Value: 0.3}, voicing: newCrossfade(0), swing: 0.3 * semitone / (6.2831853 * 5) * Rate}
+	v := &vibrato{lfo: newLFO(5.5)}
+	for s := range v.sides {
+		v.sides[s].line = dsp.NewDelay(Rate / 20)
+	}
+	return v
 }
 
 // semitone is how far a semitone is from 1, as a ratio of frequencies.
 const semitone = 0.05946
 
-func (v *vibrato) Process(x, p []float32, c *Context) {
+func (v *vibrato) ProcessStereo(l, r, p []float32, c *Context) {
 	hz := sweepTarget(p[0], p[1], c)
-	v.voicing.set(p[3])
-	for i := range x {
-		phase := v.lfo.next(hz)
-		depth := v.depth.Next(p[2] / 100)
-		// the pitch moves by 2π f A of the delay's swing A in seconds; a glide
-		// of about 100 ms keeps a turned rate from bending it far
-		v.swing += 0.0002 * (min(depth*semitone/(6.2831853*v.lfo.hz.Value), 0.01)*Rate - v.swing)
-		delayed := v.line.Read(24 + v.swing*(1+dsp.Sine(phase)))
-		v.line.Write(x[i])
-		light := v.lamp.next(0.5+0.5*dsp.Sine(phase), v.lfo.hz.Value)
-		g := dsp.Exp2(9.3 + 2.5*depth*(2*light-1))
-		y := x[i]
-		for s, k := range vibe {
-			y = v.stages[s].Process(y, dsp.AllpassGain(g*k))
-		}
-		var out [2]float32
-		for j, voicing := range [...]int{v.voicing.from, v.voicing.to} {
-			if voicing == 0 {
-				out[j] = delayed
-			} else {
-				out[j] = y
+	for len(l) > 0 {
+		n := min(len(l), span)
+		phase, k := v.lfo.span(hz, n), v.knobs.span(p)
+		// the pitch moves by 2π f A of the delay's swing A in seconds
+		swing := v.swing.span(1 + min(p[2]/100*2*semitone/(6.2831853*v.lfo.hz.Value), 0.02)*Rate)
+		throb := k[3] / 100 * min(k[2]/30, 1)
+		for s, x := range [2][]float32{l[:n], r[:n]} {
+			side := &v.sides[s]
+			at := phase + float32(s)*k[5]/200
+			side.at.to(1+swing*(1+dsp.Sine(at)), n)
+			// the pitch is a quarter of a turn from the delay
+			flat := 0.5 + 0.5*dsp.Sine(at+0.25)
+			side.tone.to(dsp.AllpassGain(k[4]*dsp.Exp2(-3.5*throb*flat)), n)
+			side.level.to(1+throb*(0.9-0.9*flat), n)
+			side.mix.to(1-k[6]/100, k[6]/100, n)
+			for i, dry := range x {
+				side.line.Write(dry)
+				y := side.line.Read(side.at.next())
+				// half of a sound and its allpass is its low pass
+				y = 0.5 * (y + side.low.Process(y, side.tone.next())) * side.level.next()
+				x[i] = side.mix.next(dry, y)
 			}
 		}
-		wet := out[0] + v.voicing.next()*(out[1]-out[0])
-		x[i] = blend(x[i], wet, v.wet.Next(p[4]/100))
+		l, r = l[n:], r[n:]
 	}
 }

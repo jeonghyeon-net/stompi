@@ -4,60 +4,72 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 
 func init() {
 	register(&Kind{Name: "chorus", Title: "Chorus", Group: "modulation",
-		New: func() Block { return newChorus() },
+		New: func() Block { return wide(newChorus()) },
 		Params: []Param{
-			sweepRate(0.05, 10, 0.8),
+			sweepRate(0.05, 10, 0.7),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 50),
-			{Name: "delay", Title: "Delay", Unit: "ms", Min: 2, Max: 30, Default: 8, Log: true},
-			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 2000, Max: 20000, Default: 8000, Log: true},
-			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -50, Max: 50},
-			percentKnob("mix", "Mix", 0, 50),
+			percentKnob("depth", "Depth", 0, 75),
+			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 3.5, Log: true},
+			toneKnob(7000),
+			lowCutKnob(100),
+			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -80, Max: 80, Default: 45},
+			spreadKnob(50),
+			percentKnob("mix", "Mix", 0, 70),
 		}})
 }
 
-// voices are the delays of the three voices of the chorus against the delay
-// knob. Their LFOs are a third of a turn apart, so that the sum stays thick
-// while each of them bends the pitch.
-var voices = [...]float32{1, 1.27, 0.79}
-
-// chorus mixes the sound with three copies of it, each a little late by a
-// time that an LFO sweeps, so that each is a little sharp or flat in turn:
-// J. Dattorro, "Effect Design Part 2: Delay-Line Modulation and Chorus",
-// Journal of the Audio Engineering Society, 1997. A low pass on the copies takes the edge off, as in a chorus
-// with a bucket brigade.
+// chorus mixes the sound with two copies of it on each side, a little late by
+// times that an LFO sweeps against each other, so that one is sharp while the
+// other is flat: J. Dattorro, "Effect Design Part 2: Delay-Line Modulation
+// and Chorus", Journal of the Audio Engineering Society, 1997.
 type chorus struct {
-	lfo                        lfo
-	line                       *dsp.Delay
-	depth, tone, feedback, wet dsp.Smooth
-	delay                      float32 // in frames, gliding slowly
-	low                        dsp.OnePole
-	block                      dsp.DCBlocker
+	lfo   lfo
+	knobs eased
+	delay creep // in frames
+	sides [2]struct {
+		line  *dsp.Delay
+		at    [2]slide
+		near  slide
+		tint  tint
+		block dsp.DCBlocker
+		fb    slide
+		mix   mixer
+	}
 }
 
 func newChorus() *chorus {
-	return &chorus{lfo: newLFO(0.8), line: dsp.NewDelay(Rate * 45 / 1000),
-		depth: dsp.Smooth{Value: 0.5}, tone: dsp.Smooth{Value: 8000}, wet: dsp.Smooth{Value: 0.5},
-		delay: 8 * Rate / 1000}
+	c := &chorus{lfo: newLFO(0.7)}
+	for s := range c.sides {
+		c.sides[s].line = dsp.NewDelay(Rate * 95 / 1000)
+	}
+	return c
 }
 
-func (c *chorus) Process(x, p []float32, ctx *Context) {
+func (c *chorus) ProcessStereo(l, r, p []float32, ctx *Context) {
 	hz := sweepTarget(p[0], p[1], ctx)
-	delay := p[3] * Rate / 1000
-	for i := range x {
-		phase := c.lfo.next(hz)
-		// a glide of about 100 ms bends the pitch smoothly when the delay is turned
-		c.delay += 0.0002 * (delay - c.delay)
-		swing := c.depth.Next(p[2]/100) * min(0.003*Rate, 0.56*c.delay)
-		var wet float32
-		for v, k := range voices {
-			wet += c.line.Read(c.delay*k + swing*dsp.Sine(phase+float32(v)/3) - 1)
+	for len(l) > 0 {
+		n := min(len(l), span)
+		phase, k := c.lfo.span(hz, n), c.knobs.span(p)
+		delay := c.delay.span(p[3] * Rate / 1000)
+		// no more than a good semitone each way, however fast
+		swing := k[2] / 100 * min(0.0045*Rate, 0.012*Rate/c.lfo.hz.Value, 0.8*delay)
+		dry, wet := equal(k[8] / 100)
+		for s, x := range [2][]float32{l[:n], r[:n]} {
+			side := &c.sides[s]
+			delay := delay * (1 + float32(s)*k[7]/100)
+			turn := swing * dsp.Sine(phase+float32(s)*k[7]/200)
+			side.near.to(1.25+0.6*k[2]/100*dsp.Sine(phase+0.25+float32(s)*k[7]/200), n)
+			side.at[0].to(delay+turn, n)
+			side.at[1].to(1.45*delay-turn, n)
+			side.tint.tune(k[5], k[4])
+			side.fb.to(k[6]/200, n) // the voices add up to twice the sound
+			side.mix.to(dry, wet, n)
+			for i, v := range x {
+				y := side.tint.process(side.line.Read(side.at[0].next()) + 0.8*side.line.Read(side.at[1].next()))
+				side.line.Write(v + side.fb.next()*dsp.Tanh(side.block.Process(y)))
+				x[i] = side.mix.next(v, y*side.near.next())
+			}
 		}
-		c.low.Tune(c.tone.Next(p[4]))
-		wet, _ = c.low.Process(wet * (1.0 / 3))
-		c.line.Write(x[i] + c.feedback.Next(p[5]/100)*dsp.Tanh(c.block.Process(wet)))
-		// equal power, since the copies are as much unlike the sound as like it
-		m := c.wet.Next(p[6]/100) * 0.25
-		x[i] = x[i]*dsp.Sine(m+0.25) + wet*dsp.Sine(m)
+		l, r = l[n:], r[n:]
 	}
 }
