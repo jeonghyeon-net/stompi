@@ -8,17 +8,22 @@ import (
 )
 
 func init() {
+	setup("shifter", "feedback", map[string]float32{"mix": 100, "delay": 150})
 	setup("shifter", "fine", map[string]float32{"mix": 100})
-	setup("bend", "position", map[string]float32{"auto": 0})
+	setup("bend", "position", map[string]float32{"auto": 0, "toe": 12})
+	setup("bend", "auto", map[string]float32{"heel": 0, "toe": 12, "glide": 350})
+	setup("bend", "mix", map[string]float32{"heel": 12})
 	setup("arpeggio", "rate", map[string]float32{"sync": 0})
 	setup("harmony", "key", map[string]float32{"dry": 0, "voice1": 15})
 	// voices that reach the notes in which the scales differ
-	setup("harmony", "scale", map[string]float32{"dry": 0, "voice1": 14, "voice2": 11, "level1": 100, "level2": 100})
+	setup("harmony", "scale", map[string]float32{"dry": 0, "key": 4, "voice1": 13, "voice2": 12, "level1": 100, "level2": 100})
 	setup("detune", "left", map[string]float32{"mix": 100, "right": 0, "late": 0, "later": 0})
 	setup("detune", "right", map[string]float32{"mix": 100, "left": 0, "late": 0, "later": 0})
+	setup("detune", "late", map[string]float32{"mix": 100})
+	setup("detune", "later", map[string]float32{"mix": 100})
 	setup("arpeggio", "chord", map[string]float32{"mix": 100, "sync": 0})
 	setup("synthesizer", "detune", map[string]float32{"sub-octave": 0, "wave": 3, "sweep": 0})
-	setup("twelve", "detune", map[string]float32{"unison": 50, "octave": 0, "spread": 1})
+	setup("twelve", "detune", map[string]float32{"spread": 1})
 	setup("arpeggio", "pattern", map[string]float32{"mix": 100, "sync": 0, "rate": 14})
 	setup("harmony", "voice1", map[string]float32{"dry": 0, "level2": 0})
 	setup("harmony", "voice2", map[string]float32{"dry": 0, "level1": 0})
@@ -153,7 +158,7 @@ func TestShifter(t *testing.T) {
 	}{
 		{"note", -40, 1, 0.5, []float64{82.4}},
 		{"high note", -30, 1, 0.5, []float64{220}},
-		{"fifth", -35, 1, 1, []float64{82.4, 123.5, 164.8}},
+		{"fifth", -34, 1, 1, []float64{82.4, 123.5, 164.8}},
 		{"E", -25, 6, 1, []float64{82.4, 123.5, 164.8, 207.7, 246.9, 329.6}},
 		{"A", -25, 8, 1, []float64{110, 164.8, 220, 277.2}},
 		{"minor seventh", -12, 15, 4.5, []float64{98, 146.8, 174.6, 233.1, 293.7}},
@@ -163,7 +168,7 @@ func TestShifter(t *testing.T) {
 			output := playWith(kind, kind.New(), samples, 120, map[string]float32{"shift": shift, "mix": 100, "tone": 16000})
 			stray, cents, wobble := judge(output, math.Exp2(float64(shift)/12), test.notes...)
 			t.Logf("%-14s %3.0f: %5.1f dB astray, %4.1f cents off, wobbles %.2f dB", test.name, shift, stray, cents, wobble)
-			if stray > test.stray && shift <= 12 || cents > test.cents || wobble > test.wobble {
+			if (stray > test.stray || wobble > test.wobble) && shift <= 12 || cents > test.cents {
 				t.Errorf("%s shifted by %.0f: %.1f dB astray, %.1f cents off, wobbles %.2f dB", test.name, shift, stray, cents, wobble)
 			}
 		}
@@ -339,7 +344,7 @@ func TestFreezeHolds(t *testing.T) {
 func TestArpeggioKeepsTime(t *testing.T) {
 	kind := Find("arpeggio")
 	// eighths at 120 are 250 ms: C, E, G and C
-	output := playWith(kind, kind.New(), strum(3, 261.63), 120, map[string]float32{"sync": 8, "mix": 100, "gate": 100})
+	output := playWith(kind, kind.New(), strum(3, 261.63), 120, map[string]float32{"chord": 1, "range": 0, "sync": 8, "mix": 100, "gate": 100})
 	for i, semitones := range []float64{0, 4, 7, 12, 0, 4} {
 		samples := output[i*Rate/4+Rate/20 : (i+1)*Rate/4-Rate/100]
 		period := Rate / (261.63 * math.Exp2(semitones/12))

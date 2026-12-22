@@ -17,7 +17,7 @@ func init() {
 			cents("right", "Right sharp", 12),
 			late("late", "Left delay", 19),
 			late("later", "Right delay", 37),
-			percentKnob("mix", "Mix", 0, 70),
+			percentKnob("mix", "Mix", 0, 50),
 		}})
 }
 
@@ -52,7 +52,7 @@ func (d *doubler) next(sample, cents, late float32) float32 {
 }
 
 func (d *detune) ProcessStereo(left, right, knobs []float32, _ *Context) {
-	wet, dry := balance(knobs[4])
+	wet, dry := even(knobs[4])
 	for i := range left {
 		w, n := d.wet.Next(wet), d.dry.Next(dry)
 		left[i] = n*left[i] + w*d.sides[0].next(left[i], -knobs[0], knobs[2]*Rate/1000+1)

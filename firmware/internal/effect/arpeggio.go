@@ -6,14 +6,14 @@ func init() {
 	register(&Kind{Name: "arpeggio", Title: "Arpeggio", Group: "pitch",
 		About: "Plays a chord from each note, in time",
 		New:   newArpeggio, Parameters: []Parameter{
-			switchKnob("chord", "Chord", 1, "octaves", "major", "minor seventh", "fourths", "fifths", "whole tones"),
+			switchKnob("chord", "Chord", 0, "octaves", "major", "minor seventh", "fourths", "fifths", "whole tones"),
 			switchKnob("pattern", "Pattern", 0, "up", "down", "up and down", "leaps", "random"),
-			switchKnob("range", "Octaves", 0, "1", "2", "3"),
+			switchKnob("range", "Octaves", 1, "1", "2", "3"),
 			sweepRate(1, 20, 8),
 			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 11},
 			percentKnob("gate", "Gate", 10, 75),
 			percentKnob("glide", "Glide", 0, 0),
-			percentKnob("mix", "Mix", 0, 85),
+			percentKnob("mix", "Mix", 0, 60),
 		}})
 }
 
@@ -72,7 +72,7 @@ func (a *arpeggio) semitones(knobs []float32) float32 {
 
 func (a *arpeggio) Process(samples, knobs []float32, context *Context) {
 	frequency := sweepTarget(knobs[3], knobs[4], context)
-	wet, dry := balance(knobs[7])
+	wet, dry := even(knobs[7])
 	gate := knobs[5] / 100
 	a.tape.tune(ratio(12 * (knobs[2] + 1)))
 	for i, in := range samples {

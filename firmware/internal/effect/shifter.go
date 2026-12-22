@@ -10,10 +10,10 @@ func init() {
 	register(&Kind{Name: "shifter", Title: "Pitch Shifter", Group: "pitch",
 		About: "Moves whole chords by up to two octaves",
 		New:   newShifter, Parameters: []Parameter{
-			{Name: "shift", Title: "Shift", Unit: "semitones", Min: -24, Max: 24, Default: 7},
+			{Name: "shift", Title: "Shift", Unit: "semitones", Min: -24, Max: 24, Default: 12},
 			{Name: "fine", Title: "Fine", Unit: "cents", Min: -100, Max: 100},
-			percentKnob("mix", "Mix", 0, 50),
-			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 300, Max: 16000, Default: 9000, Log: true},
+			percentKnob("mix", "Mix", 0, 35),
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 300, Max: 16000, Default: 5000, Log: true},
 			{Name: "delay", Title: "Delay", Unit: "ms", Max: 500},
 			{Name: "feedback", Title: "Feedback", Unit: "%", Max: 80},
 		}})
@@ -40,7 +40,7 @@ func newShifter() Block {
 func (s *shifter) Process(samples, knobs []float32, _ *Context) {
 	semitones := float32(math.Round(float64(knobs[0]))) + knobs[1]/100
 	delay := knobs[4]*Rate/1000 + 1
-	wet, dry := balance(knobs[2])
+	wet, dry := even(knobs[2])
 	if !s.started {
 		s.started = true
 		s.semitones.Value, s.frequency, s.delay = semitones, octaves(knobs[3]), delay

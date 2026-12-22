@@ -15,7 +15,7 @@ func init() {
 			Parameter{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 6}.with("mode", 0),
 			{Name: "low", Title: "Low", Unit: "Hz", Min: 80, Max: 1000, Default: 350, Log: true},
 			{Name: "high", Title: "High", Unit: "Hz", Min: 500, Max: 5000, Default: 2200, Log: true},
-			{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 15, Default: 5, Log: true},
+			{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 15, Default: 7, Log: true},
 			Parameter{Name: "attack", Title: "Attack", Unit: "ms", Min: 1, Max: 50, Default: 5, Log: true}.with("mode", 0),
 			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 1000, Default: 150, Log: true}.with("mode", 0),
 			sweepRate(0.05, 10, 1).with("mode", 1),
@@ -25,26 +25,34 @@ func init() {
 		}})
 }
 
-// wah sweeps a resonant band pass between the low and the high frequency:
-// with the level of the playing (an envelope filter), with a slow oscillator, or held
-// where the pedal knob puts it. The filter is the state variable filter of
-// V. Zavalishin, "The Art of VA Filter Design", tuned anew for every frame.
-// Each mode makes a position from 0 to 1; a switch of mode crossfades the
-// positions, so the filter glides and does not click.
+// wah sweeps the filter of the old pedals with a coil between the low and the
+// high frequency: with the level of the playing (an envelope filter), with a slow
+// oscillator, or held where the pedal knob puts it. Theirs is a low pass with a
+// peak of some 20 dB, wider the higher it is, that keeps a share of the highs. A
+// small capacitor before it thins the lows, here a little less than there. The
+// filter is the state variable filter of V. Zavalishin, "The Art of VA Filter
+// Design", tuned anew for every frame. Each mode makes a position from 0 to 1; a
+// switch of mode crossfades the positions, so the filter glides and does not
+// click.
 type wah struct {
 	follower
 	oscillator                     oscillator
 	mode                           crossfade
 	low, high, quality, pedal, wet signal.Smooth
 	sensitivity                    signal.Smooth
+	thin                           [2]signal.OnePole
 	filter                         [2]signal.StateVariable
 	frequency                      float32 // where the filter is, for the tests
 }
 
 func newWah() *wah {
-	return &wah{follower: newFollower(), oscillator: newOscillator(1), mode: newCrossfade(0), low: signal.Smooth{Value: signal.Log2(350)},
-		high: signal.Smooth{Value: signal.Log2(2200)}, quality: signal.Smooth{Value: 5}, pedal: signal.Smooth{Value: 0.5},
+	wah := &wah{follower: newFollower(), oscillator: newOscillator(1), mode: newCrossfade(0), low: signal.Smooth{Value: signal.Log2(350)},
+		high: signal.Smooth{Value: signal.Log2(2200)}, quality: signal.Smooth{Value: 7}, pedal: signal.Smooth{Value: 0.5},
 		wet: signal.Smooth{Value: 1}, sensitivity: signal.Smooth{Value: 1}}
+	for i := range wah.thin {
+		wah.thin[i].Tune(150)
+	}
+	return wah
 }
 
 func (w *wah) Process(samples, knobs []float32, context *Context) {
@@ -77,15 +85,17 @@ func (w *wah) play(sides [][]float32, knobs []float32, context *Context) {
 		t := at[0] + w.mode.next()*(at[1]-at[0])
 		l := w.low.Next(low)
 		w.frequency = signal.Exp2(l + t*(w.high.Next(high)-l))
-		quality := w.quality.Next(knobs[4])
-		// band/quality peaks at 1; the square root keeps a wide band as loud as
-		// a narrow one
-		gain := 1.6 / float32(math.Sqrt(float64(quality)))
+		peak := w.quality.Next(knobs[4])
+		rise := w.frequency / 500
+		quality := max(peak/float32(math.Sqrt(float64(1+rise*rise))), 0.5)
+		// a high peak stands out, but does not get louder and louder
+		gain := 1.75 / float32(math.Sqrt(float64(peak)))
 		wet := w.wet.Next(knobs[10] / 100)
 		for s, samples := range sides {
 			w.filter[s].Tune(w.frequency, quality)
-			_, band, _ := w.filter[s].Process(samples[i])
-			samples[i] = blend(samples[i], 2*signal.Tanh(0.5*gain*band), wet)
+			_, heard := w.thin[s].Process(samples[i])
+			low, band, _ := w.filter[s].Process(heard)
+			samples[i] = blend(samples[i], soft(gain*(low+rise*band)), wet)
 		}
 	}
 }

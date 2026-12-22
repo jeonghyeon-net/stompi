@@ -11,9 +11,9 @@ func init() {
 		About: "Octaves of whole chords, like an organ",
 		New:   newPolyphonicOctave, Parameters: []Parameter{
 			percentKnob("dry", "Dry", 0, 40),
-			percentKnob("sub-octave", "One down", 0, 70),
-			percentKnob("up", "One up", 0, 80),
-			percentKnob("up2", "Two up", 0, 50),
+			percentKnob("sub-octave", "One down", 0, 60),
+			percentKnob("up", "One up", 0, 50),
+			percentKnob("up2", "Two up", 0, 20),
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 2000, Default: 15, Log: true},
 			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 200, Max: 5000, Default: 5000, Log: true},
 		}})
@@ -79,12 +79,12 @@ func (o *polyphonicOctave) Process(samples, knobs []float32, _ *Context) {
 			o.up[0].Up(o.out[0][:], []float32{o.subOctave.Value*sub + o.one.Value*one})
 			o.up[1].Up(o.out[1][:], []float32{one})
 		}
-		o.subOctave.Next(knobs[1] / 40)
-		o.one.Next(knobs[2] / 33)
+		o.subOctave.Next(knobs[1] / 70)
+		o.one.Next(knobs[2] / 48)
 		o.tape.write(up)
-		output += o.two.Next(knobs[3]/30) * o.head.next(&o.tape, 2)
+		output += o.two.Next(knobs[3]/45) * o.head.next(&o.tape, 2)
 		output, _, _ = o.tone[0].Process(output)
 		output, _, _ = o.tone[1].Process(output)
-		samples[i] = o.dry.Next(knobs[0]/50)*in + output
+		samples[i] = o.dry.Next(knobs[0]/60)*in + output
 	}
 }

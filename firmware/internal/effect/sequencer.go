@@ -107,7 +107,7 @@ func (s *sequencer) play(sides [][]float32, knobs []float32, context *Context) {
 		s.edge += 0.007 * (open - s.edge)
 		level, wet := 1-s.gate.Next(knobs[9]/100)*(1-s.edge), s.wet.Next(knobs[10]/100)
 		for side, samples := range sides {
-			samples[i] = blend(samples[i], 2*signal.Tanh(0.7*level*s.filter.process(side, samples[i])), wet)
+			samples[i] = blend(samples[i], soft(1.25*level*s.filter.process(side, samples[i])), wet)
 		}
 	}
 }

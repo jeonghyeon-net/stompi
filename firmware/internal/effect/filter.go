@@ -101,9 +101,13 @@ var filterTypes = []string{"low pass", "band pass", "high pass"}
 // makeup keeps a sound as loud when it is driven harder into a curve like
 // tanh, so that the drive changes its color, not its level: 1 without drive.
 func makeup(drive float32) float32 {
-	const loud = 0.12 // how loud a guitar is played
+	const loud = 0.05 // how loud a guitar is played
 	return float32(math.Sqrt(float64((1+loud*loud*drive*drive)/(1+loud*loud)))) / drive
 }
+
+// soft keeps a resonance that rings up from more than full scale; the playing
+// itself stays well below the bend.
+func soft(sample float32) float32 { return 0.8 * signal.Tanh(1.25*sample) }
 
 // typed is a state variable filter for both sides whose type is a switch,
 // which fades from one to the next.

@@ -6,9 +6,9 @@ func init() {
 	register(&Kind{Name: "twelve", Title: "Twelve Strings", Group: "pitch",
 		About: "Turns six strings into twelve",
 		New:   newTwelve, Parameters: []Parameter{
-			percentKnob("octave", "Octave strings", 0, 70),
-			percentKnob("unison", "Unison strings", 0, 60),
-			{Name: "detune", Title: "Detune", Unit: "cents", Max: 60, Default: 10},
+			percentKnob("octave", "Octave strings", 0, 40),
+			percentKnob("unison", "Unison strings", 0, 45),
+			{Name: "detune", Title: "Detune", Unit: "cents", Max: 70, Default: 10},
 			{Name: "spread", Title: "Spread", Unit: "ms", Min: 1, Max: 50, Default: 9, Log: true},
 			percentKnob("bright", "Bright", 0, 50),
 		}})
@@ -31,7 +31,7 @@ type twelve struct {
 
 func newTwelve() Block {
 	twelve := &twelve{low: newPitchTape(), high: newPitchTape(), line: signal.NewDelay(Rate * 50 / 1000), late: Rate * 9 / 1000, drift: drift{seed: 7}}
-	twelve.split.Tune(420, 0.6)
+	twelve.split.Tune(350, 0.6)
 	twelve.cut.Tune(1500)
 	twelve.low.tune(2)
 	return twelve
@@ -43,11 +43,11 @@ func (t *twelve) Process(samples, knobs []float32, _ *Context) {
 		low, _, high := t.split.Process(in)
 		t.low.write(low)
 		t.high.write(high)
-		y := 3*t.up.Next(knobs[0]/100)*t.octave.next(&t.low, ratio(12+cents/100)) +
-			2*t.same.Next(knobs[1]/100)*t.unison.next(&t.high, ratio(cents/100))
+		y := 2.1*t.up.Next(knobs[0]/100)*t.octave.next(&t.low, ratio(12+cents/100)) +
+			1.8*t.same.Next(knobs[1]/100)*t.unison.next(&t.high, ratio(cents/100))
 		_, edge := t.cut.Process(y)
 		t.line.Write(y + (t.edge.Next(knobs[4]/25)-1)*edge)
 		t.late += 0.0005 * (knobs[3]*Rate/1000 - t.late)
-		samples[i] = in + t.line.Read(t.late)
+		samples[i] = 0.72*in + t.line.Read(t.late)
 	}
 }

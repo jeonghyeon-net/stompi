@@ -14,8 +14,8 @@ func init() {
 			percentKnob("buzz", "Buzz", 0, 60),
 			frequencyKnob("bridge", "Bridge", 800, 6000, 2500),
 			noteParameter,
-			switchKnob("scale", "Scale", 0, "major", "minor", "drone"),
-			percentKnob("strings", "Strings", 0, 70),
+			switchKnob("scale", "Scale", 2, "major", "minor", "drone"),
+			percentKnob("strings", "Strings", 0, 25),
 			{Name: "decay", Title: "Decay", Unit: "s", Min: 0.2, Max: 12, Default: 5, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
@@ -40,7 +40,7 @@ type sitar struct {
 
 func newSitar() *sitar {
 	sitar := &sitar{follower: newFollower(), buzz: signal.Smooth{Value: 0.6}, at: signal.Smooth{Value: 2500},
-		gain: signal.Smooth{Value: 0.7}, wet: signal.Smooth{Value: 1}}
+		gain: signal.Smooth{Value: 0.25}, wet: signal.Smooth{Value: 1}}
 	sitar.low.Tune(80)
 	sitar.soft.Tune(3000)
 	sitar.times(1, 200)
@@ -88,8 +88,8 @@ func (s *sitar) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		for j := range s.strings {
 			out[j&1] += s.strings[j].next(pluck, 1)
 		}
-		gain, wet := 1.4*up*s.gain.Next(knobs[4]/100), s.wet.Next(knobs[6]/100)
-		left[i] = blend(left[i], 0.3*left[i]+0.6*output+gain*signal.Tanh(out[0]+0.4*out[1]), wet)
-		right[i] = blend(right[i], 0.3*right[i]+0.6*output+gain*signal.Tanh(out[1]+0.4*out[0]), wet)
+		gain, wet := up*s.gain.Next(knobs[4]/100), s.wet.Next(knobs[6]/100)
+		left[i] = blend(left[i], 0.45*left[i]+0.6*output+gain*signal.Tanh(out[0]+0.4*out[1]), wet)
+		right[i] = blend(right[i], 0.45*right[i]+0.6*output+gain*signal.Tanh(out[1]+0.4*out[0]), wet)
 	}
 }

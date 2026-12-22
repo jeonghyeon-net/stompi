@@ -12,7 +12,7 @@ func init() {
 			percentKnob("morph", "Morph", 0, 15),
 			{Name: "size", Title: "Voice", Unit: "%", Min: 60, Max: 170, Default: 100, Log: true},
 			{Name: "focus", Title: "Focus", Min: 2, Max: 20, Default: 10, Log: true},
-			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 40, Default: 20},
+			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 40, Default: 12},
 			percentKnob("mix", "Mix", 0, 100),
 		}, motionKnobs(85, 250, 0, 2)...)})
 }
@@ -23,7 +23,7 @@ func init() {
 var vowels = [5][3]float32{{730, 1090, 2440}, {530, 1840, 2480}, {270, 2290, 3010}, {570, 840, 2410}, {300, 870, 2240}}
 
 // formantLevels lift the upper resonances, where a guitar has less.
-var formantLevels = [3]float32{1, 1.4, 1.2}
+var formantLevels = [3]float32{1, 2, 2}
 
 // talkBox sends a driven guitar through a mouth that moves from one vowel to
 // another: as far as the morph knob says, with the playing, or with a slow
@@ -42,7 +42,7 @@ func (*talkBox) works(knob int, _ bool, knobs func(int) float32) bool {
 }
 
 func newTalkBox() *talkBox {
-	talkBox := &talkBox{motion: newMotion(), quality: signal.Smooth{Value: 10}, in: signal.Smooth{Value: 10}, out: signal.Smooth{Value: makeup(10)}, wet: signal.Smooth{Value: 1}}
+	talkBox := &talkBox{motion: newMotion(), quality: signal.Smooth{Value: 10}, in: signal.Smooth{Value: 4}, out: signal.Smooth{Value: makeup(4)}, wet: signal.Smooth{Value: 1}}
 	for i := range talkBox.from {
 		talkBox.from[i].Value, talkBox.to[i].Value = signal.Log2(vowels[4][i]), signal.Log2(vowels[1][i])
 	}
@@ -81,12 +81,15 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 			t.mouth[0][f].Tune(frequency, quality)
 			t.mouth[1][f].Follow(&t.mouth[0][f])
 			for s := range sides {
-				_, band, _ := t.mouth[s][f].Process(driven[s])
+				low, band, _ := t.mouth[s][f].Process(driven[s])
 				sum[s] += formantLevels[f] * band
+				if f == 0 { // the chest sounds below the mouth
+					sum[s] += 3.5 * low
+				}
 			}
 		}
 		// the band is as loud at its middle as its quality is high
-		level := 1.15 / (2 + 0.4*quality) * t.out.Next(loud)
+		level := 0.6 / (2 + 0.4*quality) * t.out.Next(loud)
 		for s, samples := range sides {
 			samples[i] = blend(samples[i], level*sum[s], wet)
 		}

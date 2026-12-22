@@ -1,10 +1,6 @@
 package effect
 
-import (
-	"math"
-
-	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
-)
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "harmony", Title: "Harmony", Group: "pitch",
@@ -15,7 +11,7 @@ func init() {
 			switchKnob("voice1", "First voice", 9, voicings...),
 			percentKnob("level1", "First level", 0, 75),
 			switchKnob("voice2", "Second voice", 4, voicings...),
-			percentKnob("level2", "Second level", 0, 70),
+			percentKnob("level2", "Second level", 0, 45),
 			percentKnob("dry", "Dry", 0, 70),
 		}})
 }
@@ -45,14 +41,15 @@ var scaleSteps = [...][7]int{
 type harmony struct {
 	tape      pitchTape
 	heads     [2]pitchHead
-	tracker   tracker
-	note      int // the note heard, by its number in MIDI
+	melody    melody
+	heard     float32 // the note, in Hz
+	note      int     // and by its number in MIDI
 	semitones [2]float32
 	level     [2]signal.Smooth
 	dry       signal.Smooth
 }
 
-func newHarmony() Block { return &harmony{tape: newPitchTape(), tracker: newTracker(), note: 60} }
+func newHarmony() Block { return &harmony{tape: newPitchTape(), melody: newMelody(), note: 60} }
 
 // harmonize returns how many semitones a voice is from a note: always on the
 // scale, even when the note is not.
@@ -80,20 +77,21 @@ func (h *harmony) Process(samples, knobs []float32, _ *Context) {
 	h.tape.tune(ratio(max(target[0], target[1])))
 	for i, in := range samples {
 		h.tape.write(in)
-		if h.tracker.next(in) && h.tracker.sure {
+		if h.melody.next(in, h.tape.onsets); h.melody.note != h.heard {
+			h.heard = h.melody.note
 			// a bend has to come well into the next note to change the voices
-			n := 69 + 12*math.Log2(float64(h.tracker.frequency)/440)
-			if math.Abs(n-float64(h.note)) > 0.65 {
-				h.note = int(math.Round(n))
+			n := 69 + 12*signal.Log2(h.heard/440)
+			if off := n - float32(h.note); max(off, -off) > 0.65 {
+				h.note = int(n + 0.5)
 				for v := range target {
 					target[v] = harmonize(h.note, key, scale, int(knobs[2+2*v]+0.5)-7)
 				}
 			}
 		}
-		output := h.dry.Next(knobs[6]/70) * in
+		output := h.dry.Next(knobs[6]/90) * in
 		for v := range h.heads {
 			h.semitones[v] += 0.004 * (target[v] - h.semitones[v])
-			output += h.level[v].Next(knobs[3+2*v]/75) * h.heads[v].next(&h.tape, ratio(h.semitones[v]))
+			output += h.level[v].Next(knobs[3+2*v]/110) * h.heads[v].next(&h.tape, ratio(h.semitones[v]))
 		}
 		samples[i] = output
 	}

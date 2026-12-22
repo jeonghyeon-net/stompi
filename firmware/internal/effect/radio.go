@@ -7,8 +7,8 @@ func init() {
 		About: "A small radio, a phone, a megaphone",
 		New:   func() Block { return newRadio() },
 		Parameters: []Parameter{
-			frequencyKnob("low", "Low", 80, 1200, 450),
-			frequencyKnob("high", "High", 1000, 9000, 2800),
+			frequencyKnob("low", "Low", 80, 1200, 300),
+			frequencyKnob("high", "High", 1000, 9000, 3400),
 			percentKnob("honk", "Honk", 0, 50),
 			{Name: "grit", Title: "Grit", Unit: "dB", Min: 0, Max: 40, Default: 20},
 			percentKnob("fading", "Fading", 0, 40),
@@ -82,7 +82,7 @@ func (r *radio) play(sides [][]float32, knobs []float32) {
 		}
 		honk, in, out := r.honk.Next(knobs[2]/100), r.in.Next(drive), r.out.Next(level)
 		fading, wet := r.fading.Next(knobs[4]/100), r.wet.Next(knobs[5]/100)
-		r.levels[i], r.fades[i], r.wets[i] = 0.75*out, fading, wet
+		r.levels[i], r.fades[i], r.wets[i] = -1.5*out, fading, wet
 		r.ways[i] = 60 + 25*signal.Sine(r.near.Next(0.23)) + 20*signal.Sine(r.far.Next(0.61))
 		for j, samples := range sides {
 			side := &r.sides[j]

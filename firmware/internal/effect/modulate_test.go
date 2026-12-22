@@ -170,6 +170,9 @@ func TestModulationLoudness(t *testing.T) {
 		return sum
 	}
 	for _, name := range mine {
+		if name == "wah" {
+			continue // TestFilterLoudness has it
+		}
 		out := run(t, name, in, 120, nil)
 		if decibels := 10 * math.Log10(power(out)/power(in)); math.Abs(decibels) > 3 {
 			t.Errorf("%s changes the level by %.1f dB", name, decibels)

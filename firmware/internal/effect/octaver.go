@@ -10,7 +10,7 @@ func init() {
 		About: "One and two octaves down, for single notes",
 		New:   newOctaver, Parameters: []Parameter{
 			level("dry", "Dry", -3),
-			level("down", "One down", 3),
+			level("down", "One down", 2),
 			level("down2", "Two down", silent),
 			level("up", "One up", silent),
 			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 6000, Default: 900, Log: true},
@@ -24,10 +24,14 @@ func init() {
 // The idea of the trigger and the divider is in the DAGA 2014 paper
 // https://pub.dega-akustik.de/DAGA_2014/data/articles/000089.pdf. A slower
 // pitch detector only tunes the filter that the trigger listens to, so that
-// harmonics do not trigger it too.
+// harmonics do not trigger it too. Under a chord, which would only sputter, it
+// hums an octave below one note.
 type octaver struct {
 	rumble, hiss             signal.OnePole
-	tracker                  tracker
+	melody                   melody
+	picks                    picks
+	single                   float32 // 1 for a note, 0 for a chord
+	hum                      signal.Oscillator
 	rectified                signal.OnePole
 	one, two                 divider
 	in                       signal.Envelope
@@ -48,7 +52,7 @@ func newOctaver() Block {
 	octaver.up.Tune(30)
 	octaver.rectified.Tune(20)
 	octaver.in.Times(0.002, 0.05)
-	octaver.tracker = newTracker()
+	octaver.melody = newMelody()
 	octaver.one.init()
 	octaver.two.init()
 	octaver.dry.Value = 1
@@ -69,7 +73,7 @@ func (o *octaver) Process(samples, knobs []float32, _ *Context) {
 	o.toneFrequency += settle(0.0016, len(samples)) * (octaves(knobs[4]) - o.toneFrequency)
 	o.tone[0].Tune(hertz(o.toneFrequency), 0.541)
 	o.tone[1].Tune(hertz(o.toneFrequency), 1.307)
-	o.frequency += settle(0.011, len(samples)) * (octaves(o.tracker.frequency) - o.frequency)
+	o.frequency += settle(0.011, len(samples)) * (octaves(o.melody.note) - o.frequency)
 	frequency := hertz(o.frequency)
 	o.one.tune(frequency)
 	o.two.tune(frequency / 2)
@@ -77,7 +81,13 @@ func (o *octaver) Process(samples, knobs []float32, _ *Context) {
 	for i, in := range samples {
 		_, value := o.rumble.Process(in)
 		value, _ = o.hiss.Process(value)
-		o.tracker.next(value)
+		o.picks.next(in)
+		o.melody.next(value, o.picks.onsets)
+		if o.melody.chord {
+			o.single -= 0.002 * o.single
+		} else {
+			o.single += 0.002 * (1 - o.single)
+		}
 		level := o.in.Next(value)
 		// sputters on a fading note are worse than silence
 		if level > 0.0032 { // -50 dB
@@ -94,7 +104,7 @@ func (o *octaver) Process(samples, knobs []float32, _ *Context) {
 		// half a wave has the fundamental of the note even when the note
 		// itself has little of it, as low strings often do
 		_, half := o.rectified.Process(max(value, 0))
-		one := o.one.next(half, value, level)
+		one := o.single*o.one.next(half, value, level) + (1-o.single)*0.6*level*signal.Sine(o.hum.Next(frequency/2))
 		two := o.two.next(one, 0.4*one, level)
 		_, octave := o.up.Process(2 * o.fold.Process(value))
 		sub, _, _ := o.tone[0].Process(o.down.Next(down)*one + 1.5*o.down2.Next(down2)*two)

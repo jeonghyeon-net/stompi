@@ -17,9 +17,9 @@ func init() {
 			milliseconds("attack", "Attack", 50, 8000, 250).with("hold", 0, 1),
 			milliseconds("release", "Release", 20, 5000, 800).with("hold", 0),
 			Parameter{Name: "decay", Title: "Decay", Unit: "s", Min: 0.5, Max: 15, Default: 12, Log: true}.with("hold", 0),
-			percentKnob("motion", "Motion", 0, 40).with("hold", 0, 1),
+			percentKnob("motion", "Motion", 0, 25).with("hold", 0, 1),
 			Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 5000, Default: 2500, Log: true}.with("hold", 0, 1),
-			percentKnob("pad", "Pad", 0, 75).with("hold", 0, 1),
+			percentKnob("pad", "Pad", 0, 50).with("hold", 0, 1),
 			percentKnob("dry", "Dry", 0, 80),
 		}})
 }

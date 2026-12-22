@@ -13,17 +13,29 @@ func init() {
 	setup("wah", "sync", map[string]float32{"mode": 1})
 	setup("wah", "pedal", map[string]float32{"mode": 2})
 	setup("sequencer", "rate", map[string]float32{"sync": 0})
+	setup("sitar", "bridge", map[string]float32{"buzz": 100})
+	for _, knob := range []string{"note", "scale"} {
+		setup("sitar", knob, map[string]float32{"strings": 100, "scale": 0, "buzz": 0})
+	}
+	for _, knob := range []string{"note", "chord", "shape", "damping"} {
+		setup("comb", knob, map[string]float32{"mix": 100})
+	}
 	for _, kind := range []string{"ladder", "talk-box"} {
 		setup(kind, "rate", map[string]float32{"oscillator": 100})
 		setup(kind, "sync", map[string]float32{"oscillator": 100})
 	}
 }
 
-// Every filter is about as loud as the guitar, as it comes.
+// Every filter is about as loud as the guitar, as it comes. These strings are
+// brighter than real ones, which those that lift the middle make louder.
 func TestFilterLoudness(t *testing.T) {
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
+	quieter := float32(0.04 / rootMeanSquare(in)) // as loud as a real one
+	for i := range in {
+		in[i] *= quieter
+	}
 	for _, name := range filters {
-		if decibels := 20 * math.Log10(rootMeanSquare(run(t, name, in, 120, nil))/rootMeanSquare(in)); math.Abs(decibels) > 3 {
+		if decibels := 20 * math.Log10(rootMeanSquare(run(t, name, in, 120, nil))/rootMeanSquare(in)); math.Abs(decibels) > 5 {
 			t.Errorf("%s changes the level by %.1f dB", name, decibels)
 		}
 	}

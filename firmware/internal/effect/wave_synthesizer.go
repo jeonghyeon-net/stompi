@@ -8,13 +8,13 @@ func init() {
 		New:   func() Block { return newWaveSynthesizer() },
 		Parameters: []Parameter{
 			switchKnob("wave", "Wave", 0, "square", "pulse", "fold"),
-			percentKnob("sub-octave", "Sub octave", 0, 50),
-			frequencyKnob("cutoff", "Cutoff", 60, 4000, 200),
+			percentKnob("sub-octave", "Sub octave", 0, 40),
+			frequencyKnob("cutoff", "Cutoff", 60, 4000, 500),
 			percentKnob("resonance", "Resonance", 0, 60),
 			{Name: "envelope", Title: "Envelope", Unit: "octaves", Min: -4, Max: 6, Default: 4},
 			timeKnob("attack", "Attack", 1, 300, 5),
 			timeKnob("decay", "Decay", 30, 2000, 250),
-			{Name: "sustain", Title: "Sustain", Unit: "%", Max: 100, Default: 40},
+			{Name: "sustain", Title: "Sustain", Unit: "%", Max: 100, Default: 60},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -42,11 +42,13 @@ type waveSynthesizerSide struct {
 	loud             signal.Envelope
 	up               bool
 	flip, edge, last float32
+	since, period    int     // frames in this wave, and in the last
+	steady           float32 // how alike they are, from 0 to 1
 }
 
 func newWaveSynthesizer() *waveSynthesizer {
-	waveSynthesizer := &waveSynthesizer{mode: newCrossfade(0), follower: newFollower(), cutoff: signal.Smooth{Value: signal.Log2(200)}, subOctave: signal.Smooth{Value: 0.5},
-		feedback: signal.Smooth{Value: 2.3}, amount: signal.Smooth{Value: 4}, hold: signal.Smooth{Value: 0.4}, wet: signal.Smooth{Value: 1}}
+	waveSynthesizer := &waveSynthesizer{mode: newCrossfade(0), follower: newFollower(), cutoff: signal.Smooth{Value: signal.Log2(500)}, subOctave: signal.Smooth{Value: 0.4},
+		feedback: signal.Smooth{Value: 2.3}, amount: signal.Smooth{Value: 4}, hold: signal.Smooth{Value: 0.6}, wet: signal.Smooth{Value: 1}}
 	for i := range waveSynthesizer.sides {
 		side := &waveSynthesizer.sides[i]
 		side.loud.Times(0.002, 0.08)
@@ -69,7 +71,7 @@ func (b *waveSynthesizer) ProcessStereo(left, right, knobs []float32, context *C
 func wave(kind int, sample float32) float32 {
 	switch kind {
 	case 0:
-		return signal.Tanh(8 * sample)
+		return signal.Tanh(6 * sample)
 	case 1:
 		return signal.Tanh(10 * (sample - 0.45))
 	}
@@ -105,18 +107,26 @@ func (b *waveSynthesizer) play(sides [][]float32, knobs []float32) {
 			low, _ = side.second.Process(low)
 			// what is quieter than -60 dB is not a note
 			normal := 2 * low / (loud + 0.001)
+			side.since++
 			if side.up && normal < -0.2 {
 				side.up = false
 			} else if !side.up && normal > 0.2 {
 				side.up, side.flip = true, -side.flip
+				// a chord has no period, and a sub octave of it would only rumble
+				want := float32(0)
+				if r := float32(side.since) / float32(side.period+1); r > 0.9 && r < 1.1 {
+					want = 1
+				}
+				side.steady += 0.15 * (want - side.steady)
+				side.since, side.period = 0, side.since
 			}
-			side.edge += 0.05 * (side.flip - side.edge)
+			side.edge += 0.05 * (side.flip*side.steady*side.steady - side.edge)
 			// so little is left above the filters that a line between two
 			// frames is enough
-			u, v := b.wave(0.5*(side.last+normal), part)+1.6*sub*side.edge, b.wave(normal, part)+1.6*sub*side.edge
+			u, v := b.wave(0.5*(side.last+normal), part)+2.2*sub*side.edge, b.wave(normal, part)+2.2*sub*side.edge
 			side.last = normal
 			side.doubled[2*i], side.doubled[2*i+1] = side.ladder.process(0.5*u, tuned), side.ladder.process(0.5*v, tuned)
-			side.level[i] = 2.2 * loud
+			side.level[i] = 1.9 * loud
 		}
 	}
 	for j, samples := range sides {

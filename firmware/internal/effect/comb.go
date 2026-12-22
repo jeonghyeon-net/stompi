@@ -13,11 +13,11 @@ func init() {
 		Parameters: []Parameter{
 			noteParameter,
 			switchKnob("octave", "Octave", 1, "low", "middle", "high"),
-			switchKnob("chord", "Chord", 3, "unison", "octaves", "fifths", "major", "minor", "fourths"),
+			switchKnob("chord", "Chord", 2, "unison", "octaves", "fifths", "major", "minor", "fourths"),
 			switchKnob("shape", "Shape", 0, "full", "hollow"),
 			{Name: "decay", Title: "Decay", Unit: "s", Min: 0.1, Max: 10, Default: 2, Log: true},
 			frequencyKnob("damping", "Damping", 1200, 16000, 6000),
-			percentKnob("mix", "Mix", 0, 75),
+			percentKnob("mix", "Mix", 0, 50),
 		}})
 }
 
@@ -37,7 +37,7 @@ type comb struct {
 }
 
 func newComb() *comb {
-	comb := &comb{wet: signal.Smooth{Value: 0.75}}
+	comb := &comb{wet: signal.Smooth{Value: 0.5}}
 	comb.low.Tune(60)
 	for i := range comb.strings {
 		comb.strings[i] = newResonator()
@@ -84,7 +84,7 @@ func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		}
 		a, z := out[0]+0.3*out[1], out[1]+0.3*out[0]
 		wet := b.wet.Next(knobs[6] / 100)
-		left[i] = blend(left[i], 2*level*signal.Tanh(a), wet)
-		right[i] = blend(right[i], 2*level*signal.Tanh(z), wet)
+		left[i] = blend(left[i], 0.85*level*soft(a), wet)
+		right[i] = blend(right[i], 0.85*level*soft(z), wet)
 	}
 }

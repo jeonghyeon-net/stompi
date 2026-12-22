@@ -300,8 +300,9 @@ func subtle(name string) float64 {
 	return 1
 }
 
-// neutral are the kinds that do nothing until a knob is turned, as they should.
-var neutral = map[string]bool{"level": true, "graphic-equalizer": true, "parametric-equalizer": true}
+// neutral are the kinds that do nothing until a knob is turned, or only for a
+// moment, as they should.
+var neutral = map[string]bool{"level": true, "graphic-equalizer": true, "parametric-equalizer": true, "bend": true}
 
 func (k *Kind) index(name string) int {
 	for i, parameter := range k.Parameters {

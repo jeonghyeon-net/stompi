@@ -23,12 +23,11 @@ func init() {
 // synthesizer plays two oscillators and a sub through a resonant filter, at the
 // pitch and the level of the note that comes in. Each pick sweeps the filter.
 type synthesizer struct {
-	tracker    tracker
+	melody     melody
 	picks      picks
 	onsets     int
 	level      signal.Envelope
 	open       bool
-	lost       int  // frames since the note was last sure
 	fresh      bool // a string was just picked
 	gain       float32
 	note       float32 // log2 of the pitch, gliding
@@ -44,7 +43,7 @@ type synthesizer struct {
 }
 
 func newSynthesizer() Block {
-	synthesizer := &synthesizer{tracker: newTracker(), note: octaves(220), wave: newCrossfade(0)}
+	synthesizer := &synthesizer{melody: newMelody(), note: octaves(220), wave: newCrossfade(0)}
 	synthesizer.cutoff.Value = octaves(500)
 	synthesizer.level.Times(0.002, 0.08)
 	return synthesizer
@@ -90,7 +89,7 @@ func oscillate(wave int, phase, step float32) float32 {
 func (s *synthesizer) Process(samples, knobs []float32, _ *Context) {
 	s.wave.set(knobs[0])
 	octave := float32(int(knobs[1]+0.5) - 1)
-	wet, dry := balance(knobs[10])
+	wet, dry := even(knobs[10])
 	fall := 1 / (knobs[7] / 1000 * Rate)
 	rise := 1 / (knobs[8] / 1000 * Rate)
 	glide := 3 / (knobs[9] / 1000 * Rate)
@@ -99,22 +98,17 @@ func (s *synthesizer) Process(samples, knobs []float32, _ *Context) {
 		if s.onsets != s.picks.onsets {
 			s.onsets, s.fresh = s.picks.onsets, true
 		}
-		s.tracker.next(in)
+		s.melody.next(in, s.picks.onsets)
 		level := s.level.Next(in)
-		if s.lost++; s.tracker.sure {
-			s.lost = 0
-		}
-		if level > 0.004 && s.lost == 0 {
-			if !s.open {
-				s.note = octaves(s.tracker.frequency)
-			}
-			s.open = true
-		} else if level < 0.0015 || s.lost > Rate/8 {
+		if level > 0.004 && !s.open && !s.melody.fresh {
+			s.note, s.open = octaves(s.melody.note), true
+		} else if level < 0.0015 {
 			s.open = false
 		}
 		switch {
-		case s.fresh: // the last note makes room in 3 ms at most
-			if s.gain = max(s.gain-1.0/(0.003*Rate), 0); s.gain == 0 {
+		case s.fresh && s.melody.fresh && s.melody.chord: // a chord strummed on goes on
+		case s.fresh: // the last note makes room until the next is known
+			if s.gain = max(s.gain-1.0/(0.003*Rate), 0); s.gain == 0 && !s.melody.fresh {
 				s.fresh, s.sweep = false, 1
 			}
 		case s.open:
@@ -126,7 +120,7 @@ func (s *synthesizer) Process(samples, knobs []float32, _ *Context) {
 			samples[i] = s.dry.Next(dry) * in
 			continue
 		}
-		s.note += min(glide, 1) * (signal.Log2(s.tracker.frequency) - s.note)
+		s.note += min(glide, 1) * (signal.Log2(s.melody.note) - s.note)
 		s.sweep -= fall * s.sweep
 		step := signal.Exp2(s.note+octave) / Rate
 		apart := signal.Exp2(s.cents.Next(knobs[3]) / 2400)
@@ -149,6 +143,6 @@ func (s *synthesizer) Process(samples, knobs []float32, _ *Context) {
 		frequency := signal.Exp2(s.cutoff.Next(signal.Log2(knobs[4])) + 5*s.top.Next(knobs[6]/100)*s.sweep)
 		s.filter.Tune(min(frequency, 18000), 0.6+8*s.resonance.Next(knobs[5]/100)*s.resonance.Value)
 		output, _, _ = s.filter.Process(output)
-		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*0.9*level*s.gain*signal.Tanh(0.5*output)
+		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*1.4*level*s.gain*signal.Tanh(0.5*output)
 	}
 }

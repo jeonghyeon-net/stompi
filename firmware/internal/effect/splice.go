@@ -17,9 +17,10 @@ import (
 const (
 	tapeSize  = 4096             // frames
 	coarse    = 8                // frames to one of the copy on which a search begins
-	farthest  = Rate * 36 / 1000 // the longest jump
+	farthest  = Rate * 50 / 1000 // the longest jump
 	compared  = Rate * 15 / 1000 // how much sound a search compares
-	jumpFade  = Rate / 125
+	jumpFade  = Rate / 80
+	fastFade  = Rate / 125 // at an octave up, where a head runs out sooner
 	onsetFade = Rate / 400
 	nearest   = 3 // frames ago that a head may read
 )
@@ -61,11 +62,15 @@ func (t *pitchTape) write(sample float32) {
 }
 
 // picks tells when a string is picked: the highs are all at once much louder
-// than they were.
+// than they were. What they were stays at its tops for a while, since strings
+// that beat against each other come and go too, and next to the whole sound a
+// pick is never as faint as a finger that rubs a string.
 type picks struct {
 	last       float32
 	fast, slow float32 // the power of the highs, now and lately
-	since      int     // frames since a pick
+	whole      float32 // the power of everything
+	since      int     // frames since a string was last hit
+	gap        int     // and since that counted as a pick
 	onsets     int     // how many there were
 }
 
@@ -73,11 +78,21 @@ func (p *picks) next(sample float32) {
 	d := sample - p.last
 	p.last = sample
 	p.fast += 0.03 * (d*d - p.fast)
-	p.slow += 0.00125 * (p.fast - p.slow)
-	if p.since++; (p.since > Rate/25 || p.onsets == 0) && p.fast > 6*p.slow+1e-9 {
+	p.whole += 0.003 * (sample*sample - p.whole)
+	p.since++
+	p.gap++
+	if p.fast > 4*p.slow+1e-9 && p.fast > 0.0035*p.whole {
 		p.since = 0
-		p.onsets++
+		if p.gap > Rate/25 || p.onsets == 0 {
+			p.gap = 0
+			p.onsets++
+		}
 	}
+	pace := float32(0.0003)
+	if p.fast > p.slow {
+		pace = 0.00125
+	}
+	p.slow += pace * (p.fast - p.slow)
 }
 
 // read returns the sound from frames ago, by a cubic Hermite curve.
@@ -136,7 +151,7 @@ func (h *pitchHead) jump(to, alike, frames float32) {
 
 // runway is how many frames a fast head has to stay behind for a fade.
 func runway(drift float32) (frames, fade float32) {
-	fade = min(jumpFade, jumpFade/-drift)
+	fade = min(jumpFade, fastFade/-drift)
 	return nearest - drift*fade, fade
 }
 
@@ -237,6 +252,12 @@ func loudest(samples []float32) (at int) {
 		}
 	}
 	return at
+}
+
+// even returns the gains of the wet and the dry sound for a mix in percent. Two
+// pitches are never alike, so together they are as loud at every mix.
+func even(percent float32) (wet, dry float32) {
+	return float32(math.Sqrt(float64(percent / 100))), float32(math.Sqrt(float64(1 - percent/100)))
 }
 
 // ratio returns how much faster a sound plays that is semitones higher.

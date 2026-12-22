@@ -9,7 +9,7 @@ func init() {
 		Parameters: []Parameter{
 			switchKnob("type", "Type", 0, filterTypes...),
 			switchKnob("direction", "Direction", 0, "up", "down"),
-			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 6},
+			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 9},
 			frequencyKnob("frequency", "Frequency", 60, 1000, 160),
 			{Name: "range", Title: "Range", Unit: "octaves", Min: 0.5, Max: 6, Default: 4.5},
 			resonanceKnob("peak", "Peak", 16, 7),
@@ -27,16 +27,16 @@ func init() {
 // bite on, and again on its way out, both at twice the rate.
 type autoWah struct {
 	follower
-	filter                                           typed
-	over                                             [2]signal.Twice
-	doubled                                          [2][2 * MaxFrames]float32
-	wets                                             [MaxFrames]float32
-	sensitivity, direction, base, span, in, out, wet signal.Smooth
+	filter                                      typed
+	over                                        [2]signal.Twice
+	doubled                                     [2][2 * MaxFrames]float32
+	wets                                        [MaxFrames]float32
+	sensitivity, direction, base, span, in, wet signal.Smooth
 }
 
 func newAutoWah() *autoWah {
-	return &autoWah{follower: newFollower(), filter: newTyped(0, 7), sensitivity: signal.Smooth{Value: 2},
-		base: signal.Smooth{Value: signal.Log2(160)}, span: signal.Smooth{Value: 4.5}, in: signal.Smooth{Value: 4}, out: signal.Smooth{Value: makeup(4)}, wet: signal.Smooth{Value: 1}}
+	return &autoWah{follower: newFollower(), filter: newTyped(0, 7), sensitivity: signal.Smooth{Value: 8.5},
+		base: signal.Smooth{Value: signal.Log2(160)}, span: signal.Smooth{Value: 4.5}, in: signal.Smooth{Value: 4}, wet: signal.Smooth{Value: 1}}
 }
 
 func (a *autoWah) Process(samples, knobs []float32, context *Context) {
@@ -49,7 +49,6 @@ func (a *autoWah) ProcessStereo(left, right, knobs []float32, context *Context) 
 func (a *autoWah) play(sides [][]float32, knobs []float32) {
 	a.times(knobs[6], knobs[7])
 	kind, sensitivity, base, drive := choice(knobs[0], 3), 3*signal.Gain(knobs[2]), signal.Log2(knobs[3]), signal.Gain(knobs[8])
-	level := makeup(drive)
 	for s, samples := range sides {
 		a.over[s].Up(a.doubled[s][:], samples)
 	}
@@ -59,7 +58,8 @@ func (a *autoWah) play(sides [][]float32, knobs []float32) {
 		frequency := signal.Exp2(a.base.Next(base) + t*a.span.Next(knobs[4]))
 		// at twice the rate, half the frequency
 		a.filter.tune(0.5*min(frequency, 12000), knobs[5], kind)
-		in, out := a.in.Next(drive), 1.6*a.out.Next(level)
+		in := a.in.Next(drive)
+		out := 1.35 * makeup(in)
 		for s := range sides {
 			pair := a.doubled[s][2*i : 2*i+2]
 			for j, v := range pair {

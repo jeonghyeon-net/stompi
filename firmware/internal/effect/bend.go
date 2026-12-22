@@ -9,11 +9,11 @@ func init() {
 	register(&Kind{Name: "bend", Title: "Pitch Bend", Group: "pitch",
 		About: "Bends whole chords from heel to toe",
 		New:   newBend, Parameters: []Parameter{
-			semitones("heel", "Heel", 0),
-			semitones("toe", "Toe", 12),
+			semitones("heel", "Heel", -3),
+			semitones("toe", "Toe", 0),
 			percentKnob("position", "Position", 0, 0).with("auto", 0),
-			switchKnob("auto", "On each pick", 3, "stay", "heel to toe", "toe to heel", "there and back"),
-			Parameter{Name: "glide", Title: "Glide", Unit: "ms", Min: 20, Max: 1500, Default: 350, Log: true}.with("auto", 1, 2, 3),
+			switchKnob("auto", "On each pick", 1, "stay", "heel to toe", "toe to heel", "there and back"),
+			Parameter{Name: "glide", Title: "Glide", Unit: "ms", Min: 20, Max: 1500, Default: 220, Log: true}.with("auto", 1, 2, 3),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -36,7 +36,7 @@ func newBend() Block { return &treadle{tape: newPitchTape(), way: 1} }
 func (b *treadle) Process(samples, knobs []float32, _ *Context) {
 	auto := int(knobs[3] + 0.5)
 	step := 1000 / (knobs[4] * Rate)
-	wet, dry := balance(knobs[5])
+	wet, dry := even(knobs[5])
 	if !b.started {
 		b.started = true
 		b.at, b.wet.Value, b.dry.Value = knobs[2]/100, wet, dry
