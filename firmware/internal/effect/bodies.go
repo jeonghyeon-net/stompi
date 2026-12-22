@@ -63,10 +63,13 @@ func init() {
 		body.recipe = &recipe{
 			sides: 2,
 			knobs: []int{1, 3},
-			room:  func(taps int) (least, most int) { return taps / 8, 2 * taps },
-			taps:  func(taps int, knobs shape) int { return int(float32(taps) * knobs[0] / 100) },
+			room:  func(taps int) (least, most int) { return taps, taps },
+			taps:  func(taps int, _ shape) int { return taps },
 			make: func(response []float32, knobs shape, _ *impulse) []float32 {
-				resized := signal.Resample(response, float64(100/knobs[0]))
+				// all are as long, so that one goes over to the next without a click
+				resized := make([]float32, len(response))
+				copy(resized, signal.Resample(response, float64(100/knobs[0])))
+				end(resized)
 				// the less it rings, the sooner all of it dies
 				fall, power := math.Exp(-float64(100/knobs[1]-1)*12/Rate/float64(knobs[0]/100)), 1.0
 				for i := range resized {
@@ -104,10 +107,16 @@ func (b *body) response() []float32 {
 			response[i] += float32(sine)
 		}
 	}
-	for i := range response {
-		response[i] *= curve(min(float32(taps-i)/(taps/4), 1))
-	}
+	end(response)
 	return response
+}
+
+// end fades the last quarter of a response out.
+func end(response []float32) {
+	quarter := len(response) / 4
+	for i := range quarter {
+		response[len(response)-1-i] *= curve(float32(i) / float32(quarter))
+	}
 }
 
 // unit makes a response as loud as every other, as strings hear it, which have most of
