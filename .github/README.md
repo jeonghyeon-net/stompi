@@ -43,7 +43,7 @@ The Pisound has two knobs: **GAIN** sets how loud your guitar goes in, and **VOL
 ## What it does
 
 - 108 effects of its own: 17 drives and fuzzes, 8 amps and a speaker cabinet with a microphone to place, 13 delays, 14 reverbs, 17 modulations, 10 pitch effects and synths, 10 filters, 9 for dynamics, 4 equalizers, a looper and more.
-- Models of real amps and pedals from [TONE3000](https://www.tone3000.com), in every format of Neural Amp Modeler (A1 and A2), and impulse responses of cabinets and rooms, up to 30 seconds long.
+- Models of real amps and pedals from [TONE3000](https://www.tone3000.com), in every format of Neural Amp Modeler (A1, A2 and custom), AIDA-X and Proteus, and impulse responses of cabinets and rooms, up to 30 seconds long.
 - Up to 16 blocks in any order, and 128 presets.
 - 1.3 ms from the converter to the converter, 0.7 ms more for each further core that a big rig takes.
 - A tuner that finds any string by itself.
