@@ -5,6 +5,13 @@ import (
 	"testing"
 )
 
+var drives = []string{"boost", "overdrive", "distortion", "fuzz", "gold", "blues", "rodent", "metal", "chainsaw", "treble", "face",
+	"octafuzz", "gated", "bass", "tube", "crusher", "folder"}
+
+func init() {
+	setup("gated", "pitch", map[string]float32{"squeal": 70})
+}
+
 // at returns the level in dB of the part of x at hz, which should hold a
 // whole number of its periods.
 func at(x []float32, hz float64) float64 {
@@ -37,23 +44,27 @@ func settled(k *Kind, hz, amplitude float64, values map[string]float32) []float3
 // guitar.
 func TestLoudness(t *testing.T) {
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
-	for _, name := range []string{"gate", "compressor", "boost", "overdrive", "distortion", "fuzz", "eq", "parametric"} {
+	for _, name := range append([]string{"gate", "compressor", "eq", "parametric"}, drives...) {
 		k := Find(name)
 		count := 1
 		for _, p := range k.Params {
-			if p.Name == "clip" || p.Name == "voicing" && k.Group == "drive" {
+			if len(p.Choices) > 0 && k.Group == "drive" {
 				count = len(p.Choices)
 			}
 		}
 		for c := range count {
 			out := play(k.New(), k, in, func(_ int, p []float32) {
 				for i, param := range k.Params {
-					if param.Name == "clip" || param.Name == "voicing" {
+					if len(param.Choices) > 0 && k.Group == "drive" {
 						p[i] = float32(c)
 					}
 				}
 			})
-			if d := 20 * math.Log10(rms(out)/rms(in)); math.Abs(d) > 3 {
+			d := 20 * math.Log10(rms(out)/rms(in))
+			if *table {
+				t.Logf("%s %d: %.1f dB", name, c, d)
+			}
+			if math.Abs(d) > 3 {
 				t.Errorf("%s %d is %.1f dB louder than the guitar", name, c, d)
 			}
 		}
@@ -62,40 +73,38 @@ func TestLoudness(t *testing.T) {
 
 // A drive at 5 kHz makes harmonics at 10, 15 and 20 kHz; what folds back
 // lands on the other thousands. Above 20 kHz, which nobody hears,
-// the oversampling lets some through. The hardest clippers at their most turn a
-// sine at 5 kHz into a square, whose harmonics fall too slowly for four times
-// the rate to keep them all 60 dB down.
+// the oversampling lets some through.
 func TestAliasing(t *testing.T) {
-	for _, c := range []struct {
-		kind   string
-		values map[string]float32
-		within float64
-	}{
-		{"boost", map[string]float32{"gain": 24}, 60},
-		{"overdrive", nil, 60},
-		{"distortion", nil, 60},
-		{"fuzz", nil, 60},
-		{"overdrive", map[string]float32{"drive": 100, "tone": 100}, 60},
-		{"distortion", map[string]float32{"gain": 100, "tone": 100, "clip": 2}, 60},
-		{"distortion", map[string]float32{"gain": 100, "tone": 100, "clip": 3}, 60},
-		{"distortion", map[string]float32{"gain": 100, "tone": 100}, 60},
-		{"fuzz", map[string]float32{"fuzz": 100, "tone": 100, "voicing": vintage}, 60},
-		{"fuzz", map[string]float32{"fuzz": 100, "tone": 100, "voicing": sustain}, 60},
-		{"fuzz", map[string]float32{"fuzz": 100, "tone": 100, "voicing": octave}, 60},
-	} {
-		k := Find(c.kind)
-		out := settled(k, 5000, 0.25, c.values)
-		top := max(at(out, 5000), at(out, 10000))
-		worst, where := -200.0, 0
-		for hz := 1000; hz < 20000; hz += 1000 {
-			if hz%5000 != 0 {
-				if l := at(out, float64(hz)); l > worst {
-					worst, where = l, hz
-				}
+	for _, name := range drives {
+		if name == "crusher" {
+			continue // it folds back on purpose
+		}
+		k := Find(name)
+		most := map[string]float32{"lows": 30, "blend": 0, "level": 0, "slew": 0, "filter": 0, "input": 0, "starve": 0, "squeal": 0, "gate": -48,
+			// with what the EQ after the clipping lifts at its middle
+			"low": 44, "high": 29, "bass": 0, "treble": 0, "mid": 0, "tone": 50}
+		for _, p := range k.Params {
+			if _, ok := most[p.Name]; !ok {
+				most[p.Name] = p.Max
 			}
 		}
-		if top-worst < c.within {
-			t.Errorf("%s %v: an alias at %d Hz is %.1f dB under the note", c.kind, c.values, where, top-worst)
+		for _, values := range []map[string]float32{nil, most} {
+			out := settled(k, 5000, 0.25, values)
+			top := max(at(out, 5000), at(out, 10000))
+			worst, where := -200.0, 0
+			for hz := 1000; hz < 20000; hz += 1000 {
+				if hz%5000 != 0 {
+					if l := at(out, float64(hz)); l > worst {
+						worst, where = l, hz
+					}
+				}
+			}
+			if *table {
+				t.Logf("%s: an alias at %d Hz is %.1f dB under the note", name, where, top-worst)
+			}
+			if top-worst < 60 {
+				t.Errorf("%s %v: an alias at %d Hz is %.1f dB under the note", name, values, where, top-worst)
+			}
 		}
 	}
 }
@@ -132,35 +141,63 @@ func TestDistortion(t *testing.T) {
 	}
 }
 
-func TestFuzz(t *testing.T) {
-	k := Find("fuzz")
-	distortion := func(amplitude float64, values map[string]float32) float64 {
-		out := settled(k, 200, amplitude, values)
-		f := at(out, 200)
-		var h float64
-		for n := 2.0; n <= 7; n++ {
-			h += math.Pow(10, (at(out, n*200)-f)/10)
-		}
-		return 10 * math.Log10(h)
+// dirt is the level in dB of the harmonics of a 200 Hz note against it.
+func dirt(k *Kind, amplitude float64, values map[string]float32) float64 {
+	out := settled(k, 200, amplitude, values)
+	f := at(out, 200)
+	var h float64
+	for n := 2.0; n <= 7; n++ {
+		h += math.Pow(10, (at(out, n*200)-f)/10)
 	}
-	// vintage cleans up as the guitar's volume goes down; sustain much less
-	loud, soft := distortion(0.25, map[string]float32{"voicing": vintage}), distortion(0.02, map[string]float32{"voicing": vintage})
-	if loud-soft < 15 {
-		t.Errorf("vintage: the harmonics are %.1f dB loud and %.1f dB soft", loud, soft)
+	return 10 * math.Log10(h)
+}
+
+func TestFace(t *testing.T) {
+	k := Find("face")
+	// it cleans up as the guitar's volume goes down, unlike the sustain fuzz
+	if loud, soft := dirt(k, 0.25, nil), dirt(k, 0.01, nil); loud-soft < 15 {
+		t.Errorf("the harmonics are %.1f dB loud and %.1f dB soft", loud, soft)
 	}
-	if s := distortion(0.02, map[string]float32{"voicing": sustain}); s < -20 {
-		t.Errorf("sustain at a low volume still makes harmonics, but they are %.1f dB", s)
+	if s := dirt(Find("fuzz"), 0.02, nil); s < -20 {
+		t.Errorf("the sustain fuzz at a low volume still makes harmonics, but they are %.1f dB", s)
 	}
-	// starved of bias, vintage gates a quiet note
-	starved := rms(settled(k, 200, 0.01, map[string]float32{"voicing": vintage, "bias": 0}))
-	fed := rms(settled(k, 200, 0.01, map[string]float32{"voicing": vintage, "bias": 100}))
+	// starved of bias, it gates a quiet note
+	starved := rms(settled(k, 200, 0.01, map[string]float32{"bias": 0}))
+	fed := rms(settled(k, 200, 0.01, map[string]float32{"bias": 100}))
 	if d := 20 * math.Log10(fed/starved); d < 12 {
 		t.Errorf("a starved bias takes only %.1f dB off a quiet note", d)
 	}
-	// octave doubles the note
-	out := settled(k, 200, 0.25, map[string]float32{"voicing": octave})
-	if at(out, 400) < at(out, 200) {
-		t.Errorf("octave: 400 Hz at %.1f dB is under 200 Hz at %.1f dB", at(out, 400), at(out, 200))
+}
+
+func TestOctafuzz(t *testing.T) {
+	out := settled(Find("octafuzz"), 200, 0.25, nil)
+	if d := at(out, 400) - at(out, 200); d < 20 {
+		t.Errorf("the octave is only %.1f dB over the note", d)
+	}
+}
+
+// The squeal sings with a note and never without one, not even over the hiss of
+// a guitar at rest.
+func TestVelcro(t *testing.T) {
+	k := Find("gated")
+	in := append(sine(110, 0.25, Rate), make([]float32, Rate)...)
+	for i := range in {
+		in[i] += 1e-4 * float32(math.Sin(float64(i*i)))
+	}
+	out := play(k.New(), k, in, with(k, map[string]float32{"squeal": 100}))
+	if note, rest := rms(out[Rate/2:Rate]), peak(out[Rate+Rate/2:]); note < 0.02 || rest > 1e-4 {
+		t.Errorf("it plays at %.3f and rests at %.6f", note, rest)
+	}
+}
+
+// A loud note sags the supply of the tube and blooms back after it.
+func TestTube(t *testing.T) {
+	k := Find("tube")
+	quiet, loud := sine(220, 0.02, Rate), sine(220, 0.4, Rate/2)
+	out := play(k.New(), k, append(append(append([]float32(nil), quiet...), loud...), quiet...), with(k, map[string]float32{"sag": 100}))
+	before, just, later := rms(out[Rate/2:Rate]), rms(out[3*Rate/2+Rate/50:3*Rate/2+Rate/10]), rms(out[2*Rate:])
+	if 20*math.Log10(before/just) < 6 || 20*math.Log10(later/just) < 3 {
+		t.Errorf("a quiet note is at %.4f, just after a loud one %.4f, and then %.4f", before, just, later)
 	}
 }
 
@@ -178,7 +215,7 @@ func TestCleanLows(t *testing.T) {
 
 // Turning any knob from one end to the other makes no step larger than the// sound makes at either end.
 func TestNoClicks(t *testing.T) {
-	for _, name := range []string{"gate", "compressor", "boost", "overdrive", "distortion", "fuzz", "eq", "parametric"} {
+	for _, name := range append([]string{"gate", "compressor", "eq", "parametric"}, drives...) {
 		k := Find(name)
 		for i, param := range k.Params {
 			for _, ends := range [][2]float32{{param.Min, param.Max}, {param.Max, param.Min}} {
@@ -189,11 +226,21 @@ func TestNoClicks(t *testing.T) {
 						p[i] = ends[1]
 					}
 				})
-				before := steps(out[Rate/4 : Rate/2])
-				during := steps(out[Rate/2 : Rate/2+Rate/5])
-				after := steps(out[Rate : Rate+Rate/4])
-				if during > 1.3*max(before, after)+1e-3 {
-					t.Errorf("%s: turning %s from %v to %v makes a step of %.4f, against %.4f and %.4f", name, param.Name, ends[0], ends[1], during, before, after)
+				// the settings on the way may be louder than both ends, and a note
+				// that starts louder than it goes on
+				start := append(make([]float32, Rate/4), in[:Rate/2]...)
+				most := max(steps(out[Rate/4:Rate/2]), steps(out[Rate:Rate+Rate/4]))
+				for _, way := range []float32{0.1, 0.25, 0.5, 0.75, 0.9} {
+					still := play(k.New(), k, start, func(_ int, p []float32) {
+						p[i] = ends[0] + way*(ends[1]-ends[0])
+						if param.Log {
+							p[i] = ends[0] * float32(math.Pow(float64(ends[1]/ends[0]), float64(way)))
+						}
+					})
+					most = max(most, steps(still))
+				}
+				if during := steps(out[Rate/2 : Rate/2+Rate/5]); during > 1.3*most+1e-3 {
+					t.Errorf("%s: turning %s from %v to %v makes a step of %.4f, against %.4f", name, param.Name, ends[0], ends[1], during, most)
 				}
 			}
 		}

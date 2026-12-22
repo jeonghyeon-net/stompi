@@ -1,0 +1,52 @@
+package effect
+
+import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+
+func init() {
+	register(&Kind{Name: "rodent", Title: "Hard Distortion", Group: "drive", New: newRodent,
+		Params: driveParams(percentKnob("gain", "Gain", 0, 70), percentKnob("filter", "Filter", 0, 25), percentKnob("slew", "Slew", 0, 20))})
+}
+
+// rodent is an old op-amp with far too much gain and diodes to ground, after
+// Yeh's thesis: two legs, from 60 Hz and from 1.5 kHz, feed the gain, and the
+// amplifier's band narrows as the gain rises. It is slow, too: it cannot move
+// faster than its slew rate, which turns fast waves into triangles, the more so
+// the higher the slew knob. The filter closes from bright to dark.
+type rodent struct {
+	drive
+	leg1, leg2, width, dull dsp.OnePole
+	filter                  section
+	gain, slew              dsp.Smooth
+	at                      float32
+	clip                    dsp.Clip
+}
+
+func newRodent() Block {
+	return &rodent{leg1: pole(60, 1), leg2: pole(1539, 1), dull: pole(8000, 4)}
+}
+
+func (r *rodent) Process(x, p []float32, _ *Context) {
+	r.filter.aim(lowPass, turned(p[1], 14000, 475), 0.6, 0)
+	// the resistance of the gain knob, from 100 Ω to 100 kΩ, over the legs'
+	ohms := turned(p[0], 1000, 100e3)
+	r.part(x, p)
+	// an op-amp of 1 MHz gain-bandwidth
+	r.width.Tune(1e6 / (1 + r.gain.Value*(1.0/560+1.0/47)))
+	for i, v := range x {
+		g := r.gain.Next(ohms)
+		_, h1 := r.leg1.Process(v)
+		_, h2 := r.leg2.Process(v)
+		x[i], _ = r.width.Process(2 * (v + g*(h1/560+h2/47)))
+	}
+	v := r.up(x)
+	r.clip.Process(v)
+	r.dull.LowPass(v)
+	most := turned(p[2], 1, 0.006)
+	for i, to := range v {
+		r.at += r.slew.Next(most) * dsp.Bent(to-r.at)
+		v[i] = r.at
+	}
+	r.down(x, v)
+	filtered(x, &r.filter)
+	r.join(x, p, -23)
+}
