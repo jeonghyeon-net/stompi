@@ -309,6 +309,13 @@ func (a *adjusted) run(x []float32, xs int, y []float32, ys, frames int) {
 	}
 }
 
+func (a *adjusted) follow(from net) bool {
+	if other, ok := from.(*adjusted); ok {
+		return a.net.follow(other.net)
+	}
+	return a.net.follow(nil)
+}
+
 func (a *adjusted) settle(x []float32) []float32 {
 	y := a.net.settle(x)
 	if a.skip {

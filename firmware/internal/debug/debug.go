@@ -11,7 +11,7 @@ type Sound interface {
 	Load() (mean, most float32)
 	Faults() uint64
 	Input() float32
-	Crew() (alone uint64, held float32)
+	Crew() (alone uint64, held float32, fetches uint64)
 }
 
 type Debug struct {

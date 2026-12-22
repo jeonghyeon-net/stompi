@@ -135,6 +135,18 @@ func TestEngineSilence(t *testing.T) {
 	if run(2, 0.1); e.Silence() != 0 {
 		t.Errorf("a note is %v of silence", e.Silence())
 	}
+	e.Use(&Chain{Slots: []*Slot{NewSlot(1, &Kind{}, drone{}, true, nil)}}, false)
+	if run(Rate/Frames, 0); e.Silence() != 0 {
+		t.Errorf("a drone is %v of silence", e.Silence())
+	}
+}
+
+type drone struct{}
+
+func (drone) Process(x, _ []float32, _ *Context) {
+	for i := range x {
+		x[i] = 0.1
+	}
 }
 
 func TestEngineMute(t *testing.T) {

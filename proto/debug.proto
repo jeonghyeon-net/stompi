@@ -21,4 +21,6 @@ message DebugReport {
   float held = 9; // the longest that it waited for another core since the last report, in blocks
   uint64 memory = 10; // bytes in use, with those that are garbage
   uint64 collections = 11; // of garbage, since the start
+  float pause = 12; // the longest that it stopped every core since the start, in ms
+  uint64 fetches = 13; // blocks that were silent while the cores fetched a new chain
 }

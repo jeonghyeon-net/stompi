@@ -6,6 +6,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/jeonghyeon-net/go-raspi5/board"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/pisound"
 )
@@ -21,6 +22,7 @@ func (s *Sound) Play() error {
 		return err
 	}
 	s.stream.Store(stream)
+	board.Reserve()
 	block := make([]int32, 2*frames)
 	// the converters set the rate, so it is measured once to be sure of it
 	start, counted := time.Now(), 0
@@ -53,11 +55,12 @@ func (s *Sound) Load() (mean, most float32) { return s.engine.Load() }
 // Input is the loudest input since the last Load, from 0 to 1.
 func (s *Sound) Input() float32 { return s.engine.Input() }
 
-// Crew returns how many stages the audio loop had to do for its helpers, and
-// the longest that it waited for one, in blocks.
-func (s *Sound) Crew() (alone uint64, held float32) { return s.engine.Crew() }
+// Crew returns how many stages the audio loop had to do for its helpers, the
+// longest that it waited for one, in blocks, and how many blocks were silent
+// while the cores fetched a chain.
+func (s *Sound) Crew() (alone uint64, held float32, fetches uint64) { return s.engine.Crew() }
 
-// Silence is for how long the guitar has not been played.
+// Silence is for how long the guitar has not been played, and nothing has rung on.
 func (s *Sound) Silence() time.Duration { return s.engine.Silence() }
 
 // Faults counts the blocks in which the effects made a number that is not one.

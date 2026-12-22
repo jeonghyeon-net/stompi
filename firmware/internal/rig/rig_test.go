@@ -9,7 +9,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/midi"
+	protobuf "google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
@@ -268,6 +271,39 @@ func TestFiles(t *testing.T) {
 	}
 }
 
+// A download does not run ahead of what the rig reads, which it does slowly while
+// the pedal is full.
+func TestGently(t *testing.T) {
+	const size = 1 << 20
+	var sent atomic.Int64
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		for range size >> 10 {
+			n, _ := w.Write(make([]byte, 1<<10))
+			sent.Add(int64(n))
+		}
+	}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
+	transport := web.Transport.(*http.Transport).Clone()
+	transport.TLSClientConfig = server.Client().Transport.(*http.Transport).TLSClientConfig
+	answer, err := (&http.Client{Transport: transport}).Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer answer.Body.Close()
+	r, _, _ := open(t, t.TempDir())
+	r.state.Change(func(n *proto.RigState) { n.Full = 1 })
+	start := time.Now()
+	const read = 128 << 10
+	if _, err := io.CopyN(io.Discard, gently{answer.Body, r}, read); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); answer.ProtoMajor != 2 || took < 350*time.Millisecond || sent.Load() > 2*read {
+		t.Errorf("%s: read %d KB in %v while %d came", answer.Proto, read>>10, took, sent.Load()>>10)
+	}
+}
+
 // A preset may be from before a kind got more knobs.
 func TestOldPreset(t *testing.T) {
 	r := New(effect.NewEngine(), func() {})
@@ -346,6 +382,80 @@ func TestDifference(t *testing.T) {
 	}
 }
 
+// A chain that is too much is refused, and the one before plays on.
+func TestFull(t *testing.T) {
+	ctx, ok := context.Background(), check(t)
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "models"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	model, err := os.ReadFile("../nam/testdata/core_example_A2.nam")
+	if err == nil {
+		err = os.WriteFile(filepath.Join(dir, "models", "a.nam"), model, 0o644)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _, _ := open(t, dir)
+	amp := &proto.AddRequest{Kind: "amp", File: "a.nam", Place: 99}
+	refused := func(_ *emptypb.Empty, err error) {
+		t.Helper()
+		if err == nil {
+			t.Error("not refused")
+		}
+	}
+	amps := 0
+	for err == nil {
+		if _, err = r.Add(ctx, amp); err == nil {
+			amps++
+		}
+	}
+	state := r.state.Get()
+	if amps < 12 || amps > 15 || len(state.Chain) != amps || len(r.chain.Slots) != amps || state.Full < 0.9 || state.Full > 1 {
+		t.Fatalf("%d amps, full %v: %v", amps, state.Full, err)
+	}
+	ok(r.Save(ctx, &proto.SaveRequest{Place: 1, Name: "Full"}))
+	ok(r.Load(ctx, &proto.PresetRequest{Place: 1}))
+	for _, block := range r.state.Get().Chain[amps/2:] {
+		ok(r.Remove(ctx, &proto.BlockRequest{Id: block.Id}))
+	}
+	half := r.state.Get().Full
+	ok(r.Add(ctx, &proto.AddRequest{Kind: "pingpong", Place: 99}))
+	stereo := r.state.Get().Chain[amps/2].Id
+	ok(r.Add(ctx, amp)) // the twin of which leaves no room for those of the others
+	refused(r.Move(ctx, &proto.MoveRequest{Id: stereo, Place: 0}))
+	if now := r.state.Get(); now.Chain[amps/2].Id != stereo || now.Full <= half {
+		t.Errorf("chain %v", now)
+	}
+
+	// the size of a model counts, also when it is chosen by the knob
+	small := r.state.Get().Chain[0].Id
+	before := r.state.Get().Full
+	ok(r.Set(ctx, &proto.SetRequest{Id: small, Param: 3, Value: 1}))
+	if now := r.state.Get().Full; now >= before {
+		t.Errorf("full %v with a smaller model, %v before", now, before)
+	}
+	r.presets[2] = protobuf.CloneOf(r.presets[1])
+	for range 3 {
+		r.presets[2].Chain = append(r.presets[2].Chain, r.presets[2].Chain[0])
+	}
+	chain := r.chain
+	refused(r.Load(ctx, &proto.PresetRequest{Place: 2}))
+	if r.chain != chain {
+		t.Error("the chain changed")
+	}
+}
+
+func TestLate(t *testing.T) {
+	r, _, _ := open(t, t.TempDir())
+	if r.judge(true); !r.state.Get().Late {
+		t.Error("not told")
+	}
+	if r.judge(false); r.state.Get().Late {
+		t.Error("told for ever")
+	}
+}
+
 // BenchmarkLoad is a step to a preset with a model of an amp: one that is ready,
 // one whose files were played before, and one that comes from the card.
 func BenchmarkLoad(b *testing.B) {
@@ -368,7 +478,7 @@ func BenchmarkLoad(b *testing.B) {
 		b.Fatal(err)
 	}
 	for name, before := range map[string]func(){
-		"ready": func() { r.ahead[1], _ = r.prepare(r.presets[1]) },
+		"ready": func() { r.ahead[1], _ = r.prepare(r.presets[1], runtime.Gosched) },
 		"known": func() { clear(r.ahead) },
 		"new":   func() { clear(r.ahead); r.shelf.files = nil },
 	} {

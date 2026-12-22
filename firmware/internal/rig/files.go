@@ -22,7 +22,24 @@ import (
 // biggest is the largest file a block may play.
 const biggest = 64 << 20
 
-var web = http.Client{Timeout: 5 * time.Minute}
+// web takes no more at a time than the rig has read, so that gently can slow it.
+var web = http.Client{Timeout: 5 * time.Minute, Transport: &http.Transport{
+	ForceAttemptHTTP2: true, IdleConnTimeout: time.Minute, TLSHandshakeTimeout: 10 * time.Second,
+	HTTP2: &http.HTTP2Config{MaxReceiveBufferPerConnection: 64 << 10, MaxReceiveBufferPerStream: 64 << 10},
+}}
+
+// gently reads slower the fuller the pedal is, as the sound needs the memory
+// too: 330 KB a second at most when it is full.
+type gently struct {
+	io.Reader
+	rig *Rig
+}
+
+func (g gently) Read(p []byte) (int, error) {
+	n, err := g.Reader.Read(p)
+	time.Sleep(time.Duration(float32(3*n)*g.rig.state.Get().Full) * time.Microsecond)
+	return n, err
+}
 
 // Fetch takes a file from the internet, once a block can play it. The sound
 // plays on, and so may the app do other things meanwhile.
@@ -46,7 +63,7 @@ func (r *Rig) Fetch(ctx context.Context, q *proto.FetchRequest) (*emptypb.Empty,
 	if answer.StatusCode != http.StatusOK {
 		return service.Answer(errors.New(answer.Status))
 	}
-	data, err := r.write(name+unfinished, answer.Body, answer.ContentLength)
+	data, err := r.write(name+unfinished, gently{answer.Body, r}, answer.ContentLength)
 	if err == nil {
 		err = playable(q.File, data)
 	}

@@ -2,6 +2,7 @@ package effect
 
 import (
 	"math"
+	"runtime"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -29,8 +30,14 @@ type Slot struct {
 	dry    [2][MaxFrames]float32
 	level  float32 // of the block against its input, going towards on
 	gone   atomic.Bool
+	apart  int // frames until the sides are the same again for the twin
 
-	cost time.Duration // that it takes to play a block while it is on
+	cost  time.Duration // that a block for one side takes while it is on
+	quick time.Duration // the same, before it joined a chain
+
+	home    int     // the core that has it in its cache, from 1, or 0 before it plays
+	touched int     // numbers of its memory on the way to another core
+	sum     float32 // of them
 }
 
 // NewSlot makes a slot for a block, with values for its knobs.
@@ -51,17 +58,15 @@ func NewSlot(id uint32, k *Kind, b Block, on bool, values []float32) *Slot {
 // Warm plays a moment of silence before the slot joins a chain, and learns
 // from it how long the block takes.
 func (s *Slot) Warm() {
-	var l, r [MaxFrames]float32
 	ctx := &Context{Tempo: 120}
-	for i := range s.values {
-		s.values[i] = s.Get(i)
-	}
 	s.cost = time.Second
-	for range 8 {
+	for range 5 {
+		runtime.Gosched()
 		start := time.Now()
-		s.play(l[:Frames], r[:Frames], s.Twin != nil, ctx)
+		s.hush(Frames, false, ctx)
 		s.cost = min(s.cost, time.Since(start))
 	}
+	s.quick = s.cost
 }
 
 // Set turns a knob, within its range.
@@ -84,7 +89,8 @@ func (s *Slot) On() bool { return s.on.Load() }
 // changed once it plays: a changed one takes its place, with the same slots
 // where they stay.
 type Chain struct {
-	Slots []*Slot
+	Slots  []*Slot
+	memory [][][]float32 // that the blocks of each slot go through all the time
 }
 
 // Slot returns the slot with an ID, or nil.
@@ -100,14 +106,27 @@ func (c *Chain) Slot(id uint32) *Slot {
 // Twins reports which slots play in stereo with a block that knows only mono,
 // so that they need a Twin.
 func (c *Chain) Twins() (all []*Slot) {
+	for s, blocks := range c.blocks {
+		if blocks == 2 {
+			all = append(all, s)
+		}
+	}
+	return all
+}
+
+// blocks goes through the slots, with how many blocks each needs.
+func (c *Chain) blocks(yield func(*Slot, int) bool) {
 	stereo := false
 	for _, s := range c.Slots {
+		blocks := 1
 		if _, ok := inStereo(s.Block); stereo && !ok {
-			all = append(all, s)
+			blocks = 2
+		}
+		if !yield(s, blocks) {
+			return
 		}
 		stereo = stereo || makesStereo(s.Block)
 	}
-	return all
 }
 
 // Process sends a block of frames through the chain. The sound is mono, in l,
@@ -131,7 +150,11 @@ func (c *Chain) process(from, to int, l, r []float32, ctx *Context, timed bool) 
 		}
 		s.process(l, r, stereo, ctx)
 		if timed && !s.gone.Load() {
-			s.cost += (time.Since(start) - s.cost) / 4
+			took := time.Since(start)
+			if s.apart > 0 {
+				took /= 2
+			}
+			s.cost += (took - s.cost) / 4
 		}
 	}
 }
@@ -170,18 +193,38 @@ func (s *Slot) process(l, r []float32, stereo bool, ctx *Context) {
 }
 
 func (s *Slot) play(l, r []float32, stereo bool, ctx *Context) {
-	if !stereo {
-		s.Block.Process(l, s.values, ctx)
-		return
-	}
-	if b, ok := inStereo(s.Block); ok {
+	if b, ok := inStereo(s.Block); stereo && ok {
 		b.ProcessStereo(l, r, s.values, ctx)
 		return
 	}
-	s.Block.Process(l, s.values, ctx)
-	if s.Twin != nil {
-		s.Twin.Process(r, s.values, ctx)
+	if !stereo || s.Twin == nil {
+		s.apart = 0
+		s.Block.Process(l, s.values, ctx)
+		return
 	}
+	// A twin rests while both sides are the same, and have been for a second.
+	twin, ok := s.Twin.(sleeper)
+	ok = ok && twin.sleeps()
+	if !ok || !slices.Equal(l, r) {
+		if ok && s.apart <= 0 {
+			twin.wake(s.Block)
+		}
+		s.apart = Rate
+	}
+	s.apart -= len(l)
+	s.Block.Process(l, s.values, ctx)
+	if s.apart > 0 {
+		s.Twin.Process(r, s.values, ctx)
+	} else {
+		copy(r, l)
+	}
+}
+
+// sleeper is a block that may sleep, and wakes to go on from where another one
+// with the same file and knobs is.
+type sleeper interface {
+	sleeps() bool
+	wake(from Block)
 }
 
 // quiet reports whether every block switched off has faded out.

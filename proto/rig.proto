@@ -60,6 +60,8 @@ message RigState {
   bool changed = 3; // since it was loaded or saved
   float tempo = 4; // beats a minute
   string catalog = 5; // changes with the kinds, so that the app may keep them
+  float full = 6; // how much of the pedal the chain takes with all its blocks on, from 0 to 1
+  bool late = 7; // the pedal cannot keep up with the chain, and the sound breaks off
 }
 
 message Block {

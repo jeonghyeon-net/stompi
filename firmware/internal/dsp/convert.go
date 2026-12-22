@@ -64,6 +64,14 @@ func (c *Converter) Settle(x float32) {
 	}
 }
 
+// Follow takes the state of another converter between the same rates.
+func (c *Converter) Follow(other *Converter) {
+	past := c.past
+	copy(past, other.past)
+	*c = *other
+	c.past = past
+}
+
 // Process takes in the frames of x, 2048 at most, and puts those that follow
 // from them at the other rate in y, as many as fit. It returns how many.
 func (c *Converter) Process(y, x []float32) (n int) {
