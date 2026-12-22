@@ -11,11 +11,11 @@ func init() {
 		About: "New sparkle on top and weight below",
 		New:   func() Block { return &exciter{} },
 		Parameters: []Parameter{
-			percentKnob("highs", "Sparkle", 0, 60),
+			percentKnob("highs", "Sparkle", 0, 50),
 			{Name: "frequency", Title: "Sparkle from", Unit: "Hz", Min: 700, Max: 7000, Default: 2000, Log: true},
-			percentKnob("lows", "Weight", 0, 50),
-			{Name: "bass", Title: "Weight up to", Unit: "Hz", Min: 60, Max: 500, Default: 140, Log: true},
-			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12, Default: -5},
+			percentKnob("lows", "Weight", 0, 20),
+			{Name: "bass", Title: "Weight up to", Unit: "Hz", Min: 60, Max: 500, Default: 110, Log: true},
+			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12, Default: -2},
 		}})
 }
 
@@ -37,19 +37,20 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 	first := e.from.aim(knobs[1])
 	e.to.aim(knobs[3])
 	release, slow, smooth := pace(20), pace(60), pace(0.7)
-	highs, lows, level := 6*knobs[0]/100, 5*knobs[2]/100, signal.Gain(knobs[4])
+	highs, lows, level := 3*knobs[0]/100, 2*knobs[2]/100, signal.Gain(knobs[4])
 	for i, dry := range samples {
 		if e.from.next() || first {
 			e.high.Tune(e.from.frequency(), math.Sqrt2/2)
 		}
 		if e.to.next() || first {
-			e.low.Tune(e.to.frequency(), 1)
+			e.low.Tune(e.to.frequency(), math.Sqrt2/2)
 		}
 		first = false
 		_, _, h := e.high.Process(dry)
 		loud := e.loudHigh.next(h, release, smooth)
 		e.bright[i], e.levels[i] = h/max(loud, 1e-4), loud
-		l, _, _ := e.low.Process(dry)
+		l, band, _ := e.low.Process(dry)
+		l += math.Sqrt2 * band // which takes nothing from what is above
 		loud = e.loudLow.next(l, slow, smooth)
 		l = signal.Tanh(2*l/max(loud, 1e-4)) * loud
 		samples[i] = dry + e.lows.next(lows)*l
@@ -69,7 +70,7 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 // sparkle turns a wave into its second and third harmonics.
 func sparkle(sample float32) float32 {
 	sample = 1.2 * signal.Tanh(sample)
-	return sample * (0.7*sample + 1.2*sample*sample - 0.74)
+	return sample * (0.7*sample + 1.2*sample*sample - 0.5)
 }
 
 // crest follows the peaks of a wave, too slowly to bend it.

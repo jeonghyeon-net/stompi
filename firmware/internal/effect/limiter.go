@@ -7,9 +7,9 @@ func init() {
 		About: "A ceiling that nothing goes over",
 		New:   func() Block { return linked(&limiter{}) },
 		Parameters: []Parameter{
-			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 20},
-			{Name: "ceiling", Title: "Ceiling", Unit: "dB", Min: -30, Max: 0, Default: -12},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 1000, Default: 60, Log: true},
+			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 24, Default: 3},
+			{Name: "ceiling", Title: "Ceiling", Unit: "dB", Min: -30, Max: 0, Default: -15},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 1000, Default: 80, Log: true},
 		}})
 }
 

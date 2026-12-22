@@ -7,10 +7,10 @@ func init() {
 		About: "More pick or less, longer notes or shorter",
 		New:   func() Block { return linked(&transient{}) },
 		Parameters: []Parameter{
-			{Name: "attack", Title: "Attack", Unit: "%", Min: -100, Max: 100, Default: 60},
+			{Name: "attack", Title: "Attack", Unit: "%", Min: -100, Max: 100, Default: 50},
 			{Name: "length", Title: "Attack length", Unit: "ms", Min: 5, Max: 200, Default: 40, Log: true},
-			{Name: "sustain", Title: "Sustain", Unit: "%", Min: -100, Max: 100, Default: -70},
-			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 6, Default: -4},
+			{Name: "sustain", Title: "Sustain", Unit: "%", Min: -100, Max: 100, Default: 30},
+			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 6, Default: -4.5},
 		}})
 }
 
@@ -39,7 +39,7 @@ func (t *transient) gains(gains, left, right, knobs []float32) {
 		ring := min(1.5*(t.long-now), 24)
 		decibels := knobs[0]/100*pick + knobs[2]/100*ring
 		if decibels > 0 {
-			decibels = min(decibels, 18) * awake(now)
+			decibels = min(decibels, 12) * awake(now)
 		}
 		t.gain += smooth * (decibels - t.gain)
 		gains[i] = fromDecibels(t.gain) * t.level.next(level)

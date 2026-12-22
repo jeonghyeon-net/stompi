@@ -13,9 +13,9 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.05, 15, 0.8),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 100),
+			percentKnob("depth", "Depth", 0, 80),
 			switchKnob("shape", "Shape", 0, "sine", "triangle", "square", "random"),
-			percentKnob("orbit", "Orbit", 0, 60),
+			percentKnob("orbit", "Orbit", 0, 40),
 			percentKnob("shade", "Shade", 0, 60),
 		}})
 }
@@ -72,7 +72,8 @@ func (a *panner) ProcessStereo(left, right, knobs []float32, context *Context) {
 			a.at[i] += 0.08 * (at - a.at[i])
 		}
 		at := a.at[0] * smoothed[2] / 100
-		far := smoothed[4] / 100 * smoothed[2] / 100 * (0.5 - 0.5*a.at[1])
+		orbit := smoothed[4] / 100 * smoothed[2] / 100
+		far := orbit * (0.5 - 0.5*a.at[1])
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &a.sides[s]
 			near := 0.5 - 0.5*at
@@ -81,7 +82,7 @@ func (a *panner) ProcessStereo(left, right, knobs []float32, context *Context) {
 			}
 			shade := smoothed[5] / 100 * (1 - near)
 			side.at.to(1+30*shade, count)
-			side.level.to(1.2*float32(math.Sqrt(float64(max(2*near, 0))))*(1+0.4*smoothed[4]/100)*(1-0.85*far), count)
+			side.level.to(1.12*float32(math.Sqrt(float64(max(2*near, 0))))*(1+0.5*orbit)*(1-0.85*far), count)
 			side.tone.to(signal.AllpassGain(18000*signal.Exp2(-5*shade-4*far)), count)
 			for i, v := range samples {
 				side.line.Write(v)

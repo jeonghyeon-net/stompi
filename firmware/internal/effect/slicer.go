@@ -66,7 +66,9 @@ func (z *slicer) ProcessStereo(left, right, knobs []float32, context *Context) {
 			side := &z.sides[s]
 			side.edge[0] += edge * (open + float32(s)*smoothed[7]/100*(1-2*open) - side.edge[0])
 			side.edge[1] += edge * (side.edge[0] - side.edge[1])
-			side.gain.to(1.3*(1-smoothed[4]/100*(1-side.edge[1])), count)
+			// what is left is louder, to make up for the rest
+			depth := smoothed[4] / 100
+			side.gain.to((1+0.3*depth)*(1-depth*(1-side.edge[1])), count)
 			for i := range samples {
 				samples[i] *= side.gain.next()
 			}

@@ -11,13 +11,13 @@ func init() {
 		About: "Every control of a studio compressor",
 		New:   func() Block { return linked(&compressor{}) },
 		Parameters: []Parameter{
-			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -60, Max: 0, Default: -40},
-			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 4, Log: true},
-			{Name: "knee", Title: "Knee", Unit: "dB", Min: 0, Max: 60, Default: 6},
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.5, Max: 250, Default: 40, Log: true},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 10, Max: 2000, Default: 120, Log: true},
-			{Name: "low-cut", Title: "Detector low cut", Unit: "Hz", Min: 40, Max: 8000, Default: 40, Log: true},
-			{Name: "makeup", Title: "Makeup", Unit: "dB", Min: 0, Max: 30, Default: 10},
+			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -50, Max: -10, Default: -30},
+			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 2.5, Log: true},
+			{Name: "knee", Title: "Knee", Unit: "dB", Min: 0, Max: 60, Default: 10},
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.5, Max: 250, Default: 8, Log: true},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 10, Max: 2000, Default: 150, Log: true},
+			{Name: "low-cut", Title: "Detector low cut", Unit: "Hz", Min: 100, Max: 2500, Default: 100, Log: true},
+			{Name: "makeup", Title: "Makeup", Unit: "dB", Min: 0, Max: 24, Default: 6},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }

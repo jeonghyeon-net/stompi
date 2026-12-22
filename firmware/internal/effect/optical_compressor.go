@@ -7,11 +7,11 @@ func init() {
 		About: "Slow and smooth, levels without being heard",
 		New:   func() Block { return linked(&opticalCompressor{}) },
 		Parameters: []Parameter{
-			percentKnob("reduction", "Peak reduction", 0, 60),
+			percentKnob("reduction", "Peak reduction", 0, 40),
 			switchKnob("mode", "Mode", 0, "compress", "limit"),
 			percentKnob("emphasis", "Emphasis", 0, 0),
-			percentKnob("warmth", "Warmth", 0, 50),
-			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 30, Default: 12},
+			percentKnob("warmth", "Warmth", 0, 15),
+			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 24, Default: 7},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -37,9 +37,9 @@ type opticalCompressor struct {
 }
 
 func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
-	slope := float32(1.6)
+	slope, threshold := float32(1.6), -15-0.4*knobs[0]
 	if choice(knobs[1], 2) == 1 {
-		slope = 20
+		slope, threshold = 10, threshold+5
 	}
 	attack, release, charge := pace(8), pace(60), pace(250)
 	gain := signal.Gain(knobs[4])
@@ -50,7 +50,7 @@ func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
 		b, _ := o.low[1].Process(right[i])
 		e := o.emphasis.next(knobs[2] / 100)
 		heard := decibels(louder(left[i]+e*(2*left[i]-3*a), right[i]+e*(2*right[i]-3*b))) - 0.5*(o.fast+o.slow)
-		lit := max(o.slope.next(slope)*(heard-o.threshold.next(-10-0.5*knobs[0])), 0)
+		lit := max(o.slope.next(slope)*(heard-o.threshold.next(threshold)), 0)
 		o.lit = max(lit, o.lit+release*(lit-o.lit))
 		o.fast += attack * (o.lit - o.fast)
 		if o.lit > o.slow {
@@ -70,8 +70,8 @@ func (o *opticalCompressor) voice(side int, samples, gains, _ []float32) {
 	tube.over.Up(o.doubled[:], samples)
 	for i := range samples {
 		w, wet := o.drives[i], o.blends[i]
-		drive := 1 + 12*w
-		in, out := gains[i]*drive, 1/(1+6*w)
+		drive := 0.1 + 1.5*(w+w*w)
+		in, out := gains[i]*drive, 1/drive
 		pair := o.doubled[2*i : 2*i+2]
 		for j, dry := range pair {
 			pair[j] = blend(dry, glow(dry*in)*out, wet)
@@ -80,7 +80,7 @@ func (o *opticalCompressor) voice(side int, samples, gains, _ []float32) {
 	tube.over.Down(samples, o.doubled[:])
 	for i, y := range samples {
 		low, high := tube.top.Process(tube.offset.Process(y))
-		samples[i] = low + (1-0.9*o.drives[i]*o.blends[i])*high
+		samples[i] = low + (1-0.6*o.drives[i]*o.drives[i]*o.blends[i])*high
 	}
 }
 

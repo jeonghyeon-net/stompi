@@ -11,9 +11,9 @@ func init() {
 		About: "Makes the picture wider and keeps the lows centred",
 		New:   func() Block { return wide(&widener{line: signal.NewDelay(Rate / 20)}) },
 		Parameters: []Parameter{
-			percentKnob("width", "Width", 0, 70),
+			percentKnob("width", "Width", 0, 60),
 			{Name: "spread", Title: "Spread", Unit: "ms", Min: 0.5, Max: 35, Default: 11, Log: true},
-			{Name: "lows", Title: "Mono below", Unit: "Hz", Min: 20, Max: 2000, Default: 120, Log: true},
+			{Name: "lows", Title: "Mono below", Unit: "Hz", Min: 20, Max: 3000, Default: 120, Log: true},
 		}})
 }
 

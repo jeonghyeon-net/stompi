@@ -14,7 +14,7 @@ func init() {
 			switchKnob("mains", "Mains", 1, "50 Hz", "60 Hz"),
 			{Name: "harmonics", Title: "Harmonics", Min: 1, Max: notches, Default: 12},
 			percentKnob("depth", "Depth", 0, 100),
-			{Name: "width", Title: "Width", Unit: "Hz", Min: 4, Max: 60, Default: 8, Log: true},
+			{Name: "width", Title: "Width", Unit: "Hz", Min: 5, Max: 50, Default: 6, Log: true},
 			percentKnob("hiss", "Hiss", 0, 30),
 		}})
 }
@@ -68,13 +68,13 @@ func (h *hum) Process(samples, knobs []float32, _ *Context) {
 		rest = rest[n:]
 	}
 	release := pace(60)
-	hiss := 0.6*knobs[4] - 50
+	hiss := 0.55*knobs[4] - 75
 	if knobs[4] == 0 {
 		hiss = -120
 	}
 	for i, y := range samples {
-		// from 23 kHz down to 700 Hz, an octave for every 3 dB
-		open := 14.5 + (ride(&h.peak, louder(y, y), release)-h.hiss.next(hiss))/3
+		// from 23 kHz down to 700 Hz, an octave for every 2 dB
+		open := 14.5 + (ride(&h.peak, louder(y, y), release)-h.hiss.next(hiss))/2
 		h.top.Tune(signal.Exp2(min(max(open, 9.5), 14.5)), math.Sqrt2/2)
 		samples[i], _, _ = h.top.Process(y)
 	}

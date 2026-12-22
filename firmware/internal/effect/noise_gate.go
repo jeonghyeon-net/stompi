@@ -5,11 +5,11 @@ func init() {
 		About: "Silence between the notes",
 		New:   func() Block { return linked(&noiseGate{}) },
 		Parameters: []Parameter{
-			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -70, Max: 0, Default: -32},
-			{Name: "hysteresis", Title: "Hysteresis", Unit: "dB", Min: 0, Max: 24, Default: 4},
+			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -70, Max: -20, Default: -55},
+			{Name: "hysteresis", Title: "Hysteresis", Unit: "dB", Min: 0, Max: 24, Default: 6},
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.1, Max: 200, Default: 0.3, Log: true},
-			{Name: "hold", Title: "Hold", Unit: "ms", Min: 0, Max: 500, Default: 20},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 2000, Default: 60, Log: true},
+			{Name: "hold", Title: "Hold", Unit: "ms", Min: 0, Max: 500, Default: 50},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 2000, Default: 200, Log: true},
 			{Name: "range", Title: "Range", Unit: "dB", Min: -60, Max: 0, Default: -60},
 		}})
 }

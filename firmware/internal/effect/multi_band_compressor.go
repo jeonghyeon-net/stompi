@@ -8,10 +8,10 @@ import (
 
 func init() {
 	threshold := func(name, title string, normal float32) Parameter {
-		return Parameter{Name: name, Title: title, Unit: "dB", Min: -70, Max: 0, Default: normal}
+		return Parameter{Name: name, Title: title, Unit: "dB", Min: -60, Max: -10, Default: normal}
 	}
 	gain := func(name, title string, normal float32) Parameter {
-		return Parameter{Name: name, Title: title, Unit: "dB", Min: -18, Max: 24, Default: normal}
+		return Parameter{Name: name, Title: title, Unit: "dB", Min: -12, Max: 18, Default: normal}
 	}
 	register(&Kind{Name: "multi-band-compressor", Title: "Multi-Band Compressor", Group: "dynamics",
 		About: "Compresses lows, middles and highs each on their own",
@@ -19,12 +19,12 @@ func init() {
 		Parameters: []Parameter{
 			{Name: "low", Title: "Low crossover", Unit: "Hz", Min: 60, Max: 600, Default: 220, Log: true},
 			{Name: "high", Title: "High crossover", Unit: "Hz", Min: 600, Max: 10000, Default: 1800, Log: true},
-			threshold("threshold1", "Low threshold", -42), gain("gain1", "Low gain", 14),
-			threshold("threshold2", "Middle threshold", -42), gain("gain2", "Middle gain", 4),
-			threshold("threshold3", "High threshold", -58), gain("gain3", "High gain", 18),
-			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 5, Log: true},
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.5, Max: 200, Default: 8, Log: true},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 120, Log: true},
+			threshold("threshold1", "Low threshold", -34), gain("gain1", "Low gain", 6),
+			threshold("threshold2", "Middle threshold", -34), gain("gain2", "Middle gain", 7),
+			threshold("threshold3", "High threshold", -40), gain("gain3", "High gain", 7.5),
+			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 3, Log: true},
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.5, Max: 250, Default: 8, Log: true},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 150, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }

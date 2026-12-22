@@ -198,8 +198,8 @@ func TestEveryKnobIsHeard(t *testing.T) {
 		t.Run(kind.Name, func(t *testing.T) {
 			t.Parallel()
 			for i, parameter := range kind.Parameters {
-				if parameter.Name == "phase" {
-					continue // not heard without another sound beside it
+				if slices.Contains(unheard, kind.Name+" "+parameter.Name) {
+					continue
 				}
 				knobs := kind.Defaults()
 				if parameter.Name != "mix" {

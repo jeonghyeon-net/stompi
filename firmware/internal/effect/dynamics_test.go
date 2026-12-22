@@ -2,17 +2,22 @@ package effect
 
 import (
 	"math"
+	"slices"
 	"testing"
 )
 
 // The knobs that shape a cut need one to shape.
 func init() {
-	deep := map[string]float32{"threshold": -55, "ratio": 20, "release": 60, "makeup": 25}
+	deep := map[string]float32{"threshold": -50, "ratio": 20, "release": 60, "makeup": 24}
 	setup("compressor", "attack", deep)
-	setup("compressor", "low-cut", map[string]float32{"threshold": -50, "ratio": 20, "release": 60, "makeup": 25})
-	setup("compressor", "release", map[string]float32{"threshold": -55, "ratio": 20, "makeup": 25})
+	setup("compressor", "low-cut", map[string]float32{"threshold": -50, "ratio": 20, "release": 60, "makeup": 24})
+	setup("compressor", "release", map[string]float32{"threshold": -50, "ratio": 20, "makeup": 24})
+	setup("compressor", "mix", map[string]float32{"threshold": -40})
 	setup("compressor", "knee", map[string]float32{"threshold": -25, "ratio": 20, "release": 60})
 	setup("transistor-compressor", "attack", map[string]float32{"input": 40, "release": 60, "ratio": 2, "grit": 0})
+	setup("transistor-compressor", "ratio", map[string]float32{"input": 15, "grit": 100})
+	setup("optical-compressor", "mix", map[string]float32{"reduction": 100})
+	setup("optical-compressor", "warmth", map[string]float32{"gain": 20})
 	setup("sustainer", "attack", map[string]float32{"sustain": 100, "release": 60})
 	setup("sustainer", "release", map[string]float32{"sustain": 100})
 	setup("noise-gate", "hysteresis", map[string]float32{"threshold": -28, "release": 10})
@@ -26,14 +31,53 @@ func init() {
 	setup("parametric-equalizer", "frequency3", map[string]float32{"gain3": 15})
 	setup("parametric-equalizer", "quality3", map[string]float32{"gain3": 15, "frequency3": 700})
 	setup("parametric-equalizer", "frequency4", map[string]float32{"gain4": 15})
-	setup("multi-band-compressor", "high", map[string]float32{"gain2": -6, "gain3": 24})
-	hum := map[string]float32{"harmonics": notches, "width": 60}
+	setup("multi-band-compressor", "high", map[string]float32{"gain2": -6, "gain3": 18})
+	for _, knob := range []string{"low", "threshold1", "release"} {
+		setup("multi-band-compressor", knob, map[string]float32{"gain1": 18, "gain3": -6, "threshold1": -50, "threshold2": -50, "ratio": 20})
+	}
+	setup("multi-band-compressor", "attack", map[string]float32{"ratio": 20})
+	setup("tilt", "pivot", map[string]float32{"tilt": 10})
+	setup("limiter", "release", map[string]float32{"drive": 18})
+	setup("transient", "length", map[string]float32{"attack": -100})
+	setup("exciter", "frequency", map[string]float32{"highs": 100})
+	setup("exciter", "bass", map[string]float32{"lows": 100})
+	setup("acoustic", "body", map[string]float32{"scoop": 0, "top": 0, "enhance": 0})
+	setup("acoustic", "size", map[string]float32{"body": 100})
+	setup("acoustic", "mix", map[string]float32{"scoop": 80})
+	for _, knob := range []string{"rate", "shape", "orbit"} {
+		setup("panner", knob, map[string]float32{"depth": 100, "orbit": 60})
+	}
+	hum := map[string]float32{"harmonics": notches, "width": 50}
 	setup("hum", "mains", hum)
 	setup("hum", "harmonics", hum)
 	setup("hum", "depth", hum)
 	setup("hum", "width", hum)
 	// a guitar without hum should come out as it went in, and TestHum adds some
 	neutral["hum"], neutral["stereo"] = true, true
+	// a gate at rest lets every note through, and a tilt at 0 leans nowhere
+	neutral["noise-gate"], neutral["tilt"] = true, true
+	for _, name := range levellers { // TestLevellers hears them
+		neutral[name] = true
+	}
+}
+
+// levellers are the kinds that change how loud the sound is, and little else.
+var levellers = []string{"compressor", "optical-compressor", "transistor-compressor", "multi-band-compressor", "limiter", "sustainer", "transient"}
+
+// The levellers are heard, and no two sound alike, though none may be far from
+// the guitar.
+func TestLevellers(t *testing.T) {
+	names, sounds := []string{"nothing"}, []sound{hear(append(slices.Clone(testSound), testSound...))}
+	for _, name := range levellers {
+		names, sounds = append(names, name), append(sounds, through(Find(name), Find(name).Defaults()))
+	}
+	for i := range sounds {
+		for j := range i {
+			if d := sounds[i].alike(sounds[j]); d < 1 {
+				t.Errorf("%s sounds like %s: %.1f dB apart", names[i], names[j], d)
+			}
+		}
+	}
 }
 
 // both plays a sound for either side through a block that makes stereo.
@@ -247,7 +291,7 @@ func TestSwell(t *testing.T) {
 func TestTilt(t *testing.T) {
 	kind := Find("tilt")
 	for _, test := range []struct{ frequency, want float64 }{{30, -9.7}, {700, 0}, {15000, 9.7}} {
-		got := equalizerGain(kind, test.frequency, map[string]float32{"tilt": 10, "low": 0, "high": 0, "air": 0, "level": 0})
+		got := equalizerGain(kind, test.frequency, map[string]float32{"tilt": 10, "pivot": 700})
 		if math.Abs(got-test.want) > 0.7 {
 			t.Errorf("%v Hz: %.2f dB, not %v", test.frequency, got, test.want)
 		}
@@ -277,7 +321,7 @@ func TestHum(t *testing.T) {
 		t.Errorf("hiss changes by %.1f dB", decibels)
 	}
 	in := append(sine(120, 0.3, Rate), make([]float32, Rate/2)...)
-	out := play(kind.New(), kind, in, nil)
+	out := play(kind.New(), kind, in, with(kind, map[string]float32{"width": 8}))
 	if p := 20 * math.Log10(peak(out[Rate+Rate/5:])); p > -50 {
 		t.Errorf("0.2 s after the hum it rings at %.0f dB", p)
 	}
