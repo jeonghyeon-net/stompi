@@ -1,7 +1,6 @@
 package signal
 
 import (
-	"runtime"
 	"slices"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
@@ -149,7 +148,9 @@ func (p Plan) Prepare(impulse []float32) *Response {
 			for bin := 0; bin < double; bin += 32 {
 				copy(spectra[bin*parts+p*32:], spectrum[bin:bin+32])
 			}
-			runtime.Gosched()
+			if (p+1)*double%(16<<10) == 0 {
+				gentle.Rest()
+			}
 		}
 		ready.levels = append(ready.levels, spectra)
 	}

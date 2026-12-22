@@ -2,8 +2,8 @@ package effect
 
 import (
 	"math"
-	"slices"
 
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
@@ -52,27 +52,43 @@ func (s *place) Load(_ string, data []byte) error {
 var placeRecipe = &recipe{
 	sides: 2,
 	knobs: []int{2, 3, 4, 10}, // size, decay, attack and direction
-	room:  func(taps int) (least, most int) { return taps, 2 * taps },
-	taps:  func(taps int, p shape) int { return int(float64(taps) / (100 / float64(p[0]))) },
+	room: func(taps int) (least, most int) {
+		if taps > long {
+			return taps, 2 * taps
+		}
+		return 2 * taps, 2 * taps // so that nothing is missing when its size grows
+	},
+	taps: func(taps int, p shape) int { return int(float64(taps) / (100 / float64(p[0]))) },
 	make: func(h []float32, p shape, file *impulse) []float32 {
 		loud := energyOf(h)
 		h = signal.Resample(h, 100/float64(p[0]))
 		// what falls by 60 dB in dying falls so in p[1] percent of it
 		slope := math.Log(1000) / (file.dying * float64(p[0]) / 100) * (1 - 100/float64(p[1]))
-		attack := p[2] * Rate / 1000
-		for i := range h {
-			h[i] *= float32(math.Exp(min(slope*float64(i), 3.5))) // +30 dB at most, for its noise
-			if t := float32(i) / attack; t < 1 {
-				h[i] *= curve(t)
+		attack, at := p[2]*Rate/1000, 0
+		for part := range gentle.Pieces(h) {
+			for i := range part {
+				part[i] *= float32(math.Exp(min(slope*float64(at), 3.5))) // +30 dB at most, for its noise
+				if t := float32(at) / attack; t < 1 {
+					part[i] *= curve(t)
+				}
+				at++
 			}
 		}
 		if choice(p[3], 2) == 1 {
-			slices.Reverse(h)
+			at = len(h)
+			for part := range gentle.Pieces(h[:len(h)/2]) {
+				for i := range part {
+					at--
+					part[i], h[at] = h[at], part[i]
+				}
+			}
 		}
 		if now := energyOf(h); now > 0 {
 			g := float32(math.Sqrt(loud / now))
-			for i := range h {
-				h[i] *= g
+			for part := range gentle.Pieces(h) {
+				for i := range part {
+					part[i] *= g
+				}
 			}
 		}
 		return h
@@ -80,8 +96,10 @@ var placeRecipe = &recipe{
 }
 
 func energyOf(h []float32) (sum float64) {
-	for _, v := range h {
-		sum += float64(v) * float64(v)
+	for part := range gentle.Pieces(h) {
+		for _, v := range part {
+			sum += float64(v) * float64(v)
+		}
 	}
 	return sum
 }
@@ -107,8 +125,8 @@ func (s *place) ProcessStereo(l, r, p []float32, _ *Context) {
 	if s.file == nil {
 		return
 	}
-	s.turn(p)
 	n := len(l)
+	s.turn(p, n)
 	to := max(p[1]*Rate/1000, 2)
 	if !s.started {
 		s.at, s.started = to, true

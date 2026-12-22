@@ -86,3 +86,34 @@ func TestStreamed(t *testing.T) {
 		}
 	}
 }
+
+// A long response waits until its knobs stand still, and a short one does not.
+func TestShapeWaits(t *testing.T) {
+	kind := Find("impulse-response-reverb")
+	for _, seconds := range []float64{0.5, 3} {
+		block := load(t, kind.Name, encode(roomIR(48000, seconds, 1), 48000, 3, 32, 1, false))
+		inner, knobs := &block.(*widened).Stereo.(*place).responses, kind.Defaults()
+		x, y := make([]float32, Frames), make([]float32, Frames)
+		run := func(size float32) *variant {
+			knobs[2] = size
+			block.(Stereo).ProcessStereo(x, y, knobs, &Context{Tempo: 120})
+			ready(block)
+			return inner.last
+		}
+		first, made := run(100), 0
+		for i := range Rate / Frames {
+			if last := run(100 + float32(i%50)); last != first {
+				first, made = last, made+1
+			}
+		}
+		if (made == 0) != (seconds > 2) {
+			t.Errorf("%v s: %d made while the knob turns", seconds, made)
+		}
+		for range Rate / Frames {
+			run(70)
+		}
+		if inner.last == first || inner.shape[0] != 70 {
+			t.Errorf("%v s: not made once it stands still", seconds)
+		}
+	}
+}

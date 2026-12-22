@@ -145,18 +145,26 @@ func Resample(samples []float32, step float64) []float32 {
 			table[p*taps+k] = float32(sinc * bessel(beta*math.Sqrt(1-distance*distance/half/half)) / norm)
 		}
 	}
-	padded := gentle.Make[float32](len(samples) + 2*taps)
-	copy(padded[taps:], samples)
-	output := gentle.Make[float32](int(float64(len(samples)) / step))
-	for n := range output {
-		t := float64(n) * step
-		i := int(t)
-		phase := (t - float64(i)) * float64(phases)
-		p := int(phase)
-		from, response := &padded[taps+i-taps/2+1], table[p*taps:]
-		output[n] = dot(from, &response[0], taps)
-		if f := float32(phase - float64(p)); f > 1e-4 {
-			output[n] += f * (dot(from, &response[taps], taps) - output[n])
+	edge := make([]float32, taps) // where the filter reaches over an end of the samples
+	output, n := gentle.Make[float32](int(float64(len(samples))/step)), 0
+	for part := range gentle.Pieces(output) {
+		for i := range part {
+			t := float64(n) * step
+			at := int(t) - taps/2 + 1
+			phase := (t - float64(int(t))) * float64(phases)
+			p := int(phase)
+			from, response := &edge[0], table[p*taps:]
+			if at >= 0 && at+taps <= len(samples) {
+				from = &samples[at]
+			} else {
+				clear(edge)
+				copy(edge[max(-at, 0):], samples[min(max(at, 0), len(samples)):])
+			}
+			part[i] = dot(from, &response[0], taps)
+			if f := float32(phase - float64(p)); f > 1e-4 {
+				part[i] += f * (dot(from, &response[taps], taps) - part[i])
+			}
+			n++
 		}
 	}
 	return output

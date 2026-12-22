@@ -19,6 +19,8 @@ type responses struct {
 	play   []*signal.Convolver
 	across [2][MaxFrames]float32
 
+	seen  shape    // where the knobs are
+	still int      // frames since they turned
 	shape shape    // that the responses were last made for
 	last  *variant // the ones made last
 	busy  bool     // from here to when they are ready
@@ -31,7 +33,7 @@ type recipe struct {
 	knobs []int                                               // that shape it
 	room  func(taps int) (least, most int)                    // that it makes of a file: as many at least, and at most
 	taps  func(taps int, p shape) int                         // how many it makes
-	make  func(h []float32, p shape, file *impulse) []float32 // of a channel
+	make  func(h []float32, p shape, file *impulse) []float32 // of a channel, which stays as it is
 }
 
 // shape is where the knobs of a recipe are.
@@ -111,7 +113,7 @@ func (r *responses) variant() *variant {
 	all, _ := variants.Get(variantKey{r.recipe, r.file.hash, r.shape}, func() (*variant, error) {
 		all := &variant{}
 		for _, h := range r.file.channels {
-			all.responses = append(all.responses, r.plan.Prepare(r.make(gentle.Clone(h), r.shape, r.file)))
+			all.responses = append(all.responses, r.plan.Prepare(r.make(h, r.shape, r.file)))
 		}
 		return all, nil
 	})
@@ -121,9 +123,16 @@ func (r *responses) variant() *variant {
 // of returns the response of a convolver: one channel is for both sides.
 func (v *variant) of(i int) *signal.Response { return v.responses[min(i, len(v.responses)-1)] }
 
-// turn asks for the responses that the knobs want, and plays those that are
-// ready.
-func (r *responses) turn(p []float32) {
+// A response of more taps than long is made only once the knobs stand still for a
+// while, in frames: it takes as much memory as many models.
+const (
+	long  = 2 * Rate
+	pause = Rate / 4
+)
+
+// turn asks for the responses that the knobs want in the next frames, and plays
+// those that are ready.
+func (r *responses) turn(p []float32, frames int) {
 	if next := r.ready.Load(); next != nil {
 		for i, c := range r.play {
 			c.Use(next.of(i), next.past[i])
@@ -132,7 +141,11 @@ func (r *responses) turn(p []float32) {
 		r.busy = false
 	}
 	shape := r.wanted(func(i int) float32 { return p[i] })
-	if r.busy || r.play != nil && r.shape == shape {
+	if r.still += frames; r.seen != shape {
+		r.seen, r.still = shape, 0
+	}
+	waits := r.still < pause && len(r.file.channels[0]) > long
+	if r.busy || r.play != nil && (r.shape == shape || waits) {
 		return
 	}
 	before := r.shape

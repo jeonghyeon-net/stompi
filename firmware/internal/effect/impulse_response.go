@@ -3,6 +3,7 @@ package effect
 import (
 	"math"
 
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
@@ -50,8 +51,8 @@ var cabinetRecipe = &recipe{
 	room:  func(taps int) (least, most int) { return taps + Rate/10, taps + Rate/10 },
 	taps:  cabinetTaps,
 	make: func(h []float32, p shape, _ *impulse) []float32 {
+		h = gentle.Clone(h[:cabinetTaps(len(h), shape{p[0]})])
 		if p[0] < 100 { // it fades out over the last half
-			h = h[:cabinetTaps(len(h), shape{p[0]})]
 			half := len(h) / 2
 			for i := range half {
 				h[len(h)-1-i] *= curve(float32(i) / float32(half))
@@ -59,6 +60,9 @@ var cabinetRecipe = &recipe{
 		}
 		if choice(p[1], 2) == 1 {
 			h = signal.MinimumPhase(h)
+		}
+		if p[2] == 0 {
+			return h
 		}
 		return append(make([]float32, int(p[2]*Rate/1000)), h...)
 	},
@@ -94,7 +98,7 @@ func (c *cabinet) Process(x, p []float32, _ *Context) {
 func (c *cabinet) ProcessStereo(l, r, p []float32, _ *Context) { c.process(p, l, r) }
 
 func (c *cabinet) process(p []float32, sides ...[]float32) {
-	c.turn(p)
+	c.turn(p, len(sides[0]))
 	gain, mix := signal.Gain(p[0]), p[3]/100
 	if choice(p[10], 2) == 1 {
 		gain = -gain

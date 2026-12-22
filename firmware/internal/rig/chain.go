@@ -150,7 +150,7 @@ func (r *Rig) fits(chain *effect.Chain) error {
 	return nil
 }
 
-var errFull = errors.New("too much for the pedal: remove a block, or choose a smaller model")
+var errFull = errors.New("too much for the pedal: remove a block, or choose a smaller model or a shorter impulse response")
 
 // Guard tells the app while more than a tenth of the blocks come too late.
 func (r *Rig) Guard() {
