@@ -132,7 +132,7 @@ func (f *typed) tune(hz, q float32, kind int) {
 	// a high peak stands out, but does not get louder and louder
 	f.level = 1.2 / float32(math.Sqrt(float64(q)))
 	f.sides[0].Tune(hz, q)
-	f.sides[1].Tune(hz, q)
+	f.sides[1].Follow(&f.sides[0])
 }
 
 func (f *typed) process(side int, x float32) float32 {

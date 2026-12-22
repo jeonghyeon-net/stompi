@@ -20,7 +20,7 @@ func Exp2(x float32) float32 {
 // normal number for anything smaller.
 func Log2(x float32) float32 {
 	b := math.Float32bits(max(x, 1.2e-38))
-	e := float32(int32(b>>23&255) - 127)
+	e := float32(int32(b>>23) - 127)
 	m := math.Float32frombits(b&0x7fffff | 127<<23)
 	// the series of atanh, from ln m = 2 atanh((m-1)/(m+1)), with s at most 1/3
 	s := (m - 1) / (m + 1)

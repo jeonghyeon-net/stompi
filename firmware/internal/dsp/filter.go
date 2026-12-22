@@ -9,22 +9,20 @@ const Rate = 48000
 // Zavalishin's "The Art of VA Filter Design", which stays stable and quiet
 // while its frequency moves at audio rate, as in a wah or a phaser.
 type SVF struct {
-	g, k, a1, a2, a3 float32
-	s1, s2           float32
+	k, a1, a2, a3 float32
+	s1, s2        float32
 }
 
 // Tune sets the frequency and the resonance (q 0.5 to 20).
 func (f *SVF) Tune(hz, q float32) {
-	f.g = Tan(math.Pi * min(hz, Rate*0.49) / Rate)
-	f.k = 1 / q
-	f.a1 = 1 / (1 + f.g*(f.g+f.k))
-	f.a2 = f.g * f.a1
-	f.a3 = f.g * f.a2
+	g, k := Tan(math.Pi/Rate*min(hz, Rate*0.49)), 1/q
+	a := 1 / (1 + g*(g+k))
+	f.k, f.a1, f.a2, f.a3 = k, a, g*a, g*g*a
 }
 
 // Follow takes the frequency and the resonance of another filter.
 func (f *SVF) Follow(other *SVF) {
-	f.g, f.k, f.a1, f.a2, f.a3 = other.g, other.k, other.a1, other.a2, other.a3
+	f.k, f.a1, f.a2, f.a3 = other.k, other.a1, other.a2, other.a3
 }
 
 // Process filters a frame and returns its low, band and high pass outputs.

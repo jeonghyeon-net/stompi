@@ -50,8 +50,11 @@ func (e *Envelope) Times(attack, release float32) {
 
 // Next follows one frame on.
 func (e *Envelope) Next(x float32) float32 {
-	// a wave goes up and down too often for a branch to be guessed
 	way := max(x, -x) - e.Level
-	e.Level += e.attack*max(way, 0) + e.decay*min(way, 0)
+	if way > 0 {
+		e.Level += e.attack * way
+	} else {
+		e.Level += e.decay * way
+	}
 	return e.Level
 }
