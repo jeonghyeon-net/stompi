@@ -158,6 +158,9 @@ func (r *Rig) slot(b *proto.Block) (*effect.Slot, error) {
 		return nil, fmt.Errorf("no kind %q", b.Kind)
 	}
 	r.last = max(r.last, b.Id)
+	for i := len(b.Values); i < len(k.Params); i++ { // the kind may have got more since it was saved
+		b.Values = append(b.Values, k.Params[i].Default)
+	}
 	return effect.NewSlot(b.Id, k, r.block(k, b.File), b.On, b.Values), nil
 }
 
