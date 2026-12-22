@@ -13,12 +13,12 @@ func init() {
 		Files: "impulses",
 		New:   func() Block { return wide(&impulseResponseReverb{}) },
 		Parameters: []Parameter{
-			mixKnob(35),
+			mixKnob(25),
 			preDelayKnob(0),
 			{Name: "size", Title: "Size", Unit: "%", Min: 50, Max: 200, Default: 100, Log: true},
 			{Name: "decay", Title: "Decay", Unit: "%", Min: 10, Max: 150, Default: 100, Log: true},
 			{Name: "attack", Title: "Attack", Unit: "ms", Max: 500},
-			lowKnob(30),
+			lowKnob(100),
 			highKnob(16000),
 			{Name: "width", Title: "Width", Unit: "%", Max: 200, Default: 100},
 			percentKnob("duck", "Duck", 0, 0),
@@ -157,7 +157,7 @@ func (s *impulseResponseReverb) ProcessStereo(left, right, knobs []float32, _ *C
 		s.low[i].filter(out, true)
 		s.high[i].filter(out, true)
 	}
-	wet, dry := balance(knobs[0])
+	wet, dry := blendOf(knobs[0])
 	wet *= signal.Gain(knobs[9])
 	width, duck := knobs[7]/100, knobs[8]/100*12
 	for i := range left {

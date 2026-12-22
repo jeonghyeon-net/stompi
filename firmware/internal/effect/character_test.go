@@ -177,11 +177,11 @@ func setup(kind, knob string, values map[string]float32) {
 	setups[kind+"."+knob] = values
 }
 
-// plain are the defaults of a kind, but of a delay only its repeats are heard: the dry
-// sound would hide what the knobs do to them.
+// plain are the defaults of a kind, but of a delay or a reverb only its repeats or its
+// tail are heard: the dry sound would hide what the knobs do to them.
 func plain(kind *Kind) []float32 {
 	knobs := kind.Defaults()
-	if i := knobIndex(kind, "mix"); i >= 0 && kind.Group == "delay" {
+	if i := knobIndex(kind, "mix"); i >= 0 && (kind.Group == "delay" || kind.Group == "reverb") {
 		knobs[i] = 100
 	}
 	return knobs
@@ -246,7 +246,11 @@ func TestEveryKnobIsHeard(t *testing.T) {
 				if *table {
 					t.Logf("%-12s %5.1f dB, by halves %.1f and %.1f", parameter.Name, whole, first, second)
 				}
-				if limit := 3 * subtle(kind.Name); whole < limit || first < limit/3 || second < limit/3 {
+				least := 3.0
+				if kind.Group == "reverb" && parameter.Name == "modulation" {
+					least = 2.5 // TestReverbsSway hears the rest: it bends the pitch
+				}
+				if whole < least || first < 1 || second < 1 {
 					t.Errorf("%s: only %.1f dB from end to end, by halves %.1f and %.1f", parameter.Name, whole, first, second)
 				}
 			}

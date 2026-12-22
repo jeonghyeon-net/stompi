@@ -7,14 +7,14 @@ import (
 )
 
 func init() {
-	registerSpace("cloud-reverb", "Cloud", "Grains of your sound, scattered and frozen", newCloud,
+	registerSpace("cloud-reverb", "Cloud", "Grains of your sound, scattered and frozen", -1.2, newCloud,
 		Parameter{Name: "size", Title: "Grain size", Unit: "ms", Min: 30, Max: 1000, Default: 300, Log: true},
 		percentKnob("density", "Density", 0, 70),
 		percentKnob("scatter", "Scatter", 0, 40),
-		percentKnob("octaves", "Octaves", 0, 35),
+		percentKnob("octaves", "Octaves", 0, 25),
 		secondsKnob("decay", "Decay", 0.4, 10, 4),
 		switchKnob("freeze", "Freeze", 0, "off", "on"),
-		lowKnob(150), highKnob(9000), mixKnob(55))
+		lowKnob(150), highKnob(9000), mixKnob(30))
 }
 
 // cloud is made of grains: pieces of the last seconds, each played again from
@@ -27,6 +27,7 @@ type cloud struct {
 	wait   float32 // frames until the next grain
 	held   int     // frames taken in since it was frozen
 	chance drift
+	first  *diffuser
 	tank   *tank
 }
 
@@ -42,7 +43,7 @@ const (
 )
 
 func newCloud() space {
-	cloud := &cloud{chance: drift{seed: 9}, tank: newTank(40, 150)}
+	cloud := &cloud{chance: drift{seed: 9}, first: newDiffuser(59), tank: newTank(40, 150)}
 	for i := range cloud.tape {
 		cloud.tape[i] = signal.NewRing((cloudScatter + 2) * Rate)
 	}
@@ -95,7 +96,8 @@ func (s *cloud) play(left, right, knobs []float32, _ *Context) {
 		}
 		grain.at, grain.age = to, grain.age+grain.by*frames
 	}
-	s.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 1, damp: 7000, depth: 0.001 * Rate, rate: 0.6, blur: 0.65})
+	s.first.play(left, right, 0.7)
+	s.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 1, damp: 7000, depth: 0.0005 * Rate, rate: 0.6, blur: 0.65})
 }
 
 // spawn starts a grain, if one is free.

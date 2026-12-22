@@ -32,7 +32,7 @@ func TestImpulseKnobs(t *testing.T) {
 	t.Run("impulse-response-reverb", func(t *testing.T) {
 		wet := map[string]float32{"mix": 100}
 		knobs(t, Find("impulse-response-reverb"), func(string) Block { return load(t, "impulse-response-reverb", stereo) }, map[string]map[string]float32{
-			"width": wet, "duck": wet, "attack": wet, "low": wet, "high": wet, "pre-delay": wet,
+			"size": wet, "decay": wet, "level": wet, "width": wet, "duck": wet, "attack": wet, "low": wet, "high": wet, "pre-delay": wet,
 		})
 	})
 }

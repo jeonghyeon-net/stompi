@@ -1,6 +1,7 @@
 package effect
 
 import (
+	"math"
 	"slices"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
@@ -13,10 +14,11 @@ type space interface {
 }
 
 // registerSpace adds a reverb. Every one of them has the knobs mix, low and
-// high, and most have pre-delay, which are taken care of here.
-func registerSpace(name, title, about string, make func() space, parameters ...Parameter) {
+// high, and most have pre-delay, which are taken care of here. The level in dB
+// makes the reverb alone as loud as the guitar.
+func registerSpace(name, title, about string, level float32, make func() space, parameters ...Parameter) {
 	register(&Kind{Name: name, Title: title, Group: "reverb", About: about, Parameters: parameters,
-		New: func() Block { return wide(newReverb(make(), parameters)) }})
+		New: func() Block { return wide(newReverb(make(), signal.Gain(level), parameters)) }})
 }
 
 func secondsKnob(name, title string, least, most, normal float32) Parameter {
@@ -28,17 +30,26 @@ func preDelayKnob(normal float32) Parameter {
 }
 
 func lowKnob(normal float32) Parameter {
-	return Parameter{Name: "low", Title: "Low cut", Unit: "Hz", Min: 30, Max: 4000, Default: normal, Log: true}
+	return Parameter{Name: "low", Title: "Low cut", Unit: "Hz", Min: 30, Max: 1500, Default: normal, Log: true}
 }
 
 func highKnob(normal float32) Parameter {
-	return Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 600, Max: 16000, Default: normal, Log: true}
+	return Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 1000, Max: 16000, Default: normal, Log: true}
 }
 
 func mixKnob(normal float32) Parameter { return percentKnob("mix", "Mix", 0, normal) }
 
+// blendOf returns the gains of the wet and the dry sound for a mix in percent.
+// A reverb has other phases than the guitar, so their powers add up: these
+// keep the sum as loud all the way.
+func blendOf(percent float32) (wet, dry float32) {
+	sine, cosine := math.Sincos(float64(percent) * math.Pi / 200)
+	return float32(sine), float32(cosine)
+}
+
 type reverb struct {
 	space
+	level                    float32
 	parameters               []Parameter
 	preDelay, low, high, mix int // where their knobs are; preDelay may be -1
 	knobs                    []float32
@@ -55,11 +66,11 @@ type reverb struct {
 	last     float32
 }
 
-func newReverb(space space, parameters []Parameter) *reverb {
+func newReverb(space space, level float32, parameters []Parameter) *reverb {
 	index := func(name string) int {
 		return slices.IndexFunc(parameters, func(parameter Parameter) bool { return parameter.Name == name })
 	}
-	reverb := &reverb{space: space, parameters: parameters, knobs: make([]float32, len(parameters)),
+	reverb := &reverb{space: space, level: level, parameters: parameters, knobs: make([]float32, len(parameters)),
 		preDelay: index("pre-delay"), low: index("low"), high: index("high"), mix: index("mix")}
 	if reverb.preDelay >= 0 {
 		for i := range reverb.line {
@@ -93,7 +104,8 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 		return
 	}
 
-	wet, dry := balance(knobs[r.mix])
+	wet, dry := blendOf(knobs[r.mix])
+	wet *= r.level
 	for i, value := range knobs {
 		d := value - r.knobs[i]
 		if whole := r.parameters[i].Max - r.parameters[i].Min; r.started && r.parameters[i].Choices == nil && max(d, -d) > 1e-4*whole {
@@ -144,15 +156,15 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 }
 
 func init() {
-	registerSpace("reverb", "Hall", "A long, warm concert hall", newHall,
+	registerSpace("reverb", "Hall", "A long, warm concert hall", -3.4, newHall,
 		percentKnob("size", "Size", 0, 70),
 		// longer would still ring after the 30 s that a tail may take
-		secondsKnob("decay", "Decay", 0.4, 10, 3),
-		Parameter{Name: "bass", Title: "Bass", Unit: "x", Min: 0.25, Max: 3, Default: 1.4, Log: true},
-		percentKnob("damping", "Damping", 0, 40),
+		secondsKnob("decay", "Decay", 0.4, 10, 2.6),
+		Parameter{Name: "bass", Title: "Bass", Unit: "x", Min: 0.25, Max: 3, Default: 1.2, Log: true},
+		percentKnob("damping", "Damping", 0, 48),
 		percentKnob("diffusion", "Diffusion", 0, 80),
-		percentKnob("modulation", "Modulation", 0, 40),
-		preDelayKnob(25), lowKnob(80), highKnob(9000), mixKnob(50))
+		percentKnob("modulation", "Modulation", 0, 30),
+		preDelayKnob(25), lowKnob(130), highKnob(7500), mixKnob(25))
 }
 
 // A hall is long, warm and slow to build: its lines are long, its lows ring
@@ -175,4 +187,7 @@ func (h *hall) play(left, right, knobs []float32, _ *Context) {
 func damping(percent float32) float32 { return 16000 * signal.Exp2(-0.045*percent) }
 
 // moving returns how far the lines of a tank move, for a knob in percent.
-func moving(percent float32) float32 { return deepest * percent * percent / 10000 }
+func moving(percent float32) float32 {
+	part := percent / 100
+	return deepest * part * part * (0.6 + 0.4*part)
+}

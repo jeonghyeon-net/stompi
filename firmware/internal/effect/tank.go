@@ -24,7 +24,6 @@ type tank struct {
 	outputs [8][slab]float32 // what comes out of the lines
 	tuning
 	level float32
-	swirl swirl
 }
 
 // tuning is what the knobs make of a tank.
@@ -38,7 +37,7 @@ type tuning struct {
 	blur  float32 // gain of the allpasses
 }
 
-const deepest = 0.007 * Rate // of the tuning's depth
+const deepest = 0.00425 * Rate // of the tuning's depth
 
 // scatter returns so many numbers from least to most, spread evenly in ratio with
 // some chance, always the same for a seed.
@@ -87,9 +86,7 @@ func (t *tank) read(count int, tuning tuning) {
 		ring.Read(t.outputs[c][:count], t.at[c]-float32(count), to-float32(count))
 		t.at[c] = to
 	}
-	// long tails pile up: keep most of that away from the level
-	once := pass(0.5*(t.lengths[0]+t.lengths[3])*t.size, tuning.decay)
-	level := 0.9 * signal.Exp2(0.3*signal.Log2(1-once*once))
+	level := 0.9 * evened(pass(0.5*(t.lengths[0]+t.lengths[3])*t.size, tuning.decay))
 	if t.level == 0 {
 		t.level = level
 	}
@@ -100,6 +97,10 @@ func (t *tank) read(count int, tuning tuning) {
 // pass is the gain with which a sound that comes round every so many frames
 // falls by 60 dB in a time.
 func pass(frames, seconds float32) float32 { return signal.Exp2(-9.965784 * frames / (seconds * Rate)) }
+
+// evened keeps most of what piles up in a loop away from its level: a long
+// tail is a little louder than a short one.
+func evened(gain float32) float32 { return signal.Exp2(0.35 * signal.Log2(1-gain*gain)) }
 
 // smoothing is the gain of a low pass y += pole (x - y).
 func smoothing(frequency float32) float32 { return 1 - signal.Exp2(-9.064720*frequency/Rate) }
@@ -121,7 +122,6 @@ func (t *tank) write(left, right []float32) {
 		t.smears[c].Allpass(values, t.smear[c], t.blur)
 		line.Write(values)
 	}
-	t.swirl.play(left, right, t.depth/deepest, t.rate)
 }
 
 // play sends left and right through the tank.
@@ -132,15 +132,15 @@ func (t *tank) play(left, right []float32, tuning tuning) {
 
 // diffuser smears each sound into many echoes, apart on each side.
 type diffuser struct {
-	rings  [2][4]*signal.Ring
-	frames [2][4]int
+	rings  [2][6]*signal.Ring
+	frames [2][6]int
 }
 
 // newDiffuser makes one whose echoes are up to so many milliseconds apart.
 func newDiffuser(longest float32) *diffuser {
 	diffuser := &diffuser{}
 	for side := range diffuser.rings {
-		for i, milliseconds := range scatter(4, max(longest/8, 0.8), longest, uint32(3+side)) {
+		for i, milliseconds := range scatter(6, max(longest/12, 0.8), longest, uint32(3+side)) {
 			diffuser.frames[side][i] = int(milliseconds * Rate / 1000)
 			diffuser.rings[side][i] = signal.NewRing(diffuser.frames[side][i])
 		}
@@ -222,24 +222,6 @@ func (e *crowd) play(left, right []float32, shape func(at float32) float32) {
 				e.in[side].Tap(out, int(at*float32(e.to)), next*gain)
 			}
 		}
-	}
-}
-
-// swirl lets a tail that moves breathe too, the sides one after the other.
-type swirl struct {
-	phase float32
-	at    [2]float32
-}
-
-func (s *swirl) play(left, right []float32, depth, frequency float32) {
-	s.phase = cycle(s.phase, frequency*float32(len(left))/Rate)
-	for side, samples := range [2][]float32{left, right} {
-		from, to := s.at[side], 0.7*depth*signal.Sine(s.phase+0.2*float32(side))
-		by := (to - from) / float32(len(samples))
-		for i := range samples {
-			samples[i] *= 1 + from + by*float32(i)
-		}
-		s.at[side] = to
 	}
 }
 

@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("gated-reverb", "Gated Reverb", "Big and then suddenly gone", newGated,
+	registerSpace("gated-reverb", "Gated Reverb", "Big and then suddenly gone", -7.8, newGated,
 		Parameter{Name: "hold", Title: "Gate", Unit: "ms", Min: 60, Max: 1000, Default: 300, Log: true},
 		Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 25, Max: 1500, Default: 25, Log: true},
 		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -45, Max: -6, Default: -36},
 		Parameter{Name: "shape", Title: "Fall to rise", Unit: "%", Min: -100, Max: 100},
 		percentKnob("damping", "Damping", 0, 15),
-		preDelayKnob(0), lowKnob(120), highKnob(12000), mixKnob(60))
+		preDelayKnob(0), lowKnob(120), highKnob(12000), mixKnob(30))
 }
 
 // gated is the burst of the eighties: every attack opens a dense, bright wall

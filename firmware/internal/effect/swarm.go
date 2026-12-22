@@ -3,14 +3,14 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("swarm", "Swarm", "Tape heads that pile up into a haze", newSwarm,
+	registerSpace("swarm", "Swarm", "Tape heads that pile up into a haze", -1.7, newSwarm,
 		Parameter{Name: "time", Title: "Time", Unit: "ms", Min: 80, Max: 1500, Default: 700, Log: true},
 		sweepSync,
 		switchKnob("heads", "Heads", 0, "even", "uneven", "near", "far"),
 		Parameter{Name: "feedback", Title: "Repeats", Unit: "%", Max: 95, Default: 50},
 		percentKnob("smear", "Smear", 0, 45),
 		percentKnob("wobble", "Wobble", 0, 30),
-		lowKnob(120), highKnob(5000), mixKnob(50))
+		lowKnob(120), highKnob(5000), mixKnob(30))
 }
 
 // swarm is a tape with four playing heads, spread over both sides, whose
@@ -22,7 +22,6 @@ type swarm struct {
 	time  float32 // frames, gliding as a tape does
 	at    [2][4]float32
 	sweep [2]float32
-	swirl swirl
 	dull  [2]float32
 }
 
@@ -96,5 +95,4 @@ func (s *swarm) play(left, right, knobs []float32, context *Context) {
 	s.tape[1].Write(right)
 	copy(left, out[0])
 	copy(right, out[1])
-	s.swirl.play(left, right, knobs[5]*knobs[5]/10000, 0.8)
 }

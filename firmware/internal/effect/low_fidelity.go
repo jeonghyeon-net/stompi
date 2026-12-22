@@ -7,15 +7,15 @@ import (
 )
 
 func init() {
-	registerSpace("low-fidelity-reverb", "Low-Fidelity Reverb", "Grainy and dark, as from an old chip", newLowFidelityReverb,
+	registerSpace("low-fidelity-reverb", "Low-Fidelity Reverb", "Grainy and dark, as from an old chip", -0.8, newLowFidelityReverb,
 		Parameter{Name: "clock", Title: "Clock", Unit: "Hz", Min: 2500, Max: 24000, Default: 9000, Log: true},
-		percentKnob("crush", "Crush", 0, 40),
+		percentKnob("crush", "Crush", 0, 10),
 		secondsKnob("decay", "Decay", 0.3, 8, 2.5),
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 36, Default: 12},
+		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 40, Default: 6},
 		percentKnob("warble", "Warble", 0, 35),
 		lowKnob(150),
 		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 400, Max: 8000, Default: 4500, Log: true},
-		mixKnob(50))
+		mixKnob(25))
 }
 
 // lowFidelityReverb is an early digital reverb with a clock of its own: slowed
@@ -31,7 +31,6 @@ type lowFidelityReverb struct {
 	was, is      [2]float32
 	loud         float32
 	slow, middle float32
-	swirl        swirl
 }
 
 // lowFidelityLine is a line of a fixed length, in ticks of the clock.
@@ -71,15 +70,15 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 		s.filter[i].Tune(0.4*clock, 0.707)
 	}
 	drive := signal.Gain(knobs[3])
-	out := 1.3 / float32(math.Sqrt(float64(drive)))
 	var gain [4]float32
 	for i, n := range lowFidelityLengths {
 		gain[i] = 0.5 * pass(float32(n)*Rate/knobs[0], knobs[2])
 	}
+	out := 1.3 * signal.Gain(-0.75*knobs[3]) * evened(2*gain[1])
 	// the loudness falls as the knob has it, whatever the tail does, so that
 	// no tail stays stuck on a step
 	s.loud *= pass(frames, knobs[2])
-	grain := max(signal.Exp2(0.04*knobs[1]-4.5)*s.loud, 1e-8)
+	grain := max(signal.Exp2(0.045*knobs[1]-5)*s.loud, 1e-8)
 	fine := 1 / grain
 	for i := range left {
 		tone, _, _ := s.filter[0].Process(left[i])
@@ -109,5 +108,4 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 		left[i] = s.was[0] + s.phase*(s.is[0]-s.was[0])
 		right[i] = s.was[1] + s.phase*(s.is[1]-s.was[1])
 	}
-	s.swirl.play(left, right, knobs[4]*knobs[4]/10000, 1.1)
 }

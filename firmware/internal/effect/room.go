@@ -1,13 +1,13 @@
 package effect
 
 func init() {
-	registerSpace("room", "Room", "Real walls around your amp", newRoom,
+	registerSpace("room", "Room", "Real walls around your amp", -7.3, newRoom,
 		percentKnob("size", "Size", 0, 40),
 		secondsKnob("decay", "Decay", 0.1, 3, 0.6),
 		percentKnob("walls", "Hard walls", 0, 60),
 		percentKnob("balance", "Early to late", 0, 50),
 		percentKnob("diffusion", "Diffusion", 0, 50),
-		preDelayKnob(0), lowKnob(100), highKnob(10000), mixKnob(55))
+		preDelayKnob(0), lowKnob(130), highKnob(9000), mixKnob(25))
 }
 
 // A room is heard by its walls: single reflections first, from another place
@@ -23,7 +23,7 @@ type room struct {
 }
 
 func newRoom() space {
-	return &room{walls: newCrowd(9, 0.12), first: newDiffuser(17), tank: newTank(9, 37)}
+	return &room{walls: newCrowd(9, 0.12), first: newDiffuser(17), tank: newTank(13, 53)}
 }
 
 func (r *room) play(left, right, knobs []float32, _ *Context) {
@@ -31,11 +31,11 @@ func (r *room) play(left, right, knobs []float32, _ *Context) {
 	var first, second [slab]float32
 	early := [2][]float32{first[:len(left)], second[:len(left)]}
 	r.walls.turn((0.012 + 0.1*size) * Rate)
+	r.first.play(left, right, 0.0078*knobs[4])
 	r.walls.write(left, right, 0)
 	r.walls.play(early[0], early[1], func(at float32) float32 { return (0.35 + 0.65*hard) * (1.1 - 0.8*at) })
 
 	damp := 500 + 15000*hard*hard
-	r.first.play(left, right, 0.0078*knobs[4])
 	r.tank.play(left, right, tuning{size: 0.2 + 0.8*size, decay: knobs[1], bass: 1, damp: damp,
 		depth: 0.0002 * Rate, rate: 0.5, blur: 0.0065 * knobs[4]})
 	near, far, pace := min(1, 2-knobs[3]/50), min(1, knobs[3]/50), smoothing(damp)

@@ -3,14 +3,14 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("ducked-reverb", "Ducked Reverb", "A big reverb that waits until you stop", newDucked,
-		Parameter{Name: "amount", Title: "Duck", Unit: "dB", Max: 40, Default: 16},
-		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -50, Max: -6, Default: -32},
+	registerSpace("ducked-reverb", "Ducked Reverb", "A big reverb that waits until you stop", -3.8, newDucked,
+		Parameter{Name: "amount", Title: "Duck", Unit: "dB", Max: 40, Default: 14},
+		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -50, Max: -6, Default: -30},
 		Parameter{Name: "release", Title: "Return", Unit: "ms", Min: 60, Max: 3000, Default: 400, Log: true},
 		secondsKnob("decay", "Decay", 0.5, 10, 4),
 		percentKnob("damping", "Damping", 0, 25),
-		percentKnob("modulation", "Modulation", 0, 50),
-		preDelayKnob(0), lowKnob(120), highKnob(10000), mixKnob(65))
+		percentKnob("modulation", "Modulation", 0, 30),
+		preDelayKnob(0), lowKnob(120), highKnob(10000), mixKnob(40))
 }
 
 // ducked makes way for the guitar: the big tail is pushed down while notes
@@ -40,6 +40,6 @@ func (d *ducked) play(left, right, knobs []float32, _ *Context) {
 		speed = 2 * seconds / (knobs[2] / 1000)
 	}
 	cut = d.cut + min(speed, 1)*(cut-d.cut)
-	ramp(left, right, 1.6*signal.Gain(-d.cut), 1.6*signal.Gain(-cut))
+	ramp(left, right, signal.Gain(-d.cut), signal.Gain(-cut))
 	d.cut = cut
 }

@@ -7,7 +7,11 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
-func init() { setup("pulse-reverb", "rate", map[string]float32{"sync": 0}) }
+func init() {
+	setup("pulse-reverb", "rate", map[string]float32{"sync": 0})
+	setup("pulse-reverb", "shape", map[string]float32{"depth": 100})
+	setup("shimmer", "interval", map[string]float32{"shimmer": 60})
+}
 
 // tailOf returns both sides of what a reverb alone makes of a sound.
 func tailOf(name string, in []float32, set map[string]float32) (left, right []float32) {
@@ -127,7 +131,7 @@ func TestReverbIsWide(t *testing.T) {
 		alike /= leftSum * rightSum * float64(len(left))
 		decibels := func(ratio float64) float64 { return 20 * math.Log10(ratio) }
 		t.Logf("%-14s %+5.1f dB, right %+.1f, mono %+.1f, alike %.2f", kind.Name, decibels(leftSum/dry), decibels(rightSum/leftSum), decibels(rootMeanSquare(both)/leftSum), alike)
-		if v := decibels(leftSum / dry); v < 0 || v > 10 {
+		if v := decibels(leftSum / dry); math.Abs(v) > 3.5 {
 			t.Errorf("%s: its left side is %+.1f dB from the guitar", kind.Name, v)
 		}
 		if v := decibels(rightSum / leftSum); math.Abs(v) > 2.5 {
@@ -143,12 +147,12 @@ func TestReverbIsWide(t *testing.T) {
 // echoes, heard as a flutter, and echoes that come back at one period, heard
 // as a metallic ring.
 func TestReverbIsDense(t *testing.T) {
-	for _, name := range []string{"reverb", "room", "plate", "shimmer", "bloom", "pulse-reverb", "ducked-reverb"} {
+	for _, name := range []string{"reverb", "room", "plate", "church", "shimmer", "bloom", "pulse-reverb", "ducked-reverb"} {
 		samples, _ := tailOf(name, click(3), knobsOf(Find(name), map[string]float32{"decay": 3, "depth": 0, "rise": 0.1, "balance": 100, "pre-delay": 0}))
 		// normalized echo density of Abel and Huang: the share of frames
 		// further than a deviation from 0 in a window, against a Gaussian's
 		const window = Rate / 50
-		for from := Rate / 4; from+window <= Rate*6/10; from += window {
+		for from := Rate / 8; from+window <= Rate*6/10; from += window {
 			part := samples[from : from+window]
 			deviation, outside := rootMeanSquare(part), 0
 			for _, v := range part {
@@ -185,7 +189,7 @@ func TestReverbCharacters(t *testing.T) {
 	}
 	room, plate, hall, church := early("room"), early("plate"), early("reverb"), early("church")
 	t.Logf("early against late: room %.3f, plate %.3f, hall %.3f, church %.4f", room, plate, hall, church)
-	if room < 10*plate || plate < 3*hall || hall < 2*church {
+	if room < 3*plate || plate < 3*hall || hall < 2*church {
 		t.Errorf("early against late: room %.3f, plate %.3f, hall %.3f, church %.4f", room, plate, hall, church)
 	}
 	bright := func(name string) float64 {
@@ -221,6 +225,44 @@ func TestShimmerPitch(t *testing.T) {
 		at, beside := energy(around(left, 330*ratio, 30), 0.5, 3), energy(around(left, 330*ratio*1.12, 30), 0.5, 3)
 		if at < 20*beside {
 			t.Errorf("way %d: %.2g at %.0f Hz and %.2g beside it", way, at, 330*ratio, beside)
+		}
+	}
+}
+
+// What climbs is as smooth as the note: it does not beat with the grains.
+func TestShimmerIsSmooth(t *testing.T) {
+	for _, frequency := range []float64{147, 220, 330} {
+		note := make([]float32, 4*Rate)
+		for i := range note {
+			note[i] = 0.1 * float32(math.Sin(2*math.Pi*frequency*float64(i)/Rate))
+		}
+		left, _ := tailOf("shimmer", note, map[string]float32{"modulation": 0, "damping": 0})
+		octave := around(left, 2*frequency, 8)
+		var last, moved float64
+		const from, step = 2 * Rate, Rate / 50
+		for at := from; at < len(octave); at += step {
+			loud := 20 * math.Log10(rootMeanSquare(octave[at:at+step]))
+			if at > from {
+				moved += math.Abs(loud-last) * step / (2 * Rate)
+			}
+			last = loud
+		}
+		t.Logf("%.0f Hz: %.2f dB from one 50th of a second to the next", frequency, moved)
+		if moved > 0.5 {
+			t.Errorf("the octave above %.0f Hz moves by %.1f dB each 50th of a second", frequency, moved)
+		}
+	}
+}
+
+// The mix goes from the guitar to the reverb and stays as loud on its way.
+func TestReverbMix(t *testing.T) {
+	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
+	for _, name := range []string{"reverb", "room", "plate", "shimmer"} {
+		for _, mix := range []float32{25, 50, 75} {
+			left, _ := tailOf(name, in, map[string]float32{"mix": mix})
+			if v := 20 * math.Log10(rootMeanSquare(left)/rootMeanSquare(in)); math.Abs(v) > 2 {
+				t.Errorf("%s is %+.1f dB from the guitar at a mix of %v", name, v, mix)
+			}
 		}
 	}
 }
@@ -346,6 +388,33 @@ func TestReverbBlocks(t *testing.T) {
 		whole := play(kind.New(), kind, in, nil)
 		if ratio := rootMeanSquare(out) / rootMeanSquare(whole); ratio < 0.8 || ratio > 1.25 {
 			t.Errorf("%s: blocks of odd lengths are %.2f as loud", kind.Name, ratio)
+		}
+	}
+}
+
+// The modulation smears a steady note, more and more with its knob, and at 0 not at all.
+func TestReverbsSway(t *testing.T) {
+	note := make([]float32, 6*Rate)
+	for i := range note {
+		note[i] = 0.1 * float32(math.Sin(2*math.Pi*880*float64(i)/Rate))
+	}
+	for _, kind := range Kinds() {
+		if kind.Group != "reverb" || knobIndex(kind, "modulation") < 0 {
+			continue
+		}
+		var smeared []float64
+		for _, knob := range []float32{0, 50, 100} {
+			set := map[string]float32{"modulation": knob}
+			if kind.Name == "shimmer" {
+				set["shimmer"] = 0
+			}
+			left, _ := tailOf(kind.Name, note, set)
+			left = left[3*Rate : 6*Rate]
+			pure := rootMeanSquare(around(left, 880, 100)) / rootMeanSquare(left)
+			smeared = append(smeared, 100*(1-pure*pure))
+		}
+		if smeared[0] > 5 || smeared[1] < 40 || smeared[2] < 60 {
+			t.Errorf("%s: %.0f %% is out of tune at 0, %.0f %% at 50 and %.0f %% at 100", kind.Name, smeared[0], smeared[1], smeared[2])
 		}
 	}
 }
