@@ -119,6 +119,26 @@ func TestToneKnobs(t *testing.T) {
 	}
 }
 
+// A cone answers a hit at once, with little that rings on: nine tenths of the energy
+// come within 10 ms, as in the recordings, and later when the ring knob is up.
+func TestResonatorHit(t *testing.T) {
+	late := func(ring float32) int {
+		kind, in := Find("resonator-guitar"), make([]float32, Rate/2)
+		in[0] = 0.5
+		out := play(kind.New(), kind, in, with(kind, map[string]float32{"ring": ring, "short": 0}))
+		power, sum := rootMeanSquare(out)*rootMeanSquare(out)*float64(len(out)), 0.0
+		for i, v := range out {
+			if sum += float64(v * v); sum > 0.9*power {
+				return i
+			}
+		}
+		return len(out)
+	}
+	if usual, long := late(40), late(100); usual > Rate/100 || long < 2*usual {
+		t.Errorf("most of a hit has come after %.1f ms, and with a long ring after %.1f", float64(usual)*1000/Rate, float64(long)*1000/Rate)
+	}
+}
+
 // The hand on a bowed string bends the pitch by up to half a semitone each way.
 func TestBowedVibrato(t *testing.T) {
 	for _, test := range []struct {

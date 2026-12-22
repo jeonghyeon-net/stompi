@@ -21,7 +21,7 @@ func init() {
 	}
 	register(&Kind{Name: "resonator-guitar", Title: "Resonator Guitar", Group: "filter",
 		About: "A steel guitar with a metal cone, for slide and blues",
-		New:   func() Block { return newBody(&resonatorGuitar) }, Parameters: parameters(100, 70, 80, 15)})
+		New:   func() Block { return newBody(&resonatorGuitar) }, Parameters: parameters(100, 85, 40, 15)})
 	register(&Kind{Name: "banjo", Title: "Banjo", Group: "filter",
 		About: "Strings over a drum: a bright pluck that is gone at once",
 		New:   func() Block { return newBody(&banjo) }, Parameters: parameters(100, 40, 60, 60)})
@@ -37,8 +37,11 @@ type body struct {
 	low, corner float32 // Hz below which it is thin, and how sharp that is
 	bells       [2]bell
 	twang       bell
-	high        float32    // what the highs lack, in dB
+	high        bell       // what the highs lack
 	dying       [6]float32 // seconds to fall by 60 dB, at 200 Hz and at each octave above
+	hard        float64    // milliseconds in which all of them fall besides, as metal gives a hard hit
+	tones       []tone     // that ring on after it
+	sooner      float64    // how much sooner all of it dies with the ring knob down
 	loud        float32    // in dB
 	recipe      *recipe
 	sound       func() []float32 // the response, worked out once
@@ -46,14 +49,19 @@ type body struct {
 
 type bell struct{ frequency, quality, decibels float32 }
 
+// tone is a resonance that stands out: how long it takes to fall by 60 dB, in seconds,
+// and how much of the energy it has against all others, in dB.
+type tone struct{ frequency, dying, decibels float64 }
+
 var (
 	resonatorGuitar = body{
-		seed: 1114, lowest: 70, low: 135, corner: 0.7, bells: [2]bell{{290, 1.2, 6}, {620, 1, 2}}, twang: bell{1650, 1.6, 14}, high: -3, loud: -3.5,
-		dying: [6]float32{0.5, 1, 0.25, 0.15, 0.1, 0.07},
+		seed: 263, lowest: 70, low: 110, corner: 0.8, bells: [2]bell{{290, 1.2, 6}, {640, 0.9, 4}}, twang: bell{1650, 1.7, 14}, high: bell{5000, 0.7071, -6}, loud: -6.3,
+		dying: [6]float32{0.5, 1, 0.25, 0.15, 0.1, 0.07}, hard: 2.5, sooner: 40,
+		tones: []tone{{290, 0.5, -12}, {330, 0.45, -14}, {380, 0.45, -13}, {540, 0.35, -17}, {1320, 0.3, -13}, {1530, 0.3, -14}, {2000, 0.25, -13}},
 	}
 	banjo = body{
-		seed: 54, lowest: 150, low: 290, corner: 1.1, bells: [2]bell{{520, 0.9, 3}, {750, 0.7, 8}}, twang: bell{1700, 1.2, 12}, high: -6, loud: -4.8,
-		dying: [6]float32{0.36, 0.4, 0.33, 0.24, 0.11, 0.08},
+		seed: 54, lowest: 150, low: 290, corner: 1.1, bells: [2]bell{{520, 0.9, 3}, {750, 0.7, 8}}, twang: bell{1700, 1.2, 12}, high: bell{2800, 0.7071, -6}, loud: -4.8,
+		dying: [6]float32{0.36, 0.4, 0.33, 0.24, 0.11, 0.08}, sooner: 12,
 	}
 )
 
@@ -71,7 +79,7 @@ func init() {
 				copy(resized, signal.Resample(response, float64(100/knobs[0])))
 				end(resized)
 				// the less it rings, the sooner all of it dies
-				fall, power := math.Exp(-float64(100/knobs[1]-1)*12/Rate/float64(knobs[0]/100)), 1.0
+				fall, power := math.Exp(-float64(100/knobs[1]-1)*body.sooner/Rate/float64(knobs[0]/100)), 1.0
 				for i := range resized {
 					resized[i] *= float32(power)
 					power *= fall
@@ -105,6 +113,21 @@ func (b *body) response() []float32 {
 		for i := range min(taps, int(2.2*dying*Rate)) { // until it is 78 dB softer
 			sine, last = first*sine+second*last, sine
 			response[i] += float32(sine)
+		}
+	}
+	if b.hard > 0 {
+		power := 0.0
+		for i := range response {
+			response[i] *= float32(math.Exp(-float64(i) / Rate * 1000 / b.hard))
+			power += float64(response[i] * response[i])
+		}
+		response[0] += float32(math.Sqrt(power)) // the hit itself
+		for _, tone := range b.tones {
+			fall := 6.9078 / (tone.dying * Rate) // a frame
+			level := math.Sqrt(4 * fall * power * math.Pow(10, tone.decibels/10))
+			for i := range response {
+				response[i] += float32(level * math.Exp(-fall*float64(i)) * math.Sin(2*math.Pi*tone.frequency*float64(i)/Rate))
+			}
 		}
 	}
 	end(response)
@@ -174,8 +197,8 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 	}
 	s.convolve(woods[:len(sides)]...)
 	down, up := pace(5), pace(0.3)
-	// about as loud with any size and with short notes
-	loud := signal.Gain(s.loud - 4*signal.Log2(size) + 0.09*(knobs[4]-40))
+	// about as loud with any size and body and with short notes
+	loud := signal.Gain(s.loud - 4*signal.Log2(size) + 0.09*(knobs[4]-40) + 0.08*(75-knobs[0]))
 	for i := range count {
 		heard := center(sides, i)
 		// up to 60 dB a second
@@ -196,10 +219,10 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 	for j, samples := range sides {
 		side := &s.sides[j]
 		side.low.aim(signal.HighPass, s.low/size, s.corner, 0)
-		side.first.aim(signal.Bell, s.bells[0].frequency/size, s.bells[0].quality, s.bells[0].decibels)
-		side.second.aim(signal.Bell, s.bells[1].frequency/size, s.bells[1].quality, s.bells[1].decibels)
+		side.first.aim(signal.Bell, s.bells[0].frequency/size, s.bells[0].quality, s.bells[0].decibels*knobs[0]/75)
+		side.second.aim(signal.Bell, s.bells[1].frequency/size, s.bells[1].quality, s.bells[1].decibels*knobs[0]/75)
 		side.twang.aim(signal.Bell, s.body.twang.frequency/size, s.body.twang.quality, s.body.twang.decibels*knobs[2]/100)
-		side.high.aim(signal.HighShelf, 2800, 0.7071, s.high)
+		side.high.aim(signal.HighShelf, s.high.frequency, s.high.quality, s.high.decibels)
 		filtered(woods[j], &side.low, &side.first, &side.second, &side.twang, &side.high)
 		for i := range samples {
 			wet, dry := even(s.wets[i])
