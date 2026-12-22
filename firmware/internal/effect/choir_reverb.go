@@ -35,21 +35,21 @@ type formant struct{ frequency, decibels, quality float32 }
 type choirReverb struct {
 	first  *diffuser
 	tank   *tank
-	singer [2][3]singer
+	singer [2][3]chorister
 	mouths [2][5]signal.StateVariable
 	levels [2][5]float32
 	sway   float32
 }
 
-// singer sways at a rate in Hz, some more than others.
-type singer struct {
+// chorister sways at a rate in Hz, some more than others.
+type chorister struct {
 	air                         *signal.Ring
 	rate, part, phase, at, loud float32
 }
 
 func newChoirReverb() space {
 	choir := &choirReverb{first: newDiffuser(53), tank: newTank(55, 210)}
-	choir.singer = [2][3]singer{
+	choir.singer = [2][3]chorister{
 		{{rate: 4.8, part: 1}, {rate: 5.5, part: 0.7}, {rate: 5.9, part: 1.2}},
 		{{rate: 5.1, part: 1.1}, {rate: 5.7, part: 0.8}, {rate: 5.3, part: 0.9}},
 	}

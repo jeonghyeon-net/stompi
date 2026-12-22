@@ -125,7 +125,7 @@ func (f *feedbackStopper) listen(knobs []float32) {
 	exact := float32(most) + vertex(-now[most-1], -tone, -now[most+1])
 	next := beside(now, exact)
 	f.rests[f.look%howlMemory] = next
-	if tone < -40-20*sensitivity || next > tone-14+8*sensitivity || overtones(now, exact) {
+	if tone < -40-20*sensitivity || next > tone-14+8*sensitivity || isString(now, exact) {
 		f.found, f.looks, f.grown = 0, 0, false
 		return
 	}
@@ -196,9 +196,9 @@ func beside(levels *[howlSize / 4]float32, tone float32) float32 {
 	return most
 }
 
-// overtones reports whether a tone has overtones as a string does, or is one: then
+// isString reports whether a tone has overtones as a string does, or is one: then
 // others lie below it and above it at even steps.
-func overtones(levels *[howlSize / 4]float32, tone float32) bool {
+func isString(levels *[howlSize / 4]float32, tone float32) bool {
 	loud := peakAbout(levels, tone, 1)
 	if peakAbout(levels, 2*tone, 2) > loud-20 || peakAbout(levels, 3*tone, 2) > loud-8 {
 		return true

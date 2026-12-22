@@ -25,7 +25,7 @@ type dubEcho struct {
 	echo
 	line         *signal.Delay
 	reel         reel
-	strokes      strokes
+	surprise     surprise
 	open         float32      // seconds since the last stroke
 	late         *signal.Line // what is thrown waits here until its stroke is heard
 	send         signal.Smooth
@@ -50,14 +50,14 @@ const (
 )
 
 func newDubEcho() Block {
-	return &dubEcho{line: newLine(1), coil: signal.NewLine(dubCoil), late: signal.NewLine(dubLate), strokes: newStrokes(), open: 1e6, preamplifier: newPreamplifier(0.2)}
+	return &dubEcho{line: newLine(1), coil: signal.NewLine(dubCoil), late: signal.NewLine(dubLate), surprise: newSurprise(), open: 1e6, preamplifier: newPreamplifier(0.2)}
 }
 
 func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
 	if d.asleep(samples, samples, knobs, context) {
 		return
 	}
-	if d.open += float32(len(samples)) / Rate; d.strokes.next(samples) {
+	if d.open += float32(len(samples)) / Rate; d.surprise.next(samples) {
 		d.open = 0
 	}
 	open := float32(0)
@@ -99,10 +99,10 @@ func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
 	d.update(len(samples))
 }
 
-// strokes hears a pick hit the strings. What rings on can be foretold from what was
+// surprise hears a pick hit the strings. What rings on can be foretold from what was
 // just heard, however it beats, and a stroke cannot: a filter that learns to foretell
 // the highs, by normalized least mean squares, errs more then.
-type strokes struct {
+type surprise struct {
 	thin    signal.OnePole
 	past    [2 * strokeTaps]float32 // twice, so that no window is torn
 	at      int
@@ -121,14 +121,14 @@ const (
 	strokeSteps = strokeNow + 2 + 2*strokeHalf
 )
 
-func newStrokes() strokes {
-	var strokes strokes
-	strokes.thin.Tune(2000)
-	return strokes
+func newSurprise() surprise {
+	var surprise surprise
+	surprise.thin.Tune(2000)
+	return surprise
 }
 
 // next reports whether a stroke begins in this block.
-func (s *strokes) next(samples []float32) bool {
+func (s *surprise) next(samples []float32) bool {
 	begins := false
 	for _, v := range samples {
 		_, v = s.thin.Process(v)
@@ -148,7 +148,7 @@ func (s *strokes) next(samples []float32) bool {
 }
 
 // step ends a step, and reports whether the errors have just risen.
-func (s *strokes) step() bool {
+func (s *surprise) step() bool {
 	copy(s.errors[1:], s.errors[:])
 	s.errors[0] = s.power / strokeStep
 	s.power, s.count = 0, 0

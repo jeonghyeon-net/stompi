@@ -48,10 +48,10 @@ func TestDubThrows(t *testing.T) {
 
 // A chord that rings on is one stroke, however its strings beat, and its echo is in time.
 func TestDubHearsStrokes(t *testing.T) {
-	strokes, count := newStrokes(), 0
+	surprise, count := newSurprise(), 0
 	in := strum(6, 82.4, 123.5, 164.8, 207.7, 246.9, 329.6)
 	for at := 0; at+Frames <= len(in); at += Frames {
-		if strokes.next(in[at : at+Frames]) {
+		if surprise.next(in[at : at+Frames]) {
 			count++
 		}
 	}
@@ -80,10 +80,10 @@ func TestDubHearsSoftStrokes(t *testing.T) {
 			in[i*Rate/4+j] = v + gain*chord[j]*(1-float32(j)/float32(len(chord)))
 		}
 	}
-	strokes := newStrokes()
+	surprise := newSurprise()
 	heard := map[int]bool{}
 	for at := 0; at+Frames <= 4*Rate; at += Frames {
-		if strokes.next(in[at : at+Frames]) {
+		if surprise.next(in[at : at+Frames]) {
 			if late := at % (Rate / 4); late > Rate/10 {
 				t.Errorf("something is heard %d ms after a stroke", late*1000/Rate)
 			}
