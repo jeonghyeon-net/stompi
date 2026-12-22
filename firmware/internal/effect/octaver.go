@@ -59,6 +59,8 @@ func newOctaver() Block {
 	return octaver
 }
 
+const octaverStep = 16 // frames for which the filters stay as they are
+
 // silent is the least level, which turns a voice off.
 const silent = -24
 
@@ -73,12 +75,15 @@ func (o *octaver) Process(samples, knobs []float32, _ *Context) {
 	o.toneFrequency += settle(0.0016, len(samples)) * (octaves(knobs[4]) - o.toneFrequency)
 	o.tone[0].Tune(hertz(o.toneFrequency), 0.541)
 	o.tone[1].Tune(hertz(o.toneFrequency), 1.307)
-	o.frequency += settle(0.011, len(samples)) * (octaves(o.melody.note) - o.frequency)
-	frequency := hertz(o.frequency)
-	o.one.tune(frequency)
-	o.two.tune(frequency / 2)
 	dry, down, down2, up := loudness(knobs[0]), loudness(knobs[1]), loudness(knobs[2]), loudness(knobs[3])
+	var frequency float32
 	for i, in := range samples {
+		if i%octaverStep == 0 {
+			o.frequency += settle(0.011, octaverStep) * (octaves(o.melody.note) - o.frequency)
+			frequency = hertz(o.frequency)
+			o.one.tune(frequency)
+			o.two.tune(frequency / 2)
+		}
 		_, value := o.rumble.Process(in)
 		value, _ = o.hiss.Process(value)
 		o.picks.next(in)

@@ -242,6 +242,47 @@ func TestTracker(t *testing.T) {
 	}
 }
 
+// Under a chord the melody is its lowest string, not what the strings have in
+// common, an octave or more below.
+func TestMelodyOfChords(t *testing.T) {
+	for _, notes := range [][]float64{
+		{82.4, 123.5, 164.8, 207.7, 246.9, 329.6}, {110, 164.8, 220, 277.2, 329.6}, {110, 164.8, 220, 261.6, 329.6},
+		{82.4, 123.5, 164.8}, {98, 146.8, 196, 246.9}, {130.8, 164.8, 196, 261.6, 329.6}, {146.8, 220, 293.7, 370},
+	} {
+		melody, picks := newMelody(), picks{}
+		for i, v := range append(make([]float32, Rate/10), strum(1.5, notes...)...) {
+			picks.next(v)
+			melody.next(v, picks.onsets)
+			if off := 1200 * math.Log2(float64(melody.note)/notes[0]); i > Rate/5 && math.Abs(off) > 40 {
+				t.Errorf("%.0f Hz and above: %.0f cents off after %d ms", notes[0], off, i*1000/Rate-100)
+				break
+			}
+		}
+	}
+}
+
+// A bent string is followed all the way.
+func TestMelodyOfBends(t *testing.T) {
+	for _, frequency := range []float64{110, 196, 392} {
+		melody, picks, phase := newMelody(), picks{}, 0.0
+		for i := range Rate {
+			at := float64(i) / Rate
+			now := frequency * math.Exp2((1-math.Cos(2*math.Pi*2.5*at))/12)
+			phase += now / Rate
+			var v float64
+			for k := 1.0; k < 9; k++ {
+				v += 0.1 / k * math.Sin(2*math.Pi*k*phase+k*k)
+			}
+			picks.next(float32(v))
+			melody.next(float32(v), picks.onsets)
+			if off := 1200 * math.Log2(float64(melody.note)/now); at > 0.05 && math.Abs(off) > 40 {
+				t.Errorf("%.0f Hz: %.0f cents off after %.0f ms", frequency, off, 1000*at)
+				break
+			}
+		}
+	}
+}
+
 func TestHarmonize(t *testing.T) {
 	major, minor, pentatonic := &scaleSteps[0], &scaleSteps[1], &scaleSteps[5]
 	for _, test := range []struct {

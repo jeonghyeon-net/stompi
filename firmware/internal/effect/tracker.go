@@ -1,8 +1,6 @@
 package effect
 
 import (
-	"slices"
-
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
@@ -167,99 +165,174 @@ func (l *look) note(before float32) float32 {
 	return 0
 }
 
-// melody is the note to play along with. It is the one that the tracker hears.
-// A chord has none that is sure: then it is the lowest of its strings, which stays
-// until the next pick or a note beyond doubt.
+// melody is the note to play along with: the one that the tracker hears, or the
+// lowest string of a chord. What the strings of a chord have in common lies an
+// octave or more below them, where none of them sounds, so the spectrum has the
+// last word on whether a note is there.
 type melody struct {
 	tracker
-	lowest lowest
-	note   float32 // Hz
-	picks  int     // that it has heard of
-	since  int     // frames since the last
-	fresh  bool    // the note after it is not known yet
-	chord  bool
-	again  bool // the lowest string is still to be heard without what came before
+	spectrum spectrum
+	note     float32 // Hz
+	picks    int     // that it has heard of
+	since    int     // frames since the last
+	fresh    bool    // the note after it is not known yet
+	chord    bool
+	loudest  float32 // of late
+	low      float32 // the lowest string as last heard
+	agreed   int     // how often in a row it was the same
+	moved    int     // how often in a row the tracker heard another note
 }
 
 func newMelody() melody {
-	return melody{tracker: newTracker(), lowest: lowest{step: lowestSteps}, note: 220}
+	return melody{tracker: newTracker(), spectrum: spectrum{transform: signal.NewTransform(spectrumSize)}, note: 220}
 }
 
 // next takes a frame, and how many picks there were so far.
 func (m *melody) next(sample float32, picks int) {
 	if m.since++; picks != m.picks {
-		m.picks, m.since, m.fresh, m.again, m.lowest.step = picks, 0, true, false, lowestSteps
+		m.picks = picks
+		// the strings of a chord come one after another
+		if strummed := m.since < Rate/8 && (m.fresh || m.chord); !strummed {
+			m.since, m.fresh, m.agreed, m.moved = 0, true, 0, 0
+		}
 	}
-	looked := m.tracker.next(sample)
-	if m.since < Rate/150 { // the last note is still in what it hears
+	if !m.tracker.next(sample) || m.since < Rate/150 { // the last note is still in what it hears
 		return
 	}
-	if m.lowest.step < lowestSteps && m.since%16 == 0 && m.lowest.next() {
-		m.note, m.fresh, m.chord = m.lowest.note(), false, true
-	}
-	if !looked {
+	level := m.energy[64]
+	m.loudest = max(0.985*m.loudest, level)
+	if level < 0.0003*m.loudest { // a string let go squeaks
 		return
 	}
-	if m.sure {
-		// as strings die away, what they have in common may fit better, far below
-		part := m.note / m.frequency
-		whole := float32(int(part + 0.5))
-		below := whole >= 2 && max(part-whole, whole-part) < 0.04*whole
-		if m.fresh || m.since < Rate/10 || !below && (!m.chord || m.least < 0.01) {
-			m.note, m.fresh, m.chord, m.again, m.lowest.step = m.frequency, false, false, false, lowestSteps
+	same := m.sure && !m.fresh && near(m.frequency, m.note, 0.08)
+	late := m.since > Rate/3
+	if late && (same || !m.sure) {
+		if m.moved = 0; same {
+			m.note = m.frequency
 		}
 		return
 	}
-	if m.lowest.step == lowestSteps && (m.fresh && m.since > Rate/45 || m.again && m.since > trackSize*trackEvery) {
-		m.again = !m.again
-		m.lowest.begin(m.past[m.at+1:][:trackSize])
+	width := min((m.since-Rate/200)/trackEvery, trackSize)
+	if late {
+		width = trackSize * 2 / 3
 	}
+	m.spectrum.hear(m.past[m.at+1:][:trackSize], width)
+	low, there, clear := m.spectrum.lowest(), m.sure && m.spectrum.has(m.frequency), m.least < 0.03
+	switch {
+	case same && (there || clear && near(low, m.note, 0.2)):
+		m.note, m.moved = m.frequency, 0
+		return
+	case there && (clear || low > 0.92*m.frequency):
+		if m.moved++; m.fresh && clear || m.moved > 1 && (clear || !m.chord) || m.moved > 5 {
+			m.note, m.fresh, m.chord, m.agreed = m.frequency, false, false, 0
+		}
+		return
+	}
+	m.moved = 0
+	if late || low == 0 || clear && !m.sure || m.since < Rate/22 || level < 0.1*m.loudest {
+		return
+	}
+	if near(low, m.low, 0.02) {
+		m.agreed++
+	} else {
+		m.agreed = 0
+	}
+	m.low = low
+	if m.agreed >= 3 && m.fresh || m.chord && near(low, m.note, 0.05) || m.agreed >= 4 && (low < m.note || !m.spectrum.has(m.note)) {
+		m.note, m.fresh = low, false
+	}
+	m.chord = m.chord || m.agreed >= 2
 }
 
-// lowest finds the lowest string that sounds in a chord, by the strength of each
-// half step of the two lowest octaves, one at a time since that takes a while.
-type lowest struct {
-	sound    [trackSize / 4]float32
-	strength [lowestSteps]float32
-	step     int
+// near reports whether two frequencies are the same but for a part.
+func near(one, other, part float32) bool {
+	return one > (1-part)*other && other > (1-part)*one
+}
+
+// spectrum is what sounds below 700 Hz.
+type spectrum struct {
+	transform *signal.Transform
+	sound     [spectrumSize]float32
+	bins      [spectrumSize]float32
+	size      [128]float32 // the power of each
+	most      float32
+	width     int
 }
 
 const (
-	lowestSteps = 26
-	lowestNote  = 70 // Hz
+	spectrumSize = 1024
+	spectrumStep = float32(Rate) / trackEvery / spectrumSize // Hz
 )
 
-func (l *lowest) begin(sound []float32) {
-	for i := range l.sound {
-		four := sound[4*i:][:4]
-		l.sound[i] = (four[0] + four[1] + four[2] + four[3]) * (1 - signal.Sine(float32(i)/float32(len(l.sound))+0.25))
+// hear takes the last frames of a sound, as many as width.
+func (s *spectrum) hear(sound []float32, width int) {
+	clear(s.sound[:])
+	s.width = width
+	turn := 1 / float32(width)
+	for i, v := range sound[len(sound)-width:] {
+		s.sound[i] = v * (1 - signal.Sine((float32(i)+0.5)*turn+0.25))
 	}
-	l.step = 0
+	s.transform.Forward(s.bins[:], s.sound[:])
+	s.most = 1e-9
+	for k := range s.size {
+		i := k&^3<<1 | k&3 // as the transform keeps its bins
+		real, imaginary := s.bins[i], s.bins[i+4]
+		s.size[k] = real*real + imaginary*imaginary
+		s.most = max(s.most, s.size[k])
+	}
 }
 
-// next hears one half step, and reports whether it was the last.
-func (l *lowest) next() bool {
-	var turn signal.Spin
-	turn.Tune(lowestNote * ratio(float32(l.step)) * 4 * trackEvery)
-	var real, imaginary float32
-	for _, v := range l.sound {
-		real += v * turn.Cosine
-		imaginary += v * turn.Sine
-		turn.Next()
-	}
-	l.strength[l.step] = real*real + imaginary*imaginary + 1e-12
-	l.step++
-	return l.step == lowestSteps
+// has reports whether something sounds at a frequency, or at least at five and
+// seven times as much, where the strings of a common chord have nothing.
+func (s *spectrum) has(frequency float32) bool {
+	at := frequency / spectrumStep
+	return s.about(at, s.faint(at, 0.004, 0.06)) || 7*at < float32(len(s.size)-3) && s.about(5*at, 0.004) && s.about(7*at, 0.004)
 }
 
-func (l *lowest) note() float32 {
-	most := slices.Max(l.strength[:])
-	for step := 1; step < lowestSteps-1; step++ {
-		if a, b, c := l.strength[step-1], l.strength[step], l.strength[step+1]; b > 0.2*most && b >= a && b > c {
-			return lowestNote * ratio(float32(step)+vertex(-signal.Log2(a), -signal.Log2(b), -signal.Log2(c)))
+// faint returns how faint a partial may be: more so once it has heard enough of
+// it to tell it from the next.
+func (s *spectrum) faint(at, enough, early float32) float32 {
+	if at*float32(s.width) > 3.2*spectrumSize {
+		return enough
+	}
+	return early
+}
+
+// lowest returns the lowest note that sounds, or 0. Its first partial may be
+// faint next to the others, but then the next two are not.
+func (s *spectrum) lowest() float32 {
+	for k := 11; k < len(s.size)-1; k++ {
+		if !s.top(k, 0.004) {
+			continue
+		}
+		at := s.exact(k)
+		two, three := s.about(2*at, 0.02), s.about(3*at, 0.02)
+		if two && three && s.top(k, s.faint(at, 0.004, 0.1)) || (two || three) && s.top(k, 0.1) {
+			return spectrumStep * at
 		}
 	}
-	return 110
+	return 0
+}
+
+// top reports whether a partial lies at a bin or next to it, and is no fainter
+// than a part of the loudest.
+func (s *spectrum) top(bin int, part float32) bool {
+	return bin >= len(s.size)-1 || s.size[bin] > part*s.most && s.size[bin] >= s.size[bin-1] && s.size[bin] > s.size[bin+1]
+}
+
+func (s *spectrum) about(at, part float32) bool {
+	bin, reach := int(at+0.5), 1+340/s.width
+	for k := max(bin-reach, 1); k <= bin+reach; k++ {
+		if s.top(k, part) {
+			return true
+		}
+	}
+	return false
+}
+
+// exact returns where between the bins the top at one of them lies.
+func (s *spectrum) exact(bin int) float32 {
+	return float32(bin) + vertex(-signal.Log2(s.size[bin-1]), -signal.Log2(s.size[bin]), -signal.Log2(s.size[bin+1]))
 }
 
 // vertex is where the parabola through three points a step apart is lowest,
