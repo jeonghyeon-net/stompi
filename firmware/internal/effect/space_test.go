@@ -67,6 +67,34 @@ func TestDubHearsStrokes(t *testing.T) {
 	}
 }
 
+// Each stroke is heard over the strings that still ring, a soft one too.
+func TestDubHearsSoftStrokes(t *testing.T) {
+	chord := strum(1.5, 82.4, 123.5, 164.8, 207.7, 246.9, 329.6)
+	in := make([]float32, 5*Rate)
+	for i := range 16 {
+		gain := float32(1)
+		if i%2 == 1 {
+			gain = 0.5
+		}
+		for j, v := range in[i*Rate/4:][:min(len(chord), len(in)-i*Rate/4)] {
+			in[i*Rate/4+j] = v + gain*chord[j]*(1-float32(j)/float32(len(chord)))
+		}
+	}
+	strokes := newStrokes()
+	heard := map[int]bool{}
+	for at := 0; at+Frames <= 4*Rate; at += Frames {
+		if strokes.next(in[at : at+Frames]) {
+			if late := at % (Rate / 4); late > Rate/10 {
+				t.Errorf("something is heard %d ms after a stroke", late*1000/Rate)
+			}
+			heard[at/(Rate/4)] = true
+		}
+	}
+	if len(heard) < 15 {
+		t.Errorf("%d of 16 strokes are heard", len(heard))
+	}
+}
+
 // The swell of the drum rings on longer than its repeats.
 func TestDrumSwells(t *testing.T) {
 	in := append(guitar(0.5, 220), make([]float32, 4*Rate)...)
@@ -128,6 +156,19 @@ func TestFuzzReverbFollows(t *testing.T) {
 	}
 	if math.Abs(levels[0]-levels[1]) > 4 {
 		t.Errorf("loud it is %.1f dB above the guitar, and softly %.1f", levels[0], levels[1])
+	}
+}
+
+// The wall of fuzz stands on after a chord is muted, when a clean tail has sunk.
+func TestFuzzReverbHolds(t *testing.T) {
+	in := append(guitar(2, 110, 165, 220), make([]float32, 2*Rate)...)
+	var left [2]float64
+	for i, fuzz := range []float32{0, 30} {
+		out, _ := tailOf("fuzz-reverb", in, map[string]float32{"fuzz": fuzz})
+		left[i] = 10 * math.Log10(energy(out, 3, 3.25)/energy(out, 1, 2))
+	}
+	if left[1] < left[0]+8 {
+		t.Errorf("after a second %.1f dB are left of the fuzz and %.1f without", left[1], left[0])
 	}
 }
 

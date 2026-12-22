@@ -8,7 +8,7 @@ import (
 
 func init() {
 	parameters := echoKnobs(300, 58, 32,
-		switchKnob("mode", "Mode", 1, "repeat", "swell"),
+		switchKnob("mode", "Mode", 0, "repeat", "swell"),
 		percentKnob("first", "Head 1", 0, 55),
 		percentKnob("second", "Head 2", 0, 35),
 		percentKnob("third", "Head 3", 0, 65),
@@ -48,7 +48,7 @@ var drumHeads = [4]float32{0.2541, 0.4963, 0.7527, 1}
 var drumPlaces = [4]float32{0.25, 0.75, 0.35, 0.6}
 
 // drumHaze is how much each of the first heads takes again of what it gave.
-var drumHaze = [3]float32{0.65, -0.6, 0.55}
+var drumHaze = [3]float32{0.5, -0.45, 0.4}
 
 func newDrumEcho() *drumEcho {
 	drum := &drumEcho{line: newLine(1), preamplifier: newPreamplifier(0.3)}
@@ -76,7 +76,7 @@ func (d *drumEcho) ProcessStereo(left, right, knobs []float32, context *Context)
 	for i := range play {
 		play[i] = 1.4 * float32(math.Pow(float64(knobs[5+i]/100), 1.4))
 	}
-	const loud = 1.6
+	const loud = 1.2
 	var smear [3]float32
 	if choice(knobs[4], 2) == 1 {
 		d.gain = float32(math.Pow(float64(d.gain), 1.4)) // the way round is longer

@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	registerSpace("choir-reverb", "Choir Reverb", "A cathedral that sings your chords back", -4, newChoirReverb,
+	registerSpace("choir-reverb", "Choir Reverb", "A cathedral that sings your chords back", -4.6, newChoirReverb,
 		percentKnob("vowel", "Ooh to aah", 0, 50),
 		percentKnob("movement", "Movement", 0, 40),
 		Parameter{Name: "size", Title: "Voice", Unit: "%", Min: 70, Max: 150, Default: 100, Log: true},
@@ -30,29 +30,33 @@ type formant struct{ frequency, decibels, quality float32 }
 
 // choirReverb sends the tail of a cathedral through a mouth that opens and closes
 // slowly, each side a little at another time. Three singers stand on each side, none
-// of whom sways as fast or as far as another.
+// of whom sways as fast or as far as another. Each hears another line of the tank, so
+// that they never cancel each other out for long.
 type choirReverb struct {
 	first  *diffuser
 	tank   *tank
-	air    [2]*signal.Ring
 	singer [2][3]singer
 	mouths [2][5]signal.StateVariable
 	levels [2][5]float32
 	sway   float32
 }
 
-// singer hears the tail so many frames late, and sways at a rate in Hz, some more
-// than others.
-type singer struct{ late, rate, part, phase, at, loud float32 }
+// singer sways at a rate in Hz, some more than others.
+type singer struct {
+	air                         *signal.Ring
+	rate, part, phase, at, loud float32
+}
 
 func newChoirReverb() space {
 	choir := &choirReverb{first: newDiffuser(53), tank: newTank(55, 210)}
-	for side := range choir.air {
-		choir.air[side] = signal.NewRing(0.08 * Rate)
-	}
 	choir.singer = [2][3]singer{
-		{{late: 230, rate: 4.8, part: 1}, {late: 1310, rate: 5.5, part: 0.7}, {late: 2690, rate: 5.9, part: 1.2}},
-		{{late: 410, rate: 5.1, part: 1.1}, {late: 1730, rate: 5.7, part: 0.8}, {late: 2410, rate: 5.3, part: 0.9}},
+		{{rate: 4.8, part: 1}, {rate: 5.5, part: 0.7}, {rate: 5.9, part: 1.2}},
+		{{rate: 5.1, part: 1.1}, {rate: 5.7, part: 0.8}, {rate: 5.3, part: 0.9}},
+	}
+	for side := range choir.singer {
+		for i := range choir.singer[side] {
+			choir.singer[side][i].air = signal.NewRing(0.01 * Rate)
+		}
 	}
 	return choir
 }
@@ -60,23 +64,35 @@ func newChoirReverb() space {
 func (c *choirReverb) play(left, right, knobs []float32, _ *Context) {
 	count := len(left)
 	c.first.play(left, right, 0.7, knobs[4])
-	c.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 1.1, damp: damping(knobs[5]), depth: 0.0004 * Rate, rate: 0.6, blur: 0.6})
-	vibrato := 0.088 * (0.03 + knobs[3]/100) // of the pitch
+	c.tank.read(count, tuning{size: 1, decay: knobs[4], bass: 1.1, damp: damping(knobs[5]), depth: 0.0001 * Rate, rate: 0.6, blur: 0.6})
+	for side := range c.singer {
+		for i := range c.singer[side] {
+			var v [slab]float32
+			copy(v[:], c.tank.outputs[2*i+side][:])
+			if i == 1 {
+				for j := range v {
+					v[j] -= c.tank.outputs[6+side][j]
+				}
+			}
+			c.singer[side][i].air.Write(v[:count])
+		}
+	}
+	c.tank.write(left, right)
+	vibrato := 0.044 * (0.03 + knobs[3]/100) // of the pitch
 	c.sway = cycle(c.sway, (0.25+0.004*knobs[1])*float32(count)/Rate)
 	size := signal.Log2(knobs[2] / 100)
 	for side, samples := range [2][]float32{left, right} {
-		c.air[side].Write(samples)
 		clear(samples)
 		for i := range c.singer[side] {
 			singer := &c.singer[side][i]
 			singer.phase = cycle(singer.phase, singer.rate*float32(count)/Rate)
-			to := singer.late + vibrato*singer.part*Rate/(2*math.Pi*singer.rate)*signal.Sine(singer.phase)
-			loud := 0.58 * (1 + 0.007*knobs[3]*singer.part*signal.Sine(singer.phase+0.4))
+			to := 4 + vibrato*singer.part*Rate/(2*math.Pi*singer.rate)*(1+signal.Sine(singer.phase))
+			loud := 1.15 * c.tank.level * (1 + 0.008*knobs[3]*singer.part*signal.Sine(singer.phase-0.25))
 			if singer.at == 0 {
 				singer.at, singer.loud = to, loud
 			}
 			var voice [slab]float32
-			c.air[side].Read(voice[:count], singer.at, to)
+			singer.air.Read(voice[:count], singer.at, to)
 			for j, v := range voice[:count] {
 				samples[j] += (singer.loud + (loud-singer.loud)*float32(j)/float32(count)) * v
 			}
@@ -93,7 +109,7 @@ func (c *choirReverb) play(left, right, knobs []float32, _ *Context) {
 			a, b := choirVowels[from][f], choirVowels[from+1][f]
 			frequency := signal.Exp2(blend(signal.Log2(a.frequency), signal.Log2(b.frequency), part) + size)
 			quality := blend(a.quality, b.quality, part)
-			quality *= [5]float32{0.24, 0.35, 0.5, 0.5, 0.5}[f]
+			quality *= [5]float32{0.24, 0.7, 0.5, 0.5, 0.5}[f]
 			c.mouths[side][f].Tune(frequency, quality)
 			// the band of the filter is as high as its quality; a tail has less on top
 			level := signal.Gain(blend(a.decibels, b.decibels, part)) / quality * (1 + 0.009*knobs[1]*sway) // wide open is louder
@@ -101,7 +117,7 @@ func (c *choirReverb) play(left, right, knobs []float32, _ *Context) {
 				level *= 4
 			}
 			if f == 1 {
-				level *= 1.4
+				level *= 2.8
 			}
 			if f%2 == 1 {
 				level = -level // or neighbors would cancel out where they meet
