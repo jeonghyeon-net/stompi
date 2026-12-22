@@ -1,6 +1,8 @@
 #include "textflag.h"
 
-// func FlushDenormals(): FPCR.FZ and DN
+// func FlushDenormals()
+//
+// It sets FZ and DN of the FPCR.
 TEXT ·FlushDenormals(SB), NOSPLIT, $0-0
 	MRS FPCR, R0
 	ORR $(3<<24), R0

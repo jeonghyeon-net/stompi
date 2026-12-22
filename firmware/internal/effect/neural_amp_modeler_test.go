@@ -81,7 +81,7 @@ const captured = `{"in_shape":[null,null,3],"layers":[{"type":"conv1d","activati
 	"kernel_size":[2],"dilation":[1],"weights":[[[[0,0,-9,9],[0,0,0,0],[0,0,0,0]],[[1,-1,9,-9],[1.5,1.5,0,0],[0,0,1.5,1.5]]],[0,0,0,0]]},
 	{"type":"dense","activation":"","shape":[null,null,1],"weights":[[[1],[-1],[1],[-1]],[0]]}]}`
 
-func TestNAMKnobs(t *testing.T) {
+func TestNeuralAmpModelerKnobs(t *testing.T) {
 	knobs(t, Find("neural-amp-modeler"), func(knob string) Block {
 		if knob == "drive" || knob == "tone" {
 			return load(t, "neural-amp-modeler", []byte(captured))
@@ -126,7 +126,7 @@ func TestForeignFiles(t *testing.T) {
 
 // A dry sound must meet the model's in time: half of each is no quieter than
 // either would be.
-func TestNAMMix(t *testing.T) {
+func TestNeuralAmpModelerMix(t *testing.T) {
 	kind, block := architecture2(t)
 	t.Logf("%d frames late, turned %g", block.(*neuralAmpModeler).late, block.(*neuralAmpModeler).sign)
 	in := guitar(2, 110, 220)
@@ -142,7 +142,7 @@ func TestNAMMix(t *testing.T) {
 }
 
 // What comes out must not depend on how the sound is cut into blocks.
-func TestNAMBlocks(t *testing.T) {
+func TestNeuralAmpModelerBlocks(t *testing.T) {
 	in := guitar(1, 110, 82.4)
 	var want []float32
 	for _, frames := range []int{32, 16, 64, 7} {

@@ -27,7 +27,7 @@
 	VFMUL gain.S4, bright.S4, v.S4 \
 	VFMLA lows.S4, low.S4, v.S4
 
-// func mix(network *Network, y *[8][32]float32, l, r *float32, fours int)
+// func mix(network *Network, lines *[8][32]float32, left, right *float32, fours int)
 TEXT ·mix(SB), NOSPLIT, $0-40
 	MOVD  network+0(FP), R0
 	MOVD  lines+8(FP), R1

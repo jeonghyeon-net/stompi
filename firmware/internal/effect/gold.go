@@ -11,7 +11,7 @@ func init() {
 }
 
 // gold keeps a clean path beside the one that clips: the whole guitar goes
-// through untouched, and the mids alone are pushed into a pair of germanium
+// through untouched, and the middles alone are pushed into a pair of germanium
 // diodes and added to it. More gain leans from the one to the other. So it
 // thickens a note without taking its attack away.
 type gold struct {

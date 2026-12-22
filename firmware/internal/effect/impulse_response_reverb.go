@@ -27,9 +27,10 @@ func init() {
 		}})
 }
 
-// place plays the sound in a place that an impulse response was taken of, in
-// stereo. Its size makes the response longer and deeper, like a tape at another
-// speed, and its decay bends the way it dies away. Neither makes it louder.
+// impulseResponseReverb plays the sound in a place that an impulse response was
+// taken of, in stereo. Its size makes the response longer and deeper, like a
+// tape at another speed, and its decay bends the way it dies away. Neither
+// makes it louder.
 type impulseResponseReverb struct {
 	responses
 	started   bool
@@ -62,7 +63,8 @@ var impulseResponseReverbRecipe = &recipe{
 	make: func(response []float32, knobs shape, file *impulse) []float32 {
 		loud := energyOf(response)
 		response = signal.Resample(response, 100/float64(knobs[0]))
-		// what falls by 60 dB in dying falls so in as many percent of it as its decay is
+		// what falls by 60 dB in dying falls so in as many percent of it as its
+		// decay is
 		slope := math.Log(1000) / (file.dying * float64(knobs[0]) / 100) * (1 - 100/float64(knobs[1]))
 		attack, at := knobs[2]*Rate/1000, 0
 		for part := range gentle.Pieces(response) {

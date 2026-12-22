@@ -27,7 +27,7 @@ var patterns = [6][tapped]float32{
 // pans are where the taps stand, from 0 on the left to 1 on the right.
 var pans = [tapped]float32{0.1, 0.9, 0.3, 0.7, 0, 1}
 
-// multitap plays a rhythm of six taps across the sides. The last one feeds the
+// multiTap plays a rhythm of six taps across the sides. The last one feeds the
 // next round. Its shape is from fading in to fading out.
 type multiTap struct {
 	echo

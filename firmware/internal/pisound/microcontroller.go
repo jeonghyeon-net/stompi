@@ -80,7 +80,7 @@ func (m *Microcontroller) transfer(words ...uint16) ([]uint16, error) {
 	return words, err
 }
 
-// info reads what the microcontroller sends after a reset, a byte a word: the
+// inform reads what the microcontroller sends after a reset, a byte a word: the
 // number of items, then each item as its length and its bytes. Every word
 // has a high byte other than 0.
 func (m *Microcontroller) inform() (Information, error) {

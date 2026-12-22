@@ -12,8 +12,8 @@ func init() {
 	setup("gated", "pitch", map[string]float32{"squeal": 70})
 }
 
-// at returns the level in dB of the part of a sound at a frequency, which should hold a
-// whole number of its periods.
+// at returns the level in dB of the part of a sound at a frequency, which
+// should hold a whole number of its periods.
 func at(samples []float32, frequency float64) float64 {
 	var real, imaginary float64
 	for i, v := range samples {
@@ -81,7 +81,7 @@ func TestAliasing(t *testing.T) {
 		}
 		kind := Find(name)
 		most := map[string]float32{"lows": 30, "blend": 0, "level": 0, "slew": 0, "filter": 0, "input": 0, "starve": 0, "squeal": 0, "gate": -48,
-			// with what the EQ after the clipping lifts at its middle
+			// with what the equalizer after the clipping lifts at its middle
 			"low": 44, "high": 29, "bass": 0, "treble": 0, "middle": 0, "tone": 50}
 		for _, parameter := range kind.Parameters {
 			if _, ok := most[parameter.Name]; !ok {
@@ -116,7 +116,8 @@ func harmonics(out []float32, frequency float64) (second, third float64) {
 
 func TestOverdrive(t *testing.T) {
 	kind := Find("overdrive")
-	// quietly, below the diodes, the lows pass at 1 and the mids rise: the	// hump; the tone takes the highs down
+	// quietly, below the diodes, the lows pass at 1 and the middles rise: the
+	// // hump; the tone takes the highs down
 	gain := func(frequency float64) float64 {
 		return at(settled(kind, frequency, 0.001, nil), frequency) - at(sine(frequency, 0.001, Rate/2), frequency)
 	}
@@ -215,7 +216,8 @@ func TestCleanLows(t *testing.T) {
 	}
 }
 
-// Turning any knob from one end to the other makes no step larger than the// sound makes at either end.
+// Turning any knob from one end to the other makes no step larger than the//
+// sound makes at either end.
 func TestNoClicks(t *testing.T) {
 	for _, name := range append([]string{"noise-gate", "compressor", "graphic-equalizer", "parametric-equalizer"}, drives...) {
 		kind := Find(name)

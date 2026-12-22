@@ -56,7 +56,8 @@ func (b *comb) tune(now int) {
 	root := c2 + 1 + float32(now%12)/12 + float32(now/12%3)
 	b.sign = 1
 	if now/36/6 > 0 {
-		// half as long for the same note, since it takes two ways to come back upright
+		// half as long for the same note, since it takes two ways to come back
+		// upright
 		b.sign = -1
 		root++
 	}

@@ -4,7 +4,7 @@
 set -eu
 day=v$(TZ=Asia/Seoul date +%Y.%m.%d)
 last=0
-for n in $(sed -n "s/^$day-\([0-9a-f]\{1,\}\)\$/\1/p"); do
-	[ $((0x$n)) -le $last ] || last=$((0x$n))
+for number in $(sed -n "s/^$day-\([0-9a-f]\{1,\}\)\$/\1/p"); do
+	[ $((0x$number)) -le $last ] || last=$((0x$number))
 done
 printf '%s-%x\n' "$day" $((last + 1))

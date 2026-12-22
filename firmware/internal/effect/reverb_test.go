@@ -62,7 +62,7 @@ func middle(samples []float32) float64 {
 	return 0
 }
 
-// rt60 measures how long a response takes to fall by 60 dB, from the fall
+// reverbTime measures how long a response takes to fall by 60 dB, from the fall
 // between -5 and -35 dB of what is left of its energy (Schroeder).
 func reverbTime(samples []float32) float64 {
 	left := make([]float64, len(samples)+1)
@@ -297,7 +297,7 @@ func TestSwarmHeads(t *testing.T) {
 }
 
 // No knob clicks, not even when it is thrown from one end to the other: a low
-// note stays without highs. Shimmer and lofi make highs of their own.
+// note stays without highs. Shimmer and low fidelity make highs of their own.
 func TestReverbKnobsDoNotClick(t *testing.T) {
 	in := make([]float32, 3*Rate)
 	for i := range in {

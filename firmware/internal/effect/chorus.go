@@ -20,9 +20,9 @@ func init() {
 }
 
 // chorus mixes the sound with two copies of it on each side, a little late by
-// times that an LFO sweeps against each other, so that one is sharp while the
-// other is flat: J. Dattorro, "Effect Design Part 2: Delay-Line Modulation
-// and Chorus", Journal of the Audio Engineering Society, 1997.
+// times that a slow oscillator sweeps against each other, so that one is sharp
+// while the other is flat: J. Dattorro, "Effect Design Part 2: Delay-Line
+// Modulation and Chorus", Journal of the Audio Engineering Society, 1997.
 type chorus struct {
 	oscillator oscillator
 	knobs      eased

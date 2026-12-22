@@ -48,7 +48,7 @@
 	VFMLA  x.S4, x.S4, to.S4 \
 	VFSQRT to.S4, to.S4
 
-// func bend(v *float32, fours int, state *Bend)
+// func bend(frames *float32, fours int, state *Bend)
 TEXT ·bend(SB), NOSPLIT, $0-24
 	START
 	FMOVS 8(R2), F1
@@ -92,7 +92,7 @@ four:
 	VFMLS   V23.S4, V24.S4, to.S4 \
 	VFMUL   V30.S4, to.S4, to.S4
 
-// func clip(v *float32, fours int, state *Clip)
+// func clip(frames *float32, fours int, state *Clip)
 TEXT ·clip(SB), NOSPLIT, $0-24
 	START
 	FMOVS $-1.0, F28

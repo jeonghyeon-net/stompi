@@ -14,7 +14,7 @@ func init() {
 		}})
 }
 
-// gate silences the sound between notes. It opens when the level of the
+// noiseGate silences the sound between notes. It opens when the level of the
 // last 5 ms rises above the threshold, and closes once it has stayed below
 // the threshold less the hysteresis for the hold, which keeps it from
 // chattering on a note that dies. Its gain moves in dB, as a sound fades.

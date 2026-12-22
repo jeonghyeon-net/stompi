@@ -19,9 +19,9 @@ func init() {
 }
 
 // phaser mixes the sound with itself through a chain of allpass filters,
-// whose frequency an LFO sweeps in octaves: where the chain turns the phase
-// by half a turn the two cancel, a notch for every two stages. The filters
-// are those of V. Zavalishin, "The Art of VA Filter Design", which stay
+// whose frequency a slow oscillator sweeps in octaves: where the chain turns
+// the phase by half a turn the two cancel, a notch for every two stages. The
+// filters are those of V. Zavalishin, "The Art of VA Filter Design", which stay
 // stable while they move. The switch picks where to take the sound from the
 // chain, and crossfades between two taps.
 type phaser struct {

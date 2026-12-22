@@ -171,7 +171,7 @@ func TestEngineMute(t *testing.T) {
 	engine.Mute(false)
 	loudest(20)
 	if m := loudest(10); m < 1<<29 {
-		t.Errorf("unmuted, the output only reaches %d", m)
+		t.Errorf("with the mute off, the output only reaches %d", m)
 	}
 }
 

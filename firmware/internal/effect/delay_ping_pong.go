@@ -9,7 +9,7 @@ func init() {
 		Parameters: echoKnobs(260, 70, 60, cutKnobs(100, 6000, percentKnob("width", "Width", 0, 100))...)})
 }
 
-// pingpong repeats on the left and then on the right. Width is how far the
+// pingPong repeats on the left and then on the right. Width is how far the
 // right falls behind the left: from together, in the middle, by way of a
 // gallop, to an even bounce.
 type pingPong struct {

@@ -91,7 +91,7 @@ four:
 	PRFM   128(R1), PLDL2KEEP
 	RET
 
-// func allpass(x, past, next *float32, fours int, gain float32)
+// func allpass(input, past, next *float32, fours int, gain float32)
 TEXT ·allpass(SB), NOSPLIT, $0-36
 	MOVD  input+0(FP), R0
 	MOVD  past+8(FP), R1

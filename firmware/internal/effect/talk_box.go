@@ -25,8 +25,9 @@ var vowels = [5][3]float32{{730, 1090, 2440}, {530, 1840, 2480}, {270, 2290, 301
 // formantLevels lift the upper resonances, where a guitar has less.
 var formantLevels = [3]float32{1, 1.4, 1.2}
 
-// talkbox sends a driven guitar through a mouth that moves from one vowel to
-// another: as far as the morph knob says, with the playing, or with an LFO.
+// talkBox sends a driven guitar through a mouth that moves from one vowel to
+// another: as far as the morph knob says, with the playing, or with a slow
+// oscillator.
 type talkBox struct {
 	motion
 	clip                               [2]signal.SoftClip

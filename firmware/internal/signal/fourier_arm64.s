@@ -20,7 +20,7 @@
 	VFMLS wi, xi, yr \
 	VFMLA wr, xi, yi
 
-// func radix4first(y, x *float32, quarter int, turns *float32, n int)
+// func radix4First(output, input *float32, quarter int, turns *float32, count int)
 TEXT ·radix4First(SB), NOSPLIT, $0-40
 	MOVD output+0(FP), R0
 	MOVD input+8(FP), R1
@@ -64,7 +64,7 @@ first:
 	BNE    first
 	RET
 
-// func radix4(y, x *float32, quarter, s int, turns *float32, rows, n int)
+// func radix4(output, input *float32, quarter, stride int, turns *float32, rows, count int)
 TEXT ·radix4(SB), NOSPLIT, $0-56
 	MOVD output+0(FP), R0
 	MOVD input+8(FP), R1
@@ -121,7 +121,7 @@ four:
 	BNE    row
 	RET
 
-// func radix2(y, x *float32, half, n int)
+// func radix2(output, input *float32, half, count int)
 TEXT ·radix2(SB), NOSPLIT, $0-32
 	MOVD output+0(FP), R0
 	MOVD input+8(FP), R1
@@ -147,9 +147,9 @@ two:
 	BNE    two
 	RET
 
-// func split(spectrum, w, end, turns *float32, n int)
+// func split(spectrum, work, end, turns *float32, count int)
 //
-// With a from w, b the conjugate from the end and o = (a-b)·turn, the spectrum
+// With a from work, b the conjugate from the end and o = (a-b)·turn, the spectrum
 // is (a+b-io)/2.
 TEXT ·split(SB), NOSPLIT, $0-40
 	MOVD  spectrum+0(FP), R0
@@ -184,9 +184,9 @@ apart:
 	BNE    apart
 	RET
 
-// func join(w, spectrum, end, turns *float32, n int)
+// func join(work, spectrum, end, turns *float32, count int)
 //
-// With o = (a-b)·conj(turn), w is a+b+io, its parts swapped.
+// With o = (a-b)·conjugate(turn), work is a+b+io, its parts swapped.
 TEXT ·join(SB), NOSPLIT, $0-40
 	MOVD work+0(FP), R0
 	MOVD spectrum+8(FP), R1
@@ -218,7 +218,7 @@ both:
 	BNE    both
 	RET
 
-// func swap(y, x *float32, n int)
+// func swap(output, input *float32, count int)
 TEXT ·swap(SB), NOSPLIT, $0-24
 	MOVD output+0(FP), R0
 	MOVD input+8(FP), R1

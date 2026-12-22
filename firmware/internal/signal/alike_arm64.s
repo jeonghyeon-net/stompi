@@ -1,6 +1,6 @@
 #include "textflag.h"
 
-// func correlate(products, squares *[16]float32, sound, past *float32, frames, step int)
+// func correlate(products, squares *[Lags]float32, sound, past *float32, frames, step int)
 TEXT ·correlate(SB), NOSPLIT, $0-48
 	MOVD products+0(FP), R0
 	MOVD squares+8(FP), R1

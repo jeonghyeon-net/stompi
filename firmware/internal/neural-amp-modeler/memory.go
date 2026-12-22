@@ -29,8 +29,9 @@ type memory struct {
 }
 
 // line is rows of a signal over time, the rows of a frame next to each other,
-// step numbers from those of the next frame. It is a ring of span frames when it keeps back frames of the past, and a
-// tile longer, where its start is once more: so any tile is in one piece.
+// step numbers from those of the next frame. It is a ring of span frames when
+// it keeps back frames of the past, and a tile longer, where its start is once
+// more: so any tile is in one piece.
 type line struct {
 	at, rows, step, back, span, position int
 	steady                               []float32
@@ -136,8 +137,8 @@ func (m *memory) reset() {
 }
 
 // product is to = weights·input + biases (+ carry), done by the kernel
-// multiplyTile. The input is rows of a line at each of its taps, which are frames before now, and then the rows of
-// another line, if there is one.
+// multiplyTile. The input is rows of a line at each of its taps, which are
+// frames before now, and then the rows of another line, if there is one.
 type product struct {
 	to, carry, from, with *line
 	rows, inputs          int
@@ -179,7 +180,8 @@ func (m *memory) product(product product, taps []int, weight, with func(row, inp
 	return &product
 }
 
-// pack puts biases and weights in the order of multiplyTile, or of dots, and says where.
+// pack puts biases and weights in the order of multiplyTile, or of dots, and
+// says where.
 func (m *memory) pack(rows int, dot bool, shape []run, weight func(row, input, part int) float32, bias func(row int) float32) (int, int) {
 	biases := len(m.weights)
 	inputs := 1

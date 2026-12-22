@@ -19,7 +19,7 @@ func init() {
 		}})
 }
 
-// wavesynth bends the string itself into the wave of an oscillator, so that
+// waveSynthesizer bends the string itself into the wave of an oscillator, so that
 // it bends, slides and plays chords as the string does, and never misses a
 // note. A sub octave turns over at every other period, as in the old analog
 // dividers. Both go through a ladder that the playing opens.
@@ -111,7 +111,8 @@ func (b *waveSynthesizer) play(sides [][]float32, knobs []float32) {
 				side.up, side.flip = true, -side.flip
 			}
 			side.edge += 0.05 * (side.flip - side.edge)
-			// so little is left above the filters that a line between two frames is enough
+			// so little is left above the filters that a line between two
+			// frames is enough
 			u, v := b.wave(0.5*(side.last+normal), part)+1.6*sub*side.edge, b.wave(normal, part)+1.6*sub*side.edge
 			side.last = normal
 			side.doubled[2*i], side.doubled[2*i+1] = side.ladder.process(0.5*u, tuned), side.ladder.process(0.5*v, tuned)

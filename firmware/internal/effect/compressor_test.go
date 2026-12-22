@@ -32,8 +32,8 @@ func TestCompressorTimes(t *testing.T) {
 	kind := Find("compressor")
 	block := kind.New()
 	compressor := block.(*link).leveller.(*compressor)
-	// a sine that steps from -40 dB to 0 dB, which the threshold at -20 dB and a ratio
-	// of 20 take 19 dB off, then back
+	// a sine that steps from -40 dB to 0 dB, which the threshold at -20 dB and
+	// a ratio of 20 take 19 dB off, then back
 	in := sine(3000, 1, 2*Rate)
 	for i := range in {
 		if i < Rate/2 || i >= Rate {

@@ -62,8 +62,8 @@ const window = 40 / 6.0206
 // opened is how far a level opens a filter, from 0 to 1, evenly in dB.
 func opened(level float32) float32 { return min(max(signal.Log2(level)/window+1, 0), 1) }
 
-// motion moves a filter with the playing and with an LFO, each as far as its
-// knob says. Its knobs are the last ones of a kind.
+// motion moves a filter with the playing and with a slow oscillator, each as
+// far as its knob says. Its knobs are the last ones of a kind.
 type motion struct {
 	follower
 	oscillator    oscillator
@@ -90,7 +90,7 @@ func (m *motion) aim(knobs []float32, context *Context) float32 {
 }
 
 // next returns where the filter is against its rest: 1 is as far as the
-// envelope takes it, and the LFO swings by half as much each way.
+// envelope takes it, and the oscillator swings by half as much each way.
 func (m *motion) next(sample float32, knobs []float32, frequency float32) float32 {
 	return m.amount.Next(knobs[0]/100)*opened(2.5*m.follower.next(sample)) +
 		0.5*m.depth.Next(knobs[3]/100)*signal.Sine(m.oscillator.next(frequency))

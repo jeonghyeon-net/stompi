@@ -17,7 +17,7 @@ type amplifierCircuit struct {
 	sag, recover float32
 	low, high    float32
 	resonance    float32
-	voice        [3]float32 // what it makes of the lows, the mids and the highs, in dB
+	voice        [3]float32 // what it makes of the lows, the middles and the highs, in dB
 	trim         float32    // in dB, to be as loud as the guitar
 	set          func(amplifier *amplifier, knobs []float32) amplifierSettings
 }
@@ -55,7 +55,7 @@ type amplifier struct {
 	gain, bright       signal.Smooth
 	over               signal.Quad
 	stages             []tubeStage
-	pots               [3]float32 // treble, mid, bass, from 0 to 1
+	pots               [3]float32 // treble, middle, bass, from 0 to 1
 	tone               toneStack
 	power              powerAmplifier
 	transformer, width signal.OnePole

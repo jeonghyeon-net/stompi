@@ -12,7 +12,7 @@ func init() {
 }
 
 // crunchAmplifier is a British stack with its two channels jumped, one bright and one
-// full, each with its volume: mids that bark.
+// full, each with its volume: middles that bark.
 var crunchAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 40, high: 16000, up: 1, down: 1.5, cathode: 1, below: 180},

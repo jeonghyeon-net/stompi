@@ -14,7 +14,7 @@ const Rate = 48000
 type Kind struct {
 	Name       string // in presets: never changed
 	Title      string
-	Group      string // where the app shows it: dynamics, drive, amp, cabinet, eq, filter, modulation, pitch, delay, reverb, utility
+	Group      string // where the app shows it: dynamics, drive, amplifier, cabinet, equalizer, filter, modulation, pitch, delay, reverb, utility
 	About      string // what it does, in a line for the app
 	Parameters []Parameter
 	Files      string // the folder of the files it loads, or "" for none

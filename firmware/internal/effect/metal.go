@@ -18,7 +18,7 @@ func init() {
 
 // metal is high gain with nothing loose in it: the lows are cut before two
 // hard stages and put back after them, as a peak at 110 Hz and another at
-// 4.5 kHz about a notch, and an EQ whose middle band moves.
+// 4.5 kHz about a notch, and an equalizer whose middle band moves.
 type metal struct {
 	drive
 	tight, push, thump, notch, bite, low, middle, top, between section

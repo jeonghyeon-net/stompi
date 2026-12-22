@@ -87,7 +87,7 @@ func judge(output []float32, ratio float64, notes ...float64) (stray, cents, wob
 			}
 		}
 	}
-	var alones float64
+	var heard float64
 	for first, one := range all {
 		for _, frequency := range one[:min(5, len(one))] {
 			alone := true
@@ -102,26 +102,26 @@ func judge(output []float32, ratio float64, notes ...float64) (stray, cents, wob
 			c, w := followPartial(output[Rate/3:], frequency*ratio)
 			cents += math.Abs(c)
 			wobble += w
-			alones++
+			heard++
 		}
 	}
-	return 10 * math.Log10(bad/good+1e-12), cents / max(alones, 1), wobble / max(alones, 1)
+	return 10 * math.Log10(bad/good+1e-12), cents / max(heard, 1), wobble / max(heard, 1)
 }
 
-// followPartial listens to one partial: how far it is from where it should be, in cents, and how much
-// its level changes from one 20 ms to the next in dB.
+// followPartial listens to one partial: how far it is from where it should be,
+// in cents, and how much its level changes from one 20 ms to the next in dB.
 func followPartial(output []float32, frequency float64) (cents, wobble float64) {
-	var reals, imaginaries [3]float64
+	var cosines, sines [3]float64
 	var before complex128
 	var turned, last, sum, count float64
 	const pace = 2 * math.Pi * 12 / Rate
 	for i := range Rate {
 		sine, cosine := math.Sincos(2 * math.Pi * frequency * float64(i) / Rate)
 		cosine, sine = float64(output[i])*cosine, -float64(output[i])*sine
-		for z := range reals {
-			reals[z] += pace * (cosine - reals[z])
-			imaginaries[z] += pace * (sine - imaginaries[z])
-			cosine, sine = reals[z], imaginaries[z]
+		for z := range cosines {
+			cosines[z] += pace * (cosine - cosines[z])
+			sines[z] += pace * (sine - sines[z])
+			cosine, sine = cosines[z], sines[z]
 		}
 		if i < Rate/5 {
 			continue

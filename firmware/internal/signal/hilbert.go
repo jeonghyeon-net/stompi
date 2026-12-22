@@ -25,14 +25,14 @@ func (q *quarter) process(sample, coefficient float32) float32 {
 }
 
 // Process returns the cosine and the sine part of a frame.
-func (h *Hilbert) Process(sample float32) (cos, sin float32) {
+func (h *Hilbert) Process(sample float32) (cosine, sine float32) {
 	first, second := sample, sample
 	for i := range h.first {
 		first = h.first[i].process(first, quarters[0][i])
 		second = h.second[i].process(second, quarters[1][i])
 	}
-	cos, h.delay = h.delay, first
-	return cos, -second
+	cosine, h.delay = h.delay, first
+	return cosine, -second
 }
 
 // Spin is a pure sine and cosine, cheap enough for a carrier.

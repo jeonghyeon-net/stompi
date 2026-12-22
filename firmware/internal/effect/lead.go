@@ -12,7 +12,7 @@ func init() {
 }
 
 // leadAmplifier sings: its tone stack comes before two more tubes that clip, so
-// that the mids sustain and the highs stay round.
+// that the middles sustain and the highs stay round.
 var leadAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 30, high: 14000, up: 1.2, down: 1.8, cathode: 0.5, below: 100},

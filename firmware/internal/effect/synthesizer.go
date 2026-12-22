@@ -20,7 +20,7 @@ func init() {
 		}})
 }
 
-// synth plays two oscillators and a sub through a resonant filter, at the
+// synthesizer plays two oscillators and a sub through a resonant filter, at the
 // pitch and the level of the note that comes in. Each pick sweeps the filter.
 type synthesizer struct {
 	tracker    tracker

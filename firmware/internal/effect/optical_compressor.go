@@ -16,11 +16,11 @@ func init() {
 		}})
 }
 
-// opto levels the sound as a lamp that shines on a photo resistor does. The
-// cell lets go of half its cut in some 60 ms, and of the rest over seconds,
-// the slower the longer it was lit. It hears its own output, so its ratio
-// rises gently with the level. A tube stage with more second harmonic than
-// third follows.
+// opticalCompressor levels the sound as a lamp that shines on a photo resistor
+// does. The cell lets go of half its cut in some 60 ms, and of the rest over
+// seconds, the slower the longer it was lit. It hears its own output, so its
+// ratio rises gently with the level. A tube stage with more second harmonic
+// than third follows.
 type opticalCompressor struct {
 	low                          [2]signal.OnePole
 	lit                          float32 // what the lamp asks for, in dB

@@ -15,7 +15,7 @@ func init() {
 }
 
 // ladderFilter is the round, thick low pass of old synthesizers, 24 dB an
-// octave, at twice the rate since it drives. The envelope and the LFO move
+// octave, at twice the rate since it drives. The envelope and the oscillator move
 // it by up to four octaves.
 type ladderFilter struct {
 	motion

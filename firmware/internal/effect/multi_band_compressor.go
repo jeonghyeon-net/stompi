@@ -29,7 +29,7 @@ func init() {
 		}})
 }
 
-// multiband compresses the lows, the mids and the highs each on its own, so
+// multiBand compresses the lows, the middles and the highs each on its own, so
 // that a low string does not duck the shine of the high ones.
 type multiBand struct {
 	sides          [2]threeBand

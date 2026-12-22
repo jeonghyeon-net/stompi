@@ -9,8 +9,9 @@ import (
 	"github.com/jeonghyeon-net/go-raspi5/i2s"
 )
 
-// oversampling is how the converter is told the rate, by three pins that it reads while it is
-// held in reset. The ADC is the master of the clocks, so the Pi follows.
+// oversampling is how the converter is told the rate, by three pins that it
+// reads while it is held in reset. The ADC is the master of the clocks, so the
+// Pi follows.
 var oversampling = map[int][3]bool{
 	48000:  {true, false, false},
 	96000:  {true, false, true},

@@ -20,7 +20,7 @@ func init() {
 		}})
 }
 
-// autowah is a funky filter that every note opens and lets fall shut, or the
+// autoWah is a funky filter that every note opens and lets fall shut, or the
 // other way round. It follows the level itself, not its dB as the wah does,
 // so it quacks: it snaps open and is shut again while the note still sounds.
 // The sound is driven on its way in, which gives the filter harmonics to

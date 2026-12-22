@@ -6,24 +6,24 @@
 # Needs Go, curl and mtools.
 set -eu
 cd "$(dirname "$0")/../.."
-build=$PWD/.github/build card=$build/card img=$build/stompi.img
+build=$PWD/.github/build card=$build/card image=$build/stompi.img
 start=2048 size=129024 # sectors
-rm -rf "$card" "$img"
+rm -rf "$card" "$image"
 mkdir -p "$card/licenses"
 cp LICENSE "$card/licenses/stompi.txt"
 cd firmware
 
 go tool raspi5 build -ldflags "-X main.version=${VERSION:-development}" -o "$card" ./cmd/entrypoint
 gzip -9nc "$card/kernel_2712.img" >"$build/stompi.update"
-# Updates need the names that update.go describes.
+# Updates need the names that boot.go describes.
 sed -i.old /^kernel=/d "$card/config.txt" && rm "$card/config.txt.old"
 (cat "$card/config.txt" && echo kernel=kernel8.img) >"$card/tryboot.txt"
 go tool raspi5 firmware -o "$card" boot >/dev/null
 go tool raspi5 firmware -o "$card/wifi" wifi >/dev/null
 
 go list -e -deps -tags tamago -f '{{with .Module}}{{.Path}} {{.Dir}}{{end}}' ./cmd/entrypoint | sort -u |
-	while read -r path dir; do
-		[ "$path" = github.com/jeonghyeon-net/stompi/firmware ] || cp "$dir"/LICENSE* "$card/licenses/$(echo "$path" | tr / -).txt"
+	while read -r path folder; do
+		[ "$path" = github.com/jeonghyeon-net/stompi/firmware ] || cp "$folder"/LICENSE* "$card/licenses/$(echo "$path" | tr / -).txt"
 	done
 raw=https://raw.githubusercontent.com
 curl -fsSL "$raw/golang/go/$(go env GOVERSION)/LICENSE" -o "$card/licenses/go.txt"
@@ -43,9 +43,9 @@ The other files here are the licenses of the software it contains.
 END
 chmod -R u+w "$card"
 
-dd if=/dev/zero of="$img" bs=512 count=0 seek=$((start + size)) 2>/dev/null
+dd if=/dev/zero of="$image" bs=512 count=0 seek=$((start + size)) 2>/dev/null
 # partition table: one entry, type 0x0c (FAT32), from sector 2048, 129024 long
-printf '\000\376\377\377\014\376\377\377\000\010\000\000\000\370\001\000' | dd of="$img" bs=1 seek=446 conv=notrunc 2>/dev/null
-printf '\125\252' | dd of="$img" bs=1 seek=510 conv=notrunc 2>/dev/null
-mformat -i "$img@@1M" -F -c 1 -T $size -H $start -h 255 -s 63 -v STOMPI ::
-mcopy -i "$img@@1M" -s -Q "$card"/* ::
+printf '\000\376\377\377\014\376\377\377\000\010\000\000\000\370\001\000' | dd of="$image" bs=1 seek=446 conv=notrunc 2>/dev/null
+printf '\125\252' | dd of="$image" bs=1 seek=510 conv=notrunc 2>/dev/null
+mformat -i "$image@@1M" -F -c 1 -T $size -H $start -h 255 -s 63 -v STOMPI ::
+mcopy -i "$image@@1M" -s -Q "$card"/* ::

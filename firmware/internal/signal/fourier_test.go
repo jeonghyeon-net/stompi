@@ -26,7 +26,7 @@ func reference(input []complex128) []complex128 {
 	return output
 }
 
-// dft is the definition, for the sizes for which it is quick enough.
+// plain is the definition, for the sizes for which it is quick enough.
 func plain(input []complex128) []complex128 {
 	output := make([]complex128, len(input))
 	for k := range output {

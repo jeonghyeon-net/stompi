@@ -1,6 +1,6 @@
 #include "textflag.h"
 
-// func octave(fours *bands, count int, x, rise float32) (down, up float32)
+// func octave(fours *bands, count int, sample, rise float32) (down, up float32)
 TEXT ·octave(SB), NOSPLIT, $0-32
 	MOVD  fours+0(FP), R0
 	MOVD  count+8(FP), R1

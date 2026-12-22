@@ -252,8 +252,8 @@ func TestNoise(t *testing.T) {
 			accuracy = 1
 		}
 		result := listen(noisy(tone(frequency, 1, harmonics(12, 1), 0, 6), 20, 7), steady(frequency), 440)
-		check(t, "20 dB SNR", frequency, result, accuracy)
-		t.Logf("20 dB SNR %7.2f Hz: error %.3f cents", frequency, result.worst)
+		check(t, "20 dB above the noise", frequency, result, accuracy)
+		t.Logf("20 dB above the noise %7.2f Hz: error %.3f cents", frequency, result.worst)
 	}
 }
 

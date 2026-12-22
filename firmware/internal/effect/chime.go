@@ -10,8 +10,8 @@ func init() {
 		}})
 }
 
-// chimeAmplifier is a British class A amp with its top boosted: it rings, and gives in
-// softly.
+// chimeAmplifier is a British class A amp with its top boosted: it rings, and
+// gives in softly.
 var chimeAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 60, high: 20000, up: 1.2, down: 1.8, cathode: 0.8, below: 250},

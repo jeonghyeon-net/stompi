@@ -23,7 +23,7 @@ func driven(name string, value float32) map[string]float32 {
 // solve returns the voltage at the wiper of the treble pot, for 1 V in, from
 // the currents at the nodes of the circuit: the top of the treble pot, the
 // slope resistor, between the treble and the bass pot, between the bass and
-// the mid pot, and the wiper of the mid pot.
+// the middle pot, and the wiper of the middle pot.
 func (z *stackParts) solve(treble, middle, bass, frequency float64) complex128 {
 	complexFrequency := complex(0, 2*math.Pi*frequency)
 	var matrix [5][6]complex128

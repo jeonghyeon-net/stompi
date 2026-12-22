@@ -29,7 +29,7 @@ func init() {
 }
 
 // tremolo turns the level up and down. Classic squashes a sine a little, as a
-// valve's bias does; harmonic turns the lows and the highs in turns; opto
+// valve's bias does; harmonic turns the lows and the highs in turns; optical
 // drives a lamp and a photo resistor; square chops; rise and fall swell and
 // strike. The width is how much of a period the first half takes. The edges
 // are rounded off in about 3 ms.

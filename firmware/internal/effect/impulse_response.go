@@ -28,10 +28,11 @@ func init() {
 		}})
 }
 
-// cabinet plays the sound through the impulse response of a speaker cabinet
-// and a microphone, one for each side when the file is stereo, or four from each side to each. The responses
-// are made as loud as each other on load. Distance moves the microphone away:
-// it takes the lows that a close one adds, and the highs that the air takes.
+// impulseResponse plays the sound through the impulse response of a speaker cabinet
+// and a microphone, one for each side when the file is stereo, or four from
+// each side to each. The responses are made as loud as each other on load.
+// Distance moves the microphone away: it takes the lows that a close one adds,
+// and the highs that the air takes.
 type impulseResponse struct {
 	responses
 	low, high [2]section

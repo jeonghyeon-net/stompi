@@ -19,14 +19,14 @@ func init() {
 		}})
 }
 
-// polyoctave plays chords an octave down, one up and two up, like the stops of
+// polyphonicOctave plays chords an octave down, one up and two up, like the stops of
 // an organ. It takes the sound apart into narrow bands, each a wave of its own
 // level and phase, and plays each band at half or twice its phase:
 // E. Thuillier, "Real-Time Polyphonic Octave Doubling for the Guitar" (2016),
-// which the open source TerrariumPoly (MIT) follows too. There are no grains, so nothing
-// repeats and nothing warbles, and each band swells by itself. The bands run at
-// a quarter of the rate. Two octaves up is the first one shifted once more, which
-// is cleaner than four times the phase.
+// which the open source TerrariumPoly (MIT) follows too. There are no grains,
+// so nothing repeats and nothing warbles, and each band swells by itself. The
+// bands run at a quarter of the rate. Two octaves up is the first one shifted
+// once more, which is cleaner than four times the phase.
 type polyphonicOctave struct {
 	bands               signal.Octaves
 	down                signal.Quad

@@ -4,9 +4,9 @@ import "math"
 
 // The pitch is found in three steps, after McLeod and Wyvill, "A Smarter Way
 // to Find Pitch" (2005): a coarse period from the normalized square
-// difference function, here the similarity, of the input slowed to 6 or 3 kHz, the octave
-// from candidate periods compared at the full rate, then the period itself
-// from a Hann-weighted one at the full rate.
+// difference function, here the similarity, of the input slowed to 6 or 3 kHz,
+// the octave from candidate periods compared at the full rate, then the period
+// itself from a Hann-weighted one at the full rate.
 const (
 	rate         = 48000
 	hop          = 512 // samples between analyses

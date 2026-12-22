@@ -217,8 +217,8 @@ func MinimumPhase(response []float32) []float32 {
 	for k := 1; k < size/2; k++ {
 		real, imaginary := place(k)
 		magnitude := math.Exp(float64(spectrum[real])) / float64(size)
-		sin, cos := math.Sincos(float64(spectrum[imaginary]))
-		spectrum[real], spectrum[imaginary] = float32(magnitude*cos), float32(magnitude*sin)
+		sine, cosine := math.Sincos(float64(spectrum[imaginary]))
+		spectrum[real], spectrum[imaginary] = float32(magnitude*cosine), float32(magnitude*sine)
 	}
 	transform.Inverse(frames, spectrum)
 	return frames[:len(response)]

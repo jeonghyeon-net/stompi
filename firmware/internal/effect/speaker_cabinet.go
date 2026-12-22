@@ -73,8 +73,8 @@ type microphoneSpot struct {
 	distance, low, high float64
 }
 
-// microphoneResponse is all that a spot does to the sound: filters, and the paths from
-// the next speaker and from the floor, which come later.
+// microphoneResponse is all that a spot does to the sound: filters, and the
+// paths from the next speaker and from the floor, which come later.
 type microphoneResponse struct {
 	filters [19]signal.Section
 	delay   [2]float32 // frames

@@ -26,7 +26,7 @@ func init() {
 }
 
 // wah sweeps a resonant band pass between the low and the high frequency:
-// with the level of the playing (an envelope filter), with an LFO, or held
+// with the level of the playing (an envelope filter), with a slow oscillator, or held
 // where the pedal knob puts it. The filter is the state variable filter of
 // V. Zavalishin, "The Art of VA Filter Design", tuned anew for every frame.
 // Each mode makes a position from 0 to 1; a switch of mode crossfades the
@@ -78,7 +78,8 @@ func (w *wah) play(sides [][]float32, knobs []float32, context *Context) {
 		l := w.low.Next(low)
 		w.frequency = signal.Exp2(l + t*(w.high.Next(high)-l))
 		quality := w.quality.Next(knobs[4])
-		// band/quality peaks at 1; the square root keeps a wide band as loud as a narrow one
+		// band/quality peaks at 1; the square root keeps a wide band as loud as
+		// a narrow one
 		gain := 1.6 / float32(math.Sqrt(float64(quality)))
 		wet := w.wet.Next(knobs[10] / 100)
 		for s, samples := range sides {

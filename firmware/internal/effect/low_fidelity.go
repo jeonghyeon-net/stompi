@@ -18,10 +18,10 @@ func init() {
 		mixKnob(50))
 }
 
-// lowFidelityReverb is an early digital reverb with a clock of its own: slowed down, its
-// room grows, its sound gets dark and its pitch bends on the way. It keeps few
-// bits of each frame, counted from the loudness of the tail, so that the
-// grain fades with the sound.
+// lowFidelityReverb is an early digital reverb with a clock of its own: slowed
+// down, its room grows, its sound gets dark and its pitch bends on the way. It
+// keeps few bits of each frame, counted from the loudness of the tail, so that
+// the grain fades with the sound.
 type lowFidelityReverb struct {
 	filter       [2]signal.StateVariable
 	lines        [4]lowFidelityLine

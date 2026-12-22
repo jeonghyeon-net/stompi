@@ -11,8 +11,8 @@ func init() {
 
 // fuzz is the wall of sound of four transistors, after the model in Yeh's
 // thesis: two soft clippers in a row with filters between them, whose gain
-// holds a note for ever, and a tone that scoops the mids between a low pass
-// and a high pass. Mids fills the scoop, for a band that would drown it.
+// holds a note for ever, and a tone that scoops the middles between a low pass
+// and a high pass. Middles fills the scoop, for a band that would drown it.
 type fuzz struct {
 	drive
 	coupling, between, round, lows, highs signal.OnePole

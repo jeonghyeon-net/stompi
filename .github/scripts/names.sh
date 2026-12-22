@@ -5,16 +5,16 @@
 # gives it.
 set -eu
 cd "$(dirname "$0")/../../firmware"
-go list -f '{{.Dir}} {{.Name}}' ./... | while read -r dir name; do
-	folder=$(basename "$dir")
+go list -f '{{.Dir}} {{.Name}}' ./... | while read -r path name; do
+	folder=$(basename "$path")
 	case $folder in *[!a-z0-9-]*)
-		echo "$dir: a folder name has only a-z, 0-9 and -" >&2
+		echo "$path: a folder name has only a-z, 0-9 and -" >&2
 		exit 1
 		;;
 	esac
 	want=$(echo "$folder" | tr - _)
 	if [ "$name" != main ] && [ "$name" != "$want" ]; then
-		echo "$dir: package $name, but the folder asks for $want" >&2
+		echo "$path: package $name, but the folder asks for $want" >&2
 		exit 1
 	fi
 done

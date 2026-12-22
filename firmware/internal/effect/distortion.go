@@ -28,7 +28,7 @@ var clips = [4]struct {
 // distortion is an op-amp distortion modelled by its blocks, as in Yeh's
 // thesis, "Digital implementation of musical distortion circuits by analysis
 // and simulation" (Stanford, 2009): a transistor that leans on the upper
-// mids, an amplifier with diodes to ground, and a tone that blends a low pass
+// middles, an amplifier with diodes to ground, and a tone that blends a low pass
 // with a high pass and leaves a shallow scoop between them.
 type distortion struct {
 	drive

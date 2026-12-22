@@ -18,7 +18,7 @@ func init() {
 }
 
 // vibrato bends the pitch up and down by reading the sound from a delay that
-// an LFO sweeps, as a chorus does with nothing dry. Depth 100% is two
+// a slow oscillator sweeps, as a chorus does with nothing dry. Depth 100% is two
 // semitones each way at any rate. Throb makes the flat side darker and
 // quieter, as the slower clock of a bucket brigade and a hand on a string do.
 type vibrato struct {

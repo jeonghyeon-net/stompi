@@ -20,7 +20,7 @@ func init() {
 }
 
 // ring multiplies the sound by a carrier, which moves every partial both up
-// and down by its frequency: bells, gongs and robots. An LFO sweeps the
+// and down by its frequency: bells, gongs and robots. An oscillator sweeps the
 // carrier by up to two octaves each way, and the right side has one a little
 // higher.
 type ring struct {

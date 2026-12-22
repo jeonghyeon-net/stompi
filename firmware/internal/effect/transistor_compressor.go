@@ -17,14 +17,14 @@ func init() {
 		}})
 }
 
-// transistorRatios are the choices of ratio: the slope, the threshold in dB, and how hard
-// the output stage is driven. With all of them in, the louder it gets the
-// more it turns down, so the sound ducks after a pick and then blooms.
+// transistorRatios are the choices of ratio: the slope, the threshold in dB,
+// and how hard the output stage is driven. With all of them in, the louder it
+// gets the more it turns down, so the sound ducks after a pick and then blooms.
 var transistorRatios = [3]struct{ slope, threshold, drive float32 }{{0.75, -28, 0.9}, {0.97, -26, 6}, {1.4, -26, 8}}
 
-// fet is a compressor with a fixed threshold that the input is pushed into,
-// quick enough to bend single waves, whose transistor adds grit the more it
-// turns down.
+// transistorCompressor is a compressor with a fixed threshold that the input is
+// pushed into, quick enough to bend single waves, whose transistor adds grit
+// the more it turns down.
 type transistorCompressor struct {
 	cut                                   detector
 	input, slope, threshold, output, dirt ease

@@ -16,7 +16,7 @@ DATA rational<>+44(SB)/4, $7.90531110763549805
 DATA rational<>+48(SB)/4, $-7.90531110763549805
 GLOBL rational<>(SB), RODATA|NOPTR, $52
 
-// func tanh(x *float32, n int)
+// func tanh(values *float32, count int)
 TEXT ·tanh(SB), NOSPLIT, $0-16
 	MOVD    values+0(FP), R0
 	MOVD    count+8(FP), R1

@@ -3,8 +3,8 @@ package effect
 import "math"
 
 // stackParts are the resistors, in ohms, and the capacitors, in farads, of the
-// tone controls between the tubes of an amp: treble, bass and mid pots, slope
-// resistor; treble, bass and mid capacitors.
+// tone controls between the tubes of an amp: treble, bass and middle pots, slope
+// resistor; treble, bass and middle capacitors.
 type stackParts struct{ r1, r2, r3, r4, c1, c2, c3 float64 }
 
 // response returns the polynomials in s, from the constant up, that the
@@ -32,7 +32,7 @@ func (z *stackParts) response(treble, middle, bass float64) (numerator, denomina
 // its poles are close to 1.
 type toneStack struct {
 	parts       *stackParts
-	now         [3]float64 // treble, mid, bass
+	now         [3]float64 // treble, middle, bass
 	ready       bool
 	numerator   [4]float64
 	denominator [4]float64

@@ -6,7 +6,7 @@ import (
 	"math"
 )
 
-// weights reads the weights of a network in the order that
+// weightReader reads the weights of a network in the order that
 // NeuralAmpModelerCore takes them.
 type weightReader struct {
 	values []float32
@@ -129,7 +129,8 @@ func numbers(data []byte) (list []float32, length int, err error) {
 	return nil, 0, errors.New("the weights do not end")
 }
 
-// number reads a number of JSON and returns its length in bytes, or 0 when there is none.
+// number reads a number of JSON and returns its length in bytes, or 0 when
+// there is none.
 func number(data []byte) (result float32, length int) {
 	var digits uint64
 	var power int

@@ -140,7 +140,7 @@ func equal(mix float32) (dry, wet float32) {
 	return signal.Sine(0.25 + 0.25*mix), signal.Sine(0.25 * mix)
 }
 
-// lamp follows the light of a bulb that an LFO drives, as a photo resistor
+// lamp follows the light of a bulb that a slow oscillator drives, as a photo resistor
 // does: quick to brighten, slow to dim, in parts of a period.
 type lamp struct{ level float32 }
 

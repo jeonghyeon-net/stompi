@@ -9,7 +9,7 @@ func init() {
 		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 70), percentKnob("octave", "Octave", 0, 100), percentKnob("tone", "Tone", 0, 60))})
 }
 
-// octafuzz folds the wave over with a rectifier, which doubles the pitch of a
+// octaveFuzz folds the wave over with a rectifier, which doubles the pitch of a
 // note and makes a chord ring like metal, and then clips it. Octave goes from
 // the plain fuzz to the wave folded whole.
 type octaveFuzz struct {

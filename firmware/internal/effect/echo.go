@@ -84,7 +84,7 @@ func (e *echo) asleep(left, right, knobs []float32, context *Context) bool {
 	return false
 }
 
-// preamp drives the sound into a delay, louder for more drive but by less. It
+// preamplifier drives the sound into a delay, louder for more drive but by less. It
 // bends by x/√(1+x²), at twice the rate; the mean of that from one frame a to
 // the next b, which keeps aliases away as the clippers of signal do, is
 // (a+b)/(√(1+a²)+√(1+b²)). A bias bends one side more than the other.
@@ -136,7 +136,7 @@ func (e *echo) mix(in, output float32) float32 {
 	return e.dry.Next(e.dryTo)*in + e.wet.Next(e.wetTo)*output
 }
 
-// mix2 is mix for both sides, whose repeats are louder by 3 dB, since each is
+// mixStereo is mix for both sides, whose repeats are louder by 3 dB, since each is
 // mostly heard on one side alone.
 func (e *echo) mixStereo(left, right, wetLeft, wetRight float32) (float32, float32) {
 	e.loud = max(e.loud, wetLeft, -wetLeft, wetRight, -wetRight)

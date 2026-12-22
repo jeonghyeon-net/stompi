@@ -17,8 +17,8 @@ func init() {
 // and Smith simplify it in "Simplified, physically-informed models of
 // distortion and overdrive guitar effects pedals" (DAFx-07): an amplifier
 // with diodes across it, whose gain is 1 for the lows and rises with the drive
-// above 720 Hz, so that only the mids and highs clip and the clean sound is
-// added back. That is its hump in the mids, and why it stays clear. A tone of
+// above 720 Hz, so that only the middles and highs clip and the clean sound is
+// added back. That is its hump in the middles, and why it stays clear. A tone of
 // a low pass and a shelf follows.
 type overdrive struct {
 	drive

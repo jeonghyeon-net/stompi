@@ -74,7 +74,7 @@ func TestTremoloChop(t *testing.T) {
 			t.Errorf("mode %d goes from %.3f to %.3f, want 0 to 0.5", mode, low, high)
 		}
 		if mode == 2 && low > 0.04 {
-			t.Errorf("opto goes down to %.3f only", low)
+			t.Errorf("optical goes down to %.3f only", low)
 		}
 	}
 }

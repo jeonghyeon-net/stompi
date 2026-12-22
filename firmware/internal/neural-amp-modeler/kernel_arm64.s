@@ -130,10 +130,7 @@
 	LANE(16, 26, 8, 2) \
 	LANE(16, 27, 8, 3)
 
-// func gemm(y *float32, ys int, c *float32, cs int, f *float32, at, ahead *int32, shape *run, runs int, w, b *float32, rows int, sum *float32, slope float32)
-//
-// V0 to V15 are the sums: eight rows of eight frames, the first four of each
-// frame in V0 to V7, or four rows of sixteen frames.
+// func multiplyTile(output *float32, outputStep int, carry *float32, carryStep int, numbers *float32, at, ahead *int32, shape *run, runs int, weights, biases *float32, rows int, sum *float32, slope float32)
 TEXT ·multiplyTile(SB), NOSPLIT, $0-108
 	MOVD output+0(FP), R0
 	MOVD outputStep+8(FP), R1
@@ -389,7 +386,7 @@ layer:
 // PAIRS is the sums of neighbours in n, then in m.
 #define PAIRS(d, n, m) WORD $(0x6e20d400 | m<<16 | n<<5 | d)
 
-// func dots(y *float32, ys int, f *float32, at *int32, shape *run, runs int, w, b *float32)
+// func dots(output *float32, outputStep int, numbers *float32, at *int32, shape *run, runs int, weights, biases *float32)
 TEXT ·dots(SB), NOSPLIT, $0-64
 	MOVD  output+0(FP), R0
 	MOVD  outputStep+8(FP), R1
@@ -446,7 +443,7 @@ dotInputs:
 	BNE    dotHalf
 	RET
 
-// func activate(z, s *float32, n int, k *constants, tanh bool)
+// func activate(frames, sum *float32, count int, constants *constants, tanh bool)
 TEXT ·activate(SB), NOSPLIT, $0-33
 	MOVD    frames+0(FP), R0
 	MOVD    sum+8(FP), R1
@@ -486,7 +483,7 @@ more:
 	BNE  part
 	RET
 
-// func gates(y, w, x *float32, rows, columns int)
+// func gates(output, weights, input *float32, rows, columns int)
 TEXT ·gates(SB), NOSPLIT, $0-40
 	MOVD output+0(FP), R0
 	MOVD weights+8(FP), R1
@@ -543,7 +540,7 @@ sum:
 	BNE     rows
 	RET
 
-// func cells(y, c, h *float32, n int, k *[8]float32)
+// func cells(gates, kept, output *float32, count int, constants *constants)
 TEXT ·cells(SB), NOSPLIT, $0-40
 	MOVD  gates+0(FP), R0
 	MOVD  kept+8(FP), R1

@@ -30,8 +30,8 @@ var tanhConstants = newConstants(0)
 //go:noescape
 func multiplyTile(output *float32, outputStep int, carry *float32, carryStep int, numbers *float32, at, ahead *int32, shape *run, runs int, weights, biases *float32, rows int, sum *float32, slope float32)
 
-// dots is multiplyTile for one row of output, whose weights are those of each input in turn,
-// up to a multiple of four in each run.
+// dots is multiplyTile for one row of output, whose weights are those of each
+// input in turn, up to a multiple of four in each run.
 //
 //go:noescape
 func dots(output *float32, outputStep int, numbers *float32, at *int32, shape *run, runs int, weights, biases *float32)

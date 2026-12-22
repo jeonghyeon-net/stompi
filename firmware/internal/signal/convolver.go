@@ -97,7 +97,8 @@ func (p Plan) Size(taps, frames int) (response, own, streamed int) {
 		parts := p.sizes[i].partsOf(taps)
 		response += parts * 8 * size.length
 		own += (size.parts + 8) * 8 * size.length
-		// the products, two transforms whose passes read and write, and what is around them
+		// the products, two transforms whose passes read and write, and what is
+		// around them
 		around := (4*passes(2*size.length) + 4) * 8 * size.length
 		streamed += (2*parts*8*size.length + around) * min(frames, size.length) / size.length
 	}

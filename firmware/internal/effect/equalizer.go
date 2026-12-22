@@ -7,7 +7,7 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
-// centres are the centres of the bands of the graphic EQ, in octaves from the
+// centres are the centres of the bands of the graphic equalizer, in octaves from the
 // weight of the lowest strings to the air above the highest.
 var centres = [...]float32{80, 160, 320, 640, 1250, 2500, 5000, 10000}
 

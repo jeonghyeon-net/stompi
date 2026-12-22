@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// lstm is the LSTM of NeuralAmpModelerCore, with the fast tanh and sigmoid
+// longShortTermMemory is the LSTM of NeuralAmpModelerCore, with the fast tanh and sigmoid
 // of its plugin.
 // https://github.com/sdatkinson/NeuralAmpModelerCore/blob/main/NAM/lstm.cpp
 type longShortTermMemory struct {

@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-// equalizerGain returns the gain in dB of a kind at a frequency with some knobs turned.
+// equalizerGain returns the gain in dB of a kind at a frequency with some knobs
+// turned.
 func equalizerGain(kind *Kind, frequency float64, values map[string]float32) float64 {
 	return at(settled(kind, frequency, 0.1, values), frequency) - 20*math.Log10(0.1)
 }

@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// gain returns the level in dB that a sine at a frequency comes out of a filter with, once it
-// has settled.
+// gain returns the level in dB that a sine at a frequency comes out of a filter
+// with, once it has settled.
 func gain(frequency float64, filter func(float32) float32) float64 {
 	var in, out float64
 	for i := range 2 * Rate / 10 {
@@ -96,8 +96,8 @@ func TestOversampling(t *testing.T) {
 		return one(doubler.Up, doubler.Down, 2, curve)
 	}
 	quad := func(curve func(float32) float32) func(float32) float32 {
-		quadrupler := new(Quad)
-		return one(quadrupler.Up, quadrupler.Down, 4, curve)
+		quadruple := new(Quad)
+		return one(quadruple.Up, quadruple.Down, 4, curve)
 	}
 	same := func(value float32) float32 { return value }
 	for _, frequency := range []float64{100, 1000, 10000, 18000} {
@@ -119,7 +119,8 @@ func TestOversampling(t *testing.T) {
 	}
 }
 
-// alias returns the level in dB at a frequency of what a curve makes of a sine at 5 kHz.
+// alias returns the level in dB at a frequency of what a curve makes of a sine
+// at 5 kHz.
 func alias(curve func(float32) float32, amplitude, frequency float64) float64 {
 	var real, imaginary float64
 	for i := range Rate {

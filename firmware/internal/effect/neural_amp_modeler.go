@@ -39,14 +39,15 @@ var sizes = [5]float64{1, 0, 0.75, 0.5, 0.25}
 // busiest is the most of the time of a processor that a model may take.
 var busiest = 0.75
 
-// amp plays a model of an amp or a pedal, of any format that neural_amp_modeler reads. Those
-// that were captured with a gain or a tone knob have them here. Its loudness
-// is as the model was captured, or normalized to -18 dB as in the plugin, or
-// calibrated: as many dBu as the captured amp gave. The input is calibrated
-// when the model gets as many dBu as it did when it was captured. For both the
-// pedal has to know what full scale is, in dBu: about 1 with the gain of the
-// input all the way down. A size that comes in starts at rest, so the sound
-// dips for 10 ms out and 10 ms in on the way, rather than click.
+// neuralAmpModeler plays a model of an amp or a pedal, of any format that
+// neural_amp_modeler reads. Those that were captured with a gain or a tone knob
+// have them here. Its loudness is as the model was captured, or normalized to
+// -18 dB as in the plugin, or calibrated: as many dBu as the captured amp gave.
+// The input is calibrated when the model gets as many dBu as it did when it was
+// captured. For both the pedal has to know what full scale is, in dBu: about 1
+// with the gain of the input all the way down. A size that comes in starts at
+// rest, so the sound dips for 10 ms out and 10 ms in on the way, rather than
+// click.
 type neuralAmpModeler struct {
 	model *neural_amp_modeler.Model
 	late  int     // how many frames the model delays the sound

@@ -16,7 +16,7 @@ func init() {
 		)...)})
 }
 
-// lofi samples its repeats again each time around, with few bits and at a low
+// lowFidelity samples its repeats again each time around, with few bits and at a low
 // rate, from a player that runs unevenly.
 type lowFidelity struct {
 	echo

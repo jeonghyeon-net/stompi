@@ -14,9 +14,9 @@ func init() {
 // conducts when it is driven above 0 and charges its capacitor, which pushes
 // the tube towards cutoff for a moment after; a cold bias starts it there, and
 // clips one side early; and the supply sags under a loud note and comes back,
-// which squeezes the attack and lets the note bloom. See Pakarinen and Yeh, "A review of digital
-// techniques for modeling vacuum-tube guitar amplifiers" (Computer Music
-// Journal, 2009).
+// which squeezes the attack and lets the note bloom. See Pakarinen and Yeh, "A
+// review of digital techniques for modeling vacuum-tube guitar amplifiers"
+// (Computer Music Journal, 2009).
 type tube struct {
 	drive
 	between, miller signal.OnePole

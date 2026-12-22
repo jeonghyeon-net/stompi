@@ -23,7 +23,7 @@
 	VFMLS  V31.S4, V23.S4, V6.S4 \
 	VFMLA  V30.S4, V23.S4, V7.S4
 
-// func multiply(sum, x, h *float32, blocks, room, at, parts int)
+// func multiply(sum, input, response *float32, blocks, room, at, parts int)
 TEXT ·multiply(SB), NOSPLIT, $0-56
 	MOVD sum+0(FP), R0
 	MOVD input+8(FP), R1
@@ -70,7 +70,7 @@ sum:
 	BNE    block
 	RET
 
-// func fir(y, x, h *float32, n, taps int)
+// func convolve(output, input, response *float32, count, taps int)
 TEXT ·convolve(SB), NOSPLIT, $0-40
 	MOVD output+0(FP), R0
 	MOVD input+8(FP), R1
@@ -125,7 +125,7 @@ each:
 done:
 	RET
 
-// func accumulate(y, x *float32, n int)
+// func accumulate(output, input *float32, count int)
 TEXT ·accumulate(SB), NOSPLIT, $0-24
 	MOVD output+0(FP), R0
 	MOVD input+8(FP), R1
@@ -156,7 +156,7 @@ single:
 out:
 	RET
 
-// func dot(x, h *float32, n int) float32
+// func dot(input, response *float32, count int) float32
 TEXT ·dot(SB), NOSPLIT, $0-28
 	MOVD input+0(FP), R0
 	MOVD response+8(FP), R1

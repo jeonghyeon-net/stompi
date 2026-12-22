@@ -177,7 +177,7 @@ func TestModulationLoudness(t *testing.T) {
 	}
 }
 
-// TestModulationRates wants every LFO at its rate knob, or at the note at
+// TestModulationRates wants every oscillator at its rate knob, or at the note at
 // the tempo, which may change while it plays.
 func TestModulationRates(t *testing.T) {
 	in := sine(220, 0.5, Rate/2)
@@ -243,7 +243,8 @@ func pitches(samples []float32) []float64 {
 	return frequency
 }
 
-// bend returns how far, in cents, the pitch of a sound goes down and up from a frequency.
+// bend returns how far, in cents, the pitch of a sound goes down and up from a
+// frequency.
 func bend(samples []float32, frequency float64) (down, up float64) {
 	for _, f := range pitches(samples) {
 		c := 1200 * math.Log2(f/frequency)

@@ -12,7 +12,7 @@ func init() {
 }
 
 // cleanAmplifier is a glassy American amp: much headroom, and a tone stack that
-// scoops the mids.
+// scoops the middles.
 var cleanAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1, low: 20, high: 20000, up: 1.5, down: 2.5, cathode: 0.3, below: 90},

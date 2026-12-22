@@ -1,7 +1,7 @@
-// Package neural_amp_modeler plays models of Neural Amp Modeler: the .nam files of versions
-// 0.5 to 0.7, as NeuralAmpModelerCore reads them. It plays WaveNets (the A1
-// and A2 models with every option of their files, and those that can be made
-// slimmer), LSTMs, ConvNets, Linear filters, and sequences and slimmable
+// Package neural_amp_modeler plays models of Neural Amp Modeler: the .nam files
+// of versions 0.5 to 0.7, as NeuralAmpModelerCore reads them. It plays WaveNets
+// (the A1 and A2 models with every option of their files, and those that can be
+// made slimmer), LSTMs, ConvNets, Linear filters, and sequences and slimmable
 // containers of them, of one or two outputs. It plays the models of AIDA-X and
 // Proteus too, and their knobs. Models made for another rate than 48 kHz play
 // at theirs.

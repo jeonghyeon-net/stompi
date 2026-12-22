@@ -15,7 +15,7 @@ func init() {
 
 // splitDrive keeps the lows whole beside the drive: below the crossover
 // they pass clean, and the grit of two tube-like stages sits on the highs with
-// its low mids scooped. Presence goes in before the clipping, for the clank of
+// its low middles scooped. Presence goes in before the clipping, for the clank of
 // the strings, and the bass and the treble shape both together.
 type splitDrive struct {
 	drive

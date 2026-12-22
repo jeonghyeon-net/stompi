@@ -37,7 +37,7 @@ var known shared.Things[int, factors]
 
 func NewTransform(size int) *Transform {
 	if size < 64 || size > 1<<21 || size&(size-1) != 0 {
-		panic("signal: FFT size")
+		panic("signal: a size that is no power of two")
 	}
 	all, _ := known.Get(size, func() (*factors, error) { return newFactors(size), nil })
 	return &Transform{units: size / 8, factors: all, work: [2][]float32{make([]float32, size), make([]float32, size)}}
@@ -169,7 +169,7 @@ func (f *Transform) Inverse(samples, spectrum []float32) {
 	swap(&samples[0], &f.result()[0], f.units)
 }
 
-// These are in fft_arm64.s. A complex number is two float32s, sizes and
+// These are in fourier_arm64.s. A complex number is two float32s, sizes and
 // distances are in complex numbers, and n and rows*n are units.
 
 //go:noescape

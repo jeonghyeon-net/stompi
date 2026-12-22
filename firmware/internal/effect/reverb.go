@@ -13,7 +13,7 @@ type space interface {
 }
 
 // registerSpace adds a reverb. Every one of them has the knobs mix, low and
-// high, and most have pre, which are taken care of here.
+// high, and most have pre-delay, which are taken care of here.
 func registerSpace(name, title, about string, make func() space, parameters ...Parameter) {
 	register(&Kind{Name: name, Title: title, Group: "reverb", About: about, Parameters: parameters,
 		New: func() Block { return wide(newReverb(make(), parameters)) }})
@@ -40,7 +40,7 @@ func mixKnob(normal float32) Parameter { return percentKnob("mix", "Mix", 0, nor
 type reverb struct {
 	space
 	parameters               []Parameter
-	preDelay, low, high, mix int // where their knobs are; pre may be -1
+	preDelay, low, high, mix int // where their knobs are; preDelay may be -1
 	knobs                    []float32
 	started                  bool
 

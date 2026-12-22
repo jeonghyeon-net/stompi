@@ -59,7 +59,7 @@ GLOBL busy<>(SB), RODATA|NOPTR, $36
 	VBIF V22.B16, V21.B16, V1.B16 \
 	VBIT V22.B16, V20.B16, V0.B16
 
-// func cascade(x *float32, frames int, sections *[4]*Section)
+// func cascade(input *float32, frames int, sections *[4]*Section)
 TEXT ·cascade(SB), NOSPLIT, $0-24
 	MOVD input+0(FP), R0
 	MOVD R0, R1

@@ -19,7 +19,7 @@ func init() {
 }
 
 // ensemble is the triple chorus of the old string machines: three copies whose
-// delays are a third of a turn apart, each swept by a slow and a fast LFO at
+// delays are a third of a turn apart, each swept by a slow and a fast oscillator at
 // once, with hardly anything dry.
 type ensemble struct {
 	oscillator oscillator
