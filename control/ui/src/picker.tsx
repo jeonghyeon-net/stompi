@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { Capacity } from "./capacity";
 import { Mini } from "./gear";
 import type { File, Kind } from "./gen/rig_pb";
 import { emblems, groupTitles } from "./names";
@@ -61,6 +62,7 @@ export function Picker(properties: {
             list.scrollTop = 0;
           }}
         />
+        <Capacity />
         <div class="groups">
           <For each={tabs()}>
             {(name) => (

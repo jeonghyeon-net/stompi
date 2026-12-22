@@ -64,14 +64,14 @@
   transition: transform var(--quick);
 }
 
-.sorting .preset.lifted {
-  transition: none;
-}
-
 .preset.lifted {
   z-index: 1;
   background: var(--raised);
   box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
+}
+
+.sorting .preset.lifted {
+  transition: none;
 }
 
 .preset .open {
@@ -102,6 +102,13 @@
 .preset .line span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.stage .now b {
+  font-size: 28px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
 }
 
 .preset .line small,
@@ -155,13 +162,6 @@
   gap: 12px;
   padding: 0 20px;
   text-align: center;
-}
-
-.stage .now b {
-  font-size: 28px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--accent);
 }
 
 .stage .now h2 {

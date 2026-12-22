@@ -81,10 +81,11 @@
 }
 
 .step button {
-  width: 44px;
-  height: 40px;
+  width: max(44px, var(--touch));
+  height: max(40px, var(--touch));
+  padding-bottom: 11px;
   display: grid;
-  place-items: center;
+  place-items: end center;
   color: var(--text);
 }
 
