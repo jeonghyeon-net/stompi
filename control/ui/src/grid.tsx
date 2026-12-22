@@ -13,12 +13,13 @@ const touch = 44;
 const usual = 1.2; // times as high as wide is most of the gear
 
 type Room = { width: number; height: number; line: number };
+type Words = { narrow: number; whole: number }; // how wide the longest name is on two lines, and on one
 
 /**
- * The rows that make the gear largest while all of it is in sight: as full as each other, and never one alone while
- * there is another way. Names need room, or are left out.
+ * The rows that make the gear largest while all of it is in sight: as full as each other. Names stand whole on two
+ * lines, but for very long ones, or are left out.
  */
-function arrange(count: number, { width, height, line }: Room) {
+function arrange(count: number, { width, height, line }: Room, { narrow, whole }: Words) {
   const tries = (side: number, narrow: number, name: boolean) => {
     const inner = width - 2 * side;
     const most = limit(Math.floor(inner / narrow), 1, count || 1);
@@ -28,16 +29,18 @@ function arrange(count: number, { width, height, line }: Room) {
         const rows = Math.ceil(count / across);
         const wide = inner / across;
         const big = wide > 150;
-        const label = name ? (big ? 1.2 : 2) * line * (big ? 1.25 : 1) + 6 : live() ? 13 : 0;
+        const size = big ? 1.25 : 1;
+        const lines = whole * size < wide - 6 ? 1 : 2;
+        const label = name ? lines * line * size + 8 : live() ? 13 : 0;
         const gap = Math.min(name ? 16 : 10, height / rows / 10);
         const tall = Math.min(height / rows - label - gap, inner * 0.8, height * 0.6);
-        const size = Math.min(tall, (wide - 8) * usual) * (count % across === 1 && rows > 1 ? 0.8 : 1);
-        return { side, rows, wide, big, name, label, gap, tall: Math.min(tall, (wide - 8) * 1.45), size };
+        const high = Math.min(tall, (wide - 8) * usual);
+        return { side, rows, wide, big, name, lines, label, gap, tall: Math.min(tall, (wide - 8) * 1.45), high };
       })
-      .reduce((best, next) => (next.size > best.size + 1 ? next : best));
+      .reduce((best, next) => (next.high > best.high + 1 ? next : best));
   };
-  const named = tries(16, (live() ? 6 : 5.1) * line, true);
-  const best = named.size < (count > 12 ? 44 : 32) ? tries(width < 360 ? 6 : 16, touch, false) : named;
+  const named = tries(16, limit(narrow, 4 * line, 7.5 * line) + (live() ? 13 : 0) + 8, true);
+  const best = named.high < (count > 12 ? 44 : 32) ? tries(width < 360 ? 6 : 16, touch, false) : named;
   return { ...best, high: best.tall + best.label + best.gap };
 }
 
@@ -62,7 +65,24 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
     if (place !== undefined) all.splice(place, 0, ghost);
     return all;
   });
-  const layout = createMemo(() => arrange(items().length, room()));
+  const pen = document.createElement("canvas").getContext("2d");
+  const long = createMemo((): Words => {
+    if (!pen || !room().width) return { narrow: 0, whole: 0 };
+    pen.font = getComputedStyle(sample).font;
+    const wide = (text: string) => pen.measureText(text).width;
+    const names = chain.map((block) => {
+      const words = called(block).split(" ");
+      const halves = words.map((_, end) =>
+        Math.max(wide(words.slice(0, end + 1).join(" ")), wide(words.slice(end + 1).join(" "))),
+      );
+      return { narrow: Math.min(...halves), whole: wide(called(block)) };
+    });
+    return {
+      narrow: Math.max(0, ...names.map(({ narrow }) => narrow)),
+      whole: Math.max(0, ...names.map(({ whole }) => whole)),
+    };
+  });
+  const layout = createMemo(() => arrange(items().length, room(), long()));
   /** The first rows have one more, when they cannot all be as full. */
   const spots = createMemo(() => {
     const { rows, wide, high } = layout();

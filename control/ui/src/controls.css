@@ -202,7 +202,7 @@
 }
 
 .knob {
-  touch-action: manipulation;
+  touch-action: pan-y;
   transition: background var(--quick);
 }
 

@@ -46,6 +46,7 @@
 .tile > .short,
 .sample {
   font-size: var(--tiny);
+  font-weight: 500;
   line-height: 1.1;
 }
 
@@ -54,18 +55,21 @@
   position: relative;
   max-width: calc(100% - 6px);
   margin-top: 6px;
-  font-weight: 500;
   text-align: center;
   text-wrap: balance;
 }
 
 .tile > .big {
-  --lines: 1;
   font-size: var(--body);
 }
 
-.short > span {
+.tile .short > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .sample {

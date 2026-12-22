@@ -48,14 +48,6 @@
   color: var(--dim);
 }
 
-.lost {
-  margin-block: 0 8px;
-}
-
-.lost b {
-  color: var(--danger);
-}
-
 /* What a finger draws in */
 
 .field {
@@ -161,14 +153,12 @@
 }
 
 .cabinet {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
   background: #0d0f11;
   touch-action: auto;
 }
 
 .cabinet svg {
-  grid-column: 1 / -1;
+  display: block;
   width: 100%;
 }
 
@@ -214,23 +204,33 @@
   opacity: 0.5;
 }
 
-.reading {
-  min-height: 48px;
-  padding: 4px;
-  line-height: 1.25;
-  border-top: 1px solid var(--line);
+/* In the free ground under the scale */
+.readings {
+  position: absolute;
+  right: 6px;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
 }
 
-.reading + .reading {
+.readings button {
+  min-height: var(--touch);
+  align-content: center;
+  padding: 0 4px;
+  line-height: 1.2;
+}
+
+.readings button + button {
   border-left: 1px solid var(--line);
 }
 
-.reading small {
+.readings small {
   display: block;
   color: var(--dim);
 }
 
-.reading b {
+.readings b {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

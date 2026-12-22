@@ -7,7 +7,7 @@ import { standing } from "./look";
 import { neuralAmpModeler, response, responseReverb } from "./names";
 import { Narrow } from "./narrow";
 import { without } from "./packs";
-import { Chip, Failed, Link, Photo, Row } from "./parts";
+import { Chip, Failed, Link, Numbers, Photo, Row } from "./parts";
 import { showNamed } from "./search";
 import { act } from "./state";
 import {
@@ -215,20 +215,13 @@ function Whole(properties: { tone: Tone }) {
       <Gallery tone={tone()} />
       <h1>{tone().title.replaceAll(" - ", "\u00a0- ")}</h1>
       <Who who={tone().user} line={`@${tone().user.username}`} />
-      <dl class="numbers">
-        <div>
-          <dd>{gears[tone().gear] ?? tone().gear}</dd>
-          <dt>Gear</dt>
-        </div>
-        <div>
-          <dd>{short(tone().downloads_count)}</dd>
-          <dt>Downloads</dt>
-        </div>
-        <div>
-          <dd>{short(tone().favorites_count)}</dd>
-          <dt>Likes</dt>
-        </div>
-      </dl>
+      <Numbers
+        of={[
+          ["Gear", gears[tone().gear] ?? tone().gear],
+          ["Downloads", short(tone().downloads_count)],
+          ["Likes", short(tone().favorites_count)],
+        ]}
+      />
 
       <Models tone={tone()} near={setNear} />
 

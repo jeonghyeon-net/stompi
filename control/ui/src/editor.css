@@ -49,21 +49,6 @@
   flex: 0 0 var(--high);
 }
 
-/* The speaker below shows more of a cabinet, and gets room from this. */
-main:not(.scrolls) > .low {
-  flex: 1 1 0;
-  min-height: 156px;
-}
-
-main:not(.scrolls) > .low:has(.bypassed) {
-  min-height: 186px;
-}
-
-main:not(.scrolls) > .low > .gear {
-  flex: 0 1 var(--high);
-  min-height: 0;
-}
-
 /* As large as fits between the buttons, or under them. */
 .portrait .front {
   width: max(
@@ -107,31 +92,13 @@ main:not(.scrolls) > .low > .gear {
 }
 
 .stomp {
-  flex: none;
   min-width: 76px;
-  min-height: var(--touch);
   padding: 0 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: var(--round);
-  background: var(--raised);
-  font-weight: 600;
 }
 
 .bypassed {
-  min-height: var(--touch);
-  padding: 4px 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: var(--round);
   background: rgb(255 107 97 / 0.16);
   color: var(--danger);
-  font-weight: 600;
-  line-height: 1.2;
 }
 
 .portrait .bypassed {
@@ -141,6 +108,15 @@ main:not(.scrolls) > .low > .gear {
 .stomp[aria-pressed="false"] {
   background: #3a2d17;
   color: var(--accent);
+}
+
+.silent {
+  display: grid;
+  gap: 16px;
+  padding: 16px 8px;
+  color: var(--soft);
+  text-align: center;
+  text-wrap: balance;
 }
 
 .editor .controls {
@@ -231,10 +207,14 @@ main:not(.scrolls) > .low > .gear {
 
 /* A tablet has the gear beside what sets it. */
 @media (width >= 700px) {
+  .portrait {
+    --high: 36vh;
+  }
+
   .editor main {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    align-items: center;
+    align-items: start;
     gap: 24px;
     padding-top: calc(var(--press) + var(--top));
   }
@@ -246,15 +226,9 @@ main:not(.scrolls) > .low > .gear {
   .editor main > .portrait {
     position: sticky;
     top: 0;
-    min-height: 0;
-  }
-
-  .editor main > .portrait > .gear {
-    flex: none;
-    container-type: normal;
   }
 
   .portrait .front {
-    width: min(100%, calc(50vh * var(--ratio)));
+    width: min(100cqw, calc(100cqh * var(--ratio)));
   }
 }

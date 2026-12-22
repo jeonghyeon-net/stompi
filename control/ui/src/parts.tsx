@@ -1,9 +1,9 @@
-import { createSignal, For, type JSX, Show } from "solid-js";
+import { type ComponentProps, createSignal, For, type JSX, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Gear } from "./gear";
 import { Icon } from "./icons";
 import { Sheet } from "./layers";
-import { unknown } from "./state";
+import { rigState, unknown } from "./state";
 
 /** A line of a list. What is in it opens something, and what stands after that does more. */
 export const Row = (properties: {
@@ -43,12 +43,13 @@ export type Action = {
   danger?: boolean;
   icon?: string;
 };
-type Question = { title: string; text?: string; actions: Action[]; name?: string };
+type Question = { title: string; text?: string; actions: Action[]; name?: string; here?: boolean };
 const [question, setQuestion] = createSignal<Question>();
 export const forget = () => void setQuestion();
 
-/** Asks what to do, in a sheet. */
-export const ask = (title: string, actions: Action[], text?: string) => void setQuestion({ title, text, actions });
+/** Asks what to do, in a sheet. What is here does not need the pedal. */
+export const ask = (title: string, actions: Action[], text?: string, here?: boolean) =>
+  void setQuestion({ title, text, actions, here });
 
 /** Asks for a name, in a sheet that stays until the pedal has it. */
 export const name = (title: string, value: string, label: string, run: (name: string) => Promise<boolean>) =>
@@ -72,7 +73,7 @@ export function Questions() {
         setText(asked.name ?? "");
         const typed = asked.name !== undefined;
         return (
-          <Sheet title={asked.title} close={forget}>
+          <PedalSheet title={asked.title} close={forget} here={asked.here}>
             <Show when={asked.text}>
               <p class="dim">{asked.text}</p>
             </Show>
@@ -120,7 +121,7 @@ export function Questions() {
                 </button>
               </form>
             </Show>
-          </Sheet>
+          </PedalSheet>
         );
       }}
     </Show>
@@ -190,6 +191,20 @@ export const Missing = (properties: { icon: string; title?: string; text?: strin
   </div>
 );
 
+/** Numbers side by side, with what they count. */
+export const Numbers = (properties: { of: [title: string, value: JSX.Element][] }) => (
+  <dl class="numbers">
+    <For each={properties.of}>
+      {([title, value]) => (
+        <div>
+          <dd>{value}</dd>
+          <dt>{title}</dt>
+        </div>
+      )}
+    </For>
+  </dl>
+);
+
 /** What did not arrive, and the way to ask for it once more. */
 export const Failed = (properties: { text: string; again: () => void }) => (
   <Missing icon="tones" text={properties.text}>
@@ -205,6 +220,15 @@ export const away = () =>
     ? { title: "This phone is new to the pedal", text: "Hold the pedal’s button until its light blinks." }
     : { title: "Looking for the pedal…", text: "Turn StomPi on and keep the phone near it." };
 export const Away = () => <Missing icon="pedal" {...away()} />;
+
+/** A sheet about the pedal. While that is away it waits, and what was typed stays. */
+export const PedalSheet = (properties: ComponentProps<typeof Sheet> & { here?: boolean }) => (
+  <Sheet title={properties.title} close={properties.close} full={properties.full && !!rigState()}>
+    <Show when={properties.here || rigState()} fallback={<Away />}>
+      {properties.children}
+    </Show>
+  </Sheet>
+);
 
 /** A picture from the internet, or what stands for it without one. */
 export function Picture(properties: { of?: string | null; class: string; children: JSX.Element }) {

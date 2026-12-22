@@ -1,9 +1,8 @@
 import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { Icon } from "./icons";
 import { Sheet } from "./layers";
-import { ask, Face, Failed, Link, Row } from "./parts";
+import { ask, Face, Failed, Link, Numbers, Row } from "./parts";
 import { showCreator } from "./search";
-import { act } from "./state";
 import { type Code, type Creator, me, signedIn, signIn, signOut } from "./tone3000";
 
 export const [signing, setSigning] = createSignal(false);
@@ -61,25 +60,14 @@ export const About = (properties: { who: Creator }) => (
     </h2>
     <p class="dim">@{properties.who.username}</p>
     <Show when={properties.who.tones_count}>
-      <dl class="numbers">
-        <For
-          each={
-            [
-              ["Tones", properties.who.tones_count],
-              ["Models", properties.who.models_count],
-              ["Downloads", properties.who.downloads_count],
-              ["Likes", properties.who.favorites_count],
-            ] as const
-          }
-        >
-          {([what, count]) => (
-            <div>
-              <dd>{short(count)}</dd>
-              <dt>{what}</dt>
-            </div>
-          )}
-        </For>
-      </dl>
+      <Numbers
+        of={[
+          ["Tones", short(properties.who.tones_count)],
+          ["Models", short(properties.who.models_count)],
+          ["Downloads", short(properties.who.downloads_count)],
+          ["Likes", short(properties.who.favorites_count)],
+        ]}
+      />
     </Show>
     <Show when={properties.who.bio}>
       <p>{properties.who.bio}</p>
@@ -155,7 +143,7 @@ function Account() {
         class="wide danger"
         onClick={() => {
           setAccount(false);
-          ask("Sign out of TONE3000?", [{ label: "Sign out", danger: true, run: () => act(async () => signOut()) }]);
+          ask("Sign out of TONE3000?", [{ label: "Sign out", danger: true, run: signOut }], undefined, true);
         }}
       >
         Sign out

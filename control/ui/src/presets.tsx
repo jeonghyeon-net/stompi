@@ -1,44 +1,75 @@
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createRoot, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Strip } from "./gear";
 import { Icon } from "./icons";
-import { Sheet, setTab } from "./layers";
+import { setTab } from "./layers";
 import { face, faces } from "./look";
-import { type Action, Away, ask, Missing, name, Search } from "./parts";
+import { type Action, Away, ask, Missing, name, PedalSheet, Search } from "./parts";
 import { createSorting, news } from "./sorting";
 import { act, library, presetName, rig, rigState, throttle } from "./state";
 import { chain, limit } from "./turn";
 import "./presets.css";
 
 const names = () => library()?.presets ?? [];
-const current = () => rigState()?.preset ?? -1;
+const begun = "new board";
+/** The preset that was left for a new board: the pedal still tells that it plays. */
+const [left, setLeft] = createSignal<number | undefined>(
+  JSON.parse(localStorage.getItem(begun) ?? "null") ?? undefined,
+);
+const leave = (place?: number) => {
+  setLeft(place);
+  localStorage.setItem(begun, JSON.stringify(place ?? null));
+};
+const current = () => (left() === undefined ? (rigState()?.preset ?? -1) : -1);
 /** The places that have a preset. */
 const places = () => names().flatMap((text, place) => (text ? [place] : []));
 
 const [wanted, setWanted] = createSignal<number>(); // ahead of the pedal, for fast steps
 export const playing = () => wanted() ?? current();
-export const arrived = () => void (current() === wanted() && setWanted());
+createRoot(() =>
+  createEffect(
+    on(rigState, (state, before) => {
+      if (state && left() !== undefined && (state.preset !== left() || (before?.changed && !state.changed))) leave();
+      if (current() === wanted()) setWanted();
+    }),
+  ),
+);
 
 const [saving, setSaving] = createSignal(false);
 export const save = () => setSaving(true);
 
-const keep = (place: number, text: string) => act(() => rig.save({ place, name: text }));
+async function keep(place: number, text: string) {
+  const kept = await act(() => rig.save({ place, name: text }));
+  if (kept) leave();
+  return kept;
+}
 
 const [loading, setLoading] = createSignal<number>(); // when the pedal takes its time
-export function load(place: number) {
-  const go = async () => {
+export const load = (place: number) =>
+  instead("Load", `“${presetName(place)}”`, async () => {
     const late = setTimeout(() => setLoading(place), 300);
-    await act(() => rig.load({ place }));
+    if (await act(() => rig.load({ place }))) leave();
     clearTimeout(late);
     setLoading();
-  };
-  if (!rigState()?.changed) return go();
-  const actions: Action[] = [{ label: "Load without saving", danger: true, run: go }];
+  });
+
+/** Takes everything off the board, for a sound of its own. */
+const begin = () =>
+  instead("Begin", "a new board", async () => {
+    setTab("board");
+    leave(rigState()?.preset ?? -1);
+    for (const { id } of [...chain].reverse()) if (!(await act(() => rig.remove({ id })))) return leave();
+  });
+
+/** Does something that takes the place of the board, and asks first when that would lose changes. */
+function instead(what: string, of: string, go: () => unknown) {
+  if (!rigState()?.changed || !chain.length) return go();
+  const actions: Action[] = [{ label: `${what} without saving`, danger: true, run: go }];
   if (current() >= 0)
     actions.unshift({
-      label: `Save “${presetName()}”, then load`,
+      label: `Save “${presetName()}”, then ${what.toLowerCase()}`,
       run: async () => (await keep(current(), presetName())) && go(),
     });
-  ask(`Load “${presetName(place)}”?`, actions, "The board has changes that are not saved.");
+  ask(`${what} ${of}?`, actions, "The board has changes that are not saved.");
 }
 
 /** The preset before or after the one that plays, around the end. */
@@ -105,7 +136,7 @@ export function Saving() {
   };
   return (
     <Show when={saving()}>
-      <Sheet title="Save preset" close={() => setSaving(false)}>
+      <PedalSheet title="Save preset" close={() => setSaving(false)}>
         <Strip gear={chain.map(face)} lit />
         <Show when={current() >= 0}>
           <button type="button" class="wide strong" disabled={busy()} onClick={() => done(current(), presetName())}>
@@ -149,7 +180,7 @@ export function Saving() {
             {over() ? `Replace “${over()}”` : "Save as new"}
           </button>
         </form>
-      </Sheet>
+      </PedalSheet>
     </Show>
   );
 }
@@ -162,11 +193,17 @@ export function Presets() {
   let page!: HTMLElement;
   let list!: HTMLDivElement;
   const shown = () => places().filter((place) => names()[place].toLowerCase().includes(words().toLowerCase().trim()));
-  const stride = () => (list.firstElementChild?.clientHeight ?? 0) + gap;
+  const across = () => (innerWidth < 700 ? 1 : 2);
+  const wide = () => (list.firstElementChild?.clientWidth ?? 0) + gap;
+  const high = () => (list.firstElementChild?.clientHeight ?? 0) + gap;
+  const at = (index: number) => ({ x: (index % across()) * wide(), y: Math.floor(index / across()) * high() });
   const sorting = createSorting({
     items: shown,
-    at: (index) => ({ x: 0, y: index * stride() }),
-    nearest: ({ y }) => limit(Math.round(y / stride()), 0, shown().length - 1),
+    at,
+    nearest: ({ x, y }) => {
+      const column = limit(Math.round(x / wide()), 0, across() - 1);
+      return limit(Math.round(y / high()) * across() + column, 0, shown().length - 1);
+    },
     drop: async (from, to) => {
       const all = shown();
       if (await act(() => rig.movePreset({ from: all[from], to: all[to] }))) await news(library);
@@ -179,13 +216,18 @@ export function Presets() {
   });
   const shift = (place: number, index: number) => {
     if (!sorting.lifted()) return;
-    const by = sorting.spot(place).y - index * stride();
-    return by ? `translateY(${by}px)` : undefined;
+    const [now, home] = [sorting.spot(place), at(index)];
+    return `translate(${now.x - home.x}px, ${now.y - home.y}px)`;
   };
   return (
     <section class="page">
       <header>
         <h1>Presets</h1>
+        <Show when={rigState()}>
+          <button type="button" class="pill new" onClick={begin}>
+            <Icon name="plus" /> New
+          </button>
+        </Show>
       </header>
       <main ref={page}>
         <Search title="Search presets" value={words()} input={setWords} />

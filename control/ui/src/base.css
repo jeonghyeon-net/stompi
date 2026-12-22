@@ -361,19 +361,27 @@ nav .dot {
   fill: currentColor;
 }
 
+/* A button with words: as large as they need, or as wide as the page. */
+.pill,
 .wide {
-  width: 100%;
-  min-height: var(--press);
-  padding: 10px 24px;
+  flex: none;
+  min-height: var(--touch);
+  padding: 0 18px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   border-radius: var(--round);
   background: var(--raised);
-  font-size: var(--strong);
   font-weight: 600;
   line-height: 1.25;
+}
+
+.wide {
+  width: 100%;
+  min-height: var(--press);
+  padding: 10px 24px;
+  font-size: var(--strong);
   text-align: center;
   transition: transform var(--quick);
 }
@@ -706,6 +714,12 @@ nav .dot {
   }
 }
 
+/* A sheet over the page says it. */
+body:has(.scrim .missing) .page > .missing,
+body:has(.scrim .missing) .page > main .missing {
+  visibility: hidden;
+}
+
 .missing {
   margin: auto;
   padding: 32px 0;
@@ -883,14 +897,29 @@ main > :has(> .missing) {
   text-underline-offset: 3px;
 }
 
-/* Over the levels, and where the hint was */
+/* Between the gear and the buttons */
 body:has(.dock) .toast {
-  bottom: calc(137px + var(--bottom));
+  bottom: calc(200px + var(--bottom));
 }
 
-body:has(.scrim:not(.leaving), .editor:not(.leaving), .dock.live) .toast {
+body:has(.scrim:not(.leaving), .editor:not(.leaving), .crowded, .tuner) .toast {
   top: calc(8px + var(--top));
   bottom: auto;
+}
+
+/* Under the name of the preset */
+body:has(.dock.live) .toast {
+  top: calc(64px + var(--top));
+  bottom: auto;
+}
+
+body:has(.crowded .dock.live) .toast {
+  top: calc(40px + var(--top));
+}
+
+/* Clear of the button that closes it */
+body:has(.tuner) .toast {
+  right: 60px;
 }
 
 /* Between the buttons */
@@ -905,6 +934,18 @@ body:has(.editor:not(.leaving)):not(:has(.scrim)) .toast {
 
 .toast.leaving {
   animation: vanish var(--out);
+}
+
+/* Too small for a place of its own */
+@media (height < 640px) {
+  body:has(.dock:not(.live)) .toast {
+    top: calc(8px + var(--top));
+    bottom: auto;
+  }
+
+  body:has(.dock.live) .toast {
+    top: calc(40px + var(--top));
+  }
 }
 
 /* A tablet */

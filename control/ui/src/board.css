@@ -25,23 +25,13 @@
   color: var(--danger);
 }
 
-.live .late {
-  flex: none;
-  max-width: 40%;
-}
-
 .preset-name .long {
   --lines: 2;
   font-size: var(--strong);
 }
 
 .save {
-  min-height: var(--touch);
-  padding: 0 20px;
-  border-radius: var(--round);
-  background: var(--raised);
   color: var(--dim);
-  font-weight: 600;
 }
 
 .save.lit {
@@ -52,7 +42,19 @@
 /* The board while the feet play. */
 
 .board header.live {
-  min-height: calc(112px + var(--top));
+  --name: 64px;
+  display: block;
+}
+
+.live > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--name);
+}
+
+.live > .state {
+  height: var(--touch);
 }
 
 .live :is(b, h1) {
@@ -70,16 +72,12 @@
   color: var(--accent);
 }
 
-.board > .bypassed {
-  margin: 0 var(--edge) 12px;
-}
-
-.hint {
-  margin: 0 var(--edge) 8px;
-}
-
+/* Here a message has its place, between the last names and the buttons. */
 .hint {
   flex: none;
+  height: var(--touch);
+  display: grid;
+  place-content: center;
   color: var(--dim);
   font-size: var(--small);
   text-align: center;
@@ -110,12 +108,7 @@
 
 .level,
 .tempo {
-  min-height: var(--touch);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-weight: 600;
+  padding: 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -246,7 +239,7 @@
 }
 
 .board.crowded header.live {
-  min-height: calc(var(--press) + var(--top));
+  --name: 40px;
 }
 
 .crowded .live .steps button {
@@ -317,17 +310,19 @@
 }
 
 .starters {
+  --high: 56px;
   width: 100%;
+  max-width: 480px;
   margin-top: 8px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
 .starters button {
-  padding: 10px 8px 14px;
+  padding: 10px 12px 14px;
   display: grid;
-  gap: 4px;
+  justify-items: center;
+  gap: 6px;
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -336,9 +331,30 @@
   font-weight: 600;
 }
 
+/* As high in each of them */
+.starters .strip {
+  width: 100%;
+  height: var(--high);
+  justify-content: center;
+  padding: 0;
+}
+
+.starters .gear {
+  flex: none;
+  width: calc(var(--high) * var(--ratio));
+}
+
 @media (height < 640px) {
+  .hint {
+    height: 24px;
+  }
+
+  .hint:empty {
+    display: none;
+  }
+
   .board header.live {
-    min-height: calc(72px + var(--top));
+    --name: 40px;
   }
 
   .live :is(b, h1) {
@@ -349,12 +365,19 @@
     min-height: 88px;
   }
 
+  .starters {
+    --high: 38px;
+  }
+
   .starters button {
-    padding: 6px 8px 8px;
+    grid-template-columns: 60px 1fr;
+    align-items: center;
+    padding: 6px 12px 6px 8px;
   }
 
   .starters .strip {
-    height: 48px;
+    justify-content: end;
+    gap: 5px;
   }
 }
 

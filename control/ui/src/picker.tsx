@@ -1,16 +1,16 @@
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import { box, boxes } from "./boxes";
 import { favorites, Star } from "./favorites";
 import { Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Icon } from "./icons";
-import { Sheet } from "./layers";
 import { cased, pictured, plays } from "./look";
 import { captured, speakerCabinet } from "./names";
 import { about, Files } from "./pack";
 import { type Pack, packs, player } from "./packs";
-import { Missing, Photo, Row, Search } from "./parts";
+import { Missing, PedalSheet, Photo, Row, Search } from "./parts";
 import { Power } from "./power";
+import { place } from "./shelves";
 import { catalog, group, groups, kind } from "./state";
 import "./picker.css";
 
@@ -19,35 +19,37 @@ const [recent, setRecent] = createSignal<string[]>(JSON.parse(localStorage.getIt
 const [last, setLast] = createSignal("drive");
 const initials = (title: string) => title.replace(/\B\w|\W/g, "").toLowerCase();
 
-/** The parts of a long group. Something belongs to the last of them that it has a word of. */
-const parts: Record<string, [string, RegExp][]> = {
-  drive: [
-    ["Overdrive", /./],
-    ["Distortion", /distortion|metal|crusher|folder/i],
-    ["Fuzz", /fuzz/i],
-    ["Bass", /bass/i],
-  ],
-  amplifier: [
-    ["Clean", /./],
-    ["Crunch", /^(?!.*clean)/i],
-    ["High gain", /gain|heavy|wall|lead/i],
-    ["Bass", /bass/i],
-  ],
-  cabinet: [
-    ["Guitar", /./],
-    ["Bass", /bass/i],
-  ],
-};
-const part = (thing: Thing) =>
-  thing.pack
-    ? "Your tones"
-    : parts[thing.group]?.findLast(([, words]) => words.test(`${thing.title} ${thing.about}`))?.[0];
-
 /** What can be chosen: gear of the pedal, one of its cabinets, or a tone. */
-type Thing = { key: string; title: string; about: string; group: string; names: string } & (
+type Thing = { key: string; title: string; about: string; group: string; part: string; names: string } & (
   | { kind: string; box?: number; pack?: undefined }
   | { pack: Pack }
 );
+
+const near = new Map<Element, () => void>();
+const approach = new IntersectionObserver(
+  (entries) => {
+    for (const { target, isIntersecting } of entries) if (isIntersecting) near.get(target)?.();
+  },
+  { rootMargin: "400px" },
+);
+/** A picture that is not asked for before it comes near. */
+function Later(properties: { children: JSX.Element }) {
+  const [there, setThere] = createSignal(false);
+  let mark!: HTMLSpanElement;
+  onMount(() => {
+    near.set(mark, () => setThere(true));
+    approach.observe(mark);
+  });
+  onCleanup(() => {
+    near.delete(mark);
+    approach.unobserve(mark);
+  });
+  return (
+    <Show when={there()} fallback={<span class="gear" ref={mark} />}>
+      {properties.children}
+    </Show>
+  );
+}
 
 /** Chooses gear or a tone on the pedal: groups at the left, what they have beside them. */
 export function Picker(properties: {
@@ -69,15 +71,20 @@ export function Picker(properties: {
       title: pack.title,
       about: about(pack),
       group: pack.group,
+      part: "Your tones",
       names: [pack.group, pack.source?.creator, ...pack.files.map((file) => file.name)].join(" "),
       pack,
     })),
     ...(catalog()?.kinds ?? [])
       .filter((kind) => !kind.files)
+      .sort((one, other) => place(one.name).rank - place(other.name).rank)
       .flatMap(({ name, title, about, group: of }): Thing[] => {
-        const thing = { kind: name, group: group(of), names: of };
-        if (name !== speakerCabinet) return [{ ...thing, key: name, title, about }];
-        return boxes().map(({ box, title, about }) => ({ ...thing, key: cased(name, box), title, about, box }));
+        const thing = (key: string, box?: number) => {
+          const part = place(name, box).title;
+          return { kind: name, group: group(of), part, names: `${of} ${part}`, key, box };
+        };
+        if (name !== speakerCabinet) return [{ ...thing(name), title, about }];
+        return boxes().map(({ box, title, about }) => ({ ...thing(cased(name, box), box), title, about }));
       }),
   ]);
   const text = () => words().toLowerCase().trim();
@@ -104,7 +111,17 @@ export function Picker(properties: {
       others: found.filter((thing) => !own.includes(thing)),
     };
   });
+  /** The parts of the group, if it has more than one. */
+  const parts = createMemo(() => {
+    const titles = [...new Set(shown().own.map((thing) => thing.part))];
+    const listed = !text() && groups.includes(chosen());
+    return listed && titles.length > 1
+      ? titles.map((title) => ({ title, of: shown().own.filter((thing) => thing.part === title) }))
+      : [];
+  });
   const pick = (thing: Thing) => {
+    // its models are in the editor, one tap away
+    if (thing.key === present) return properties.close();
     if (thing.pack) {
       const [file, more] = thing.pack.files;
       if (more) return setOpened(thing.pack);
@@ -131,11 +148,13 @@ export function Picker(properties: {
       {(thing) => (
         <Row
           picture={
-            thing.pack ? (
-              <Photo kind={player(thing.pack.files[0])} {...pictured(thing.pack)} />
-            ) : (
-              <Gear kind={thing.kind} look={thing.key} />
-            )
+            <Later>
+              {thing.pack ? (
+                <Photo kind={player(thing.pack.files[0])} {...pictured(thing.pack)} />
+              ) : (
+                <Gear kind={thing.kind} look={thing.key} />
+              )}
+            </Later>
           }
           title={thing.title}
           lines={[thing.about]}
@@ -149,7 +168,7 @@ export function Picker(properties: {
     </For>
   );
   return (
-    <Sheet title={replace ? "Replace" : "Add"} close={properties.close} full>
+    <PedalSheet title={replace ? "Replace" : "Add"} close={properties.close} full>
       <div class="picker">
         <Search
           title={`Search ${all().length} sounds`}
@@ -179,18 +198,14 @@ export function Picker(properties: {
           </div>
           <div class="kinds">
             <div class="long" ref={list}>
-              <Show when={!text() && parts[chosen()]} fallback={<Things of={shown().own} />}>
-                {(all) => (
-                  <For each={["Your tones", ...all().map(([title]) => title)]}>
-                    {(title) => (
-                      <Show when={shown().own.filter((thing) => part(thing) === title).length}>
-                        <h3>{title}</h3>
-                        <Things of={shown().own.filter((thing) => part(thing) === title)} />
-                      </Show>
-                    )}
-                  </For>
+              <For each={parts()} fallback={<Things of={shown().own} />}>
+                {({ title, of }) => (
+                  <>
+                    <h3>{title}</h3>
+                    <Things of={of} />
+                  </>
                 )}
-              </Show>
+              </For>
               <Show when={shown().others.length}>
                 <h3>{shown().own.length ? "In other groups" : `Not in ${chosen()}, but in others`}</h3>
                 <Things of={shown().others} />
@@ -239,6 +254,6 @@ export function Picker(properties: {
           />
         )}
       </Show>
-    </Sheet>
+    </PedalSheet>
   );
 }

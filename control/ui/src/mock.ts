@@ -59,7 +59,7 @@ const boards: Record<string, () => ReturnType<typeof block>[]> = {
     block("noise-gate", {}, false),
     block("overdrive", { drive: 32, tone: 58, level: 3 }),
     block("crunch", { gain: 72, presence: 60 }),
-    block("speaker-cabinet", { position: 30, distance: 6 }),
+    block("speaker-cabinet", { position: 35, distance: 6 }),
     block("graphic-equalizer", { band1: -4, band2: 2, band4: -3, band6: 4, band7: 5, band8: -2 }),
     block("tape", { sync: 9, time: 380, mix: 30 }),
     block("plate", { mix: 22 }),
@@ -191,6 +191,9 @@ function rest(block: (typeof rig.chain)[number]) {
   const all = kinds.find((kind) => kind.name === block.kind)?.params ?? [];
   const index = (name: string) => all.findIndex((parameter) => parameter.name === name);
   const synced = all.flatMap(({ name }, index) => (name.startsWith("sync") && block.values[index] ? [index - 1] : []));
+  const { files: folder } = kinds.find((kind) => kind.name === block.kind) ?? {};
+  if (folder && !files.some((file) => file.folder === folder && file.name === block.file))
+    return all.map((_, at) => at);
   if (block.kind === "wah") {
     const rests = [
       ["rate", "sync", "pedal"],

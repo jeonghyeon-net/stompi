@@ -7,14 +7,14 @@ import { Strip } from "./gear";
 import { type Block, BlockSchema } from "./gen/rig_pb";
 import { Grid } from "./grid";
 import { Icon } from "./icons";
-import { layer, live, Sheet, setLive, setTab, setTuning, stayAwake } from "./layers";
+import { layer, live, setLive, setTab, setTuning, stayAwake } from "./layers";
 import { cased } from "./look";
 import { starters } from "./names";
-import { Away } from "./parts";
+import { Away, PedalSheet } from "./parts";
 import { Bypassed, Levels, levels } from "./pedal";
 import { Picker } from "./picker";
 import { power, tooMuch } from "./power";
-import { arrived, near, playing, save, step } from "./presets";
+import { near, playing, save, step } from "./presets";
 import { find } from "./search";
 import { act, presetName, rig, rigState, soundState, throttle } from "./state";
 import { add, coming, kept, put } from "./store";
@@ -43,7 +43,6 @@ async function copy(block: Block) {
 const sorted = "sorted the board";
 export function Board() {
   const [known, setKnown] = createSignal(!!localStorage.getItem(sorted)); // how to move a block
-  createEffect(on(rigState, arrived));
   createEffect(
     on(
       () => chain.map((block) => block.id),
@@ -85,9 +84,6 @@ export function Board() {
         >
           <Show when={live()} fallback={<Head />}>
             <Live />
-            <Show when={soundState()?.bypass}>
-              <Bypassed />
-            </Show>
           </Show>
           <Show when={chain.length || coming()} fallback={<Empty />}>
             <Grid
@@ -98,8 +94,8 @@ export function Board() {
               }}
             />
           </Show>
-          <Show when={!known() && !live() && chain.length > 1 && chain.length < 25}>
-            <p class="hint">Hold a block to move it</p>
+          <Show when={!live() && chain.length > 0 && chain.length < 25}>
+            <p class="hint">{!known() && chain.length > 1 && "Hold a block to move it"}</p>
           </Show>
           <Dock />
         </Show>
@@ -130,13 +126,13 @@ export function Board() {
           />
         )}
       </Show>
-      <Show when={rigState() && open() === "tempo"}>
+      <Show when={open() === "tempo"}>
         <Tempo />
       </Show>
-      <Show when={rigState() && open() === "levels"}>
-        <Sheet title="Levels" close={() => setOpen()}>
+      <Show when={open() === "levels"}>
+        <PedalSheet title="Levels" close={() => setOpen()}>
           <Levels />
-        </Sheet>
+        </PedalSheet>
       </Show>
     </>
   );
@@ -165,7 +161,13 @@ function Head() {
           {state()}
         </small>
       </button>
-      <button type="button" class="save" classList={{ lit: rigState()?.changed }} onClick={() => save()}>
+      <button
+        type="button"
+        class="pill save"
+        classList={{ lit: rigState()?.changed && !!chain.length }}
+        disabled={!chain.length}
+        onClick={() => save()}
+      >
         Save
       </button>
     </header>
@@ -183,13 +185,21 @@ function Playing() {
 function Live() {
   return (
     <header class="live" classList={{ long: presetName(playing()).length > 24 }} aria-live="polite">
-      <Show when={playing() >= 0}>
-        <b>{playing() + 1}</b>
-      </Show>
-      <h1 class="short">{presetName(playing())}</h1>
-      <Show when={rigState()?.late}>
-        <small class="late">{tooMuch}</small>
-      </Show>
+      <div>
+        <Show when={playing() >= 0}>
+          <b>{playing() + 1}</b>
+        </Show>
+        <h1 class="short">{presetName(playing())}</h1>
+      </div>
+      {/* Always as high, so that nothing moves under the foot */}
+      <div class="state">
+        <Show
+          when={soundState()?.bypass}
+          fallback={rigState()?.late && <small class="late">Too much for the pedal: turn something off</small>}
+        >
+          <Bypassed />
+        </Show>
+      </div>
     </header>
   );
 }
@@ -258,7 +268,7 @@ function Dock() {
       <Show when={!live()}>
         <button
           type="button"
-          class="level"
+          class="pill level"
           classList={{ alarm: soundState()?.bypass }}
           aria-label="Levels"
           onClick={() => setOpen("levels")}
@@ -272,7 +282,7 @@ function Dock() {
       </Show>
       <button
         type="button"
-        class="tempo"
+        class="pill tempo"
         aria-label={live() ? "Tap the tempo" : "Tempo"}
         disabled={!rigState()}
         {...hand()}
@@ -326,13 +336,13 @@ function Tempo() {
     },
   };
   return (
-    <Sheet title="Tempo" close={() => setOpen()}>
+    <PedalSheet title="Tempo" close={() => setOpen()}>
       <Stepper hold={hold} />
       <button type="button" class="beat-pad" onPointerDown={() => act(() => rig.tap({}))}>
         <i style={beat(hold.value())} />
         Tap
       </button>
-    </Sheet>
+    </PedalSheet>
   );
 }
 

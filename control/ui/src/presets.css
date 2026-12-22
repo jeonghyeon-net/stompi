@@ -1,3 +1,8 @@
+.new {
+  margin-right: 10px;
+  padding-left: 12px;
+}
+
 .presets {
   display: grid;
   grid-auto-rows: 1fr;
@@ -92,4 +97,19 @@
   grid-template-columns: auto 1fr;
   align-items: center;
   gap: 16px;
+}
+
+@media (width >= 700px) {
+  .presets {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .preset .strip {
+    height: 72px;
+    gap: 10px;
+  }
+
+  .preset .strip .gear {
+    flex-basis: 64px;
+  }
 }

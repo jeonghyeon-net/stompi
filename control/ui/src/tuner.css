@@ -192,14 +192,6 @@
   font-size: var(--strong);
 }
 
-.silence {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-weight: 600;
-}
-
 .silence[aria-pressed="true"] {
   background: var(--text);
   color: var(--background);

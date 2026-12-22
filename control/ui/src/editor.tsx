@@ -19,15 +19,16 @@ import {
   speakerCabinet,
 } from "./names";
 import { Files } from "./pack";
+import { bare } from "./packs";
 import { type Action, Away, ask, forget } from "./parts";
 import { Bypassed } from "./pedal";
-import { act, kind, rig, rigState, soundState } from "./state";
-import { coming, remove } from "./store";
+import { act, kind, library, rig, rigState, say, soundState } from "./state";
+import { coming, kept, remove } from "./store";
 import { chain, flip, type Hold, knob, stepping, syncing, turn, value } from "./turn";
 import "./editor.css";
 
-/** The sizes of knobs, the largest that fit are taken: all of a cabinet is on one page. */
-const sizes = { usual: [96, 80, 72, 60, 56], cabinet: [80, 64, 56, 48], wide: [112, 96, 80, 72] };
+/** The sizes of knobs: the largest that fit are taken. */
+const sizes = { usual: [96, 80, 72, 60, 56, 52], wide: [112, 96, 80, 72] };
 
 /** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
 export function Editor(properties: {
@@ -47,13 +48,12 @@ export function Editor(properties: {
   farewell(() => whole);
   onCleanup(forget); // a question about a block that is gone
   const about = () => kind(properties.block.kind);
-  const title = () => (about()?.files && !properties.block.file ? "Choose a tone" : called(properties.block));
+  const silent = () => !!about()?.files && !!library() && !plays(properties.block);
   const place = () => chain.findIndex((block) => block.id === properties.block.id);
   let whole!: HTMLElement;
   let page!: HTMLElement;
   let strip!: HTMLDivElement;
   let portrait: HTMLDivElement | undefined;
-  const cabinet = () => properties.block.kind === speakerCabinet;
   /** Knobs as large as there is room for. What scrolls anyway does not have to save any. */
   const fit = () =>
     requestAnimationFrame(() => {
@@ -62,7 +62,7 @@ export function Editor(properties: {
         return page.scrollHeight <= page.clientHeight;
       };
       page.classList.remove("scrolls");
-      if (sizes[innerWidth >= 700 ? "wide" : cabinet() ? "cabinet" : "usual"].some(fits)) return;
+      if (sizes[innerWidth >= 700 ? "wide" : "usual"].some(fits)) return;
       page.classList.add("scrolls");
       fits(72);
     });
@@ -83,6 +83,14 @@ export function Editor(properties: {
       },
     ),
   );
+  const reset = () => {
+    const { block } = properties;
+    const { values } = kept(block);
+    about()?.params.forEach(({ defaultValue }, index) => void turn(block, index, defaultValue));
+    say(`${called(block)} is back to its first settings.`, () =>
+      values.forEach((value, index) => void turn(block, index, value)),
+    );
+  };
   const more = () => {
     const other = { [response]: responseReverb, [responseReverb]: response }[properties.block.kind];
     const actions: Action[] = [
@@ -96,12 +104,7 @@ export function Editor(properties: {
           ]
         : []),
       { label: "Duplicate", icon: "copy", run: properties.copy },
-      {
-        label: "Back to the first settings",
-        icon: "undo",
-        run: () =>
-          about()?.params.forEach(({ defaultValue }, index) => void turn(properties.block, index, defaultValue)),
-      },
+      { label: "Back to the first settings", icon: "undo", run: reset },
     ];
     ask(called(properties.block), actions, about()?.about);
   };
@@ -119,23 +122,19 @@ export function Editor(properties: {
         <button type="button" class="tool" aria-label="Back to the board" onClick={() => properties.close()}>
           <Icon name="back" />
         </button>
-        <span class="title short">{title()}</span>
+        <span class="title short">{called(properties.block)}</span>
         <button type="button" class="tool" aria-label="More" onClick={more}>
           <Icon name="more" />
         </button>
       </header>
       <main ref={page} onScroll={() => setPast(page.scrollTop > (portrait?.offsetHeight ?? 0) - 108)}>
         <Show when={rigState()} fallback={<Away />}>
-          <div
-            ref={portrait}
-            class="portrait"
-            classList={{ low: cabinet(), coming: coming()?.replace === properties.block.id }}
-          >
+          <div ref={portrait} class="portrait" classList={{ coming: coming()?.replace === properties.block.id }}>
             <Look block={properties.block} />
             <div class="named">
               <button
                 type="button"
-                class="stomp"
+                class="pill stomp"
                 aria-label="On"
                 aria-pressed={properties.block.on}
                 onClick={() => flip(properties.block)}
@@ -149,7 +148,7 @@ export function Editor(properties: {
                 aria-label={`Replace ${called(properties.block)}`}
                 onClick={() => properties.swap()}
               >
-                <b class="short">{title()}</b>
+                <b class="short">{called(properties.block)}</b>
                 <Icon name="swap" />
               </button>
               <button
@@ -168,7 +167,18 @@ export function Editor(properties: {
               <Bypassed />
             </Show>
           </div>
-          <Show when={about()} keyed>
+          <Show when={silent()}>
+            <div class="silent">
+              <p>
+                {properties.block.file && `“${bare(properties.block.file)}” is not on the pedal any more. `}
+                Without a tone it changes nothing.
+              </p>
+              <button type="button" class="wide strong" onClick={() => properties.swap()}>
+                Choose a tone
+              </button>
+            </div>
+          </Show>
+          <Show when={!silent() && about()} keyed>
             {(kind) => (
               <Show when={properties.block.id} keyed>
                 <Controls block={properties.block} kind={kind} list={() => setListing(true)} />
@@ -271,40 +281,39 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     return fresh.length ? [...filled, fresh] : filled;
   }, []);
 
-  const Control = ({ name, alone }: { name: string; alone?: boolean }) => {
+  /** Where each stands: how much of a row it takes, and whether it has no other beside it. */
+  const spots = createMemo(
+    () =>
+      new Map(
+        groups().flatMap((names) => {
+          const first = names.findIndex((name) => !wide(name));
+          const cells = names.filter((name) => !wide(name));
+          const rows = names.filter(wide);
+          const top = rows.filter((name) => names.indexOf(name) < first);
+          const rest = cells.length % 3;
+          // four stand two by two, so that no place is empty
+          const across = (place: number) =>
+            (rest === 1 && place >= cells.length - 4) || (rest === 2 && place >= cells.length - 2) ? 3 : 2;
+          const alone = cells.length === 1;
+          const row = (name: string) => [name, { span: 6, alone: true }] as const;
+          return [
+            ...top.map(row),
+            ...cells.map((name, place) => [name, { span: alone ? 6 : across(place), alone }] as const),
+            ...rows.filter((name) => !top.includes(name)).map(row),
+          ];
+        }),
+      ),
+  );
+  const Control = ({ name }: { name: string }) => {
     const mine = hold(name);
     if (mine.range.choices.length) return <Choice hold={mine} />;
-    if (alone || wide(name)) return <Bar hold={mine} tall={wide(name)} />;
     const by = createMemo(() => synced(name));
     return (
-      <Show when={by()} keyed fallback={<Knob hold={mine} />}>
-        {(sync) => <Knob hold={stepping(mine, hold(kind.params[sync].name))} />}
+      <Show when={!spots().get(name)?.alone} fallback={<Bar hold={mine} tall={wide(name)} />}>
+        <Show when={by()} keyed fallback={<Knob hold={mine} />}>
+          {(sync) => <Knob hold={stepping(mine, hold(kind.params[sync].name))} />}
+        </Show>
       </Show>
-    );
-  };
-  const Group = ({ names }: { names: string[] }) => {
-    const first = names.findIndex((name) => !wide(name));
-    const cells = names.filter((name) => !wide(name));
-    const rows = names.filter(wide);
-    const top = rows.filter((name) => names.indexOf(name) < first);
-    // four stand two by two, so that no place is empty
-    const across = (place: number) => {
-      const rest = cells.length % 3;
-      if (cells.length === 1) return 6;
-      return (rest === 1 && place >= cells.length - 4) || (rest === 2 && place >= cells.length - 2) ? 3 : 2;
-    };
-    return (
-      <For each={[...top, ...cells, ...rows.filter((name) => !top.includes(name))]}>
-        {(name) => (
-          <div
-            class="slot"
-            classList={{ idle: !works().includes(name) }}
-            style={{ "grid-column": `span ${wide(name) ? 6 : across(cells.indexOf(name))}` }}
-          >
-            <Control name={name} alone={cells.length === 1} />
-          </div>
-        )}
-      </For>
     );
   };
   return (
@@ -346,7 +355,17 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
           )}
         </For>
       </Show>
-      <For each={groups()}>{(names) => <Group names={names} />}</For>
+      <For each={[...spots().keys()]}>
+        {(name) => (
+          <div
+            class="slot"
+            classList={{ idle: !works().includes(name) }}
+            style={{ "grid-column": `span ${spots().get(name)?.span}` }}
+          >
+            <Control name={name} />
+          </div>
+        )}
+      </For>
     </div>
   );
 }

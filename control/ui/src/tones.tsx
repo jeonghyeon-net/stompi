@@ -53,6 +53,7 @@ function Order(properties: { of: Record<string, string>; now: string; set: (name
       onClick={() =>
         setAsked({
           range,
+          here: true,
           value: () => keys.indexOf(properties.now),
           set: (index) => properties.set(keys[index]),
         })

@@ -173,8 +173,12 @@ export function Gear(properties: Face & { value?: (name: string) => number | und
     return { left: `${-side}%`, top: `${-top}%`, width: `${100 + 2 * side}%`, height: `${100 + 2 * top}%` };
   };
   return (
-    <span class="gear" classList={{ off: properties.on === false, photograph: photo() }}>
-      <span class="front" style={{ "--ratio": size().width / size().height }}>
+    <span
+      class="gear"
+      classList={{ off: properties.on === false, photograph: photo() }}
+      style={{ "--ratio": size().width / size().height }}
+    >
+      <span class="front">
         <Show when={there(from()) !== false} fallback={<Plain kind={properties.kind} of={size()} />}>
           <Show when={there(from())}>
             <img src={from()} alt="" draggable={false} style={picture()} />

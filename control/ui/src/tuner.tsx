@@ -3,7 +3,7 @@ import { Stepper } from "./controls";
 import { Icon } from "./icons";
 import { farewell, layer, setTuning, stayAwake } from "./layers";
 import { away } from "./parts";
-import { ahead, tuner, tunerState } from "./state";
+import { ahead, setToast, tuner, tunerState } from "./state";
 import "./tuner.css";
 
 const notes = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
@@ -34,6 +34,7 @@ export function Tuner() {
   );
   farewell(() => whole);
   stayAwake();
+  setToast(); // it would lie on what the tuner says
   const heard = () => (tunerState()?.note ?? -1) >= 0;
   const cents = () => (heard() ? Math.max(-50, Math.min(50, tunerState()?.cents ?? 0)) : 0);
   // a little further out than in, so that it does not flicker at the edge
@@ -94,7 +95,7 @@ export function Tuner() {
         />
         <button
           type="button"
-          class="silence"
+          class="pill silence"
           aria-pressed={settings.now().mute}
           onClick={() => settings.set({ mute: !settings.now().mute })}
         >

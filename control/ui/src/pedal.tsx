@@ -2,8 +2,7 @@ import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { Bar } from "./controls";
 import type { DebugReport } from "./gen/debug_pb";
 import { Icon } from "./icons";
-import { Sheet } from "./layers";
-import { Away, ask, away, Link, Missing, Row, Switch } from "./parts";
+import { ask, away, Link, Missing, PedalSheet, Row, Switch } from "./parts";
 import { power } from "./power";
 import { act, ahead, debug, rigState, say, sound, soundState, update, updateState, wifi, wifiState } from "./state";
 import "./pedal.css";
@@ -54,7 +53,7 @@ export function Levels() {
 
 /** Says that nothing of the board is heard, and ends that. */
 export const Bypassed = () => (
-  <button type="button" class="bypassed" onClick={() => act(() => sound.setBypass({ bypass: false }))}>
+  <button type="button" class="pill bypassed" onClick={() => act(() => sound.setBypass({ bypass: false }))}>
     <Icon name="bypass" />
     Bypassed. Tap to end it
   </button>
@@ -207,58 +206,56 @@ function Network() {
   };
   const known = () => [...new Set([wifiState()?.name ?? "", ...networks()])].filter(Boolean);
   return (
-    <Sheet title="Wi-Fi" close={() => setSheet()}>
-      <Show when={rigState()} fallback={<Away />}>
-        <p class="dim">The pedal gets tones and updates from the internet by itself.</p>
-        <Show when={!busy() && !known().length}>
-          <Missing icon="wifi" title="No networks found" text="Move the pedal closer to the router." />
-        </Show>
-        <div class="box">
-          <For each={known()}>
-            {(name) => (
-              <Show
-                when={network() === name}
-                fallback={
-                  <Row
-                    picture={<Icon name="wifi" />}
-                    title={name}
-                    lines={[wifiState()?.name === name && <span class="joined">Connected</span>]}
-                    end={<Icon name="next" />}
-                    open={() => {
-                      setRefused(false);
-                      setNetwork(name);
-                    }}
-                  />
-                }
-              >
-                <form class="ask join" onSubmit={join}>
-                  <h3>{name}</h3>
-                  <input
-                    type="password"
-                    placeholder="Password"
-                    aria-label={`Password of ${name}`}
-                    enterkeyhint="go"
-                    ref={(input) => setTimeout(() => input.focus())}
-                    onInput={(event) => setPassword(event.currentTarget.value)}
-                  />
-                  <Show when={refused()}>
-                    <p class="danger" role="alert">
-                      Could not join “{name}”. Check the password.
-                    </p>
-                  </Show>
-                  <button type="submit" class="wide strong" disabled={!!busy()}>
-                    {busy() === "join" ? "Joining…" : "Join"}
-                  </button>
-                </form>
-              </Show>
-            )}
-          </For>
-        </div>
-        <button type="button" class="wide" disabled={!!busy()} onClick={scan}>
-          {busy() === "scan" ? "Looking for networks…" : "Look again"}
-        </button>
+    <PedalSheet title="Wi-Fi" close={() => setSheet()}>
+      <p class="dim">The pedal gets tones and updates from the internet by itself.</p>
+      <Show when={!busy() && !known().length}>
+        <Missing icon="wifi" title="No networks found" text="Move the pedal closer to the router." />
       </Show>
-    </Sheet>
+      <div class="box">
+        <For each={known()}>
+          {(name) => (
+            <Show
+              when={network() === name}
+              fallback={
+                <Row
+                  picture={<Icon name="wifi" />}
+                  title={name}
+                  lines={[wifiState()?.name === name && <span class="joined">Connected</span>]}
+                  end={<Icon name="next" />}
+                  open={() => {
+                    setRefused(false);
+                    setNetwork(name);
+                  }}
+                />
+              }
+            >
+              <form class="ask join" onSubmit={join}>
+                <h3>{name}</h3>
+                <input
+                  type="password"
+                  placeholder="Password"
+                  aria-label={`Password of ${name}`}
+                  enterkeyhint="go"
+                  ref={(input) => setTimeout(() => input.focus())}
+                  onInput={(event) => setPassword(event.currentTarget.value)}
+                />
+                <Show when={refused()}>
+                  <p class="danger" role="alert">
+                    Could not join “{name}”. Check the password.
+                  </p>
+                </Show>
+                <button type="submit" class="wide strong" disabled={!!busy()}>
+                  {busy() === "join" ? "Joining…" : "Join"}
+                </button>
+              </form>
+            </Show>
+          )}
+        </For>
+      </div>
+      <button type="button" class="wide" disabled={!!busy()} onClick={scan}>
+        {busy() === "scan" ? "Looking for networks…" : "Look again"}
+      </button>
+    </PedalSheet>
   );
 }
 
@@ -298,18 +295,16 @@ function Updates() {
     }, 500);
   };
   return (
-    <Sheet title="Updates" close={() => setSheet()}>
-      <Show when={rigState()} fallback={<Away />}>
-        <p class="dim">
-          {wifiState()?.name
-            ? "The pedal looks for a new version every day. You can also look now."
-            : "The pedal needs Wi-Fi to look for a new version."}
-        </p>
-        <button type="button" class="wide strong" disabled={busy() || !wifiState()?.name} onClick={look}>
-          {busy() ? "Looking…" : "Look for an update"}
-        </button>
-      </Show>
-    </Sheet>
+    <PedalSheet title="Updates" close={() => setSheet()}>
+      <p class="dim">
+        {wifiState()?.name
+          ? "The pedal looks for a new version every day. You can also look now."
+          : "The pedal needs Wi-Fi to look for a new version."}
+      </p>
+      <button type="button" class="wide strong" disabled={busy() || !wifiState()?.name} onClick={look}>
+        {busy() ? "Looking…" : "Look for an update"}
+      </button>
+    </PedalSheet>
   );
 }
 
@@ -317,7 +312,7 @@ function Log(properties: { report?: DebugReport; read: () => void }) {
   const text = () => properties.report?.log ?? "";
   const copy = async () => (await act(() => navigator.clipboard.writeText(text()))) && say("Copied.");
   return (
-    <Sheet title="Log" close={() => setSheet()} full={text().split("\n").length > 20}>
+    <PedalSheet title="Log" close={() => setSheet()} full={text().split("\n").length > 20}>
       <Show when={properties.report} fallback={<div class="spinner" />}>
         <pre class="log">{text() || "Nothing happened yet."}</pre>
         <div class="pair">
@@ -329,6 +324,6 @@ function Log(properties: { report?: DebugReport; read: () => void }) {
           </button>
         </div>
       </Show>
-    </Sheet>
+    </PedalSheet>
   );
 }

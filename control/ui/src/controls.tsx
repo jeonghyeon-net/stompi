@@ -1,7 +1,6 @@
 import { createEffect, createSignal, For, on, Show } from "solid-js";
 import { Icon } from "./icons";
-import { Sheet } from "./layers";
-import { Switch } from "./parts";
+import { PedalSheet, Switch } from "./parts";
 import {
   asked,
   describe,
@@ -165,7 +164,7 @@ export function Choice(properties: { hold: Hold }) {
 export const Asked = () => (
   <Show when={asked()} keyed>
     {(hold) => (
-      <Sheet title={hold.range.title} close={() => setAsked()}>
+      <PedalSheet title={hold.range.title} close={() => setAsked()} here={hold.here}>
         <Show when={hold.range.choices.length} fallback={<Exact hold={hold} />}>
           <div class="choices">
             <For each={hold.range.choices}>
@@ -184,7 +183,7 @@ export const Asked = () => (
             </For>
           </div>
         </Show>
-      </Sheet>
+      </PedalSheet>
     )}
   </Show>
 );

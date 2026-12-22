@@ -2,10 +2,9 @@ import { For, Show } from "solid-js";
 import { gears } from "./filters";
 import type { File } from "./gen/rig_pb";
 import { Icon } from "./icons";
-import { Sheet } from "./layers";
 import { Narrow } from "./narrow";
 import { bare, own, type Pack } from "./packs";
-import { type Action, ask, name, Row } from "./parts";
+import { type Action, ask, name, PedalSheet, Row } from "./parts";
 import { act, presetName, rig, rigState } from "./state";
 import { again, formats, open, sort } from "./store";
 
@@ -83,7 +82,7 @@ export function Files(properties: { pack: Pack; playing?: string; close: () => v
     return [...(tone ? [show(tone)] : []), { ...all, run: () => remove(properties.pack.title, files()) }];
   };
   return (
-    <Sheet title={properties.pack.title} close={properties.close} full={!alone()}>
+    <PedalSheet title={properties.pack.title} close={properties.close} full={!alone()}>
       <p class="dim">
         {[source()?.creator, gears[source()?.gear ?? ""], alone() && facts(files()[0])].filter(Boolean).join(" · ")}
       </p>
@@ -123,6 +122,6 @@ export function Files(properties: { pack: Pack; playing?: string; close: () => v
           )}
         </Narrow>
       </Show>
-    </Sheet>
+    </PedalSheet>
   );
 }

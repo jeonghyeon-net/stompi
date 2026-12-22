@@ -56,6 +56,7 @@ export type Hold = {
   step?: number;
   next?: (by: number) => void; // instead of a small part of its travel
   exact?: Hold; // what a tap opens, if that is another
+  here?: boolean; // and not in the pedal
 };
 
 /** A knob of a block, by the number of the block: it may be in a sheet when the block goes. */
@@ -75,7 +76,7 @@ export const [asked, setAsked] = createSignal<Hold>();
 createRoot(() =>
   createEffect(
     on(rigState, (state) => {
-      if (!state) return setAsked(); // nobody would hear it
+      if (!state) return;
       setChain(reconcile(state.chain, { key: "id" }));
       const block = untrack(asked)?.block;
       if (block !== undefined && !find(block)) setAsked();
@@ -237,9 +238,10 @@ type Touch = PointerEvent & { currentTarget: HTMLElement };
 
 /**
  * Lets a finger draw in a field that sets several values. It begins once the finger moves, so that nobody changes
- * a sound by touching it, and what the phone takes back leaves the values as they were.
+ * a sound by touching it, and what the phone takes back leaves the values as they were. With settle a tap counts too,
+ * and it has the last word when the finger lets go.
  */
-export function draw(holds: () => Hold[], go: (event: Touch, first: boolean) => void, tap = false) {
+export function draw(holds: () => Hold[], go: (event: Touch, first: boolean) => void, settle?: () => void) {
   let start: { x: number; y: number } | undefined;
   let before: number[] | undefined;
   const begin = (event: Touch) => {
@@ -260,11 +262,13 @@ export function draw(holds: () => Hold[], go: (event: Touch, first: boolean) => 
       else if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) begin(event);
     },
     onPointerUp: (event: Touch) => {
-      if (tap && start && !before) begin(event);
+      if (settle && start && !before) begin(event);
+      if (before) settle?.();
       end();
     },
     onPointerCancel: () => {
       before?.forEach((value, index) => void holds()[index].set(value));
+      if (before) settle?.();
       end();
     },
   };
@@ -274,8 +278,8 @@ const travel = 220; // points of a drag that turn a knob all the way
 
 /**
  * Makes an element a slider, or a knob: drag it, slowly for fine steps, or tap it to set it precisely. A slider
- * turns sideways, and a drag up or down scrolls the page. A knob turns up and to the right. A touch alone changes
- * nothing.
+ * turns sideways, and a drag up or down scrolls the page. A knob turns up and to the right, but only sideways from
+ * beside its drawing. A touch alone changes nothing.
  */
 export function slide(hold: Hold, round = false) {
   const range = hold.range;
@@ -284,6 +288,7 @@ export function slide(hold: Hold, round = false) {
   let first = 0;
   let speed = 0;
   let state: "" | "touched" | "turning" = "";
+  let flat = !round;
   const go = (to: number) => {
     place = limit(to, 0, 1);
     const before = hold.value();
@@ -295,12 +300,13 @@ export function slide(hold: Hold, round = false) {
   const down = (event: Touch) => {
     last = { x: event.clientX, y: event.clientY, time: event.timeStamp };
     state = "touched";
+    flat = !round || !(event.target as Element).closest("svg");
   };
   const drag = (event: Touch) => {
     if (!state) return;
-    const across = event.clientX - last.x - (round ? event.clientY - last.y : 0);
+    const across = event.clientX - last.x - (flat ? 0 : event.clientY - last.y);
     if (state === "touched") {
-      if (!round && Math.abs(event.clientY - last.y) > 10) state = "";
+      if (flat && Math.abs(event.clientY - last.y) > 10) state = "";
       if (!state || Math.abs(across) < 6) return;
       state = "turning";
       event.currentTarget.setPointerCapture(event.pointerId);
