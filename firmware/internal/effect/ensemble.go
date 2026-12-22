@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "ensemble", Title: "String Ensemble", Group: "modulation",
@@ -23,13 +23,13 @@ func init() {
 // once, with hardly anything dry.
 type ensemble struct {
 	lfo   lfo
-	fast  dsp.LFO
+	fast  signal.LFO
 	knobs eased
 	sides [2]struct {
-		line *dsp.Delay
+		line *signal.Delay
 		at   [3]slide
 		near slide
-		low  dsp.OnePole
+		low  signal.OnePole
 		mix  mixer
 	}
 }
@@ -37,7 +37,7 @@ type ensemble struct {
 func newEnsemble() *ensemble {
 	e := &ensemble{lfo: newLFO(0.6)}
 	for s := range e.sides {
-		e.sides[s].line = dsp.NewDelay(Rate / 40)
+		e.sides[s].line = signal.NewDelay(Rate / 40)
 	}
 	return e
 }
@@ -54,10 +54,10 @@ func (e *ensemble) ProcessStereo(l, r, p []float32, c *Context) {
 			side := &e.sides[s]
 			for i := range side.at {
 				at := float32(i)/3 + float32(s)*k[6]/200
-				side.at[i].to(0.0042*Rate*(1+float32(s)*k[6]/150)+slowly*dsp.Sine(phase+at)+quickly*dsp.Sine(fast+at), n)
+				side.at[i].to(0.0042*Rate*(1+float32(s)*k[6]/150)+slowly*signal.Sine(phase+at)+quickly*signal.Sine(fast+at), n)
 			}
 			at := float32(s) * k[6] / 200
-			side.near.to(0.75+0.25*k[2]/100*dsp.Sine(phase+at)+0.35*k[4]/100*dsp.Sine(fast+at), n)
+			side.near.to(0.75+0.25*k[2]/100*signal.Sine(phase+at)+0.35*k[4]/100*signal.Sine(fast+at), n)
 			side.low.Tune(k[5])
 			side.mix.to(dry, wet, n)
 			for i, v := range x {

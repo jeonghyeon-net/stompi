@@ -2,11 +2,11 @@
 # uses the layers below it, so no two parts can need each other:
 #
 #   entrypoint
-#   rig, debug, update, panel                      what the app and MIDI change
-#   sound                                          the audio loop
-#   effect, pisound, wifi, bluetooth-low-energy    blocks and chips
-#   dsp, nam, service, midi, proto                 what the others share
-#   gentle                                         memory without a rush
+#   rig, debug, update, panel                        what the app and MIDI change
+#   sound                                            the audio loop
+#   effect, pisound, wifi, bluetooth-low-energy      blocks and chips
+#   signal, neural-amp-modeler, service, midi, proto what the others share
+#   gentle                                           memory without a rush
 #
 # A new library or a new way between the parts has to be added here.
 version: 3
@@ -26,9 +26,9 @@ components:
   tuner: { in: internal/tuner }
   sound: { in: internal/sound }
   effect: { in: internal/effect }
-  dsp: { in: internal/dsp }
+  signal: { in: internal/signal }
   gentle: { in: internal/gentle }
-  nam: { in: internal/nam }
+  neural-amp-modeler: { in: internal/neural-amp-modeler }
   debug: { in: internal/debug }
   update: { in: internal/update }
   panel: { in: internal/panel }
@@ -52,12 +52,12 @@ deps:
     mayDependOn: [effect, pisound, service, proto]
     canUse: [go-raspi5, protobuf]
   effect:
-    mayDependOn: [dsp, gentle, nam]
+    mayDependOn: [gentle, neural-amp-modeler, signal]
     canUse: [go-raspi5]
-  dsp:
+  signal:
     mayDependOn: [gentle]
-  nam:
-    mayDependOn: [dsp, gentle]
+  neural-amp-modeler:
+    mayDependOn: [gentle, signal]
   debug:
     mayDependOn: [proto]
     canUse: [go-raspi5, protobuf]

@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // What the filters that move share. They hear both sides as one and move the
@@ -32,8 +32,8 @@ func center(sides [][]float32, i int) float32 {
 // follower follows the level of the playing. It hears little below 100 Hz, so
 // that bass notes do not take it over.
 type follower struct {
-	listen          dsp.OnePole
-	envelope        dsp.Envelope
+	listen          signal.OnePole
+	envelope        signal.Envelope
 	attack, release float32
 }
 
@@ -60,14 +60,14 @@ func (f *follower) next(x float32) float32 {
 const window = 40 / 6.0206
 
 // opened is how far a level opens a filter, from 0 to 1, evenly in dB.
-func opened(level float32) float32 { return min(max(dsp.Log2(level)/window+1, 0), 1) }
+func opened(level float32) float32 { return min(max(signal.Log2(level)/window+1, 0), 1) }
 
 // motion moves a filter with the playing and with an LFO, each as far as its
 // knob says. Its knobs are the last ones of a kind.
 type motion struct {
 	follower
 	lfo           lfo
-	amount, depth dsp.Smooth
+	amount, depth signal.Smooth
 }
 
 func motionKnobs(envelope, decay, depth, rate float32) []Param {
@@ -93,7 +93,7 @@ func (m *motion) aim(p []float32, c *Context) float32 {
 // envelope takes it, and the LFO swings by half as much each way.
 func (m *motion) next(x float32, p []float32, hz float32) float32 {
 	return m.amount.Next(p[0]/100)*opened(2.5*m.follower.next(x)) +
-		0.5*m.depth.Next(p[3]/100)*dsp.Sine(m.lfo.next(hz))
+		0.5*m.depth.Next(p[3]/100)*signal.Sine(m.lfo.next(hz))
 }
 
 var filterTypes = []string{"low pass", "band pass", "high pass"}
@@ -108,9 +108,9 @@ func makeup(drive float32) float32 {
 // typed is a state variable filter for both sides whose type is a switch,
 // which fades from one to the next.
 type typed struct {
-	sides [2]dsp.SVF
-	parts [3]dsp.Smooth
-	q     dsp.Smooth
+	sides [2]signal.SVF
+	parts [3]signal.Smooth
+	q     signal.Smooth
 	level float32
 }
 
@@ -141,7 +141,7 @@ func (f *typed) process(side int, x float32) float32 {
 }
 
 // mixDown brings a sound back from twice the rate, and blends it with the dry.
-func mixDown(t *dsp.Twice, x, doubled, wets []float32) {
+func mixDown(t *signal.Twice, x, doubled, wets []float32) {
 	var out [MaxFrames]float32
 	t.Down(out[:len(x)], doubled)
 	for i, v := range x {
@@ -164,7 +164,7 @@ type rung struct {
 
 // tuneLadder tunes a ladder that runs at twice the rate.
 func tuneLadder(hz, feedback float32) rung {
-	g := dsp.AllpassGain(0.5 * min(max(hz, 30), 16000))
+	g := signal.AllpassGain(0.5 * min(max(hz, 30), 16000))
 	g2 := g * g
 	return rung{g, 1 - g, g2, g2 * g, g2 * g2, feedback, 1 / (1 + feedback*g2*g2)}
 }
@@ -176,7 +176,7 @@ func (l *ladder) process(x float32, r rung) float32 {
 	c := r.g*b + r.rest*l.s[2]
 	d := r.g*c + r.rest*l.s[3]
 	// the feedback takes from the lows, and half of it more gives them back
-	x = dsp.Tanh((x*(1+0.5*r.feedback) - r.feedback*d) * r.scale)
+	x = signal.Tanh((x*(1+0.5*r.feedback) - r.feedback*d) * r.scale)
 	a, b, c, d = a+r.g*x, b+r.g2*x, c+r.g3*x, d+r.g4*x
 	l.s = [4]float32{2*a - l.s[0], 2*b - l.s[1], 2*c - l.s[2], 2*d - l.s[3]}
 	return d

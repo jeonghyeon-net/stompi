@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 // sweepSync is the switch that lets a rate follow the tempo.
 var sweepSync = Param{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1)}
@@ -21,11 +21,11 @@ func switchKnob(name, title string, normal float32, c ...string) Param {
 // sync switch, once a note at the tempo. Its rate glides and its phase never
 // jumps, so neither a turned knob nor a new tempo clicks.
 type lfo struct {
-	dsp.LFO
-	hz dsp.Smooth
+	signal.LFO
+	hz signal.Smooth
 }
 
-func newLFO(hz float32) lfo { return lfo{hz: dsp.Smooth{Value: hz}} }
+func newLFO(hz float32) lfo { return lfo{hz: signal.Smooth{Value: hz}} }
 
 // sweepTarget returns the rate to run at.
 func sweepTarget(hz, sync float32, c *Context) float32 {
@@ -48,7 +48,7 @@ func (l *lfo) span(hz float32, n int) float32 {
 	return l.Next(l.hz.Value * float32(n))
 }
 
-// easing is what dsp.Smooth does in a span.
+// easing is what signal.Smooth does in a span.
 const easing = 0.0315
 
 // slide goes from value to value in straight lines.
@@ -117,7 +117,7 @@ func lowCutKnob(normal float32) Param {
 }
 
 // tint keeps what is between a low cut and a tone knob.
-type tint struct{ low, high, higher dsp.OnePole }
+type tint struct{ low, high, higher signal.OnePole }
 
 func (b *tint) tune(cut, tone float32) {
 	b.low.Tune(tone)
@@ -134,7 +134,9 @@ func (b *tint) process(x float32) float32 {
 
 // equal returns the levels of the dry and the wet sound at a mix from 0 to 1
 // which keep the power, for a wet sound as much unlike the dry as like it.
-func equal(mix float32) (dry, wet float32) { return dsp.Sine(0.25 + 0.25*mix), dsp.Sine(0.25 * mix) }
+func equal(mix float32) (dry, wet float32) {
+	return signal.Sine(0.25 + 0.25*mix), signal.Sine(0.25 * mix)
+}
 
 // lamp follows the light of a bulb that an LFO drives, as a photo resistor
 // does: quick to brighten, slow to dim, in parts of a period.

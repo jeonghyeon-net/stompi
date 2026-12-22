@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "twelve", Title: "Twelve Strings", Group: "pitch",
@@ -20,17 +20,17 @@ func init() {
 type twelve struct {
 	low, high      pitchTape
 	octave, unison pitchHead
-	split          dsp.SVF
-	cut            dsp.OnePole
-	line           *dsp.Delay
+	split          signal.SVF
+	cut            signal.OnePole
+	line           *signal.Delay
 	late           float32
-	up, same       dsp.Smooth
-	cents, edge    dsp.Smooth
+	up, same       signal.Smooth
+	cents, edge    signal.Smooth
 	drift          drift
 }
 
 func newTwelve() Block {
-	t := &twelve{low: newPitchTape(), high: newPitchTape(), line: dsp.NewDelay(Rate * 50 / 1000), late: Rate * 9 / 1000, drift: drift{seed: 7}}
+	t := &twelve{low: newPitchTape(), high: newPitchTape(), line: signal.NewDelay(Rate * 50 / 1000), late: Rate * 9 / 1000, drift: drift{seed: 7}}
 	t.split.Tune(420, 0.6)
 	t.cut.Tune(1500)
 	t.low.tune(2)

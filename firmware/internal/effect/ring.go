@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "ring", Title: "Ring Modulator", Group: "modulation",
@@ -27,8 +27,8 @@ type ring struct {
 	lfo   lfo
 	knobs eased
 	sides [2]struct {
-		carrier dsp.Spin
-		low     dsp.OnePole
+		carrier signal.Spin
+		low     signal.OnePole
 		mix     mixer
 		square  slide
 	}
@@ -39,7 +39,7 @@ func (g *ring) ProcessStereo(l, r, p []float32, c *Context) {
 	for len(l) > 0 {
 		n := min(len(l), span)
 		phase, k := g.lfo.span(hz, n), g.knobs.span(p)
-		carrier := max(k[0]+k[1], 1) * dsp.Exp2(2*k[5]/100*dsp.Sine(phase))
+		carrier := max(k[0]+k[1], 1) * signal.Exp2(2*k[5]/100*signal.Sine(phase))
 		dry, wet := equal(k[8] / 100)
 		// round enough that its harmonics stay below half the rate
 		hard := 2 + min(10, 4000/carrier)
@@ -52,7 +52,7 @@ func (g *ring) ProcessStereo(l, r, p []float32, c *Context) {
 			for i, v := range x {
 				side.carrier.Next()
 				w := side.carrier.Sin
-				w += side.square.next() * (dsp.Tanh(hard*w) - w)
+				w += side.square.next() * (signal.Tanh(hard*w) - w)
 				y, _ := side.low.Process(1.7 * v * w)
 				x[i] = side.mix.next(v, y)
 			}

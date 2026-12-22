@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "chainsaw", Title: "Chainsaw", Group: "drive",
@@ -16,11 +16,11 @@ func init() {
 // above them.
 type chainsaw struct {
 	drive
-	coupling, between, dull dsp.OnePole
+	coupling, between, dull signal.OnePole
 	low, high, higher, fizz section
-	gain                    dsp.Smooth
+	gain                    signal.Smooth
 	first                   uneven
-	last                    dsp.Clip
+	last                    signal.Clip
 }
 
 func newChainsaw() Block {
@@ -28,10 +28,10 @@ func newChainsaw() Block {
 }
 
 func (c *chainsaw) Process(x, p []float32, _ *Context) {
-	c.low.aim(dsp.Bell, 100, 0.7, 0.36*p[1]-16)
-	c.high.aim(dsp.Bell, 960, 1.8, 0.28*p[2]-8)
-	c.higher.aim(dsp.Bell, 1300, 1.8, 0.28*p[2]-8)
-	c.fizz.aim(dsp.LowPass, turned(p[3], 1500, 13000), 1, 0)
+	c.low.aim(signal.Bell, 100, 0.7, 0.36*p[1]-16)
+	c.high.aim(signal.Bell, 960, 1.8, 0.28*p[2]-8)
+	c.higher.aim(signal.Bell, 1300, 1.8, 0.28*p[2]-8)
+	c.fizz.aim(signal.LowPass, turned(p[3], 1500, 13000), 1, 0)
 	c.part(x, p)
 	c.coupling.HighPass(x)
 	c.gain.Scale(x, turned(p[0], 1, 100))

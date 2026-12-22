@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -40,19 +40,19 @@ const (
 // starts in phase with the strings. Motion lets each swell and fade slowly by
 // itself. A new chord fades in while the last one fades out.
 type freeze struct {
-	down, up dsp.Quad
+	down, up signal.Quad
 	four     [4]float32
 	out      [4]float32
 	frame    int
 	past     [2 * freezeSize]float32
 	at, tick int
-	level    dsp.Envelope
+	level    signal.Envelope
 	picks    picks
 	onsets   int
 	hold     int
 	due      int // frames until it takes a chord, or 0
 
-	fft             *dsp.FFT
+	fft             *signal.FFT
 	window          [freezeSize]float32
 	block, spectrum [freezeSize]float32
 	size            [freezeSize / 2]float32
@@ -64,7 +64,7 @@ type freeze struct {
 	layers   [3]layer
 	taken    layer // waits until one of the layers is free
 	waiting  bool
-	pad, dry dsp.Smooth
+	pad, dry signal.Smooth
 	drift    drift
 }
 
@@ -84,7 +84,7 @@ type held struct {
 }
 
 func newFreeze() Block {
-	f := &freeze{fft: dsp.NewFFT(freezeSize), drift: drift{seed: 5}}
+	f := &freeze{fft: signal.NewFFT(freezeSize), drift: drift{seed: 5}}
 	for i := range f.window {
 		f.window[i] = float32(0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/freezeSize))
 	}
@@ -168,7 +168,7 @@ func (f *freeze) fade(hold int, p []float32) {
 	attack, release := 1000/(p[1]*second), 1000/(p[2]*second)
 	decay, motion := float32(1), p[4]/100
 	if hold == 0 {
-		decay = dsp.Exp2(-10 / (p[3] * second)) // 60 dB
+		decay = signal.Exp2(-10 / (p[3] * second)) // 60 dB
 	}
 	if f.waiting {
 		// the last one goes; if none is free, the quietest makes room at once
@@ -213,7 +213,7 @@ func (f *freeze) fade(hold int, p []float32) {
 			w.sway += (0.5 + 1.5*motion) * w.rate
 			tone := w.hz / p[5]
 			g := gain * w.size / (1 + tone*tone*tone*tone)
-			g *= dsp.Exp2(motion * (3*dsp.Sine(w.sway) - 1))
+			g *= signal.Exp2(motion * (3*signal.Sine(w.sway) - 1))
 			w.step = (g - w.gain) * (1.0 / freezeTick)
 			// keep the sine at its size
 			s := 1.5 - 0.5*(w.r*w.r+w.i*w.i)

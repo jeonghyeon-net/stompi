@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("plate", "Plate", "Bright, dense and smooth", newPlate,
@@ -24,7 +24,7 @@ type plate struct {
 }
 
 type plateHalf struct {
-	moving, long, still, last *dsp.Ring
+	moving, long, still, last *signal.Ring
 	at                        float32 // frames of the moving allpass
 	bright                    float32
 }
@@ -48,7 +48,7 @@ func newPlate() space {
 	p := &plate{first: newDiffuser(11)}
 	for i := range p.halves {
 		n := plateLengths[i]
-		p.halves[i] = plateHalf{dsp.NewRing(n[0] + 4*deepest), dsp.NewRing(n[1]), dsp.NewRing(n[2]), dsp.NewRing(n[3]), float32(n[0]), 0}
+		p.halves[i] = plateHalf{signal.NewRing(n[0] + 4*deepest), signal.NewRing(n[1]), signal.NewRing(n[2]), signal.NewRing(n[3]), float32(n[0]), 0}
 	}
 	return p
 }
@@ -70,7 +70,7 @@ func (s *plate) play(l, r, p []float32, _ *Context) {
 			x[j] += gain * back[i][j]
 		}
 		var old [slab]float32
-		to := float32(size[0]) + depth*(1+dsp.Sine(s.sweep+0.25*float32(i)))
+		to := float32(size[0]) + depth*(1+signal.Sine(s.sweep+0.25*float32(i)))
 		h.moving.Read(old[:n], h.at-float32(n), to-float32(n))
 		h.at = to
 		blur := 0.007 * p[2]

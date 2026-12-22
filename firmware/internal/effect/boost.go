@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "boost", Title: "Boost", Group: "drive",
@@ -23,17 +23,17 @@ var boosts = [3][3]float32{{0, 0, 0}, {12, 0, -9}, {0, 12, -9}}
 type boost struct {
 	clipping
 	shelf, bell, cut section
-	gain             dsp.Smooth
-	bend             dsp.Bend
+	gain             signal.Smooth
+	bend             signal.Bend
 }
 
 func (b *boost) Process(x, p []float32, _ *Context) {
 	v := boosts[choice(p[1], 3)]
-	b.shelf.aim(dsp.HighShelf, 1500, 0.7071, v[0])
-	b.bell.aim(dsp.Bell, 800, 0.7, v[1])
-	b.cut.aim(dsp.HighPass, p[2], 0.7071, 0)
+	b.shelf.aim(signal.HighShelf, 1500, 0.7071, v[0])
+	b.bell.aim(signal.Bell, 800, 0.7, v[1])
+	b.cut.aim(signal.HighPass, p[2], 0.7071, 0)
 	filtered(x, &b.shelf, &b.bell, &b.cut)
-	b.gain.Scale(x, dsp.DB(p[0]+v[2])/2)
+	b.gain.Scale(x, signal.DB(p[0]+v[2])/2)
 	w := b.up(x)
 	b.bend.Process(w)
 	b.down(x, w)

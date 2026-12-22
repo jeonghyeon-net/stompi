@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "swell", Title: "Auto Swell", Group: "dynamics",
@@ -34,7 +34,7 @@ func (s *swelling) gains(g, l, r, p []float32) {
 	}
 	rise := 1000 / (p[0] * Rate)
 	jump := 20 - 0.17*p[1]
-	bend := dsp.Exp2(p[2] / 40)
+	bend := signal.Exp2(p[2] / 40)
 	release, follow, fall := pace(40), pace(25), pace(2)
 	for i := range g {
 		now := ride(&s.peak, louder(l[i], r[i]), release)
@@ -51,7 +51,7 @@ func (s *swelling) gains(g, l, r, p []float32) {
 			}
 		default:
 			s.t = min(s.t+rise, 1)
-			s.level += fall * (dsp.Exp2(s.bend.next(bend)*dsp.Log2(s.t)) - s.level)
+			s.level += fall * (signal.Exp2(s.bend.next(bend)*signal.Log2(s.t)) - s.level)
 		}
 		g[i] = 1 - s.depth.next(p[3]/100)*(1-s.level)
 	}

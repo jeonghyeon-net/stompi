@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "radio", Title: "Radio", Group: "filter",
@@ -23,26 +23,26 @@ func init() {
 type radio struct {
 	sides                      [2]radioSide
 	low, high                  glide
-	near, far                  dsp.LFO
-	honk, in, out, fading, wet dsp.Smooth
+	near, far                  signal.LFO
+	honk, in, out, fading, wet signal.Smooth
 	ways, levels, fades, wets  [MaxFrames]float32
 }
 
 type radioSide struct {
-	lows, highs [2]dsp.SVF
-	middle      dsp.SVF
-	over        dsp.Twice
+	lows, highs [2]signal.SVF
+	middle      signal.SVF
+	over        signal.Twice
 	narrowed    [MaxFrames]float32
 	doubled     [2 * MaxFrames]float32
-	dc          dsp.OnePole
-	way         *dsp.Delay
+	dc          signal.OnePole
+	way         *signal.Delay
 }
 
 func newRadio() *radio {
-	r := &radio{honk: dsp.Smooth{Value: 0.5}, in: dsp.Smooth{Value: 10}, out: dsp.Smooth{Value: makeup(10)}, fading: dsp.Smooth{Value: 0.4}, wet: dsp.Smooth{Value: 1}}
+	r := &radio{honk: signal.Smooth{Value: 0.5}, in: signal.Smooth{Value: 10}, out: signal.Smooth{Value: makeup(10)}, fading: signal.Smooth{Value: 0.4}, wet: signal.Smooth{Value: 1}}
 	for i := range r.sides {
 		r.sides[i].dc.Tune(20)
-		r.sides[i].way = dsp.NewDelay(Rate / 200)
+		r.sides[i].way = signal.NewDelay(Rate / 200)
 	}
 	return r
 }
@@ -60,7 +60,7 @@ func (r *radio) tune() {
 			s.lows[j].Tune(r.low.hz(), q)
 			s.highs[j].Tune(r.high.hz(), q)
 		}
-		s.middle.Tune(dsp.Exp2(0.4*r.low.now+0.6*r.high.now), 4)
+		s.middle.Tune(signal.Exp2(0.4*r.low.now+0.6*r.high.now), 4)
 	}
 }
 
@@ -69,10 +69,10 @@ func (r *radio) play(sides [][]float32, p []float32) {
 	if r.high.aim(p[1]) || first {
 		r.tune()
 	}
-	drive := dsp.DB(p[3])
+	drive := signal.DB(p[3])
 	level := makeup(drive)
 	const bias = 0.3
-	rest := dsp.Tanh(bias)
+	rest := signal.Tanh(bias)
 	for i := range sides[0] {
 		moved := r.low.next()
 		if r.high.next() || moved {
@@ -81,7 +81,7 @@ func (r *radio) play(sides [][]float32, p []float32) {
 		honk, in, out := r.honk.Next(p[2]/100), r.in.Next(drive), r.out.Next(level)
 		fading, wet := r.fading.Next(p[4]/100), r.wet.Next(p[5]/100)
 		r.levels[i], r.fades[i], r.wets[i] = 0.75*out, fading, wet
-		r.ways[i] = 60 + 25*dsp.Sine(r.near.Next(0.23)) + 20*dsp.Sine(r.far.Next(0.61))
+		r.ways[i] = 60 + 25*signal.Sine(r.near.Next(0.23)) + 20*signal.Sine(r.far.Next(0.61))
 		for j, x := range sides {
 			s := &r.sides[j]
 			_, _, y := s.lows[0].Process(x[i])
@@ -95,7 +95,7 @@ func (r *radio) play(sides [][]float32, p []float32) {
 		narrowed, doubled := s.narrowed[:len(x)], s.doubled[:2*len(x)]
 		s.over.Up(doubled, narrowed)
 		for i, v := range doubled {
-			doubled[i] = dsp.Tanh(v+bias) - rest
+			doubled[i] = signal.Tanh(v+bias) - rest
 		}
 		s.over.Down(narrowed, doubled)
 		s.dc.HighPass(narrowed)

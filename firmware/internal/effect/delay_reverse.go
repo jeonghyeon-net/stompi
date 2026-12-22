@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "reverse", Title: "Reverse Delay", Group: "delay",
@@ -14,7 +14,7 @@ func init() {
 type reverse struct {
 	echo
 	cuts
-	line  *dsp.Delay
+	line  *signal.Delay
 	heads [2]back
 	turn  int
 	left  int // frames until the other head starts
@@ -23,7 +23,7 @@ type reverse struct {
 // back is a head that runs away from the present twice as fast as the tape.
 type back struct{ at, length, fade int }
 
-func (b *back) read(line *dsp.Delay) float32 {
+func (b *back) read(line *signal.Delay) float32 {
 	if b.at >= b.length {
 		return 0
 	}
@@ -54,7 +54,7 @@ func (r *reverse) Process(x, p []float32, c *Context) {
 		}
 		r.left--
 		y := r.heads[0].read(r.line) + r.heads[1].read(r.line)
-		r.line.Write(dsp.Bound(r.cut(in + r.back()*y)))
+		r.line.Write(signal.Bound(r.cut(in + r.back()*y)))
 		x[i] = r.mix(in, y)
 	}
 	r.update(len(x))

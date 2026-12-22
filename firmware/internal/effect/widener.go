@@ -3,13 +3,13 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
 	register(&Kind{Name: "widener", Title: "Stereo Widener", Group: "utility",
 		About: "Makes the picture wider and keeps the lows centred",
-		New:   func() Block { return wide(&widener{line: dsp.NewDelay(Rate / 20)}) },
+		New:   func() Block { return wide(&widener{line: signal.NewDelay(Rate / 20)}) },
 		Params: []Param{
 			percentKnob("width", "Width", 0, 70),
 			{Name: "spread", Title: "Spread", Unit: "ms", Min: 0.5, Max: 35, Default: 11, Log: true},
@@ -22,20 +22,20 @@ func init() {
 // to mono the two cancel and only the sound that came in is left. The lows
 // stay in the middle.
 type widener struct {
-	line   *dsp.Delay
-	stir   [4]dsp.Allpass
-	cut    dsp.SVF
+	line   *signal.Delay
+	stir   [4]signal.Allpass
+	cut    signal.SVF
 	hz     glide
 	spread float32 // log2 ms
 	width  ease
 }
 
 // stirs are where the all-passes turn the phase, in Hz.
-var stirs = [4]float32{dsp.AllpassGain(250), dsp.AllpassGain(800), dsp.AllpassGain(2200), dsp.AllpassGain(6000)}
+var stirs = [4]float32{signal.AllpassGain(250), signal.AllpassGain(800), signal.AllpassGain(2200), signal.AllpassGain(6000)}
 
 func (w *widener) ProcessStereo(l, r, p []float32, _ *Context) {
 	first := w.hz.aim(p[2])
-	spread := dsp.Log2(p[1])
+	spread := signal.Log2(p[1])
 	if first {
 		w.spread = spread
 	}
@@ -47,7 +47,7 @@ func (w *widener) ProcessStereo(l, r, p []float32, _ *Context) {
 		mid, side := 0.5*(l[i]+r[i]), 0.5*(l[i]-r[i])
 		w.line.Write(mid)
 		w.spread += 0.001 * (spread - w.spread)
-		late := w.line.Read(dsp.Exp2(w.spread) * (Rate / 1000))
+		late := w.line.Read(signal.Exp2(w.spread) * (Rate / 1000))
 		for n := range w.stir {
 			late = w.stir[n].Process(late, stirs[n])
 		}

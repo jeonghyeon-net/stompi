@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 // tracker follows the pitch of single notes from 30 to 1400 Hz. Every 4 ms it
 // compares the last period with the one before, for every period that a note
@@ -9,7 +9,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 // (2002). Comparing no more than a period or so makes it know a note within
 // about two periods.
 type tracker struct {
-	filter [2]dsp.SVF
+	filter [2]signal.SVF
 	past   [2 * trackSize]float32
 	at     int
 	frames int
@@ -90,7 +90,7 @@ func (l *look) begin(sound []float32) {
 // their energy: 0 for a period, 1 for noise.
 func (l *look) difference(lag, width int) float32 {
 	end := l.sound[trackSize-width:]
-	return dsp.Differ(end, l.sound[trackSize-width-lag:]) / (l.energy[width] + l.energy[width+lag] - l.energy[lag] + 1e-9)
+	return signal.Differ(end, l.sound[trackSize-width-lag:]) / (l.energy[width] + l.energy[width+lag] - l.energy[lag] + 1e-9)
 }
 
 // bottom returns where the bottom of a dip lies, between frames.

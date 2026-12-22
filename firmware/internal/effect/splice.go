@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // A tape and its heads change the pitch of whole chords. A head reads the tape
@@ -30,7 +30,7 @@ type pitchTape struct {
 	small  [2 * tapeSize / coarse]float32
 	at     int
 	sum    float32
-	low    [2]dsp.SVF
+	low    [2]signal.SVF
 }
 
 func newPitchTape() pitchTape {
@@ -215,14 +215,14 @@ func likeness(out, sound, past []float32, step int) {
 	for _, v := range sound {
 		size += v * v
 	}
-	past = past[len(past)-len(sound)*step-len(out)-dsp.Lags:]
+	past = past[len(past)-len(sound)*step-len(out)-signal.Lags:]
 	at := len(out) + 1
 	for len(out) > 0 {
-		var products, squares [dsp.Lags]float32
-		dsp.Correlate(&products, &squares, sound, past[at:], step)
-		n := min(len(out), dsp.Lags)
+		var products, squares [signal.Lags]float32
+		signal.Correlate(&products, &squares, sound, past[at:], step)
+		n := min(len(out), signal.Lags)
 		for i := range n {
-			lag := dsp.Lags - 1 - i
+			lag := signal.Lags - 1 - i
 			out[i] = products[lag] / (float32(math.Sqrt(float64(size*squares[lag]))) + 1e-9)
 		}
 		out, at = out[n:], at-n
@@ -240,10 +240,10 @@ func loudest(x []float32) (at int) {
 }
 
 // ratio returns how much faster a sound plays that is semitones higher.
-func ratio(semitones float32) float32 { return dsp.Exp2(semitones / 12) }
+func ratio(semitones float32) float32 { return signal.Exp2(semitones / 12) }
 
 // settle is how far a value that moves once a block goes towards its target,
 // for a part of the way a frame, so that the size of a block does not matter.
 func settle(part float32, frames int) float32 {
-	return 1 - dsp.Exp2(-1.4427*part*float32(frames)) // e to the power of -part*frames
+	return 1 - signal.Exp2(-1.4427*part*float32(frames)) // e to the power of -part*frames
 }

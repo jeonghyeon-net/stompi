@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "gated", Title: "Gated Fuzz", Group: "drive",
@@ -20,15 +20,15 @@ func init() {
 // over as it dies.
 type velcro struct {
 	drive
-	coupling            dsp.OnePole
-	fast, slow          dsp.Envelope
+	coupling            signal.OnePole
+	fast, slow          signal.Envelope
 	tone                section
-	gain, starve, noise dsp.Smooth
+	gain, starve, noise signal.Smooth
 	pitch               lfo
 	open                float32
 	shutter             [MaxFrames]float32
 	shut                bool
-	half                dsp.Half
+	half                signal.Half
 }
 
 func newVelcro() Block {
@@ -39,10 +39,10 @@ func newVelcro() Block {
 }
 
 func (g *velcro) Process(x, p []float32, _ *Context) {
-	g.tone.aim(dsp.LowPass, 5000, 0.7071, 0)
+	g.tone.aim(signal.LowPass, 5000, 0.7071, 0)
 	g.part(x, p)
 	g.coupling.HighPass(x)
-	gain, gate := turned(p[0], 4, 200), dsp.DB(p[2])
+	gain, gate := turned(p[0], 4, 200), signal.DB(p[2])
 	for i, v := range x {
 		e, s := g.fast.Next(v), g.slow.Next(v)
 		// it opens at the gate and shuts 6 dB below
@@ -57,7 +57,7 @@ func (g *velcro) Process(x, p []float32, _ *Context) {
 		}
 		g.open += 0.01 * (target - g.open)
 		k := g.gain.Next(gain)
-		song := g.noise.Next(p[3]/100) * dsp.Sine(g.pitch.next(p[4]*(0.5+min(4*e, 2))))
+		song := g.noise.Next(p[3]/100) * signal.Sine(g.pitch.next(p[4]*(0.5+min(4*e, 2))))
 		x[i] = k*(v-g.starve.Next(p[1]/100)*(s+0.02)) + 4*song
 		g.shutter[i] = g.open
 	}

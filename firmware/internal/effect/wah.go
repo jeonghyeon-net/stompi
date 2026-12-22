@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -35,16 +35,16 @@ type wah struct {
 	follower
 	lfo                      lfo
 	mode                     crossfade
-	low, high, q, pedal, wet dsp.Smooth
-	sensitivity              dsp.Smooth
-	filter                   [2]dsp.SVF
+	low, high, q, pedal, wet signal.Smooth
+	sensitivity              signal.Smooth
+	filter                   [2]signal.SVF
 	hz                       float32 // where the filter is, for the tests
 }
 
 func newWah() *wah {
-	return &wah{follower: newFollower(), lfo: newLFO(1), mode: newCrossfade(0), low: dsp.Smooth{Value: dsp.Log2(350)},
-		high: dsp.Smooth{Value: dsp.Log2(2200)}, q: dsp.Smooth{Value: 5}, pedal: dsp.Smooth{Value: 0.5},
-		wet: dsp.Smooth{Value: 1}, sensitivity: dsp.Smooth{Value: 1}}
+	return &wah{follower: newFollower(), lfo: newLFO(1), mode: newCrossfade(0), low: signal.Smooth{Value: signal.Log2(350)},
+		high: signal.Smooth{Value: signal.Log2(2200)}, q: signal.Smooth{Value: 5}, pedal: signal.Smooth{Value: 0.5},
+		wet: signal.Smooth{Value: 1}, sensitivity: signal.Smooth{Value: 1}}
 }
 
 func (w *wah) Process(x, p []float32, c *Context)          { w.play([][]float32{x}, p, c) }
@@ -54,7 +54,7 @@ func (w *wah) play(sides [][]float32, p []float32, c *Context) {
 	w.mode.set(p[0])
 	w.times(p[5], p[6])
 	hz := sweepTarget(p[7], p[8], c)
-	sensitivity, low, high := dsp.DB(p[1]), dsp.Log2(p[2]), dsp.Log2(p[3])
+	sensitivity, low, high := signal.DB(p[1]), signal.Log2(p[2]), signal.Log2(p[3])
 	for i := range sides[0] {
 		level := w.next(center(sides, i) * w.sensitivity.Next(sensitivity))
 		phase := w.lfo.next(hz)
@@ -65,14 +65,14 @@ func (w *wah) play(sides [][]float32, p []float32, c *Context) {
 			case 0:
 				at[j] = opened(level)
 			case 1:
-				at[j] = 0.5 + 0.5*dsp.Sine(phase)
+				at[j] = 0.5 + 0.5*signal.Sine(phase)
 			default:
 				at[j] = pedal
 			}
 		}
 		t := at[0] + w.mode.next()*(at[1]-at[0])
 		l := w.low.Next(low)
-		w.hz = dsp.Exp2(l + t*(w.high.Next(high)-l))
+		w.hz = signal.Exp2(l + t*(w.high.Next(high)-l))
 		q := w.q.Next(p[4])
 		// band/q peaks at 1; the square root of q keeps a wide band as loud as a narrow one
 		gain := 1.6 / float32(math.Sqrt(float64(q)))
@@ -80,7 +80,7 @@ func (w *wah) play(sides [][]float32, p []float32, c *Context) {
 		for s, x := range sides {
 			w.filter[s].Tune(w.hz, q)
 			_, band, _ := w.filter[s].Process(x[i])
-			x[i] = blend(x[i], 2*dsp.Tanh(0.5*gain*band), wet)
+			x[i] = blend(x[i], 2*signal.Tanh(0.5*gain*band), wet)
 		}
 	}
 }

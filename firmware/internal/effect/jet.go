@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -30,9 +30,9 @@ type jet struct {
 	lfo   lfo
 	knobs eased
 	sides [2]struct {
-		line *dsp.Delay
+		line *signal.Delay
 		at   [2]slide
-		low  dsp.OnePole
+		low  signal.OnePole
 		mix  mixer
 	}
 }
@@ -40,7 +40,7 @@ type jet struct {
 func newJet() *jet {
 	j := &jet{lfo: newLFO(0.2)}
 	for s := range j.sides {
-		j.sides[s].line = dsp.NewDelay(Rate / 50)
+		j.sides[s].line = signal.NewDelay(Rate / 50)
 	}
 	return j
 }
@@ -53,7 +53,7 @@ func (j *jet) ProcessStereo(l, r, p []float32, c *Context) {
 		mix := k[7] / 100 * (1 - 2*k[4])
 		for s, x := range [2][]float32{l[:n], r[:n]} {
 			side := &j.sides[s]
-			wave := dsp.Sine(phase + float32(s)*k[6]/200)
+			wave := signal.Sine(phase + float32(s)*k[6]/200)
 			// they pass each other slowly
 			apart := 0.0035 * Rate * (k[2]/100*wave*max(wave, -wave) + 0.5*k[3]/100)
 			// a round corner, where one takes over from the other

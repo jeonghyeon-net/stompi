@@ -33,7 +33,7 @@
     "control/*.iml",
     "**/go.mod",
     "**/package.json",
-    "firmware/internal/nam/testdata/**",
+    "firmware/internal/neural-amp-modeler/testdata/**",
     "control/ui/src/faces.json",
     "control/ui/src/moving-parts.json",
     "control/ui/src/parts.json",

@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "sequencer", Title: "Step Filter", Group: "filter",
@@ -37,12 +37,12 @@ type sequencer struct {
 	random               [16]float32
 	seed                 uint32
 	at, edge             float32
-	low, high, gate, wet dsp.Smooth
+	low, high, gate, wet signal.Smooth
 }
 
 func newSequencer() *sequencer {
-	s := &sequencer{clock: newLFO(4), filter: newTyped(0, 6), seed: 0x9e3779b9, low: dsp.Smooth{Value: dsp.Log2(200)},
-		high: dsp.Smooth{Value: dsp.Log2(3500)}, wet: dsp.Smooth{Value: 1}}
+	s := &sequencer{clock: newLFO(4), filter: newTyped(0, 6), seed: 0x9e3779b9, low: signal.Smooth{Value: signal.Log2(200)},
+		high: signal.Smooth{Value: signal.Log2(3500)}, wet: signal.Smooth{Value: 1}}
 	for i := range s.random {
 		s.random[i] = s.roll()
 	}
@@ -78,7 +78,7 @@ func (s *sequencer) ProcessStereo(l, r, p []float32, c *Context) { s.play([][]fl
 func (s *sequencer) play(sides [][]float32, p []float32, c *Context) {
 	rate := sweepTarget(p[2], p[3], c)
 	steps, kind := choice(p[1], 17), choice(p[4], 3)
-	low, high := dsp.Log2(p[5]), dsp.Log2(p[6])
+	low, high := signal.Log2(p[5]), signal.Log2(p[6])
 	s.step %= steps
 	place := s.place(choice(p[0], 5), steps)
 	// from 3 ms, which does not click, to most of a step
@@ -95,7 +95,7 @@ func (s *sequencer) play(sides [][]float32, p []float32, c *Context) {
 		}
 		s.at += glide * (place - s.at)
 		l := s.low.Next(low)
-		s.filter.tune(dsp.Exp2(l+s.at*(s.high.Next(high)-l)), p[7], kind)
+		s.filter.tune(signal.Exp2(l+s.at*(s.high.Next(high)-l)), p[7], kind)
 		open := float32(0)
 		if phase < 0.5 {
 			open = 1
@@ -103,7 +103,7 @@ func (s *sequencer) play(sides [][]float32, p []float32, c *Context) {
 		s.edge += 0.007 * (open - s.edge)
 		level, wet := 1-s.gate.Next(p[9]/100)*(1-s.edge), s.wet.Next(p[10]/100)
 		for side, x := range sides {
-			x[i] = blend(x[i], 2*dsp.Tanh(0.7*level*s.filter.process(side, x[i])), wet)
+			x[i] = blend(x[i], 2*signal.Tanh(0.7*level*s.filter.process(side, x[i])), wet)
 		}
 	}
 }

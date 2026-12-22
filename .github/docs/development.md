@@ -13,8 +13,8 @@ firmware/   the program on the pedal, in Go
     tuner/                  finds the note that is played
     sound/                  the audio loop, and the bypass
     effect/                 the engine and every kind of block
-    nam/                    runs amp models of Neural Amp Modeler
-    dsp/                    filters, delays, convolution and the like
+    neural-amp-modeler/     runs amp models of Neural Amp Modeler
+    signal/                 filters, delays, convolution and the like
     pisound/                the converters, MIDI and button of the Pisound
     bluetooth-low-energy/   the phones, and MIDI controllers; proto/ is generated
     wifi/  update/  debug/  panel/

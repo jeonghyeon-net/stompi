@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "ducking", Title: "Ducking Delay", Group: "delay",
@@ -17,15 +17,15 @@ func init() {
 type ducking struct {
 	echo
 	cuts  [2]cuts
-	lines [2]*dsp.Delay
+	lines [2]*signal.Delay
 	head  [2]head
-	level dsp.Envelope
+	level signal.Envelope
 	down  float32 // from 0 to 1
-	duck  dsp.Smooth
+	duck  signal.Smooth
 }
 
 func newDucking() Block {
-	d := &ducking{lines: [2]*dsp.Delay{newLine(1), newLine(1)}}
+	d := &ducking{lines: [2]*signal.Delay{newLine(1), newLine(1)}}
 	d.level.Times(0.001, 0.03)
 	return d
 }
@@ -47,7 +47,7 @@ func (d *ducking) play(sides [][]float32, p []float32, c *Context) {
 	attack, release := float32(1.0/(0.005*Rate)), 1000/(p[8]*Rate)
 	for i := range l {
 		// all the way down 12 dB above the threshold
-		over := min(max((6.0206*dsp.Log2(d.level.Next(max(l[i], -l[i], r[i], -r[i])))-p[7])/12, 0), 1)
+		over := min(max((6.0206*signal.Log2(d.level.Next(max(l[i], -l[i], r[i], -r[i])))-p[7])/12, 0), 1)
 		if over > d.down {
 			d.down += attack * (over - d.down)
 		} else {
@@ -57,7 +57,7 @@ func (d *ducking) play(sides [][]float32, p []float32, c *Context) {
 		dry, wet := d.dry.Next(d.dryTo), d.wet.Next(d.wetTo)
 		for s, x := range sides {
 			y := d.head[s].read(d.lines[s])
-			d.lines[s].Write(dsp.Bound(d.cuts[s].cut(x[i] + back*y)))
+			d.lines[s].Write(signal.Bound(d.cuts[s].cut(x[i] + back*y)))
 			d.loud = max(d.loud, y, -y)
 			x[i] = dry*x[i] + wet*duck*y
 		}

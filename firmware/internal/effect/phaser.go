@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "phaser", Title: "Phaser", Group: "modulation",
@@ -32,8 +32,8 @@ type phaser struct {
 		gain  slide
 		fb    slide
 		mix   mixer
-		chain [12]dsp.Allpass
-		block dsp.DCBlocker
+		chain [12]signal.Allpass
+		block signal.DCBlocker
 		last  float32
 	}
 }
@@ -48,7 +48,7 @@ func (ph *phaser) ProcessStereo(l, r, p []float32, c *Context) {
 		ph.stages.set(p[5])
 		fade := ph.stages.t
 		from, to := 2*ph.stages.from+1, 2*ph.stages.to+1
-		center, fb := dsp.Log2(k[3]), k[4]/100
+		center, fb := signal.Log2(k[3]), k[4]/100
 		// the notches take some 2 dB away, given back
 		mix := k[7] / 100
 		level := 1 + 2*mix*(0.4-0.3*max(fb, -fb))
@@ -56,14 +56,14 @@ func (ph *phaser) ProcessStereo(l, r, p []float32, c *Context) {
 			side := &ph.sides[s]
 			ph.stages.t = fade
 			// a full sweep spans three octaves each way
-			octave := center + float32(s)*k[6]/80 + 3*k[2]/100*dsp.Sine(phase+float32(s)*k[6]/200)
-			side.gain.to(dsp.AllpassGain(min(dsp.Exp2(octave), 20000)), n)
+			octave := center + float32(s)*k[6]/80 + 3*k[2]/100*signal.Sine(phase+float32(s)*k[6]/200)
+			side.gain.to(signal.AllpassGain(min(signal.Exp2(octave), 20000)), n)
 			side.fb.to(fb, n)
 			side.mix.to(level*(1-mix), level*mix, n)
 			chain := side.chain[:max(from, to)+1]
 			for i, v := range x {
 				g := side.gain.next()
-				y := v + side.fb.next()*dsp.Tanh(side.block.Process(side.last))
+				y := v + side.fb.next()*signal.Tanh(side.block.Process(side.last))
 				var a, b float32
 				for j := range chain {
 					y = chain[j].Process(y, g)

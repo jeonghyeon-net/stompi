@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -31,8 +31,8 @@ type panner struct {
 	aim   [2]float32 // of the random shape
 	at    [2]float32 // to the side and behind
 	sides [2]struct {
-		line            *dsp.Delay
-		low             dsp.Allpass
+		line            *signal.Delay
+		low             signal.Allpass
 		at, tone, level slide
 	}
 }
@@ -40,7 +40,7 @@ type panner struct {
 func newPanner() *panner {
 	a := &panner{lfo: newLFO(0.8)}
 	for s := range a.sides {
-		a.sides[s].line = dsp.NewDelay(64)
+		a.sides[s].line = signal.NewDelay(64)
 	}
 	return a
 }
@@ -56,10 +56,10 @@ func (a *panner) ProcessStereo(l, r, p []float32, c *Context) {
 		a.last = phase
 		for i := range a.at {
 			turn := phase + float32(i)/4
-			at := dsp.Sine(turn)
+			at := signal.Sine(turn)
 			switch choice(p[3], 4) {
 			case 1:
-				at = dsp.Triangle(turn)
+				at = signal.Triangle(turn)
 			case 2:
 				at = 1
 				if turn >= 0.5 && turn < 1 {
@@ -82,7 +82,7 @@ func (a *panner) ProcessStereo(l, r, p []float32, c *Context) {
 			shade := k[5] / 100 * (1 - near)
 			side.at.to(1+30*shade, n)
 			side.level.to(1.2*float32(math.Sqrt(float64(max(2*near, 0))))*(1+0.4*k[4]/100)*(1-0.85*far), n)
-			side.tone.to(dsp.AllpassGain(18000*dsp.Exp2(-5*shade-4*far)), n)
+			side.tone.to(signal.AllpassGain(18000*signal.Exp2(-5*shade-4*far)), n)
 			for i, v := range x {
 				side.line.Write(v)
 				v = side.line.Read(side.at.next())

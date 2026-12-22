@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "transient", Title: "Transient Shaper", Group: "dynamics",
@@ -30,7 +30,7 @@ func (t *transient) gains(g, l, r, p []float32) {
 		t.late, t.long, t.ready = -120, -120, true
 	}
 	release, late, long, smooth := pace(30), pace(p[1]), pace(4000), pace(1)
-	level := dsp.DB(p[3])
+	level := signal.DB(p[3])
 	for i := range g {
 		now := ride(&t.peak, louder(l[i], r[i]), release)
 		t.late = min(now, max(t.late, -80)+late*(now-t.late))

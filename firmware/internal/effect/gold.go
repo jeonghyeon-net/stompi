@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "gold", Title: "Clear Drive", Group: "drive",
@@ -16,17 +16,17 @@ func init() {
 // thickens a note without taking its attack away.
 type gold struct {
 	clipping
-	low, high   dsp.OnePole
+	low, high   signal.OnePole
 	treble      section
-	gain, clean dsp.Smooth
-	bend        dsp.Bend
+	gain, clean signal.Smooth
+	bend        signal.Bend
 	mids        [4 * MaxFrames]float32
 }
 
 func newGold() Block { return &gold{low: pole(350, 4), high: pole(2200, 4)} }
 
 func (g *gold) Process(x, p []float32, _ *Context) {
-	g.treble.aim(dsp.HighShelf, 1800, 0.7071, p[1])
+	g.treble.aim(signal.HighShelf, 1800, 0.7071, p[1])
 	gain, clean := turned(p[0], 4, 250), p[2]/100*(1.3-p[0]/100)
 	v := g.up(x)
 	m := g.mids[:len(v)]

@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "acoustic", Title: "Acoustic", Group: "filter",
@@ -26,27 +26,27 @@ var woods = [5]struct{ hz, q, level float32 }{{102, 9, 1.0}, {196, 12, 1.1}, {26
 // string is plucked.
 type acoustic struct {
 	follower
-	slow                           dsp.Envelope
+	slow                           signal.Envelope
 	sides                          [2]acousticSide
 	size                           glide
 	length                         float32 // of the body, against a common one
-	body, scoop, top, enhance, wet dsp.Smooth
+	body, scoop, top, enhance, wet signal.Smooth
 	enhanced, wets                 [MaxFrames]float32
 }
 
 type acousticSide struct {
-	wood        [len(woods)]dsp.SVF
-	middle      dsp.SVF
-	air, bright dsp.OnePole
-	over        dsp.Twice
+	wood        [len(woods)]signal.SVF
+	middle      signal.SVF
+	air, bright signal.OnePole
+	over        signal.Twice
 	doubled     [2 * MaxFrames]float32
 	mixed, high [MaxFrames]float32
-	line        *dsp.Delay
+	line        *signal.Delay
 }
 
 func newAcoustic() *acoustic {
-	a := &acoustic{follower: newFollower(), body: dsp.Smooth{Value: 0.75}, scoop: dsp.Smooth{Value: 0.7},
-		top: dsp.Smooth{Value: 1.8}, enhance: dsp.Smooth{Value: 0.5}, wet: dsp.Smooth{Value: 1}}
+	a := &acoustic{follower: newFollower(), body: signal.Smooth{Value: 0.75}, scoop: signal.Smooth{Value: 0.7},
+		top: signal.Smooth{Value: 1.8}, enhance: signal.Smooth{Value: 0.5}, wet: signal.Smooth{Value: 1}}
 	a.times(1, 60)
 	a.slow.Times(0.03, 0.06)
 	for i := range a.sides {
@@ -54,7 +54,7 @@ func newAcoustic() *acoustic {
 		s.middle.Tune(900, 0.6)
 		s.bright.Tune(2500)
 		s.air.Tune(4000)
-		s.line = dsp.NewDelay(Rate / 100)
+		s.line = signal.NewDelay(Rate / 100)
 	}
 	return a
 }
@@ -75,7 +75,7 @@ func (a *acoustic) play(sides [][]float32, p []float32) {
 		a.length = p[1] / 100
 		a.tune()
 	}
-	top := dsp.DB(p[3]) - 1
+	top := signal.DB(p[3]) - 1
 	for i := range sides[0] {
 		if a.size.next() {
 			a.tune()

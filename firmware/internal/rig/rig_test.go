@@ -393,7 +393,7 @@ func TestFull(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "models"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	model, err := os.ReadFile("../nam/testdata/core_example_A2.nam")
+	model, err := os.ReadFile("../neural-amp-modeler/testdata/core_example_A2.nam")
 	if err == nil {
 		err = os.WriteFile(filepath.Join(dir, "models", "a.nam"), model, 0o644)
 	}
@@ -463,7 +463,7 @@ func TestLate(t *testing.T) {
 // BenchmarkLoad is a step to a preset with a model of an amp: one that is ready,
 // one whose files were played before, and one that comes from the card.
 func BenchmarkLoad(b *testing.B) {
-	model, err := os.ReadFile("../nam/testdata/a1_standard.nam")
+	model, err := os.ReadFile("../neural-amp-modeler/testdata/a1_standard.nam")
 	if err != nil {
 		b.Fatal(err)
 	}

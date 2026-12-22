@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -23,13 +23,13 @@ func init() {
 // its highs, made anew, and lows that a soft clipper thickens. Both hear the
 // sound at one level, however softly it is played.
 type exciter struct {
-	high, low          dsp.SVF
+	high, low          signal.SVF
 	from, to           glide
 	loudHigh, loudLow  crest
-	over               dsp.Twice
+	over               signal.Twice
 	doubled            [2 * MaxFrames]float32
 	bright, levels     [MaxFrames]float32
-	dc                 dsp.DCBlocker
+	dc                 signal.DCBlocker
 	highs, lows, level ease
 }
 
@@ -37,7 +37,7 @@ func (e *exciter) Process(x, p []float32, _ *Context) {
 	first := e.from.aim(p[1])
 	e.to.aim(p[3])
 	release, slow, smooth := pace(20), pace(60), pace(0.7)
-	highs, lows, level := 6*p[0]/100, 5*p[2]/100, dsp.DB(p[4])
+	highs, lows, level := 6*p[0]/100, 5*p[2]/100, signal.DB(p[4])
 	for i, dry := range x {
 		if e.from.next() || first {
 			e.high.Tune(e.from.hz(), math.Sqrt2/2)
@@ -51,7 +51,7 @@ func (e *exciter) Process(x, p []float32, _ *Context) {
 		e.bright[i], e.levels[i] = h/max(loud, 1e-4), loud
 		l, _, _ := e.low.Process(dry)
 		loud = e.loudLow.next(l, slow, smooth)
-		l = dsp.Tanh(2*l/max(loud, 1e-4)) * loud
+		l = signal.Tanh(2*l/max(loud, 1e-4)) * loud
 		x[i] = dry + e.lows.next(lows)*l
 	}
 	bright, doubled := e.bright[:len(x)], e.doubled[:2*len(x)]
@@ -68,7 +68,7 @@ func (e *exciter) Process(x, p []float32, _ *Context) {
 
 // sparkle turns a wave into its second and third harmonics.
 func sparkle(x float32) float32 {
-	x = 1.2 * dsp.Tanh(x)
+	x = 1.2 * signal.Tanh(x)
 	return x * (0.7*x + 1.2*x*x - 0.74)
 }
 

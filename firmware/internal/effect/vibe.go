@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "vibe", Title: "Photo Vibe", Group: "modulation",
@@ -30,7 +30,7 @@ type vibe struct {
 	sides [2]struct {
 		lamp   lamp
 		gains  [len(photocells)]slide
-		stages [len(photocells)]dsp.Allpass
+		stages [len(photocells)]signal.Allpass
 		mix    mixer
 	}
 }
@@ -43,10 +43,10 @@ func (v *vibe) ProcessStereo(l, r, p []float32, c *Context) {
 		depth, throb, dry := k[2]/100, k[5]/100, 1-k[3]
 		for s, x := range [2][]float32{l[:n], r[:n]} {
 			side := &v.sides[s]
-			light := side.lamp.next(0.5+0.5*dsp.Sine(phase+float32(s)*k[6]/200), v.lfo.hz.Value*float32(n))
-			at := k[4] * dsp.Exp2(2.6*depth*(2*light-1))
+			light := side.lamp.next(0.5+0.5*signal.Sine(phase+float32(s)*k[6]/200), v.lfo.hz.Value*float32(n))
+			at := k[4] * signal.Exp2(2.6*depth*(2*light-1))
 			for i := range side.gains {
-				side.gains[i].to(dsp.AllpassGain(at*photocells[i]), n)
+				side.gains[i].to(signal.AllpassGain(at*photocells[i]), n)
 			}
 			level := 1.2 - throb*(1-light)
 			side.mix.to(level*dry, level*(1-0.15*dry), n)

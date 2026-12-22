@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "flanger", Title: "Flanger", Group: "modulation",
@@ -30,10 +30,10 @@ type flanger struct {
 	knobs  eased
 	octave creep // of the delay in frames
 	sides  [2]struct {
-		line  *dsp.Delay
+		line  *signal.Delay
 		at    slide
-		low   dsp.OnePole
-		block dsp.DCBlocker
+		low   signal.OnePole
+		block signal.DCBlocker
 		fb    slide
 		mix   mixer
 	}
@@ -45,7 +45,7 @@ const longest = Rate / 50
 func newFlanger() *flanger {
 	f := &flanger{lfo: newLFO(0.25)}
 	for s := range f.sides {
-		f.sides[s].line = dsp.NewDelay(longest + 4)
+		f.sides[s].line = signal.NewDelay(longest + 4)
 	}
 	return f
 }
@@ -55,7 +55,7 @@ func (f *flanger) ProcessStereo(l, r, p []float32, c *Context) {
 	for len(l) > 0 {
 		n := min(len(l), span)
 		phase, k := f.lfo.span(hz, n), f.knobs.span(p)
-		octave := f.octave.span(dsp.Log2(p[3] * Rate / 1000))
+		octave := f.octave.span(signal.Log2(p[3] * Rate / 1000))
 		fb := k[4] / 100
 		// the peaks grow with the feedback, more than the notches take away
 		mix := k[8] / 100
@@ -64,7 +64,7 @@ func (f *flanger) ProcessStereo(l, r, p []float32, c *Context) {
 		for s, x := range [2][]float32{l[:n], r[:n]} {
 			side := &f.sides[s]
 			// a full sweep spans three octaves each way
-			d := dsp.Exp2(octave + float32(s)*k[7]/140 + 3*k[2]/100*dsp.Triangle(phase+float32(s)*k[7]/200))
+			d := signal.Exp2(octave + float32(s)*k[7]/140 + 3*k[2]/100*signal.Triangle(phase+float32(s)*k[7]/200))
 			// the line holds frames up to the last, one before this
 			side.at.to(min(d, longest)-1, n)
 			side.fb.to(fb, n)
@@ -72,7 +72,7 @@ func (f *flanger) ProcessStereo(l, r, p []float32, c *Context) {
 			side.low.Tune(k[5])
 			for i, v := range x {
 				_, y := side.low.Process(side.line.Read(side.at.next()))
-				side.line.Write(v + side.fb.next()*dsp.Tanh(side.block.Process(y)))
+				side.line.Write(v + side.fb.next()*signal.Tanh(side.block.Process(y)))
 				x[i] = side.mix.next(v, y)
 			}
 		}

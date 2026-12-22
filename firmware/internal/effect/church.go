@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("church", "Church", "Stone walls, far away and long", newChurch,
@@ -18,14 +18,14 @@ func init() {
 type church struct {
 	arrival *crowd
 	tank    *tank
-	walls   [2]*dsp.Ring
+	walls   [2]*signal.Ring
 	at      [2]float32
 	dull    [2]float32
 }
 
 func newChurch() space {
 	return &church{arrival: newCrowd(16, 0.7), tank: newTank(80, 290),
-		walls: [2]*dsp.Ring{dsp.NewRing(0.1 * Rate), dsp.NewRing(0.1 * Rate)}}
+		walls: [2]*signal.Ring{signal.NewRing(0.1 * Rate), signal.NewRing(0.1 * Rate)}}
 }
 
 func (h *church) play(l, r, p []float32, _ *Context) {

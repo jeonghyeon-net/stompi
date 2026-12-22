@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // Every kind of block goes through these tests: whatever its knobs, it must
@@ -173,7 +173,7 @@ func timeBlocks(k *Kind, took []time.Duration, turn bool) {
 		if turn {
 			for i, param := range k.Params {
 				if param.Choices == nil {
-					knobs[i] = param.Min + (param.Max-param.Min)*(0.5+0.5*dsp.Sine(float32(n)/1500+float32(i)/7))
+					knobs[i] = param.Min + (param.Max-param.Min)*(0.5+0.5*signal.Sine(float32(n)/1500+float32(i)/7))
 				}
 			}
 		}

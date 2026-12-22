@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("pulse-reverb", "Pulse Reverb", "A tail that pulses in time", newPulse,
@@ -30,7 +30,7 @@ func (s *pulse) play(l, r, p []float32, c *Context) {
 	var beat float32
 	switch choice(p[3], 4) {
 	case 0:
-		beat = 0.5 + 0.5*dsp.Sine(s.phase)
+		beat = 0.5 + 0.5*signal.Sine(s.phase)
 	case 1:
 		if s.phase < 0.5 {
 			beat = 1

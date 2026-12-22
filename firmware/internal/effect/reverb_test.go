@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() { setup("pulse-reverb", "rate", map[string]float32{"sync": 0}) }
@@ -40,7 +40,7 @@ func energy(x []float32, from, to float64) (e float64) {
 
 // around returns what a sound has near a frequency.
 func around(x []float32, hz, q float64) []float32 {
-	var f [2]dsp.SVF
+	var f [2]signal.SVF
 	f[0].Tune(float32(hz), float32(q))
 	f[1].Tune(float32(hz), float32(q))
 	y := make([]float32, len(x))
@@ -316,7 +316,7 @@ func TestReverbKnobsDoNotClick(t *testing.T) {
 						p[i] = param.Max
 					}
 				})
-				var f [2]dsp.SVF
+				var f [2]signal.SVF
 				f[0].Tune(5000, 0.54)
 				f[1].Tune(5000, 1.31)
 				for j, v := range out {

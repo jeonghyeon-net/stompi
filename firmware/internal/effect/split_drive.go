@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	eq := func(name, title string, normal float32) Param {
@@ -20,19 +20,19 @@ func init() {
 type splitDrive struct {
 	drive
 	presence, scoop, low, high, speaker section
-	between, dull                       dsp.OnePole
-	gain                                dsp.Smooth
+	between, dull                       signal.OnePole
+	gain                                signal.Smooth
 	first, last                         uneven
 }
 
 func newSplitDrive() Block { return &splitDrive{between: pole(150, 4), dull: pole(6000, 4)} }
 
 func (b *splitDrive) Process(x, p []float32, _ *Context) {
-	b.presence.aim(dsp.Bell, 3000, 0.7, p[3])
-	b.scoop.aim(dsp.Bell, 600, 0.7, -10)
-	b.speaker.aim(dsp.LowPass, 5500, 0.8, 0)
-	b.low.aim(dsp.LowShelf, 120, 0.7071, p[1])
-	b.high.aim(dsp.HighShelf, 2000, 0.7071, p[2])
+	b.presence.aim(signal.Bell, 3000, 0.7, p[3])
+	b.scoop.aim(signal.Bell, 600, 0.7, -10)
+	b.speaker.aim(signal.LowPass, 5500, 0.8, 0)
+	b.low.aim(signal.LowShelf, 120, 0.7071, p[1])
+	b.high.aim(signal.HighShelf, 2000, 0.7071, p[2])
 	b.part(x, p)
 	filtered(x, &b.presence)
 	b.gain.Scale(x, turned(p[0], 1, 80))

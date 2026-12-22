@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	cents := func(name, title string, normal float32) Param {
@@ -25,21 +25,21 @@ func init() {
 // tune and late, steadily, without the sway of a chorus.
 type detune struct {
 	sides    [2]doubler
-	wet, dry dsp.Smooth
+	wet, dry signal.Smooth
 }
 
 type doubler struct {
 	tape        pitchTape
 	head        pitchHead
-	line        *dsp.Delay
-	cents, late dsp.Smooth
+	line        *signal.Delay
+	cents, late signal.Smooth
 }
 
 func newDetune() *detune {
 	d := &detune{}
 	for i := range d.sides {
 		d.sides[i].tape = newPitchTape()
-		d.sides[i].line = dsp.NewDelay(Rate * 150 / 1000)
+		d.sides[i].line = signal.NewDelay(Rate * 150 / 1000)
 	}
 	return d
 }

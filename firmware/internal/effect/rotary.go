@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -30,15 +30,15 @@ func init() {
 // Doppler effect, DAFx-02.
 type rotary struct {
 	knobs  eased
-	drive  [2]dsp.Twice
+	drive  [2]signal.Twice
 	gain   [2]mixer // before and after the drive
-	split  [2]dsp.SVF
+	split  [2]signal.SVF
 	rotors [2]struct { // the horn and the drum
-		dsp.LFO
+		signal.LFO
 		hz    float32
 		sides [2]struct {
-			line           *dsp.Delay
-			low            dsp.Allpass
+			line           *signal.Delay
+			low            signal.Allpass
 			at, tone, gain slide
 		}
 	}
@@ -51,7 +51,7 @@ func newRotary() *rotary {
 	t := &rotary{}
 	for i := range t.rotors {
 		for s := range t.rotors[i].sides {
-			t.rotors[i].sides[s].line = dsp.NewDelay(64)
+			t.rotors[i].sides[s].line = signal.NewDelay(64)
 		}
 	}
 	for s := range t.split {
@@ -65,7 +65,7 @@ func (t *rotary) ProcessStereo(l, r, p []float32, _ *Context) {
 		n := min(len(l), span)
 		k := t.knobs.span(p)
 		hz := [3]float32{k[1], k[2], 0}[choice(p[0], 3)]
-		drive := dsp.Exp2(k[7] / 16)
+		drive := signal.Exp2(k[7] / 16)
 		level := 0.8 / float32(math.Sqrt(float64(drive)))
 		for i := range t.rotors {
 			o := &t.rotors[i]
@@ -78,11 +78,11 @@ func (t *rotary) ProcessStereo(l, r, p []float32, _ *Context) {
 			arm, far := arms[i], k[5]
 			for s := range o.sides {
 				side := &o.sides[s]
-				facing := dsp.Sine(phase + 0.25 + float32(s)*k[6]/200)
+				facing := signal.Sine(phase + 0.25 + float32(s)*k[6]/200)
 				away := float32(math.Sqrt(float64(far*far + arm*arm - 2*far*arm*facing)))
 				side.at.to(1+(away-far+arm)*Rate/34300, n)
 				side.gain.to(loud*(0.65+(0.2+6/far)*facing)*far/away, n)
-				side.tone.to(dsp.AllpassGain([2]float32{4500, 1500}[i]*dsp.Exp2((0.8+32/far)*facing)), n)
+				side.tone.to(signal.AllpassGain([2]float32{4500, 1500}[i]*signal.Exp2((0.8+32/far)*facing)), n)
 			}
 		}
 		for s, x := range [2][]float32{l[:n], r[:n]} {
@@ -95,7 +95,7 @@ func (t *rotary) ProcessStereo(l, r, p []float32, _ *Context) {
 			}
 			t.drive[s].Up(doubled[:], x)
 			for i, v := range doubled[:2*n] {
-				doubled[i] = dsp.Tanh(v)
+				doubled[i] = signal.Tanh(v)
 			}
 			t.drive[s].Down(x, doubled[:])
 			for i, v := range x {

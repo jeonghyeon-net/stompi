@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // The parts that the delays share.
@@ -30,7 +30,9 @@ func cutKnobs(low, high float32, own ...Param) []Param {
 const longestDelay = 2.0
 
 // newLine makes a line for a number of the longest delays, and what moves.
-func newLine(times float32) *dsp.Delay { return dsp.NewDelay(int((times*longestDelay + 0.4) * Rate)) }
+func newLine(times float32) *signal.Delay {
+	return signal.NewDelay(int((times*longestDelay + 0.4) * Rate))
+}
 
 // noteTime returns the frames of a time in ms, or of a note.
 func noteTime(ms, sync float32, c *Context) float32 {
@@ -51,7 +53,7 @@ type echo struct {
 	rest
 	time               float32 // frames, where the knob is
 	gain, wetTo, dryTo float32
-	feedback, wet, dry dsp.Smooth
+	feedback, wet, dry signal.Smooth
 	silent             int     // frames since the last sound came in
 	loud               float32 // the most that was heard of the repeats
 	started            bool
@@ -72,7 +74,7 @@ func (e *echo) asleep(l, r, p []float32, c *Context) bool {
 	e.gain = 0.98 * p[2] / 100
 	if late := min(float32(e.silent)/(5*Rate)-1, 1); late > 0 {
 		// down to a loss of 60 dB in 10 s, and more for what a loop adds
-		e.gain = min(e.gain, 1.2+late*(0.75*dsp.Exp2(-9.966*e.time/(10*Rate))-1.2))
+		e.gain = min(e.gain, 1.2+late*(0.75*signal.Exp2(-9.966*e.time/(10*Rate))-1.2))
 	}
 	e.wetTo, e.dryTo = balance(p[3])
 	if !e.started {
@@ -84,19 +86,19 @@ func (e *echo) asleep(l, r, p []float32, c *Context) bool {
 
 // preamp drives the sound into a delay, louder for more drive but by less. It
 // bends by x/√(1+x²), at twice the rate; the mean of that from one frame a to
-// the next b, which keeps aliases away as the clippers of dsp do, is
+// the next b, which keeps aliases away as the clippers of signal do, is
 // (a+b)/(√(1+a²)+√(1+b²)). A bias bends one side more than the other.
 type preamp struct {
-	twice     dsp.Twice
+	twice     signal.Twice
 	doubled   [2 * MaxFrames]float32
 	driven    [MaxFrames]float32
-	gain      dsp.Smooth
+	gain      signal.Smooth
 	bias      float32
 	was, root float32
 }
 
 func newPreamp(bias float32) preamp {
-	return preamp{gain: dsp.Smooth{Value: 1}, bias: bias, was: bias, root: root(bias)}
+	return preamp{gain: signal.Smooth{Value: 1}, bias: bias, was: bias, root: root(bias)}
 }
 
 func root(x float32) float32 { return float32(math.Sqrt(float64(1 + x*x))) }
@@ -150,18 +152,18 @@ func (e *echo) update(frames int) { e.rest.update(e.loud, frames, 10*Rate) }
 type tuned struct{ octave, hz float32 }
 
 func (t *tuned) next(hz float32) float32 {
-	o := dsp.Log2(hz)
+	o := signal.Log2(hz)
 	if t.hz == 0 {
 		t.octave = o
 	}
 	t.octave += 0.1 * (o - t.octave)
-	t.hz = dsp.Exp2(t.octave)
+	t.hz = signal.Exp2(t.octave)
 	return t.hz
 }
 
 // cuts are the filters of a loop, which take away more with every repeat.
 type cuts struct {
-	low, high   dsp.SVF
+	low, high   signal.SVF
 	least, most tuned
 }
 
@@ -177,7 +179,7 @@ func (f *cuts) cut(x float32) float32 {
 }
 
 // ago reads a line between frames, counting from the frame to be written next.
-func ago(line *dsp.Delay, frames float32) float32 { return line.Read(frames - 1) }
+func ago(line *signal.Delay, frames float32) float32 { return line.Read(frames - 1) }
 
 const headFade = Rate / 25 // frames that a head takes to jump
 
@@ -198,7 +200,7 @@ func (h *head) aim(frames float32) {
 	}
 }
 
-func (h *head) read(line *dsp.Delay) float32 {
+func (h *head) read(line *signal.Delay) float32 {
 	y := line.At(h.at)
 	if h.fade > 0 {
 		y += curve(h.fade) * (line.At(h.to) - y)
@@ -222,8 +224,8 @@ func (r *reel) next(target float32) float32 {
 	return r.at
 }
 
-// follow is a slower dsp.Smooth, for what pulls at a time and so at the pitch.
-func follow(s *dsp.Smooth, target float32) float32 {
+// follow is a slower signal.Smooth, for what pulls at a time and so at the pitch.
+func follow(s *signal.Smooth, target float32) float32 {
 	s.Value += 0.0002 * (target - s.Value)
 	return s.Value
 }

@@ -3,8 +3,8 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -52,9 +52,9 @@ type looper struct {
 	late      float32 // so long before now, from 0 to 1
 	past      float32
 	open, dub float32 // how far the loop is heard, and overdubbed
-	dull      dsp.SVF
-	level     dsp.Smooth
-	keep      dsp.Smooth
+	dull      signal.SVF
+	level     signal.Smooth
+	keep      signal.Smooth
 }
 
 func newLooper() Block { return &looper{tape: gentle.Make[float32](longestLoop + fade)} }
@@ -69,7 +69,7 @@ func (k *looper) Process(x, p []float32, c *Context) {
 		k.want = want
 		k.press(p, c)
 	}
-	level, keep := dsp.DB(p[1]), p[2]/100
+	level, keep := signal.DB(p[1]), p[2]/100
 	speed := float32(1) - 0.5*p[3]
 	if p[4] > 0.5 {
 		speed = -speed
@@ -99,7 +99,7 @@ func (k *looper) Process(x, p []float32, c *Context) {
 			g := curve(k.dub) * min(max(4*max(k.speed, -k.speed)-0.5, 0), 1)
 			if g > 0 && k.passed && (k.ready || !k.recording) {
 				old := k.tape[k.hit]
-				k.tape[k.hit] = dsp.Bound(old*(1-g*(1-k.keep.Next(keep))) + g*(smooth+k.late*(k.past-smooth)))
+				k.tape[k.hit] = signal.Bound(old*(1-g*(1-k.keep.Next(keep))) + g*(smooth+k.late*(k.past-smooth)))
 			}
 			k.speed += 0.0005 * (speed - k.speed)
 			if d := speed - k.speed; d < 1e-3 && d > -1e-3 {

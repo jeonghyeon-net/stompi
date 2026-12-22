@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // knobIndex returns the index of a knob of a kind.
@@ -221,7 +221,7 @@ func TestDelayPatterns(t *testing.T) {
 // loudestTone returns the frequency of the most of x, by bins of 6 Hz.
 func loudestTone(x []float32) float64 {
 	const n = 8192
-	fft := dsp.NewFFT(n)
+	fft := signal.NewFFT(n)
 	spectrum, frame := make([]float32, n), make([]float32, n)
 	for i := range frame {
 		frame[i] = x[i] * float32(0.5-0.5*math.Cos(2*math.Pi*float64(i)/n))

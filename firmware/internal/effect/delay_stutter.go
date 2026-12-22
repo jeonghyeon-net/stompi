@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -26,7 +26,7 @@ var repeats = [6]int{1, 2, 3, 5, 7, 15}
 // times in place of what comes in, over and over. The first note after a rest
 // starts a slice.
 type stutter struct {
-	line   *dsp.Delay
+	line   *signal.Delay
 	slice  int // frames that the line has of the slice
 	at     int // frames into the slice or into its repeat
 	round  int // 0 while the slice is taken
@@ -36,13 +36,13 @@ type stutter struct {
 	open   int // how much of that is heard
 	speed  float32
 	level  float32
-	mix    dsp.Smooth
+	mix    signal.Smooth
 }
 
 const edge = Rate / 400 // frames that a slice fades in and out over
 
 func newStutter() Block {
-	return &stutter{line: newLine(1), round: 99, mix: dsp.Smooth{Value: 1}}
+	return &stutter{line: newLine(1), round: 99, mix: signal.Smooth{Value: 1}}
 }
 
 func (s *stutter) Process(x, p []float32, c *Context) {

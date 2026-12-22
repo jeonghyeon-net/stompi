@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "frequency", Title: "Frequency Shifter", Group: "modulation",
@@ -24,14 +24,14 @@ func init() {
 type frequency struct {
 	knobs eased
 	delay float32 // in frames
-	spin  dsp.Spin
+	spin  signal.Spin
 	sides [2]struct {
-		line    *dsp.Delay
+		line    *signal.Delay
 		at      slide
-		hilbert dsp.Hilbert
+		hilbert signal.Hilbert
 		way     slide
-		low     dsp.OnePole
-		block   dsp.DCBlocker
+		low     signal.OnePole
+		block   signal.DCBlocker
 		mix     mixer
 		fb      slide
 	}
@@ -40,7 +40,7 @@ type frequency struct {
 func newFrequency() *frequency {
 	f := &frequency{}
 	for s := range f.sides {
-		f.sides[s].line = dsp.NewDelay(Rate/2 + 4)
+		f.sides[s].line = signal.NewDelay(Rate/2 + 4)
 	}
 	return f
 }
@@ -80,7 +80,7 @@ func (f *frequency) ProcessStereo(l, r, p []float32, c *Context) {
 				cos, sin := side.hilbert.Process(v + side.fb.next()*side.line.Read(side.at.next()))
 				spin.Next()
 				y, _ := side.low.Process(cos*spin.Cos - side.way.next()*sin*spin.Sin)
-				side.line.Write(dsp.Tanh(side.block.Process(y)))
+				side.line.Write(signal.Tanh(side.block.Process(y)))
 				x[i] = side.mix.next(v, y)
 			}
 			f.spin = spin

@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	p := echoKnobs(420, 60, 65, cutKnobs(150, 6000,
@@ -22,8 +22,8 @@ var intervals = [5][2]float32{{2, 2}, {1.5, 1.5}, {2, 1.5}, {0.5, 0.5}, {2, 0.5}
 type crystals struct {
 	echo
 	cuts
-	steep  dsp.SVF
-	line   *dsp.Delay
+	steep  signal.SVF
+	line   *signal.Delay
 	grains [4]grain // two for each side, half a grain apart
 	next   int      // frames until the next one starts
 	turn   int
@@ -35,7 +35,7 @@ type grain struct {
 	phase, step float32
 }
 
-func (g *grain) read(line *dsp.Delay) float32 {
+func (g *grain) read(line *signal.Delay) float32 {
 	if g.phase >= 1 {
 		return 0
 	}
@@ -63,7 +63,7 @@ func (k *crystals) ProcessStereo(l, r, p []float32, c *Context) {
 		right := k.grains[1].read(k.line) + k.grains[3].read(k.line)
 		s := k.cut(0.5*(l[i]+r[i]) + k.back()*0.5*(left+right))
 		s, _, _ = k.steep.Process(s)
-		k.line.Write(dsp.Bound(s))
+		k.line.Write(signal.Bound(s))
 		l[i], r[i] = k.mix2(l[i], r[i], left, right)
 	}
 	k.update(len(l))

@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("swarm", "Swarm", "Tape heads that pile up into a haze", newSwarm,
@@ -17,7 +17,7 @@ func init() {
 // repeats go through a diffuser: from single echoes that dance to a wash that
 // thickens each time round.
 type swarm struct {
-	tape  [2]*dsp.Ring
+	tape  [2]*signal.Ring
 	smear *diffuser
 	time  float32 // frames, gliding as a tape does
 	at    [2][4]float32
@@ -30,7 +30,7 @@ type swarm struct {
 var swarmHeads = [][4]float32{{0.25, 0.5, 0.75, 1}, {0.146, 0.382, 0.618, 1}, {0.09, 0.17, 0.29, 1}, {0.67, 0.78, 0.89, 1}}
 
 func newSwarm() space {
-	return &swarm{tape: [2]*dsp.Ring{dsp.NewRing(1.6 * Rate), dsp.NewRing(1.6 * Rate)}, smear: newDiffuser(83)}
+	return &swarm{tape: [2]*signal.Ring{signal.NewRing(1.6 * Rate), signal.NewRing(1.6 * Rate)}, smear: newDiffuser(83)}
 }
 
 func (s *swarm) play(l, r, p []float32, c *Context) {
@@ -56,7 +56,7 @@ func (s *swarm) play(l, r, p []float32, c *Context) {
 	for side, x := range [2][]float32{l, r} {
 		loop := back[:n]
 		for h, part := range swarmHeads[choice(p[2], 4)] {
-			move := 0.008*(1+dsp.Sine(s.sweep[0]+0.21*float32(h)+0.4*float32(side))) + 0.0003*(1+dsp.Sine(s.sweep[1]+0.3*float32(h)))
+			move := 0.008*(1+signal.Sine(s.sweep[0]+0.21*float32(h)+0.4*float32(side))) + 0.0003*(1+signal.Sine(s.sweep[1]+0.3*float32(h)))
 			to := part*s.time + deep*move
 			from := s.at[side][h]
 			// a switched head glides to its place too
@@ -79,7 +79,7 @@ func (s *swarm) play(l, r, p []float32, c *Context) {
 		dull := s.dull[side]
 		for i, v := range loop {
 			dull += k * (v - dull)
-			x[i] = dsp.Tanh(x[i] + again*dull)
+			x[i] = signal.Tanh(x[i] + again*dull)
 		}
 		s.dull[side] = dull
 	}

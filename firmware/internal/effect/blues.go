@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "blues", Title: "Blues Breakup", Group: "drive",
@@ -15,10 +15,10 @@ func init() {
 // bright, and digging in growls.
 type blues struct {
 	drive
-	between, dull     dsp.OnePole
+	between, dull     signal.OnePole
 	body, scoop, tone section
 	env               touch
-	gain, touch       dsp.Smooth
+	gain, touch       signal.Smooth
 	first, last       uneven
 }
 
@@ -27,9 +27,9 @@ func newBlues() Block {
 }
 
 func (b *blues) Process(x, p []float32, _ *Context) {
-	b.body.aim(dsp.LowShelf, 250, 0.7071, p[2])
-	b.tone.aim(dsp.HighShelf, 1600, 0.6, (p[3]-50)*0.36)
-	b.scoop.aim(dsp.Bell, 550, 0.6, -9)
+	b.body.aim(signal.LowShelf, 250, 0.7071, p[2])
+	b.tone.aim(signal.HighShelf, 1600, 0.6, (p[3]-50)*0.36)
+	b.scoop.aim(signal.Bell, 550, 0.6, -9)
 	b.part(x, p)
 	gain := turned(p[0], 1.5, 30)
 	for i, v := range x {

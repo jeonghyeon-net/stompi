@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "tremolo", Title: "Tremolo", Group: "modulation",
@@ -53,7 +53,7 @@ func (t *tremolo) ProcessStereo(l, r, p []float32, c *Context) {
 		for s, x := range [2][]float32{l[:n], r[:n]} {
 			side := &t.sides[s]
 			at := bent(phase+float32(s)*k[5]/200, k[4]/100)
-			wave := dsp.Sine(at)
+			wave := signal.Sine(at)
 			light := side.lamp.next(0.5+0.5*wave, t.lfo.hz.Value*float32(n))
 			low := squash(wave)
 			high := low
@@ -90,7 +90,7 @@ func (t *tremolo) ProcessStereo(l, r, p []float32, c *Context) {
 
 // halves turns the lows and the highs of a side.
 type halves struct {
-	split dsp.SVF
+	split signal.SVF
 	gain  [2]slide
 }
 
@@ -104,7 +104,7 @@ func (b *halves) process(x []float32, hz float32) {
 }
 
 // squash bends a sine towards a square, as tanh(s) / tanh(1).
-func squash(s float32) float32 { return dsp.Tanh(s) * 1.31304 }
+func squash(s float32) float32 { return signal.Tanh(s) * 1.31304 }
 
 // swell is the level at m from -1 to 1: 1 at the top and 1 - depth at the
 // bottom.
@@ -125,7 +125,7 @@ func (h *harmonic) ProcessStereo(l, r, p []float32, c *Context) {
 		phase, k := h.lfo.span(hz, n), h.knobs.span(p)
 		balance := k[5] / 100
 		for s, x := range [2][]float32{l[:n], r[:n]} {
-			wave := squash(dsp.Sine(bent(phase+float32(s)*k[6]/200, k[4]/100)))
+			wave := squash(signal.Sine(bent(phase+float32(s)*k[6]/200, k[4]/100)))
 			b := &h.sides[s]
 			b.gain[0].to((1+0.004*k[2])*swell(wave, k[2]/100)*min(1, 1-balance), n)
 			b.gain[1].to((1+0.004*k[2])*swell(-wave, k[2]/100)*min(1, 1+balance), n)

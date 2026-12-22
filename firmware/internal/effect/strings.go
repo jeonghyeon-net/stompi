@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // What the kinds with strings of their own share.
@@ -19,8 +19,8 @@ const c2 = 6.0313597
 // resonator is a string that whatever sounds at its pitch makes ring: a delay as
 // long as a period, fed back through a low pass, after Karplus and Strong.
 type resonator struct {
-	line           *dsp.Delay
-	soft           dsp.OnePole
+	line           *signal.Delay
+	soft           signal.OnePole
 	hz             float32
 	decay, damping float32
 	period         float32
@@ -28,11 +28,11 @@ type resonator struct {
 	back           float32
 }
 
-func newResonator() resonator { return resonator{line: dsp.NewDelay(Rate / 25), hz: 440} }
+func newResonator() resonator { return resonator{line: signal.NewDelay(Rate / 25), hz: 440} }
 
 // tune stops the string and tunes it to a pitch, in octaves above 1 Hz.
 func (r *resonator) tune(pitch float32) {
-	r.hz = dsp.Exp2(pitch)
+	r.hz = signal.Exp2(pitch)
 	r.line.Clear()
 	r.soft.Reset()
 	r.decay = 0
@@ -51,7 +51,7 @@ func (r *resonator) aim(decay, damping float32) {
 	w := float64(math.Pi * r.hz / Rate)
 	late := math.Atan(math.Tan(w)/math.Tan(math.Pi*float64(damping)/Rate)) / (2 * w)
 	r.period = Rate/r.hz - 1 - float32(late)
-	r.want = dsp.Exp2(-9.9657843 / (decay * r.hz))
+	r.want = signal.Exp2(-9.9657843 / (decay * r.hz))
 }
 
 // next sends a frame in and returns what rings. With sign -1 the wave comes

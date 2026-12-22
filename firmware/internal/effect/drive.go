@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // The knobs that the drives share, the last of each: the level, and for a
@@ -28,7 +28,7 @@ type drive struct {
 	clipping
 	low, high [lag + MaxFrames]float32
 	last      int // frames in the block before
-	blend     dsp.Smooth
+	blend     signal.Smooth
 }
 
 // part leaves in x what to drive, and keeps the rest.
@@ -58,10 +58,10 @@ func (d *drive) join(x, p []float32, trim float32) {
 
 // clipping takes a sound to four times the rate, where it clips, and back.
 type clipping struct {
-	quad  dsp.Quad
+	quad  signal.Quad
 	wide  [4 * MaxFrames]float32
-	dc    dsp.DCBlocker
-	level dsp.Smooth
+	dc    signal.DCBlocker
+	level signal.Smooth
 }
 
 func (s *clipping) up(x []float32) []float32 {
@@ -75,7 +75,7 @@ func (s *clipping) down(x, v []float32) { s.quad.Down(x, v) }
 // out sets the level, in dB, and takes away what uneven clipping leaves
 // standing.
 func (s *clipping) out(x []float32, db float32) {
-	level := dsp.DB(db)
+	level := signal.DB(db)
 	for i, v := range x {
 		x[i] = s.dc.Process(v) * s.level.Next(level)
 	}
@@ -87,7 +87,7 @@ func (s *clipping) out(x []float32, db float32) {
 // with only its phase turned. So the clean highs that blend in go through the
 // same turn.
 type split struct {
-	first, lows, highs dsp.SVF
+	first, lows, highs signal.SVF
 	at                 glide
 }
 
@@ -111,8 +111,8 @@ func (s *split) parts(x float32) (float32, float32) {
 // touch follows how loud the playing is without the ripple of its waves,
 // which would fold back when it turns a gain.
 type touch struct {
-	dsp.Envelope
-	calm dsp.OnePole
+	signal.Envelope
+	calm signal.OnePole
 }
 
 func newTouch(attack, release float32) touch {
@@ -127,7 +127,7 @@ func (f *touch) next(x float32) float32 {
 }
 
 // pole returns a filter at a frequency, for a sound at times the rate.
-func pole(hz, times float32) (f dsp.OnePole) {
+func pole(hz, times float32) (f signal.OnePole) {
 	f.Tune(hz / times)
 	return f
 }
@@ -136,13 +136,13 @@ func pole(hz, times float32) (f dsp.OnePole) {
 // before the other, which makes even harmonics.
 type uneven struct {
 	offset
-	bend dsp.Bend
+	bend signal.Bend
 }
 
 func (u *uneven) process(v []float32, at float32) {
 	u.add(v, at)
 	u.bend.Process(v)
-	u.take(v, dsp.Bent(u.at))
+	u.take(v, signal.Bent(u.at))
 }
 
 // offset moves a sound off the middle of a curve, and afterwards takes away
@@ -171,7 +171,7 @@ func (o *offset) take(v []float32, rest float32) {
 
 // turned returns what a knob in percent makes of a range, in ratios.
 func turned(percent, from, to float32) float32 {
-	return from * dsp.Exp2(percent/100*dsp.Log2(to/from))
+	return from * signal.Exp2(percent/100*signal.Log2(to/from))
 }
 
 // glide moves a frequency in octaves, in steps of some frames, in about 20 ms.
@@ -185,7 +185,7 @@ const glideStep = 8 // frames
 
 // aim sets where it glides to, and reports whether it moved there at once.
 func (g *glide) aim(hz float32) bool {
-	g.to = dsp.Log2(hz)
+	g.to = signal.Log2(hz)
 	if !g.ready {
 		g.now, g.ready = g.to, true
 		return true
@@ -208,7 +208,7 @@ func (g *glide) next() bool {
 	return true
 }
 
-func (g *glide) hz() float32 { return dsp.Exp2(g.now) }
+func (g *glide) hz() float32 { return signal.Exp2(g.now) }
 
 // swap turns a switch of a drive while its sound is out: it fades out over
 // 5 ms, turns, and fades back in, as two sounds of different shapes would
@@ -233,7 +233,7 @@ func (s *swap) turn(want int) int {
 // fade takes the sound out while another choice is wanted. trim, in dB, is what
 // the choice that plays needs to be as loud as the others.
 func (s *swap) fade(x []float32, want int, trim float32) {
-	gain, target := dsp.DB(trim), float32(1)
+	gain, target := signal.DB(trim), float32(1)
 	if want != s.now {
 		target = 0
 	}

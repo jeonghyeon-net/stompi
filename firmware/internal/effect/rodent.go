@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "rodent", Title: "Hard Distortion", Group: "drive",
@@ -16,11 +16,11 @@ func init() {
 // the higher the slew knob. The filter closes from bright to dark.
 type rodent struct {
 	drive
-	leg1, leg2, width, dull dsp.OnePole
+	leg1, leg2, width, dull signal.OnePole
 	filter                  section
-	gain, slew              dsp.Smooth
+	gain, slew              signal.Smooth
 	at                      float32
-	clip                    dsp.Clip
+	clip                    signal.Clip
 }
 
 func newRodent() Block {
@@ -28,7 +28,7 @@ func newRodent() Block {
 }
 
 func (r *rodent) Process(x, p []float32, _ *Context) {
-	r.filter.aim(dsp.LowPass, turned(p[1], 14000, 475), 0.6, 0)
+	r.filter.aim(signal.LowPass, turned(p[1], 14000, 475), 0.6, 0)
 	// the resistance of the gain knob, from 100 Ω to 100 kΩ, over the legs'
 	ohms := turned(p[0], 1000, 100e3)
 	r.part(x, p)
@@ -45,7 +45,7 @@ func (r *rodent) Process(x, p []float32, _ *Context) {
 	r.dull.LowPass(v)
 	most := turned(p[2], 1, 0.006)
 	for i, to := range v {
-		r.at += r.slew.Next(most) * dsp.Bent(to-r.at)
+		r.at += r.slew.Next(most) * signal.Bent(to-r.at)
 		v[i] = r.at
 	}
 	r.down(x, v)

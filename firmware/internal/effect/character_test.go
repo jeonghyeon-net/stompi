@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // These tests hear as an ear does, roughly: the level in each of 24 bands of
@@ -25,7 +25,7 @@ const (
 type picture [][bands]float64
 
 func listen(x []float32) picture {
-	fft := dsp.NewFFT(hop)
+	fft := signal.NewFFT(hop)
 	var p picture
 	spectrum, frame := make([]float32, hop), make([]float32, hop)
 	for at := 0; at+hop <= len(x); at += hop {

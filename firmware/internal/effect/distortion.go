@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "distortion", Title: "Distortion", Group: "drive",
@@ -32,11 +32,11 @@ var clips = [4]struct {
 // with a high pass and leaves a shallow scoop between them.
 type distortion struct {
 	drive
-	coupling, lows, highs dsp.OnePole
+	coupling, lows, highs signal.OnePole
 	push                  section
-	gain, tone            dsp.Smooth
+	gain, tone            signal.Smooth
 	bend                  uneven
-	hard                  dsp.Clip
+	hard                  signal.Clip
 	swap                  swap
 }
 
@@ -47,7 +47,7 @@ func newDistortion() Block {
 func (d *distortion) Process(x, p []float32, _ *Context) {
 	want := choice(p[2], len(clips))
 	c := clips[d.swap.turn(want)]
-	d.push.aim(dsp.Bell, 1800, 0.5, 9)
+	d.push.aim(signal.Bell, 1800, 0.5, 9)
 	d.part(x, p)
 	d.coupling.HighPass(x)
 	filtered(x, &d.push)

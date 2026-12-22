@@ -4,22 +4,22 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // responses plays the channels of an impulse response, and shapes them anew
 // when knobs for that turn: away from the audio loop, since it takes a while.
 type responses struct {
 	file   [][]float32
-	play   []*dsp.Convolver
+	play   []*signal.Convolver
 	make   func(h []float32, p []float32) []float32
 	across [2][MaxFrames]float32
 
 	knobs [8]float32 // that the responses were last made for
 	count int
 	busy  bool // from here to when they are ready
-	ready atomic.Pointer[[]*dsp.Response]
+	ready atomic.Pointer[[]*signal.Response]
 }
 
 // makers has a goroutine that makes the responses, one after the other.
@@ -41,11 +41,11 @@ func (r *responses) load(file [][]float32, room int, make func(h []float32, p []
 	r.file, r.make = file, make
 	r.knobs, r.count = padded(p), len(p)
 	for _, h := range file {
-		r.play = append(r.play, dsp.NewConvolver(h, room))
+		r.play = append(r.play, signal.NewConvolver(h, room))
 	}
 }
 
-func (r *responses) shaped(p []float32) (all []*dsp.Response) {
+func (r *responses) shaped(p []float32) (all []*signal.Response) {
 	for i, h := range r.file {
 		all = append(all, r.play[min(i, len(r.play)-1)].Prepare(r.make(gentle.Clone(h), p)))
 	}

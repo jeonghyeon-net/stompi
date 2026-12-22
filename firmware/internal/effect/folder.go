@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "folder", Title: "Wavefolder", Group: "drive",
@@ -16,23 +16,23 @@ func init() {
 // folds what the one before has folded.
 type folder struct {
 	drive
-	gain       dsp.Smooth
+	gain       signal.Smooth
 	off        offset
-	folds      [3]dsp.Fold
+	folds      [3]signal.Fold
 	swap       swap
 	pure, tone section
 }
 
 func (f *folder) Process(x, p []float32, _ *Context) {
-	f.tone.aim(dsp.HighShelf, 2500, 0.6, 0.36*p[3]-12)
-	f.pure.aim(dsp.LowPass, 2600, 0.7071, 0)
+	f.tone.aim(signal.HighShelf, 2500, 0.6, 0.36*p[3]-12)
+	f.pure.aim(signal.LowPass, 2600, 0.7071, 0)
 	f.part(x, p)
 	filtered(x, &f.pure)
 	f.gain.Scale(x, turned(p[0], 1.5, 27))
 	v := f.up(x)
 	f.off.add(v, 0.015*p[1])
 	f.folds[0].Process(v)
-	f.off.take(v, dsp.Sin(f.off.at))
+	f.off.take(v, signal.Sin(f.off.at))
 	want := choice(p[2], 3)
 	for i := range f.swap.turn(want) {
 		for j := range v {

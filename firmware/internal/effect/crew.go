@@ -4,7 +4,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // A chain that is too much for one core goes to up to most of them. Each has
@@ -276,7 +276,7 @@ func (c *crew) try(s int) bool {
 }
 
 func (c *crew) stage(s int) {
-	dsp.FlushDenormals()
+	signal.FlushDenormals()
 	if c.cold {
 		c.rehearse(s)
 		return
@@ -323,7 +323,7 @@ func (s *Slot) fetch(memory [][]float32) bool {
 	for _, part := range memory {
 		if at < len(part) {
 			part = part[at:min(at+piece, len(part))]
-			s.sum += dsp.Touch(part)
+			s.sum += signal.Touch(part)
 			s.touched += len(part)
 			return true
 		}

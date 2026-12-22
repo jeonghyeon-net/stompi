@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "tube", Title: "Tube Preamp", Group: "drive",
@@ -19,10 +19,10 @@ func init() {
 // Journal, 2009).
 type tube struct {
 	drive
-	between, miller dsp.OnePole
+	between, miller signal.OnePole
 	tone, body, top section
-	gain, sag       dsp.Smooth
-	load            dsp.Envelope
+	gain, sag       signal.Smooth
+	load            signal.Envelope
 	charge          float32
 	first, last     uneven
 }
@@ -34,9 +34,9 @@ func newTube() Block {
 }
 
 func (t *tube) Process(x, p []float32, _ *Context) {
-	t.body.aim(dsp.Bell, 350, 0.6, 9)
-	t.top.aim(dsp.LowPass, 5000, 0.7071, 0)
-	t.tone.aim(dsp.HighShelf, 1200, 0.5, 0.3*(p[3]-50))
+	t.body.aim(signal.Bell, 350, 0.6, 9)
+	t.top.aim(signal.LowPass, 5000, 0.7071, 0)
+	t.tone.aim(signal.HighShelf, 1200, 0.5, 0.3*(p[3]-50))
 	t.part(x, p)
 	gain := turned(p[0], 1, 60)
 	for i, v := range x {

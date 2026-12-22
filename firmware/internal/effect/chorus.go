@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "chorus", Title: "Chorus", Group: "modulation",
@@ -28,11 +28,11 @@ type chorus struct {
 	knobs eased
 	delay creep // in frames
 	sides [2]struct {
-		line  *dsp.Delay
+		line  *signal.Delay
 		at    [2]slide
 		near  slide
 		tint  tint
-		block dsp.DCBlocker
+		block signal.DCBlocker
 		fb    slide
 		mix   mixer
 	}
@@ -41,7 +41,7 @@ type chorus struct {
 func newChorus() *chorus {
 	c := &chorus{lfo: newLFO(0.7)}
 	for s := range c.sides {
-		c.sides[s].line = dsp.NewDelay(Rate * 95 / 1000)
+		c.sides[s].line = signal.NewDelay(Rate * 95 / 1000)
 	}
 	return c
 }
@@ -58,8 +58,8 @@ func (c *chorus) ProcessStereo(l, r, p []float32, ctx *Context) {
 		for s, x := range [2][]float32{l[:n], r[:n]} {
 			side := &c.sides[s]
 			delay := delay * (1 + float32(s)*k[7]/100)
-			turn := swing * dsp.Sine(phase+float32(s)*k[7]/200)
-			side.near.to(1.25+0.6*k[2]/100*dsp.Sine(phase+0.25+float32(s)*k[7]/200), n)
+			turn := swing * signal.Sine(phase+float32(s)*k[7]/200)
+			side.near.to(1.25+0.6*k[2]/100*signal.Sine(phase+0.25+float32(s)*k[7]/200), n)
 			side.at[0].to(delay+turn, n)
 			side.at[1].to(1.45*delay-turn, n)
 			side.tint.tune(k[5], k[4])
@@ -67,7 +67,7 @@ func (c *chorus) ProcessStereo(l, r, p []float32, ctx *Context) {
 			side.mix.to(dry, wet, n)
 			for i, v := range x {
 				y := side.tint.process(side.line.Read(side.at[0].next()) + 0.8*side.line.Read(side.at[1].next()))
-				side.line.Write(v + side.fb.next()*dsp.Tanh(side.block.Process(y)))
+				side.line.Write(v + side.fb.next()*signal.Tanh(side.block.Process(y)))
 				x[i] = side.mix.next(v, y*side.near.next())
 			}
 		}

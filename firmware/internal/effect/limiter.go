@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "limiter", Title: "Limiter", Group: "dynamics",
@@ -37,7 +37,7 @@ type limiter struct {
 }
 
 func (l *limiter) gains(g, left, right, p []float32) {
-	drive, ceiling := dsp.DB(p[0]), dsp.DB(p[1])
+	drive, ceiling := signal.DB(p[0]), signal.DB(p[1])
 	release := pace(p[2])
 	for i := range g {
 		most := l.drive.next(drive)

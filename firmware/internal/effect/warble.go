@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "warble", Title: "Worn Tape", Group: "modulation",
@@ -23,11 +23,11 @@ func init() {
 // adds no hiss.
 type warble struct {
 	lfo     lfo
-	flutter [2]dsp.LFO
+	flutter [2]signal.LFO
 	knobs   eased
 	dice    dice
 	sides   [2]struct {
-		line              *dsp.Delay
+		line              *signal.Delay
 		wander, drop, dip float32
 		at, level         slide
 		wait              int // frames to the next change of a drop
@@ -38,7 +38,7 @@ type warble struct {
 func newWarble() *warble {
 	w := &warble{lfo: newLFO(0.6)}
 	for s := range w.sides {
-		w.sides[s].line = dsp.NewDelay(Rate / 20)
+		w.sides[s].line = signal.NewDelay(Rate / 20)
 	}
 	return w
 }
@@ -62,8 +62,8 @@ func (w *warble) ProcessStereo(l, r, p []float32, c *Context) {
 				wander = blend(w.sides[0].wander, wander, k[6]/100)
 				dip = blend(w.sides[0].dip, dip, k[6]/100)
 			}
-			side.at.to(2+wow*(1+dsp.Sine(phase+turn))+
-				flutter*(2.5+dsp.Sine(a+turn)+0.6*dsp.Sine(b-turn)+8*wander), n)
+			side.at.to(2+wow*(1+signal.Sine(phase+turn))+
+				flutter*(2.5+signal.Sine(a+turn)+0.6*signal.Sine(b-turn)+8*wander), n)
 			if side.wait -= n; side.wait <= 0 {
 				// a while of sound, then a shorter one of less
 				v := 0.5 + 0.5*w.dice.next()
@@ -74,8 +74,8 @@ func (w *warble) ProcessStereo(l, r, p []float32, c *Context) {
 				}
 			}
 			side.dip += 0.05 * (side.drop*k[4]/100 - side.dip)
-			side.level.to((1.35+0.9*age+0.004*k[4])*(1-dip)*(1-0.003*k[3]*(1+dsp.Sine(a+turn+0.25))), n)
-			side.tint.tune(20*dsp.Exp2(4.5*age), 18000*dsp.Exp2(-3.5*age-4*dip-0.01*k[2]*(1+dsp.Sine(phase+turn+0.25))))
+			side.level.to((1.35+0.9*age+0.004*k[4])*(1-dip)*(1-0.003*k[3]*(1+signal.Sine(a+turn+0.25))), n)
+			side.tint.tune(20*signal.Exp2(4.5*age), 18000*signal.Exp2(-3.5*age-4*dip-0.01*k[2]*(1+signal.Sine(phase+turn+0.25))))
 			for i, v := range x {
 				side.line.Write(v)
 				x[i] = side.tint.process(side.line.Read(side.at.next())) * side.level.next()

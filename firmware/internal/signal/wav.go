@@ -1,0 +1,90 @@
+package signal
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
+)
+
+// ReadWAV returns the channels of a WAV file, from -1 to 1, and its rate: PCM of
+// 8, 16, 24 or 32 bits, or floating point of 32 or 64, plain or in
+// WAVE_FORMAT_EXTENSIBLE. Of more channels than two it takes the first two, but
+// all of four. It reads no more than most seconds. Files are often not what
+// their headers say, so it takes what there is.
+func ReadWAV(data []byte, most int) ([][]float32, int, error) {
+	if len(data) < 12 || string(data[8:12]) != "WAVE" || !slices.Contains([]string{"RIFF", "RF64", "BW64"}, string(data[:4])) {
+		return nil, 0, errors.New("not a WAV file")
+	}
+	u16 := func(b []byte) int { return int(binary.LittleEndian.Uint16(b)) }
+	var format, channels, rate, bits int
+	var samples []byte
+	for b := data[12:]; len(b) >= 8; {
+		id, size := string(b[:4]), int(binary.LittleEndian.Uint32(b[4:]))
+		b = b[8:]
+		if id == "data" && size == 0 {
+			size = len(b) // it was written without going back to fill it in
+		}
+		chunk := b[:min(size, len(b))]
+		switch {
+		case id == "fmt " && len(chunk) >= 16:
+			format, channels, bits = u16(chunk), u16(chunk[2:]), u16(chunk[14:])
+			rate = int(binary.LittleEndian.Uint32(chunk[4:]))
+			if format == 0xfffe && len(chunk) >= 26 {
+				format = u16(chunk[24:]) // the start of the GUID of the format within
+			}
+		case id == "data" && samples == nil:
+			samples = chunk
+		}
+		b = b[len(chunk):]
+		if size%2 == 1 && len(b) > 0 && b[0] == 0 { // some leave out the byte that makes it even
+			b = b[1:]
+		}
+	}
+	bits = (bits + 7) &^ 7
+	var read func([]byte) float32
+	switch {
+	case format == 1 && bits == 8:
+		read = func(b []byte) float32 { return (float32(b[0]) - 128) / (1 << 7) }
+	case format == 1 && bits == 16:
+		read = func(b []byte) float32 { return float32(int16(binary.LittleEndian.Uint16(b))) / (1 << 15) }
+	case format == 1 && bits == 24:
+		read = func(b []byte) float32 {
+			return float32(int32(uint32(b[0])<<8|uint32(b[1])<<16|uint32(b[2])<<24)) / (1 << 31)
+		}
+	case format == 1 && bits == 32:
+		read = func(b []byte) float32 { return float32(int32(binary.LittleEndian.Uint32(b))) / (1 << 31) }
+	case format == 3 && bits == 32:
+		read = func(b []byte) float32 { return math.Float32frombits(binary.LittleEndian.Uint32(b)) }
+	case format == 3 && bits == 64:
+		read = func(b []byte) float32 { return float32(math.Float64frombits(binary.LittleEndian.Uint64(b))) }
+	default:
+		return nil, 0, fmt.Errorf("a WAV file of format %d with %d bits, which is not plain sound", format, bits)
+	}
+	if channels < 1 || rate < 8000 || rate > 768000 || samples == nil {
+		return nil, 0, errors.New("a broken WAV file")
+	}
+	frame := channels * bits / 8
+	all := make([][]float32, min(channels, 2))
+	if channels == 4 {
+		all = make([][]float32, 4)
+	}
+	for c := range all {
+		x, at := gentle.Make[float32](min(len(samples)/frame, most*rate)), c*bits/8
+		for part := range gentle.Pieces(x) {
+			for i := range part {
+				v := read(samples[at:])
+				if v != v || v > math.MaxFloat32 || v < -math.MaxFloat32 {
+					return nil, 0, errors.New("a WAV file with numbers that are not")
+				}
+				part[i] = v
+				at += frame
+			}
+		}
+		all[c] = x
+	}
+	return all, rate, nil
+}

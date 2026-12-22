@@ -3,7 +3,7 @@ package effect
 import (
 	"slices"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // space is what makes a reverb its own: it turns l and r, up to slab frames,
@@ -44,11 +44,11 @@ type reverb struct {
 	knobs               []float32
 	started             bool
 
-	line     [2]*dsp.Ring
+	line     [2]*signal.Ring
 	at       float32 // frames of the pre-delay
-	cuts     [2][2]dsp.Section
+	cuts     [2][2]signal.Section
 	cut      [2]float32 // Hz
-	wet, dry dsp.Smooth
+	wet, dry signal.Smooth
 	left     [slab]float32
 	right    [slab]float32
 	quiet    int
@@ -63,7 +63,7 @@ func newReverb(s space, params []Param) *reverb {
 		pre: index("pre"), low: index("low"), high: index("high"), mix: index("mix")}
 	if r.pre >= 0 {
 		for i := range r.line {
-			r.line[i] = dsp.NewRing(Rate / 4)
+			r.line[i] = signal.NewRing(Rate / 4)
 		}
 	}
 	return r
@@ -123,7 +123,7 @@ func (r *reverb) next(l, right, p []float32, c *Context) {
 		if hz == r.cut[i] {
 			continue
 		}
-		curve := [2]dsp.Shape{dsp.HighPass, dsp.LowPass}[i].At(hz, 0.707, 0)
+		curve := [2]signal.Shape{signal.HighPass, signal.LowPass}[i].At(hz, 0.707, 0)
 		for side := range r.cuts {
 			if r.cut[i] == 0 {
 				r.cuts[side][i].Set(curve)
@@ -133,8 +133,8 @@ func (r *reverb) next(l, right, p []float32, c *Context) {
 		}
 		r.cut[i] = hz
 	}
-	dsp.Filter(a, &r.cuts[0][0], &r.cuts[0][1])
-	dsp.Filter(b, &r.cuts[1][0], &r.cuts[1][1])
+	signal.Filter(a, &r.cuts[0][0], &r.cuts[0][1])
+	signal.Filter(b, &r.cuts[1][0], &r.cuts[1][1])
 	for i := range a {
 		w, d := r.wet.Next(wet), r.dry.Next(dry)
 		r.last = max(r.last, a[i], -a[i], b[i], -b[i])
@@ -172,7 +172,7 @@ func (h *hall) play(l, r, p []float32, _ *Context) {
 
 // damping returns the frequency above which a tail dies sooner, for a knob in
 // percent.
-func damping(percent float32) float32 { return 16000 * dsp.Exp2(-0.045*percent) }
+func damping(percent float32) float32 { return 16000 * signal.Exp2(-0.045*percent) }
 
 // moving returns how far the lines of a tank move, for a knob in percent.
 func moving(percent float32) float32 { return deepest * percent * percent / 10000 }

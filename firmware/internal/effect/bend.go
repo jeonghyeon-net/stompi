@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	semitones := func(name, title string, normal float32) Param {
@@ -26,8 +26,8 @@ type treadle struct {
 	at       float32 // from 0, the heel, to 1, the toe
 	way      float32 // from 0 to 1 since the pick
 	onsets   int
-	semi     dsp.Smooth
-	wet, dry dsp.Smooth
+	semi     signal.Smooth
+	wet, dry signal.Smooth
 	started  bool
 }
 

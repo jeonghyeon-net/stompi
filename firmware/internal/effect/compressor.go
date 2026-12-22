@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -26,7 +26,7 @@ func init() {
 // feeds forward and hears the peak of each frame, less its lows if those
 // should not pump the rest. The mix blends in the sound uncompressed.
 type compressor struct {
-	low                             [2]dsp.SVF
+	low                             [2]signal.SVF
 	hz                              glide
 	cut                             detector
 	threshold, slope, makeup, blend ease
@@ -34,7 +34,7 @@ type compressor struct {
 
 func (c *compressor) gains(g, l, r, p []float32) {
 	attack, release := pace(p[3]), pace(p[4])
-	makeup := dsp.DB(p[6])
+	makeup := signal.DB(p[6])
 	tune := c.hz.aim(p[5])
 	for i := range g {
 		if c.hz.next() || tune {

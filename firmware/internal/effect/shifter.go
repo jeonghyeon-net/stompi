@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -24,17 +24,17 @@ func init() {
 type shifter struct {
 	tape            pitchTape
 	head            pitchHead
-	line            *dsp.Delay
-	semitones       dsp.Smooth
-	low             dsp.SVF
+	line            *signal.Delay
+	semitones       signal.Smooth
+	low             signal.SVF
 	hz              float32 // log2, smoothed
 	delay           float32
-	wet, dry, again dsp.Smooth
+	wet, dry, again signal.Smooth
 	started         bool
 }
 
 func newShifter() Block {
-	return &shifter{tape: newPitchTape(), line: dsp.NewDelay(Rate/2 + MaxFrames)}
+	return &shifter{tape: newPitchTape(), line: signal.NewDelay(Rate/2 + MaxFrames)}
 }
 
 func (s *shifter) Process(x, p []float32, _ *Context) {
@@ -51,7 +51,7 @@ func (s *shifter) Process(x, p []float32, _ *Context) {
 	s.tape.tune(ratio(s.semitones.Value))
 	for i, in := range x {
 		s.delay += min(max(0.0005*(delay-s.delay), -0.5), 0.5)
-		s.tape.write(in + s.again.Next(p[5]/100)*dsp.Tanh(s.line.Read(s.delay)))
+		s.tape.write(in + s.again.Next(p[5]/100)*signal.Tanh(s.line.Read(s.delay)))
 		y, _, _ := s.low.Process(s.head.next(&s.tape, ratio(s.semitones.Next(semitones))))
 		s.line.Write(y)
 		if s.delay > 1.5 {

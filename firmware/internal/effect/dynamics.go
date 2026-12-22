@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // leveller turns the sound up and down. gains sets g to the gain of each
@@ -51,7 +51,7 @@ func (b *link) apply(side int, x, g, p []float32) {
 
 // ease is a Smooth that starts at its first target.
 type ease struct {
-	dsp.Smooth
+	signal.Smooth
 	ready bool
 }
 
@@ -66,10 +66,10 @@ func (e *ease) next(target float32) float32 {
 func louder(l, r float32) float32 { return max(l, -l, r, -r) }
 
 // decibels returns a level in dB, -120 at the least.
-func decibels(x float32) float32 { return 6.0206 * dsp.Log2(max(x, 1e-6)) }
+func decibels(x float32) float32 { return 6.0206 * signal.Log2(max(x, 1e-6)) }
 
-// fromDecibels is dsp.DB, cheap enough for every frame.
-func fromDecibels(db float32) float32 { return dsp.Exp2(db * (1 / 6.0206)) }
+// fromDecibels is signal.DB, cheap enough for every frame.
+func fromDecibels(db float32) float32 { return signal.Exp2(db * (1 / 6.0206)) }
 
 // ride follows the peaks of a wave, down at the release, and returns them in dB.
 func ride(peak *float32, x, release float32) float32 {

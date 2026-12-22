@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -28,7 +28,7 @@ type spring struct {
 	in     [springTaps + slab]float32            // the frames that the filter spans, then new ones
 	out    [2][springTaps/4 + slab/4 + 1]float32 // the same at a quarter of the rate
 	phase  int                                   // frames since the last one at a quarter of the rate
-	modes  [3][springModes / 16]dsp.Modes
+	modes  [3][springModes / 16]signal.Modes
 	on     [3]float32 // level of each spring
 	next   int        // which eight modes the knobs reach next
 	knobs  [3]float32
@@ -102,14 +102,14 @@ func (s *spring) play(l, r, p []float32, _ *Context) {
 	for first && s.behind > 0 {
 		s.tune(p[0], p[1], p[2])
 	}
-	drive := dsp.DB(p[4])
+	drive := signal.DB(p[4])
 	level := 0.0025 / float32(math.Sqrt(float64(drive)))
 	var in [slab/4 + 1]float32
 	n := 0
 	for i := range l {
-		s.in[springTaps+i] = level * dsp.Tanh(drive*0.5*(l[i]+r[i]))
+		s.in[springTaps+i] = level * signal.Tanh(drive*0.5*(l[i]+r[i]))
 		if (s.phase+i)%4 == 0 {
-			in[n] = dsp.Dot(springFilter[:], s.in[i+1:][:springTaps])
+			in[n] = signal.Dot(springFilter[:], s.in[i+1:][:springTaps])
 			n++
 		}
 	}
@@ -124,11 +124,11 @@ func (s *spring) play(l, r, p []float32, _ *Context) {
 			target = 1
 		}
 		if s.on[i] = towards(s.on[i], target, 0.02); s.on[i] == 0 {
-			s.modes[i] = [springModes / 16]dsp.Modes{}
+			s.modes[i] = [springModes / 16]signal.Modes{}
 			continue
 		}
 		var heard [slab/4 + 1][4]float32
-		dsp.Swing(s.modes[i][:], heard[:n], in[:n])
+		signal.Swing(s.modes[i][:], heard[:n], in[:n])
 		// each side hears the far end of one spring, where neighbours swing
 		// against each other, and the middle of another, where every other mode
 		// stands still
@@ -145,7 +145,7 @@ func (s *spring) play(l, r, p []float32, _ *Context) {
 			if phase == 0 {
 				newest++
 			}
-			x[i] = dsp.Dot(springPhases[phase][:], out[newest-old+1:][:old])
+			x[i] = signal.Dot(springPhases[phase][:], out[newest-old+1:][:old])
 		}
 		copy(out, out[n:][:old])
 	}

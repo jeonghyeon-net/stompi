@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -48,8 +48,8 @@ type harmony struct {
 	tracker tracker
 	note    int // the note heard, by its number in MIDI
 	semi    [2]float32
-	level   [2]dsp.Smooth
-	dry     dsp.Smooth
+	level   [2]signal.Smooth
+	dry     signal.Smooth
 }
 
 func newHarmony() Block { return &harmony{tape: newPitchTape(), tracker: newTracker(), note: 60} }

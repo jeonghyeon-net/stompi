@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 // slab is how many frames the reverbs work on at a time. No loop in them is
 // shorter, so each step runs over a whole block at once, which is what makes
@@ -13,14 +13,14 @@ const slab = 32
 // An allpass in each line makes the echoes dense soon. The left side goes in
 // and comes out at the even lines, the right side at the odd ones.
 type tank struct {
-	lines   [8]*dsp.Ring
-	smears  [8]*dsp.Ring
+	lines   [8]*signal.Ring
+	smears  [8]*signal.Ring
 	lengths [8]float32 // frames, at a size of 1
 	at      [8]float32 // frames, of the lines as they move
 	smear   [8]int
 	size    float32
 	sweep   float32
-	network dsp.Network
+	network signal.Network
 	y       [8][slab]float32 // what comes out of the lines
 	tuning
 	level float32
@@ -59,11 +59,11 @@ func newTank(shortest, longest float32) *tank {
 	for i, ms := range scatter(8, shortest, longest, 7) {
 		c := i * 3 % 8
 		t.lengths[c] = ms * Rate / 1000
-		t.lines[c] = dsp.NewRing(int(t.lengths[c] + 2*deepest))
+		t.lines[c] = signal.NewRing(int(t.lengths[c] + 2*deepest))
 	}
 	for c, ms := range scatter(8, 1.7, min(9, shortest/2), 11) {
 		t.smear[c] = int(ms * Rate / 1000)
-		t.smears[c] = dsp.NewRing(t.smear[c])
+		t.smears[c] = signal.NewRing(t.smear[c])
 	}
 	return t
 }
@@ -82,14 +82,14 @@ func (t *tank) read(n int, u tuning) {
 	// ten turns, after which every line is where it began
 	t.sweep = 10 * cycle(t.sweep/10, u.rate*float32(n)/Rate/10)
 	for c, l := range t.lines {
-		move := 1 + dsp.Sine(t.sweep*(1+0.1*float32(c))+0.4*float32(c))
+		move := 1 + signal.Sine(t.sweep*(1+0.1*float32(c))+0.4*float32(c))
 		to := max(t.lengths[c]*t.size, 2*slab) + u.depth*move
 		l.Read(t.y[c][:n], t.at[c]-float32(n), to-float32(n))
 		t.at[c] = to
 	}
 	// long tails pile up: keep most of that away from the level
 	once := pass(0.5*(t.lengths[0]+t.lengths[3])*t.size, u.decay)
-	level := 0.9 * dsp.Exp2(0.3*dsp.Log2(1-once*once))
+	level := 0.9 * signal.Exp2(0.3*signal.Log2(1-once*once))
 	if t.level == 0 {
 		t.level = level
 	}
@@ -99,10 +99,10 @@ func (t *tank) read(n int, u tuning) {
 
 // pass is the gain with which a sound that comes round every so many frames
 // falls by 60 dB in a time.
-func pass(frames, seconds float32) float32 { return dsp.Exp2(-9.965784 * frames / (seconds * Rate)) }
+func pass(frames, seconds float32) float32 { return signal.Exp2(-9.965784 * frames / (seconds * Rate)) }
 
 // smoothing is the gain of a low pass y += pole (x - y).
-func smoothing(hz float32) float32 { return 1 - dsp.Exp2(-9.064720*hz/Rate) }
+func smoothing(hz float32) float32 { return 1 - signal.Exp2(-9.064720*hz/Rate) }
 
 // write mixes the lines, damps them and puts them back with l and r, and
 // then puts what came out of the tank in l and r.
@@ -132,7 +132,7 @@ func (t *tank) play(l, r []float32, u tuning) {
 
 // diffuser smears each sound into many echoes, apart on each side.
 type diffuser struct {
-	rings  [2][4]*dsp.Ring
+	rings  [2][4]*signal.Ring
 	frames [2][4]int
 }
 
@@ -142,7 +142,7 @@ func newDiffuser(longest float32) *diffuser {
 	for side := range d.rings {
 		for i, ms := range scatter(4, max(longest/8, 0.8), longest, uint32(3+side)) {
 			d.frames[side][i] = int(ms * Rate / 1000)
-			d.rings[side][i] = dsp.NewRing(d.frames[side][i])
+			d.rings[side][i] = signal.NewRing(d.frames[side][i])
 		}
 	}
 	return d
@@ -161,7 +161,7 @@ func (d *diffuser) play(l, r []float32, gain float32) {
 // Järveläinen (AES 30th Conference, 2007). How loud each is makes the shape
 // of the sound: a swell, a wall, the corners of a room.
 type crowd struct {
-	in   [2]*dsp.Ring
+	in   [2]*signal.Ring
 	at   [2][]float32 // parts of the time
 	sign [2][]float32
 	from int // frames of the time, before and after it changed
@@ -172,7 +172,7 @@ type crowd struct {
 func newCrowd(n int, seconds float32) *crowd {
 	e := &crowd{}
 	for side := range e.in {
-		e.in[side] = dsp.NewRing(int(seconds * Rate))
+		e.in[side] = signal.NewRing(int(seconds * Rate))
 		e.at[side] = make([]float32, n)
 		e.sign[side] = make([]float32, n)
 		for i, v := range scatter(n, 1, 2, uint32(21+side)) {
@@ -234,7 +234,7 @@ type swirl struct {
 func (s *swirl) play(l, r []float32, depth, hz float32) {
 	s.phase = cycle(s.phase, hz*float32(len(l))/Rate)
 	for side, x := range [2][]float32{l, r} {
-		from, to := s.at[side], 0.7*depth*dsp.Sine(s.phase+0.2*float32(side))
+		from, to := s.at[side], 0.7*depth*signal.Sine(s.phase+0.2*float32(side))
 		by := (to - from) / float32(len(x))
 		for i := range x {
 			x[i] *= 1 + from + by*float32(i)
@@ -263,5 +263,5 @@ func ramp(l, r []float32, from, to float32) {
 
 // rising is the shape of echoes that rise by so many dB.
 func rising(db float32) func(at float32) float32 {
-	return func(at float32) float32 { return dsp.Exp2(db * (at - 1) / 6.0206) }
+	return func(at float32) float32 { return signal.Exp2(db * (at - 1) / 6.0206) }
 }

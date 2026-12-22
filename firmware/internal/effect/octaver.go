@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	level := func(name, title string, normal float32) Param {
@@ -26,19 +26,19 @@ func init() {
 // pitch detector only tunes the filter that the trigger listens to, so that
 // harmonics do not trigger it too.
 type octaver struct {
-	rumble, hiss   dsp.OnePole
+	rumble, hiss   signal.OnePole
 	tracker        tracker
-	rectified      dsp.OnePole
+	rectified      signal.OnePole
 	one, two       divider
-	in             dsp.Envelope
+	in             signal.Envelope
 	gate           float32
 	open           bool
-	fold           dsp.Rectifier
-	up             dsp.OnePole
-	tone           [2]dsp.SVF
+	fold           signal.Rectifier
+	up             signal.OnePole
+	tone           [2]signal.SVF
 	toneHz, hz     float32 // log2, smoothed
-	dry, down      dsp.Smooth
-	down2, upLevel dsp.Smooth
+	dry, down      signal.Smooth
+	down2, upLevel signal.Smooth
 }
 
 func newOctaver() Block {
@@ -62,7 +62,7 @@ func loudness(db float32) float32 {
 	if db <= silent {
 		return 0
 	}
-	return dsp.DB(db)
+	return signal.DB(db)
 }
 
 func (o *octaver) Process(x, p []float32, _ *Context) {
@@ -105,8 +105,8 @@ func (o *octaver) Process(x, p []float32, _ *Context) {
 
 // divider halves the frequency of a note.
 type divider struct {
-	filter     [2]dsp.SVF // keep the fundamental, by which it tracks
-	level      dsp.Envelope
+	filter     [2]signal.SVF // keep the fundamental, by which it tracks
+	level      signal.Envelope
 	high       bool // past the upper threshold since the last lower one
 	sign, flip float32
 	since      int // frames since the last period began

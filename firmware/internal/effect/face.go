@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "face", Title: "Round Fuzz", Group: "drive",
@@ -16,10 +16,10 @@ func init() {
 // a note when it is low already.
 type face struct {
 	drive
-	coupling, between, dull dsp.OnePole
+	coupling, between, dull signal.OnePole
 	tone, round             section
 	env                     touch
-	input, gain, off        dsp.Smooth
+	input, gain, off        signal.Smooth
 	first, last             uneven
 }
 
@@ -28,11 +28,11 @@ func newFace() Block {
 }
 
 func (f *face) Process(x, p []float32, _ *Context) {
-	f.tone.aim(dsp.LowPass, turned(p[3], 700, 9000), 0.6, 0)
-	f.round.aim(dsp.Bell, 160, 0.7, 7)
+	f.tone.aim(signal.LowPass, turned(p[3], 700, 9000), 0.6, 0)
+	f.round.aim(signal.Bell, 160, 0.7, 7)
 	f.part(x, p)
 	f.coupling.HighPass(x)
-	input, gain, off := dsp.DB(p[1]), turned(p[0], 2, 120), 0.015*(100-p[2])
+	input, gain, off := signal.DB(p[1]), turned(p[0], 2, 120), 0.015*(100-p[2])
 	for i, v := range x {
 		v *= f.input.Next(input)
 		e := f.env.next(v)

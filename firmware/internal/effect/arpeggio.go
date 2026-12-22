@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "arpeggio", Title: "Arpeggio", Group: "pitch",
@@ -25,19 +25,19 @@ var arpeggios = [...][]float32{{0}, {0, 4, 7}, {0, 3, 7, 10}, {0, 5, 10}, {0, 7}
 type arpeggio struct {
 	tape     pitchTape
 	head     pitchHead
-	lfo      dsp.LFO
-	hz       dsp.Smooth
+	lfo      signal.LFO
+	hz       signal.Smooth
 	step     int
 	onsets   int
 	drift    drift
 	target   float32 // semitones
 	semi     float32
 	open     float32 // how far the gate is
-	wet, dry dsp.Smooth
+	wet, dry signal.Smooth
 }
 
 func newArpeggio() Block {
-	return &arpeggio{tape: newPitchTape(), hz: dsp.Smooth{Value: 8}, drift: drift{seed: 3}}
+	return &arpeggio{tape: newPitchTape(), hz: signal.Smooth{Value: 8}, drift: drift{seed: 3}}
 }
 
 // height returns the semitones of a step; the last is the octave above.

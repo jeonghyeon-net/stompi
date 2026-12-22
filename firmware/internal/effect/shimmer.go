@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -35,7 +35,7 @@ var shimmerRatios = [][4]float32{{2, 2, 2, 2}, {1.5, 1.5, 1.5, 1.5}, {0.5, 0.5, 
 func newShimmer() space {
 	s := &shimmer{first: newDiffuser(37), tank: newTank(45, 130), heads: [4]float32{0, 0.13, 0.27, 0.38}}
 	for c := range s.heads {
-		s.tank.lines[c] = dsp.NewRing(int(s.tank.lengths[c] + 2*deepest + shimmerGrain))
+		s.tank.lines[c] = signal.NewRing(int(s.tank.lengths[c] + 2*deepest + shimmerGrain))
 	}
 	return s
 }
@@ -44,7 +44,7 @@ func (s *shimmer) play(l, r, p []float32, _ *Context) {
 	n := len(l)
 	s.first.play(l, r, 0.6)
 	s.tank.read(n, tuning{size: 1, decay: p[2], bass: 1, damp: 0.6 * damping(p[3]), depth: moving(p[4]), rate: 0.8, blur: 0.55})
-	wet := dsp.Sine(p[0] / 400)
+	wet := signal.Sine(p[0] / 400)
 	up := 1.15 * wet // the heads lose as much on their way
 	dry := float32(math.Sqrt(float64(max(1-wet*wet, 0))))
 	way := choice(p[1], 4)
@@ -86,6 +86,6 @@ func (s *shimmer) play(l, r, p []float32, _ *Context) {
 // hump rises from 0 to 1 and falls again while at goes from 0 to 1, as sin²;
 // two of them half apart sum to 1.
 func hump(at float32) float32 {
-	s := dsp.Sine(0.5 * at)
+	s := signal.Sine(0.5 * at)
 	return s * s
 }

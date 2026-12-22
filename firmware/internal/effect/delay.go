@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "delay", Title: "Digital Delay", Group: "delay",
@@ -14,7 +14,7 @@ func init() {
 type delay struct {
 	echo
 	cuts
-	line *dsp.Delay
+	line *signal.Delay
 	head head
 }
 
@@ -30,7 +30,7 @@ func (d *delay) Process(x, p []float32, c *Context) {
 	d.head.aim(d.time)
 	for i, in := range x {
 		y := d.head.read(d.line)
-		d.line.Write(dsp.Bound(d.cut(in + d.back()*y)))
+		d.line.Write(signal.Bound(d.cut(in + d.back()*y)))
 		x[i] = d.mix(in, y)
 	}
 	d.update(len(x))

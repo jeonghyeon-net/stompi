@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "dimension", Title: "Wide Chorus", Group: "modulation",
@@ -32,7 +32,7 @@ type dimension struct {
 	delay, swing creep
 	mix          [2]mixer
 	sides        [2]struct {
-		line *dsp.Delay
+		line *signal.Delay
 		at   [2]slide
 		tint tint
 		more slide // of the second voice
@@ -42,7 +42,7 @@ type dimension struct {
 func newDimension() *dimension {
 	d := &dimension{lfo: newLFO(0.35)}
 	for s := range d.sides {
-		d.sides[s].line = dsp.NewDelay(Rate / 18)
+		d.sides[s].line = signal.NewDelay(Rate / 18)
 	}
 	return d
 }
@@ -57,7 +57,7 @@ func (d *dimension) ProcessStereo(l, r, p []float32, _ *Context) {
 		for s := range d.sides {
 			side := &d.sides[s]
 			delay := delay * (1 + float32(s)*k[3]/130)
-			turn := swing * dsp.Triangle(phase+float32(s)*k[3]/200)
+			turn := swing * signal.Triangle(phase+float32(s)*k[3]/200)
 			side.at[0].to(delay+turn, n)
 			side.at[1].to(1.6*delay-turn, n)
 			d.mix[s].to(dry, wet, n)

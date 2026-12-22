@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "barber", Title: "Endless Phaser", Group: "modulation",
@@ -25,9 +25,9 @@ func init() {
 type barber struct {
 	lfo   lfo
 	knobs eased
-	pole  [2]dsp.LFO
+	pole  [2]signal.LFO
 	sides [2]struct {
-		filters [8]dsp.SVF
+		filters [8]signal.SVF
 		gains   [8]slide
 		level   slide
 	}
@@ -56,8 +56,8 @@ func (b *barber) ProcessStereo(l, r, p []float32, c *Context) {
 				at := o.Phase + float32(i)/8 + float32(s)*k[6]/800
 				at -= float32(int(at))
 				f := &side.filters[i]
-				f.Tune(60*dsp.Exp2(8*at), q)
-				g := 0.5 - 0.5*dsp.Sine(at+0.25)
+				f.Tune(60*signal.Exp2(8*at), q)
+				g := 0.5 - 0.5*signal.Sine(at+0.25)
 				if i%2 == 0 {
 					g *= -depth
 				} else {

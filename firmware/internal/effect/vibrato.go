@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "vibrato", Title: "Vibrato", Group: "modulation",
@@ -26,8 +26,8 @@ type vibrato struct {
 	knobs eased
 	swing creep // of the delay, in frames
 	sides [2]struct {
-		line            *dsp.Delay
-		low             dsp.Allpass
+		line            *signal.Delay
+		low             signal.Allpass
 		at, tone, level slide
 		mix             mixer
 	}
@@ -36,7 +36,7 @@ type vibrato struct {
 func newVibrato() *vibrato {
 	v := &vibrato{lfo: newLFO(5.5)}
 	for s := range v.sides {
-		v.sides[s].line = dsp.NewDelay(Rate / 20)
+		v.sides[s].line = signal.NewDelay(Rate / 20)
 	}
 	return v
 }
@@ -55,10 +55,10 @@ func (v *vibrato) ProcessStereo(l, r, p []float32, c *Context) {
 		for s, x := range [2][]float32{l[:n], r[:n]} {
 			side := &v.sides[s]
 			at := phase + float32(s)*k[5]/200
-			side.at.to(1+swing*(1+dsp.Sine(at)), n)
+			side.at.to(1+swing*(1+signal.Sine(at)), n)
 			// the pitch is a quarter of a turn from the delay
-			flat := 0.5 + 0.5*dsp.Sine(at+0.25)
-			side.tone.to(dsp.AllpassGain(k[4]*dsp.Exp2(-3.5*throb*flat)), n)
+			flat := 0.5 + 0.5*signal.Sine(at+0.25)
+			side.tone.to(signal.AllpassGain(k[4]*signal.Exp2(-3.5*throb*flat)), n)
 			side.level.to(1+throb*(0.9-0.9*flat), n)
 			side.mix.to(1-k[6]/100, k[6]/100, n)
 			for i, dry := range x {

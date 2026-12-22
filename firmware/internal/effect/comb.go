@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -30,14 +30,14 @@ var chords = [6][4]float32{{0, 0.08, -0.08, 0}, {-12, 0, 12, 24}, {-12, 0, 7, 19
 // a pipe closed at one end.
 type comb struct {
 	strings [4]resonator
-	low     dsp.OnePole
-	wet, in dsp.Smooth
+	low     signal.OnePole
+	wet, in signal.Smooth
 	retune  retune
 	sign    float32
 }
 
 func newComb() *comb {
-	b := &comb{wet: dsp.Smooth{Value: 0.75}}
+	b := &comb{wet: signal.Smooth{Value: 0.75}}
 	b.low.Tune(60)
 	for i := range b.strings {
 		b.strings[i] = newResonator()
@@ -83,7 +83,7 @@ func (b *comb) ProcessStereo(l, r, p []float32, _ *Context) {
 		}
 		a, z := out[0]+0.3*out[1], out[1]+0.3*out[0]
 		wet := b.wet.Next(p[6] / 100)
-		l[i] = blend(l[i], 2*level*dsp.Tanh(a), wet)
-		r[i] = blend(r[i], 2*level*dsp.Tanh(z), wet)
+		l[i] = blend(l[i], 2*level*signal.Tanh(a), wet)
+		r[i] = blend(r[i], 2*level*signal.Tanh(z), wet)
 	}
 }

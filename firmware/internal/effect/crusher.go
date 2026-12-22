@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -28,13 +28,13 @@ type crusher struct {
 	seed                uint32
 	filter              section
 	crushed             [MaxFrames]float32
-	mix, level          dsp.Smooth
+	mix, level          signal.Smooth
 }
 
 func (c *crusher) Process(x, p []float32, _ *Context) {
-	c.filter.aim(dsp.LowPass, p[3], 0.9, 0)
-	steps := dsp.Exp2(p[0] - 1)
-	level := dsp.DB(p[5])
+	c.filter.aim(signal.LowPass, p[3], 0.9, 0)
+	steps := signal.Exp2(p[0] - 1)
+	level := signal.DB(p[5])
 	crushed := c.crushed[:len(x)]
 	for i, v := range x {
 		c.clock += p[1] / Rate * c.jitter
@@ -42,7 +42,7 @@ func (c *crusher) Process(x, p []float32, _ *Context) {
 			c.clock -= 1
 			c.held = float32(math.Floor(float64(2*v*steps+0.5))) / steps / 2
 			c.seed = c.seed*1664525 + 1013904223
-			c.jitter = dsp.Exp2(p[2] / 100 * (float32(c.seed>>16)/32768 - 1) * 2)
+			c.jitter = signal.Exp2(p[2] / 100 * (float32(c.seed>>16)/32768 - 1) * 2)
 		}
 		crushed[i] = c.held
 	}

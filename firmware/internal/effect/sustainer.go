@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "sustainer", Title: "Sustainer", Group: "dynamics",
@@ -26,14 +26,14 @@ type sustainer struct {
 	blends, levels   [MaxFrames]float32
 	doubled          [2 * MaxFrames]float32
 	sides            [2]struct {
-		over dsp.Twice
+		over signal.Twice
 		tone tilter
 	}
 }
 
 func (s *sustainer) gains(g, l, r, p []float32) {
 	attack, release := pace(p[1]), pace(p[2])
-	hold, level := pace(30), dsp.DB(p[5])
+	hold, level := pace(30), signal.DB(p[5])
 	for i := range g {
 		// the more it sustains, the harder it sings
 		most := s.most.next(0.44 * p[0])
@@ -53,7 +53,7 @@ func (s *sustainer) voice(side int, x, g, p []float32) {
 	for i := range x {
 		pair := s.doubled[2*i : 2*i+2]
 		for j, dry := range pair {
-			pair[j] = blend(dsp.Tanh(v.tone.process(dry*g[i])), dry, s.blends[i])
+			pair[j] = blend(signal.Tanh(v.tone.process(dry*g[i])), dry, s.blends[i])
 		}
 	}
 	v.over.Down(x, s.doubled[:])

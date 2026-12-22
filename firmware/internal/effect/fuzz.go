@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "fuzz", Title: "Sustain Fuzz", Group: "drive",
@@ -15,9 +15,9 @@ func init() {
 // and a high pass. Mids fills the scoop, for a band that would drown it.
 type fuzz struct {
 	drive
-	coupling, between, round, lows, highs dsp.OnePole
-	gain, gain2, tone, mids               dsp.Smooth
-	first, last                           dsp.Bend
+	coupling, between, round, lows, highs signal.OnePole
+	gain, gain2, tone, mids               signal.Smooth
+	first, last                           signal.Bend
 }
 
 func newFuzz() Block {

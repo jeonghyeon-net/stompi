@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	right := sweepSync
@@ -21,13 +21,13 @@ func init() {
 type dual struct {
 	echo
 	cuts  [2]cuts
-	lines [2]*dsp.Delay
+	lines [2]*signal.Delay
 	heads [2]head
-	cross dsp.Smooth
+	cross signal.Smooth
 }
 
 func newDual() *dual {
-	return &dual{lines: [2]*dsp.Delay{newLine(1), newLine(1)}}
+	return &dual{lines: [2]*signal.Delay{newLine(1), newLine(1)}}
 }
 
 func (d *dual) ProcessStereo(l, r, p []float32, c *Context) {
@@ -42,8 +42,8 @@ func (d *dual) ProcessStereo(l, r, p []float32, c *Context) {
 	for i := range l {
 		left, right := d.heads[0].read(d.lines[0]), d.heads[1].read(d.lines[1])
 		back, turn := d.back(), d.cross.Next(cross)*(right-left)
-		d.lines[0].Write(dsp.Bound(d.cuts[0].cut(l[i] + back*(left+turn))))
-		d.lines[1].Write(dsp.Bound(d.cuts[1].cut(r[i] + back*(right-turn))))
+		d.lines[0].Write(signal.Bound(d.cuts[0].cut(l[i] + back*(left+turn))))
+		d.lines[1].Write(signal.Bound(d.cuts[1].cut(r[i] + back*(right-turn))))
 		l[i], r[i] = d.mix2(l[i], r[i], left, right)
 	}
 	d.update(len(l))

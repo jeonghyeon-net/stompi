@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // ampCircuit is what tells one built-in amp from another.
@@ -51,16 +51,16 @@ type amplifier struct {
 	ready              bool
 	knobs              [12]float32
 	front, back        [4]section // before the tubes and after the power amp, for those that aim them
-	treble             dsp.OnePole
-	gain, bright       dsp.Smooth
-	over               dsp.Quad
+	treble             signal.OnePole
+	gain, bright       signal.Smooth
+	over               signal.Quad
 	stages             []tubeStage
 	pots               [3]float32 // treble, mid, bass, from 0 to 1
 	tone               toneStack
 	power              powerAmp
-	transformer, width dsp.OnePole
-	load               dsp.SVF
-	depth, level       dsp.Smooth
+	transformer, width signal.OnePole
+	load               signal.SVF
+	depth, level       signal.Smooth
 	buf                [4 * MaxFrames]float32
 }
 
@@ -87,14 +87,14 @@ func onePole(hz float32) float32 {
 // the same way, since a tone stack alone does little once the tubes after it
 // clip. The pot of the bass turns in ratios.
 func (a *amplifier) eq(bass, mid, treble float32) {
-	a.pots = [3]float32{treble / 100, mid / 100, dsp.Exp2(5 * (bass/100 - 1))}
-	a.back[0].aim(dsp.LowShelf, 200, 0.7071, a.voice[0]+0.18*(bass-50))
-	a.back[1].aim(dsp.Bell, 650, 0.6, a.voice[1]+0.14*(mid-50))
-	a.back[2].aim(dsp.HighShelf, 2200, 0.7071, a.voice[2]+0.12*(treble-50))
+	a.pots = [3]float32{treble / 100, mid / 100, signal.Exp2(5 * (bass/100 - 1))}
+	a.back[0].aim(signal.LowShelf, 200, 0.7071, a.voice[0]+0.18*(bass-50))
+	a.back[1].aim(signal.Bell, 650, 0.6, a.voice[1]+0.14*(mid-50))
+	a.back[2].aim(signal.HighShelf, 2200, 0.7071, a.voice[2]+0.12*(treble-50))
 }
 
 // presence leaves the highs of the power amp less in its hands.
-func (a *amplifier) presence(db float32) { a.back[3].aim(dsp.HighShelf, 3500, 0.7071, db) }
+func (a *amplifier) presence(db float32) { a.back[3].aim(signal.HighShelf, 3500, 0.7071, db) }
 
 func (a *amplifier) Process(x, p []float32, _ *Context) {
 	// the knobs glide, by the block, since what one adds here another takes away
@@ -108,7 +108,7 @@ func (a *amplifier) Process(x, p []float32, _ *Context) {
 		}
 	}
 	s := a.set(a, knobs)
-	level := dsp.DB(s.level + a.trim)
+	level := signal.DB(s.level + a.trim)
 	if !a.ready {
 		a.ready = true
 		a.gain.Value, a.bright.Value, a.depth.Value, a.level.Value = s.gain, s.bright, s.depth, level
@@ -154,7 +154,7 @@ func runSections(all *[4]section, x []float32) {
 }
 
 // tubeStage is a tube at work. Its curve is x/√(1+x²/k²), whose mean between two
-// frames, which folds back fewer harmonics (see dsp.SoftClip), needs only their
+// frames, which folds back fewer harmonics (see signal.SoftClip), needs only their
 // two square roots.
 type tubeStage struct {
 	ampTube
@@ -206,7 +206,7 @@ func tubeCurve(x, x1, s1, up, down float32) (y, s float32) {
 // it works, and recovers.
 type powerAmp struct {
 	rise, fall       float32
-	drive, bias, sag dsp.Smooth
+	drive, bias, sag signal.Smooth
 	used             float32
 	x1, s1           float32
 }
@@ -241,7 +241,7 @@ func (w *powerAmp) run(buf []float32, s *ampSettings) {
 }
 
 // taper turns a knob from 0 to 100 into a gain between two levels in dB.
-func taper(v, least, most float32) float32 { return dsp.DB(between(v, least, most)) }
+func taper(v, least, most float32) float32 { return signal.DB(between(v, least, most)) }
 
 func between(v, least, most float32) float32 { return least + v/100*(most-least) }
 

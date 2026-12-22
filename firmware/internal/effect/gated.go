@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("gated-reverb", "Gated Reverb", "Big and then suddenly gone", newGated,
@@ -29,7 +29,7 @@ func newGated() space {
 func (g *gated) play(l, r, p []float32, _ *Context) {
 	seconds := float32(len(l)) / Rate
 	hold := p[0] / 1000
-	if g.open += seconds; g.attack.next(l, r, dsp.DB(p[2])) {
+	if g.open += seconds; g.attack.next(l, r, signal.DB(p[2])) {
 		g.open = 0
 	}
 	g.first.play(l, r, 0.7)
@@ -39,7 +39,7 @@ func (g *gated) play(l, r, p []float32, _ *Context) {
 		// what the tank loses meanwhile is made up for, so that a flat
 		// burst is flat
 		db := 40*g.open + 0.3*p[3]*(along-0.5)
-		level = 0.9 * dsp.DB(min(db, 15))
+		level = 0.9 * signal.DB(min(db, 15))
 	}
 	speed := seconds / 0.002
 	if level < g.level {
@@ -60,7 +60,7 @@ func (a *attack) next(l, r []float32, threshold float32) bool {
 		loud = max(loud, v, -v, r[i], -r[i])
 	}
 	seconds := float32(len(l)) / Rate
-	a.fast = max(loud, a.fast*dsp.Exp2(-seconds/0.012))
+	a.fast = max(loud, a.fast*signal.Exp2(-seconds/0.012))
 	struck := a.fast > threshold && a.fast > 1.5*a.slow && a.since > 0.06
 	a.slow += min(seconds/0.03, 1) * (a.fast - a.slow)
 	if a.since += seconds; struck {

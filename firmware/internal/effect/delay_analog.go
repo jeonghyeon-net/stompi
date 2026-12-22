@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -25,14 +25,14 @@ func init() {
 type analog struct {
 	echo
 	cuts
-	line        *dsp.Delay
+	line        *signal.Delay
 	reel        reel
-	steep       [2]dsp.SVF
-	press, let  dsp.Envelope
+	steep       [2]signal.SVF
+	press, let  signal.Envelope
 	lfo         lfo
-	depth, bend dsp.Smooth
+	depth, bend signal.Smooth
 	preamp      preamp
-	still       dsp.DCBlocker
+	still       signal.DCBlocker
 }
 
 func newAnalog() Block {
@@ -51,14 +51,14 @@ func (a *analog) Process(x, p []float32, c *Context) {
 	a.tune(p[4], min(p[5]*clock, 12000))
 	top := 1.3 * a.most.hz
 	a.steep[1].Tune(top, 0.6)
-	driven, depth := a.preamp.drive(x, dsp.DB(p[6])), p[8]/100
+	driven, depth := a.preamp.drive(x, signal.DB(p[6])), p[8]/100
 	bend := depth * min(0.15*a.reel.at, 0.008*Rate/max(p[7], 0.7))
 	for i, in := range x {
 		at := a.reel.next(a.time)
-		wave := dsp.Sine(a.lfo.next(p[7]))
+		wave := signal.Sine(a.lfo.next(p[7]))
 		if i%16 == 0 {
 			// the filter breathes with the clock
-			a.steep[0].Tune(min(top*dsp.Exp2(-3*a.depth.Next(depth)*wave), 14000), 0.6)
+			a.steep[0].Tune(min(top*signal.Exp2(-3*a.depth.Next(depth)*wave), 14000), 0.6)
 		}
 		y := ago(a.line, at+follow(&a.bend, bend)*(1+wave))
 		y, _, _ = a.steep[0].Process(y)
@@ -68,7 +68,7 @@ func (a *analog) Process(x, p []float32, c *Context) {
 		s := a.cut(driven[i] + a.back()*y)
 		s, _, _ = a.steep[1].Process(s)
 		s /= float32(math.Sqrt(float64(a.press.Next(s) + 0.0005)))
-		a.line.Write(2 * dsp.Tanh(0.5*s))
+		a.line.Write(2 * signal.Tanh(0.5*s))
 		x[i] = a.mix(in, y)
 	}
 	a.update(len(x))

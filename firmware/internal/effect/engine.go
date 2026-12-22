@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // Engine is what the audio loop runs for each block: the chain, the bypass,
@@ -29,7 +29,7 @@ type Engine struct {
 	level       float32 // of the chain, which dips while it is changed
 	wet, volume float32 // follow the bypass and the mute
 	l, r, dry   [MaxFrames]float32
-	gain        [2]dsp.Smooth
+	gain        [2]signal.Smooth
 	ctx         Context
 	mean, most  float32
 	loudest     float32
@@ -41,7 +41,7 @@ type change struct {
 }
 
 func NewEngine() *Engine {
-	e := &Engine{level: 1, wet: 1, volume: 1, gain: [2]dsp.Smooth{{Value: 1}, {Value: 1}}}
+	e := &Engine{level: 1, wet: 1, volume: 1, gain: [2]signal.Smooth{{Value: 1}, {Value: 1}}}
 	e.SetTempo(120)
 	e.SetGains(0, 0)
 	return e
@@ -75,8 +75,8 @@ func (e *Engine) SetMono(on bool) { e.mono.Store(on) }
 // SetGains sets how much louder the guitar comes in and the sound goes out,
 // in dB.
 func (e *Engine) SetGains(in, out float32) {
-	e.gains[0].Store(math.Float32bits(dsp.DB(in)))
-	e.gains[1].Store(math.Float32bits(dsp.DB(out)))
+	e.gains[0].Store(math.Float32bits(signal.DB(in)))
+	e.gains[1].Store(math.Float32bits(signal.DB(out)))
 }
 
 // Faults counts the blocks in which the chain made a number that is not one.
@@ -87,7 +87,7 @@ func (e *Engine) Faults() uint64 { return e.faults.Load() }
 // in both channels. listen gets the input first.
 func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	defer e.measure(time.Now(), len(frames)/2)
-	dsp.FlushDenormals()
+	signal.FlushDenormals()
 	n := min(len(frames)/2, MaxFrames)
 	l, r, dry := e.l[:n], e.r[:n], e.dry[:n]
 	in, out := math.Float32frombits(e.gains[0].Load()), math.Float32frombits(e.gains[1].Load())
@@ -228,10 +228,10 @@ func towards(v, target, step float32) float32 {
 func limit(y float32) float32 {
 	const knee, room = 0.89, 0.11
 	if y > knee {
-		return knee + room*dsp.Tanh((y-knee)/room)*0.999
+		return knee + room*signal.Tanh((y-knee)/room)*0.999
 	}
 	if y < -knee {
-		return -knee - room*dsp.Tanh((-y-knee)/room)*0.999
+		return -knee - room*signal.Tanh((-y-knee)/room)*0.999
 	}
 	return y
 }

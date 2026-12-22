@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -32,15 +32,15 @@ type sitar struct {
 	follower
 	strings                 [6]resonator
 	retune                  retune
-	low                     dsp.OnePole
-	soft                    dsp.OnePole
-	nasal                   dsp.SVF
-	buzz, at, in, gain, wet dsp.Smooth
+	low                     signal.OnePole
+	soft                    signal.OnePole
+	nasal                   signal.SVF
+	buzz, at, in, gain, wet signal.Smooth
 }
 
 func newSitar() *sitar {
-	s := &sitar{follower: newFollower(), buzz: dsp.Smooth{Value: 0.6}, at: dsp.Smooth{Value: 2500},
-		gain: dsp.Smooth{Value: 0.7}, wet: dsp.Smooth{Value: 1}}
+	s := &sitar{follower: newFollower(), buzz: signal.Smooth{Value: 0.6}, at: signal.Smooth{Value: 2500},
+		gain: signal.Smooth{Value: 0.7}, wet: signal.Smooth{Value: 1}}
 	s.low.Tune(80)
 	s.soft.Tune(3000)
 	s.times(1, 200)
@@ -89,7 +89,7 @@ func (s *sitar) ProcessStereo(l, r, p []float32, _ *Context) {
 			out[j&1] += s.strings[j].next(pluck, 1)
 		}
 		gain, wet := 1.4*up*s.gain.Next(p[4]/100), s.wet.Next(p[6]/100)
-		l[i] = blend(l[i], 0.3*l[i]+0.6*y+gain*dsp.Tanh(out[0]+0.4*out[1]), wet)
-		r[i] = blend(r[i], 0.3*r[i]+0.6*y+gain*dsp.Tanh(out[1]+0.4*out[0]), wet)
+		l[i] = blend(l[i], 0.3*l[i]+0.6*y+gain*signal.Tanh(out[0]+0.4*out[1]), wet)
+		r[i] = blend(r[i], 0.3*r[i]+0.6*y+gain*signal.Tanh(out[1]+0.4*out[0]), wet)
 	}
 }

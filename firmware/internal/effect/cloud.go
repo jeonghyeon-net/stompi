@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -22,7 +22,7 @@ func init() {
 // tank. Frozen, it takes nothing new in, and its grains play what it holds
 // for ever.
 type cloud struct {
-	tape   [2]*dsp.Ring
+	tape   [2]*signal.Ring
 	grains [12]grainOfCloud
 	wait   float32 // frames until the next grain
 	held   int     // frames taken in since it was frozen
@@ -44,7 +44,7 @@ const (
 func newCloud() space {
 	s := &cloud{chance: drift{seed: 9}, tank: newTank(40, 150)}
 	for i := range s.tape {
-		s.tape[i] = dsp.NewRing((cloudScatter + 2) * Rate)
+		s.tape[i] = signal.NewRing((cloudScatter + 2) * Rate)
 	}
 	for i := range s.grains {
 		s.grains[i].age = 1

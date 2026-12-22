@@ -3,7 +3,7 @@ package effect
 import (
 	"math"
 
-	"github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -26,11 +26,11 @@ const notches = 24
 // than another. Hiss goes with it, by a low pass that closes as the
 // note dies away.
 type hum struct {
-	notch [notches]dsp.Section
+	notch [notches]signal.Section
 	knobs [4]float32 // Hz, how many, how deep, Hz wide
 	hiss  ease
 	peak  float32
-	top   dsp.SVF
+	top   signal.SVF
 }
 
 // tune moves the notches a slab on to where the knobs are.
@@ -47,7 +47,7 @@ func (h *hum) tune(to [4]float32, frames int) {
 	h.knobs = to
 	for n := range h.notch {
 		hz := to[0] * float32(n+1)
-		curve := dsp.Notch(hz, hz/to[3], to[2]*min(max(to[1]-float32(n), 0), 1))
+		curve := signal.Notch(hz, hz/to[3], to[2]*min(max(to[1]-float32(n), 0), 1))
 		if first {
 			h.notch[n].Set(curve)
 		} else {
@@ -57,14 +57,14 @@ func (h *hum) tune(to [4]float32, frames int) {
 }
 
 func (h *hum) Process(x, p []float32, _ *Context) {
-	var all [notches]*dsp.Section
+	var all [notches]*signal.Section
 	for n := range all {
 		all[n] = &h.notch[n]
 	}
 	for rest := x; len(rest) > 0; {
 		n := min(len(rest), slab)
 		h.tune([4]float32{50 + 10*float32(choice(p[0], 2)), p[1], p[2] / 100, p[3]}, n)
-		dsp.Filter(rest[:n], all[:min(int(h.knobs[1])+1, notches)]...)
+		signal.Filter(rest[:n], all[:min(int(h.knobs[1])+1, notches)]...)
 		rest = rest[n:]
 	}
 	release := pace(60)
@@ -75,7 +75,7 @@ func (h *hum) Process(x, p []float32, _ *Context) {
 	for i, y := range x {
 		// from 23 kHz down to 700 Hz, an octave for every 3 dB
 		open := 14.5 + (ride(&h.peak, louder(y, y), release)-h.hiss.next(hiss))/3
-		h.top.Tune(dsp.Exp2(min(max(open, 9.5), 14.5)), math.Sqrt2/2)
+		h.top.Tune(signal.Exp2(min(max(open, 9.5), 14.5)), math.Sqrt2/2)
 		x[i], _, _ = h.top.Process(y)
 	}
 }

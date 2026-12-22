@@ -1,6 +1,6 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/dsp"
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	db := func(name, title string, least, most, normal float32) Param {
@@ -31,10 +31,10 @@ type tilt struct {
 func (t *tilt) Process(x, p []float32, _ *Context) {
 	const flat = 0.7071
 	t.lean.aim(p[0], p[1])
-	t.low.aim(dsp.LowShelf, 130, flat, p[2])
-	t.high.aim(dsp.HighShelf, 2500, flat, p[3])
-	t.air.aim(dsp.HighShelf, 7000, 0.5, p[4])
-	level := dsp.DB(p[5])
+	t.low.aim(signal.LowShelf, 130, flat, p[2])
+	t.high.aim(signal.HighShelf, 2500, flat, p[3])
+	t.air.aim(signal.HighShelf, 7000, 0.5, p[4])
+	level := signal.DB(p[5])
 	for i := range x {
 		x[i] = t.lean.process(x[i]) * t.level.next(level)
 	}
@@ -44,7 +44,7 @@ func (t *tilt) Process(x, p []float32, _ *Context) {
 // tilter is a filter of first order that turns the lows down by as many dB
 // as the highs up. Its pole moves with the gain, so that the pivot stays.
 type tilter struct {
-	split   dsp.OnePole
+	split   signal.OnePole
 	db      ease
 	hz      glide
 	to      float32
