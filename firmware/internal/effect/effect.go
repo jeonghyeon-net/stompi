@@ -89,13 +89,16 @@ func register(k *Kind) { kinds[k.Name] = k }
 // Find returns the kind with a name.
 func Find(name string) *Kind { return kinds[name] }
 
-// Kinds returns every kind, by group and title.
+// Kinds returns every kind, by group and title, and those that need a file last
+// in their group.
 func Kinds() []*Kind {
 	all := make([]*Kind, 0, len(kinds))
 	for _, k := range kinds {
 		all = append(all, k)
 	}
-	slices.SortFunc(all, func(a, b *Kind) int { return cmp.Or(cmp.Compare(a.Group, b.Group), cmp.Compare(a.Title, b.Title)) })
+	slices.SortFunc(all, func(a, b *Kind) int {
+		return cmp.Or(cmp.Compare(a.Group, b.Group), cmp.Compare(min(len(a.Files), 1), min(len(b.Files), 1)), cmp.Compare(a.Title, b.Title))
+	})
 	return all
 }
 
