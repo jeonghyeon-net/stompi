@@ -5,11 +5,14 @@
 }
 
 .ways button {
-  font-size: min(var(--title), 6vw);
   min-height: var(--touch);
   color: var(--dim);
   text-align: left;
   transition: color var(--quick);
+}
+
+.ways :first-child {
+  flex: none;
 }
 
 .ways [aria-pressed="true"] {

@@ -80,7 +80,7 @@
 
 .note b {
   position: relative;
-  font-size: clamp(120px, min(28vh, 50vw), 230px);
+  font-size: clamp(110px, min(23vh, 50vw), 230px);
   font-weight: 600;
   line-height: 0.9;
   letter-spacing: -0.03em;
@@ -196,4 +196,23 @@
 .silence[aria-pressed="true"] {
   background: var(--text);
   color: var(--background);
+}
+
+/* The word is enough. */
+@media (width < 360px) {
+  .settings {
+    grid-template-columns: 1fr auto;
+  }
+
+  .tuner .exact {
+    grid-template-columns: 44px 1fr 44px;
+  }
+
+  .silence {
+    padding: 0 18px;
+  }
+
+  .silence .icon {
+    display: none;
+  }
 }

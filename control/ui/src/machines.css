@@ -337,6 +337,10 @@
 }
 
 @media (width < 360px) {
+  .faders b {
+    letter-spacing: -0.05em;
+  }
+
   .microphones button {
     min-width: 0;
     padding-inline: 1px;
