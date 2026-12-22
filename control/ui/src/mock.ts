@@ -52,9 +52,8 @@ const presets = Array.from({ length: 128 }, (_, index) => {
   const name = index < last || (last && named[index]?.[0]) ? (named[index]?.[0] ?? `Song ${index + 1}`) : "";
   return name && mode("long") ? `${long} ${index + 1}`.slice(0, 60 + (index % 9)) : name;
 });
-const gear = presets.map((name, index) => ({
-  kinds: name ? (named[index]?.[1] || named[index % 3][1]).split(" ").filter((kind) => kind && index !== 14) : [],
-}));
+const planned = (place: number) =>
+  presets[place] ? (named[place]?.[1] || named[place % 3][1]).split(" ").filter((kind) => kind && place !== 14) : [];
 const boards: Record<string, () => ReturnType<typeof block>[]> = {
   Crunch: () => [
     block("noise-gate", {}, false),
@@ -68,7 +67,7 @@ const boards: Record<string, () => ReturnType<typeof block>[]> = {
   Captured: () => [
     block("wah", { mode: 2, pedal: 60 }),
     block("neural-amp-modeler", {}, true, "Bright crunch.nam"),
-    block("neural-amp-modeler", {}, true, files[7].name),
+    block("neural-amp-modeler", {}, true, files[7]?.name ?? ""),
     block("impulse-response", {}, true, "4x12 V30.wav"),
     block("parametric-equalizer", { cut1: 80, gain1: 4, frequency2: 420, gain2: -6, gain3: 5, gain4: 3, cut2: 12000 }),
     block("looper"),
@@ -79,7 +78,20 @@ const boards: Record<string, () => ReturnType<typeof block>[]> = {
     block("shimmer"),
   ],
 };
-const board = (place: number) => boards[named[place]?.[0]]?.() ?? gear[place].kinds.map((kind) => block(kind));
+const cabinets = [1, 9, 3, 0, 12, 0, 11, 0, 0, 2, 10];
+const board = (place: number) =>
+  boards[named[place]?.[0]]?.() ??
+  planned(place).map((kind) => block(kind, kind === "speaker-cabinet" ? { type: cabinets[place % 11] } : {}));
+const look = (one: ReturnType<typeof block>) => ({
+  off: !one.on,
+  file: one.file,
+  choice: kinds.find(({ name }) => name === one.kind)?.params[0]?.choices?.length ? (one.values[0] ?? 0) : 0,
+});
+/** What a preset looks like: a pedal of before tells only the kinds. */
+const pictured = (chain: ReturnType<typeof block>[]) => ({
+  kinds: chain.map(({ kind }) => kind),
+  looks: mode("before") ? [] : chain.map(look),
+});
 const every = named[12][1].trim().split(" ");
 const start = () =>
   much === undefined ? (last ? board(2) : []) : Array.from({ length: much }, (_, index) => block(every[index % 8]));
@@ -142,8 +154,11 @@ const files: Saved[] = mode("empty")
         };
       }),
     ];
+const gear = presets.map((_, place) => pictured(board(place)));
 const waiting: (() => void)[] = [];
+let version = 0;
 const wake = () => {
+  version++;
   for (const next of waiting.splice(0)) next();
   return {};
 };
@@ -161,8 +176,10 @@ Object.assign(states, {
 });
 async function* stream<State>(get: () => State) {
   for (;;) {
+    const seen = version;
     yield get();
-    await new Promise<void>((next) => waiting.push(next));
+    // or something changed while the app took it
+    if (seen === version) await new Promise<void>((next) => waiting.push(next));
   }
 }
 /** The knobs that change nothing, as the pedal tells them: some of them. */
@@ -180,7 +197,11 @@ const rigNow = () => ({
   late: mode("late"),
   chain: rig.chain.map((block) => ({ ...block, values: [...block.values], idle: rest(block) })),
 });
-const find = (blockId: number) => rig.chain.findIndex((block) => block.id === blockId);
+const find = (blockId: number) => {
+  const place = rig.chain.findIndex((block) => block.id === blockId);
+  if (place < 0) throw new ConnectError("no such block", Code.FailedPrecondition);
+  return place;
+};
 let tuner = { on: false, reference: 440, mute: true };
 let watchers = 0;
 let bypass = mode("bypass");
@@ -267,7 +288,7 @@ export const transport = createRouterTransport(
       save: (request) =>
         edit(() => {
           presets[request.place] = request.name;
-          gear[request.place] = { kinds: rig.chain.map((block) => block.kind) };
+          gear[request.place] = pictured(rig.chain);
           rig.preset = request.place;
           rig.changed = false;
         }),
