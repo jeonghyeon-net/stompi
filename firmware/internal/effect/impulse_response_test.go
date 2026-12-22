@@ -171,19 +171,11 @@ func TestTrueStereo(t *testing.T) {
 	}
 }
 
-func rms(x []float32) float64 {
-	var s float64
-	for _, v := range x {
-		s += float64(v) * float64(v)
-	}
-	return math.Sqrt(s / float64(len(x)))
-}
-
 func TestCabinetFormats(t *testing.T) {
 	k := Find("impulse-response")
 	in := guitar(2, 82.4, 196, 329.6)
 	// before a file it leaves the sound alone
-	if out := play(k.New(), k, in, nil); peak(out) != peak(in) || rms(out) != rms(in) {
+	if out := play(k.New(), k, in, nil); peak(out) != peak(in) || rootMeanSquare(out) != rootMeanSquare(in) {
 		t.Error("it changes the sound before it loads a file")
 	}
 	var levels []float64
@@ -210,7 +202,7 @@ func TestCabinetFormats(t *testing.T) {
 			t.Errorf("%s: with knobs turned at random it reaches %.2f", name, p)
 		}
 		out = play(loaded(t, file), k, in, nil)
-		levels = append(levels, 20*math.Log10(rms(out)))
+		levels = append(levels, 20*math.Log10(rootMeanSquare(out)))
 	}
 	// the same cabinet at any rate and in any format is as loud
 	for _, l := range levels {
@@ -266,13 +258,13 @@ func TestCabinetLoudness(t *testing.T) {
 		cabinetIR(48000, 6000, 0.4)[:200], // very short
 	} {
 		out := play(loaded(t, encode(ir, 48000, 3, 32, 1, false)), k, in, nil)
-		levels = append(levels, 20*math.Log10(rms(out)))
+		levels = append(levels, 20*math.Log10(rootMeanSquare(out)))
 	}
 	var mean float64
 	for _, l := range levels {
 		mean += l / float64(len(levels))
 	}
-	t.Logf("levels %.2f dB, the guitar %.2f dB", levels, 20*math.Log10(rms(in)))
+	t.Logf("levels %.2f dB, the guitar %.2f dB", levels, 20*math.Log10(rootMeanSquare(in)))
 	for _, l := range levels {
 		if math.Abs(l-mean) > 1 {
 			t.Errorf("the cabinets come out at %.2f dB", levels)

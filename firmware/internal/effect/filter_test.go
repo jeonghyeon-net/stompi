@@ -23,7 +23,7 @@ func init() {
 func TestFilterLoudness(t *testing.T) {
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
 	for _, name := range filters {
-		if db := 20 * math.Log10(rms(run(t, name, in, 120, nil))/rms(in)); math.Abs(db) > 3 {
+		if db := 20 * math.Log10(rootMeanSquare(run(t, name, in, 120, nil))/rootMeanSquare(in)); math.Abs(db) > 3 {
 			t.Errorf("%s changes the level by %.1f dB", name, db)
 		}
 	}

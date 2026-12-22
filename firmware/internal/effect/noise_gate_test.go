@@ -14,7 +14,7 @@ func TestGate(t *testing.T) {
 	k := Find("noise-gate")
 	values := map[string]float32{"threshold": -60, "hysteresis": 6, "hold": 20, "release": 150, "range": -60}
 	set := with(k, values)
-	gain := func(x, y []float32) float64 { return 20 * math.Log10(rms(y)/rms(x)) }
+	gain := func(x, y []float32) float64 { return 20 * math.Log10(rootMeanSquare(y)/rootMeanSquare(x)) }
 	// with the threshold at -60 dB and the hysteresis at 6 dB: a note above
 	// opens it, and one below the threshold less the hysteresis is cut by
 	// the range

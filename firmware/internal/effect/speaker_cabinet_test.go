@@ -32,7 +32,7 @@ func TestSpeaker(t *testing.T) {
 	for b, name := range boxNames {
 		for m, mic := range micNames {
 			out := play(k.New(), k, in, with(k, map[string]float32{"type": float32(b), "microphone": float32(m)}))
-			if d := 20 * math.Log10(rms(out)/rms(in)); math.Abs(d) > 3 {
+			if d := 20 * math.Log10(rootMeanSquare(out)/rootMeanSquare(in)); math.Abs(d) > 3 {
 				t.Errorf("%s with a %s is %.1f dB louder than the guitar", name, mic, d)
 			}
 		}

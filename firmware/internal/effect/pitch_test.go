@@ -286,7 +286,7 @@ func TestSynth(t *testing.T) {
 func TestDetuneSides(t *testing.T) {
 	k := Find("detune")
 	l := strum(2, 110, 164.8, 220)
-	r, alone := append([]float32(nil), l...), rms(l)
+	r, alone := append([]float32(nil), l...), rootMeanSquare(l)
 	b := k.New().(Stereo)
 	for i := 0; i+64 <= len(l); i += 64 {
 		b.ProcessStereo(l[i:i+64], r[i:i+64], k.Defaults(), &Context{})
@@ -298,7 +298,7 @@ func TestDetuneSides(t *testing.T) {
 	for i := range l {
 		l[i] = 0.5 * (l[i] + r[i])
 	}
-	if db := 20 * math.Log10(rms(l)/alone); db < -3 || db > 3 {
+	if db := 20 * math.Log10(rootMeanSquare(l)/alone); db < -3 || db > 3 {
 		t.Errorf("in mono it is %.1f dB louder", db)
 	}
 }
@@ -328,7 +328,7 @@ func TestFreezeHolds(t *testing.T) {
 	x := append(strum(1, notes...), make([]float32, 20*Rate)...)
 	y := playWith(k, k.New(), x, 120, map[string]float32{"hold": 1, "motion": 0, "tone": 5000})
 	late := y[len(y)-3*Rate:]
-	if a, b := rms(y[3*Rate:6*Rate]), rms(late); b < 0.01 || math.Abs(20*math.Log10(a/b)) > 0.2 {
+	if a, b := rootMeanSquare(y[3*Rate:6*Rate]), rootMeanSquare(late); b < 0.01 || math.Abs(20*math.Log10(a/b)) > 0.2 {
 		t.Errorf("held at %.3f, then at %.3f", a, b)
 	}
 	if stray, cents, wobble := judge(late, 1, notes...); stray > -30 || cents > 3 || wobble > 0.3 {

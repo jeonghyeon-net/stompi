@@ -101,7 +101,7 @@ func TestForeignFiles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if out := play(load(t, "neural-amp-modeler", data), k, in, nil); rms(out) < 1e-4 {
+		if out := play(load(t, "neural-amp-modeler", data), k, in, nil); rootMeanSquare(out) < 1e-4 {
 			t.Errorf("%s is silent", name)
 		}
 	}
@@ -113,7 +113,7 @@ func TestForeignFiles(t *testing.T) {
 			return
 		}
 		t.Logf("%s: %v", name, err)
-		if out := play(b, k, in, nil); math.Abs(rms(out)-rms(in)) > 1e-6 {
+		if out := play(b, k, in, nil); math.Abs(rootMeanSquare(out)-rootMeanSquare(in)) > 1e-6 {
 			t.Errorf("%s: the sound does not go through", name)
 		}
 	}
@@ -132,12 +132,12 @@ func TestNAMMix(t *testing.T) {
 	in := guitar(2, 110, 220)
 	at := func(mix float32) float64 {
 		_, b := a2(t)
-		return rms(play(b, k, in, func(_ int, p []float32) { p[k.index("mix")], p[k.index("input")] = mix, -24 }))
+		return rootMeanSquare(play(b, k, in, func(_ int, p []float32) { p[k.index("mix")], p[k.index("input")] = mix, -24 }))
 	}
 	if dry, half, wet := at(0), at(50), at(100); half < 1.2*max(dry, wet) {
 		t.Errorf("dry %.3f, wet %.3f, both %.3f", dry, wet, half)
-	} else if d := math.Abs(dry - rms(in)); d > 1e-3 {
-		t.Errorf("without the model it is %.3f, not %.3f", dry, rms(in))
+	} else if d := math.Abs(dry - rootMeanSquare(in)); d > 1e-3 {
+		t.Errorf("without the model it is %.3f, not %.3f", dry, rootMeanSquare(in))
 	}
 }
 

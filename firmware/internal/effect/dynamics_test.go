@@ -155,7 +155,7 @@ func TestLinked(t *testing.T) {
 			}
 		}
 		l, r = both(k.New(), k, testSound, quiet, nil)
-		if db := 20 * math.Log10(rms(l)/rms(r)); db < 25 {
+		if db := 20 * math.Log10(rootMeanSquare(l)/rootMeanSquare(r)); db < 25 {
 			t.Errorf("%s: sides 40 dB apart come out %.1f dB apart", name, db)
 		}
 	}
@@ -233,7 +233,7 @@ func TestSwell(t *testing.T) {
 	out := play(k.New(), k, in, with(k, map[string]float32{"attack": 400, "curve": 0}))
 	level := func(x []float32, seconds float64) float64 {
 		at := int(seconds * Rate)
-		return rms(x[at : at+Rate/50])
+		return rootMeanSquare(x[at : at+Rate/50])
 	}
 	for _, pick := range []float64{0, 1} {
 		early := level(out, pick+0.02) / level(in, pick+0.02)
@@ -274,7 +274,7 @@ func TestHum(t *testing.T) {
 	for i := range noise {
 		noise[i] = 0.001 * (testSound[i%2000] + testSound[(i*7919)%20000])
 	}
-	if db := 20 * math.Log10(rms(play(k.New(), k, noise, nil))/rms(noise)); db > -6 {
+	if db := 20 * math.Log10(rootMeanSquare(play(k.New(), k, noise, nil))/rootMeanSquare(noise)); db > -6 {
 		t.Errorf("hiss changes by %.1f dB", db)
 	}
 	in := append(sine(120, 0.3, Rate), make([]float32, Rate/2)...)

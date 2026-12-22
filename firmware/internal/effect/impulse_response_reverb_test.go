@@ -124,7 +124,7 @@ func TestLongImpulse(t *testing.T) {
 		if peak(x[:16]) < 0.01*peak(x) {
 			t.Error("it comes late")
 		}
-		if rms(x[8*Rate:9*Rate]) == 0 {
+		if rootMeanSquare(x[8*Rate:9*Rate]) == 0 {
 			t.Error("it is cut short")
 		}
 		if want == nil {

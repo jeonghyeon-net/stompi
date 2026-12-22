@@ -105,8 +105,8 @@ func TestAmps(t *testing.T) {
 	for name := range gains {
 		k := Find(name)
 		out := play(k.New(), k, in, nil)
-		alone := 20 * math.Log10(rms(out)/rms(in))
-		both := 20 * math.Log10(rms(play(cabinet.New(), cabinet, out, nil))/rms(in))
+		alone := 20 * math.Log10(rootMeanSquare(out)/rootMeanSquare(in))
+		both := 20 * math.Log10(rootMeanSquare(play(cabinet.New(), cabinet, out, nil))/rootMeanSquare(in))
 		clean, dirty := harmonicsOf(k, 220, 0.1, driven(name, 0)), harmonicsOf(k, 220, 0.1, driven(name, 100))
 		t.Logf("%-8s %5.1f dB, into the cabinet %5.1f; harmonics %6.1f to %5.1f dB", name, alone, both, clean, dirty)
 		if math.Abs(alone) > 2 || math.Abs(both) > 3 {
@@ -196,7 +196,7 @@ func TestSag(t *testing.T) {
 	out := play(k.New(), k, in, with(k, map[string]float32{"sag": 100}))
 	level := func(from float64) float64 {
 		n := int(from * Rate)
-		return 20 * math.Log10(rms(out[n:n+Rate/50]))
+		return 20 * math.Log10(rootMeanSquare(out[n:n+Rate/50]))
 	}
 	if d := level(0.505) - level(0.9); d < 2 {
 		t.Errorf("a loud note falls by only %.1f dB", d)

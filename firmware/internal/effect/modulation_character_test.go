@@ -47,7 +47,7 @@ func TestModulationStereo(t *testing.T) {
 		for i := range d {
 			d[i] = l[i] - r[i]
 		}
-		if wide := rms(d) / rms(l); name != "tremolo" && wide < 0.1 {
+		if wide := rootMeanSquare(d) / rootMeanSquare(l); name != "tremolo" && wide < 0.1 {
 			t.Errorf("%s: the sides differ by %.3f only", name, wide)
 		}
 		if _, r = sidesOf(t, name, in, none, Frames, nil); peak(r) > 1e-6 {
@@ -63,7 +63,7 @@ func TestModulationSizes(t *testing.T) {
 		want, _ := sidesOf(t, name, in, in, Frames, nil)
 		for _, size := range []int{1, 7, 100, 256} {
 			got, _ := sidesOf(t, name, in, in, size, nil)
-			if a, b := rms(got), rms(want); peak(got) > 4 || a > 1.5*b || a < b/1.5 {
+			if a, b := rootMeanSquare(got), rootMeanSquare(want); peak(got) > 4 || a > 1.5*b || a < b/1.5 {
 				t.Errorf("%s: %d frames at a time make %.3f, 64 make %.3f", name, size, a, b)
 			}
 		}

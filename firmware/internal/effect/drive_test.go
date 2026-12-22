@@ -60,7 +60,7 @@ func TestLoudness(t *testing.T) {
 					}
 				}
 			})
-			d := 20 * math.Log10(rms(out)/rms(in))
+			d := 20 * math.Log10(rootMeanSquare(out)/rootMeanSquare(in))
 			if *table {
 				t.Logf("%s %d: %.1f dB", name, c, d)
 			}
@@ -162,8 +162,8 @@ func TestFace(t *testing.T) {
 		t.Errorf("the sustain fuzz at a low volume still makes harmonics, but they are %.1f dB", s)
 	}
 	// starved of bias, it gates a quiet note
-	starved := rms(settled(k, 200, 0.01, map[string]float32{"bias": 0}))
-	fed := rms(settled(k, 200, 0.01, map[string]float32{"bias": 100}))
+	starved := rootMeanSquare(settled(k, 200, 0.01, map[string]float32{"bias": 0}))
+	fed := rootMeanSquare(settled(k, 200, 0.01, map[string]float32{"bias": 100}))
 	if d := 20 * math.Log10(fed/starved); d < 12 {
 		t.Errorf("a starved bias takes only %.1f dB off a quiet note", d)
 	}
@@ -185,7 +185,7 @@ func TestVelcro(t *testing.T) {
 		in[i] += 1e-4 * float32(math.Sin(float64(i*i)))
 	}
 	out := play(k.New(), k, in, with(k, map[string]float32{"squeal": 100}))
-	if note, rest := rms(out[Rate/2:Rate]), peak(out[Rate+Rate/2:]); note < 0.02 || rest > 1e-4 {
+	if note, rest := rootMeanSquare(out[Rate/2:Rate]), peak(out[Rate+Rate/2:]); note < 0.02 || rest > 1e-4 {
 		t.Errorf("it plays at %.3f and rests at %.6f", note, rest)
 	}
 }
@@ -195,7 +195,7 @@ func TestTube(t *testing.T) {
 	k := Find("tube")
 	quiet, loud := sine(220, 0.02, Rate), sine(220, 0.4, Rate/2)
 	out := play(k.New(), k, append(append(append([]float32(nil), quiet...), loud...), quiet...), with(k, map[string]float32{"sag": 100}))
-	before, just, later := rms(out[Rate/2:Rate]), rms(out[3*Rate/2+Rate/50:3*Rate/2+Rate/10]), rms(out[2*Rate:])
+	before, just, later := rootMeanSquare(out[Rate/2:Rate]), rootMeanSquare(out[3*Rate/2+Rate/50:3*Rate/2+Rate/10]), rootMeanSquare(out[2*Rate:])
 	if 20*math.Log10(before/just) < 6 || 20*math.Log10(later/just) < 3 {
 		t.Errorf("a quiet note is at %.4f, just after a loud one %.4f, and then %.4f", before, just, later)
 	}
