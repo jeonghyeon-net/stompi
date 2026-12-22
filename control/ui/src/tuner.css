@@ -103,7 +103,7 @@
   bottom: 10%;
   left: calc(100% + 12px);
   font-size: 0.2em;
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .says b {
@@ -142,7 +142,12 @@
 }
 
 .says p {
-  opacity: 0.65;
+  color: var(--soft);
+}
+
+.ok :is(.says p, .note sub) {
+  color: inherit;
+  opacity: 1;
 }
 
 .low .says b,
