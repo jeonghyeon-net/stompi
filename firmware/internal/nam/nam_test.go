@@ -266,3 +266,62 @@ func TestShared(t *testing.T) {
 		t.Error("the weights are there twice")
 	}
 }
+
+// A model of another rate plays alike in blocks of any size, a few frames
+// late, and is at rest after silence. Its gain at the lows is that of the same
+// model at the rate of the pedal, as a filter of one frame has no other.
+func TestRates(t *testing.T) {
+	for _, rate := range []int{22050, 44100, 88200, 96000, 192000} {
+		data := fmt.Appendf(nil, `{"version":"0.5.4","architecture":"ConvNet","config":{"channels":1,"dilations":[1],"batchnorm":false,"activation":"ReLU"},"weights":[0, 1, 2, 0.5, -1.5],"sample_rate":%d}`, rate)
+		m, err := Load(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// a ConvNet that does nothing but halve what is above -2
+		in := make([]float32, 4800)
+		for i := range in {
+			in[i] = float32(0.5 * math.Sin(2*math.Pi*200*float64(i)/Rate))
+		}
+		var want []float32
+		for _, frames := range []int{32, 16, 64, 7, 300} {
+			m.Reset()
+			x := slices.Clone(in)
+			for n := 0; n < len(x); n += frames {
+				m.Process(x[n:min(n+frames, len(x))], nil)
+			}
+			if want == nil {
+				want = x
+			}
+			if !slices.Equal(x, want) {
+				t.Errorf("%d Hz: blocks of %d play otherwise", rate, frames)
+			}
+		}
+		late, sign := m.Delay()
+		if late > 12 || sign != 1 {
+			t.Errorf("%d Hz: %d frames late, sign %g", rate, late, sign)
+		}
+		peak := slices.Max(want[2400:]) - m.Rest(0)
+		if math.Abs(float64(peak)-0.25) > 0.002 || math.Abs(float64(m.Rest(0))+0.5) > 1e-6 {
+			t.Errorf("%d Hz: it reaches %g from a rest of %g", rate, peak, m.Rest(0))
+		}
+		m.Reset()
+		silence := make([]float32, 480)
+		m.Process(silence, nil)
+		for _, v := range silence {
+			if d := math.Abs(float64(v - m.Rest(0))); d > 1e-4 {
+				t.Fatalf("%d Hz: silence plays %g, not %g", rate, v, m.Rest(0))
+			}
+		}
+	}
+}
+
+func FuzzLoad(f *testing.F) {
+	for _, name := range []string{"slimmable", "convolution", "linear"} {
+		data, err := os.ReadFile("testdata/" + name + ".nam")
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(data[:min(len(data), 4000)])
+	}
+	f.Fuzz(func(t *testing.T, data []byte) { _, _ = Load(data) })
+}

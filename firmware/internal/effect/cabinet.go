@@ -11,23 +11,36 @@ func init() {
 		About: "A real cabinet captured as an impulse response, from TONE3000",
 		Files: "impulses",
 		New:   func() Block { return &cabinet{} },
+		// presets keep the knobs by their order: new ones go to the end
 		Params: []Param{
 			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12, Default: 0},
-			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 500, Default: 20, Log: true},
-			{Name: "high", Title: "High cut", Unit: "Hz", Min: 2000, Max: 20000, Default: 20000, Log: true},
-			{Name: "mix", Title: "Mix", Unit: "%", Min: 0, Max: 100, Default: 100},
+			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 1200, Default: 20, Log: true},
+			{Name: "high", Title: "High cut", Unit: "Hz", Min: 1500, Max: 20000, Default: 20000, Log: true},
+			percentKnob("mix", "Mix", 0, 100),
+			{Name: "resonance", Title: "Resonance", Unit: "dB", Min: -12, Max: 12},
+			{Name: "presence", Title: "Presence", Unit: "dB", Min: -12, Max: 12},
+			percentKnob("distance", "Distance", 0, 0),
+			{Name: "delay", Title: "Delay", Unit: "ms", Max: 100},
+			{Name: "length", Title: "Length", Unit: "%", Min: 1, Max: 100, Default: 100, Log: true},
+			switchKnob("phase", "Phase", 0, "as recorded", "minimum"),
+			switchKnob("polarity", "Polarity", 0, "normal", "inverted"),
 		}})
 }
 
 // cabinet plays the sound through the impulse response of a speaker cabinet
-// and a microphone. The responses are made as loud as each other on load.
+// and a microphone, one for each side when the file is stereo. The responses
+// are made as loud as each other on load. Distance moves the microphone away:
+// it takes the lows that a close one adds, and the highs that the air takes.
 type cabinet struct {
-	convolver       *dsp.Convolver
-	started         bool
-	gain, mix       dsp.Smooth
-	low, high       dsp.Smooth // log2 of Hz
-	lowCut, highCut dsp.SVF
-	dry             [MaxFrames]float32
+	responses
+	low, high  [2]section
+	resonance  [2]section
+	presence   [2]section
+	near, air  [2]section
+	gain, mix  ease
+	mixes      [MaxFrames]float32
+	gains      [MaxFrames]float32
+	dry, right [MaxFrames]float32
 }
 
 func (c *cabinet) Load(_ string, data []byte) error {
@@ -35,31 +48,81 @@ func (c *cabinet) Load(_ string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	c.convolver = dsp.NewConvolver(h[0], 0)
+	c.load(h, len(h[0])+Rate/10, func(h []float32, p []float32) []float32 {
+		if p[0] < 100 { // it fades out over the last half
+			h = h[:max(int(p[0]/100*float32(len(h))), 16)]
+			half := len(h) / 2
+			for i := range half {
+				h[len(h)-1-i] *= curve(float32(i) / float32(half))
+			}
+		}
+		if choice(p[1], 2) == 1 {
+			h = dsp.MinimumPhase(h)
+		}
+		return append(make([]float32, int(p[2]*Rate/1000)), h...)
+	}, 100, 0, 0)
 	return nil
 }
 
+func (c *cabinet) stereo() bool { return len(c.play) == 2 }
+
 func (c *cabinet) Process(x, p []float32, _ *Context) {
-	if c.convolver == nil {
+	if len(c.play) == 0 {
 		return
 	}
-	gain, mix := dsp.DB(p[0]), p[3]/100
-	low, high := float32(math.Log2(float64(p[1]))), float32(math.Log2(float64(p[2])))
-	if !c.started {
-		c.started = true
-		c.gain.Value, c.mix.Value, c.low.Value, c.high.Value = gain, mix, low, high
+	if !c.stereo() {
+		c.process(p, x)
+		return
 	}
-	c.lowCut.Tune(float32(math.Exp2(float64(c.low.Value))), math.Sqrt2/2)
-	c.highCut.Tune(float32(math.Exp2(float64(c.high.Value))), math.Sqrt2/2)
-	dry := c.dry[:len(x)]
-	copy(dry, x)
-	c.convolver.Process(x)
+	r := c.right[:len(x)]
+	copy(r, x)
+	c.process(p, x, r)
+	for i := range x {
+		x[i] = 0.5 * (x[i] + r[i])
+	}
+}
+
+func (c *cabinet) ProcessStereo(l, r, p []float32, _ *Context) { c.process(p, l, r) }
+
+func (c *cabinet) process(p []float32, sides ...[]float32) {
+	c.shape(p[8], p[9], p[7])
+	gain, mix := dsp.DB(p[0]), p[3]/100
+	if choice(p[10], 2) == 1 {
+		gain = -gain
+	}
+	n := len(sides[0])
+	mixes, gains := c.mixes[:n], c.gains[:n]
+	for i := range mixes {
+		mixes[i], gains[i] = c.mix.next(mix), c.gain.next(gain)
+	}
+	for s, x := range sides {
+		dry := c.dry[:n]
+		copy(dry, x)
+		c.play[s].Process(x)
+		c.low[s].aim(highPass, p[1], math.Sqrt2/2, 0)
+		c.high[s].aim(lowPass, p[2], math.Sqrt2/2, 0)
+		c.resonance[s].aim(bell, 90, 1, p[4])
+		c.presence[s].aim(highShelf, 3500, 0.707, p[5])
+		c.near[s].aim(lowShelf, 250, 0.6, -0.12*p[6])
+		c.air[s].aim(highShelf, 3000, 0.5, -0.18*p[6])
+		c.low[s].filter(x, p[1] > 20)
+		c.high[s].filter(x, p[2] < 20000)
+		c.resonance[s].filter(x, p[4] != 0)
+		c.presence[s].filter(x, p[5] != 0)
+		c.near[s].filter(x, p[6] != 0)
+		c.air[s].filter(x, p[6] != 0)
+		for i, v := range x {
+			x[i] = dry[i] + mixes[i]*(gains[i]*v-dry[i])
+		}
+	}
+}
+
+// filter runs over a block, unless it would change nothing.
+func (s *section) filter(x []float32, on bool) {
+	if !on && !s.moving {
+		return
+	}
 	for i, v := range x {
-		_, _, v = c.lowCut.Process(v)
-		v, _, _ = c.highCut.Process(v)
-		m := c.mix.Next(mix)
-		x[i] = c.gain.Next(gain) * (dry[i] + m*(v-dry[i]))
-		c.low.Next(low)
-		c.high.Next(high)
+		x[i] = s.process(v)
 	}
 }

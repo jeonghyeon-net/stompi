@@ -216,3 +216,15 @@ func TestFiles(t *testing.T) {
 		t.Errorf("chain %v", c)
 	}
 }
+
+// A preset may be from before a kind got more knobs.
+func TestOldPreset(t *testing.T) {
+	r := New(effect.NewEngine(), func() {})
+	b := &proto.Block{Id: 1, Kind: "amp", Values: []float32{3}}
+	if _, err := r.slot(b); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(effect.Find("amp").Params); len(b.Values) != n || b.Values[0] != 3 {
+		t.Errorf("values %v of %d knobs", b.Values, n)
+	}
+}

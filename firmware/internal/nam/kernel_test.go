@@ -66,6 +66,24 @@ func TestKernels(t *testing.T) {
 			}
 		}
 	}
+	for inputs := 1; inputs <= 9; inputs++ {
+		f, y := random(1000), make([]float32, tile*4)
+		at, shape := []int32{3, 400}, []run{{4 * 10, int32(inputs)}, {4, 1}}
+		four := (inputs + 3) &^ 3
+		w := random(four + 4)
+		clear(w[inputs:four])
+		clear(w[four+1:])
+		dots(&y[0], 4, &f[0], &at[0], &shape[0], 2, &w[0], &[]float32{0.5}[0])
+		for i := range tile {
+			want := 0.5 + w[four]*f[400+i]
+			for n := range inputs {
+				want += w[n] * f[3+10*i+n]
+			}
+			if d := math.Abs(float64(y[4*i] - want)); d > 1e-5 {
+				t.Fatalf("dots of %d inputs: at %d %g, not %g", inputs, i, y[4*i], want)
+			}
+		}
+	}
 	// a whole layer is its products and activation in turn
 	for rows := 1; rows <= 8; rows++ {
 		step := (rows + 3) &^ 3

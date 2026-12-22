@@ -190,7 +190,12 @@ type part struct {
 }
 
 // Load reads a .nam file and brings the model to rest, as after silence.
-func Load(data []byte) (*Model, error) {
+func Load(data []byte) (m *Model, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			m, err = nil, fmt.Errorf("a broken model: %v", r)
+		}
+	}()
 	data, lists, err := lift(data)
 	if err != nil {
 		return nil, err
@@ -200,7 +205,7 @@ func Load(data []byte) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Model{level: [2]*float32{f.Metadata.InputLevel, f.Metadata.OutputLevel}}
+	m = &Model{level: [2]*float32{f.Metadata.InputLevel, f.Metadata.OutputLevel}}
 	if f.Architecture == "Linear" && l.rate > 0 && l.rate != Rate {
 		// a response needs no rate of its own
 		n, err := newLinear(f.Config, lists[*f.Weights], l.rate/Rate)
@@ -325,6 +330,40 @@ func (m *Model) Loudness() (float32, bool) { return known(m.parts[m.active].loud
 // Rest is what an output of the model plays at rest: its biases make it other
 // than 0.
 func (m *Model) Rest(output int) float32 { return m.parts[m.active].rest[output] }
+
+// Delay finds how many frames after the input the output comes, and whether as
+// it is, 1, or upside down, -1, for a dry sound to be mixed with it. It plays
+// noise for that, and leaves the model at rest.
+func (m *Model) Delay() (frames int, sign float32) {
+	const most, n = 64, 4096
+	x, y, right := make([]float32, n), make([]float32, n), make([]float32, n)
+	seed := uint32(1)
+	for i := range x {
+		seed = seed*1664525 + 1013904223
+		x[i] = 0.05 * float32(int32(seed)) / (1 << 31)
+	}
+	copy(y, x)
+	if m.Outputs() == 1 {
+		right = nil
+	}
+	m.Process(y, right)
+	m.Reset()
+	var best float32
+	sign = 1
+	for d := range most {
+		var sum float32
+		for i := most; i < n; i++ {
+			sum += (y[i] - m.Rest(0)) * x[i-d]
+		}
+		if sum > best || -sum > best {
+			best, frames, sign = max(sum, -sum), d, 1
+			if sum < 0 {
+				sign = -1
+			}
+		}
+	}
+	return frames, sign
+}
 
 // InputLevel is the level in dBu of a full scale input when the model was
 // made, if its file says.

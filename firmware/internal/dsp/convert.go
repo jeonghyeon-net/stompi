@@ -35,18 +35,20 @@ func NewConverter(from, to int) (*Converter, error) {
 	h := make([]float32, c.taps*c.phases)
 	const beta = 7.86
 	cut := least / float64(from) / float64(c.phases) // of half the rate that the phases make
-	var sum float32
 	for i := range h {
 		d := float64(i) - float64(len(h)-1)/2
 		r := d / float64(len(h)) * 2
 		h[i] = float32(math.Sin(math.Pi*cut*d) / d * bessel(beta*math.Sqrt(1-r*r)))
-		sum += h[i]
 	}
 	h = MinimumPhase(h)
 	c.filter = make([]float32, len(h))
 	for p := range c.phases {
+		var sum float32 // each lets a constant pass as it is
 		for k := range c.taps {
-			c.filter[p*c.taps+c.taps-1-k] = h[k*c.phases+p] * float32(c.phases) / sum
+			sum += h[k*c.phases+p]
+		}
+		for k := range c.taps {
+			c.filter[p*c.taps+c.taps-1-k] = h[k*c.phases+p] / sum
 		}
 	}
 	c.past = make([]float32, c.taps+4096)
