@@ -20,11 +20,10 @@ var sources = [5][4]float32{{1, 0, 0, 1}, {0.5, 0.5, 0.5, 0.5}, {1, 0, 1, 0}, {0
 // glides.
 type stereo struct{ mix [4]ease }
 
-func (*stereo) idle(wide bool) []uint32 {
-	if wide {
-		return nil
-	}
-	return []uint32{1, 2} // both sides are the same
+// works says that a width and a source need sides that differ.
+func (*stereo) works(knob int, stereo bool, knobs func(int) float32) bool {
+	source := choice(knobs(2), len(sources))
+	return knob != 1 && knob != 2 || stereo && (knob == 2 || source == 0 || source == 4)
 }
 
 func (s *stereo) ProcessStereo(left, right, knobs []float32, _ *Context) {

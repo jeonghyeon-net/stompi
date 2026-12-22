@@ -12,15 +12,15 @@ func init() {
 		New:   func() Block { return newWah() },
 		Parameters: []Parameter{
 			switchKnob("mode", "Mode", 0, "envelope", "oscillator", "pedal"),
-			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 6},
+			Parameter{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 6}.with("mode", 0),
 			{Name: "low", Title: "Low", Unit: "Hz", Min: 80, Max: 1000, Default: 350, Log: true},
 			{Name: "high", Title: "High", Unit: "Hz", Min: 500, Max: 5000, Default: 2200, Log: true},
 			{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 15, Default: 5, Log: true},
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 1, Max: 50, Default: 5, Log: true},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 1000, Default: 150, Log: true},
-			sweepRate(0.05, 10, 1),
-			sweepSync,
-			percentKnob("pedal", "Pedal", 0, 50),
+			Parameter{Name: "attack", Title: "Attack", Unit: "ms", Min: 1, Max: 50, Default: 5, Log: true}.with("mode", 0),
+			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 1000, Default: 150, Log: true}.with("mode", 0),
+			sweepRate(0.05, 10, 1).with("mode", 1),
+			sweepSync.with("mode", 1),
+			percentKnob("pedal", "Pedal", 0, 50).with("mode", 2),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }

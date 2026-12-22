@@ -1,9 +1,11 @@
 package effect
 
 import (
+	"reflect"
 	"runtime/debug"
 	"sync/atomic"
 	"time"
+	"unsafe"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
@@ -102,8 +104,8 @@ func (c *Chain) Full() float32 {
 	return max(float32(max(all/most, longest))/float32(allowed), touched/caches, Held(c))
 }
 
-// holder is a block that needs so much memory that the pedal may run out of it:
-// how many bytes of what, some of which it may share with others, and how many
+// holder is a block of which the memory is more than it has at first: how many bytes
+// of what, some of which it may share with others, and how many
 // it goes through for each block of sound. It depends on its knobs, and not on
 // what is made already.
 type holder interface {
@@ -117,11 +119,10 @@ func Held(chains ...*Chain) float32 {
 	known, all := map[any]bool{}, 0
 	for _, chain := range chains {
 		for slot, blocks := range chain.blocks {
-			holder, ok := slot.Block.(holder)
-			if !ok {
-				continue
+			memory := map[any]int{slot: slot.size}
+			if holder, ok := slot.Block.(holder); ok {
+				memory, _ = holder.holds(slot.Get)
 			}
-			memory, _ := holder.holds(slot.Get)
 			for what, bytes := range memory {
 				if !known[what] {
 					known[what] = true
@@ -131,6 +132,36 @@ func Held(chains ...*Chain) float32 {
 		}
 	}
 	return float32(all) / float32(debug.SetMemoryLimit(-1)/4)
+}
+
+// weigh counts the bytes of what a block has, and of all that it points to.
+func weigh(value reflect.Value, seen map[unsafe.Pointer]bool) (bytes int) {
+	switch value.Kind() {
+	case reflect.Interface:
+		return weigh(value.Elem(), seen)
+	case reflect.Pointer, reflect.Slice:
+		if value.IsNil() || seen[value.UnsafePointer()] {
+			return 0
+		}
+		seen[value.UnsafePointer()] = true
+		if value.Kind() == reflect.Pointer {
+			return int(value.Type().Elem().Size()) + weigh(value.Elem(), seen)
+		}
+		bytes = value.Cap() * int(value.Type().Elem().Size())
+		fallthrough
+	case reflect.Array:
+		if value.Type().Elem().Kind() < reflect.Array { // numbers
+			return bytes
+		}
+		for i := range value.Len() {
+			bytes += weigh(value.Index(i), seen)
+		}
+	case reflect.Struct:
+		for _, field := range value.Fields() {
+			bytes += weigh(field, seen)
+		}
+	}
+	return bytes
 }
 
 // large is a block that goes through so much memory all the time that the caches

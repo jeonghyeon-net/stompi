@@ -185,24 +185,3 @@ func BenchmarkImpulse(b *testing.B) {
 		}
 	}
 }
-
-// Its width is of no use while a file of one channel plays a sound in mono.
-func TestImpulseIdle(t *testing.T) {
-	left, right := roomResponse(48000, 0.5, 1), roomResponse(48000, 0.5, 2)
-	mono := load(t, "impulse-response-reverb", encode(left, 48000, 3, 32, 1, false))
-	stereo := load(t, "impulse-response-reverb", interleave(left, right, 48000))
-	for name, test := range map[string]struct {
-		blocks []Block
-		idle   int
-	}{
-		"mono": {[]Block{mono}, 1}, "stereo file": {[]Block{stereo}, 0}, "stereo sound": {[]Block{Find("chorus").New(), mono}, 0},
-	} {
-		chain := &Chain{}
-		for _, block := range test.blocks {
-			chain.Slots = append(chain.Slots, &Slot{Block: block})
-		}
-		if idle := chain.Idle(len(test.blocks) - 1); len(idle) != test.idle {
-			t.Errorf("%s: %v do nothing", name, idle)
-		}
-	}
-}

@@ -5,6 +5,7 @@ package effect
 import (
 	"cmp"
 	"slices"
+	"strings"
 )
 
 // Rate is the number of frames a second, the same for every block.
@@ -30,6 +31,20 @@ type Parameter struct {
 	Default  float32
 	Choices  []string // a switch: Min 0, Max len(Choices)-1
 	Log      bool     // a knob for Hz or ms, which turns in ratios
+	needs    need
+}
+
+// need is the switch without which a knob changes nothing, and the choices of it
+// with which it does.
+type need struct {
+	knob    string
+	choices []int
+}
+
+// with has a knob need some choices of a switch.
+func (p Parameter) with(knob string, choices ...int) Parameter {
+	p.needs = need{knob, choices}
+	return p
 }
 
 // Frames is how many frames the audio loop takes at a time.
@@ -107,17 +122,36 @@ type Loader interface {
 	Load(name string, data []byte) error
 }
 
-// Idle returns which knobs of a slot change nothing with the file it plays, or in
-// mono.
-func (c *Chain) Idle(slot int) []uint32 {
-	var block any = c.Slots[slot].Block
+// picky is a block of which some knobs change nothing with the file it plays, in
+// mono, or by how others are, in more ways than a need says.
+type picky interface {
+	works(knob int, stereo bool, knobs func(int) float32) bool
+}
+
+// Idle returns which knobs of a slot change nothing as things are, so that the app
+// does not show them.
+func (c *Chain) Idle(at int) (idle []uint32) {
+	slot := c.Slots[at]
+	var block any = slot.Block
 	if widened, ok := block.(*widened); ok {
 		block = widened.Stereo
 	}
-	if idler, ok := block.(interface{ idle(stereo bool) []uint32 }); ok {
-		return idler.idle(c.stereo(slot))
+	picky, _ := block.(picky)
+	stereo, all := c.stereo(at), slot.Kind.Parameters
+	for i, parameter := range all {
+		works := picky == nil || picky.works(i, stereo, slot.Get)
+		if i+1 < len(all) && strings.HasPrefix(all[i+1].Name, "sync") { // the tempo sets it
+			works = works && slot.Get(i+1) < 0.5
+		}
+		if needs := parameter.needs; needs.knob != "" {
+			other := slices.IndexFunc(all, func(other Parameter) bool { return other.Name == needs.knob })
+			works = works && slices.Contains(needs.choices, choice(slot.Get(other), len(all[other].Choices)))
+		}
+		if !works {
+			idle = append(idle, uint32(i))
+		}
 	}
-	return nil
+	return idle
 }
 
 // Context is what each block may know of the moment.

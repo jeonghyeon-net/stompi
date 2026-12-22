@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect/v2"
@@ -50,8 +51,21 @@ func TestFollow(t *testing.T) {
 			t.Errorf("after a switch of block 3 came %v", block)
 		}
 	}
-	if size := protobuf.Size(state); len(state.Chain) != most || size > 150 {
+	if size := protobuf.Size(state); len(state.Chain) != most || size > 300 {
 		t.Errorf("%d blocks in %d bytes", len(state.Chain), size)
+	}
+	// a switch changes which knobs do anything, and the app hears of it at once
+	ok(rig.Add(background, &proto.AddRequest{Kind: "wah", Replace: 3}))
+	if _, err := chain.Receive(); err != nil {
+		t.Fatal(err)
+	}
+	ok(rig.Set(background, &proto.SetRequest{Id: most + 1, Param: 2, Value: 100})) // which it does not hear of
+	ok(rig.Set(background, &proto.SetRequest{Id: most + 1, Param: 0, Value: 2}))
+	if state, err = chain.Receive(); err != nil {
+		t.Fatal(err)
+	}
+	if block := state.Chain[find(state.Chain, most+1)]; len(block.Values) == 0 || block.Values[0] != 2 || block.Values[2] != 100 || !slices.Equal(block.Idle, []uint32{1, 5, 6, 7, 8}) {
+		t.Errorf("a wah by its pedal: %v", block)
 	}
 
 	kept := version(rig.library.Get())

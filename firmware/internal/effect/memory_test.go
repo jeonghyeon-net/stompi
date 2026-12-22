@@ -65,6 +65,19 @@ func TestHeld(t *testing.T) {
 	runtime.KeepAlive(file)
 }
 
+// The size of a block is what it takes, of every kind.
+func TestWeigh(t *testing.T) {
+	for _, kind := range Kinds() {
+		before := live()
+		slots := []*Slot{NewSlot(1, kind, kind.New(), true, nil), NewSlot(2, kind, kind.New(), true, nil)}
+		taken := (live() - before) / 2
+		if said := slots[1].size; taken > said+said/10+40<<10 || said > taken+taken/10+40<<10 {
+			t.Errorf("%s takes %d KB, %d said", kind.Name, taken>>10, said>>10)
+		}
+		runtime.KeepAlive(slots)
+	}
+}
+
 // What long responses go through counts: twelve of 10 s play on the pedal,
 // and sixteen, also of 3 s, are too much.
 func TestStreamed(t *testing.T) {

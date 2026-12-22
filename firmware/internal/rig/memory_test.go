@@ -94,7 +94,7 @@ func TestMemory(t *testing.T) {
 	}
 	rig.presets[1] = preset
 	if err := rig.load(1); err == nil {
-		t.Error("a preset with 16 long responses is not refused")
+		t.Error("a preset with so many long responses is not refused")
 	}
 	check("nothing", 0, 0, 0)
 	empty()

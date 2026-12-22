@@ -80,6 +80,8 @@ func (c *impulseResponse) Load(_ string, data []byte) error {
 	return c.load(data, impulseResponseRecipe)
 }
 
+func (c *impulseResponse) works(int, bool, func(int) float32) bool { return c.file != nil }
+
 func (c *impulseResponse) stereo() bool { return c.file != nil && len(c.file.channels) > 1 }
 
 func (c *impulseResponse) Process(samples, knobs []float32, _ *Context) {

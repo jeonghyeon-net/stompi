@@ -18,7 +18,7 @@ import (
 )
 
 // most is how many blocks a chain may have.
-const most = 16
+const most = 48
 
 func (r *Rig) Add(_ context.Context, request *proto.AddRequest) (*emptypb.Empty, error) {
 	r.mu.Lock()
@@ -98,12 +98,14 @@ func (r *Rig) Set(_ context.Context, request *proto.SetRequest) (*emptypb.Empty,
 	}
 	r.spare()
 	now := r.state.Get()
+	at := find(now.Chain, request.Id)
+	idle := r.chain.Idle(at) // which a switch changes
 	change := r.state.Quietly
-	if !now.Changed || now.Full != full {
+	if !now.Changed || now.Full != full || !slices.Equal(idle, now.Chain[at].Idle) {
 		change = r.state.Change
 	}
 	change(func(state *proto.RigState) {
-		state.Chain[find(state.Chain, request.Id)].Values[request.Param] = slot.Get(int(request.Param))
+		state.Chain[at].Values[request.Param], state.Chain[at].Idle = slot.Get(int(request.Param)), idle
 		state.Changed, state.Full = true, full
 	})
 	return service.Answer(nil)

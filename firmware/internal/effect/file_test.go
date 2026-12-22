@@ -20,7 +20,7 @@ func knobs(t *testing.T, kind *Kind, load func(knob string) Block, values map[st
 			slot := NewSlot(1, kind, block, true, knobs)
 			slot.Warm()
 			ready(block)
-			return heard(slot)
+			return heard(&Chain{Slots: []*Slot{slot}})
 		}
 		if len(parameter.Choices) > 0 {
 			var all []sound
@@ -63,30 +63,14 @@ func contains(all []string, text string) bool {
 // ready waits until a block has made the responses that its knobs ask for.
 func ready(block Block) {
 	var responses *responses
-	switch made := block.(type) {
-	case *impulseResponse:
-		responses = &made.responses
-	case *widened:
-		responses = &made.Stereo.(*impulseResponseReverb).responses
-	default:
-		return
+	if made, ok := block.(*widened); ok {
+		if reverb, ok := made.Stereo.(*impulseResponseReverb); ok {
+			responses = &reverb.responses
+		}
+	} else if cabinet, ok := block.(*impulseResponse); ok {
+		responses = &cabinet.responses
 	}
-	for responses.busy && responses.ready.Load() == nil {
+	for responses != nil && responses.busy && responses.ready.Load() == nil {
 		time.Sleep(time.Millisecond)
 	}
-}
-
-// heard plays the test sound through a slot.
-func heard(slot *Slot) sound {
-	slot.level = 1
-	chain := &Chain{Slots: []*Slot{slot}}
-	n := len(testSound)
-	both := append(append([]float32(nil), testSound...), testSound...)
-	for at := 0; at < n; at += Frames {
-		to := min(at+Frames, n)
-		if left, right := both[at:to], both[n+at:n+to]; !chain.Process(left, right, &Context{Tempo: 120}) {
-			copy(right, left)
-		}
-	}
-	return hear(both)
 }

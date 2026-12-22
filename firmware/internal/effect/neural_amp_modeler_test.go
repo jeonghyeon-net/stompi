@@ -5,7 +5,6 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
-	"slices"
 	"testing"
 )
 
@@ -207,27 +206,6 @@ func TestAmplifierDoesNotClick(t *testing.T) {
 		t.Logf("%s from %g to %g: %.3g, against %.3g and %.3g", test.name, test.from, test.to, turned, before, after)
 		if turned > 1.1*max(before, after) {
 			t.Errorf("turning %s from %g to %g makes a step of %.3g, against %.3g and %.3g", test.name, test.from, test.to, turned, before, after)
-		}
-	}
-}
-
-// The app dims the knobs that change nothing with a model.
-func TestNeuralAmpModelerIdle(t *testing.T) {
-	size, err := os.ReadFile("../neural-amp-modeler/testdata/slimmable.nam")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, test := range map[string]struct {
-		block Block
-		idle  []uint32
-	}{
-		"no file":       {Find("neural-amp-modeler").New(), nil},
-		"with levels":   {withLevel(t, `"output_level_dbu": 12.3, `), []uint32{13, 14}},
-		"with knobs":    {load(t, "neural-amp-modeler", []byte(captured)), []uint32{2, 3, 11, 12}},
-		"in many sizes": {load(t, "neural-amp-modeler", size), []uint32{2, 11, 12, 13, 14}},
-	} {
-		if idle := (&Chain{Slots: []*Slot{{Block: test.block}}}).Idle(0); !slices.Equal(idle, test.idle) {
-			t.Errorf("%s: %v do nothing, not %v", name, idle, test.idle)
 		}
 	}
 }

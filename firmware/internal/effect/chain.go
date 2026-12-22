@@ -2,10 +2,12 @@ package effect
 
 import (
 	"math"
+	"reflect"
 	"runtime"
 	"slices"
 	"sync/atomic"
 	"time"
+	"unsafe"
 )
 
 // fade is how long a block takes to come in or go out, in frames: 10 ms,
@@ -28,6 +30,7 @@ type Slot struct {
 	parameters []atomic.Uint32 // float32 bits
 	values     []float32       // for Process
 	dry        [2][MaxFrames]float32
+	size       int     // of the block in memory, as it came
 	level      float32 // of the block against its input, going towards on
 	gone       atomic.Bool
 	apart      int // frames until the sides are the same again for the twin
@@ -52,6 +55,7 @@ func NewSlot(id uint32, kind *Kind, block Block, on bool, values []float32) *Slo
 		slot.Set(i, v)
 	}
 	slot.on.Store(on)
+	slot.size = weigh(reflect.ValueOf(&slot.Block).Elem(), map[unsafe.Pointer]bool{})
 	return slot
 }
 

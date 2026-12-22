@@ -12,9 +12,9 @@ func init() {
 		New:   func() Block { return wide(newRotary()) },
 		Parameters: []Parameter{
 			switchKnob("speed", "Speed", 1, "slow", "fast", "brake"),
-			{Name: "slow", Title: "Slow", Unit: "Hz", Min: 0.2, Max: 3, Default: 0.8, Log: true},
-			{Name: "fast", Title: "Fast", Unit: "Hz", Min: 3, Max: 12, Default: 6.7, Log: true},
-			{Name: "ramp", Title: "Ramp", Unit: "s", Min: 0.1, Max: 8, Default: 1, Log: true},
+			Parameter{Name: "slow", Title: "Slow", Unit: "Hz", Min: 0.2, Max: 3, Default: 0.8, Log: true}.with("speed", 0),
+			Parameter{Name: "fast", Title: "Fast", Unit: "Hz", Min: 3, Max: 12, Default: 6.7, Log: true}.with("speed", 1),
+			Parameter{Name: "ramp", Title: "Ramp", Unit: "s", Min: 0.1, Max: 8, Default: 1, Log: true}.with("speed", 0, 1),
 			{Name: "balance", Title: "Drum / horn", Unit: "%", Min: -100, Max: 100},
 			{Name: "distance", Title: "Distance", Unit: "cm", Min: 25, Max: 100, Default: 40, Log: true},
 			spreadKnob(50),

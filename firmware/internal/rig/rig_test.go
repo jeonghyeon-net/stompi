@@ -444,6 +444,45 @@ func TestDifference(t *testing.T) {
 	}
 }
 
+// The longest chain, of light blocks, plays, and comes back from a preset.
+func TestLongest(t *testing.T) {
+	context, ok := context.Background(), check(t)
+	folder := t.TempDir()
+	rig, engine, _ := open(t, folder)
+	kinds := []string{"boost", "tilt", "level", "ping-pong", "graphic-equalizer", "tremolo", "noise-gate", "exciter"}
+	for i := range most {
+		ok(rig.Add(context, &proto.AddRequest{Kind: kinds[i%len(kinds)], Place: most}))
+	}
+	if _, err := rig.Add(context, &proto.AddRequest{Kind: "level"}); err == nil {
+		t.Error("one more is not refused")
+	}
+	sounds := func(engine *effect.Engine) {
+		t.Helper()
+		loudest := int32(0)
+		for n := range 2000 {
+			frames := make([]int32, 2*effect.Frames)
+			for i := range effect.Frames {
+				frames[2*i] = int32((n*effect.Frames+i)%200-100) << 21
+			}
+			engine.Run(frames, func([]float32) {})
+			loudest = max(loudest, slices.Max(frames))
+		}
+		if loudest < 1<<24 || engine.Faults() > 0 {
+			t.Errorf("the loudest is %d, with %d faults", loudest, engine.Faults())
+		}
+	}
+	sounds(engine)
+	ok(rig.Save(context, &proto.SaveRequest{Place: 9, Name: "Longest"}))
+	before := rig.state.Get()
+	t.Logf("%.2f full, %d bytes", before.Full, protobuf.Size(before))
+	rig.later.Write()
+	again, engine, _ := open(t, folder)
+	if state := again.state.Get(); state.Preset != 9 || !slices.EqualFunc(state.Chain, before.Chain, func(one, other *proto.Block) bool { return protobuf.Equal(one, other) }) {
+		t.Errorf("after a start: %v", state)
+	}
+	sounds(engine)
+}
+
 // A chain that is too much is refused, and the one before plays on.
 func TestFull(t *testing.T) {
 	context, ok := context.Background(), check(t)

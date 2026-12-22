@@ -36,6 +36,11 @@ type talkBox struct {
 	morph, size, quality, in, out, wet signal.Smooth
 }
 
+// works says that nothing moves from a vowel to the same one.
+func (*talkBox) works(knob int, _ bool, knobs func(int) float32) bool {
+	return knob != 2 && knob < 7 || choice(knobs(0), len(vowels)) != choice(knobs(1), len(vowels))
+}
+
 func newTalkBox() *talkBox {
 	talkBox := &talkBox{motion: newMotion(), quality: signal.Smooth{Value: 10}, in: signal.Smooth{Value: 10}, out: signal.Smooth{Value: makeup(10)}, wet: signal.Smooth{Value: 1}}
 	for i := range talkBox.from {

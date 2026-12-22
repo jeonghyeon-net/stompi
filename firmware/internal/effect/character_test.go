@@ -114,7 +114,14 @@ func (m *mean) value() float64 { return m.sum / max(m.count, 1) }
 // out is heard from between the speakers, and side by side as in headphones.
 func through(kind *Kind, knobs []float32) sound {
 	chain := &Chain{Slots: []*Slot{NewSlot(1, kind, kind.New(), true, knobs)}}
-	chain.Slots[0].level = 1
+	return heard(chain)
+}
+
+// heard plays the test sound through a chain that is on.
+func heard(chain *Chain) sound {
+	for _, slot := range chain.Slots {
+		slot.level = 1
+	}
 	n := len(testSound)
 	both := append(slices.Clone(testSound), testSound...)
 	for at := 0; at < n; at += Frames {

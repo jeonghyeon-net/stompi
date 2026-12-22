@@ -3,7 +3,6 @@ package effect
 import (
 	"errors"
 	"math"
-	"slices"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/neural-amp-modeler"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
@@ -93,22 +92,27 @@ func (a *neuralAmpModeler) memory(knob func(int) float32) [][]float32 {
 	return a.model.Memory(sizes[choice(knob(3), len(sizes))])
 }
 
-// idle depends on what the model came with: sizes, knobs and levels.
-func (a *neuralAmpModeler) idle(bool) (knobs []uint32) {
+// works depends on what the model came with: sizes, knobs and levels.
+func (a *neuralAmpModeler) works(knob int, _ bool, knobs func(int) float32) bool {
 	if a.model == nil {
-		return nil
+		return false
 	}
 	_, loudness := a.model.Loudness()
 	_, input := a.model.InputLevel()
 	_, output := a.model.OutputLevel()
-	for knob, works := range map[uint32]bool{2: loudness || output, 3: a.model.Sizes() > 1, 11: input, 12: input || output,
-		13: a.model.Knobs() > 0, 14: a.model.Knobs() > 1} {
-		if !works {
-			knobs = append(knobs, knob)
-		}
+	switch knob {
+	case 2:
+		return loudness || output
+	case 3:
+		return a.model.Sizes() > 1
+	case 11:
+		return input
+	case 12: // full scale, for what is calibrated
+		return input && choice(knobs(11), 2) == 1 || output && choice(knobs(2), 3) == 2
+	case 13, 14:
+		return a.model.Knobs() > knob-13
 	}
-	slices.Sort(knobs)
-	return knobs
+	return true
 }
 
 func (a *neuralAmpModeler) sleeps() bool { return a.model != nil && a.model.Follows() }

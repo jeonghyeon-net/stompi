@@ -212,6 +212,7 @@
       "ignoreRegExpList": [
         "/\\bkv\\.DB\\b|\\bstompi\\.db2?\\b/g",
         "/\\b(math|cmplx)\\.\\w+/g",
+        "/\\.Elem\\(\\)/g",
         "/\\b(\\w+\\.\\w*Config|TLSConfig|TLSClientConfig)\\b/g",
         "/\\b(os|path|filepath|fs)\\.\\w+|\\.(IsDir|Info)\\(\\)/g"
       ],
