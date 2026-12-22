@@ -67,7 +67,7 @@ export function Board() {
   };
   return (
     <>
-      <section class="page board" classList={{ crowded: chain.length > 24 }}>
+      <section class="page board" classList={{ crowded: chain.length > 20 }}>
         <Show when={live()}>
           <Playing />
         </Show>
@@ -184,22 +184,21 @@ function Playing() {
 /** The preset, to read from afar while the feet play. */
 function Live() {
   return (
-    <header class="live" classList={{ long: presetName(playing()).length > 24 }} aria-live="polite">
-      <div>
-        <Show when={playing() >= 0}>
-          <b>{playing() + 1}</b>
-        </Show>
-        <h1 class="short">{presetName(playing())}</h1>
-      </div>
-      {/* Always as high, so that nothing moves under the foot */}
-      <div class="state">
-        <Show
-          when={soundState()?.bypass}
-          fallback={rigState()?.late && <small class="late">Too much for the pedal: turn something off</small>}
-        >
-          <Bypassed />
-        </Show>
-      </div>
+    // always as high, so that nothing moves under the foot
+    <header class="live" classList={{ long: presetName(playing()).length > 14 }} aria-live="polite">
+      <Show when={playing() >= 0}>
+        <b>{playing() + 1}</b>
+      </Show>
+      <h1 class="short">{presetName(playing())}</h1>
+      <Show when={playing() >= 0 && rigState()?.changed}>
+        <small class="edited">Edited</small>
+      </Show>
+      <Show
+        when={soundState()?.bypass}
+        fallback={rigState()?.late && <small class="late">Too much for the pedal: turn something off</small>}
+      >
+        <Bypassed />
+      </Show>
     </header>
   );
 }

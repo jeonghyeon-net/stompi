@@ -11,6 +11,7 @@ import "./grid.css";
 
 const touch = 44;
 const usual = 1.2; // times as high as wide is most of the gear
+const lamp = 8; // points under the gear while the feet play
 
 type Room = { width: number; height: number; line: number };
 /** How wide the names need to be: for the longest word, and for all of them on two lines, and on one. */
@@ -32,7 +33,7 @@ function arrange(count: number, { width, height, line }: Room, { word, half, who
         const big = wide > 150;
         const size = big ? 1.25 : 1;
         const lines = [whole, half].findIndex((long) => long * size < wide - 5) + 1 || 3;
-        const label = name ? lines * line * size + 8 : live() ? 13 : 0;
+        const label = (name ? lines * line * size + 8 : 0) + (live() ? lamp : 0);
         const gap = Math.min(name ? 16 : 10, height / rows / 10);
         const tall = Math.min(height / rows - label - gap, inner * 0.8, height * 0.6);
         const high = Math.min(tall, (wide - 8) * usual);
@@ -43,7 +44,7 @@ function arrange(count: number, { width, height, line }: Room, { word, half, who
   const side = width < 360 ? 6 : 16;
   const named = tries(side, limit(word, 4 * line, 7.5 * line) + 6, true);
   const bare = tries(side, touch, false);
-  const best = named.high < Math.max(32, 0.6 * bare.high) ? bare : named;
+  const best = named.high < Math.max(32, (live() ? 0.8 : 0.6) * bare.high) ? bare : named;
   return { ...best, high: best.tall + best.label + best.gap };
 }
 
@@ -73,16 +74,15 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
     if (!pen || !room().width) return { word: 0, half: 0, whole: 0 };
     pen.font = getComputedStyle(sample).font;
     const wide = (text: string) => pen.measureText(text).width;
-    const lamp = live() ? 14 : 0;
     const names = chain.map((block) => {
       const words = called(block).split(" ");
       const halves = words.map((_, end) =>
-        Math.max(lamp + wide(words.slice(0, end + 1).join(" ")), wide(words.slice(end + 1).join(" "))),
+        Math.max(wide(words.slice(0, end + 1).join(" ")), wide(words.slice(end + 1).join(" "))),
       );
       return {
-        word: Math.max(...words.map((word, index) => wide(word) + (index ? 0 : lamp))),
+        word: Math.max(...words.map(wide)),
         half: Math.min(...halves),
-        whole: lamp + wide(called(block)),
+        whole: wide(called(block)),
       };
     });
     const most = (of: keyof Words) => Math.max(0, ...names.map((name) => name[of]));
@@ -177,11 +177,6 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
       },
     };
   };
-  /** Its lamp and the first word are never apart. */
-  const words = (block: Block) =>
-    called(block)
-      .match(/^(\S*)(.*)$/)
-      ?.slice(1) ?? [];
   return (
     <div class="blocks" classList={{ moving: !!sorting.lifted() }} ref={area}>
       <span class="sample" ref={sample} aria-hidden="true">
@@ -209,15 +204,12 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
               {...tile(block)}
             >
               <Look block={block} />
-              <Show when={layout().name} fallback={live() && <i class="lamp" />}>
+              <Show when={live()}>
+                <i class="lamp" />
+              </Show>
+              <Show when={layout().name}>
                 <span class="short" classList={{ big: layout().big }} style={{ "--lines": layout().lines }}>
-                  <span>
-                    <Show when={live()}>
-                      <i class="lamp" />
-                    </Show>
-                    {words(block)[0]}
-                  </span>
-                  {words(block)[1]}
+                  {called(block)}
                 </span>
               </Show>
             </button>

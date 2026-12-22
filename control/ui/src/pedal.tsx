@@ -55,7 +55,9 @@ export function Levels() {
 export const Bypassed = () => (
   <button type="button" class="pill bypassed" onClick={() => act(() => sound.setBypass({ bypass: false }))}>
     <Icon name="bypass" />
-    Bypassed. Tap to end it
+    <span>
+      Bypassed. <span>Tap to end it</span>
+    </span>
   </button>
 );
 
@@ -224,6 +226,7 @@ function Network() {
                   end={<Icon name="next" />}
                   open={() => {
                     setRefused(false);
+                    setPassword("");
                     setNetwork(name);
                   }}
                 />
@@ -236,6 +239,7 @@ function Network() {
                   placeholder="Password"
                   aria-label={`Password of ${name}`}
                   enterkeyhint="go"
+                  value={password()}
                   ref={(input) => setTimeout(() => input.focus())}
                   onInput={(event) => setPassword(event.currentTarget.value)}
                 />

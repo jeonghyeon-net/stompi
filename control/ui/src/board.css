@@ -42,34 +42,71 @@
 /* The board while the feet play. */
 
 .board header.live {
-  --name: 64px;
-  display: block;
+  flex: none;
+  height: calc(76px + var(--top));
+  min-height: 0;
+  position: relative;
+  padding-top: calc(12px + var(--top));
 }
 
-.live > div {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: var(--name);
-}
-
-.live > .state {
-  height: var(--touch);
-}
-
-.live :is(b, h1) {
+.live > :is(b, h1) {
   font-size: var(--display);
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
-.live.long :is(b, h1) {
+.live.long > :is(b, h1) {
   font-size: var(--headline);
 }
 
-.live b {
+.live > * {
+  flex: none;
+}
+
+.live > h1 {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-block: 0.08em;
+}
+
+.live > b {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--accent);
+}
+
+.live > .edited {
+  color: var(--accent);
+}
+
+/* Under the number, where the name needs the width */
+.live.long > b {
+  min-width: 38px;
+}
+
+.live.long > .edited {
+  position: absolute;
+  bottom: -2px;
+}
+
+.live > .late {
+  flex: 0 0 120px;
+  line-height: 1.2;
+}
+
+.live > .late,
+.live > .bypassed {
+  margin-left: auto;
+}
+
+.live > .bypassed {
+  padding: 0 14px 0 10px;
+  font-size: var(--small);
+  line-height: 1.15;
+  text-align: left;
+}
+
+.live > .bypassed span span {
+  display: block;
 }
 
 /* Here a message has its place, between the last names and the buttons. */
@@ -201,7 +238,7 @@
 }
 
 .live .steps button {
-  min-height: 116px;
+  min-height: 104px;
   align-content: center;
   gap: 6px;
   padding: 8px 12px;
@@ -233,17 +270,18 @@
 }
 
 /* What the feet need least gives way to a long chain, and on a small phone. */
-.crowded .live :is(b, h1) {
+.board.crowded header.live {
+  height: calc(56px + var(--top));
+}
+
+.crowded .live > :is(b, h1) {
   --lines: 1;
   font-size: var(--headline);
 }
 
-.board.crowded header.live {
-  --name: 40px;
-}
-
 .crowded .live .steps button {
-  min-height: 72px;
+  min-height: 60px;
+  padding-block: 6px;
   gap: 0;
 }
 
@@ -310,7 +348,6 @@
 }
 
 .starters {
-  --high: 56px;
   width: 100%;
   max-width: 480px;
   margin-top: 8px;
@@ -331,17 +368,25 @@
   font-weight: 600;
 }
 
-/* As high in each of them */
 .starters .strip {
+  --high: 56px;
+  --side: 0px;
   width: 100%;
-  height: var(--high);
-  justify-content: center;
-  padding: 0;
+  justify-content: safe center;
 }
 
-.starters .gear {
-  flex: none;
-  width: calc(var(--high) * var(--ratio));
+@media (width < 360px) {
+  .board header.live {
+    gap: 8px;
+  }
+
+  .live > .bypassed {
+    padding: 0 12px;
+  }
+
+  .live > .bypassed .icon {
+    display: none;
+  }
 }
 
 @media (height < 640px) {
@@ -354,19 +399,32 @@
   }
 
   .board header.live {
-    --name: 40px;
+    height: calc(60px + var(--top));
   }
 
-  .live :is(b, h1) {
+  .live > :is(b, h1) {
     font-size: var(--headline);
   }
 
+  .live.long > :is(b, h1) {
+    font-size: var(--title);
+  }
+
+  /* The last rows of a long chain are as high as a finger. */
+  .crowded header:not(.live) {
+    min-height: calc(48px + var(--top));
+  }
+
   .live .steps button {
-    min-height: 88px;
+    min-height: 80px;
+  }
+
+  .crowded .live .steps button {
+    min-height: 52px;
+    padding-block: 2px;
   }
 
   .starters {
-    --high: 34px;
     gap: 6px;
   }
 
@@ -377,8 +435,9 @@
   }
 
   .starters .strip {
+    --high: 34px;
+    --gap: 5px;
     justify-content: end;
-    gap: 5px;
   }
 }
 

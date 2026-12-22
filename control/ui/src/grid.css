@@ -63,10 +63,6 @@
   font-size: var(--body);
 }
 
-.tile .short > span {
-  white-space: nowrap;
-}
-
 .sample {
   position: absolute;
   visibility: hidden;
@@ -131,7 +127,7 @@
   }
 }
 
-/* Each block is a foot switch: a lamp beside its name says whether it is on. */
+/* Each block is a foot switch: a lamp under it says whether it is on. */
 .lamp {
   display: inline-block;
   width: 7px;
@@ -146,10 +142,11 @@
   box-shadow: none;
 }
 
-.short .lamp {
-  margin-right: 6px;
+.tile > .lamp {
+  flex: none;
+  margin-top: 4px;
 }
 
-.tile > .lamp {
-  margin-top: 5px;
+.tile > .lamp + .short {
+  margin-top: 2px;
 }
