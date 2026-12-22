@@ -203,7 +203,7 @@ export const Treadle = (properties: { place: { x: number; y: number; w: number; 
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-/** What turns behind a window: reels of tape, or the horn of a rotary speaker. */
+/** What turns behind a window: reels of tape, the horn of a rotary speaker, or a tube. */
 export function Window(properties: { face: Face; box: number[]; on: boolean }) {
   const [x, y, width, height] = properties.box;
   const [frame, setFrame] = createSignal(0);
@@ -218,7 +218,14 @@ export function Window(properties: { face: Face; box: number[]; on: boolean }) {
     <Show
       when={horn}
       fallback={
-        <Show when={reels[properties.face.kind]}>
+        <Show
+          when={reels[properties.face.kind]}
+          fallback={
+            <span class="anchor" style={middle}>
+              <Sprite of={`${properties.face.kind}-window`} />
+            </span>
+          }
+        >
           {(reel) => (
             <>
               <For each={reel().at}>

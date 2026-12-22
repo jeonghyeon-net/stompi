@@ -114,6 +114,7 @@ async function* stream<T>(get: () => T) {
     await new Promise<void>((next) => waiting.push(next));
   }
 }
+const rigNow = () => ({ ...rig, chain: rig.chain.map((b) => ({ ...b, values: [...b.values] })) });
 const find = (blockId: number) => rig.chain.findIndex((b) => b.id === blockId);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let tuner = { on: false, reference: 440, mute: true };
@@ -124,7 +125,15 @@ let network = "Home";
 
 export const transport = createRouterTransport((router) => {
   router.service(Rig, {
-    watch: () => stream(() => ({ ...rig, chain: rig.chain.map((b) => ({ ...b, values: [...b.values] })) })),
+    watch: () => stream(rigNow),
+    follow: async function* () {
+      let before = new Map<number, string>();
+      for await (const state of stream(rigNow)) {
+        const now = new Map(state.chain.map((b) => [b.id, JSON.stringify(b)]));
+        yield { ...state, chain: state.chain.map((b) => (before.get(b.id) === now.get(b.id) ? { id: b.id } : b)) };
+        before = now;
+      }
+    },
     watchLibrary: () => stream(() => ({ presets, files, gear })),
     kinds: async () => ({ kinds }),
     add: (q) =>
