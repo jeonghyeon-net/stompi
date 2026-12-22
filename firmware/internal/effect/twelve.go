@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "twelve", Title: "Twelve Strings", Group: "pitch",
 		About: "Turns six strings into twelve",
 		New:   newTwelve, Parameters: []Parameter{
-			percentKnob("octave", "Octave strings", 0, 40),
+			percentKnob("octave", "Octave strings", 0, 35),
 			percentKnob("unison", "Unison strings", 0, 45),
 			{Name: "detune", Title: "Detune", Unit: "cents", Max: 70, Default: 10},
 			{Name: "spread", Title: "Spread", Unit: "ms", Min: 1, Max: 50, Default: 9, Log: true},
@@ -18,19 +18,21 @@ func init() {
 // octave up on the low strings, in unison on the high ones, all a little out
 // of tune and hit a moment later.
 type twelve struct {
-	low, high      pitchTape
-	octave, unison pitchHead
-	split          signal.StateVariable
-	cut            signal.OnePole
-	line           *signal.Delay
-	late           float32
-	up, same       signal.Smooth
-	cents, edge    signal.Smooth
-	drift          drift
+	low, high   pitchTape
+	octave      pitchVoice
+	unison      pitchHead
+	split       signal.StateVariable
+	cut         signal.OnePole
+	line        *signal.Delay
+	late        float32
+	up, same    signal.Smooth
+	cents, edge signal.Smooth
+	drift       drift
 }
 
 func newTwelve() Block {
-	twelve := &twelve{low: newPitchTape(), high: newPitchTape(), line: signal.NewDelay(Rate * 50 / 1000), late: Rate * 9 / 1000, drift: drift{seed: 7}}
+	low := newChordTape()
+	twelve := &twelve{low: low, octave: newPitchVoice(&low), high: newPitchTape(), line: signal.NewDelay(Rate * 50 / 1000), late: Rate * 9 / 1000, drift: drift{seed: 7}}
 	twelve.split.Tune(350, 0.6)
 	twelve.cut.Tune(1500)
 	twelve.low.tune(2)
@@ -43,7 +45,7 @@ func (t *twelve) Process(samples, knobs []float32, _ *Context) {
 		low, _, high := t.split.Process(in)
 		t.low.write(low)
 		t.high.write(high)
-		y := 2.1*t.up.Next(knobs[0]/100)*t.octave.next(&t.low, ratio(12+cents/100)) +
+		y := 2.4*t.up.Next(knobs[0]/100)*t.octave.next(&t.low, ratio(12+cents/100)) +
 			1.8*t.same.Next(knobs[1]/100)*t.unison.next(&t.high, ratio(cents/100))
 		_, edge := t.cut.Process(y)
 		t.line.Write(y + (t.edge.Next(knobs[4]/25)-1)*edge)

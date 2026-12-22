@@ -22,7 +22,7 @@ func init() {
 // does, by the position knob, or by itself whenever a string is picked.
 type treadle struct {
 	tape      pitchTape
-	head      pitchHead
+	voice     pitchVoice
 	at        float32 // from 0, the heel, to 1, the toe
 	way       float32 // from 0 to 1 since the pick
 	onsets    int
@@ -31,7 +31,10 @@ type treadle struct {
 	started   bool
 }
 
-func newBend() Block { return &treadle{tape: newPitchTape(), way: 1} }
+func newBend() Block {
+	tape := newChordTape()
+	return &treadle{tape: tape, voice: newPitchVoice(&tape), way: 1}
+}
 
 func (b *treadle) Process(samples, knobs []float32, _ *Context) {
 	auto := int(knobs[3] + 0.5)
@@ -58,7 +61,7 @@ func (b *treadle) Process(samples, knobs []float32, _ *Context) {
 			b.at = curve(1 - max(2*b.way-1, 1-2*b.way))
 		}
 		semitones := b.semitones.Next(knobs[0] + b.at*(knobs[1]-knobs[0]))
-		samples[i] = b.dry.Next(dry)*in + b.wet.Next(wet)*b.head.next(&b.tape, ratio(semitones))
+		samples[i] = b.dry.Next(dry)*in + b.wet.Next(wet)*b.voice.next(&b.tape, ratio(semitones))
 	}
 	b.tape.tune(ratio(max(knobs[0], knobs[1])))
 }

@@ -13,7 +13,9 @@ import (
 // the sound. The search is that of WSOLA: W. Verhelst, "Overlap-add methods for
 // time-scaling of speech" (2000). When a string is picked the heads
 // jump to the newest sound, where the pick hides it, so that the attack comes
-// within a few milliseconds and only once.
+// within a few milliseconds and only once. One string sounds perfect this way.
+// The strings of a chord have no period in common, so a pitchVoice goes over to
+// their partials where a head would have to jump.
 const (
 	tapeSize  = 4096             // frames
 	coarse    = 8                // frames to one of the copy on which a search begins
@@ -32,6 +34,10 @@ type pitchTape struct {
 	at     int
 	sum    float32
 	low    [2]signal.StateVariable
+
+	partials *signal.Partials // for chords, if any
+	gathered [signal.Stretch]float32
+	count    int // of those
 }
 
 func newPitchTape() pitchTape {
@@ -54,6 +60,13 @@ func (t *pitchTape) write(sample float32) {
 	t.at = (t.at + 1) % tapeSize
 	t.frames[t.at], t.frames[t.at+tapeSize] = sample, sample
 	t.sum += sample
+	if t.partials != nil {
+		t.gathered[t.count] = sample
+		if t.count++; t.count == len(t.gathered) {
+			t.count = 0
+			t.partials.Listen(&t.gathered)
+		}
+	}
 	if t.at%coarse == coarse-1 {
 		i := t.at / coarse
 		t.small[i], t.small[i+tapeSize/coarse] = t.sum, t.sum
@@ -69,6 +82,7 @@ type picks struct {
 	last       float32
 	fast, slow float32 // the power of the highs, now and lately
 	whole      float32 // the power of everything
+	lately     float32 // and the most that it was, forgotten in a while
 	since      int     // frames since a string was last hit
 	gap        int     // and since that counted as a pick
 	onsets     int     // how many there were
@@ -79,6 +93,7 @@ func (p *picks) next(sample float32) {
 	p.last = sample
 	p.fast += 0.03 * (d*d - p.fast)
 	p.whole += 0.003 * (sample*sample - p.whole)
+	p.lately = max(p.whole, p.lately*(1-0.0003))
 	p.since++
 	p.gap++
 	if p.fast > 4*p.slow+1e-9 && p.fast > 0.0035*p.whole {
@@ -115,6 +130,7 @@ type pitchHead struct {
 	alike      float32 // how alike the two sound
 	reach      float32 // how far a slow head falls behind before it jumps
 	onsets     int
+	spent      bool // it would have to jump to where the sound is not alike
 }
 
 func (h *pitchHead) next(tape *pitchTape, ratio float32) float32 {
@@ -123,7 +139,10 @@ func (h *pitchHead) next(tape *pitchTape, ratio float32) float32 {
 	if h.step == 0 {
 		if h.onsets != tape.onsets {
 			h.onsets = tape.onsets
+			h.spent = false
 			h.pick(tape, drift)
+		} else if h.spent {
+			// it runs on for as long as it is still heard
 		} else if drift < 0 {
 			h.up(tape, drift)
 		} else if h.at > nearest+h.reach {
@@ -157,26 +176,32 @@ func runway(drift float32) (frames, fade float32) {
 
 // pick goes to a string just picked.
 func (h *pitchHead) pick(tape *pitchTape, drift float32) {
-	to := float32(nearest + Rate/1000)
+	to := float32(nearest + Rate*7/10000)
 	if drift < 0 {
 		least, _ := runway(drift)
 		to = least + Rate/250
 	}
 	h.reach = Rate / 250
-	if h.at > to+Rate/500 {
+	if h.at > to+Rate/1000 {
 		h.jump(to, 0, onsetFade)
 	}
 }
 
 func (h *pitchHead) up(tape *pitchTape, drift float32) {
 	least, fade := runway(drift)
+	settled := tape.settled()
+	if settled {
+		least -= signal.Stretch * drift
+	}
 	if h.at >= least {
 		return
 	}
 	// not back past a pick, which would sound twice
 	n := int(max(least, Rate/500))
 	back, alike := tape.search(int(h.at), int(h.at), n, min(max(tape.since-n, n), farthest))
-	h.jump(h.at+back, alike, fade)
+	if h.spent = settled && alike < same; !h.spent {
+		h.jump(h.at+back, alike, fade)
+	}
 }
 
 func (h *pitchHead) down(tape *pitchTape, drift float32) {
@@ -186,12 +211,14 @@ func (h *pitchHead) down(tape *pitchTape, drift float32) {
 		return
 	}
 	back, alike := tape.search(int(h.at), 0, nearest-int(h.at), -int(short))
-	if h.reach < farthest && (alike < 0.99 || back < nearest+coarse-h.at) {
+	if h.reach < farthest && (alike < same || back < nearest+coarse-h.at) {
 		h.reach = max(h.reach+Rate/200, h.at-nearest) // a longer jump may fit better
 		return
 	}
 	h.reach = min(max(-back+2*coarse, Rate/250), farthest)
-	h.jump(h.at+back, alike, jumpFade)
+	if h.spent = tape.settled() && alike < same; !h.spent {
+		h.jump(h.at+back, alike, jumpFade)
+	}
 }
 
 // search finds the jump, from least to most frames back, after which the sound

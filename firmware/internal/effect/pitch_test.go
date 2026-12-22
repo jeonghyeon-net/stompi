@@ -8,15 +8,17 @@ import (
 )
 
 func init() {
-	setup("shifter", "feedback", map[string]float32{"mix": 100, "delay": 150})
-	setup("shifter", "fine", map[string]float32{"mix": 100})
+	setup("shifter", "feedback", map[string]float32{"delay": 150})
+	setup("shifter", "second", map[string]float32{"level": 100})
 	setup("bend", "position", map[string]float32{"auto": 0, "toe": 12})
 	setup("bend", "auto", map[string]float32{"heel": 0, "toe": 12, "glide": 350})
 	setup("bend", "mix", map[string]float32{"heel": 12})
 	setup("arpeggio", "rate", map[string]float32{"sync": 0})
 	setup("harmony", "key", map[string]float32{"dry": 0, "voice1": 15})
 	// voices that reach the notes in which the scales differ
-	setup("harmony", "scale", map[string]float32{"dry": 0, "key": 4, "voice1": 13, "voice2": 12, "level1": 100, "level2": 100})
+	setup("harmony", "scale", map[string]float32{"dry": 0, "key": 8, "voice1": 13, "voice2": 12, "level1": 100, "level2": 100})
+	setup("harmony", "level2", map[string]float32{"dry": 40})
+	setup("polyphonic-octave", "attack", map[string]float32{"dry": 0})
 	setup("detune", "left", map[string]float32{"mix": 100, "right": 0, "late": 0, "later": 0})
 	setup("detune", "right", map[string]float32{"mix": 100, "left": 0, "late": 0, "later": 0})
 	setup("detune", "late", map[string]float32{"mix": 100})
@@ -157,11 +159,11 @@ func TestShifter(t *testing.T) {
 		notes                []float64
 	}{
 		{"note", -40, 1, 0.5, []float64{82.4}},
-		{"high note", -30, 1, 0.5, []float64{220}},
-		{"fifth", -34, 1, 1, []float64{82.4, 123.5, 164.8}},
-		{"E", -25, 6, 1, []float64{82.4, 123.5, 164.8, 207.7, 246.9, 329.6}},
-		{"A", -25, 8, 1, []float64{110, 164.8, 220, 277.2}},
-		{"minor seventh", -12, 15, 4.5, []float64{98, 146.8, 174.6, 233.1, 293.7}},
+		{"high note", -40, 1, 0.5, []float64{220}},
+		{"fifth", -38, 1, 0.5, []float64{82.4, 123.5, 164.8}},
+		{"E", -33, 1, 0.5, []float64{82.4, 123.5, 164.8, 207.7, 246.9, 329.6}},
+		{"A", -33, 1, 0.5, []float64{110, 164.8, 220, 277.2}},
+		{"minor seventh", -30, 6, 0.8, []float64{98, 146.8, 174.6, 233.1, 293.7}},
 	} {
 		samples := strum(2, test.notes...)
 		for _, shift := range []float32{-12, -7, -5, -2, -1, 3, 7, 12, 24} {
@@ -207,7 +209,7 @@ func TestPolyphonicOctave(t *testing.T) {
 			settings[name] = 50
 			stray, cents, wobble := judge(playWith(kind, kind.New(), samples, 120, settings), ratio, notes...)
 			t.Logf("%s of %v: %.1f dB astray, %.1f cents off, wobbles %.2f dB", name, notes, stray, cents, wobble)
-			if stray > -12 || cents > 5 || wobble > 1 {
+			if stray > -34 || cents > 1 || wobble > 0.5 {
 				t.Errorf("%s of %v: %.1f dB astray, %.1f cents off, wobbles %.2f dB", name, notes, stray, cents, wobble)
 			}
 		}

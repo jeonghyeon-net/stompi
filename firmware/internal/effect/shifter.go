@@ -10,22 +10,25 @@ func init() {
 	register(&Kind{Name: "shifter", Title: "Pitch Shifter", Group: "pitch",
 		About: "Moves whole chords by up to two octaves",
 		New:   newShifter, Parameters: []Parameter{
-			{Name: "shift", Title: "Shift", Unit: "semitones", Min: -24, Max: 24, Default: 12},
+			{Name: "shift", Title: "Shift", Unit: "semitones", Min: -24, Max: 24, Default: -2},
 			{Name: "fine", Title: "Fine", Unit: "cents", Min: -100, Max: 100},
-			percentKnob("mix", "Mix", 0, 35),
-			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 300, Max: 16000, Default: 5000, Log: true},
+			percentKnob("mix", "Mix", 0, 100),
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 300, Max: 16000, Default: 16000, Log: true},
 			{Name: "delay", Title: "Delay", Unit: "ms", Max: 500},
 			{Name: "feedback", Title: "Feedback", Unit: "%", Max: 80},
+			{Name: "second", Title: "Second shift", Unit: "semitones", Min: -24, Max: 24, Default: 7},
+			percentKnob("level", "Second level", 0, 0),
 		}})
 }
 
-// shifter plays whole chords at another pitch. Delayed and fed back, each
-// repeat is shifted again, up or down a stair.
+// shifter plays whole chords at another pitch, or at two. Delayed and fed back,
+// each repeat is shifted again, up or down a stair.
 type shifter struct {
 	tape            pitchTape
-	head            pitchHead
+	voices          [2]pitchVoice
 	line            *signal.Delay
-	semitones       signal.Smooth
+	semitones       [2]signal.Smooth
+	level           signal.Smooth // of the second voice
 	low             signal.StateVariable
 	frequency       float32 // log2, smoothed
 	delay           float32
@@ -34,25 +37,38 @@ type shifter struct {
 }
 
 func newShifter() Block {
-	return &shifter{tape: newPitchTape(), line: signal.NewDelay(Rate/2 + MaxFrames)}
+	tape := newChordTape()
+	return &shifter{tape: tape, voices: [2]pitchVoice{newPitchVoice(&tape), newPitchVoice(&tape)}, line: signal.NewDelay(Rate/2 + MaxFrames)}
 }
 
 func (s *shifter) Process(samples, knobs []float32, _ *Context) {
-	semitones := float32(math.Round(float64(knobs[0]))) + knobs[1]/100
+	semitones := [2]float32{float32(math.Round(float64(knobs[0]))) + knobs[1]/100, float32(math.Round(float64(knobs[6])))}
 	delay := knobs[4]*Rate/1000 + 1
 	wet, dry := even(knobs[2])
 	if !s.started {
 		s.started = true
-		s.semitones.Value, s.frequency, s.delay = semitones, octaves(knobs[3]), delay
-		s.wet.Value, s.dry.Value = wet, dry
+		s.semitones[0].Value, s.semitones[1].Value = semitones[0], semitones[1]
+		s.frequency, s.delay = octaves(knobs[3]), delay
+		s.wet.Value, s.dry.Value, s.level.Value = wet, dry, knobs[7]/100
 	}
 	s.frequency += settle(0.0016, len(samples)) * (octaves(knobs[3]) - s.frequency)
 	s.low.Tune(hertz(s.frequency), 0.707)
-	s.tape.tune(ratio(s.semitones.Value))
 	for i, in := range samples {
 		s.delay += min(max(0.0005*(delay-s.delay), -0.5), 0.5)
+		if s.tape.count == 0 {
+			highest := s.semitones[0].Value
+			if s.level.Value > 0.001 {
+				highest = max(highest, s.semitones[1].Value)
+			}
+			s.tape.tune(ratio(highest))
+		}
 		s.tape.write(in + s.again.Next(knobs[5]/100)*signal.Tanh(s.line.Read(s.delay)))
-		output, _, _ := s.low.Process(s.head.next(&s.tape, ratio(s.semitones.Next(semitones))))
+		output := s.voices[0].next(&s.tape, ratio(s.semitones[0].Next(semitones[0])))
+		second := ratio(s.semitones[1].Next(semitones[1]))
+		if level := s.level.Next(knobs[7] / 100); level > 0.001 {
+			output = (output + level*s.voices[1].next(&s.tape, second)) / float32(math.Sqrt(float64(1+level*level)))
+		}
+		output, _, _ = s.low.Process(output)
 		s.line.Write(output)
 		if s.delay > 1.5 {
 			output = s.line.Read(s.delay)

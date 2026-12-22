@@ -40,7 +40,7 @@ var scaleSteps = [...][7]int{
 // or minor as the scale has it. The voices follow bends and vibrato.
 type harmony struct {
 	tape      pitchTape
-	heads     [2]pitchHead
+	voices    [2]pitchVoice
 	melody    melody
 	heard     float32 // the note, in Hz
 	note      int     // and by its number in MIDI
@@ -49,7 +49,10 @@ type harmony struct {
 	dry       signal.Smooth
 }
 
-func newHarmony() Block { return &harmony{tape: newPitchTape(), melody: newMelody(), note: 60} }
+func newHarmony() Block {
+	tape := newChordTape()
+	return &harmony{tape: tape, voices: [2]pitchVoice{newPitchVoice(&tape), newPitchVoice(&tape)}, melody: newMelody(), note: 60}
+}
 
 // harmonize returns how many semitones a voice is from a note: always on the
 // scale, even when the note is not.
@@ -89,9 +92,9 @@ func (h *harmony) Process(samples, knobs []float32, _ *Context) {
 			}
 		}
 		output := h.dry.Next(knobs[6]/90) * in
-		for v := range h.heads {
+		for v := range h.voices {
 			h.semitones[v] += 0.004 * (target[v] - h.semitones[v])
-			output += h.level[v].Next(knobs[3+2*v]/110) * h.heads[v].next(&h.tape, ratio(h.semitones[v]))
+			output += h.level[v].Next(knobs[3+2*v]/110) * h.voices[v].next(&h.tape, ratio(h.semitones[v]))
 		}
 		samples[i] = output
 	}

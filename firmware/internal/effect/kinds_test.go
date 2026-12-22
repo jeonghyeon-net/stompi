@@ -167,6 +167,7 @@ func BenchmarkKinds(b *testing.B) {
 func timeBlocks(kind *Kind, took []time.Duration, turn bool) {
 	block, knobs, samples := kind.New(), kind.Defaults(), make([]float32, Frames)
 	context := Context{Tempo: 120}
+	signal.FlushDenormals() // as the pedal does
 	block.Process(samples, knobs, &context)
 	for n := range took {
 		copy(samples, testSound[n*Frames:])
