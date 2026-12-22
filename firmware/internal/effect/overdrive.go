@@ -7,12 +7,8 @@ import (
 )
 
 func init() {
-	register(&Kind{Name: "overdrive", Title: "Overdrive", Group: "drive", New: func() Block { return &overdrive{} },
-		Params: []Param{
-			{Name: "drive", Title: "Drive", Unit: "%", Min: 0, Max: 100, Default: 50},
-			{Name: "tone", Title: "Tone", Unit: "%", Min: 0, Max: 100, Default: 50},
-			levelParam, lowsParam, blendParam,
-		}})
+	register(&Kind{Name: "overdrive", Title: "Overdrive", Group: "drive", New: newOverdrive,
+		Params: driveParams(percentKnob("drive", "Drive", 0, 70), percentKnob("tone", "Tone", 0, 55))})
 }
 
 // overdrive is the clipping stage of the classic green overdrive as Yeh, Abel
@@ -23,52 +19,44 @@ func init() {
 // added back. That is its hump in the mids, and why it stays clear. A tone of
 // a low pass and a shelf follows.
 type overdrive struct {
-	split split
-	over  dsp.Oversampler4
-	hump  dsp.OnePole // the 4.7 kΩ and 47 nF to ground
-	cap   dsp.OnePole // the 51 pF across the drive
-	clip  dsp.SoftClip
-	gain  dsp.Smooth
-	tone  dsp.OnePole
-	at    glide
-	shelf section
+	drive
+	coupling    dsp.OnePole
+	hump        dsp.OnePole // the 4.7 kΩ and 47 nF to ground
+	cap         dsp.OnePole // the 51 pF across the drive
+	bend        dsp.Bend
+	gain        dsp.Smooth
+	tone, shelf section
+	bent        [4 * MaxFrames]float32
 }
+
+func newOverdrive() Block { return &overdrive{coupling: onePole(200, 1), hump: onePole(720, 4)} }
 
 // diode is the level of the diodes against full scale, for a guitar that
-// peaks at -12 dBFS; trim, in dB, brings the clipped sound back to that.
-const diode, trim = 0.5, -16
+// peaks at -12 dBFS.
+const diode = 0.5
 
 func (o *overdrive) Process(x, p []float32, _ *Context) {
-	drive, bright := p[0]/100, p[1]/100
-	gain := float32(11.85 * math.Pow(118/11.85, float64(drive)))
-	blend, level := o.split.aim(p[3], p[4], p[2]+trim)
-	if o.at.aim(700 * float32(math.Pow(10, float64(bright)))) {
-		o.gain.Value = gain
-		o.hump.Tune(720.0 / 4)
-		o.clip.Knees(diode, diode)
-		o.tone.Tune(o.at.hz())
-	}
-	o.shelf.aim(highShelf, 2500, 0.7071, max(0, 12*(bright-0.5)))
+	gain := turned(p[0], 11.85, 118)
+	o.tone.aim(lowPass, turned(p[1], 700, 7000), 0.5, 0)
+	o.shelf.aim(highShelf, 2500, 0.7071, max(0, 0.12*(p[1]-50)))
 	// the cap's corner falls as the drive rises, from 61 kHz to 5.7 kHz
 	o.cap.Tune(min(1/(2*math.Pi*(o.gain.Value-1)*4700*51e-12), 0.45*4*Rate) / 4)
+	o.part(x, p)
+	o.coupling.HighPass(x)
+	v := o.up(x)
+	u := o.bent[:len(v)]
 	for i := range x {
-		low, high := o.split.parts(x[i])
-		g := o.gain.Next(gain)
-		v := o.over.Up(high)
-		for j := range v {
-			v[j] = o.stage(v[j], g)
+		g := o.gain.Next(gain) / diode
+		for j := 4 * i; j < 4*i+4; j++ {
+			_, h := o.hump.Process(v[j])
+			u[j], _ = o.cap.Process(g * h)
 		}
-		y := o.over.Down(v)
-		if o.at.next() {
-			o.tone.Tune(o.at.hz())
-		}
-		y, _ = o.tone.Process(y)
-		x[i] = o.split.join(low, high, o.shelf.process(y), blend, level)
 	}
-}
-
-func (o *overdrive) stage(v, g float32) float32 {
-	_, h := o.hump.Process(v)
-	u, _ := o.cap.Process(g * h)
-	return v + o.clip.Process(u)
+	o.bend.Process(u)
+	for i := range v {
+		v[i] += diode * u[i]
+	}
+	o.down(x, v)
+	filtered(x, &o.tone, &o.shelf)
+	o.join(x, p, -14)
 }
