@@ -13,7 +13,7 @@ func init() {
 			percentKnob("mute", "Mute", 0, 60),
 			frequencyKnob("tone", "Tone", 400, 10000, 2500),
 			percentKnob("thump", "Thump", 0, 20),
-			percentKnob("ring", "Ring", 0, 8),
+			percentKnob("ring", "Ring", 0, 3),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -65,8 +65,13 @@ func (m *mutedStrings) process(knobs []float32, sides ...[]float32) {
 	fall, rise := pace(knobs[0]/3), pace(1)
 	tone := signal.Log2(knobs[2])
 	for i := range sides[0] {
+		// what rises too little for a stroke opens them in part, as it may be a soft one
+		struck := min((m.struck.rise-0.45)/0.2, 1)
 		if m.struck.next(center(sides, i)) < Rate/100 {
-			m.open += rise * (1 - m.open)
+			struck = 1
+		}
+		if struck > m.open {
+			m.open += rise * (struck - m.open)
 		} else {
 			m.open -= fall * m.open
 		}
@@ -82,7 +87,7 @@ func (m *mutedStrings) process(knobs []float32, sides ...[]float32) {
 			side.body.Tune(130, 1.2)
 			low, _, _ := side.filter.Process(samples[i])
 			_, band, _ := side.body.Process(low)
-			samples[i] = dry*samples[i] + wet*soft(level*(low+7*thump*level*band)*2.1/(1+1.5*thump))
+			samples[i] = dry*samples[i] + wet*soft(level*(low+7*thump*level*band)*2.2/(1+1.5*thump))
 		}
 	}
 }

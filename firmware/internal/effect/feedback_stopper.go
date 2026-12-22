@@ -18,14 +18,14 @@ const (
 	howlSize   = 2048 // every other frame
 	howlRate   = Rate / 2
 	howlStep   = 512 // of these between two looks
-	howlMemory = 8   // looks
+	howlMemory = 16  // looks
 )
 
-// feedbackStopper looks for a tone that howls: one without the overtones that a string
-// has, which grows or stays where the note of a string dies away. T. van Waterschoot
-// and M. Moonen, "Fifty Years of Acoustic Feedback Control" (2011), compare these and
-// other signs. It turns that tone down by a narrow filter, a step at a time until the howl
-// stops, and lets it come back later.
+// feedbackStopper looks for a tone that howls: the loudest by far, without the overtones
+// that a string has and no overtone of one itself, which grows while the rest does not,
+// or stands for seconds. T. van Waterschoot and M. Moonen, "Fifty Years of Acoustic
+// Feedback Control" (2011), compare these and other signs. It turns that tone down by a
+// narrow filter, a step at a time until the howl stops, and lets it come back later.
 type feedbackStopper struct {
 	transform   *signal.Transform
 	past        [howlSize]float32
@@ -35,9 +35,11 @@ type feedbackStopper struct {
 	windowed    []float32
 	bins        []float32
 	levels      [howlMemory][howlSize / 4]float32 // in dB, up to 6 kHz
+	rests       [howlMemory]float32               // in dB, how loud all but the loudest tone is
 	look        int
-	found       int // the bin of a tone that may howl
-	looks       int // for how long
+	found       int  // the bin of a tone that may howl
+	looks       int  // for how long
+	grown       bool // more than the rest
 	filters     [8]howlFilter
 	left, right [8]*section
 }
@@ -103,12 +105,11 @@ func (f *feedbackStopper) process(knobs []float32, sides ...[]float32) {
 
 func (f *feedbackStopper) listen(knobs []float32) {
 	f.look++
-	now := &f.levels[f.look%howlMemory]
-	most := 0
+	now, most := &f.levels[f.look%howlMemory], 9
 	for k := range now {
 		i := k&^3<<1 | k&3 // as the transform keeps its bins
 		now[k] = 3.0103 * signal.Log2(f.bins[i]*f.bins[i]+f.bins[i+4]*f.bins[i+4]+1e-12)
-		if now[k] > now[most] {
+		if now[k] > now[most] && k >= 9 && k < len(now)-1 {
 			most = k
 		}
 	}
@@ -120,52 +121,91 @@ func (f *feedbackStopper) listen(knobs []float32) {
 			}
 		}
 	}
-	// the more sensitive, the sooner, the fainter and with the more beside it
-	found, sensitivity := 0, knobs[0]/100
-	for k := 9; k < len(now)-1; k++ {
-		if level := now[k]; level > -40-20*sensitivity && level > now[most]-12 && level >= now[k-1] && level > now[k+1] &&
-			(found == 0 || level > now[found]) && f.stays(k) && alone(now, k, 30-15*sensitivity) {
-			found = k
-		}
-	}
-	if found == 0 || found < f.found-1 || found > f.found+1 {
-		f.found, f.looks = found, 0
+	tone, sensitivity := now[most], knobs[0]/100
+	exact := float32(most) + vertex(-now[most-1], -tone, -now[most+1])
+	next := beside(now, exact)
+	f.rests[f.look%howlMemory] = next
+	if tone < -40-20*sensitivity || next > tone-14+8*sensitivity || overtones(now, exact) {
+		f.found, f.looks, f.grown = 0, 0, false
 		return
 	}
-	f.found = found
-	if f.looks++; f.looks > 12-int(10*sensitivity) {
+	if most < f.found-1 || most > f.found+1 {
+		f.looks, f.grown = 0, false
+	}
+	f.found = most
+	f.looks++
+	f.grown = f.grown || f.grows(most, next) > 9-6*sensitivity
+	if patience := 5 - int(4*sensitivity); f.stays(most, 3) && (f.grown && f.looks > patience || f.looks > 180-int(120*sensitivity)) {
 		f.looks -= 3
-		f.stop((float32(found)+vertex(-now[found-1], -now[found], -now[found+1]))*howlRate/howlSize, knobs)
+		f.stop(exact*howlRate/howlSize, knobs)
 	}
 }
 
-// stays reports whether a tone has not become softer of late.
-func (f *feedbackStopper) stays(bin int) bool {
+// grows returns by how many dB more than the rest a tone has grown of late.
+func (f *feedbackStopper) grows(bin int, rest float32) (most float32) {
 	now := f.levels[f.look%howlMemory][bin]
 	for i := range f.levels {
-		if past := &f.levels[i]; max(past[bin-1], past[bin], past[bin+1]) > now+0.5 {
-			return false
-		}
+		past := &f.levels[i]
+		most = max(most, now-max(past[bin-1], past[bin], past[bin+1])-max(rest-f.rests[i], 0))
 	}
-	return true
+	return most
 }
 
-// alone reports whether a tone has next to nothing below it whose overtone it could
-// be, and no strong overtones itself.
-func alone(levels *[howlSize / 4]float32, bin int, pure float32) bool {
-	at := float32(bin)
-	for i, part := range [6]float32{2, 3, 1. / 3, 1. / 2, 2. / 3, 3. / 2} {
-		less := pure
-		if i < 2 {
-			less = 6 // a speaker that howls at full tilt adds some
+// stays reports whether a tone has not become softer in some looks.
+func (f *feedbackStopper) stays(bin, looks int) bool {
+	past := &f.levels[(f.look+howlMemory-looks)%howlMemory]
+	return max(past[bin-1], past[bin], past[bin+1]) < f.levels[f.look%howlMemory][bin]+0.5
+}
+
+// peakAbout returns the loudest of the bins around a place.
+func peakAbout(levels *[howlSize / 4]float32, at float32, reach int) float32 {
+	most, middle := float32(-120), int(at+0.5)
+	for k := max(middle-reach, 0); k <= min(middle+reach, len(levels)-1); k++ {
+		most = max(most, levels[k])
+	}
+	return most
+}
+
+// beside returns the level of the loudest bin that is neither the tone nor an overtone
+// of it, as a speaker that howls at full tilt makes some.
+func beside(levels *[howlSize / 4]float32, tone float32) float32 {
+	most, overtone := float32(-120), tone
+	for k := 5; k < len(levels); k++ {
+		if float32(k) > overtone+0.5*tone {
+			overtone += tone
 		}
-		for k := max(int(part*at-0.5), 1); k <= min(int(part*at+1.5), len(levels)-1); k++ {
-			if levels[k] > levels[bin]-less {
-				return false
-			}
+		if away := float32(k) - overtone; away < -4 || away > 4 {
+			most = max(most, levels[k])
 		}
 	}
-	return true
+	return most
+}
+
+// overtones reports whether a tone has overtones as a string does, or is one: then
+// others lie below it and above it at even steps.
+func overtones(levels *[howlSize / 4]float32, tone float32) bool {
+	loud := peakAbout(levels, tone, 1)
+	if peakAbout(levels, 2*tone, 2) > loud-20 || peakAbout(levels, 3*tone, 2) > loud-8 {
+		return true
+	}
+	for parts := 2; parts <= 20 && tone/float32(parts) > 5; parts++ {
+		step, count, there := tone/float32(parts), 0, 0
+		for k := 1; k <= parts+3; k++ {
+			at := step * float32(k)
+			if k == parts || at > float32(len(levels)-2)-step {
+				continue
+			}
+			count++
+			top := peakAbout(levels, at, 1)
+			if top > loud-28 && top > 6+min(levels[int(at-step/2+0.5)], levels[int(at+step/2+0.5)]) {
+				there++
+			}
+		}
+		if there >= 2 && 3*there >= 2*count {
+			return true
+		}
+	}
+	return false
 }
 
 // stop turns a tone down by one more step.

@@ -13,7 +13,8 @@ type strokes struct {
 	bands   [8]signal.StateVariable
 	sums    [9]float32     // of the power in this millisecond, by band and at last of all
 	powers  [10][9]float32 // of the last milliseconds
-	means   [40]float32    // of the bands
+	means   [40]float32    // of the bands, in octaves
+	rise    float32        // of their mean over the least of late
 	whole   float32        // how loud everything was at most of late
 	frames  int
 	at      int
@@ -69,7 +70,8 @@ func (s *strokes) listen() {
 		least = min(least, before)
 	}
 	s.means[s.at%len(s.means)] = mean
-	if s.gap++; mean > least+0.75 && s.gap > 70 {
+	s.rise = mean - least
+	if s.gap++; s.rise > 0.75 && s.gap > 70 {
 		s.gap = 0
 		s.onsets++
 	}

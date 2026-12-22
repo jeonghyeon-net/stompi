@@ -141,6 +141,17 @@ func (p *Partials) divide() {
 	}
 }
 
+// Partial is one of a string: how fast it swings, in Hz, and how loud, as a power.
+type Partial struct{ Frequency, Power float32 }
+
+// Found appends the partials of the last stretch to others, from the lowest up.
+func (p *Partials) Found(others []Partial) []Partial {
+	for _, region := range p.regions {
+		others = append(others, Partial{region.pace * Rate / (4 * math.Pi), p.level[region.top]})
+	}
+	return others
+}
+
 // Shifted plays Partials at another pitch: it turns all bands of a partial on
 // together, as far as the partial has to go: J. Laroche and M. Dolson, "New
 // phase-vocoder techniques for pitch-shifting, harmonizing and other exotic

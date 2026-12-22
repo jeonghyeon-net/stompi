@@ -37,8 +37,9 @@ func (u *upward) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		u.sides[1].tune(180, 2000)
 		u.ready = true
 	}
-	slow, up, down := pace(35), pace(6), pace(0.4)                                           // a pick finds the gain down at once
-	releases := [3]float32{pace(max(knobs[2], 30)), pace(max(knobs[2], 15)), pace(knobs[2])} // no faster than the waves
+	// a pick finds the gain down at once, and no band moves faster than its waves
+	slow, up, down := pace(35), pace(6), pace(0.4)
+	releases := [3]float32{pace(max(knobs[2], 30)), pace(max(knobs[2], 15)), pace(knobs[2])}
 	for i := range left {
 		parts := [2][3]float32{u.sides[0].parts(left[i]), u.sides[1].parts(right[i])}
 		lift, squeeze := u.lift.next(0.9*knobs[0]/100), u.squeeze.next(0.9*knobs[1]/100)

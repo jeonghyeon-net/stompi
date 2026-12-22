@@ -9,7 +9,7 @@ import (
 
 func init() {
 	register(&Kind{Name: "vocoder", Title: "Vocoder", Group: "filter",
-		About: "A robot sings chords in the rhythm of your playing",
+		About: "A machine hums chords in the rhythm of your playing",
 		New:   func() Block { return newVocoder() },
 		Parameters: []Parameter{
 			switchKnob("note", "Note", 12, append(slices.Clone(noteNames), "as played")...),
@@ -31,7 +31,10 @@ const voices = 16 // bands, almost half an octave each
 type vocoder struct {
 	picks        picks
 	melody       melody
+	held         float32    // the note played, in semitones above 1 Hz
+	other        int        // how often in a row it heard another
 	root         float32    // in octaves above 1 Hz
+	size         float32    // of the saws
 	chord        [4]float32 // the strings above it
 	steps        [4]float32
 	phases       [8]float32
@@ -39,20 +42,23 @@ type vocoder struct {
 	listen       [voices]signal.StateVariable
 	sing         [2][voices]signal.StateVariable
 	loud         [voices]float32 // squared
+	attack       [voices]float32
 	even         [voices]float32 // what it sings at
 	waiting      float32         // every other frame of what it hears
 	voice        glide
 	low, high    signal.OnePole
 	dull         signal.OnePole // makes the noise fall off as saws do
 	breath, pick ease
-	wet          ease
+	long, wet    ease
 	ready        bool
 }
 
 func newVocoder() *vocoder {
 	vocoder := &vocoder{melody: newMelody(), noise: drift{seed: 9}}
 	for i := range vocoder.listen {
-		vocoder.listen[i].Tune(2*voiceFrequency(i), voiceQuality) // at half the rate
+		frequency := voiceFrequency(i)
+		vocoder.listen[i].Tune(2*frequency, voiceQuality) // at half the rate
+		vocoder.attack[i] = pace(1.5 + 600/frequency)     // or the waves themselves come through
 	}
 	vocoder.low.Tune(90)
 	vocoder.high.Tune(3000)
@@ -68,15 +74,19 @@ func voiceFrequency(index int) float32 { return 110 * signal.Exp2(6*float32(inde
 func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 	note, first := choice(knobs[0], 13), v.voice.aim(signal.Exp2(knobs[3]/12))
 	octave, chord := float32(choice(knobs[1], 3)-1), &chords[choice(knobs[2], len(chords))]
-	attack, release, quick := pace(1.5), pace(knobs[4]/2), pace(6)
+	release, quick := pace(knobs[4]/2), pace(6)
+	pick := knobs[6] / 100 * (7 - knobs[6]/50)
+	// what rings on longer is louder
+	long := float32(math.Pow(float64(60/knobs[4]), 0.14))
+	root := octave + c2 + 2 + float32(note)/12
 	for i, sample := range samples {
-		root := c2 + 2 + float32(note)/12
 		if note == 12 {
 			v.picks.next(sample)
 			v.melody.next(sample, v.picks.onsets)
-			root = signal.Log2(v.melody.note)
+			if i%16 == 0 {
+				root = octave + v.semitone()/12
+			}
 		}
-		root += octave
 		if !v.ready {
 			v.root, v.chord, v.ready = root-0.01, *chord, true
 		}
@@ -88,7 +98,10 @@ func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 			}
 		}
 		v.root += quick * (root - v.root)
-		moved := root-v.root > 1e-5 || v.root-root > 1e-5
+		moved := root-v.root > 1e-5 || v.root-root > 1e-5 || v.size == 0
+		if moved { // the higher they are, the more of them falls into a band
+			v.size = 0.2 * signal.Exp2(0.5*(octaves(110)-v.root))
+		}
 		var carrier float32
 		for j := range v.chord {
 			if away := chord[j] - v.chord[j]; moved || away > 1e-4 || away < -1e-4 {
@@ -107,14 +120,14 @@ func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 		}
 		breath := v.breath.next(knobs[5] / 100)
 		hiss, _ := v.dull.Process(2*v.noise.random() - 1)
-		carrier = 0.2*(1-breath)*carrier + 8*breath*hiss
+		carrier = (1-breath)*v.size*carrier + 8*breath*hiss
 		_, heard := v.low.Process(sample)
 		if v.waiting += heard; i%2 == 1 {
 			for b := range v.listen {
 				_, band, _ := v.listen[b].Process(0.5 * v.waiting)
 				power := band * band
 				if power > v.loud[b] {
-					v.loud[b] += attack * (power - v.loud[b])
+					v.loud[b] += v.attack[b] * (power - v.loud[b])
 				} else {
 					v.loud[b] += release * (power - v.loud[b])
 				}
@@ -134,8 +147,30 @@ func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 		}
 		_, high := v.high.Process(sample)
 		wet, dry := even(v.wet.next(knobs[7]))
-		samples[i] = dry*sample + wet*soft(sum+3*v.pick.next(knobs[6]/100)*high)
+		samples[i] = dry*sample + wet*soft(v.long.next(long)*sum+v.pick.next(pick)*high)
 	}
+}
+
+// semitone returns the note played in semitones above 1 Hz. It stays on it while a chord
+// that rings bends what it hears: just after a pick another note counts sooner, and the
+// next semitone later than any other.
+func (v *vocoder) semitone() float32 {
+	heard := 12 * signal.Log2(v.melody.note)
+	away := max(heard-v.held, v.held-heard)
+	if v.other++; away < 0.6 {
+		v.other = 0
+	}
+	patience := Rate / 16 / 16 // 60 ms, as it looks every 16 frames
+	if v.melody.since < Rate/8 {
+		patience /= 12
+	}
+	if away < 1.5 {
+		patience *= 5
+	}
+	if v.other > patience {
+		v.held = float32(math.Round(float64(heard)))
+	}
+	return v.held
 }
 
 // voiceLevels make up for the saws, whose highs are weak.

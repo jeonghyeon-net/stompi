@@ -126,7 +126,7 @@ func TestBowedVibrato(t *testing.T) {
 		least, most float64
 	}{{0, 0, 2}, {50, 35, 70}, {100, 80, 130}} {
 		kind := Find("bowed-strings")
-		samples := play(kind.New(), kind, sine(220, 0.1, 2*Rate), with(kind, map[string]float32{"vibrato": test.vibrato}))
+		samples := play(kind.New(), kind, sine(220, 0.1, 2*Rate), with(kind, map[string]float32{"vibrato": test.vibrato, "pressure": 0}))
 		low, high, last := math.Inf(1), 0.0, 0.0
 		for i := Rate; i < len(samples)-64; i++ {
 			if before, after := float64(samples[i-1]), float64(samples[i]); before < 0 && after >= 0 {
@@ -140,6 +140,96 @@ func TestBowedVibrato(t *testing.T) {
 		if cents := 1200 * math.Log2(high/low); cents < test.least || cents > test.most {
 			t.Errorf("vibrato %.0f bends the pitch over %.0f cents", test.vibrato, cents)
 		}
+	}
+}
+
+// A bow keeps the overtones of a string as they are until it is gone, where a pick lets
+// them die long before, and it plays all strings of a chord with nothing in between.
+func TestBowedOvertones(t *testing.T) {
+	kind := Find("bowed-strings")
+	still := map[string]float32{"vibrato": 0, "pressure": 0}
+	in := make([]float32, 3*Rate)
+	for overtone, less := range []float64{1, 0.6, 0.5, 0.4} {
+		for i, v := range sine(196*float64(overtone+1), 0.1*less, len(in)) {
+			in[i] += v * float32(math.Exp(-float64(i)/Rate*float64(1+overtone)))
+		}
+	}
+	out := play(kind.New(), kind, in, with(kind, still))
+	for overtone := 2.0; overtone <= 8; overtone++ {
+		early := at(out[Rate/2:Rate], 196*overtone) - at(out[Rate/2:Rate], 196)
+		late := at(out[2*Rate:5*Rate/2], 196*overtone) - at(out[2*Rate:5*Rate/2], 196)
+		if math.Abs(late-early) > 1.5 || late < -30 {
+			t.Errorf("overtone %.0f goes from %.1f to %.1f dB", overtone, early, late)
+		}
+	}
+	chord := sine(110, 0.05, 2*Rate)
+	for _, frequency := range []float64{164, 278} {
+		for i, v := range sine(frequency, 0.05, len(chord)) {
+			chord[i] += v
+		}
+	}
+	out = play(kind.New(), kind, chord, with(kind, still))[Rate:]
+	for _, between := range []float64{54, 114, 168, 392} {
+		if level := at(out, between); level > at(out, 278)-40 {
+			t.Errorf("in a chord %.0f Hz sounds at %.0f dB", between, level)
+		}
+	}
+}
+
+// Strokes on a string that nobody damps are all heard, and a chord that rings opens nothing.
+func TestMutedStringsHearStrokes(t *testing.T) {
+	kind := Find("muted-strings")
+	each, in := Rate/8, []float32{}
+	stroke := make([]float32, each)
+	for overtone := 1.0; overtone < 60; overtone++ { // the higher, the sooner it dies
+		for i, v := range sine(110*overtone, 0.1/overtone, each) {
+			stroke[i] += v * float32(math.Exp(-float64(i)/Rate*(1.2+0.22*overtone)))
+		}
+	}
+	for range 16 {
+		in = append(in, stroke...)
+	}
+	out := play(kind.New(), kind, in, with(kind, map[string]float32{"ring": 0, "length": 60}))
+	loud := func(stroke int) float64 { return 20 * math.Log10(rootMeanSquare(out[stroke*each:][:each/2])) }
+	for stroke := 1; stroke < 16; stroke++ {
+		if less := loud(0) - loud(stroke); less > 6 {
+			t.Errorf("stroke %d is %.0f dB softer than the first", stroke, less)
+		}
+	}
+	chord := guitar(3, 110)
+	for i, v := range guitar(3, 165.3) {
+		chord[i] += v
+	}
+	out = play(kind.New(), kind, chord, with(kind, map[string]float32{"ring": 0}))
+	if rest := 20 * math.Log10(rootMeanSquare(out[2*Rate:])/rootMeanSquare(out[:Rate/5])); rest > -50 {
+		t.Errorf("a chord rings on at %.0f dB", rest)
+	}
+}
+
+// The vocoder stays on a note that wavers, and sings high ones no louder than low ones.
+func TestVocoderNotes(t *testing.T) {
+	kind := Find("vocoder")
+	wavering, phase := make([]float32, 2*Rate), 0.0
+	for i := range wavering {
+		phase += 220 * math.Exp2(math.Sin(2*math.Pi*3*float64(i)/Rate)*45/1200) / Rate
+		wavering[i] = 0.1 * float32(math.Sin(2*math.Pi*phase)+0.5*math.Sin(4*math.Pi*phase)+0.3*math.Sin(6*math.Pi*phase))
+	}
+	block := newVocoder()
+	play(block, kind, wavering[:Rate/2], nil)
+	held := block.held
+	for i := Rate / 2; i+Frames <= len(wavering); i += Frames {
+		if block.Process(wavering[i:i+Frames], kind.Defaults(), &Context{Tempo: 120}); block.held != held {
+			t.Fatalf("goes from %.0f to %.0f semitones", held, block.held)
+		}
+	}
+	least, most := math.Inf(1), math.Inf(-1)
+	for _, frequency := range []float64{82.4, 110, 146.8, 196, 246.9, 329.6, 440, 659.3} {
+		in := guitar(1, frequency)
+		more := 20 * math.Log10(rootMeanSquare(play(newVocoder(), kind, in, nil))/rootMeanSquare(in))
+		least, most = min(least, more), max(most, more)
+	}
+	if most-least > 6 {
+		t.Errorf("sings some notes %.1f dB louder than others", most-least)
 	}
 }
 
@@ -212,13 +302,19 @@ func TestFeedbackStopper(t *testing.T) {
 			t.Errorf("with a hold of %v s it is at %.0f dB and then at %.0f", hold, early.filters[0].decibels, late.filters[0].decibels)
 		}
 	}
-	// a string that rings has overtones and dies away
-	kind := Find("feedback-stopper")
-	stopper, notes := newFeedbackStopper(), append([]float32{}, testSound...)
-	play(stopper, kind, notes, nil)
-	for _, filter := range stopper.filters {
-		if filter.decibels != 0 {
-			t.Errorf("cuts %.0f Hz out of the strings", filter.frequency)
+	// strings have overtones and die away, also behind what keeps them up
+	notes := append([]float32{}, testSound...)
+	for _, frequency := range []float64{82.4, 110, 196, 329.6, 440, 880} {
+		notes = append(notes, guitar(2, frequency)...)
+	}
+	for _, name := range []string{"level", "compressor", "sustainer", "lead"} {
+		kind, before := Find("feedback-stopper"), Find(name)
+		stopper := newFeedbackStopper()
+		play(stopper, kind, play(before.New(), before, notes, nil), nil)
+		for _, filter := range stopper.filters {
+			if filter.decibels != 0 {
+				t.Errorf("cuts %.0f Hz out of the strings behind a %s", filter.frequency, name)
+			}
 		}
 	}
 }
