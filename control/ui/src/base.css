@@ -873,9 +873,14 @@ body:has(.scrim, .editor) .toast {
   bottom: auto;
 }
 
+/* Between the buttons */
 body:has(.editor):not(:has(.scrim)) .toast {
-  left: 56px;
-  right: 56px;
+  left: 60px;
+  right: 108px;
+  padding: 6px 14px;
+  font-size: var(--small);
+  text-align: center;
+  text-wrap: balance;
 }
 
 .toast.leaving {

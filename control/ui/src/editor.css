@@ -249,6 +249,12 @@
   box-shadow: inset 0 0 0 1.5px var(--light);
 }
 
+@media (width < 360px) {
+  .swap b {
+    font-size: var(--strong);
+  }
+}
+
 /* A tablet has the gear beside what sets it. */
 @media (width >= 700px) {
   .editor main {
