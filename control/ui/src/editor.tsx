@@ -27,7 +27,7 @@ import { chain, flip, type Hold, knob, stepping, syncing, turn, value } from "./
 import "./editor.css";
 
 /** The sizes of knobs, the largest that fit are taken: all of a cabinet is on one page. */
-const sizes = { usual: [96, 80, 72, 60], cabinet: [80, 64, 56, 48], wide: [112, 96, 80, 72] };
+const sizes = { usual: [96, 80, 72, 60, 56], cabinet: [80, 64, 56, 48], wide: [112, 96, 80, 72] };
 
 /** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
 export function Editor(properties: {

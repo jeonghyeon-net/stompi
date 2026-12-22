@@ -55,6 +55,10 @@ main:not(.scrolls) > .low {
   min-height: 156px;
 }
 
+main:not(.scrolls) > .low:has(.bypassed) {
+  min-height: 186px;
+}
+
 main:not(.scrolls) > .low > .gear {
   flex: 0 1 var(--high);
   min-height: 0;
@@ -69,6 +73,7 @@ main:not(.scrolls) > .low > .gear {
 }
 
 .named {
+  z-index: 1; /* over the shadow of the gear */
   flex: none;
   min-height: var(--touch);
   margin: 8px 0;

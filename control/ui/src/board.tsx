@@ -85,6 +85,9 @@ export function Board() {
         >
           <Show when={live()} fallback={<Head />}>
             <Live />
+            <Show when={soundState()?.bypass}>
+              <Bypassed />
+            </Show>
           </Show>
           <Show when={chain.length || coming()} fallback={<Empty />}>
             <Grid
@@ -186,9 +189,6 @@ function Live() {
       <h1 class="short">{presetName(playing())}</h1>
       <Show when={rigState()?.late}>
         <small class="late">{tooMuch}</small>
-      </Show>
-      <Show when={soundState()?.bypass}>
-        <Bypassed />
       </Show>
     </header>
   );

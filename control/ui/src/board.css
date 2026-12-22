@@ -70,6 +70,10 @@
   color: var(--accent);
 }
 
+.board > .bypassed {
+  margin: 0 var(--edge) 12px;
+}
+
 .hint {
   margin: 0 var(--edge) 8px;
 }
