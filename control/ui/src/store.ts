@@ -50,11 +50,11 @@ export const [fresh, setFresh] = createSignal<number>();
 export async function add(kind: string, where: Where, file = "") {
   const known = new Set(chain.map(({ id }) => id));
   const before = chain.find(({ id }) => id === where.replace);
-  const { place = fitting(kind), replace } = where;
+  const place = () => where.place ?? fitting(kind);
   const done = await act(() =>
     before?.kind === kind && file
       ? rig.choose({ id: before.id, file })
-      : rig.add({ kind, file, ...(replace ? { replace } : { place }) }),
+      : rig.add({ kind, file, ...(before ? { replace: before.id } : { place: place() }) }),
   );
   if (!done) return;
   const arrived = () => chain.find(({ id }) => !known.has(id));

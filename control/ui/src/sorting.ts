@@ -36,7 +36,7 @@ export function createSorting(list: {
   let timer = 0;
   let start = { x: 0, y: 0, left: 0, top: 0, scrolled: 0 };
   let finger = { x: 0, y: 0 };
-  let still = false; // a touch that neither moved nor held
+  let still = true; // the last touch neither moved nor held
   onCleanup(() => clearTimeout(timer));
 
   const follow = () => {
@@ -76,8 +76,12 @@ export function createSorting(list: {
       const now = lifted();
       return now?.loose && now.item === item ? now : list.at(order().indexOf(item));
     },
-    /** Whether the touch that ends now was a tap. */
-    tapped: () => still,
+    /** Whether a click is one: of a tap, a keyboard or a screen reader. */
+    tapped: () => {
+      const was = still;
+      still = true;
+      return was;
+    },
     guard: (event: Event) => lifted()?.loose && event.preventDefault(), // the page would scroll
     hand: (item: number) => ({
       onPointerDown: ({ currentTarget, pointerId, clientX: x, clientY: y }: Touch) => {
@@ -105,7 +109,7 @@ export function createSorting(list: {
       onPointerUp: end,
       onPointerCancel: () => {
         clearTimeout(timer);
-        still = false;
+        still = true;
         if (lifted()?.loose) setLifted();
       },
       onContextMenu: (event: Event) => event.preventDefault(),
