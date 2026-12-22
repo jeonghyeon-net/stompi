@@ -1,45 +1,49 @@
 import { createMemo, createSignal, For, Index, Show, untrack } from "solid-js";
-import { faceOf, Mini } from "./gear";
+import { faceOf, jack, Mini } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Icon } from "./parts";
 import { act, kind, rig, say } from "./state";
-import { chain } from "./turn";
+import { chain, knock } from "./turn";
 
-type Place = { x: number; y: number; w: number; row: number };
+type Place = { x: number; y: number; width: number; row: number };
 type Size = { tall: number; gap: number; edge: number; width?: number };
+type Touch = PointerEvent & { currentTarget: HTMLElement };
 
 /** Where the blocks are on the cable, in a line or, with a width, in rows; and the middles of the gaps. */
-function arrange(widths: number[], { tall, gap, edge, width }: Size) {
+function arrange(widths: number[], { tall, gap, edge, width = Infinity }: Size) {
   const places: Place[] = [];
   const pitch = tall + 64;
-  let [x, row] = [edge, 0];
-  for (const w of widths) {
-    if (width && x + w > width - edge && x > edge) [x, row] = [edge, row + 1];
-    places.push({ x, y: row * pitch, w, row });
-    x += w + gap;
+  const middle = (row: number) => row * pitch + tall * jack;
+  let [x, row] = [58, 0];
+  const makeRoom = (wide: number) => {
+    if (x + wide > width - edge && x > edge) [x, row] = [edge, row + 1];
+  };
+  for (const wide of widths) {
+    makeRoom(wide);
+    places.push({ x, y: row * pitch, width: wide, row });
+    x += wide + gap;
   }
-  const middle = (r: number) => r * pitch + tall / 2;
-  const gaps = [...places, undefined].map((p, i) => {
-    const before = places[i - 1];
-    if (!p) return { x: before ? before.x + before.w + gap / 2 : edge - gap / 2, y: middle(before?.row ?? 0) };
-    if (before && before.row !== p.row) return { x: (width ?? 0) / 2, y: middle(p.row) - pitch / 2 + 9 };
-    return { x: p.x - gap / 2, y: middle(p.row) };
+  makeRoom(20); // for the way out
+  const end = { x: x - gap, y: middle(row), row };
+  const gaps = [...places, end].map((place, index) => {
+    const before = places[index - 1]?.row ?? 0;
+    if (before !== place.row) return { x: width / 2, y: place.row * pitch - 28 };
+    return { x: index === places.length ? place.x + gap / 2 : place.x - gap / 2, y: middle(place.row) };
   });
-  const end = { x: x - gap, y: middle(row) };
-  return { places, gaps, end, middle, pitch, rows: row + 1, length: x - gap + edge };
+  return { places, gaps, end, middle, pitch, rows: row + 1, length: x - gap + 58 };
 }
 
 /** The cable through all rows. */
-function cable(a: ReturnType<typeof arrange>, width: number) {
-  const [left, right, r] = [12, width - 12, 12];
-  let d = `M0 ${a.middle(0)}`;
-  for (let row = 1; row < a.rows; row++) {
-    const y1 = a.middle(row);
-    const turn = y1 - a.pitch / 2 + 9;
-    d += `H${right - r}q${r} 0 ${r} ${r}V${turn - r}q0 ${r} ${-r} ${r}H${left + r}q${-r} 0 ${-r} ${r}V${y1 - r}q0 ${r} ${r} ${r}`;
+function cable({ middle, rows, pitch, end }: ReturnType<typeof arrange>, width: number) {
+  let path = `M0 ${middle(0)}`;
+  for (let row = 1; row < rows; row++) {
+    const between = row * pitch - 28;
+    path += `H${width - 24}q12 0 12 12V${between - 12}q0 12 -12 12H24q-12 0 -12 12V${middle(row) - 12}q0 12 12 12`;
   }
-  return `${d}H${a.end.x + 40}`;
+  return `${path}H${end.x + 40}`;
 }
+
+const title = (block?: Block) => kind(block?.kind ?? "")?.title ?? block?.kind ?? "";
 
 /** The chain with its small gear: tap to choose, hold to move, + to add between. */
 export function Chain(props: {
@@ -52,197 +56,202 @@ export function Chain(props: {
   pull?: () => void;
   ref?: (scroller: HTMLElement, middle: (place: number) => number) => void;
 }) {
-  const [lifted, setLifted] = createSignal<{
-    id: number;
-    to: number;
-    x: number;
-    y: number;
-    loose: boolean;
-    out: boolean;
-  }>();
+  type Lifted = { id: number; to: number; x: number; y: number; loose: boolean; out: boolean };
+  const [lifted, setLifted] = createSignal<Lifted>();
   let scroller!: HTMLDivElement;
   const size = (): Size =>
-    props.wrap ? { tall: props.tall, gap: 34, edge: 38, width: props.width } : { tall: props.tall, gap: 34, edge: 58 };
-  const wide = (b: Block) => {
-    const k = kind(b.kind);
-    const f = k && faceOf(k);
-    return f ? Math.min(props.tall * 1.05, (f.w / f.h) * props.tall) : props.tall * 0.7;
+    props.wrap ? { tall: props.tall, gap: 34, edge: 38, width: props.width } : { tall: props.tall, gap: 34, edge: 0 };
+  const widthOf = (block: Block) => {
+    const known = kind(block.kind);
+    if (!known) return props.tall * 0.7;
+    const face = faceOf(known);
+    return Math.min(props.tall * 1.05, (face.width / face.height) * props.tall);
   };
   const slot = createMemo(() => {
-    const l = lifted();
-    return l && `${l.id} ${l.to} ${l.out}`;
+    const now = lifted();
+    return now && `${now.id} ${now.to} ${now.out}`;
   });
   const order = createMemo(() => {
-    const l = slot() && untrack(lifted);
-    if (!l) return [...chain];
-    const rest = chain.filter((b) => b.id !== l.id);
-    const block = chain.find((b) => b.id === l.id);
-    if (block && !l.out) rest.splice(l.to, 0, block);
+    const now = slot() && untrack(lifted);
+    if (!now) return [...chain];
+    const rest = chain.filter((block) => block.id !== now.id);
+    const block = chain.find((block) => block.id === now.id);
+    if (block && !now.out) rest.splice(now.to, 0, block);
     return rest;
   });
-  const now = createMemo(() => arrange(order().map(wide), size()));
-  const placeOf = (b: Block) => now().places[order().indexOf(b)];
+  const layout = createMemo(() => arrange(order().map(widthOf), size()));
+  const placeOf = (block: Block): Place | undefined => layout().places[order().indexOf(block)];
 
-  const middle = (i: number) => {
-    const p = now().places[i];
-    return p ? p.x + p.w / 2 : 0;
+  const middle = (index: number) => {
+    const place = layout().places[index];
+    return place ? place.x + place.width / 2 : 0;
   };
 
-  let held = 0;
-  let from = { x: 0, y: 0, scroll: 0, at: { x: 0, y: 0 } };
-  let point = { x: 0, y: 0 };
+  let holding = 0;
+  let start = { x: 0, y: 0, scroll: 0, place: { x: 0, y: 0 } };
+  let finger = { x: 0, y: 0 };
   let moved = false;
+  const scrolled = () => (props.wrap ? scroller.scrollTop : scroller.scrollLeft);
 
-  const lift = (b: Block, e: PointerEvent, el: HTMLElement) => {
-    const p = placeOf(b);
-    if (!p) return;
-    el.setPointerCapture(e.pointerId);
-    navigator.vibrate?.(20);
-    from.at = { x: p.x, y: p.y };
-    setLifted({ id: b.id, to: chain.indexOf(b), x: p.x, y: p.y, loose: true, out: false });
-    requestAnimationFrame(follow);
+  const lift = (block: Block, pointer: number, element: HTMLElement) => {
+    const place = placeOf(block);
+    if (!place) return;
+    element.setPointerCapture(pointer);
+    knock(20);
+    start.place = place;
+    setLifted({ id: block.id, to: chain.indexOf(block), x: place.x, y: place.y, loose: true, out: false });
+    requestAnimationFrame(pushOn);
   };
-  /** Keeps the lifted gear under the finger, and scrolls near the edges. */
-  const follow = () => {
-    const l = lifted();
-    const block = chain.find((b) => b.id === l?.id);
-    if (!l?.loose || !block) return;
-    const r = scroller.getBoundingClientRect();
-    const [along, low, high] = props.wrap ? [point.y, r.top, r.bottom] : [point.x, r.left, r.right];
+  /** Scrolls while the finger is near an edge. */
+  const pushOn = () => {
+    if (!lifted()?.loose) return;
+    const area = scroller.getBoundingClientRect();
+    const [along, low, high] = props.wrap ? [finger.y, area.top, area.bottom - 60] : [finger.x, area.left, area.right];
     const push = along < low + 40 ? -6 : along > high - 40 ? 6 : 0;
-    if (push) scroller.scrollBy(props.wrap ? { top: push } : { left: push });
-    const scrolled = (props.wrap ? scroller.scrollTop : scroller.scrollLeft) - from.scroll;
-    const x = from.at.x + point.x - from.x + (props.wrap ? 0 : scrolled);
-    const y = from.at.y + point.y - from.y + (props.wrap ? scrolled : 0);
-    const w = wide(block);
-    const rest = chain.filter((b) => b.id !== l.id).map(wide);
-    let [to, best] = [0, Infinity];
-    for (let i = 0; i <= rest.length; i++) {
-      const p = arrange([...rest.slice(0, i), w, ...rest.slice(i)], size()).places[i];
-      const far = Math.hypot(p.x - x, (p.y - y) * 1.5);
-      if (far < best) [to, best] = [i, far];
+    if (push) {
+      scroller.scrollBy(props.wrap ? { top: push } : { left: push });
+      follow();
     }
-    const out = !!props.wrap && point.y > r.bottom - 30;
-    if (to !== l.to || out !== l.out) navigator.vibrate?.(5);
-    if (x !== l.x || y !== l.y || to !== l.to || out !== l.out) setLifted({ ...l, x, y, to, out });
-    requestAnimationFrame(follow);
+    requestAnimationFrame(pushOn);
+  };
+  /** Keeps the lifted gear under the finger. */
+  const follow = () => {
+    const now = lifted();
+    const block = chain.find((block) => block.id === now?.id);
+    if (!now?.loose || !block) return;
+    const past = scrolled() - start.scroll;
+    const x = start.place.x + finger.x - start.x + (props.wrap ? 0 : past);
+    const y = start.place.y + finger.y - start.y + (props.wrap ? past : 0);
+    const rest = chain.filter((block) => block.id !== now.id).map(widthOf);
+    let [to, best] = [0, Infinity];
+    for (let index = 0; index <= rest.length; index++) {
+      const place = arrange([...rest.slice(0, index), widthOf(block), ...rest.slice(index)], size()).places[index];
+      const far = Math.hypot(place.x - x, (place.y - y) * 1.5);
+      if (far < best) [to, best] = [index, far];
+    }
+    const out = !!props.wrap && finger.y > scroller.getBoundingClientRect().bottom - 40;
+    if (to !== now.to || out !== now.out) knock(5);
+    setLifted({ ...now, x, y, to, out });
   };
   const drop = async () => {
-    const l = lifted();
-    if (!l?.loose) return;
-    const place = chain.findIndex((b) => b.id === l.id);
-    if (l.out) {
-      setLifted({ ...l, loose: false });
-      if (await act(() => rig.remove({ id: l.id }))) say("Removed from the board.");
-    } else if (l.to !== place) {
-      setLifted({ ...l, loose: false }); // stays there until the pedal says so
-      await act(() => rig.move({ id: l.id, place: l.to }));
-      await new Promise((r) => setTimeout(r, 150));
+    const now = lifted();
+    if (!now?.loose) return;
+    const { id, to } = now;
+    setLifted({ ...now, loose: false }); // it stays there until the pedal says so
+    if (now.out) {
+      if (await act(() => rig.remove({ id }))) say("Removed from the board.");
+    } else if (chain[to]?.id !== id) {
+      await act(() => rig.move({ id, place: to }));
+      await new Promise((done) => setTimeout(done, 150));
     }
     setLifted();
   };
-  const hand = (b: Block) => ({
-    onPointerDown: (e: PointerEvent & { currentTarget: HTMLElement }) => {
-      const el = e.currentTarget;
-      from = { ...from, x: e.clientX, y: e.clientY, scroll: props.wrap ? scroller.scrollTop : scroller.scrollLeft };
-      point = { x: e.clientX, y: e.clientY };
+  const hand = (block: Block) => ({
+    onPointerDown: (event: Touch) => {
+      const { currentTarget, pointerId, clientX: x, clientY: y } = event;
+      if (lifted()) return;
+      start = { ...start, x, y, scroll: scrolled() };
+      finger = { x, y };
       moved = false;
-      held = setTimeout(() => lift(b, e, el), 280);
+      clearTimeout(holding);
+      holding = setTimeout(() => lift(block, pointerId, currentTarget), 280);
     },
-    onPointerMove: (e: PointerEvent) => {
-      point = { x: e.clientX, y: e.clientY };
-      if (!lifted() && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 9) {
+    onPointerMove: (event: PointerEvent) => {
+      finger = { x: event.clientX, y: event.clientY };
+      if (lifted()) follow();
+      else if (Math.hypot(finger.x - start.x, finger.y - start.y) > 9) {
         moved = true;
-        clearTimeout(held);
+        clearTimeout(holding);
       }
     },
     onPointerUp: () => {
-      clearTimeout(held);
+      clearTimeout(holding);
       if (lifted()) drop();
-      else if (!moved) props.choose(b.id);
+      else if (!moved) props.choose(block.id);
     },
     onPointerCancel: () => {
-      clearTimeout(held);
+      clearTimeout(holding);
       moved = true;
       if (lifted()?.loose) setLifted();
     },
-    onContextMenu: (e: Event) => e.preventDefault(),
+    onContextMenu: (event: Event) => event.preventDefault(),
   });
   let pulled = 0;
   return (
     <>
       <div
         class={props.wrap ? "chain rows" : "chain line"}
-        ref={(el) => {
-          scroller = el;
-          el.addEventListener("touchmove", (e) => lifted()?.loose && e.preventDefault(), { passive: false });
-          props.ref?.(el, middle);
+        ref={(element) => {
+          scroller = element;
+          element.addEventListener("touchmove", (event) => lifted()?.loose && event.preventDefault(), {
+            passive: false,
+          });
+          props.ref?.(element, middle);
         }}
-        onPointerDown={(e) => {
-          pulled = e.clientY;
+        onPointerDown={(event) => {
+          pulled = event.clientY;
         }}
-        onPointerMove={(e) => {
-          if (!props.pull || lifted() || !pulled || e.clientY - pulled < 26) return;
+        onPointerMove={(event) => {
+          if (!props.pull || lifted() || !pulled || event.clientY - pulled < 26) return;
           pulled = 0;
+          clearTimeout(holding);
           props.pull();
         }}
       >
         <div
           class="cable-run"
           style={{
-            width: `${props.wrap ? props.width : Math.max(props.width, now().length)}px`,
-            height: `${props.wrap ? now().rows * now().pitch : props.tall}px`,
+            width: `${props.wrap ? props.width : Math.max(props.width, layout().length)}px`,
+            height: `${props.wrap ? layout().rows * layout().pitch : props.tall}px`,
           }}
         >
           <svg aria-hidden="true">
-            <path d={cable(now(), props.width)} />
-            <path d={cable(now(), props.width)} />
+            <path d={cable(layout(), props.width)} />
+            <path d={cable(layout(), props.width)} />
           </svg>
-          <span class="jack" style={{ transform: `translate(0, ${now().middle(0)}px)` }}>
+          <span class="jack" style={{ transform: `translate(0, ${layout().middle(0)}px)` }}>
             IN
           </span>
-          <span class="jack out" style={{ transform: `translate(${now().end.x + 32}px, ${now().end.y}px)` }}>
+          <span class="jack out" style={{ transform: `translate(${layout().end.x + 32}px, ${layout().end.y}px)` }}>
             OUT
           </span>
-          <Index each={now().gaps}>
-            {(g, i) => (
+          <Index each={layout().gaps}>
+            {(gap, index) => (
               <button
                 type="button"
                 class="between"
                 classList={{ hidden: !!lifted() }}
-                style={{ transform: `translate(${g().x}px, ${g().y}px)` }}
-                aria-label={i ? `Add after ${kind(chain[i - 1]?.kind)?.title ?? "this"}` : "Add at the start"}
-                onClick={() => props.add(i)}
+                style={{ transform: `translate(${gap().x}px, ${gap().y}px)` }}
+                aria-label={index ? `Add after ${title(chain[index - 1])}` : "Add at the start"}
+                onClick={() => props.add(index)}
               >
                 <i />
               </button>
             )}
           </Index>
           <For each={chain}>
-            {(b) => {
-              const mine = () => (lifted()?.id === b.id ? lifted() : undefined);
-              const at = () => (mine()?.loose ? mine() : placeOf(b)) ?? { x: 0, y: 0 };
+            {(block) => {
+              const mine = () => (lifted()?.id === block.id ? lifted() : undefined);
+              const at = () => (mine()?.loose ? mine() : placeOf(block)) ?? { x: 0, y: 0 };
               return (
                 <button
                   type="button"
                   class="mini"
-                  classList={{ chosen: b.id === props.chosen, loose: mine()?.loose, gone: mine()?.out }}
+                  classList={{ chosen: block.id === props.chosen, loose: mine()?.loose, gone: mine()?.out }}
                   style={{
-                    width: `${wide(b)}px`,
+                    width: `${widthOf(block)}px`,
                     height: `${props.tall}px`,
                     transform: `translate(${at().x}px, ${at().y}px)`,
                   }}
-                  aria-label={`${kind(b.kind)?.title ?? b.kind}${b.on ? "" : ", off"}`}
-                  aria-current={b.id === props.chosen}
-                  onKeyDown={(e) => e.key === "Enter" && props.choose(b.id)}
-                  {...hand(b)}
+                  aria-label={`${title(block)}${block.on ? "" : ", off"}`}
+                  aria-current={block.id === props.chosen}
+                  onKeyDown={(event) => event.key === "Enter" && props.choose(block.id)}
+                  {...hand(block)}
                 >
-                  <Show when={kind(b.kind)} keyed fallback={<i class="nothing" />}>
-                    {(k) => <Mini kind={k} width={props.tall * 1.05} height={props.tall} on={b.on} />}
+                  <Show when={kind(block.kind)} keyed fallback={<i class="nothing" />}>
+                    {(kind) => <Mini kind={kind} width={props.tall * 1.05} height={props.tall} on={block.on} />}
                   </Show>
-                  <Show when={props.wrap}>
-                    <small>{kind(b.kind)?.title ?? b.kind}</small>
-                  </Show>
+                  <small>{title(block)}</small>
                 </button>
               );
             }}

@@ -16,9 +16,10 @@ createRoot(() =>
       if (!state) return;
       setChain(reconcile(state.chain, { key: "id" }));
       // a value on its way to the pedal is newer than the state
-      for (const [key, at] of latest)
-        if (performance.now() - at > 500) {
+      for (const [key, time] of latest)
+        if (performance.now() - time > 500) {
           latest.delete(key);
+          senders.delete(key);
           setTurned(key, undefined);
         }
     }),
@@ -26,21 +27,23 @@ createRoot(() =>
 );
 
 /** The pedal does not send the chain again when a knob turns, so the app keeps the value until it does. */
-export const value = (block: Block, param: number) => turned[`${block.id}:${param}`] ?? block.values[param] ?? 0;
+export const value = (block: Block, parameter: number) =>
+  turned[`${block.id}:${parameter}`] ?? block.values[parameter] ?? 0;
 
-export function turn(block: Block, param: number, to: number) {
+export function turn(block: Block, parameter: number, to: number) {
   const id = block.id;
-  const key = `${id}:${param}`;
+  const key = `${id}:${parameter}`;
   latest.set(key, performance.now());
   setTurned(key, to);
   if (!senders.has(key))
     senders.set(
       key,
-      throttle((value) => rig.set({ id, param, value })),
+      throttle((value) => rig.set({ id, param: parameter, value })),
     );
   senders.get(key)?.(to);
 }
 
+/** Something that a hand can turn, and what may turn with it. */
 export type Hold = { range: Param; value: () => number; set: (to: number) => void; also?: Hold };
 
 /** What the hand is on, for the large read-out. */
@@ -49,7 +52,7 @@ export const [typing, setTyping] = createSignal<Hold>();
 export const [choosing, setChoosing] = createSignal<Hold>();
 
 let letGo = 0;
-export function hold(what: Hold) {
+export function grip(what: Hold) {
   clearTimeout(letGo);
   if (held()?.range !== what.range) setHeld(what);
 }
@@ -58,148 +61,160 @@ export function release() {
   letGo = setTimeout(() => setHeld(), 700);
 }
 
+export const limit = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
+/** How far something is turned, from 0 to 1. */
+export const portion = (hold: Hold) => limit(position(hold.range, hold.value()), 0, 1);
+
+/** Turns something by a part of its travel. */
+export const move = (hold: Hold, by: number) => hold.set(valueAt(hold.range, position(hold.range, hold.value()) + by));
+
 const notes: Record<string, string> = { ".": " dotted", t: " triplet" };
-export const noteName = (choice: string) => choice.replace(/(\/\d+)([.t])$/, (_, note, end) => note + notes[end]);
+export const noteName = (choice: string) => choice.replace(/(\/\d+)([.t])$/, (_, note, ending) => note + notes[ending]);
 
 /** A value as people read it, and its unit. */
-export function show(p: Param, value: number): [string, string] {
-  if (p.choices.length) return [noteName(format(p, value)), ""];
+export function describe(range: Param, value: number): [string, string] {
+  if (range.choices.length) return [noteName(format(range, value)), ""];
   const size = Math.abs(value);
-  const text = (digits: number, by = 1) => {
-    const number = (size / by).toFixed(digits);
-    const sign = +number === 0 ? "" : value < 0 ? "−" : p.min < 0 && p.max > 0 ? "+" : "";
-    return sign + number;
+  const text = (digits: number, unit = range.unit, over = 1): [string, string] => {
+    const number = (size / over).toFixed(digits);
+    const sign = +number === 0 ? "" : value < 0 ? "−" : range.min < 0 && range.max > 0 ? "+" : "";
+    return [sign + number, unit];
   };
-  switch (p.unit) {
+  switch (range.unit) {
     case "Hz":
-      return size >= 1000
-        ? [text(size >= 10000 ? 1 : 2, 1000), "kHz"]
-        : [text(size >= 100 ? 0 : size >= 10 ? 1 : 2), "Hz"];
+      return size >= 1000 ? text(size >= 10000 ? 1 : 2, "kHz", 1000) : text(size >= 100 ? 0 : size >= 10 ? 1 : 2);
     case "ms":
-      return size >= 1000 ? [text(2, 1000), "s"] : [text(size >= 10 ? 0 : 1), "ms"];
+      return size >= 1000 ? text(2, "s", 1000) : text(size >= 10 ? 0 : 1);
     case "s":
     case "x":
     case "oct":
-      return [text(size >= 10 ? 1 : 2), p.unit];
+      return text(size >= 10 ? 1 : 2);
     case "dB":
     case "dBu":
-      return [text(1), p.unit];
+      return text(1);
     case "":
-      return [text(p.log || p.max - p.min <= 10 ? 1 : 0), ""];
+      return text(range.log || range.max - range.min <= 10 ? 1 : 0);
   }
-  return [text(0), p.unit];
+  return text(0);
 }
 
 /** The same in one piece. */
-export const said = (h: Hold) => {
-  const [text, unit] = show(h.range, h.value());
+export function said(range: Param, value: number) {
+  const [text, unit] = describe(range, value);
   return unit && !"%°".includes(unit) ? `${text} ${unit}` : text + unit;
-};
+}
 
-const buzz = (ms: number) => navigator.vibrate?.(ms);
+export const spoken = (hold: Hold) => ({
+  "aria-label": hold.range.title,
+  "aria-valuemin": hold.range.min,
+  "aria-valuemax": hold.range.max,
+  "aria-valuenow": hold.value(),
+  "aria-valuetext": said(hold.range, hold.value()),
+});
+
+/** A short knock in the hand, on the phones that can. */
+export const knock = (length: number) => navigator.vibrate?.(length);
+
+type Touch = PointerEvent & { currentTarget: Element };
 
 /**
  * Makes an element a knob: drag up, or right, to turn it, slowly for fine steps. Nothing moves
  * until the finger has gone a little way, nor after it has rested, so a touch or a release does not turn it.
  */
-export function dial(o: { hold: Hold; travel?: number; still?: boolean; tap?: () => void }) {
-  const range = () => o.hold.range;
-  const steps = () => range().choices.length - 1;
-  const at = () => Math.min(1, Math.max(0, position(range(), o.hold.value())));
-  let last = { x: 0, y: 0, t: 0 };
-  let raw = 0;
+export function dial(options: { hold: Hold; travel?: number; direct?: boolean; tap?: () => void }) {
+  const { hold, travel = 210, direct } = options;
+  const range = hold.range;
+  const steps = range.choices.length - 1;
+  let last = { x: 0, y: 0, time: 0 };
+  let place = 0;
   let speed = 0;
   let free = false; // of the first few points
   let turning = false;
   let tapped = 0;
 
   const go = (to: number) => {
-    raw = Math.min(1, Math.max(0, to));
-    const before = o.hold.value();
-    const next = steps() > 0 ? range().min + Math.round(raw * steps()) : valueAt(range(), raw);
+    place = limit(to, 0, 1);
+    const before = hold.value();
+    const next = steps > 0 ? range.min + Math.round(place * steps) : valueAt(range, place);
     if (next === before) return;
-    const home = range().defaultValue;
-    if (steps() > 0) buzz(6);
-    else if ((before - home) * (next - home) < 0 || next === home) buzz(10);
-    o.hold.set(next);
+    if (steps > 0) knock(6);
+    else if ((before - range.defaultValue) * (next - range.defaultValue) < 0) knock(10);
+    hold.set(next);
   };
-  const reset = () => {
-    hold(o.hold);
-    go(position(range(), range().defaultValue));
+  const once = (to: number) => {
+    grip(hold);
+    go(to);
     release();
   };
-  const down = (e: PointerEvent & { currentTarget: HTMLElement }) => {
-    if (!e.isPrimary && turning) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    last = { x: e.clientX, y: e.clientY, t: e.timeStamp };
-    raw = at();
+  const reset = () => once(position(range, range.defaultValue));
+  const down = (event: Touch) => {
+    if (turning) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    last = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+    place = portion(hold);
     speed = 0;
-    free = turning = false;
+    free = false;
   };
-  const move = (e: PointerEvent & { currentTarget: HTMLElement }) => {
-    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    const [dx, dy, dt] = [e.clientX - last.x, last.y - e.clientY, Math.max(1, e.timeStamp - last.t)];
-    if (dt > 160) free = false;
+  const drag = (event: Touch) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const across = event.clientX - last.x;
+    const up = last.y - event.clientY;
+    const time = Math.max(1, event.timeStamp - last.time);
+    const length = Math.hypot(across, up);
+    if (time > 160) free = false;
     if (!free) {
-      if (Math.hypot(dx, dy) < (turning ? 2 : 4)) return;
+      if (length < (turning ? 2 : 4)) return;
       free = turning = true;
-      hold(o.hold);
+      grip(hold);
     } else {
-      speed += (Math.hypot(dx, dy) / dt - speed) * 0.4;
-      const pace = o.still ? 1 : Math.min(1.3, 0.2 + speed * 2.6);
-      go(raw + ((dy + (o.still ? 0 : dx)) * pace) / (o.travel ?? 210));
+      speed += (length / time - speed) * 0.4;
+      const pace = direct ? 1 : Math.min(1.3, 0.2 + speed * 2.6);
+      go(place + ((up + (direct ? 0 : across)) * pace) / travel);
     }
-    last = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    last = { x: event.clientX, y: event.clientY, time: event.timeStamp };
   };
-  const up = (e: PointerEvent & { currentTarget: HTMLElement }) => {
-    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+  const end = (event: Touch) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
     if (turning) {
+      turning = false;
       tapped = 0;
       return release();
     }
-    if (o.tap) return o.tap();
-    if (e.timeStamp - tapped < 350) reset();
-    tapped = e.timeStamp;
+    if (options.tap) return options.tap();
+    if (event.timeStamp - tapped < 350) reset();
+    tapped = event.timeStamp;
   };
-  const key = (e: KeyboardEvent) => {
-    const step = steps() > 0 ? 1 / steps() : 0.01;
+  const cancel = () => {
+    if (turning) release();
+    turning = false;
+  };
+  const key = (event: KeyboardEvent) => {
+    const step = steps > 0 ? 1 / steps : 0.01;
+    const large = Math.max(step, 0.1);
     const by: Record<string, number> = {
       ArrowUp: step,
       ArrowRight: step,
       ArrowDown: -step,
       ArrowLeft: -step,
-      PageUp: Math.max(step, 0.1),
-      PageDown: -Math.max(step, 0.1),
+      PageUp: large,
+      PageDown: -large,
       Home: -1,
       End: 1,
     };
-    if (e.key === "Enter" && o.tap) o.tap();
-    else if (e.key === "Enter") setTyping(o.hold);
-    else if (e.key === "Backspace") reset();
-    else if (by[e.key]) {
-      hold(o.hold);
-      go(at() + by[e.key]);
-      release();
-    } else return;
-    e.preventDefault();
+    if (event.key === "Enter") options.tap ? options.tap() : setTyping(hold);
+    else if (event.key === "Backspace") reset();
+    else if (by[event.key]) once(portion(hold) + by[event.key]);
+    else return;
+    event.preventDefault();
   };
   return {
     role: "slider" as const,
     tabindex: 0,
     onPointerDown: down,
-    onPointerMove: move,
-    onPointerUp: up,
-    onPointerCancel: () => turning && release(),
+    onPointerMove: drag,
+    onPointerUp: end,
+    onPointerCancel: cancel,
     onKeyDown: key,
   };
 }
-
-export const at = (h: Hold) => Math.min(1, Math.max(0, position(h.range, h.value())));
-
-export const spoken = (h: Hold) => ({
-  "aria-label": h.range.title,
-  "aria-valuemin": h.range.min,
-  "aria-valuemax": h.range.max,
-  "aria-valuenow": h.value(),
-  "aria-valuetext": said(h),
-});

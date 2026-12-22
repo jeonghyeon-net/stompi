@@ -1,30 +1,590 @@
 {
-"alu":{"kind":"knob","w":93.94,"h":93.94,"d":62.0,"ref":62,"layers":{"main":{"file":"alu.webp","turn":"frames","step":5.625,"start":0.0},"mark":{"file":"alu-mark.webp","turn":"free"}}},
-"button":{"kind":"switch","w":60.0,"h":60.0,"d":38.0,"layers":{"main":{"file":"button.webp","turn":"no","frames":2,"columns":2}}},
-"cap":{"kind":"knob","w":91.18,"h":91.18,"d":62.0,"ref":62,"layers":{"main":{"file":"cap.webp","turn":"frames","frames":3,"columns":3,"step":3.0,"start":0.0},"top":{"file":"cap-top.webp","turn":"no","tint":39.52},"mark":{"file":"cap-mark.webp","turn":"free"}}},
-"cream":{"kind":"knob","w":92.0,"h":92.0,"d":62.0,"ref":62,"layers":{"main":{"file":"cream.webp","turn":"frames","frames":3,"columns":3,"step":4.0,"start":0.0},"mark":{"file":"cream-mark.webp","turn":"free"}}},
-"dome":{"kind":"knob","w":100.0,"h":100.0,"d":62.0,"ref":62,"layers":{"main":{"file":"dome.webp","turn":"no"},"mark":{"file":"dome-mark.webp","turn":"free"}}},
-"fader_h":{"kind":"control","w":82.0,"h":56.0,"d":34.0,"layers":{"main":{"file":"fader_h.webp","turn":"no"}}},
-"fader_v":{"kind":"control","w":56.0,"h":82.0,"d":34.0,"layers":{"main":{"file":"fader_v.webp","turn":"no"}}},
-"fluted":{"kind":"knob","w":95.07,"h":95.07,"d":62.0,"ref":62,"layers":{"main":{"file":"fluted.webp","turn":"frames","frames":4,"columns":4,"step":4.5,"start":0.0},"mark":{"file":"fluted-mark.webp","turn":"free"}}},
-"footswitch":{"kind":"switch","w":104.0,"h":104.0,"d":66.0,"layers":{"main":{"file":"footswitch.webp","turn":"no","frames":2,"columns":2}}},
-"footswitch_flat":{"kind":"switch","w":97.26,"h":97.26,"d":66.0,"layers":{"main":{"file":"footswitch_flat.webp","turn":"no","frames":2,"columns":2}}},
-"jack":{"kind":"control","w":80.0,"h":80.0,"d":54.0,"layers":{"main":{"file":"jack.webp","turn":"no"}}},
-"jack_dc":{"kind":"control","w":60.0,"h":60.0,"d":38.0,"layers":{"main":{"file":"jack_dc.webp","turn":"no"}}},
-"jewel":{"kind":"lamp","w":52.55,"h":52.55,"d":34.0,"colours":["red","amber","green","blue","white","purple"],"layers":{"off":{"file":"jewel-off.webp","turn":"no","frames":6,"columns":6},"on":{"file":"jewel-on.webp","turn":"no","frames":6,"columns":6}}},
-"led":{"kind":"lamp","w":40.33,"h":40.33,"d":22.0,"colours":["red","amber","green","blue","white","purple"],"layers":{"off":{"file":"led-off.webp","turn":"no","frames":6,"columns":6},"on":{"file":"led-on.webp","turn":"no","frames":6,"columns":6}}},
-"matte":{"kind":"knob","w":90.18,"h":90.18,"d":62.0,"ref":62,"layers":{"main":{"file":"matte.webp","turn":"frames","frames":2,"columns":2,"step":3.0,"start":0.0},"mark":{"file":"matte-mark.webp","turn":"free"}}},
-"meter":{"kind":"meter","w":236.0,"h":148.0,"pivot":[0,-62],"marks":[[-20,-47],[-10,-29],[-7,-20],[-5,-12],[-3,-2],[-2,4],[-1,11],[0,19],[1,27],[2,36],[3,46]],"layers":{"face":{"file":"meter-face.webp","turn":"no"},"needle":{"file":"meter-needle.webp","turn":"no"},"frame":{"file":"meter-frame.webp","turn":"no"}}},
-"pointer":{"kind":"knob","w":103.6,"h":103.6,"d":74.0,"ref":62,"layers":{"main":{"file":"pointer.webp","turn":"frames","frames":31,"columns":8,"step":9.0,"start":-135.0}}},
-"screw_cross":{"kind":"screw","w":26.0,"h":26.0,"d":16.0,"layers":{"main":{"file":"screw_cross.webp","turn":"no","frames":3,"columns":3}}},
-"screw_hex":{"kind":"screw","w":26.0,"h":26.0,"d":16.0,"layers":{"main":{"file":"screw_hex.webp","turn":"no","frames":3,"columns":3}}},
-"screw_slot":{"kind":"screw","w":26.0,"h":26.0,"d":16.0,"layers":{"main":{"file":"screw_slot.webp","turn":"no","frames":3,"columns":3}}},
-"select":{"kind":"knob","w":93.94,"h":93.94,"d":62.0,"ref":62,"layers":{"main":{"file":"select.webp","turn":"frames","frames":31,"columns":8,"step":9.0,"start":-135.0}}},
-"skirt":{"kind":"knob","w":84.32,"h":84.32,"d":62.0,"ref":62,"layers":{"main":{"file":"skirt.webp","turn":"frames","frames":4,"columns":4,"step":3.75,"start":0.0},"mark":{"file":"skirt-mark.webp","turn":"free"}}},
-"slide":{"kind":"control","w":92.0,"h":48.0,"d":32.0,"layers":{"main":{"file":"slide.webp","turn":"no","frames":3,"columns":3}}},
-"soft":{"kind":"knob","w":93.0,"h":93.0,"d":62.0,"ref":62,"layers":{"main":{"file":"soft.webp","turn":"frames","frames":10,"columns":8,"step":4.0,"start":0.0},"mark":{"file":"soft-mark.webp","turn":"free"}}},
-"sync":{"kind":"sync","w":84.0,"h":64.0,"d":46.0,"ref":62,"layers":{"main":{"file":"sync.webp","turn":"no"}}},
-"toggle":{"kind":"toggle","w":98.57,"h":98.57,"d":60.0,"ref":62,"layers":{"main":{"file":"toggle.webp","turn":"no","frames":3,"columns":3}}},
-"track_h":{"kind":"slice9","w":48.0,"h":16.0,"slice":[12,0],"layers":{"main":{"file":"track_h.webp","turn":"no"}}},
-"track_v":{"kind":"slice9","w":16.0,"h":48.0,"slice":[0,12],"layers":{"main":{"file":"track_v.webp","turn":"no"}}}
+ "about": {
+  "sizes": "w, h, d (diameter) are points. A picture is 3 px per point. ref: draw the part at control.size / ref.",
+  "layers": "Stack them in order, all centred on the control. A file with frames is a grid of `columns` pictures, each w x h.",
+  "turn": {
+   "frames": "angle is clockwise, 0 = pointer up. k = round((angle - start) / step); show frame k mod frames; turn it by angle - start - k * step degrees (a few at most, so light and shadow stay put).",
+   "free": "turn it by angle.",
+   "no": "never turns."
+  },
+  "travel": [
+   -135,
+   135
+  ],
+  "tint": "Put a disc of `tint` diameter in any colour below this layer (border-radius 50%); the layer adds light and shade.",
+  "capColour": {
+   "red": "#a81d1a",
+   "amber": "#d98a1c",
+   "green": "#2f7d46",
+   "blue": "#2a5fa8",
+   "white": "#d9d4c6",
+   "purple": "#6a3f9c"
+  },
+  "switchOf": {
+   "footswitch": [
+    "box",
+    "mini",
+    "wide",
+    "fold",
+    "desk",
+    "tape",
+    "rotor",
+    "unit"
+   ],
+   "button": [
+    "rack",
+    "head",
+    "cab",
+    "treadle",
+    "looper"
+   ],
+   "none, the pad is the switch": [
+    "pad"
+   ]
+  },
+  "switchScale": {
+   "wide": 0.86
+  },
+  "lampOf": {
+   "jewel": [
+    "head",
+    "cab",
+    "rotor"
+   ],
+   "led": "all others"
+  },
+  "glow": "Behind a lit lamp: radial-gradient of the colour, 60% to 0, about 4 x d wide."
+ },
+ "parts": {
+  "alu": {
+   "kind": "knob",
+   "w": 93.94,
+   "h": 93.94,
+   "d": 62.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "alu.webp",
+     "turn": "frames",
+     "step": 5.625,
+     "start": 0.0
+    },
+    "mark": {
+     "file": "alu-mark.webp",
+     "turn": "free"
+    }
+   }
+  },
+  "button": {
+   "kind": "switch",
+   "w": 60.0,
+   "h": 60.0,
+   "d": 38.0,
+   "layers": {
+    "main": {
+     "file": "button.webp",
+     "turn": "no",
+     "frames": 2,
+     "columns": 2
+    }
+   }
+  },
+  "cap": {
+   "kind": "knob",
+   "w": 91.18,
+   "h": 91.18,
+   "d": 62.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "cap.webp",
+     "turn": "frames",
+     "frames": 3,
+     "columns": 3,
+     "step": 3.0,
+     "start": 0.0
+    },
+    "top": {
+     "file": "cap-top.webp",
+     "turn": "no",
+     "tint": 39.52
+    },
+    "mark": {
+     "file": "cap-mark.webp",
+     "turn": "free"
+    }
+   }
+  },
+  "cream": {
+   "kind": "knob",
+   "w": 92.0,
+   "h": 92.0,
+   "d": 62.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "cream.webp",
+     "turn": "frames",
+     "frames": 3,
+     "columns": 3,
+     "step": 4.0,
+     "start": 0.0
+    },
+    "mark": {
+     "file": "cream-mark.webp",
+     "turn": "free"
+    }
+   }
+  },
+  "dome": {
+   "kind": "knob",
+   "w": 100.0,
+   "h": 100.0,
+   "d": 62.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "dome.webp",
+     "turn": "no"
+    },
+    "mark": {
+     "file": "dome-mark.webp",
+     "turn": "free"
+    }
+   }
+  },
+  "fader_h": {
+   "kind": "control",
+   "w": 82.0,
+   "h": 56.0,
+   "d": 34.0,
+   "layers": {
+    "main": {
+     "file": "fader_h.webp",
+     "turn": "no"
+    }
+   }
+  },
+  "fader_v": {
+   "kind": "control",
+   "w": 56.0,
+   "h": 82.0,
+   "d": 34.0,
+   "layers": {
+    "main": {
+     "file": "fader_v.webp",
+     "turn": "no"
+    }
+   }
+  },
+  "fluted": {
+   "kind": "knob",
+   "w": 95.07,
+   "h": 95.07,
+   "d": 62.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "fluted.webp",
+     "turn": "frames",
+     "frames": 4,
+     "columns": 4,
+     "step": 4.5,
+     "start": 0.0
+    },
+    "mark": {
+     "file": "fluted-mark.webp",
+     "turn": "free"
+    }
+   }
+  },
+  "footswitch": {
+   "kind": "switch",
+   "w": 104.0,
+   "h": 104.0,
+   "d": 66.0,
+   "layers": {
+    "main": {
+     "file": "footswitch.webp",
+     "turn": "no",
+     "frames": 2,
+     "columns": 2
+    }
+   }
+  },
+  "footswitch_flat": {
+   "kind": "switch",
+   "w": 97.26,
+   "h": 97.26,
+   "d": 66.0,
+   "layers": {
+    "main": {
+     "file": "footswitch_flat.webp",
+     "turn": "no",
+     "frames": 2,
+     "columns": 2
+    }
+   }
+  },
+  "jack": {
+   "kind": "control",
+   "w": 80.0,
+   "h": 80.0,
+   "d": 54.0,
+   "layers": {
+    "main": {
+     "file": "jack.webp",
+     "turn": "no"
+    }
+   }
+  },
+  "jack_dc": {
+   "kind": "control",
+   "w": 60.0,
+   "h": 60.0,
+   "d": 38.0,
+   "layers": {
+    "main": {
+     "file": "jack_dc.webp",
+     "turn": "no"
+    }
+   }
+  },
+  "jewel": {
+   "kind": "lamp",
+   "w": 52.55,
+   "h": 52.55,
+   "d": 34.0,
+   "colours": [
+    "red",
+    "amber",
+    "green",
+    "blue",
+    "white",
+    "purple"
+   ],
+   "layers": {
+    "off": {
+     "file": "jewel-off.webp",
+     "turn": "no",
+     "frames": 6,
+     "columns": 6
+    },
+    "on": {
+     "file": "jewel-on.webp",
+     "turn": "no",
+     "frames": 6,
+     "columns": 6
+    }
+   }
+  },
+  "led": {
+   "kind": "lamp",
+   "w": 40.33,
+   "h": 40.33,
+   "d": 22.0,
+   "colours": [
+    "red",
+    "amber",
+    "green",
+    "blue",
+    "white",
+    "purple"
+   ],
+   "layers": {
+    "off": {
+     "file": "led-off.webp",
+     "turn": "no",
+     "frames": 6,
+     "columns": 6
+    },
+    "on": {
+     "file": "led-on.webp",
+     "turn": "no",
+     "frames": 6,
+     "columns": 6
+    }
+   }
+  },
+  "matte": {
+   "kind": "knob",
+   "w": 90.18,
+   "h": 90.18,
+   "d": 62.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "matte.webp",
+     "turn": "frames",
+     "frames": 2,
+     "columns": 2,
+     "step": 3.0,
+     "start": 0.0
+    },
+    "mark": {
+     "file": "matte-mark.webp",
+     "turn": "free"
+    }
+   }
+  },
+  "meter": {
+   "kind": "meter",
+   "w": 236.0,
+   "h": 148.0,
+   "pivot": [
+    0,
+    -62
+   ],
+   "marks": [
+    [
+     -20,
+     -47
+    ],
+    [
+     -10,
+     -29
+    ],
+    [
+     -7,
+     -20
+    ],
+    [
+     -5,
+     -12
+    ],
+    [
+     -3,
+     -2
+    ],
+    [
+     -2,
+     4
+    ],
+    [
+     -1,
+     11
+    ],
+    [
+     0,
+     19
+    ],
+    [
+     1,
+     27
+    ],
+    [
+     2,
+     36
+    ],
+    [
+     3,
+     46
+    ]
+   ],
+   "layers": {
+    "face": {
+     "file": "meter-face.webp",
+     "turn": "no"
+    },
+    "needle": {
+     "file": "meter-needle.webp",
+     "turn": "no"
+    },
+    "frame": {
+     "file": "meter-frame.webp",
+     "turn": "no"
+    }
+   }
+  },
+  "pointer": {
+   "kind": "knob",
+   "w": 103.6,
+   "h": 103.6,
+   "d": 74.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "pointer.webp",
+     "turn": "frames",
+     "frames": 31,
+     "columns": 8,
+     "step": 9.0,
+     "start": -135.0
+    }
+   }
+  },
+  "screw_cross": {
+   "kind": "screw",
+   "w": 26.0,
+   "h": 26.0,
+   "d": 16.0,
+   "layers": {
+    "main": {
+     "file": "screw_cross.webp",
+     "turn": "no",
+     "frames": 3,
+     "columns": 3
+    }
+   }
+  },
+  "screw_hex": {
+   "kind": "screw",
+   "w": 26.0,
+   "h": 26.0,
+   "d": 16.0,
+   "layers": {
+    "main": {
+     "file": "screw_hex.webp",
+     "turn": "no",
+     "frames": 3,
+     "columns": 3
+    }
+   }
+  },
+  "screw_slot": {
+   "kind": "screw",
+   "w": 26.0,
+   "h": 26.0,
+   "d": 16.0,
+   "layers": {
+    "main": {
+     "file": "screw_slot.webp",
+     "turn": "no",
+     "frames": 3,
+     "columns": 3
+    }
+   }
+  },
+  "select": {
+   "kind": "knob",
+   "w": 93.94,
+   "h": 93.94,
+   "d": 62.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "select.webp",
+     "turn": "frames",
+     "frames": 31,
+     "columns": 8,
+     "step": 9.0,
+     "start": -135.0
+    }
+   }
+  },
+  "skirt": {
+   "kind": "knob",
+   "w": 84.32,
+   "h": 84.32,
+   "d": 62.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "skirt.webp",
+     "turn": "frames",
+     "frames": 4,
+     "columns": 4,
+     "step": 3.75,
+     "start": 0.0
+    },
+    "mark": {
+     "file": "skirt-mark.webp",
+     "turn": "free"
+    }
+   }
+  },
+  "slide": {
+   "kind": "control",
+   "w": 92.0,
+   "h": 48.0,
+   "d": 32.0,
+   "layers": {
+    "main": {
+     "file": "slide.webp",
+     "turn": "no",
+     "frames": 3,
+     "columns": 3
+    }
+   }
+  },
+  "soft": {
+   "kind": "knob",
+   "w": 93.0,
+   "h": 93.0,
+   "d": 62.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "soft.webp",
+     "turn": "frames",
+     "frames": 10,
+     "columns": 8,
+     "step": 4.0,
+     "start": 0.0
+    },
+    "mark": {
+     "file": "soft-mark.webp",
+     "turn": "free"
+    }
+   }
+  },
+  "sync": {
+   "kind": "sync",
+   "w": 84.0,
+   "h": 64.0,
+   "d": 46.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "sync.webp",
+     "turn": "no"
+    }
+   }
+  },
+  "toggle": {
+   "kind": "toggle",
+   "w": 98.57,
+   "h": 98.57,
+   "d": 60.0,
+   "ref": 62,
+   "layers": {
+    "main": {
+     "file": "toggle.webp",
+     "turn": "no",
+     "frames": 3,
+     "columns": 3
+    }
+   }
+  },
+  "track_h": {
+   "kind": "slice9",
+   "w": 48.0,
+   "h": 16.0,
+   "slice": [
+    12,
+    0
+   ],
+   "layers": {
+    "main": {
+     "file": "track_h.webp",
+     "turn": "no"
+    }
+   }
+  },
+  "track_v": {
+   "kind": "slice9",
+   "w": 16.0,
+   "h": 48.0,
+   "slice": [
+    0,
+    12
+   ],
+   "layers": {
+    "main": {
+     "file": "track_v.webp",
+     "turn": "no"
+    }
+   }
+  }
+ }
 }

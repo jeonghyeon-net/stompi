@@ -1,24 +1,26 @@
 import { createEffect, createSignal, For, type JSX, on, onCleanup, onMount, Show, untrack } from "solid-js";
 import { Chain } from "./chain";
 import { Controls } from "./controls";
-import { faceOf, Gear, Mini } from "./gear";
+import { faceOf, Gear, jack, Mini } from "./gear";
 import type { Block, Kind, Param } from "./gen/rig_pb";
+import { parameters, starters } from "./names";
 import { type Action, ask, Icon, Sheet, setTab, setTuning } from "./parts";
 import { Picker } from "./picker";
 import { load, save } from "./presets";
 import { act, kind, library, presetName, rig, rigState, throttle, unknown } from "./state";
 import {
-  at,
   chain,
   choosing,
+  describe,
   dial,
   type Hold,
   held,
+  limit,
   noteName,
+  portion,
   said,
   setChoosing,
   setTyping,
-  show,
   spoken,
   turn,
   typing,
@@ -31,10 +33,10 @@ const [picking, setPicking] = createSignal<{ place: number; replace?: Block }>()
 const [overview, setOverview] = createSignal(false);
 const [tempo, setTempo] = createSignal(false);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const place = () => chain.findIndex((b) => b.id === chosen());
+const place = () => chain.findIndex((block) => block.id === chosen());
 
 // The next block that comes into the chain is the one that the hand just put there.
-let welcome: ((b?: Block) => void) | undefined;
+let welcome: ((block?: Block) => void) | undefined;
 async function put(kind: string, where: { place?: number; replace?: number; file?: string }) {
   const coming = new Promise<Block | undefined>((done) => {
     welcome = done;
@@ -47,33 +49,38 @@ async function put(kind: string, where: { place?: number; replace?: number; file
 
 async function copy(block: Block) {
   const { kind, file, on } = block;
-  const values = block.values.map((_, i) => value(block, i));
+  const values = block.values.map((_, index) => value(block, index));
   const twin = await put(kind, { place: place() + 1, file });
   if (!twin) return;
-  values.forEach((v, i) => {
-    if (v !== value(twin, i)) turn(twin, i, v);
+  values.forEach((to, index) => {
+    if (to !== value(twin, index)) turn(twin, index, to);
   });
   if (!on) act(() => rig.switch({ id: twin.id, on }));
 }
 
-function menu(block: Block, k?: Kind) {
-  const i = place();
+function menu(block: Block) {
+  const { title = block.kind, params = [], about } = kind(block.kind) ?? {};
+  const now = place();
   const move = (to: number) => act(() => rig.move({ id: block.id, place: to }));
   const actions: Action[] = [
-    { label: "Reset the knobs", run: () => k?.params.forEach((p, i) => void turn(block, i, p.defaultValue)) },
+    {
+      label: "Reset the knobs",
+      run: () => params.forEach((parameter, index) => void turn(block, index, parameter.defaultValue)),
+    },
     { label: "Duplicate", run: () => copy(block) },
   ];
-  if (i > 0) actions.push({ label: "Move left", run: () => move(i - 1) });
-  if (i < chain.length - 1) actions.push({ label: "Move right", run: () => move(i + 1) });
+  if (now > 0) actions.push({ label: "Move left", run: () => move(now - 1) });
+  if (now < chain.length - 1) actions.push({ label: "Move right", run: () => move(now + 1) });
   actions.push({ label: "Remove", danger: true, run: () => act(() => rig.remove({ id: block.id })) });
-  ask(k?.title ?? block.kind, actions, k?.about);
+  ask(title, actions, about);
 }
 
+/** Loads the next preset, or the one before, that is not empty. */
 function step(by: number) {
   const names = library()?.presets ?? [];
   const now = rigState()?.preset ?? -1;
-  for (let i = 1; i <= names.length; i++) {
-    const next = (((now + by * i) % names.length) + names.length) % names.length;
+  for (let away = 1; away <= names.length; away++) {
+    const next = (((now + by * away) % names.length) + names.length) % names.length;
     if (names[next]) return load(next);
   }
 }
@@ -82,9 +89,9 @@ export function Board() {
   let ids: number[] = [];
   createEffect(
     on(
-      () => chain.map((b) => b.id),
+      () => chain.map((block) => block.id),
       (next) => {
-        const fresh = chain.find((b) => !ids.includes(b.id));
+        const fresh = chain.find((block) => !ids.includes(block.id));
         if (fresh && welcome) {
           setChosen(fresh.id);
           welcome(fresh);
@@ -110,7 +117,7 @@ export function Board() {
     <main class="board" classList={{ away: !rigState() }}>
       <Head />
       <div class="light" classList={{ lit: !!held() }}>
-        <i style={{ transform: `scaleX(${held() ? at(held() as Hold) : 0})` }} />
+        <i style={{ transform: `scaleX(${held() ? portion(held() as Hold) : 0})` }} />
       </div>
       <Show when={there()} fallback={<Missing />}>
         <Show when={chain.length} fallback={<Empty />}>
@@ -128,12 +135,7 @@ export function Board() {
                     <path d="M2 5l3-3 3 3M2 9l3 3 3-3" />
                   </svg>
                 </button>
-                <button
-                  type="button"
-                  class="round"
-                  aria-label="More"
-                  onClick={() => menu(block(), kind(block()?.kind))}
-                >
+                <button type="button" class="round" aria-label="More" onClick={() => menu(block())}>
                   <Icon name="more" />
                 </button>
               </div>
@@ -146,16 +148,16 @@ export function Board() {
         <Overview />
       </Show>
       <Show when={picking()}>
-        {(p) => (
+        {(where) => (
           <Picker
-            title={p().replace ? "Replace" : "Add to the board"}
-            start={kind(p().replace?.kind ?? "")?.group}
+            title={where().replace ? "Replace" : "Add to the board"}
+            start={kind(where().replace?.kind ?? "")?.group}
             close={() => setPicking()}
-            choose={(k, file) => {
-              const { place, replace } = p();
+            choose={({ name }, file) => {
+              const { place, replace } = where();
               setPicking();
               setOverview(false);
-              put(k.name, replace ? { replace: replace.id, file } : { place, file });
+              put(name, replace ? { replace: replace.id, file } : { place, file });
             }}
           />
         )}
@@ -193,7 +195,7 @@ function Head() {
       >
         <Icon name="save" />
       </button>
-      <button type="button" class="round bpm" aria-label="Tempo" onClick={() => setTempo(true)}>
+      <button type="button" class="round tempo" aria-label="Tempo" onClick={() => setTempo(true)}>
         <i style={{ "animation-duration": `${60 / (rigState()?.tempo || 120)}s` }} />
         {(rigState()?.tempo ?? 120).toFixed(0)}
       </button>
@@ -206,69 +208,68 @@ function Head() {
 
 /** The chain in a line, the name of the chosen gear, and the gear itself: swipe for the next one. */
 function Stage(props: { children: (name: string) => JSX.Element }) {
-  const [size, setSize] = createSignal({ w: innerWidth, h: innerHeight - 330 });
+  const [size, setSize] = createSignal({ width: innerWidth, height: innerHeight - 330 });
   let stage!: HTMLDivElement;
   let strip!: HTMLElement;
   let middle: (place: number) => number = () => 0;
   let swiped = false; // the finger chose the gear
   let aim = -1; // where the stage is going by itself
 
-  const slide = (p: number, behavior: ScrollBehavior) => {
-    const i = Math.max(0, Math.floor(p));
-    const x = middle(i) + (p - i) * ((middle(i + 1) || middle(i)) - middle(i));
+  const slide = (to: number, behavior: ScrollBehavior) => {
+    const before = Math.max(0, Math.floor(to));
+    const x = middle(before) + (to - before) * ((middle(before + 1) || middle(before)) - middle(before));
     strip.scrollTo({ left: x - strip.clientWidth / 2, behavior });
   };
   const scroll = () => {
-    const p = stage.scrollLeft / size().w;
+    const now = stage.scrollLeft / size().width;
     if (aim >= 0) {
-      if (Math.abs(p - aim) < 0.02) aim = -1;
+      if (Math.abs(now - aim) < 0.02) aim = -1;
       return;
     }
-    slide(p, "instant");
-    const b = chain[Math.round(p)];
-    if (b && b.id !== chosen()) {
+    slide(now, "instant");
+    const block = chain[Math.round(now)];
+    if (block && block.id !== chosen()) {
       swiped = true;
-      setChosen(b.id);
+      setChosen(block.id);
     }
   };
   createEffect(
-    on([place, size, () => chain.length], ([i, { w }], before) => {
+    on([place, size, () => chain.length], ([to, { width }], before) => {
       if (swiped) {
         swiped = false;
         return;
       }
-      if (i < 0) return;
-      const far = Math.abs(stage.scrollLeft - i * w);
-      const smooth = !!before && far < w * 1.2 && before[1].w === w && !calm.matches;
+      if (to < 0) return;
+      const far = Math.abs(stage.scrollLeft - to * width);
+      const smooth = !!before && far < width * 1.2 && before[1].width === width && !calm.matches;
       if (far > 1) {
-        aim = i;
-        stage.scrollTo({ left: i * w, behavior: smooth ? "smooth" : "instant" });
+        aim = to;
+        stage.scrollTo({ left: to * width, behavior: smooth ? "smooth" : "instant" });
       }
-      slide(i, before && !calm.matches ? "smooth" : "instant");
+      slide(to, before && !calm.matches ? "smooth" : "instant");
     }),
   );
   onMount(() => {
-    const watch = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    const watch = new ResizeObserver(([{ contentRect }]) =>
+      setSize({ width: contentRect.width, height: contentRect.height }),
+    );
     watch.observe(stage);
     onCleanup(() => watch.disconnect());
   });
-  const scale = (k: Kind) => {
-    const f = faceOf(k);
-    return Math.min((size().w - 34) / f.w, (size().h - 24) / f.h, 1.25);
-  };
-  const tall = () => (innerHeight < 700 ? 58 : 72);
+  const scale = (kind: Kind) =>
+    Math.min((size().width - 34) / faceOf(kind).width, (size().height - 20) / faceOf(kind).height, 1.5);
   return (
     <>
       <Chain
-        tall={tall()}
-        width={size().w}
+        tall={innerHeight < 700 ? 56 : 72}
+        width={size().width}
         chosen={chosen()}
         choose={setChosen}
         add={(place) => setPicking({ place })}
         pull={() => setOverview(true)}
-        ref={(el, at) => {
-          strip = el;
-          middle = at;
+        ref={(element, middles) => {
+          strip = element;
+          middle = middles;
         }}
       />
       {props.children(kind(chain[place()]?.kind)?.title ?? "")}
@@ -281,18 +282,23 @@ function Stage(props: { children: (name: string) => JSX.Element }) {
         }}
       >
         <For each={chain}>
-          {(b, i) => (
-            <section class="page" aria-hidden={b.id !== chosen()}>
-              <Show when={Math.abs(i() - place()) <= 1 && kind(b.kind)} keyed>
-                {(k) => (
-                  <>
-                    <i class="lead" />
-                    <i class="plug" style={{ "--half": `${(faceOf(k).w * scale(k)) / 2}px` }} />
-                    <i class="plug right" style={{ "--half": `${(faceOf(k).w * scale(k)) / 2}px` }} />
-                    <Gear kind={k} scale={scale(k)} on={b.on}>
-                      <Controls block={b} kind={k} />
+          {(block, index) => (
+            <section class="page" aria-hidden={block.id !== chosen()}>
+              <Show when={Math.abs(index() - place()) <= 1 && kind(block.kind)} keyed>
+                {(kind) => (
+                  <div class="standing">
+                    <div
+                      class="wires"
+                      style={{ top: `${jack * 100}%`, "--half": `${(faceOf(kind).width * scale(kind)) / 2}px` }}
+                    >
+                      <i class="lead" />
+                      <i class="plug" />
+                      <i class="plug right" />
+                    </div>
+                    <Gear kind={kind} scale={scale(kind)} on={block.on}>
+                      <Controls block={block} kind={kind} />
                     </Gear>
-                  </>
+                  </div>
                 )}
               </Show>
             </section>
@@ -308,8 +314,8 @@ function ReadOut() {
   const now = () => typing() ?? held();
   return (
     <div class="read-out" classList={{ shown: !!now() }} aria-hidden={!typing()}>
-      <Show when={typing()} fallback={<Show when={held()}>{(h) => <Reading hold={h()} />}</Show>}>
-        {(h) => <Typed hold={h()} />}
+      <Show when={typing()} fallback={<Show when={held()}>{(hold) => <Reading hold={hold()} />}</Show>}>
+        {(hold) => <Typed hold={hold()} />}
       </Show>
     </div>
   );
@@ -320,10 +326,10 @@ const Reading = (props: { hold: Hold }) => (
     <span>{props.hold.range.title}</span>
     <p>
       <For each={props.hold.also ? [props.hold, props.hold.also] : [props.hold]}>
-        {(h) => (
-          <b classList={{ word: h.range.choices.length > 0 }}>
-            {show(h.range, h.value())[0]}
-            <small>{show(h.range, h.value())[1]}</small>
+        {({ range, value }) => (
+          <b classList={{ word: range.choices.length > 0 }}>
+            {describe(range, value())[0]}
+            <small>{describe(range, value())[1]}</small>
           </b>
         )}
       </For>
@@ -339,20 +345,19 @@ function Typed(props: { hold: Hold }) {
     if (done) return;
     done = true;
     const to = Number.parseFloat(input.value.replace(",", ".").replace("−", "-"));
-    if (keep && Number.isFinite(to)) set(Math.min(range.max, Math.max(range.min, to)));
+    if (keep && Number.isFinite(to)) set(limit(to, range.min, range.max));
     setTyping();
   };
   onMount(() => {
     input.focus();
     input.select();
   });
-  const limit = (v: number) => said({ range, set, value: () => v });
   return (
     <>
       <span>{range.title}</span>
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
+        onSubmit={(event) => {
+          event.preventDefault();
           finish(true);
         }}
       >
@@ -360,8 +365,8 @@ function Typed(props: { hold: Hold }) {
           <button
             type="button"
             aria-label="Change the sign"
-            onPointerDown={(e) => {
-              e.preventDefault();
+            onPointerDown={(event) => {
+              event.preventDefault();
               input.value = input.value.startsWith("-") ? input.value.slice(1) : `-${input.value}`;
             }}
           >
@@ -376,12 +381,12 @@ function Typed(props: { hold: Hold }) {
           aria-label={range.title}
           value={+untrack(value).toFixed(2)}
           onBlur={() => finish(true)}
-          onKeyDown={(e) => e.key === "Escape" && finish(false)}
+          onKeyDown={(event) => event.key === "Escape" && finish(false)}
         />
         <small>{range.unit}</small>
       </form>
       <em>
-        {limit(range.min)} to {limit(range.max)}
+        {said(range, range.min)} to {said(range, range.max)}
       </em>
     </>
   );
@@ -389,17 +394,17 @@ function Typed(props: { hold: Hold }) {
 
 function Choices(props: { hold: Hold }) {
   const range = () => props.hold.range;
-  const notes = () => range().name.startsWith("sync");
+  const notes = () => range().name.startsWith(parameters.sync);
   return (
     <Sheet title={range().title} close={() => setChoosing()}>
       <div class="choices" classList={{ notes: notes() }}>
         <For each={range().choices}>
-          {(choice, i) => (
+          {(choice, index) => (
             <button
               type="button"
-              aria-pressed={i() === Math.round(props.hold.value() - range().min)}
+              aria-pressed={index() === Math.round(props.hold.value() - range().min)}
               onClick={() => {
-                props.hold.set(range().min + i());
+                props.hold.set(range().min + index());
                 setChoosing();
               }}
             >
@@ -431,7 +436,7 @@ function Tempo() {
     range: beats as unknown as Param,
     value: () => mine() ?? rigState()?.tempo ?? 120,
     set: (to) => {
-      const tempo = Math.min(beats.max, Math.max(beats.min, Math.round(to)));
+      const tempo = limit(Math.round(to), beats.min, beats.max);
       setMine(tempo);
       send(tempo);
     },
@@ -482,22 +487,15 @@ function Overview() {
         class="handle"
         aria-label="Close"
         onClick={close}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          from = e.clientY;
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          from = event.clientY;
         }}
-        onPointerMove={(e) => e.buttons && from - e.clientY > 24 && close()}
+        onPointerMove={(event) => event.buttons && from - event.clientY > 24 && close()}
       />
     </div>
   );
 }
-
-const starters: { name: string; kinds: string[] }[] = [
-  { name: "Clean", kinds: ["compressor", "clean", "speaker", "room"] },
-  { name: "Crunch", kinds: ["overdrive", "crunch", "speaker", "spring"] },
-  { name: "Lead", kinds: ["gate", "lead", "speaker", "tape", "plate"] },
-  { name: "Ambient", kinds: ["chime", "speaker", "chorus", "dream", "shimmer"] },
-];
 
 function Empty() {
   const [busy, setBusy] = createSignal(false);
@@ -518,12 +516,14 @@ function Empty() {
       <p>The guitar goes straight through. Add a pedal or an amp, or start with one of these.</p>
       <div class="starters">
         <For each={starters}>
-          {(s) => (
-            <button type="button" disabled={busy()} onClick={() => start(s.kinds)}>
+          {({ title, kinds }) => (
+            <button type="button" disabled={busy()} onClick={() => start(kinds)}>
               <span>
-                <For each={s.kinds.map(kind).filter((k) => !!k)}>{(k) => <Mini kind={k} width={36} height={46} />}</For>
+                <For each={kinds.flatMap((name) => kind(name) ?? [])}>
+                  {(kind) => <Mini kind={kind} width={36} height={46} />}
+                </For>
               </span>
-              <b>{s.name}</b>
+              <b>{title}</b>
             </button>
           )}
         </For>
