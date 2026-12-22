@@ -20,16 +20,16 @@ func init() {
 }
 
 // exciter adds what a dull string lacks: the second and third harmonics of
-// its highs, made anew, and lows that a soft clipper thickens. Both hear the
-// sound at one level, however softly it is played.
+// its highs, made anew, without the growl below them that a chord makes in a
+// curve, and lows that a soft clipper thickens. Both hear the sound at one
+// level, however softly it is played.
 type exciter struct {
-	high, low          signal.StateVariable
+	high, clear, low   signal.StateVariable
 	from, to           glide
 	loudHigh, loudLow  crest
 	over               signal.Twice
 	doubled            [2 * MaxFrames]float32
 	bright, levels     [MaxFrames]float32
-	offset             signal.OffsetBlocker
 	highs, lows, level ease
 }
 
@@ -41,6 +41,7 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 	for i, dry := range samples {
 		if e.from.next() || first {
 			e.high.Tune(e.from.frequency(), math.Sqrt2/2)
+			e.clear.Follow(&e.high)
 		}
 		if e.to.next() || first {
 			e.low.Tune(e.to.frequency(), math.Sqrt2/2)
@@ -62,8 +63,8 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 	}
 	e.over.Down(bright, doubled)
 	for i, v := range samples {
-		h := e.offset.Process(bright[i]) * e.levels[i]
-		samples[i] = (v + e.highs.next(highs)*h) * e.level.next(level)
+		_, _, h := e.clear.Process(bright[i])
+		samples[i] = (v + e.highs.next(highs)*h*e.levels[i]) * e.level.next(level)
 	}
 }
 
