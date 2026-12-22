@@ -2,11 +2,10 @@ import { createSignal } from "solid-js";
 import { boxPlace } from "./boxes";
 import { prefer } from "./favorites";
 import type { Block, File } from "./gen/rig_pb";
-import { setTab } from "./layers";
+import { setJoining, setTab } from "./layers";
 import { called } from "./look";
 import { flow } from "./names";
 import { bare, player } from "./packs";
-import { ask } from "./parts";
 import { news } from "./sorting";
 import { act, group, kind, library, rig, rigState, say, wifiState } from "./state";
 import { type Creator, getModel, type Model, type Tone, token } from "./tone3000";
@@ -97,14 +96,23 @@ export const kept = (block: Block) => {
   return { kind, file, on, values: block.values.map((_, index) => value(block, index)) };
 };
 
-export function remove(block: Block) {
+/** The blocks that are on their way off the board. */
+export const [going, setGoing] = createSignal<number[]>([]);
+
+/** Takes a block off the board, and tells whether the pedal did. */
+export async function drop(id: number) {
+  setGoing([...going(), id]);
+  const done = await act(() => rig.remove({ id }));
+  if (done && chain.some((block) => block.id === id)) await news(rigState); // which may come after the answer
+  setGoing(going().filter((one) => one !== id));
+  return done;
+}
+
+export async function remove(block: Block) {
   const place = chain.indexOf(block);
   const was = kept(block);
   const title = called(block);
-  return act(async () => {
-    await rig.remove({ id: block.id });
-    say(`${title} is off the board.`, () => put(was, place));
-  });
+  if (await drop(block.id)) say(`${title} is off the board.`, () => put(was, place));
 }
 
 export function open(tone: number, glimpse?: Tone) {
@@ -140,12 +148,7 @@ function fileName(tone: Tone, model: Model) {
 export async function download(tone: Tone, model: Model, now = true) {
   const folder = formats[tone.format]?.folder;
   if (!folder) return say(unplayable(tone));
-  if (!wifiState()?.name)
-    return ask(
-      "The pedal needs Wi-Fi",
-      [{ label: "Choose a network", run: () => setTab("pedal") }],
-      "It gets tones from the internet by itself.",
-    );
+  if (!wifiState()?.name && !(await new Promise<boolean>((done) => setJoining({ done })))) return;
   if (arriving().includes(model.id)) return;
   setArriving([...arriving(), model.id]);
   const file = {

@@ -1,7 +1,8 @@
-import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { Bar } from "./controls";
 import type { DebugReport } from "./gen/debug_pb";
 import { Icon } from "./icons";
+import { joining, setJoining } from "./layers";
 import { ask, away, Link, Missing, PedalSheet, Row, Switch } from "./parts";
 import { power } from "./power";
 import { act, ahead, debug, rigState, say, sound, soundState, update, updateState, wifi, wifiState } from "./state";
@@ -61,7 +62,7 @@ export const Bypassed = () => (
   </button>
 );
 
-const [sheet, setSheet] = createSignal<"wifi" | "update" | "log">();
+const [sheet, setSheet] = createSignal<"update" | "log">();
 const [report, setReport] = createSignal<DebugReport>();
 
 export function Pedal() {
@@ -134,7 +135,7 @@ export function Pedal() {
               icon="wifi"
               title="Wi-Fi"
               value={wifiState() && (wifiState()?.name || "Off")}
-              open={() => setSheet("wifi")}
+              open={() => setJoining({})}
             />
             <Show when={!updateState()?.ready}>
               <Entry icon="update" title="Updates" value={updateState()?.version} open={() => setSheet("update")} />
@@ -153,9 +154,6 @@ export function Pedal() {
           StomPi Control · <Link to="https://github.com/jeonghyeon-net/stompi">Open source on GitHub</Link>
         </p>
       </main>
-      <Show when={sheet() === "wifi"}>
-        <Network />
-      </Show>
       <Show when={sheet() === "update"}>
         <Updates />
       </Show>
@@ -180,7 +178,17 @@ const Device = () => (
   </div>
 );
 
-function Network() {
+/** The networks around the pedal. Where something waits for one, it goes on as soon as the pedal is in it. */
+export const Network = () => (
+  <Show when={joining()} keyed>
+    {({ done }) => <Networks done={done} />}
+  </Show>
+);
+
+function Networks(properties: { done?: (joined: boolean) => void }) {
+  wifiState.hold();
+  createEffect(() => properties.done && wifiState()?.name && setJoining());
+  onCleanup(() => properties.done?.(!!wifiState()?.name));
   const [busy, setBusy] = createSignal("");
   const [networks, setNetworks] = createSignal<string[]>([]);
   const [network, setNetwork] = createSignal("");
@@ -208,8 +216,12 @@ function Network() {
   };
   const known = () => [...new Set([wifiState()?.name ?? "", ...networks()])].filter(Boolean);
   return (
-    <PedalSheet title="Wi-Fi" close={() => setSheet()}>
-      <p class="dim">The pedal gets tones and updates from the internet by itself.</p>
+    <PedalSheet title={properties.done ? "The pedal needs Wi-Fi" : "Wi-Fi"} close={() => setJoining()}>
+      <p class="dim">
+        {properties.done
+          ? "It gets the tone from the internet by itself, as soon as it is in a network."
+          : "The pedal gets tones and updates from the internet by itself."}
+      </p>
       <Show when={!busy() && !known().length}>
         <Missing icon="wifi" title="No networks found" text="Move the pedal closer to the router." />
       </Show>

@@ -228,7 +228,7 @@ let watchers = 0;
 let bypass = mode("bypass");
 let settings = { input: 0, output: 0, mono: false };
 const longNetwork = "The guest network of the rehearsal room on the second floor";
-let network = mode("empty") ? "" : mode("long") ? longNetwork : "Home";
+let network = mode("empty") || mode("alone") ? "" : mode("long") ? longNetwork : "Home";
 const down = () => new ConnectError("The pedal does not answer.", Code.Unavailable);
 
 /** What stands between the app and the pedal: a pedal that is away, slow or refuses. */
@@ -396,7 +396,7 @@ export const transport = createRouterTransport(
       watch: () => stream(() => ({ name: network })),
       scan: async () => {
         await sleep(500);
-        return { names: mode("empty") ? [] : [network, "Home", "Studio 5G", "Next door"] };
+        return { names: mode("empty") ? [] : [network, "Home", "Studio 5G", "Next door"].filter(Boolean) };
       },
       join: async (request) => {
         await sleep(1000);

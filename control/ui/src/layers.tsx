@@ -6,6 +6,8 @@ export type Tab = "board" | "presets" | "tones" | "pedal";
 export const [tab, setTab] = createSignal<Tab>("board");
 export const [tuning, setTuning] = createSignal(false);
 export const [live, setLive] = createSignal(false); // the blocks are foot switches
+/** The networks are asked for, and who waits to know whether the pedal is in one. */
+export const [joining, setJoining] = createSignal<{ done?: (joined: boolean) => void }>();
 
 type Layer = { close: () => void; element?: () => HTMLElement };
 const layers: Layer[] = [];
@@ -24,6 +26,14 @@ function cover() {
       }
 }
 
+let resting = 0;
+/** What was under a page gets no taps for a moment: a second tap was still meant for that page. */
+function rest() {
+  clearTimeout(resting);
+  document.body.classList.add("resting");
+  resting = setTimeout(() => document.body.classList.remove("resting"), 300);
+}
+
 /** Lets the back button of the phone close what is on top, which has the focus while it is there. */
 export function layer(close: () => void, element?: () => HTMLElement, first = element) {
   const mine = { close, element };
@@ -36,6 +46,7 @@ export function layer(close: () => void, element?: () => HTMLElement, first = el
   onCleanup(() => {
     layers.splice(layers.indexOf(mine), 1);
     cover();
+    if (element) rest();
     if (element && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
   });
 }
@@ -92,7 +103,8 @@ export function PageOver(properties: {
   foot?: JSX.Element;
   children: JSX.Element;
 }) {
-  const [past, setPast] = createSignal(false);
+  const [under, setUnder] = createSignal(false); // the large name reaches the bar
+  const [past, setPast] = createSignal(false); // and is wholly behind it
   let whole!: HTMLElement;
   let bar!: HTMLElement;
   layer(
@@ -109,7 +121,7 @@ export function PageOver(properties: {
       aria-label={properties.title}
       tabindex="-1"
     >
-      <header ref={bar} classList={{ past: past() }}>
+      <header ref={bar} classList={{ under: under(), past: past() }}>
         <button
           type="button"
           class="tool"
@@ -125,7 +137,9 @@ export function PageOver(properties: {
         ref={(page) => properties.page?.(page)}
         onScroll={({ currentTarget: page }) => {
           const name = page.querySelector(".headline")?.getBoundingClientRect();
-          setPast(!!name && name.bottom < bar.getBoundingClientRect().bottom + 8);
+          const { bottom } = bar.getBoundingClientRect();
+          setUnder(!!name && name.top < bottom);
+          setPast(!!name && name.bottom < bottom);
         }}
       >
         {properties.children}

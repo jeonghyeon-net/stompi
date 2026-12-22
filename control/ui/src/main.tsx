@@ -4,9 +4,9 @@ import { render } from "solid-js/web";
 import { Board, clearBoard } from "./board";
 import { Asked } from "./controls";
 import { Icon } from "./icons";
-import { farewell, live, setTab, setTuning, type Tab, tab, tuning } from "./layers";
+import { farewell, live, setJoining, setTab, setTuning, type Tab, tab, tuning } from "./layers";
 import { forget, Missing, Questions } from "./parts";
-import { Pedal } from "./pedal";
+import { Network, Pedal } from "./pedal";
 import { Presets, Saving } from "./presets";
 import { rigState, setToast, toast, unknown } from "./state";
 import { setTrail } from "./store";
@@ -51,6 +51,7 @@ function clear() {
   setAsked();
   forget();
   setTuning(false);
+  setJoining();
   setTrail([]);
 }
 
@@ -142,6 +143,7 @@ const App = () => (
         <Tuner />
       </Show>
       <Saving />
+      <Network />
       <Asked />
       <Questions />
     </Over>
