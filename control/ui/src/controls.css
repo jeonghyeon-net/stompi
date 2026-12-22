@@ -40,7 +40,6 @@
 
 .bar {
   flex-wrap: wrap;
-  cursor: ew-resize;
   touch-action: pan-y;
   transition: background var(--quick);
 }
@@ -114,6 +113,10 @@
   margin: 4px -8px -2px;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(max(84px, 30%), 1fr));
+}
+
+.words.full.four > div {
+  grid-template-columns: 1fr 1fr;
 }
 
 .words button {

@@ -62,7 +62,12 @@ export function Choice(properties: { hold: Hold }) {
     );
   if (choices.length <= 6)
     return (
-      <div class="control words" classList={{ full: choices.join().length > 24 }} role="radiogroup" aria-label={title}>
+      <div
+        class="control words"
+        classList={{ full: choices.join().length > 24, four: choices.length === 4 }}
+        role="radiogroup"
+        aria-label={title}
+      >
         <span>{title}</span>
         <div>
           <For each={choices}>

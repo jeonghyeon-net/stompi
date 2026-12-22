@@ -31,9 +31,6 @@
     "**/go.mod",
     "**/package.json",
     "firmware/internal/neural-amp-modeler/testdata/**",
-    "control/ui/src/faces.json",
-    "control/ui/src/moving-parts.json",
-    "control/ui/src/parts.json",
     "control/ui/public",
     "**/*.pgo"
   ],
@@ -299,7 +296,7 @@
       "filename": [
         "firmware/internal/rig/**",
         "proto/rig.proto",
-        "control/ui/src/{board,controls,gear,state,turn}.tsx",
+        "control/ui/src/{board,editor,state}.tsx",
         "control/ui/src/{mock,state,turn}.ts",
         "control/ui/src/mock-kinds.json"
       ],

@@ -6,13 +6,11 @@ const body = (kind: string) => (colors as Record<string, string | undefined>)[ki
 
 /** The color of a piece of gear, as bright as a light on it. */
 export function light(kind: string) {
-  const [red, green, blue] = [1, 3, 5].map((start) => Number.parseInt(body(kind).slice(start, start + 2), 16) / 255);
-  const [most, least] = [Math.max(red, green, blue), Math.min(red, green, blue)];
-  const spread = most - least;
-  if (spread < 0.09) return "#aeb9c6";
-  const turn =
-    most === red ? (green - blue) / spread : most === green ? 2 + (blue - red) / spread : 4 + (red - green) / spread;
-  return `hsl(${Math.round(turn * 60)} ${Math.round(Math.max(45, Math.min(85, (100 * spread) / most)))}% 62%)`;
+  const parts = [1, 3, 5].map((start) => Number.parseInt(body(kind).slice(start, start + 2), 16));
+  const [most, least] = [Math.max(...parts), Math.min(...parts)];
+  if (most - least < 24) return "#aeb9c6"; // gray says nothing
+  const [low, high] = [134, 236];
+  return `rgb(${parts.map((part) => Math.round(low + ((part - least) / (most - least)) * (high - low))).join(" ")})`;
 }
 
 const absent = new Set<string>();
