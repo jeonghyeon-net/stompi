@@ -244,7 +244,7 @@ func (c *speakerRoom) add(samples []float32, room *signal.Smooth, wanted float32
 		left, right := c.left[:count], c.right[:count]
 		copy(left, samples)
 		copy(right, samples)
-		c.scatter.play(left, right, 0.6)
+		c.scatter.play(left, right, 0.6, 14)
 		for i := range count {
 			l, r := c.next(left[i], right[i])
 			samples[i] += room.Next(wanted) * 0.6 * (l + r)
