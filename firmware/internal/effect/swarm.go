@@ -4,10 +4,10 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("swarm", "Swarm", "Tape heads that pile up into a haze", newSwarm,
-		Param{Name: "time", Title: "Time", Unit: "ms", Min: 80, Max: 1500, Default: 700, Log: true},
+		Parameter{Name: "time", Title: "Time", Unit: "ms", Min: 80, Max: 1500, Default: 700, Log: true},
 		sweepSync,
 		switchKnob("heads", "Heads", 0, "even", "uneven", "near", "far"),
-		Param{Name: "feedback", Title: "Repeats", Unit: "%", Max: 95, Default: 50},
+		Parameter{Name: "feedback", Title: "Repeats", Unit: "%", Max: 95, Default: 50},
 		percentKnob("smear", "Smear", 0, 45),
 		percentKnob("wobble", "Wobble", 0, 30),
 		lowKnob(120), highKnob(5000), mixKnob(50))
@@ -33,10 +33,10 @@ func newSwarm() space {
 	return &swarm{tape: [2]*signal.Ring{signal.NewRing(1.6 * Rate), signal.NewRing(1.6 * Rate)}, smear: newDiffuser(83)}
 }
 
-func (s *swarm) play(l, r, p []float32, c *Context) {
-	n := len(l)
-	seconds := p[0] / 1000
-	if note := Seconds(p[1], c); note > 0 {
+func (s *swarm) play(left, right, knobs []float32, context *Context) {
+	count := len(left)
+	seconds := knobs[0] / 1000
+	if note := Seconds(knobs[1], context); note > 0 {
 		for seconds = note; seconds > 1.5; {
 			seconds /= 2
 		}
@@ -44,57 +44,57 @@ func (s *swarm) play(l, r, p []float32, c *Context) {
 	if s.time == 0 {
 		s.time = seconds * Rate
 	}
-	fastest := 0.4 * float32(n)
+	fastest := 0.4 * float32(count)
 	s.time += min(max(0.01*(seconds*Rate-s.time), -fastest), fastest)
-	s.sweep[0] = cycle(s.sweep[0], 0.6*float32(n)/Rate)
-	s.sweep[1] = cycle(s.sweep[1], 5.3*float32(n)/Rate)
-	deep := p[5] * p[5] / 10000 * Rate
+	s.sweep[0] = cycle(s.sweep[0], 0.6*float32(count)/Rate)
+	s.sweep[1] = cycle(s.sweep[1], 5.3*float32(count)/Rate)
+	deep := knobs[5] * knobs[5] / 10000 * Rate
 
-	var a, b, back, sharp [slab]float32
-	out := [2][]float32{a[:n], b[:n]}
-	k := smoothing(4500)
-	for side, x := range [2][]float32{l, r} {
-		loop := back[:n]
-		for h, part := range swarmHeads[choice(p[2], 4)] {
-			move := 0.008*(1+signal.Sine(s.sweep[0]+0.21*float32(h)+0.4*float32(side))) + 0.0003*(1+signal.Sine(s.sweep[1]+0.3*float32(h)))
+	var first, second, back, sharp [slab]float32
+	out := [2][]float32{first[:count], second[:count]}
+	pace := smoothing(4500)
+	for side, samples := range [2][]float32{left, right} {
+		loop := back[:count]
+		for index, part := range swarmHeads[choice(knobs[2], 4)] {
+			move := 0.008*(1+signal.Sine(s.sweep[0]+0.21*float32(index)+0.4*float32(side))) + 0.0003*(1+signal.Sine(s.sweep[1]+0.3*float32(index)))
 			to := part*s.time + deep*move
-			from := s.at[side][h]
+			from := s.at[side][index]
 			// a switched head glides to its place too
 			if from == 0 {
 				from = to
 			}
 			to = from + min(max(to-from, -fastest), fastest)
-			s.at[side][h] = to
-			s.tape[side].Read(loop, from-float32(n), to-float32(n))
+			s.at[side][index] = to
+			s.tape[side].Read(loop, from-float32(count), to-float32(count))
 			// the heads take sides in turns
 			gain := float32(1.3)
-			if (h+side)&1 == 1 {
+			if (index+side)&1 == 1 {
 				gain = 0.4
 			}
 			for i, v := range loop {
 				out[side][i] += gain * v
 			}
 		}
-		again := min(p[3]/100, pass(s.time, 15))
+		again := min(knobs[3]/100, pass(s.time, 15))
 		dull := s.dull[side]
 		for i, v := range loop {
-			dull += k * (v - dull)
-			x[i] = signal.Tanh(x[i] + again*dull)
+			dull += pace * (v - dull)
+			samples[i] = signal.Tanh(samples[i] + again*dull)
 		}
 		s.dull[side] = dull
 	}
 	// the echoes themselves stay on time, whatever comes behind them
-	copy(back[:n], l)
-	copy(sharp[:n], r)
-	s.smear.play(l, r, 0.7)
-	smear := p[4] / 100
-	for i := range l {
-		l[i] = blend(back[i], l[i], smear)
-		r[i] = blend(sharp[i], r[i], smear)
+	copy(back[:count], left)
+	copy(sharp[:count], right)
+	s.smear.play(left, right, 0.7)
+	smear := knobs[4] / 100
+	for i := range left {
+		left[i] = blend(back[i], left[i], smear)
+		right[i] = blend(sharp[i], right[i], smear)
 	}
-	s.tape[0].Write(l)
-	s.tape[1].Write(r)
-	copy(l, out[0])
-	copy(r, out[1])
-	s.swirl.play(l, r, p[5]*p[5]/10000, 0.8)
+	s.tape[0].Write(left)
+	s.tape[1].Write(right)
+	copy(left, out[0])
+	copy(right, out[1])
+	s.swirl.play(left, right, knobs[5]*knobs[5]/10000, 0.8)
 }

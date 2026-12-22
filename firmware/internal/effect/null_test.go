@@ -19,30 +19,32 @@ func TestNull(t *testing.T) {
 	if *null == "" {
 		t.Skip("needs -null")
 	}
-	knobs := map[string]func(Param, *rand.Rand) float32{
-		"normal": func(p Param, _ *rand.Rand) float32 { return p.Default },
-		"random": func(p Param, random *rand.Rand) float32 { return p.Min + random.Float32()*(p.Max-p.Min) },
+	knobs := map[string]func(Parameter, *rand.Rand) float32{
+		"normal": func(parameter Parameter, _ *rand.Rand) float32 { return parameter.Default },
+		"random": func(parameter Parameter, random *rand.Rand) float32 {
+			return parameter.Min + random.Float32()*(parameter.Max-parameter.Min)
+		},
 	}
-	for _, k := range Kinds() {
-		if k.Files != "" {
+	for _, kind := range Kinds() {
+		if kind.Files != "" {
 			continue
 		}
 		for how, knob := range knobs {
-			t.Run(k.Name+"/"+how, func(t *testing.T) {
+			t.Run(kind.Name+"/"+how, func(t *testing.T) {
 				random := rand.New(rand.NewPCG(7, 8))
-				chain := &Chain{Slots: []*Slot{NewSlot(1, k, k.New(), true, nil)}}
+				chain := &Chain{Slots: []*Slot{NewSlot(1, kind, kind.New(), true, nil)}}
 				var out []float32
 				for n := 0; n+Frames <= len(testSound); n += Frames {
 					if n%Rate == 0 {
-						for i, p := range k.Params {
-							chain.Slots[0].Set(i, knob(p, random))
+						for i, parameter := range kind.Parameters {
+							chain.Slots[0].Set(i, knob(parameter, random))
 						}
 					}
-					l, right := slices.Clone(testSound[n:n+Frames]), make([]float32, Frames)
-					chain.Process(l, right, &Context{Tempo: 120})
-					out = append(append(out, l...), right...)
+					left, right := slices.Clone(testSound[n:n+Frames]), make([]float32, Frames)
+					chain.Process(left, right, &Context{Tempo: 120})
+					out = append(append(out, left...), right...)
 				}
-				name := filepath.Join(*null, k.Name+"-"+how)
+				name := filepath.Join(*null, kind.Name+"-"+how)
 				data, err := os.ReadFile(name)
 				if err != nil {
 					data, _ = binary.Append(nil, binary.LittleEndian, out)

@@ -3,8 +3,8 @@ package effect
 func init() {
 	register(&Kind{Name: "slicer", Title: "Slicer", Group: "modulation",
 		About: "Chops the sound into a rhythm",
-		New:   func() Block { return wide(&slicer{lfo: newLFO(8)}) },
-		Params: []Param{
+		New:   func() Block { return wide(&slicer{oscillator: newOscillator(8)}) },
+		Parameters: []Parameter{
 			{Name: "rate", Title: "Steps", Unit: "Hz", Min: 1, Max: 25, Default: 8, Log: true},
 			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 11},
 			switchKnob("pattern", "Pattern", 0, "every", "eighths", "gallop", "off beat", "3-3-2", "stutter", "broken", "half"),
@@ -32,45 +32,45 @@ var rhythms = [...]uint16{
 // note of the tempo. Swing lengthens every other step; spread lets the right
 // side play what the left leaves out.
 type slicer struct {
-	lfo   lfo
-	knobs eased
-	steps float32
-	sides [2]struct {
+	oscillator oscillator
+	knobs      eased
+	steps      float32
+	sides      [2]struct {
 		edge [2]float32
 		gain slide
 	}
 }
 
-func (z *slicer) ProcessStereo(l, r, p []float32, c *Context) {
-	hz := sweepTarget(p[0], p[1], c)
-	pattern := rhythms[choice(p[2], len(rhythms))]
-	for len(l) > 0 {
-		n := min(len(l), span)
-		k := z.knobs.span(p)
-		z.lfo.span(hz, n)
-		z.steps += z.lfo.hz.Value * float32(n) / Rate
+func (z *slicer) ProcessStereo(left, right, knobs []float32, context *Context) {
+	frequency := sweepTarget(knobs[0], knobs[1], context)
+	pattern := rhythms[choice(knobs[2], len(rhythms))]
+	for len(left) > 0 {
+		count := min(len(left), span)
+		smoothed := z.knobs.span(knobs)
+		z.oscillator.span(frequency, count)
+		z.steps += z.oscillator.frequency.Value * float32(count) / Rate
 		if z.steps >= 16 {
 			z.steps -= 16
 		}
 		pair := int(z.steps) &^ 1
-		step, at, size := pair, z.steps-float32(pair), 1+0.006*k[5]
+		step, at, size := pair, z.steps-float32(pair), 1+0.006*smoothed[5]
 		if at >= size {
 			step, at, size = pair+1, at-size, 2-size
 		}
 		open := float32(0)
-		if pattern<<step&0x8000 != 0 && (at < size*k[3]/100 || k[3] > 99.5) {
+		if pattern<<step&0x8000 != 0 && (at < size*smoothed[3]/100 || smoothed[3] > 99.5) {
 			open = 1
 		}
-		edge := min(1, float32(n)/(k[6]*0.5*Rate/1000))
-		for s, x := range [2][]float32{l[:n], r[:n]} {
+		edge := min(1, float32(count)/(smoothed[6]*0.5*Rate/1000))
+		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &z.sides[s]
-			side.edge[0] += edge * (open + float32(s)*k[7]/100*(1-2*open) - side.edge[0])
+			side.edge[0] += edge * (open + float32(s)*smoothed[7]/100*(1-2*open) - side.edge[0])
 			side.edge[1] += edge * (side.edge[0] - side.edge[1])
-			side.gain.to(1.3*(1-k[4]/100*(1-side.edge[1])), n)
-			for i := range x {
-				x[i] *= side.gain.next()
+			side.gain.to(1.3*(1-smoothed[4]/100*(1-side.edge[1])), count)
+			for i := range samples {
+				samples[i] *= side.gain.next()
 			}
 		}
-		l, r = l[n:], r[n:]
+		left, right = left[count:], right[count:]
 	}
 }

@@ -10,12 +10,14 @@ import (
 // bass above all the lows below a frequency, which stay clean, and how much of
 // the clean sound is blended in.
 var (
-	levelParam = Param{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12}
-	lowsParam  = Param{Name: "lows", Title: "Clean lows", Unit: "Hz", Min: 30, Max: 2000, Default: 30, Log: true}
-	blendParam = Param{Name: "blend", Title: "Blend", Unit: "%", Min: 0, Max: 100}
+	levelParameter = Parameter{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12}
+	lowsParameter  = Parameter{Name: "lows", Title: "Clean lows", Unit: "Hz", Min: 30, Max: 2000, Default: 30, Log: true}
+	blendParameter = Parameter{Name: "blend", Title: "Blend", Unit: "%", Min: 0, Max: 100}
 )
 
-func driveParams(own ...Param) []Param { return append(own, levelParam, lowsParam, blendParam) }
+func driveParameters(own ...Parameter) []Parameter {
+	return append(own, levelParameter, lowsParameter, blendParameter)
+}
 
 // lag is how many frames the way to four times the rate and back takes, which
 // the clean sound beside it waits.
@@ -31,53 +33,53 @@ type drive struct {
 	blend     signal.Smooth
 }
 
-// part leaves in x what to drive, and keeps the rest.
-func (d *drive) part(x, p []float32) {
-	if d.at.aim(p[len(p)-2]) {
+// part leaves what to drive in the samples, and keeps the rest.
+func (d *drive) part(samples, knobs []float32) {
+	if d.at.aim(knobs[len(knobs)-2]) {
 		d.tune()
 	}
 	copy(d.low[:lag], d.low[d.last:])
 	copy(d.high[:lag], d.high[d.last:])
-	d.last = len(x)
-	for i, v := range x {
+	d.last = len(samples)
+	for i, v := range samples {
 		d.low[lag+i], d.high[lag+i] = d.parts(v)
 	}
-	copy(x, d.high[lag:])
+	copy(samples, d.high[lag:])
 }
 
 // join puts the clean sound back beside the driven, which trim, in dB, brings
 // to the level of a guitar.
-func (d *drive) join(x, p []float32, trim float32) {
-	p = p[len(p)-3:]
-	d.out(x, p[0]+trim)
-	for i, v := range x {
-		b := d.blend.Next(p[2] / 100)
-		x[i] = d.low[i] + b*d.high[i] + (1-b)*v
+func (d *drive) join(samples, knobs []float32, trim float32) {
+	knobs = knobs[len(knobs)-3:]
+	d.out(samples, knobs[0]+trim)
+	for i, v := range samples {
+		b := d.blend.Next(knobs[2] / 100)
+		samples[i] = d.low[i] + b*d.high[i] + (1-b)*v
 	}
 }
 
 // clipping takes a sound to four times the rate, where it clips, and back.
 type clipping struct {
-	quad  signal.Quad
-	wide  [4 * MaxFrames]float32
-	dc    signal.OffsetBlocker
-	level signal.Smooth
+	quad   signal.Quad
+	wide   [4 * MaxFrames]float32
+	offset signal.OffsetBlocker
+	level  signal.Smooth
 }
 
-func (s *clipping) up(x []float32) []float32 {
-	v := s.wide[:4*len(x)]
-	s.quad.Up(v, x)
-	return v
+func (s *clipping) up(samples []float32) []float32 {
+	values := s.wide[:4*len(samples)]
+	s.quad.Up(values, samples)
+	return values
 }
 
-func (s *clipping) down(x, v []float32) { s.quad.Down(x, v) }
+func (s *clipping) down(samples, values []float32) { s.quad.Down(samples, values) }
 
 // out sets the level, in dB, and takes away what uneven clipping leaves
 // standing.
-func (s *clipping) out(x []float32, db float32) {
-	level := signal.Gain(db)
-	for i, v := range x {
-		x[i] = s.dc.Process(v) * s.level.Next(level)
+func (s *clipping) out(samples []float32, decibels float32) {
+	level := signal.Gain(decibels)
+	for i, v := range samples {
+		samples[i] = s.offset.Process(v) * s.level.Next(level)
 	}
 }
 
@@ -92,17 +94,17 @@ type split struct {
 }
 
 func (s *split) tune() {
-	s.first.Tune(s.at.hz(), math.Sqrt2/2)
+	s.first.Tune(s.at.frequency(), math.Sqrt2/2)
 	s.lows.Follow(&s.first)
 	s.highs.Follow(&s.first)
 }
 
 // parts returns the lows and the highs of a frame.
-func (s *split) parts(x float32) (float32, float32) {
+func (s *split) parts(sample float32) (float32, float32) {
 	if s.at.next() {
 		s.tune()
 	}
-	l, _, h := s.first.Process(x)
+	l, _, h := s.first.Process(sample)
 	l, _, _ = s.lows.Process(l)
 	_, _, h = s.highs.Process(h)
 	return l, h
@@ -116,20 +118,20 @@ type touch struct {
 }
 
 func newTouch(attack, release float32) touch {
-	f := touch{calm: pole(25, 1)}
-	f.Times(attack, release)
-	return f
+	touch := touch{calm: pole(25, 1)}
+	touch.Times(attack, release)
+	return touch
 }
 
-func (f *touch) next(x float32) float32 {
-	y, _ := f.calm.Process(f.Next(x))
+func (f *touch) next(sample float32) float32 {
+	y, _ := f.calm.Process(f.Next(sample))
 	return y
 }
 
 // pole returns a filter at a frequency, for a sound at times the rate.
-func pole(hz, times float32) (f signal.OnePole) {
-	f.Tune(hz / times)
-	return f
+func pole(frequency, times float32) (onePole signal.OnePole) {
+	onePole.Tune(frequency / times)
+	return onePole
 }
 
 // uneven bends a sound about a point off the middle, and so one side of it
@@ -139,10 +141,10 @@ type uneven struct {
 	bend signal.Bend
 }
 
-func (u *uneven) process(v []float32, at float32) {
-	u.add(v, at)
-	u.bend.Process(v)
-	u.take(v, signal.Bent(u.at))
+func (u *uneven) process(values []float32, at float32) {
+	u.add(values, at)
+	u.bend.Process(values)
+	u.take(values, signal.Bent(u.at))
 }
 
 // offset moves a sound off the middle of a curve, and afterwards takes away
@@ -151,20 +153,20 @@ type offset struct {
 	at, rest float32
 }
 
-func (o *offset) add(v []float32, at float32) {
+func (o *offset) add(values []float32, at float32) {
 	now, step := o.at, 0.0005*at
-	for i := range v {
+	for i := range values {
 		now = 0.9995*now + step
-		v[i] += now
+		values[i] += now
 	}
 	o.at = now
 }
 
-func (o *offset) take(v []float32, rest float32) {
-	now, step := o.rest, (rest-o.rest)/float32(len(v))
-	for i := range v {
+func (o *offset) take(values []float32, rest float32) {
+	now, step := o.rest, (rest-o.rest)/float32(len(values))
+	for i := range values {
 		now += step
-		v[i] -= now
+		values[i] -= now
 	}
 	o.rest = rest
 }
@@ -184,8 +186,8 @@ type glide struct {
 const glideStep = 8 // frames
 
 // aim sets where it glides to, and reports whether it moved there at once.
-func (g *glide) aim(hz float32) bool {
-	g.to = signal.Log2(hz)
+func (g *glide) aim(frequency float32) bool {
+	g.to = signal.Log2(frequency)
 	if !g.ready {
 		g.now, g.ready = g.to, true
 		return true
@@ -195,20 +197,20 @@ func (g *glide) aim(hz float32) bool {
 
 // next moves one frame on and reports whether it moved.
 func (g *glide) next() bool {
-	d := g.to - g.now
-	if d == 0 {
+	difference := g.to - g.now
+	if difference == 0 {
 		return false
 	}
 	if g.frame++; g.frame%glideStep != 0 {
 		return false
 	}
-	if g.now += 0.001 * glideStep * d; d < 1e-4 && d > -1e-4 {
+	if g.now += 0.001 * glideStep * difference; difference < 1e-4 && difference > -1e-4 {
 		g.now = g.to
 	}
 	return true
 }
 
-func (g *glide) hz() float32 { return signal.Exp2(g.now) }
+func (g *glide) frequency() float32 { return signal.Exp2(g.now) }
 
 // swap turns a switch of a drive while its sound is out: it fades out over
 // 5 ms, turns, and fades back in, as two sounds of different shapes would
@@ -232,16 +234,16 @@ func (s *swap) turn(want int) int {
 
 // fade takes the sound out while another choice is wanted. trim, in dB, is what
 // the choice that plays needs to be as loud as the others.
-func (s *swap) fade(x []float32, want int, trim float32) {
+func (s *swap) fade(samples []float32, want int, trim float32) {
 	gain, target := signal.Gain(trim), float32(1)
 	if want != s.now {
 		target = 0
 	}
-	for i := range x {
+	for i := range samples {
 		s.level = towards(s.level, target, 1.0/(Rate/200))
-		x[i] *= s.level * gain
+		samples[i] *= s.level * gain
 	}
 }
 
 // choice returns the switch of a knob.
-func choice(v float32, n int) int { return min(max(int(v+0.5), 0), n-1) }
+func choice(value float32, count int) int { return min(max(int(value+0.5), 0), count-1) }

@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "distortion", Title: "Distortion", Group: "drive",
 		About: "Tight clipping with a choice of diodes",
 		New:   newDistortion,
-		Params: driveParams(percentKnob("gain", "Gain", 0, 60), percentKnob("tone", "Tone", 0, 50),
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 60), percentKnob("tone", "Tone", 0, 50),
 			switchKnob("clip", "Clip", 0, "silicon", "germanium", "led", "none"))})
 }
 
@@ -44,27 +44,27 @@ func newDistortion() Block {
 	return &distortion{coupling: pole(320, 1), lows: pole(700, 1), highs: pole(900, 1)}
 }
 
-func (d *distortion) Process(x, p []float32, _ *Context) {
-	want := choice(p[2], len(clips))
-	c := clips[d.swap.turn(want)]
+func (d *distortion) Process(samples, knobs []float32, _ *Context) {
+	want := choice(knobs[2], len(clips))
+	clip := clips[d.swap.turn(want)]
 	d.push.aim(signal.Bell, 1800, 0.5, 9)
-	d.part(x, p)
-	d.coupling.HighPass(x)
-	filtered(x, &d.push)
-	d.gain.Scale(x, turned(p[0], 4, 400)/c.knee)
-	v := d.up(x)
-	if c.soft {
-		d.bend.process(v, c.off)
+	d.part(samples, knobs)
+	d.coupling.HighPass(samples)
+	filtered(samples, &d.push)
+	d.gain.Scale(samples, turned(knobs[0], 4, 400)/clip.knee)
+	values := d.up(samples)
+	if clip.soft {
+		d.bend.process(values, clip.off)
 	} else {
-		d.hard.Process(v)
+		d.hard.Process(values)
 	}
-	d.down(x, v)
-	d.swap.fade(x, want, c.trim)
-	for i, y := range x {
-		m := d.tone.Next(p[1] / 100)
+	d.down(samples, values)
+	d.swap.fade(samples, want, clip.trim)
+	for i, y := range samples {
+		m := d.tone.Next(knobs[1] / 100)
 		l, _ := d.lows.Process(y)
 		_, h := d.highs.Process(y)
-		x[i] = (1-m)*l + m*h
+		samples[i] = (1-m)*l + m*h
 	}
-	d.join(x, p, 0)
+	d.join(samples, knobs, 0)
 }

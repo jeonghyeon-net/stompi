@@ -6,14 +6,14 @@ func init() {
 	register(&Kind{Name: "sequencer", Title: "Step Filter", Group: "filter",
 		About: "Steps a filter through a pattern in time",
 		New:   func() Block { return newSequencer() },
-		Params: []Param{
+		Parameters: []Parameter{
 			switchKnob("pattern", "Pattern", 2, "rise", "fall", "groove", "leaps", "random"),
 			{Name: "steps", Title: "Steps", Min: 2, Max: 16, Default: 8},
 			sweepRate(0.5, 20, 6),
 			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 8},
 			switchKnob("type", "Type", 0, filterTypes...),
-			hzKnob("low", "Low", 80, 1000, 200),
-			hzKnob("high", "High", 500, 8000, 3500),
+			frequencyKnob("low", "Low", 80, 1000, 200),
+			frequencyKnob("high", "High", 500, 8000, 3500),
 			resonanceKnob("resonance", "Resonance", 16, 6),
 			percentKnob("smooth", "Smooth", 0, 10),
 			percentKnob("gate", "Gate", 0, 0),
@@ -31,7 +31,7 @@ var (
 // place at every step, but keeps most of the last round, so that there is a
 // line to it that slowly turns into another.
 type sequencer struct {
-	clock                lfo
+	clock                oscillator
 	filter               typed
 	step                 int
 	random               [16]float32
@@ -41,12 +41,12 @@ type sequencer struct {
 }
 
 func newSequencer() *sequencer {
-	s := &sequencer{clock: newLFO(4), filter: newTyped(0, 6), seed: 0x9e3779b9, low: signal.Smooth{Value: signal.Log2(200)},
+	sequencer := &sequencer{clock: newOscillator(4), filter: newTyped(0, 6), seed: 0x9e3779b9, low: signal.Smooth{Value: signal.Log2(200)},
 		high: signal.Smooth{Value: signal.Log2(3500)}, wet: signal.Smooth{Value: 1}}
-	for i := range s.random {
-		s.random[i] = s.roll()
+	for i := range sequencer.random {
+		sequencer.random[i] = sequencer.roll()
 	}
-	return s
+	return sequencer
 }
 
 // roll returns a random number from 0 to 1 (xorshift, G. Marsaglia).
@@ -72,17 +72,21 @@ func (s *sequencer) place(pattern, steps int) float32 {
 	return s.random[s.step]
 }
 
-func (s *sequencer) Process(x, p []float32, c *Context)          { s.play([][]float32{x}, p, c) }
-func (s *sequencer) ProcessStereo(l, r, p []float32, c *Context) { s.play([][]float32{l, r}, p, c) }
+func (s *sequencer) Process(samples, knobs []float32, context *Context) {
+	s.play([][]float32{samples}, knobs, context)
+}
+func (s *sequencer) ProcessStereo(left, right, knobs []float32, context *Context) {
+	s.play([][]float32{left, right}, knobs, context)
+}
 
-func (s *sequencer) play(sides [][]float32, p []float32, c *Context) {
-	rate := sweepTarget(p[2], p[3], c)
-	steps, kind := choice(p[1], 17), choice(p[4], 3)
-	low, high := signal.Log2(p[5]), signal.Log2(p[6])
+func (s *sequencer) play(sides [][]float32, knobs []float32, context *Context) {
+	rate := sweepTarget(knobs[2], knobs[3], context)
+	steps, kind := choice(knobs[1], 17), choice(knobs[4], 3)
+	low, high := signal.Log2(knobs[5]), signal.Log2(knobs[6])
 	s.step %= steps
-	place := s.place(choice(p[0], 5), steps)
+	place := s.place(choice(knobs[0], 5), steps)
 	// from 3 ms, which does not click, to most of a step
-	glide := 1 / (0.003*Rate + 0.4*p[8]/100*Rate/rate)
+	glide := 1 / (0.003*Rate + 0.4*knobs[8]/100*Rate/rate)
 	for i := range sides[0] {
 		before := s.clock.Phase
 		phase := s.clock.next(rate)
@@ -91,19 +95,19 @@ func (s *sequencer) play(sides [][]float32, p []float32, c *Context) {
 			if s.roll() < 0.25 {
 				s.random[s.step] = s.roll()
 			}
-			place = s.place(choice(p[0], 5), steps)
+			place = s.place(choice(knobs[0], 5), steps)
 		}
 		s.at += glide * (place - s.at)
 		l := s.low.Next(low)
-		s.filter.tune(signal.Exp2(l+s.at*(s.high.Next(high)-l)), p[7], kind)
+		s.filter.tune(signal.Exp2(l+s.at*(s.high.Next(high)-l)), knobs[7], kind)
 		open := float32(0)
 		if phase < 0.5 {
 			open = 1
 		}
 		s.edge += 0.007 * (open - s.edge)
-		level, wet := 1-s.gate.Next(p[9]/100)*(1-s.edge), s.wet.Next(p[10]/100)
-		for side, x := range sides {
-			x[i] = blend(x[i], 2*signal.Tanh(0.7*level*s.filter.process(side, x[i])), wet)
+		level, wet := 1-s.gate.Next(knobs[9]/100)*(1-s.edge), s.wet.Next(knobs[10]/100)
+		for side, samples := range sides {
+			samples[i] = blend(samples[i], 2*signal.Tanh(0.7*level*s.filter.process(side, samples[i])), wet)
 		}
 	}
 }

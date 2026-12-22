@@ -14,9 +14,9 @@ type tracker struct {
 	at     int
 	frames int
 	look
-	hz    float32 // the note, which stays when it cannot tell
-	sure  bool    // whether it hears a note now
-	guess float32 // the last reading, which the next must confirm
+	frequency float32 // the note, which stays when it cannot tell
+	sure      bool    // whether it hears a note now
+	guess     float32 // the last reading, which the next must confirm
 }
 
 // look is one reading. Long periods take the most work, so it goes on from one
@@ -40,21 +40,21 @@ const (
 )
 
 func newTracker() tracker {
-	t := tracker{hz: 220}
-	t.filter[0].Tune(1300, 0.541)
-	t.filter[1].Tune(1300, 1.307)
-	return t
+	tracker := tracker{frequency: 220}
+	tracker.filter[0].Tune(1300, 0.541)
+	tracker.filter[1].Tune(1300, 1.307)
+	return tracker
 }
 
 // next takes a frame and reports whether it has just looked.
-func (t *tracker) next(x float32) bool {
-	x, _, _ = t.filter[0].Process(x)
-	x, _, _ = t.filter[1].Process(x)
+func (t *tracker) next(sample float32) bool {
+	sample, _, _ = t.filter[0].Process(sample)
+	sample, _, _ = t.filter[1].Process(sample)
 	if t.frames++; t.frames%trackEvery != 0 {
 		return false
 	}
 	t.at = (t.at + 1) % trackSize
-	t.past[t.at], t.past[t.at+trackSize] = x, x
+	t.past[t.at], t.past[t.at+trackSize] = sample, sample
 	if !t.busy {
 		if t.frames < trackHop*trackEvery {
 			return false
@@ -65,13 +65,13 @@ func (t *tracker) next(x float32) bool {
 	if t.busy = !t.compare(); t.busy {
 		return false
 	}
-	hz := t.note()
-	if r := hz / t.guess; r > 0.97 && r < 1.03 {
-		t.hz, t.sure = hz, true
+	frequency := t.note()
+	if r := frequency / t.guess; r > 0.97 && r < 1.03 {
+		t.frequency, t.sure = frequency, true
 	} else {
 		t.sure = false
 	}
-	t.guess = max(hz, 1)
+	t.guess = max(frequency, 1)
 	return true
 }
 
@@ -95,23 +95,23 @@ func (l *look) difference(lag, width int) float32 {
 
 // bottom returns where the bottom of a dip lies, between frames.
 func (l *look) bottom(lag int) (at, depth float32) {
-	d := l.unlike[lag-1 : lag+2]
-	v := vertex(d[0], d[1], d[2])
-	return float32(lag) + v, d[1] - 0.25*(d[0]-d[2])*v
+	dip := l.unlike[lag-1 : lag+2]
+	v := vertex(dip[0], dip[1], dip[2])
+	return float32(lag) + v, dip[1] - 0.25*(dip[0]-dip[2])*v
 }
 
 // compare goes on with the periods, and reports whether it is done.
 func (l *look) compare() bool {
-	d := &l.unlike
-	for work := 0; l.lag < len(d); l.lag++ {
+	unlike := &l.unlike
+	for work := 0; l.lag < len(unlike); l.lag++ {
 		if work > trackWork {
 			return false
 		}
 		lag := l.lag
 		width := max((lag+lag/4)&^3, 24)
-		d[lag] = l.difference(lag, width)
+		unlike[lag] = l.difference(lag, width)
 		work += width
-		if i := lag - 1; i >= trackShort && d[i] <= d[i-1] && d[i] <= d[lag] {
+		if i := lag - 1; i >= trackShort && unlike[i] <= unlike[i-1] && unlike[i] <= unlike[lag] {
 			_, depth := l.bottom(i)
 			if l.least = min(l.least, max(depth, 0)); l.least < 0.01 {
 				break // no longer period can be much better
@@ -126,9 +126,9 @@ func (l *look) note() float32 {
 	if l.least > 0.15 {
 		return 0
 	}
-	d := &l.unlike
+	unlike := &l.unlike
 	for lag := trackShort; lag <= min(l.lag-1, trackLong); lag++ {
-		if d[lag] > d[lag-1] || d[lag] > d[lag+1] {
+		if unlike[lag] > unlike[lag-1] || unlike[lag] > unlike[lag+1] {
 			continue
 		}
 		at, depth := l.bottom(lag)
@@ -155,10 +155,10 @@ func (l *look) note() float32 {
 
 // vertex is where the parabola through three points a step apart is lowest,
 // from the middle one.
-func vertex(a, b, c float32) float32 {
-	den := a - 2*b + c
-	if den <= 0 {
+func vertex(before, middle, after float32) float32 {
+	denominator := before - 2*middle + after
+	if denominator <= 0 {
 		return 0
 	}
-	return min(max(0.5*(a-c)/den, -1), 1)
+	return min(max(0.5*(before-after)/denominator, -1), 1)
 }

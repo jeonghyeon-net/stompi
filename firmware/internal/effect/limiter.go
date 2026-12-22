@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "limiter", Title: "Limiter", Group: "dynamics",
 		About: "A ceiling that nothing goes over",
 		New:   func() Block { return linked(&limiter{}) },
-		Params: []Param{
+		Parameters: []Parameter{
 			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 20},
 			{Name: "ceiling", Title: "Ceiling", Unit: "dB", Min: -30, Max: 0, Default: -12},
 			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 1000, Default: 60, Log: true},
@@ -36,10 +36,10 @@ type limiter struct {
 	at          [2]int
 }
 
-func (l *limiter) gains(g, left, right, p []float32) {
-	drive, ceiling := signal.Gain(p[0]), signal.Gain(p[1])
-	release := pace(p[2])
-	for i := range g {
+func (l *limiter) gains(gains, left, right, knobs []float32) {
+	drive, ceiling := signal.Gain(knobs[0]), signal.Gain(knobs[1])
+	release := pace(knobs[2])
+	for i := range gains {
 		most := l.drive.next(drive)
 		need := min(most, l.ceiling.next(ceiling)/max(louder(left[i], right[i]), 1e-6))
 		// drop what a lower gain that lasts longer makes needless
@@ -57,16 +57,16 @@ func (l *limiter) gains(g, left, right, p []float32) {
 		l.sum += float64(l.free) - float64(*slot)
 		*slot = l.free
 		l.now++
-		g[i] = float32(l.sum / ahead)
+		gains[i] = float32(l.sum / ahead)
 	}
 }
 
-func (l *limiter) voice(side int, x, g, _ []float32) {
-	d, at := &l.delay[side], l.at[side]
-	for i := range x {
-		d[at] = x[i]
+func (l *limiter) voice(side int, samples, gains, _ []float32) {
+	delay, at := &l.delay[side], l.at[side]
+	for i := range samples {
+		delay[at] = samples[i]
 		at = (at + 1) % ahead
-		x[i] = d[at] * g[i]
+		samples[i] = delay[at] * gains[i]
 	}
 	l.at[side] = at
 }

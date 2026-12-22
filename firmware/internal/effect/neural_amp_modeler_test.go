@@ -10,53 +10,53 @@ import (
 
 // A2 is a real model of an amp in both sizes, which comes with
 // NeuralAmpModelerCore.
-func a2(t *testing.T) (*Kind, Block) {
+func architecture2(t *testing.T) (*Kind, Block) {
 	data, err := os.ReadFile("../neural-amp-modeler/testdata/core_example_A2.nam")
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := Find("neural-amp-modeler")
-	b := k.New()
-	if err := b.(Loader).Load("A2.nam", data); err != nil {
+	kind := Find("neural-amp-modeler")
+	block := kind.New()
+	if err := block.(Loader).Load("A2.nam", data); err != nil {
 		t.Fatal(err)
 	}
-	return k, b
+	return kind, block
 }
 
-func TestAmpWithoutModel(t *testing.T) {
-	k := Find("neural-amp-modeler")
+func TestAmplifierWithoutModel(t *testing.T) {
+	kind := Find("neural-amp-modeler")
 	in := guitar(0.5, 110)
-	out := play(k.New(), k, in, nil)
+	out := play(kind.New(), kind, in, nil)
 	for i := range in {
 		if out[i] != in[i] {
 			t.Fatalf("without a model it changes frame %d", i)
 		}
 	}
-	if err := k.New().(Loader).Load("bad.nam", []byte(`{"version":"0.5.4","architecture":"WaveNet","sample_rate":44100}`)); err == nil {
+	if err := kind.New().(Loader).Load("bad.nam", []byte(`{"version":"0.5.4","architecture":"WaveNet","sample_rate":44100}`)); err == nil {
 		t.Error("it loads a model without weights")
 	}
 }
 
-func TestAmp(t *testing.T) {
-	k, b := a2(t)
+func TestAmplifier(t *testing.T) {
+	kind, block := architecture2(t)
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
-	r := rand.New(rand.NewPCG(5, 6))
-	out := play(b, k, in, func(n int, p []float32) {
-		if n%(Rate/20) < Frames {
-			for i, param := range k.Params {
-				p[i] = param.Min + r.Float32()*(param.Max-param.Min)
+	random := rand.New(rand.NewPCG(5, 6))
+	out := play(block, kind, in, func(frame int, knobs []float32) {
+		if frame%(Rate/20) < Frames {
+			for i, parameter := range kind.Parameters {
+				knobs[i] = parameter.Min + random.Float32()*(parameter.Max-parameter.Min)
 			}
 		}
 	})
 	if p := peak(out); p > 64 || p < 0.01 {
 		t.Errorf("with knobs turned at random it reaches %.2f", p)
 	}
-	p := k.Defaults()
-	x := make([]float32, Frames)
-	ctx := &Context{Tempo: 120}
+	knobs := kind.Defaults()
+	samples := make([]float32, Frames)
+	context := &Context{Tempo: 120}
 	if n := testing.AllocsPerRun(100, func() {
-		copy(x, in)
-		b.Process(x, p, ctx)
+		copy(samples, in)
+		block.Process(samples, knobs, context)
 	}); n != 0 {
 		t.Errorf("Process allocates %v times", n)
 	}
@@ -68,11 +68,11 @@ func withLevel(t *testing.T, more string) Block {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := Find("neural-amp-modeler").New()
-	if err := b.(Loader).Load("A2.nam", bytes.Replace(data, []byte(`"input_level_dbu"`), []byte(more+`"input_level_dbu"`), 1)); err != nil {
+	block := Find("neural-amp-modeler").New()
+	if err := block.(Loader).Load("A2.nam", bytes.Replace(data, []byte(`"input_level_dbu"`), []byte(more+`"input_level_dbu"`), 1)); err != nil {
 		t.Fatal(err)
 	}
-	return b
+	return block
 }
 
 // captured is a model with two knobs: the first turns down the sound and the
@@ -95,25 +95,25 @@ func TestNAMKnobs(t *testing.T) {
 // Models of other programs play in the block like any other, and what it
 // refuses leaves the sound as it is.
 func TestForeignFiles(t *testing.T) {
-	k, in := Find("neural-amp-modeler"), guitar(0.5, 110, 220)
+	kind, in := Find("neural-amp-modeler"), guitar(0.5, 110, 220)
 	for _, name := range []string{"aida_x_lstm.json", "aida_x_gru.json", "proteus_lstm.json", "older_wavenet.json"} {
 		data, err := os.ReadFile("../neural-amp-modeler/testdata/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if out := play(load(t, "neural-amp-modeler", data), k, in, nil); rootMeanSquare(out) < 1e-4 {
+		if out := play(load(t, "neural-amp-modeler", data), kind, in, nil); rootMeanSquare(out) < 1e-4 {
 			t.Errorf("%s is silent", name)
 		}
 	}
 	refused := func(name string, data []byte) {
-		b := k.New()
-		err := b.(Loader).Load(name, data)
+		block := kind.New()
+		err := block.(Loader).Load(name, data)
 		if err == nil {
 			t.Errorf("%s plays", name)
 			return
 		}
 		t.Logf("%s: %v", name, err)
-		if out := play(b, k, in, nil); math.Abs(rootMeanSquare(out)-rootMeanSquare(in)) > 1e-6 {
+		if out := play(block, kind, in, nil); math.Abs(rootMeanSquare(out)-rootMeanSquare(in)) > 1e-6 {
 			t.Errorf("%s: the sound does not go through", name)
 		}
 	}
@@ -127,12 +127,12 @@ func TestForeignFiles(t *testing.T) {
 // A dry sound must meet the model's in time: half of each is no quieter than
 // either would be.
 func TestNAMMix(t *testing.T) {
-	k, b := a2(t)
-	t.Logf("%d frames late, turned %g", b.(*amp).late, b.(*amp).sign)
+	kind, block := architecture2(t)
+	t.Logf("%d frames late, turned %g", block.(*neuralAmpModeler).late, block.(*neuralAmpModeler).sign)
 	in := guitar(2, 110, 220)
 	at := func(mix float32) float64 {
-		_, b := a2(t)
-		return rootMeanSquare(play(b, k, in, func(_ int, p []float32) { p[k.index("mix")], p[k.index("input")] = mix, -24 }))
+		_, block := architecture2(t)
+		return rootMeanSquare(play(block, kind, in, func(_ int, knobs []float32) { knobs[kind.index("mix")], knobs[kind.index("input")] = mix, -24 }))
 	}
 	if dry, half, wet := at(0), at(50), at(100); half < 1.2*max(dry, wet) {
 		t.Errorf("dry %.3f, wet %.3f, both %.3f", dry, wet, half)
@@ -146,11 +146,11 @@ func TestNAMBlocks(t *testing.T) {
 	in := guitar(1, 110, 82.4)
 	var want []float32
 	for _, frames := range []int{32, 16, 64, 7} {
-		k, b := a2(t)
-		p, out := k.Defaults(), append([]float32(nil), in...)
-		p[k.index("bass")], p[k.index("gate")], p[k.index("mix")] = 8, -40, 60
+		kind, block := architecture2(t)
+		knobs, out := kind.Defaults(), append([]float32(nil), in...)
+		knobs[kind.index("bass")], knobs[kind.index("gate")], knobs[kind.index("mix")] = 8, -40, 60
 		for n := 0; n < len(out); n += frames {
-			b.Process(out[n:min(n+frames, len(out))], p, &Context{Tempo: 120})
+			block.Process(out[n:min(n+frames, len(out))], knobs, &Context{Tempo: 120})
 		}
 		if want == nil {
 			want = out
@@ -165,9 +165,9 @@ func TestNAMBlocks(t *testing.T) {
 
 // step is the largest change from a frame to the next in the 100 ms from
 // frame at.
-func step(x []float32, at int) (most float64) {
+func step(samples []float32, at int) (most float64) {
 	for i := at; i < at+Rate/10; i++ {
-		most = max(most, math.Abs(float64(x[i]-x[i-1])))
+		most = max(most, math.Abs(float64(samples[i]-samples[i-1])))
 	}
 	return most
 }
@@ -175,12 +175,12 @@ func step(x []float32, at int) (most float64) {
 // Turning the size or the input must not click: the steps from a frame to
 // the next, just after the turn, stay as they are there with the knob where
 // it starts or where it ends.
-func TestAmpDoesNotClick(t *testing.T) {
+func TestAmplifierDoesNotClick(t *testing.T) {
 	in := guitar(1, 110, 82.4)
-	for _, c := range []struct {
-		name     string
-		param    int
-		from, to float32
+	for _, test := range []struct {
+		name      string
+		parameter int
+		from, to  float32
 	}{
 		{"size", 3, 0, 1},
 		{"size", 3, 1, 0},
@@ -192,20 +192,20 @@ func TestAmpDoesNotClick(t *testing.T) {
 		{"normalize", 2, 1, 0},
 	} {
 		run := func(at int) []float32 {
-			k, b := a2(t)
-			return play(b, k, in, func(n int, p []float32) {
-				p[c.param] = c.from
-				if n >= at {
-					p[c.param] = c.to
+			kind, block := architecture2(t)
+			return play(block, kind, in, func(frame int, knobs []float32) {
+				knobs[test.parameter] = test.from
+				if frame >= at {
+					knobs[test.parameter] = test.to
 				}
 			})
 		}
 		at := len(in) / 3 / Frames * Frames
 		before, after := step(run(len(in)), at), step(run(0), at)
 		turned := step(run(at), at)
-		t.Logf("%s from %g to %g: %.3g, against %.3g and %.3g", c.name, c.from, c.to, turned, before, after)
+		t.Logf("%s from %g to %g: %.3g, against %.3g and %.3g", test.name, test.from, test.to, turned, before, after)
 		if turned > 1.1*max(before, after) {
-			t.Errorf("turning %s from %g to %g makes a step of %.3g, against %.3g and %.3g", c.name, c.from, c.to, turned, before, after)
+			t.Errorf("turning %s from %g to %g makes a step of %.3g, against %.3g and %.3g", test.name, test.from, test.to, turned, before, after)
 		}
 	}
 }

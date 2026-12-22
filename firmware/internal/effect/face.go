@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "face", Title: "Round Fuzz", Group: "drive",
 		About: "Round, woolly fuzz that cleans up with your volume",
 		New:   newFace,
-		Params: driveParams(percentKnob("fuzz", "Fuzz", 0, 75), Param{Name: "input", Title: "Input", Unit: "dB", Min: -30, Max: 6},
+		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 75), Parameter{Name: "input", Title: "Input", Unit: "dB", Min: -30, Max: 6},
 			percentKnob("bias", "Bias", 0, 65), percentKnob("tone", "Tone", 0, 35))})
 }
 
@@ -18,36 +18,36 @@ type face struct {
 	drive
 	coupling, between, dull signal.OnePole
 	tone, round             section
-	env                     touch
+	envelope                touch
 	input, gain, off        signal.Smooth
 	first, last             uneven
 }
 
 func newFace() Block {
-	return &face{coupling: pole(50, 1), between: pole(30, 4), dull: pole(5000, 4), env: newTouch(0.002, 0.1)}
+	return &face{coupling: pole(50, 1), between: pole(30, 4), dull: pole(5000, 4), envelope: newTouch(0.002, 0.1)}
 }
 
-func (f *face) Process(x, p []float32, _ *Context) {
-	f.tone.aim(signal.LowPass, turned(p[3], 700, 9000), 0.6, 0)
+func (f *face) Process(samples, knobs []float32, _ *Context) {
+	f.tone.aim(signal.LowPass, turned(knobs[3], 700, 9000), 0.6, 0)
 	f.round.aim(signal.Bell, 160, 0.7, 7)
-	f.part(x, p)
-	f.coupling.HighPass(x)
-	input, gain, off := signal.Gain(p[1]), turned(p[0], 2, 120), 0.015*(100-p[2])
-	for i, v := range x {
+	f.part(samples, knobs)
+	f.coupling.HighPass(samples)
+	input, gain, off := signal.Gain(knobs[1]), turned(knobs[0], 2, 120), 0.015*(100-knobs[2])
+	for i, v := range samples {
 		v *= f.input.Next(input)
-		e := f.env.next(v)
+		e := f.envelope.next(v)
 		g := f.gain.Next(gain) * e / (e + 0.05)
-		x[i] = g*v - f.off.Next(off)*min(g*e, 2)
+		samples[i] = g*v - f.off.Next(off)*min(g*e, 2)
 	}
-	v := f.up(x)
-	f.first.process(v, -off)
-	f.between.HighPass(v)
-	f.dull.LowPass(v)
-	for i := range v {
-		v[i] *= 3
+	values := f.up(samples)
+	f.first.process(values, -off)
+	f.between.HighPass(values)
+	f.dull.LowPass(values)
+	for i := range values {
+		values[i] *= 3
 	}
-	f.last.process(v, 0.5)
-	f.down(x, v)
-	filtered(x, &f.tone, &f.round)
-	f.join(x, p, -18)
+	f.last.process(values, 0.5)
+	f.down(samples, values)
+	filtered(samples, &f.tone, &f.round)
+	f.join(samples, knobs, -18)
 }

@@ -11,9 +11,9 @@ func init() {
 	register(&Kind{Name: "impulse-response", Title: "Impulse Response", Group: "cabinet",
 		About: "A real cabinet captured as an impulse response, from TONE3000",
 		Files: "impulses",
-		New:   func() Block { return &cabinet{} },
+		New:   func() Block { return &impulseResponse{} },
 		// presets keep the knobs by their order: new ones go to the end
-		Params: []Param{
+		Parameters: []Parameter{
 			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12, Default: 0},
 			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 1200, Default: 20, Log: true},
 			{Name: "high", Title: "High cut", Unit: "Hz", Min: 1500, Max: 20000, Default: 20000, Log: true},
@@ -32,7 +32,7 @@ func init() {
 // and a microphone, one for each side when the file is stereo, or four from each side to each. The responses
 // are made as loud as each other on load. Distance moves the microphone away:
 // it takes the lows that a close one adds, and the highs that the air takes.
-type cabinet struct {
+type impulseResponse struct {
 	responses
 	low, high [2]section
 	resonance [2]section
@@ -45,96 +45,100 @@ type cabinet struct {
 	right     [MaxFrames]float32
 }
 
-var cabinetRecipe = &recipe{
+var impulseResponseRecipe = &recipe{
 	sides: 1,
 	knobs: []int{8, 9, 7}, // length, phase and delay
 	room:  func(taps int) (least, most int) { return taps + Rate/10, taps + Rate/10 },
 	taps:  cabinetTaps,
-	make: func(h []float32, p shape, _ *impulse) []float32 {
-		h = gentle.Clone(h[:cabinetTaps(len(h), shape{p[0]})])
-		if p[0] < 100 { // it fades out over the last half
-			half := len(h) / 2
+	make: func(response []float32, knobs shape, _ *impulse) []float32 {
+		response = gentle.Clone(response[:cabinetTaps(len(response), shape{knobs[0]})])
+		if knobs[0] < 100 { // it fades out over the last half
+			half := len(response) / 2
 			for i := range half {
-				h[len(h)-1-i] *= curve(float32(i) / float32(half))
+				response[len(response)-1-i] *= curve(float32(i) / float32(half))
 			}
 		}
-		if choice(p[1], 2) == 1 {
-			h = signal.MinimumPhase(h)
+		if choice(knobs[1], 2) == 1 {
+			response = signal.MinimumPhase(response)
 		}
-		if p[2] == 0 {
-			return h
+		if knobs[2] == 0 {
+			return response
 		}
-		return append(make([]float32, int(p[2]*Rate/1000)), h...)
+		return append(make([]float32, int(knobs[2]*Rate/1000)), response...)
 	},
 }
 
-func cabinetTaps(taps int, p shape) int {
-	if p[0] < 100 {
-		taps = max(int(p[0]/100*float32(taps)), 16)
+func cabinetTaps(taps int, knobs shape) int {
+	if knobs[0] < 100 {
+		taps = max(int(knobs[0]/100*float32(taps)), 16)
 	}
-	return taps + int(p[2]*Rate/1000)
+	return taps + int(knobs[2]*Rate/1000)
 }
 
-func (c *cabinet) Load(_ string, data []byte) error { return c.load(data, cabinetRecipe) }
+func (c *impulseResponse) Load(_ string, data []byte) error {
+	return c.load(data, impulseResponseRecipe)
+}
 
-func (c *cabinet) stereo() bool { return c.file != nil && len(c.file.channels) > 1 }
+func (c *impulseResponse) stereo() bool { return c.file != nil && len(c.file.channels) > 1 }
 
-func (c *cabinet) Process(x, p []float32, _ *Context) {
+func (c *impulseResponse) Process(samples, knobs []float32, _ *Context) {
 	if c.file == nil {
 		return
 	}
 	if !c.stereo() {
-		c.process(p, x)
+		c.process(knobs, samples)
 		return
 	}
-	r := c.right[:len(x)]
-	copy(r, x)
-	c.process(p, x, r)
-	for i := range x {
-		x[i] = 0.5 * (x[i] + r[i])
+	right := c.right[:len(samples)]
+	copy(right, samples)
+	c.process(knobs, samples, right)
+	for i := range samples {
+		samples[i] = 0.5 * (samples[i] + right[i])
 	}
 }
 
-func (c *cabinet) ProcessStereo(l, r, p []float32, _ *Context) { c.process(p, l, r) }
+func (c *impulseResponse) ProcessStereo(left, right, knobs []float32, _ *Context) {
+	c.process(knobs, left, right)
+}
 
-func (c *cabinet) process(p []float32, sides ...[]float32) {
-	c.turn(p, len(sides[0]))
-	gain, mix := signal.Gain(p[0]), p[3]/100
-	if choice(p[10], 2) == 1 {
+func (c *impulseResponse) process(knobs []float32, sides ...[]float32) {
+	c.turn(knobs, len(sides[0]))
+	gain, mix := signal.Gain(knobs[0]), knobs[3]/100
+	if choice(knobs[10], 2) == 1 {
 		gain = -gain
 	}
-	n := len(sides[0])
-	mixes, gains := c.mixes[:n], c.gains[:n]
+	count := len(sides[0])
+	mixes, gains := c.mixes[:count], c.gains[:count]
 	for i := range mixes {
 		mixes[i], gains[i] = c.mix.next(mix), c.gain.next(gain)
 	}
-	for s, x := range sides {
-		copy(c.dry[s][:], x)
+	for s, samples := range sides {
+		copy(c.dry[s][:], samples)
 	}
 	c.convolve(sides...)
-	for s, x := range sides {
-		dry := c.dry[s][:n]
-		c.low[s].aim(signal.HighPass, p[1], math.Sqrt2/2, 0)
-		c.high[s].aim(signal.LowPass, p[2], math.Sqrt2/2, 0)
-		c.resonance[s].aim(signal.Bell, 90, 1, p[4])
-		c.presence[s].aim(signal.HighShelf, 3500, 0.707, p[5])
-		c.near[s].aim(signal.LowShelf, 250, 0.6, -0.12*p[6])
-		c.air[s].aim(signal.HighShelf, 3000, 0.5, -0.18*p[6])
-		c.low[s].filter(x, p[1] > 20)
-		c.high[s].filter(x, p[2] < 20000)
-		c.resonance[s].filter(x, p[4] != 0)
-		c.presence[s].filter(x, p[5] != 0)
-		c.near[s].filter(x, p[6] != 0)
-		c.air[s].filter(x, p[6] != 0)
-		for i, v := range x {
-			x[i] = dry[i] + mixes[i]*(gains[i]*v-dry[i])
+	for s, samples := range sides {
+		dry := c.dry[s][:count]
+		c.low[s].aim(signal.HighPass, knobs[1], math.Sqrt2/2, 0)
+		c.high[s].aim(signal.LowPass, knobs[2], math.Sqrt2/2, 0)
+		c.resonance[s].aim(signal.Bell, 90, 1, knobs[4])
+		c.presence[s].aim(signal.HighShelf, 3500, 0.707, knobs[5])
+		c.near[s].aim(signal.LowShelf, 250, 0.6, -0.12*knobs[6])
+		c.air[s].aim(signal.HighShelf, 3000, 0.5, -0.18*knobs[6])
+		c.low[s].filter(samples, knobs[1] > 20)
+		c.high[s].filter(samples, knobs[2] < 20000)
+		c.resonance[s].filter(samples, knobs[4] != 0)
+		c.presence[s].filter(samples, knobs[5] != 0)
+		c.near[s].filter(samples, knobs[6] != 0)
+		c.air[s].filter(samples, knobs[6] != 0)
+		for i, v := range samples {
+			samples[i] = dry[i] + mixes[i]*(gains[i]*v-dry[i])
 		}
 	}
 }
 
 // filter runs over a block, unless it would change nothing.
-func (s *section) filter(x []float32, on bool) {
+func (s *section) filter(samples []float32, on bool) {
 	if on || s.moving {
-		filtered(x, s)
+		filtered(samples, s)
 	}
 }

@@ -12,17 +12,17 @@ const Rate = 48000
 
 // Kind is a type of block.
 type Kind struct {
-	Name   string // in presets: never changed
-	Title  string
-	Group  string // where the app shows it: dynamics, drive, amp, cabinet, eq, filter, modulation, pitch, delay, reverb, utility
-	About  string // what it does, in a line for the app
-	Params []Param
-	Files  string // the folder of the files it loads, or "" for none
-	New    func() Block
+	Name       string // in presets: never changed
+	Title      string
+	Group      string // where the app shows it: dynamics, drive, amp, cabinet, eq, filter, modulation, pitch, delay, reverb, utility
+	About      string // what it does, in a line for the app
+	Parameters []Parameter
+	Files      string // the folder of the files it loads, or "" for none
+	New        func() Block
 }
 
-// Param is a knob of a block.
-type Param struct {
+// Parameter is a knob of a block.
+type Parameter struct {
 	Name     string // in presets: never changed
 	Title    string
 	Unit     string // dB, ms, Hz, %, BPM, or ""
@@ -36,21 +36,21 @@ type Param struct {
 const Frames = 32
 
 // Block changes the sound. Process runs in the audio loop: it may not
-// allocate, wait, or take a lock. p holds the values of the Params.
+// allocate, wait, or take a lock. knobs holds the values of the parameters.
 type Block interface {
-	Process(x []float32, p []float32, c *Context)
+	Process(samples []float32, knobs []float32, context *Context)
 }
 
 // Stereo is a block that takes both channels at once, such as a compressor
 // that must not move the image. In mono its Process runs. Any other block gets
 // a second one of its kind for the right channel, once the sound is stereo.
 type Stereo interface {
-	ProcessStereo(l, r []float32, p []float32, c *Context)
+	ProcessStereo(left, right []float32, knobs []float32, context *Context)
 }
 
 // wide makes a block of one that makes stereo out of mono, such as a delay
 // that bounces from side to side: the chain is stereo from it on.
-func wide(s Stereo) Block { return &widened{Stereo: s} }
+func wide(stereo Stereo) Block { return &widened{Stereo: stereo} }
 
 type widened struct {
 	Stereo
@@ -63,40 +63,40 @@ func (*widened) stereo() bool { return true }
 // may have two channels. Where it does not, it plays one side.
 type sided interface{ stereo() bool }
 
-func makesStereo(b Block) bool {
-	s, ok := b.(sided)
-	return ok && s.stereo()
+func makesStereo(block Block) bool {
+	sided, ok := block.(sided)
+	return ok && sided.stereo()
 }
 
 // inStereo returns the block when it takes both channels at once.
-func inStereo(b Block) (Stereo, bool) {
-	s, ok := b.(Stereo)
-	if d, is := b.(sided); is && !d.stereo() {
+func inStereo(block Block) (Stereo, bool) {
+	stereo, ok := block.(Stereo)
+	if sided, is := block.(sided); is && !sided.stereo() {
 		return nil, false
 	}
-	return s, ok
+	return stereo, ok
 }
 
 // Process is what a mono listener hears: both sides at half their level.
-func (w *widened) Process(x, p []float32, c *Context) {
-	r := w.right[:len(x)]
-	copy(r, x)
-	w.ProcessStereo(x, r, p, c)
-	for i := range x {
-		x[i] = 0.5 * (x[i] + r[i])
+func (w *widened) Process(samples, knobs []float32, context *Context) {
+	right := w.right[:len(samples)]
+	copy(right, samples)
+	w.ProcessStereo(samples, right, knobs, context)
+	for i := range samples {
+		samples[i] = 0.5 * (samples[i] + right[i])
 	}
 }
 
 func (w *widened) Load(name string, data []byte) error {
-	if l, ok := w.Stereo.(Loader); ok {
-		return l.Load(name, data)
+	if loader, ok := w.Stereo.(Loader); ok {
+		return loader.Load(name, data)
 	}
 	return nil
 }
 
 func (w *widened) holds(knob func(int) float32) (map[any]int, int) {
-	if h, ok := w.Stereo.(holder); ok {
-		return h.holds(knob)
+	if holder, ok := w.Stereo.(holder); ok {
+		return holder.holds(knob)
 	}
 	return nil, 0
 }
@@ -114,7 +114,7 @@ type Context struct {
 
 var kinds = map[string]*Kind{}
 
-func register(k *Kind) { kinds[k.Name] = k }
+func register(kind *Kind) { kinds[kind.Name] = kind }
 
 // Find returns the kind with a name.
 func Find(name string) *Kind { return kinds[name] }
@@ -123,20 +123,20 @@ func Find(name string) *Kind { return kinds[name] }
 // in their group.
 func Kinds() []*Kind {
 	all := make([]*Kind, 0, len(kinds))
-	for _, k := range kinds {
-		all = append(all, k)
+	for _, kind := range kinds {
+		all = append(all, kind)
 	}
-	slices.SortFunc(all, func(a, b *Kind) int {
-		return cmp.Or(cmp.Compare(a.Group, b.Group), cmp.Compare(min(len(a.Files), 1), min(len(b.Files), 1)), cmp.Compare(a.Title, b.Title))
+	slices.SortFunc(all, func(first, second *Kind) int {
+		return cmp.Or(cmp.Compare(first.Group, second.Group), cmp.Compare(min(len(first.Files), 1), min(len(second.Files), 1)), cmp.Compare(first.Title, second.Title))
 	})
 	return all
 }
 
 // Defaults returns the values of a kind's knobs when it is new.
 func (k *Kind) Defaults() []float32 {
-	p := make([]float32, len(k.Params))
-	for i, param := range k.Params {
-		p[i] = param.Default
+	knobs := make([]float32, len(k.Parameters))
+	for i, parameter := range k.Parameters {
+		knobs[i] = parameter.Default
 	}
-	return p
+	return knobs
 }

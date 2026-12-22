@@ -5,8 +5,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "talk-box", Title: "Talking Filter", Group: "filter",
 		About: "Says vowels as you play",
-		New:   func() Block { return newTalkbox() },
-		Params: append([]Param{
+		New:   func() Block { return newTalkBox() },
+		Parameters: append([]Parameter{
 			switchKnob("from", "From", 4, "A", "E", "I", "O", "U"),
 			switchKnob("to", "To", 1, "A", "E", "I", "O", "U"),
 			percentKnob("morph", "Morph", 0, 15),
@@ -27,58 +27,62 @@ var formantLevels = [3]float32{1, 1.4, 1.2}
 
 // talkbox sends a driven guitar through a mouth that moves from one vowel to
 // another: as far as the morph knob says, with the playing, or with an LFO.
-type talkbox struct {
+type talkBox struct {
 	motion
-	clip                         [2]signal.SoftClip
-	mouth                        [2][3]signal.StateVariable
-	from, to                     [3]signal.Smooth
-	morph, size, q, in, out, wet signal.Smooth
+	clip                               [2]signal.SoftClip
+	mouth                              [2][3]signal.StateVariable
+	from, to                           [3]signal.Smooth
+	morph, size, quality, in, out, wet signal.Smooth
 }
 
-func newTalkbox() *talkbox {
-	t := &talkbox{motion: newMotion(), q: signal.Smooth{Value: 10}, in: signal.Smooth{Value: 10}, out: signal.Smooth{Value: makeup(10)}, wet: signal.Smooth{Value: 1}}
-	for i := range t.from {
-		t.from[i].Value, t.to[i].Value = signal.Log2(vowels[4][i]), signal.Log2(vowels[1][i])
+func newTalkBox() *talkBox {
+	talkBox := &talkBox{motion: newMotion(), quality: signal.Smooth{Value: 10}, in: signal.Smooth{Value: 10}, out: signal.Smooth{Value: makeup(10)}, wet: signal.Smooth{Value: 1}}
+	for i := range talkBox.from {
+		talkBox.from[i].Value, talkBox.to[i].Value = signal.Log2(vowels[4][i]), signal.Log2(vowels[1][i])
 	}
-	t.clip = [2]signal.SoftClip{{Up: 1, Down: 0.7}, {Up: 1, Down: 0.7}}
-	return t
+	talkBox.clip = [2]signal.SoftClip{{Up: 1, Down: 0.7}, {Up: 1, Down: 0.7}}
+	return talkBox
 }
 
-func (t *talkbox) Process(x, p []float32, c *Context)          { t.play([][]float32{x}, p, c) }
-func (t *talkbox) ProcessStereo(l, r, p []float32, c *Context) { t.play([][]float32{l, r}, p, c) }
+func (t *talkBox) Process(samples, knobs []float32, context *Context) {
+	t.play([][]float32{samples}, knobs, context)
+}
+func (t *talkBox) ProcessStereo(left, right, knobs []float32, context *Context) {
+	t.play([][]float32{left, right}, knobs, context)
+}
 
-func (t *talkbox) play(sides [][]float32, p []float32, c *Context) {
-	rate := t.aim(p[7:], c)
-	size, drive := signal.Log2(p[3]/100), signal.Gain(p[5])
+func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
+	rate := t.aim(knobs[7:], context)
+	size, drive := signal.Log2(knobs[3]/100), signal.Gain(knobs[5])
 	loud := makeup(drive)
 	var from, to [3]float32
 	for i := range from {
-		from[i], to[i] = signal.Log2(vowels[choice(p[0], 5)][i]), signal.Log2(vowels[choice(p[1], 5)][i])
+		from[i], to[i] = signal.Log2(vowels[choice(knobs[0], 5)][i]), signal.Log2(vowels[choice(knobs[1], 5)][i])
 	}
 	for i := range sides[0] {
-		at := t.morph.Next(p[2]/100) + t.next(center(sides, i), p[7:], rate)
+		at := t.morph.Next(knobs[2]/100) + t.next(center(sides, i), knobs[7:], rate)
 		at = min(max(at, 0), 1)
-		voice, q := t.size.Next(size), t.q.Next(p[4])
-		in, wet := t.in.Next(drive), t.wet.Next(p[6]/100)
+		voice, quality := t.size.Next(size), t.quality.Next(knobs[4])
+		in, wet := t.in.Next(drive), t.wet.Next(knobs[6]/100)
 		var driven [2]float32
-		for s, x := range sides {
-			driven[s] = t.clip[s].Process(in * x[i])
+		for s, samples := range sides {
+			driven[s] = t.clip[s].Process(in * samples[i])
 		}
 		var sum [2]float32
 		for f := range formantLevels {
 			a := t.from[f].Next(from[f])
-			hz := signal.Exp2(a + at*(t.to[f].Next(to[f])-a) + voice)
-			t.mouth[0][f].Tune(hz, q)
+			frequency := signal.Exp2(a + at*(t.to[f].Next(to[f])-a) + voice)
+			t.mouth[0][f].Tune(frequency, quality)
 			t.mouth[1][f].Follow(&t.mouth[0][f])
 			for s := range sides {
 				_, band, _ := t.mouth[s][f].Process(driven[s])
 				sum[s] += formantLevels[f] * band
 			}
 		}
-		// the band has a gain of q at its middle
-		level := 1.15 / (2 + 0.4*q) * t.out.Next(loud)
-		for s, x := range sides {
-			x[i] = blend(x[i], level*sum[s], wet)
+		// the band is as loud at its middle as its quality is high
+		level := 1.15 / (2 + 0.4*quality) * t.out.Next(loud)
+		for s, samples := range sides {
+			samples[i] = blend(samples[i], level*sum[s], wet)
 		}
 	}
 }

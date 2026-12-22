@@ -6,8 +6,8 @@ func init() {
 	register(&Kind{Name: "treble", Title: "Treble Booster", Group: "drive",
 		About: "Pushes the top into the amp, sweet and sharp",
 		New:   func() Block { return &treble{} },
-		Params: []Param{percentKnob("boost", "Boost", 0, 55), switchKnob("range", "Range", 0, "treble", "middle", "full"),
-			percentKnob("bias", "Bias", 0, 50), levelParam}})
+		Parameters: []Parameter{percentKnob("boost", "Boost", 0, 55), switchKnob("range", "Range", 0, "treble", "middle", "full"),
+			percentKnob("bias", "Bias", 0, 50), levelParameter}})
 }
 
 // treble is one germanium transistor behind a small capacitor, which made
@@ -20,14 +20,14 @@ type treble struct {
 	bend      uneven
 }
 
-func (t *treble) Process(x, p []float32, _ *Context) {
-	r := [3][2]float32{{2400, -8}, {800, -12}, {100, -14}}[choice(p[1], 3)]
-	t.cap.aim(signal.HighPass, r[0], 0.5, 0)
+func (t *treble) Process(samples, knobs []float32, _ *Context) {
+	shelf := [3][2]float32{{2400, -8}, {800, -12}, {100, -14}}[choice(knobs[1], 3)]
+	t.cap.aim(signal.HighPass, shelf[0], 0.5, 0)
 	t.body.aim(signal.LowPass, 7000, 0.7071, 0)
-	filtered(x, &t.cap, &t.body)
-	t.boost.Scale(x, turned(p[0], 2, 60))
-	v := t.up(x)
-	t.bend.process(v, 0.02*p[2])
-	t.down(x, v)
-	t.out(x, p[3]+r[1])
+	filtered(samples, &t.cap, &t.body)
+	t.boost.Scale(samples, turned(knobs[0], 2, 60))
+	values := t.up(samples)
+	t.bend.process(values, 0.02*knobs[2])
+	t.down(samples, values)
+	t.out(samples, knobs[3]+shelf[1])
 }

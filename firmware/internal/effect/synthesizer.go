@@ -5,7 +5,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "synthesizer", Title: "Lead Synthesizer", Group: "pitch",
 		About: "A synthesizer that follows your notes",
-		New:   newSynth, Params: []Param{
+		New:   newSynthesizer, Parameters: []Parameter{
 			switchKnob("wave", "Wave", 0, "saw", "square", "triangle", "sine"),
 			switchKnob("octave", "Octave", 1, "down", "as played", "up"),
 			percentKnob("sub-octave", "Sub octave", 0, 40),
@@ -22,7 +22,7 @@ func init() {
 
 // synth plays two oscillators and a sub through a resonant filter, at the
 // pitch and the level of the note that comes in. Each pick sweeps the filter.
-type synth struct {
+type synthesizer struct {
 	tracker    tracker
 	picks      picks
 	onsets     int
@@ -37,17 +37,17 @@ type synth struct {
 	sweep      float32
 	cutoff     signal.Smooth // log2
 	filter     signal.StateVariable
-	sub        signal.Smooth
+	subOctave  signal.Smooth
 	resonance  signal.Smooth
 	wet, dry   signal.Smooth
 	cents, top signal.Smooth
 }
 
-func newSynth() Block {
-	s := &synth{tracker: newTracker(), note: octaves(220), wave: newCrossfade(0)}
-	s.cutoff.Value = octaves(500)
-	s.level.Times(0.002, 0.08)
-	return s
+func newSynthesizer() Block {
+	synthesizer := &synthesizer{tracker: newTracker(), note: octaves(220), wave: newCrossfade(0)}
+	synthesizer.cutoff.Value = octaves(500)
+	synthesizer.level.Times(0.002, 0.08)
+	return synthesizer
 }
 
 // corner rounds the jump of a saw at the start of its period, over a frame on
@@ -87,14 +87,14 @@ func oscillate(wave int, phase, step float32) float32 {
 	return 1.4 * signal.Sine(phase)
 }
 
-func (s *synth) Process(x, p []float32, _ *Context) {
-	s.wave.set(p[0])
-	octave := float32(int(p[1]+0.5) - 1)
-	wet, dry := balance(p[10])
-	fall := 1 / (p[7] / 1000 * Rate)
-	rise := 1 / (p[8] / 1000 * Rate)
-	glide := 3 / (p[9] / 1000 * Rate)
-	for i, in := range x {
+func (s *synthesizer) Process(samples, knobs []float32, _ *Context) {
+	s.wave.set(knobs[0])
+	octave := float32(int(knobs[1]+0.5) - 1)
+	wet, dry := balance(knobs[10])
+	fall := 1 / (knobs[7] / 1000 * Rate)
+	rise := 1 / (knobs[8] / 1000 * Rate)
+	glide := 3 / (knobs[9] / 1000 * Rate)
+	for i, in := range samples {
 		s.picks.next(in)
 		if s.onsets != s.picks.onsets {
 			s.onsets, s.fresh = s.picks.onsets, true
@@ -106,7 +106,7 @@ func (s *synth) Process(x, p []float32, _ *Context) {
 		}
 		if level > 0.004 && s.lost == 0 {
 			if !s.open {
-				s.note = octaves(s.tracker.hz)
+				s.note = octaves(s.tracker.frequency)
 			}
 			s.open = true
 		} else if level < 0.0015 || s.lost > Rate/8 {
@@ -123,13 +123,13 @@ func (s *synth) Process(x, p []float32, _ *Context) {
 			s.gain = max(s.gain-1.0/(0.02*Rate), 0)
 		}
 		if s.gain == 0 {
-			x[i] = s.dry.Next(dry) * in
+			samples[i] = s.dry.Next(dry) * in
 			continue
 		}
-		s.note += min(glide, 1) * (signal.Log2(s.tracker.hz) - s.note)
+		s.note += min(glide, 1) * (signal.Log2(s.tracker.frequency) - s.note)
 		s.sweep -= fall * s.sweep
 		step := signal.Exp2(s.note+octave) / Rate
-		apart := signal.Exp2(s.cents.Next(p[3]) / 2400)
+		apart := signal.Exp2(s.cents.Next(knobs[3]) / 2400)
 		steps := [...]float32{step * apart, step / apart, step * 0.5}
 		for j, v := range steps {
 			if s.phase[j] += v; s.phase[j] >= 1 {
@@ -139,16 +139,16 @@ func (s *synth) Process(x, p []float32, _ *Context) {
 		both := func(wave int) float32 {
 			return oscillate(wave, s.phase[0], steps[0]) + oscillate(wave, s.phase[1], steps[1])
 		}
-		var y float32
+		var output float32
 		if g := s.wave.next(); g < 1 {
-			y = blend(both(s.wave.from), both(s.wave.to), g)
+			output = blend(both(s.wave.from), both(s.wave.to), g)
 		} else {
-			y = both(s.wave.to)
+			output = both(s.wave.to)
 		}
-		y += 2 * s.sub.Next(p[2]/100) * square(s.phase[2], steps[2])
-		hz := signal.Exp2(s.cutoff.Next(signal.Log2(p[4])) + 5*s.top.Next(p[6]/100)*s.sweep)
-		s.filter.Tune(min(hz, 18000), 0.6+8*s.resonance.Next(p[5]/100)*s.resonance.Value)
-		y, _, _ = s.filter.Process(y)
-		x[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*0.9*level*s.gain*signal.Tanh(0.5*y)
+		output += 2 * s.subOctave.Next(knobs[2]/100) * square(s.phase[2], steps[2])
+		frequency := signal.Exp2(s.cutoff.Next(signal.Log2(knobs[4])) + 5*s.top.Next(knobs[6]/100)*s.sweep)
+		s.filter.Tune(min(frequency, 18000), 0.6+8*s.resonance.Next(knobs[5]/100)*s.resonance.Value)
+		output, _, _ = s.filter.Process(output)
+		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*0.9*level*s.gain*signal.Tanh(0.5*output)
 	}
 }

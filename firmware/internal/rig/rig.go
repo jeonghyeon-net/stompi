@@ -96,7 +96,7 @@ func catalog() *proto.Catalog {
 	catalog := &proto.Catalog{}
 	for _, known := range effect.Kinds() {
 		kind := &proto.Kind{Name: known.Name, Title: known.Title, Group: known.Group, Files: known.Files, About: known.About}
-		for _, parameter := range known.Params {
+		for _, parameter := range known.Parameters {
 			kind.Params = append(kind.Params, &proto.Param{Name: parameter.Name, Title: parameter.Title, Unit: parameter.Unit,
 				Min: parameter.Min, Max: parameter.Max, DefaultValue: parameter.Default, Choices: parameter.Choices, Log: parameter.Log})
 		}

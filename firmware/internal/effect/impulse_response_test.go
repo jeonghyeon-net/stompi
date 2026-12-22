@@ -10,41 +10,41 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
-// cabinetIR makes a cabinet of sorts: noise that dies away, through a low
+// cabinetResponse makes a cabinet of sorts: noise that dies away, through a low
 // cut and a low pass at bright Hz, after some silence.
-func cabinetIR(rate int, bright float64, seconds float64) []float64 {
-	r := rand.New(rand.NewPCG(11, uint64(bright)))
-	h := make([]float64, int(seconds*float64(rate)))
+func cabinetResponse(rate int, bright float64, seconds float64) []float64 {
+	random := rand.New(rand.NewPCG(11, uint64(bright)))
+	response := make([]float64, int(seconds*float64(rate)))
 	var low, high, high2 signal.StateVariable
 	scale := Rate / float32(rate) // the filters think at 48 kHz
 	low.Tune(90*scale, 0.7)
 	high.Tune(float32(bright)*scale, 0.9)
 	high2.Tune(float32(bright)*scale, 0.6)
-	for i := 100; i < len(h); i++ {
-		v := float32((r.Float64()*2 - 1) * math.Exp(-float64(i-100)/(0.004*float64(rate))))
+	for i := 100; i < len(response); i++ {
+		v := float32((random.Float64()*2 - 1) * math.Exp(-float64(i-100)/(0.004*float64(rate))))
 		_, _, v = low.Process(v)
 		v, _, _ = high.Process(v)
 		v, _, _ = high2.Process(v)
-		h[i] = 0.3 * float64(v)
+		response[i] = 0.3 * float64(v)
 	}
-	return h
+	return response
 }
 
-// encode makes a WAV file of x in each channel: format 1 (PCM) or 3
+// encode makes a WAV file of the same samples in each channel: format 1 (PCM) or 3
 // (floating point), and extensible or not.
-func encode(x []float64, rate, format, bits, channels int, extensible bool) []byte {
-	var data []byte
-	for _, v := range x {
+func encode(samples []float64, rate, format, bits, channels int, extensible bool) []byte {
+	var encoded []byte
+	for _, value := range samples {
 		for range channels {
 			switch {
 			case format == 3 && bits == 32:
-				data = binary.LittleEndian.AppendUint32(data, math.Float32bits(float32(v)))
+				encoded = binary.LittleEndian.AppendUint32(encoded, math.Float32bits(float32(value)))
 			case format == 3:
-				data = binary.LittleEndian.AppendUint64(data, math.Float64bits(v))
+				encoded = binary.LittleEndian.AppendUint64(encoded, math.Float64bits(value))
 			default:
-				s := uint32(int32(min(max(v, -1), 1-1e-9) * (1 << 31)))
+				s := uint32(int32(min(max(value, -1), 1-1e-9) * (1 << 31)))
 				for b := 32 - bits; b < 32; b += 8 {
-					data = append(data, byte(s>>b))
+					encoded = append(encoded, byte(s>>b))
 				}
 			}
 		}
@@ -53,76 +53,76 @@ func encode(x []float64, rate, format, bits, channels int, extensible bool) []by
 	if extensible {
 		tag = 0xfffe
 	}
-	fmt := binary.LittleEndian.AppendUint16(nil, uint16(tag))
-	fmt = binary.LittleEndian.AppendUint16(fmt, uint16(channels))
-	fmt = binary.LittleEndian.AppendUint32(fmt, uint32(rate))
-	fmt = binary.LittleEndian.AppendUint32(fmt, uint32(rate*channels*bits/8))
-	fmt = binary.LittleEndian.AppendUint16(fmt, uint16(channels*bits/8))
-	fmt = binary.LittleEndian.AppendUint16(fmt, uint16(bits))
+	description := binary.LittleEndian.AppendUint16(nil, uint16(tag))
+	description = binary.LittleEndian.AppendUint16(description, uint16(channels))
+	description = binary.LittleEndian.AppendUint32(description, uint32(rate))
+	description = binary.LittleEndian.AppendUint32(description, uint32(rate*channels*bits/8))
+	description = binary.LittleEndian.AppendUint16(description, uint16(channels*bits/8))
+	description = binary.LittleEndian.AppendUint16(description, uint16(bits))
 	if extensible {
-		fmt = append(fmt, 22, 0)
-		fmt = binary.LittleEndian.AppendUint16(fmt, uint16(bits))
-		fmt = binary.LittleEndian.AppendUint32(fmt, 3) // front left and right
-		fmt = binary.LittleEndian.AppendUint16(fmt, uint16(format))
-		fmt = append(fmt, "\x00\x00\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71"...)
+		description = append(description, 22, 0)
+		description = binary.LittleEndian.AppendUint16(description, uint16(bits))
+		description = binary.LittleEndian.AppendUint32(description, 3) // front left and right
+		description = binary.LittleEndian.AppendUint16(description, uint16(format))
+		description = append(description, "\x00\x00\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71"...)
 	}
-	chunk := func(b []byte, id string, body []byte) []byte {
-		b = append(b, id...)
-		b = binary.LittleEndian.AppendUint32(b, uint32(len(body)))
-		b = append(b, body...)
+	chunk := func(bits []byte, id string, body []byte) []byte {
+		bits = append(bits, id...)
+		bits = binary.LittleEndian.AppendUint32(bits, uint32(len(body)))
+		bits = append(bits, body...)
 		if len(body)%2 == 1 {
-			b = append(b, 0)
+			bits = append(bits, 0)
 		}
-		return b
+		return bits
 	}
-	b := []byte("RIFF\x00\x00\x00\x00WAVE")
-	b = chunk(b, "fmt ", fmt)
-	b = chunk(b, "LIST", []byte("INFOjunk!")) // odd, to be skipped
-	b = chunk(b, "data", data)
-	binary.LittleEndian.PutUint32(b[4:], uint32(len(b)-8))
-	return b
+	data := []byte("RIFF\x00\x00\x00\x00WAVE")
+	data = chunk(data, "fmt ", description)
+	data = chunk(data, "LIST", []byte("INFOjunk!")) // odd, to be skipped
+	data = chunk(data, "data", encoded)
+	binary.LittleEndian.PutUint32(data[4:], uint32(len(data)-8))
+	return data
 }
 
 // interleave makes a stereo file of two channels.
-func interleave(l, r []float64, rate int) []byte {
-	x := make([]float64, 0, 2*len(l))
-	for i := range l {
-		x = append(x, l[i], r[i])
+func interleave(left, right []float64, rate int) []byte {
+	both := make([]float64, 0, 2*len(left))
+	for i := range left {
+		both = append(both, left[i], right[i])
 	}
-	b := encode(x, rate, 3, 32, 1, false)
-	b[22] = 2
-	binary.LittleEndian.PutUint16(b[32:], 8)
-	return b
+	data := encode(both, rate, 3, 32, 1, false)
+	data[22] = 2
+	binary.LittleEndian.PutUint16(data[32:], 8)
+	return data
 }
 
-// roomIR makes a response that dies away by 60 dB in seconds.
-func roomIR(rate int, seconds float64, seed uint64) []float64 {
-	r := rand.New(rand.NewPCG(seed, 1))
-	h := make([]float64, int(seconds*float64(rate)))
+// roomResponse makes a response that dies away by 60 dB in so many seconds.
+func roomResponse(rate int, seconds float64, seed uint64) []float64 {
+	random := rand.New(rand.NewPCG(seed, 1))
+	response := make([]float64, int(seconds*float64(rate)))
 	low := 0.0
-	for i := range h {
-		low += 0.4 * (r.NormFloat64() - low)
-		h[i] = 0.3 * low * math.Exp(-6.9*float64(i)/float64(len(h)))
+	for i := range response {
+		low += 0.4 * (random.NormFloat64() - low)
+		response[i] = 0.3 * low * math.Exp(-6.9*float64(i)/float64(len(response)))
 	}
-	return h
+	return response
 }
 
-func loaded(t testing.TB, file []byte) *cabinet {
+func loaded(t testing.TB, file []byte) *impulseResponse {
 	t.Helper()
-	c := Find("impulse-response").New().(*cabinet)
-	if err := c.Load("test.wav", file); err != nil {
+	cabinet := Find("impulse-response").New().(*impulseResponse)
+	if err := cabinet.Load("test.wav", file); err != nil {
 		t.Fatal(err)
 	}
-	return c
+	return cabinet
 }
 
-func resampled(x []float64, step float64) []float64 {
-	y := make([]float32, len(x))
-	for i, v := range x {
-		y[i] = float32(v)
+func resampled(samples []float64, step float64) []float64 {
+	output := make([]float32, len(samples))
+	for i, v := range samples {
+		output[i] = float32(v)
 	}
 	var out []float64
-	for _, v := range signal.Resample(y, step) {
+	for _, v := range signal.Resample(output, step) {
 		out = append(out, float64(v))
 	}
 	return out
@@ -146,20 +146,20 @@ func TestTrueStereo(t *testing.T) {
 	binary.LittleEndian.PutUint16(data[32:], 16)
 	for _, kind := range []string{"impulse-response", "impulse-response-reverb"} {
 		for side := range 2 {
-			b, p := load(t, kind, data).(Stereo), Find(kind).Defaults()
-			p[Find(kind).index("mix")] = 100
+			stereo, knobs := load(t, kind, data).(Stereo), Find(kind).Defaults()
+			knobs[Find(kind).index("mix")] = 100
 			var sound [2][]float32
 			for i := range sound {
 				sound[i] = make([]float32, 512)
 			}
 			sound[side][0] = 1
 			for n := 0; n < 512; n += Frames {
-				b.ProcessStereo(sound[0][n:n+Frames], sound[1][n:n+Frames], p, &Context{Tempo: 120})
+				stereo.ProcessStereo(sound[0][n:n+Frames], sound[1][n:n+Frames], knobs, &Context{Tempo: 120})
 			}
-			for to, x := range sound {
+			for to, samples := range sound {
 				want, loudest := delays[2*side+to], 0
-				for i, v := range x {
-					if v > x[loudest] {
+				for i, v := range samples {
+					if v > samples[loudest] {
 						loudest = i
 					}
 				}
@@ -172,36 +172,36 @@ func TestTrueStereo(t *testing.T) {
 }
 
 func TestCabinetFormats(t *testing.T) {
-	k := Find("impulse-response")
+	kind := Find("impulse-response")
 	in := guitar(2, 82.4, 196, 329.6)
 	// before a file it leaves the sound alone
-	if out := play(k.New(), k, in, nil); peak(out) != peak(in) || rootMeanSquare(out) != rootMeanSquare(in) {
+	if out := play(kind.New(), kind, in, nil); peak(out) != peak(in) || rootMeanSquare(out) != rootMeanSquare(in) {
 		t.Error("it changes the sound before it loads a file")
 	}
 	var levels []float64
-	ir := cabinetIR(192000, 5000, 0.1)
-	for _, f := range []struct {
+	impulse := cabinetResponse(192000, 5000, 0.1)
+	for _, format := range []struct {
 		rate, format, bits, channels int
 		extensible                   bool
 	}{
 		{48000, 1, 16, 1, false}, {44100, 1, 24, 2, false}, {96000, 3, 32, 1, false},
 		{88200, 1, 32, 2, true}, {192000, 3, 32, 2, true}, {48000, 3, 64, 1, false}, {48000, 1, 24, 1, true},
 	} {
-		name := strconv.Itoa(f.rate) + "/" + strconv.Itoa(f.format) + "/" + strconv.Itoa(f.bits) + "/" + strconv.Itoa(f.channels)
-		file := encode(resampled(ir, 192000/float64(f.rate)), f.rate, f.format, f.bits, f.channels, f.extensible)
-		b := loaded(t, file)
-		r := rand.New(rand.NewPCG(3, 4))
-		out := play(b, k, in, func(n int, p []float32) {
-			if n%(Rate/50) < Frames {
-				for i, param := range k.Params {
-					p[i] = param.Min + r.Float32()*(param.Max-param.Min)
+		name := strconv.Itoa(format.rate) + "/" + strconv.Itoa(format.format) + "/" + strconv.Itoa(format.bits) + "/" + strconv.Itoa(format.channels)
+		file := encode(resampled(impulse, 192000/float64(format.rate)), format.rate, format.format, format.bits, format.channels, format.extensible)
+		cabinet := loaded(t, file)
+		random := rand.New(rand.NewPCG(3, 4))
+		out := play(cabinet, kind, in, func(frame int, knobs []float32) {
+			if frame%(Rate/50) < Frames {
+				for i, parameter := range kind.Parameters {
+					knobs[i] = parameter.Min + random.Float32()*(parameter.Max-parameter.Min)
 				}
 			}
 		})
 		if p := peak(out); p > 8 {
 			t.Errorf("%s: with knobs turned at random it reaches %.2f", name, p)
 		}
-		out = play(loaded(t, file), k, in, nil)
+		out = play(loaded(t, file), kind, in, nil)
 		levels = append(levels, 20*math.Log10(rootMeanSquare(out)))
 	}
 	// the same cabinet at any rate and in any format is as loud
@@ -212,7 +212,7 @@ func TestCabinetFormats(t *testing.T) {
 		}
 	}
 	for _, bad := range [][]byte{nil, []byte("RIFF\x04\x00\x00\x00WAVE"), encode(make([]float64, 100), 48000, 1, 16, 1, false)} {
-		if err := k.New().(Loader).Load("bad.wav", bad); err == nil {
+		if err := kind.New().(Loader).Load("bad.wav", bad); err == nil {
 			t.Errorf("loads a bad file of %d bytes", len(bad))
 		}
 	}
@@ -221,23 +221,23 @@ func TestCabinetFormats(t *testing.T) {
 // TestCabinetConvolves checks the block against a plain convolution with the
 // response it loaded.
 func TestCabinetConvolves(t *testing.T) {
-	file := encode(cabinetIR(48000, 4000, 0.5), 48000, 3, 32, 1, false)
+	file := encode(cabinetResponse(48000, 4000, 0.5), 48000, 3, 32, 1, false)
 	all, err := signal.ReadImpulse(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := all[0]
-	k := Find("impulse-response")
+	response := all[0]
+	kind := Find("impulse-response")
 	in := guitar(1, 110, 220)
-	got := play(loaded(t, file), k, in, nil)
+	got := play(loaded(t, file), kind, in, nil)
 	var worst, most float64
 	for n := range got {
-		var y float64
-		for i := 0; i < len(h) && i <= n; i++ {
-			y += float64(h[i]) * float64(in[n-i])
+		var sum float64
+		for i := 0; i < len(response) && i <= n; i++ {
+			sum += float64(response[i]) * float64(in[n-i])
 		}
-		worst = max(worst, math.Abs(float64(got[n])-y))
-		most = max(most, math.Abs(y))
+		worst = max(worst, math.Abs(float64(got[n])-sum))
+		most = max(most, math.Abs(sum))
 	}
 	if worst/most > 1e-5 {
 		t.Errorf("off by %.1e of the peak", worst/most)
@@ -247,17 +247,17 @@ func TestCabinetConvolves(t *testing.T) {
 // TestCabinetLoudness loads very different cabinets: each must play a
 // guitar within 1 dB of the others.
 func TestCabinetLoudness(t *testing.T) {
-	k := Find("impulse-response")
+	kind := Find("impulse-response")
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
 	var levels []float64
-	for _, ir := range [][]float64{
-		cabinetIR(48000, 1800, 0.1),       // dark
-		cabinetIR(48000, 9000, 0.1),       // bright
-		cabinetIR(48000, 4000, 0.02),      // short
-		cabinetIR(48000, 3000, 0.4),       // long
-		cabinetIR(48000, 6000, 0.4)[:200], // very short
+	for _, impulse := range [][]float64{
+		cabinetResponse(48000, 1800, 0.1),       // dark
+		cabinetResponse(48000, 9000, 0.1),       // bright
+		cabinetResponse(48000, 4000, 0.02),      // short
+		cabinetResponse(48000, 3000, 0.4),       // long
+		cabinetResponse(48000, 6000, 0.4)[:200], // very short
 	} {
-		out := play(loaded(t, encode(ir, 48000, 3, 32, 1, false)), k, in, nil)
+		out := play(loaded(t, encode(impulse, 48000, 3, 32, 1, false)), kind, in, nil)
 		levels = append(levels, 20*math.Log10(rootMeanSquare(out)))
 	}
 	var mean float64
@@ -273,12 +273,12 @@ func TestCabinetLoudness(t *testing.T) {
 	}
 }
 
-func TestCabinetAllocs(t *testing.T) {
-	k := Find("impulse-response")
-	c, p := loaded(t, encode(cabinetIR(48000, 5000, 0.3), 48000, 1, 24, 2, false)), k.Defaults()
-	x := make([]float32, Frames)
-	var ctx Context
-	if n := testing.AllocsPerRun(100, func() { c.Process(x, p, &ctx) }); n != 0 {
+func TestCabinetAllocations(t *testing.T) {
+	kind := Find("impulse-response")
+	cabinet, knobs := loaded(t, encode(cabinetResponse(48000, 5000, 0.3), 48000, 1, 24, 2, false)), kind.Defaults()
+	samples := make([]float32, Frames)
+	var context Context
+	if n := testing.AllocsPerRun(100, func() { cabinet.Process(samples, knobs, &context) }); n != 0 {
 		t.Errorf("%v allocations", n)
 	}
 }

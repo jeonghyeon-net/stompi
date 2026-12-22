@@ -9,17 +9,17 @@ import (
 // The parts that the delays share.
 
 // echoKnobs are the knobs of a delay: these four first, then its own.
-func echoKnobs(ms, feedback, mix float32, own ...Param) []Param {
-	return append([]Param{
-		{Name: "time", Title: "Time", Unit: "ms", Min: 20, Max: 2000, Default: ms, Log: true},
+func echoKnobs(milliseconds, feedback, mix float32, own ...Parameter) []Parameter {
+	return append([]Parameter{
+		{Name: "time", Title: "Time", Unit: "ms", Min: 20, Max: 2000, Default: milliseconds, Log: true},
 		sweepSync,
 		percentKnob("feedback", "Feedback", 0, feedback),
 		percentKnob("mix", "Mix", 0, mix),
 	}, own...)
 }
 
-func cutKnobs(low, high float32, own ...Param) []Param {
-	return append([]Param{
+func cutKnobs(low, high float32, own ...Parameter) []Parameter {
+	return append([]Parameter{
 		{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 1500, Default: low, Log: true},
 		{Name: "high", Title: "High cut", Unit: "Hz", Min: 500, Max: 20000, Default: high, Log: true},
 	}, own...)
@@ -34,10 +34,10 @@ func newLine(times float32) *signal.Delay {
 	return signal.NewDelay(int((times*longestDelay + 0.4) * Rate))
 }
 
-// noteTime returns the frames of a time in ms, or of a note.
-func noteTime(ms, sync float32, c *Context) float32 {
-	seconds := ms / 1000
-	if s := Seconds(sync, c); s > 0 {
+// noteTime returns the frames of a time in milliseconds, or of a note.
+func noteTime(milliseconds, sync float32, context *Context) float32 {
+	seconds := milliseconds / 1000
+	if s := Seconds(sync, context); s > 0 {
 		for s > longestDelay {
 			s /= 2
 		}
@@ -60,23 +60,23 @@ type echo struct {
 }
 
 // asleep starts a block of frames, and reports whether there is nothing to do.
-func (e *echo) asleep(l, r, p []float32, c *Context) bool {
-	first := e.rest.asleep(l)
+func (e *echo) asleep(left, right, knobs []float32, context *Context) bool {
+	first := e.rest.asleep(left)
 	in := e.in
-	if e.rest.asleep(r) && first {
+	if e.rest.asleep(right) && first {
 		return true
 	}
 	e.in, e.loud = max(e.in, in), 0
-	if e.silent += len(l); e.in > 0.002 {
+	if e.silent += len(left); e.in > 0.002 {
 		e.silent = 0
 	}
-	e.time = noteTime(p[0], p[1], c)
-	e.gain = 0.98 * p[2] / 100
+	e.time = noteTime(knobs[0], knobs[1], context)
+	e.gain = 0.98 * knobs[2] / 100
 	if late := min(float32(e.silent)/(5*Rate)-1, 1); late > 0 {
 		// down to a loss of 60 dB in 10 s, and more for what a loop adds
 		e.gain = min(e.gain, 1.2+late*(0.75*signal.Exp2(-9.966*e.time/(10*Rate))-1.2))
 	}
-	e.wetTo, e.dryTo = balance(p[3])
+	e.wetTo, e.dryTo = balance(knobs[3])
 	if !e.started {
 		e.started = true
 		e.feedback.Value, e.wet.Value, e.dry.Value = e.gain, e.wetTo, e.dryTo
@@ -88,7 +88,7 @@ func (e *echo) asleep(l, r, p []float32, c *Context) bool {
 // bends by x/√(1+x²), at twice the rate; the mean of that from one frame a to
 // the next b, which keeps aliases away as the clippers of signal do, is
 // (a+b)/(√(1+a²)+√(1+b²)). A bias bends one side more than the other.
-type preamp struct {
+type preamplifier struct {
 	twice     signal.Twice
 	doubled   [2 * MaxFrames]float32
 	driven    [MaxFrames]float32
@@ -97,17 +97,17 @@ type preamp struct {
 	was, root float32
 }
 
-func newPreamp(bias float32) preamp {
-	return preamp{gain: signal.Smooth{Value: 1}, bias: bias, was: bias, root: root(bias)}
+func newPreamplifier(bias float32) preamplifier {
+	return preamplifier{gain: signal.Smooth{Value: 1}, bias: bias, was: bias, root: root(bias)}
 }
 
-func root(x float32) float32 { return float32(math.Sqrt(float64(1 + x*x))) }
+func root(sample float32) float32 { return float32(math.Sqrt(float64(1 + sample*sample))) }
 
 // drive returns a block, driven.
-func (a *preamp) drive(x []float32, gain float32) []float32 {
-	driven, doubled := a.driven[:len(x)], a.doubled[:2*len(x)]
+func (a *preamplifier) drive(samples []float32, gain float32) []float32 {
+	driven, doubled := a.driven[:len(samples)], a.doubled[:2*len(samples)]
 	var levels [MaxFrames]float32
-	for i, v := range x {
+	for i, v := range samples {
 		g := a.gain.Next(gain)
 		driven[i], levels[i] = g*v, 0.4+0.6/g
 	}
@@ -131,17 +131,17 @@ func (a *preamp) drive(x []float32, gain float32) []float32 {
 func (e *echo) back() float32 { return e.feedback.Next(e.gain) }
 
 // mix returns a frame of the sound with its repeats.
-func (e *echo) mix(in, y float32) float32 {
-	e.loud = max(e.loud, y, -y)
-	return e.dry.Next(e.dryTo)*in + e.wet.Next(e.wetTo)*y
+func (e *echo) mix(in, output float32) float32 {
+	e.loud = max(e.loud, output, -output)
+	return e.dry.Next(e.dryTo)*in + e.wet.Next(e.wetTo)*output
 }
 
 // mix2 is mix for both sides, whose repeats are louder by 3 dB, since each is
 // mostly heard on one side alone.
-func (e *echo) mix2(l, r, left, right float32) (float32, float32) {
-	e.loud = max(e.loud, left, -left, right, -right)
+func (e *echo) mixStereo(left, right, wetLeft, wetRight float32) (float32, float32) {
+	e.loud = max(e.loud, wetLeft, -wetLeft, wetRight, -wetRight)
 	dry, wet := e.dry.Next(e.dryTo), 1.41*e.wet.Next(e.wetTo)
-	return dry*l + wet*left, dry*r + wet*right
+	return dry*left + wet*wetLeft, dry*right + wet*wetRight
 }
 
 // update ends a block of frames. After 10 s no head finds anything but silence.
@@ -149,16 +149,16 @@ func (e *echo) update(frames int) { e.rest.update(e.loud, frames, 10*Rate) }
 
 // tuned follows the knob of a frequency, a block of frames at a time, evenly in
 // octaves.
-type tuned struct{ octave, hz float32 }
+type tuned struct{ octave, frequency float32 }
 
-func (t *tuned) next(hz float32) float32 {
-	o := signal.Log2(hz)
-	if t.hz == 0 {
+func (t *tuned) next(frequency float32) float32 {
+	o := signal.Log2(frequency)
+	if t.frequency == 0 {
 		t.octave = o
 	}
 	t.octave += 0.1 * (o - t.octave)
-	t.hz = signal.Exp2(t.octave)
-	return t.hz
+	t.frequency = signal.Exp2(t.octave)
+	return t.frequency
 }
 
 // cuts are the filters of a loop, which take away more with every repeat.
@@ -172,10 +172,10 @@ func (f *cuts) tune(low, high float32) {
 	f.high.Tune(f.most.next(high), 0.707)
 }
 
-func (f *cuts) cut(x float32) float32 {
-	_, _, x = f.low.Process(x)
-	x, _, _ = f.high.Process(x)
-	return x
+func (f *cuts) cut(sample float32) float32 {
+	_, _, sample = f.low.Process(sample)
+	sample, _, _ = f.high.Process(sample)
+	return sample
 }
 
 // ago reads a line between frames, counting from the frame to be written next.
@@ -191,24 +191,24 @@ type head struct {
 }
 
 func (h *head) aim(frames float32) {
-	n := int(frames + 0.5)
+	count := int(frames + 0.5)
 	if h.at == 0 {
-		h.at = n
+		h.at = count
 	}
-	if h.fade == 0 && n != h.at {
-		h.to, h.fade = n, 1.0/headFade
+	if h.fade == 0 && count != h.at {
+		h.to, h.fade = count, 1.0/headFade
 	}
 }
 
 func (h *head) read(line *signal.Delay) float32 {
-	y := line.At(h.at)
+	output := line.At(h.at)
 	if h.fade > 0 {
-		y += curve(h.fade) * (line.At(h.to) - y)
+		output += curve(h.fade) * (line.At(h.to) - output)
 		if h.fade += 1.0 / headFade; h.fade >= 1 {
 			h.at, h.fade = h.to, 0
 		}
 	}
-	return y
+	return output
 }
 
 // reel is a time that glides to a new one, as the speed of a tape does, and
@@ -225,9 +225,9 @@ func (r *reel) next(target float32) float32 {
 }
 
 // follow is a slower signal.Smooth, for what pulls at a time and so at the pitch.
-func follow(s *signal.Smooth, target float32) float32 {
-	s.Value += 0.0002 * (target - s.Value)
-	return s.Value
+func follow(smooth *signal.Smooth, target float32) float32 {
+	smooth.Value += 0.0002 * (target - smooth.Value)
+	return smooth.Value
 }
 
 // balance returns the gains of the wet and the dry sound for a mix in percent:
@@ -237,24 +237,24 @@ func balance(percent float32) (wet, dry float32) {
 	return min(1, 2*m), min(1, 2-2*m)
 }
 
-func octaves(hz float32) float32 { return float32(math.Log2(float64(hz))) }
-func hertz(v float32) float32    { return float32(math.Exp2(float64(v))) }
+func octaves(frequency float32) float32 { return float32(math.Log2(float64(frequency))) }
+func hertz(value float32) float32       { return float32(math.Exp2(float64(value))) }
 
 // drift wanders between random values, smoothly, a new one every half a
 // second or so, so that tape wow is not a plain sine.
 type drift struct {
-	seed           uint32
-	from, to, t, s float32
+	seed                 uint32
+	from, to, part, step float32
 }
 
 func (d *drift) next() float32 {
-	d.t += d.s
-	if d.t >= 1 || d.s == 0 {
-		d.from, d.t = d.to, 0
+	d.part += d.step
+	if d.part >= 1 || d.step == 0 {
+		d.from, d.part = d.to, 0
 		d.to = 2*d.random() - 1
-		d.s = 1 / ((0.25 + 0.5*d.random()) * Rate)
+		d.step = 1 / ((0.25 + 0.5*d.random()) * Rate)
 	}
-	return d.from + (d.to-d.from)*curve(d.t)
+	return d.from + (d.to-d.from)*curve(d.part)
 }
 
 // random is a xor shift generator: cheap and enough for wandering.
@@ -279,9 +279,9 @@ type rest struct {
 const dust = 1e-7 // -140 dB
 
 // asleep reports whether the block may skip this input.
-func (r *rest) asleep(x []float32) bool {
+func (r *rest) asleep(samples []float32) bool {
 	r.in = 0
-	for _, v := range x {
+	for _, v := range samples {
 		r.in = max(r.in, v, -v)
 	}
 	if r.sleeps && r.in < dust {

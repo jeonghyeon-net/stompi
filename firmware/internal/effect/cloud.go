@@ -8,7 +8,7 @@ import (
 
 func init() {
 	registerSpace("cloud-reverb", "Cloud", "Grains of your sound, scattered and frozen", newCloud,
-		Param{Name: "size", Title: "Grain size", Unit: "ms", Min: 30, Max: 1000, Default: 300, Log: true},
+		Parameter{Name: "size", Title: "Grain size", Unit: "ms", Min: 30, Max: 1000, Default: 300, Log: true},
 		percentKnob("density", "Density", 0, 70),
 		percentKnob("scatter", "Scatter", 0, 40),
 		percentKnob("octaves", "Octaves", 0, 35),
@@ -42,89 +42,89 @@ const (
 )
 
 func newCloud() space {
-	s := &cloud{chance: drift{seed: 9}, tank: newTank(40, 150)}
-	for i := range s.tape {
-		s.tape[i] = signal.NewRing((cloudScatter + 2) * Rate)
+	cloud := &cloud{chance: drift{seed: 9}, tank: newTank(40, 150)}
+	for i := range cloud.tape {
+		cloud.tape[i] = signal.NewRing((cloudScatter + 2) * Rate)
 	}
-	for i := range s.grains {
-		s.grains[i].age = 1
+	for i := range cloud.grains {
+		cloud.grains[i].age = 1
 	}
-	return s
+	return cloud
 }
 
-func (s *cloud) play(l, r, p []float32, _ *Context) {
-	n := float32(len(l))
-	frozen := p[5] > 0.5
+func (s *cloud) play(left, right, knobs []float32, _ *Context) {
+	frames := float32(len(left))
+	frozen := knobs[5] > 0.5
 	if !frozen {
 		s.held = 0
-	} else if s.held > 0 || max(peakOf(l), peakOf(r)) > 0.003 {
+	} else if s.held > 0 || max(peakOf(left), peakOf(right)) > 0.003 {
 		// it waits for a sound before it holds it
-		s.held += len(l)
+		s.held += len(left)
 	}
 	writing := s.held < cloudHold
 	if writing {
-		s.tape[0].Write(l)
-		s.tape[1].Write(r)
+		s.tape[0].Write(left)
+		s.tape[1].Write(right)
 	}
-	clear(l)
-	clear(r)
-	size := p[0] / 1000 * Rate
-	overlap := 1.5 + 0.095*p[1]
-	for s.wait -= n; s.wait < 0; s.wait += size / overlap {
-		s.spawn(size, p[2]/100, p[3]/100, frozen)
+	clear(left)
+	clear(right)
+	size := knobs[0] / 1000 * Rate
+	overlap := 1.5 + 0.095*knobs[1]
+	for s.wait -= frames; s.wait < 0; s.wait += size / overlap {
+		s.spawn(size, knobs[2]/100, knobs[3]/100, frozen)
 	}
 	level := 1.1 / float32(math.Sqrt(float64(overlap)/3))
 	var piece [slab]float32
 	for i := range s.grains {
-		g := &s.grains[i]
-		if g.age >= 1 {
+		grainOfCloud := &s.grains[i]
+		if grainOfCloud.age >= 1 {
 			continue
 		}
 		if !writing {
-			g.at -= n
+			grainOfCloud.at -= frames
 		}
-		to := g.at + (1-g.step)*n
-		from, slope := hump(g.age), hump(min(g.age+g.by*n, 1))
-		slope = (slope - from) / n
-		for side, x := range [2][]float32{l, r} {
-			s.tape[side].Read(piece[:len(x)], g.at, to)
-			gain := level * g.gain[side]
-			for j, v := range piece[:len(x)] {
-				x[j] += gain * (from + slope*float32(j)) * v
+		to := grainOfCloud.at + (1-grainOfCloud.step)*frames
+		from, slope := hump(grainOfCloud.age), hump(min(grainOfCloud.age+grainOfCloud.by*frames, 1))
+		slope = (slope - from) / frames
+		for side, samples := range [2][]float32{left, right} {
+			s.tape[side].Read(piece[:len(samples)], grainOfCloud.at, to)
+			gain := level * grainOfCloud.gain[side]
+			for j, v := range piece[:len(samples)] {
+				samples[j] += gain * (from + slope*float32(j)) * v
 			}
 		}
-		g.at, g.age = to, g.age+g.by*n
+		grainOfCloud.at, grainOfCloud.age = to, grainOfCloud.age+grainOfCloud.by*frames
 	}
-	s.tank.play(l, r, tuning{size: 1, decay: p[4], bass: 1, damp: 7000, depth: 0.001 * Rate, rate: 0.6, blur: 0.65})
+	s.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 1, damp: 7000, depth: 0.001 * Rate, rate: 0.6, blur: 0.65})
 }
 
 // spawn starts a grain, if one is free.
 func (s *cloud) spawn(size, scatter, octaves float32, frozen bool) {
 	for i := range s.grains {
-		g := &s.grains[i]
-		if g.age < 1 {
+		free := &s.grains[i]
+		if free.age < 1 {
 			continue
 		}
-		*g = grainOfCloud{step: 1 + 0.004*(s.chance.random()-0.5), by: 1 / size}
+		*free = grainOfCloud{step: 1 + 0.004*(s.chance.random()-0.5), by: 1 / size}
 		if s.chance.random() < octaves {
-			g.step = 2
+			free.step = 2
 			if s.chance.random() < 0.4 {
-				g.step = 0.5
+				free.step = 0.5
 			}
 		}
-		eats := g.step
+		eats := free.step
 		if !frozen {
-			eats = max(g.step-1, 0)
+			eats = max(free.step-1, 0)
 		}
-		g.at = 3*slab + size*eats + (0.02+scatter*scatter*cloudScatter)*Rate*s.chance.random()
+		free.at = 3*slab + size*eats + (0.02+scatter*scatter*cloudScatter)*Rate*s.chance.random()
 		place := s.chance.random()
-		g.gain = [2]float32{float32(math.Sqrt(float64(1 - place))), float32(math.Sqrt(float64(place)))}
+		free.gain = [2]float32{float32(math.Sqrt(float64(1 - place))), float32(math.Sqrt(float64(place)))}
 		return
 	}
 }
 
-func peakOf(x []float32) (loud float32) {
-	for _, v := range x {
+func peakOf(samples []float32) (loud float32) {
+	for _, v := range samples {
 		loud = max(loud, v, -v)
 	}
 	return loud

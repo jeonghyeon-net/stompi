@@ -24,47 +24,47 @@ const (
 // picture is how loud each band is, over time.
 type picture [][bands]float64
 
-func listen(x []float32) picture {
-	fft := signal.NewTransform(hop)
-	var p picture
+func listen(samples []float32) picture {
+	transform := signal.NewTransform(hop)
+	var picture picture
 	spectrum, frame := make([]float32, hop), make([]float32, hop)
-	for at := 0; at+hop <= len(x); at += hop {
+	for at := 0; at+hop <= len(samples); at += hop {
 		for i := range frame {
-			frame[i] = x[at+i] * float32(0.5-0.5*math.Cos(2*math.Pi*float64(i)/hop))
+			frame[i] = samples[at+i] * float32(0.5-0.5*math.Cos(2*math.Pi*float64(i)/hop))
 		}
-		fft.Forward(spectrum, frame)
+		transform.Forward(spectrum, frame)
 		var power [bands]float64
 		for k := 1; k < hop/2; k++ {
-			hz := float64(k) * Rate / hop
-			bark := 26.81*hz/(1960+hz) - 0.53
-			re := k&^3<<1 | k&3 // as the transform keeps its bins
-			power[min(max(int(bark), 0), bands-1)] += float64(spectrum[re]*spectrum[re] + spectrum[re+4]*spectrum[re+4])
+			frequency := float64(k) * Rate / hop
+			bark := 26.81*frequency/(1960+frequency) - 0.53
+			real := k&^3<<1 | k&3 // as the transform keeps its bins
+			power[min(max(int(bark), 0), bands-1)] += float64(spectrum[real]*spectrum[real] + spectrum[real+4]*spectrum[real+4])
 		}
 		var now [bands]float64
 		for b, v := range power {
 			now[b] = 10 * math.Log10(v/hop/hop+1e-7) // nothing is heard below -70 dB
 		}
-		p = append(p, now)
+		picture = append(picture, now)
 	}
-	return p
+	return picture
 }
 
 // apart is how far two sounds are from each other in dB: on average over the
 // bands and the time in which either is heard, or in the region that differs
 // most, three bands wide or a fifth of the time long, which counts half: a
 // narrow filter and the end of a note are heard too.
-func apart(a, b picture) float64 {
+func apart(first, second picture) float64 {
 	const floor = -69
-	frames := min(len(a), len(b))
+	frames := min(len(first), len(second))
 	var all mean
 	region := make([]mean, bands)
 	times := make([]mean, 5)
 	for t := range frames {
 		for k := range bands {
-			if a[t][k] <= floor && b[t][k] <= floor {
+			if first[t][k] <= floor && second[t][k] <= floor {
 				continue
 			}
-			d := math.Abs(a[t][k] - b[t][k])
+			d := math.Abs(first[t][k] - second[t][k])
 			all.add(d)
 			times[t*5/frames].add(d)
 			for r := max(k-1, 1); r <= min(k+1, bands-2); r++ {
@@ -73,9 +73,9 @@ func apart(a, b picture) float64 {
 		}
 	}
 	most := all.value()
-	for _, m := range append(region, times...) {
-		if m.count > all.count/50 {
-			most = max(most, m.value()/2)
+	for _, mean := range append(region, times...) {
+		if mean.count > all.count/50 {
+			most = max(most, mean.value()/2)
 		}
 	}
 	return most
@@ -83,44 +83,44 @@ func apart(a, b picture) float64 {
 
 // alike is apart once both are as loud as each other: louder is not another
 // character.
-func alike(a, b picture) float64 {
+func alike(first, second picture) float64 {
 	const floor = -69
 	var louder mean
-	for t := range min(len(a), len(b)) {
+	for t := range min(len(first), len(second)) {
 		for k := range bands {
-			if a[t][k] > floor && b[t][k] > floor {
-				louder.add(b[t][k] - a[t][k])
+			if first[t][k] > floor && second[t][k] > floor {
+				louder.add(second[t][k] - first[t][k])
 			}
 		}
 	}
 	level := louder.value()
-	c := make(picture, len(b))
-	for t := range b {
+	third := make(picture, len(second))
+	for t := range second {
 		for k := range bands {
-			c[t][k] = max(b[t][k]-level, -70)
+			third[t][k] = max(second[t][k]-level, -70)
 		}
 	}
-	return apart(a, c)
+	return apart(first, third)
 }
 
 type mean struct{ sum, count float64 }
 
-func (m *mean) add(v float64) { m.sum += v; m.count++ }
+func (m *mean) add(value float64) { m.sum += value; m.count++ }
 
 func (m *mean) value() float64 { return m.sum / max(m.count, 1) }
 
 // through plays the test sound through a new block of a kind: chords and single
 // notes, loud and quiet, with a gap at the end in which it rings on. What comes
 // out is heard from between the speakers, and side by side as in headphones.
-func through(k *Kind, p []float32) sound {
-	c := &Chain{Slots: []*Slot{NewSlot(1, k, k.New(), true, p)}}
-	c.Slots[0].level = 1
+func through(kind *Kind, knobs []float32) sound {
+	chain := &Chain{Slots: []*Slot{NewSlot(1, kind, kind.New(), true, knobs)}}
+	chain.Slots[0].level = 1
 	n := len(testSound)
 	both := append(slices.Clone(testSound), testSound...)
 	for at := 0; at < n; at += Frames {
 		to := min(at+Frames, n)
-		if l, r := both[at:to], both[n+at:n+to]; !c.Process(l, r, &Context{Tempo: 120}) {
-			copy(r, l)
+		if left, right := both[at:to], both[n+at:n+to]; !chain.Process(left, right, &Context{Tempo: 120}) {
+			copy(right, left)
 		}
 	}
 	return hear(both)
@@ -130,17 +130,17 @@ func through(k *Kind, p []float32) sound {
 type sound [2]picture
 
 func hear(both []float32) sound {
-	l, r := both[:len(both)/2], both[len(both)/2:]
-	sum := make([]float32, len(l))
+	left, right := both[:len(both)/2], both[len(both)/2:]
+	sum := make([]float32, len(left))
 	for i := range sum {
-		sum[i] = (l[i] + r[i]) / 2
+		sum[i] = (left[i] + right[i]) / 2
 	}
 	return sound{listen(sum), listen(both)}
 }
 
-func (a sound) apart(b sound) float64 { return max(apart(a[0], b[0]), apart(a[1], b[1])) }
+func (a sound) apart(other sound) float64 { return max(apart(a[0], other[0]), apart(a[1], other[1])) }
 
-func (a sound) alike(b sound) float64 { return max(alike(a[0], b[0]), alike(a[1], b[1])) }
+func (a sound) alike(other sound) float64 { return max(alike(a[0], other[0]), alike(a[1], other[1])) }
 
 var testSound = func() []float32 {
 	loud := guitar(2, 82.4, 196, 329.6, 659.3)
@@ -149,16 +149,16 @@ var testSound = func() []float32 {
 		quiet[i] *= 0.15
 	}
 	chord := guitar(1.2, 110)
-	for _, hz := range []float64{164.8, 220, 277.2} {
-		for i, v := range guitar(1.2, hz) {
+	for _, frequency := range []float64{164.8, 220, 277.2} {
+		for i, v := range guitar(1.2, frequency) {
 			chord[i] += v
 		}
 	}
 	for i := range chord {
 		chord[i] *= 0.5
 	}
-	x := append(append(loud, quiet...), chord...)
-	return append(x, make([]float32, Rate)...)
+	samples := append(append(loud, quiet...), chord...)
+	return append(samples, make([]float32, Rate)...)
 }()
 
 // setups are knobs that others need in order to do anything, by kind and
@@ -174,60 +174,60 @@ func setup(kind, knob string, values map[string]float32) {
 // at least 3 dB, and no half of its way is dead. Every choice of a switch
 // must sound different from every other.
 func TestEveryKnobIsHeard(t *testing.T) {
-	for _, k := range Kinds() {
-		if k.Files != "" || k.Name == "looper" || k.Name == "stereo" {
+	for _, kind := range Kinds() {
+		if kind.Files != "" || kind.Name == "looper" || kind.Name == "stereo" {
 			continue // these have tests of their own
 		}
-		t.Run(k.Name, func(t *testing.T) {
+		t.Run(kind.Name, func(t *testing.T) {
 			t.Parallel()
-			for i, param := range k.Params {
-				if param.Name == "phase" {
+			for i, parameter := range kind.Parameters {
+				if parameter.Name == "phase" {
 					continue // not heard without another sound beside it
 				}
-				p := k.Defaults()
-				for name, v := range setups[k.Name+"."+param.Name] {
-					p[k.index(name)] = v
+				knobs := kind.Defaults()
+				for name, v := range setups[kind.Name+"."+parameter.Name] {
+					knobs[kind.index(name)] = v
 				}
-				at := func(v float32) sound { p[i] = v; return through(k, p) }
-				if param.Name == "sync" {
+				at := func(value float32) sound { knobs[i] = value; return through(kind, knobs) }
+				if parameter.Name == "sync" {
 					// the times are what they say; that they are followed is enough
 					if d := at(5).apart(at(11)); d < 1.5 {
 						t.Errorf("sync: 1/4 and 1/16 are only %.1f dB apart", d)
 					}
 					continue
 				}
-				if len(param.Choices) > 0 {
+				if len(parameter.Choices) > 0 {
 					var all []sound
-					for c := range param.Choices {
+					for c := range parameter.Choices {
 						all = append(all, at(float32(c)))
 					}
 					least, pair := math.Inf(1), ""
 					for a := range all {
 						for b := range a {
 							if d := all[a].alike(all[b]); d < least {
-								least, pair = d, fmt.Sprintf("%s and %s", param.Choices[b], param.Choices[a])
+								least, pair = d, fmt.Sprintf("%s and %s", parameter.Choices[b], parameter.Choices[a])
 							}
 						}
 					}
 					if *table {
-						t.Logf("%-12s %5.1f dB between %s", param.Name, least, pair)
+						t.Logf("%-12s %5.1f dB between %s", parameter.Name, least, pair)
 					}
 					if least < 1.5 {
-						t.Errorf("%s: %s are only %.1f dB apart", param.Name, pair, least)
+						t.Errorf("%s: %s are only %.1f dB apart", parameter.Name, pair, least)
 					}
 					continue
 				}
-				middle := (param.Min + param.Max) / 2
-				if param.Log {
-					middle = float32(math.Sqrt(float64(param.Min) * float64(param.Max)))
+				middle := (parameter.Min + parameter.Max) / 2
+				if parameter.Log {
+					middle = float32(math.Sqrt(float64(parameter.Min) * float64(parameter.Max)))
 				}
-				low, mid, high := at(param.Min), at(middle), at(param.Max)
-				whole, first, second := low.apart(high), low.apart(mid), mid.apart(high)
+				low, average, high := at(parameter.Min), at(middle), at(parameter.Max)
+				whole, first, second := low.apart(high), low.apart(average), average.apart(high)
 				if *table {
-					t.Logf("%-12s %5.1f dB, by halves %.1f and %.1f", param.Name, whole, first, second)
+					t.Logf("%-12s %5.1f dB, by halves %.1f and %.1f", parameter.Name, whole, first, second)
 				}
 				if whole < 3 || first < 1 || second < 1 {
-					t.Errorf("%s: only %.1f dB from end to end, by halves %.1f and %.1f", param.Name, whole, first, second)
+					t.Errorf("%s: only %.1f dB from end to end, by halves %.1f and %.1f", parameter.Name, whole, first, second)
 				}
 			}
 		})
@@ -241,23 +241,23 @@ func TestEveryKindHasItsOwnSound(t *testing.T) {
 		sound
 	}
 	all := []own{{"nothing", hear(append(slices.Clone(testSound), testSound...))}}
-	for _, k := range Kinds() {
-		if k.Files == "" && !neutral[k.Name] {
-			all = append(all, own{k.Name, through(k, k.Defaults())})
+	for _, kind := range Kinds() {
+		if kind.Files == "" && !neutral[kind.Name] {
+			all = append(all, own{kind.Name, through(kind, kind.Defaults())})
 		}
 	}
-	for a := range all {
+	for first := range all {
 		least, closest := math.Inf(1), ""
 		for b := range all {
-			if d := all[a].alike(all[b].sound); a != b && d < least {
+			if d := all[first].alike(all[b].sound); first != b && d < least {
 				least, closest = d, all[b].name
 			}
 		}
 		if *table {
-			t.Logf("%-14s %5.1f dB from %s", all[a].name, least, closest)
+			t.Logf("%-14s %5.1f dB from %s", all[first].name, least, closest)
 		}
 		if least < 2 {
-			t.Errorf("%s sounds like %s: %.1f dB apart", all[a].name, closest, least)
+			t.Errorf("%s sounds like %s: %.1f dB apart", all[first].name, closest, least)
 		}
 	}
 }
@@ -266,8 +266,8 @@ func TestEveryKindHasItsOwnSound(t *testing.T) {
 var neutral = map[string]bool{"level": true, "graphic-equalizer": true, "parametric-equalizer": true}
 
 func (k *Kind) index(name string) int {
-	for i, p := range k.Params {
-		if p.Name == name {
+	for i, parameter := range k.Parameters {
+		if parameter.Name == name {
 			return i
 		}
 	}

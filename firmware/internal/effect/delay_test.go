@@ -9,8 +9,8 @@ import (
 )
 
 // knobIndex returns the index of a knob of a kind.
-func knobIndex(k *Kind, name string) int {
-	return slices.IndexFunc(k.Params, func(p Param) bool { return p.Name == name })
+func knobIndex(kind *Kind, name string) int {
+	return slices.IndexFunc(kind.Parameters, func(parameter Parameter) bool { return parameter.Name == name })
 }
 
 // noteIndex returns the index of a length in Notes.
@@ -18,24 +18,24 @@ func noteIndex(name string) float32 { return float32(slices.Index(Notes, name)) 
 
 // playWith plays a sound through a block of a kind with knobs set by name, at a
 // tempo.
-func playWith(k *Kind, b Block, in []float32, tempo float32, set map[string]float32) []float32 {
-	p := k.Defaults()
+func playWith(kind *Kind, block Block, in []float32, tempo float32, set map[string]float32) []float32 {
+	knobs := kind.Defaults()
 	for name, v := range set {
-		p[knobIndex(k, name)] = v
+		knobs[knobIndex(kind, name)] = v
 	}
 	out := slices.Clone(in)
-	ctx := Context{Tempo: tempo}
+	context := Context{Tempo: tempo}
 	for n := 0; n+Frames <= len(out); n += Frames {
-		b.Process(out[n:n+Frames], p, &ctx)
+		block.Process(out[n:n+Frames], knobs, &context)
 	}
 	return out
 }
 
 // loudestFrame returns the frame of the loudest sample from a frame on.
-func loudestFrame(x []float32, from int) int {
+func loudestFrame(samples []float32, from int) int {
 	at := from
-	for i := from; i < len(x); i++ {
-		if math.Abs(float64(x[i])) > math.Abs(float64(x[at])) {
+	for i := from; i < len(samples); i++ {
+		if math.Abs(float64(samples[i])) > math.Abs(float64(samples[at])) {
 			at = i
 		}
 	}
@@ -43,12 +43,12 @@ func loudestFrame(x []float32, from int) int {
 }
 
 func TestDelayTimes(t *testing.T) {
-	k := Find("delay")
-	for _, c := range []struct {
-		tempo float32
-		sync  string
-		ms    float32
-		want  float64 // seconds
+	kind := Find("delay")
+	for _, test := range []struct {
+		tempo        float32
+		sync         string
+		milliseconds float32
+		want         float64 // seconds
 	}{
 		{120, "free", 20, 0.02},
 		{120, "free", 400, 0.4},
@@ -67,15 +67,15 @@ func TestDelayTimes(t *testing.T) {
 	} {
 		in := make([]float32, 3*Rate)
 		in[1000] = 1
-		out := playWith(k, k.New(), in, c.tempo, map[string]float32{"sync": noteIndex(c.sync), "time": max(c.ms, 20), "feedback": 0, "mix": 100})
+		out := playWith(kind, kind.New(), in, test.tempo, map[string]float32{"sync": noteIndex(test.sync), "time": max(test.milliseconds, 20), "feedback": 0, "mix": 100})
 		// where the echo starts: the filters of the repeats spread it after
 		got, top := 1001, math.Abs(float64(out[loudestFrame(out, 1001)]))
 		for math.Abs(float64(out[got])) < 0.2*top {
 			got++
 		}
 		got -= 1000
-		if want := c.want * Rate; math.Abs(float64(got)-want) > 1 {
-			t.Errorf("%s at %v BPM (%v ms): %d frames, want %.1f", c.sync, c.tempo, c.ms, got, want)
+		if want := test.want * Rate; math.Abs(float64(got)-want) > 1 {
+			t.Errorf("%s at %v BPM (%v ms): %d frames, want %.1f", test.sync, test.tempo, test.milliseconds, got, want)
 		}
 	}
 }
@@ -88,13 +88,13 @@ var echoes = []string{"delay", "tape", "analog", "ping-pong", "reverse", "multi-
 func TestDelayKnobsDoNotClick(t *testing.T) {
 	in := sine(110, 0.3, 2*Rate)
 	for _, name := range append(echoes, "stutter") {
-		k := Find(name)
-		rough := func(turn func(odd bool, p []float32, c *Context)) float64 {
-			b, p, ctx := k.New(), k.Defaults(), Context{Tempo: 120}
+		kind := Find(name)
+		rough := func(turn func(odd bool, knobs []float32, context *Context)) float64 {
+			block, knobs, context := kind.New(), kind.Defaults(), Context{Tempo: 120}
 			out := slices.Clone(in)
 			for n := 0; n+Frames <= len(out); n += Frames {
-				turn(n/(Rate/3)%2 == 1, p, &ctx)
-				b.Process(out[n:n+Frames], p, &ctx)
+				turn(n/(Rate/3)%2 == 1, knobs, &context)
+				block.Process(out[n:n+Frames], knobs, &context)
 			}
 			return roughness(out[Rate/2:])
 		}
@@ -103,22 +103,22 @@ func TestDelayKnobsDoNotClick(t *testing.T) {
 				t.Errorf("%s: turning %s makes a roughness of %.4f, %.4f held", name, what, turned, held)
 			}
 		}
-		for i, param := range k.Params {
-			least := rough(func(_ bool, p []float32, _ *Context) { p[i] = param.Min })
-			most := rough(func(_ bool, p []float32, _ *Context) { p[i] = param.Max })
-			check(param.Name, rough(func(odd bool, p []float32, _ *Context) {
-				if p[i] = param.Min; odd {
-					p[i] = param.Max
+		for i, parameter := range kind.Parameters {
+			least := rough(func(_ bool, knobs []float32, _ *Context) { knobs[i] = parameter.Min })
+			most := rough(func(_ bool, knobs []float32, _ *Context) { knobs[i] = parameter.Max })
+			check(parameter.Name, rough(func(odd bool, knobs []float32, _ *Context) {
+				if knobs[i] = parameter.Min; odd {
+					knobs[i] = parameter.Max
 				}
 			}), max(least, most))
 		}
-		sync := knobIndex(k, "sync")
-		check("the tempo", rough(func(odd bool, p []float32, c *Context) {
-			p[sync] = noteIndex("1/8.")
-			if c.Tempo = 120; odd {
-				c.Tempo = 90
+		sync := knobIndex(kind, "sync")
+		check("the tempo", rough(func(odd bool, knobs []float32, context *Context) {
+			knobs[sync] = noteIndex("1/8.")
+			if context.Tempo = 120; odd {
+				context.Tempo = 90
 			}
-		}), rough(func(_ bool, p []float32, _ *Context) { p[sync] = noteIndex("1/8.") }))
+		}), rough(func(_ bool, knobs []float32, _ *Context) { knobs[sync] = noteIndex("1/8.") }))
 	}
 }
 
@@ -133,21 +133,21 @@ func TestDelayFeedbackStaysBounded(t *testing.T) {
 	for _, name := range echoes {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			k := Find(name)
-			for _, ms := range []float32{20, 150, 2000} {
-				set := map[string]float32{"time": ms, "feedback": 200, "mix": 100, "low": 20, "high": 20000, "resonance": 20}
-				p := k.Defaults()
-				for i, param := range k.Params {
-					if v, ok := set[param.Name]; ok {
-						p[i] = min(v, param.Max)
+			kind := Find(name)
+			for _, milliseconds := range []float32{20, 150, 2000} {
+				set := map[string]float32{"time": milliseconds, "feedback": 200, "mix": 100, "low": 20, "high": 20000, "resonance": 20}
+				knobs := kind.Defaults()
+				for i, parameter := range kind.Parameters {
+					if v, ok := set[parameter.Name]; ok {
+						knobs[i] = min(v, parameter.Max)
 					}
 				}
-				out := play(k.New(), k, in, func(_ int, q []float32) { copy(q, p) })
+				out := play(kind.New(), kind, in, func(_ int, turned []float32) { copy(turned, knobs) })
 				if p := peak(out); p > 8 {
-					t.Errorf("at %v ms it reaches %.2f", ms, p)
+					t.Errorf("at %v ms it reaches %.2f", milliseconds, p)
 				}
 				if p := peak(out[len(out)-Rate:]); p > 1e-4 {
-					t.Errorf("at %v ms it still makes %.1f dB after 50 s", ms, 20*math.Log10(p))
+					t.Errorf("at %v ms it still makes %.1f dB after 50 s", milliseconds, 20*math.Log10(p))
 				}
 			}
 		})
@@ -166,10 +166,10 @@ func TestDelaysSing(t *testing.T) {
 
 // echoAt returns the frames at which a click comes back, louder than a
 // third of the loudest.
-func echoAt(x []float32) (at []int) {
-	least := 0.33 * peak(x)
-	for i := 0; i < len(x); i++ {
-		if math.Abs(float64(x[i])) > least {
+func echoAt(samples []float32) (at []int) {
+	least := 0.33 * peak(samples)
+	for i := 0; i < len(samples); i++ {
+		if math.Abs(float64(samples[i])) > least {
 			at = append(at, i)
 			i += Rate / 200
 		}
@@ -178,8 +178,8 @@ func echoAt(x []float32) (at []int) {
 }
 
 func TestDelayPatterns(t *testing.T) {
-	const ms = Rate / 1000
-	for _, c := range []struct {
+	const milliseconds = Rate / 1000
+	for _, test := range []struct {
 		name        string
 		set         map[string]float32
 		left, right []int
@@ -190,51 +190,51 @@ func TestDelayPatterns(t *testing.T) {
 		{"dual", map[string]float32{"time": 300, "sync-right": noteIndex("1/8"), "feedback": 80, "cross": 100}, []int{300, 550}, []int{250, 550}},
 		{"multi-tap", map[string]float32{"time": 600, "pattern": 0, "shape": 0, "feedback": 0}, []int{100, 300, 500}, []int{200, 400, 600}},
 	} {
-		c.set["mix"] = 100
-		if i := knobIndex(Find(c.name), "high"); i >= 0 {
-			c.set["low"], c.set["high"] = 20, 20000
+		test.set["mix"] = 100
+		if i := knobIndex(Find(test.name), "high"); i >= 0 {
+			test.set["low"], test.set["high"] = 20, 20000
 		}
-		k := Find(c.name)
-		p := k.Defaults()
-		for name, v := range c.set {
-			p[knobIndex(k, name)] = v
+		kind := Find(test.name)
+		knobs := kind.Defaults()
+		for name, v := range test.set {
+			knobs[knobIndex(kind, name)] = v
 		}
-		l, r := make([]float32, Rate*9/10), make([]float32, Rate*9/10)
-		l[0], r[0] = 1, 1
-		b := k.New().(Stereo)
-		for n := 0; n+Frames <= len(l); n += Frames {
-			b.ProcessStereo(l[n:n+Frames], r[n:n+Frames], p, &Context{Tempo: 120})
+		left, right := make([]float32, Rate*9/10), make([]float32, Rate*9/10)
+		left[0], right[0] = 1, 1
+		stereo := kind.New().(Stereo)
+		for n := 0; n+Frames <= len(left); n += Frames {
+			stereo.ProcessStereo(left[n:n+Frames], right[n:n+Frames], knobs, &Context{Tempo: 120})
 		}
-		for side, want := range [2][]int{c.left, c.right} {
-			got := echoAt([][]float32{l, r}[side])
+		for side, want := range [2][]int{test.left, test.right} {
+			got := echoAt([][]float32{left, right}[side])
 			ok := len(got) >= len(want)
 			for i := range want {
-				ok = ok && got[i]-want[i]*ms >= -1 && got[i]-want[i]*ms <= 3
+				ok = ok && got[i]-want[i]*milliseconds >= -1 && got[i]-want[i]*milliseconds <= 3
 			}
 			if !ok {
-				t.Errorf("%s %v: side %d repeats at frames %v, want %v ms", c.name, c.set, side, got, want)
+				t.Errorf("%s %v: side %d repeats at frames %v, want %v ms", test.name, test.set, side, got, want)
 			}
 		}
 	}
 }
 
-// loudestTone returns the frequency of the most of x, by bins of 6 Hz.
-func loudestTone(x []float32) float64 {
-	const n = 8192
-	fft := signal.NewTransform(n)
-	spectrum, frame := make([]float32, n), make([]float32, n)
+// loudestTone returns the frequency of the loudest tone, by bins of 6 Hz.
+func loudestTone(samples []float32) float64 {
+	const count = 8192
+	transform := signal.NewTransform(count)
+	spectrum, frame := make([]float32, count), make([]float32, count)
 	for i := range frame {
-		frame[i] = x[i] * float32(0.5-0.5*math.Cos(2*math.Pi*float64(i)/n))
+		frame[i] = samples[i] * float32(0.5-0.5*math.Cos(2*math.Pi*float64(i)/count))
 	}
-	fft.Forward(spectrum, frame)
+	transform.Forward(spectrum, frame)
 	best, most := 0, float32(0)
-	for k := 1; k < n/2; k++ {
-		re := k&^3<<1 | k&3
-		if p := spectrum[re]*spectrum[re] + spectrum[re+4]*spectrum[re+4]; p > most {
+	for k := 1; k < count/2; k++ {
+		real := k&^3<<1 | k&3
+		if p := spectrum[real]*spectrum[real] + spectrum[real+4]*spectrum[real+4]; p > most {
 			best, most = k, p
 		}
 	}
-	return float64(best) * Rate / n
+	return float64(best) * Rate / count
 }
 
 func TestCrystalsPitch(t *testing.T) {
@@ -243,8 +243,8 @@ func TestCrystalsPitch(t *testing.T) {
 		for pitch, want := range []float64{880, 660, 880, 220, 880} {
 			set := map[string]float32{"pitch": float32(pitch), "direction": direction, "feedback": 0, "mix": 100, "grain": 300, "low": 20, "high": 10000}
 			out := playWith(Find("crystals"), newCrystalsLeft{newCrystals()}, in, 120, set)
-			if hz := loudestTone(out[Rate:]); math.Abs(hz-want) > 8 {
-				t.Errorf("pitch %d, direction %v: 440 Hz comes back at %.0f Hz, want %.0f", pitch, direction, hz, want)
+			if frequency := loudestTone(out[Rate:]); math.Abs(frequency-want) > 8 {
+				t.Errorf("pitch %d, direction %v: 440 Hz comes back at %.0f Hz, want %.0f", pitch, direction, frequency, want)
 			}
 		}
 	}
@@ -253,26 +253,26 @@ func TestCrystalsPitch(t *testing.T) {
 // newCrystalsLeft is only the left side of it.
 type newCrystalsLeft struct{ *crystals }
 
-func (k newCrystalsLeft) Process(x, p []float32, c *Context) {
-	k.ProcessStereo(x, slices.Clone(x), p, c)
+func (k newCrystalsLeft) Process(samples, knobs []float32, context *Context) {
+	k.ProcessStereo(samples, slices.Clone(samples), knobs, context)
 }
 
 // A new time bends the pitch of a tape, and leaves that of a digital delay.
 func TestTimeBendsPitch(t *testing.T) {
 	in := sine(440, 0.1, 3*Rate)
 	for name, bends := range map[string]bool{"delay": false, "tape": true, "analog": true} {
-		k := Find(name)
+		kind := Find(name)
 		set := map[string]float32{"feedback": 0, "mix": 100, "wow": 0, "flutter": 0, "depth": 0, "low": 20}
-		p := k.Defaults()
-		for i, param := range k.Params {
-			if v, ok := set[param.Name]; ok {
-				p[i] = v
+		knobs := kind.Defaults()
+		for i, parameter := range kind.Parameters {
+			if v, ok := set[parameter.Name]; ok {
+				knobs[i] = v
 			}
 		}
-		out := play(k.New(), k, in, func(n int, q []float32) {
-			copy(q, p)
-			if q[0] = 300; n > 3*Rate/2 {
-				q[0] = 600
+		out := play(kind.New(), kind, in, func(frame int, turned []float32) {
+			copy(turned, knobs)
+			if turned[0] = 300; frame > 3*Rate/2 {
+				turned[0] = 600
 			}
 		})
 		lowest := loudestTone(out[3*Rate/2+4000:])
@@ -284,9 +284,9 @@ func TestTimeBendsPitch(t *testing.T) {
 
 func TestDuckingGetsOutOfTheWay(t *testing.T) {
 	in := append(sine(220, 0.5, Rate), make([]float32, Rate)...)
-	k := Find("ducking")
+	kind := Find("ducking")
 	level := func(duck float32) (playing, after float64) {
-		out := playWith(k, k.New(), in, 120, map[string]float32{"mix": 100, "duck": duck, "release": 100})
+		out := playWith(kind, kind.New(), in, 120, map[string]float32{"mix": 100, "duck": duck, "release": 100})
 		return peak(out[Rate/2 : Rate]), peak(out[Rate*5/4 : Rate*3/2])
 	}
 	upPlaying, upAfter := level(0)
@@ -300,29 +300,29 @@ func TestDuckingGetsOutOfTheWay(t *testing.T) {
 func TestDelaysInMono(t *testing.T) {
 	in := guitar(3, 110, 196, 329.6)
 	for _, name := range echoes {
-		k := Find(name)
-		b, ok := k.New().(*widened)
+		kind := Find(name)
+		widened, ok := kind.New().(*widened)
 		if !ok {
 			continue
 		}
-		p := k.Defaults()
-		p[knobIndex(k, "mix")] = 100
-		l, r := slices.Clone(in), slices.Clone(in)
-		for n := 0; n+Frames <= len(l); n += Frames {
-			b.ProcessStereo(l[n:n+Frames], r[n:n+Frames], p, &Context{Tempo: 120})
+		knobs := kind.Defaults()
+		knobs[knobIndex(kind, "mix")] = 100
+		left, right := slices.Clone(in), slices.Clone(in)
+		for n := 0; n+Frames <= len(left); n += Frames {
+			widened.ProcessStereo(left[n:n+Frames], right[n:n+Frames], knobs, &Context{Tempo: 120})
 		}
-		var sides, sum, left, right float64
-		for i := range l {
-			a, b := float64(l[i]), float64(r[i])
-			left, right = left+a*a, right+b*b
+		var sides, sum, leftSum, rightSum float64
+		for i := range left {
+			a, b := float64(left[i]), float64(right[i])
+			leftSum, rightSum = leftSum+a*a, rightSum+b*b
 			sides += (a*a + b*b) / 2
 			sum += (a + b) * (a + b) / 4
 		}
-		if db := 10 * math.Log10(sum/sides); db < -4 {
-			t.Errorf("%s loses %.1f dB in mono", name, db)
+		if decibels := 10 * math.Log10(sum/sides); decibels < -4 {
+			t.Errorf("%s loses %.1f dB in mono", name, decibels)
 		}
-		if db := 10 * math.Log10(left/right); math.Abs(db) > 3.5 {
-			t.Errorf("%s leans to a side by %.1f dB", name, db)
+		if decibels := 10 * math.Log10(leftSum/rightSum); math.Abs(decibels) > 3.5 {
+			t.Errorf("%s leans to a side by %.1f dB", name, decibels)
 		}
 	}
 }
@@ -335,22 +335,22 @@ func TestDelaysDoNotAlias(t *testing.T) {
 		"crystals": {"high": 10000, "direction": 1},
 	} {
 		in := sine(4100, 0.5, 2*Rate)
-		k := Find(name)
+		kind := Find(name)
 		set["mix"], set["feedback"], set["time"] = 100, 0, 100
-		b := k.New()
+		block := kind.New()
 		if name == "crystals" {
-			b = newCrystalsLeft{newCrystals()}
+			block = newCrystalsLeft{newCrystals()}
 		}
-		out := playWith(k, b, in, 120, set)[Rate:]
+		out := playWith(kind, block, in, 120, set)[Rate:]
 		// everything but the harmonics of the tone, or of its octave
-		power := func(f float64) (p float64) {
-			var re, im float64
+		power := func(frequency float64) (sum float64) {
+			var real, imaginary float64
 			for i, v := range out[:Rate/2] {
 				w := 0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/(Rate/2))
-				re += float64(v) * w * math.Cos(2*math.Pi*f*float64(i)/Rate)
-				im += float64(v) * w * math.Sin(2*math.Pi*f*float64(i)/Rate)
+				real += float64(v) * w * math.Cos(2*math.Pi*frequency*float64(i)/Rate)
+				imaginary += float64(v) * w * math.Sin(2*math.Pi*frequency*float64(i)/Rate)
 			}
-			return re*re + im*im
+			return real*real + imaginary*imaginary
 		}
 		tone, worst := max(power(4100), power(8200)), 0.0
 		for n := 3; n <= 13; n++ {
@@ -368,11 +368,11 @@ func TestDelaysDoNotAlias(t *testing.T) {
 
 func TestTimeBlocksDoNotAllocate(t *testing.T) {
 	for _, name := range append(echoes, "stutter", "looper", "reverb", "octaver") {
-		k := Find(name)
-		b, p := k.New(), k.Defaults()
-		x := guitar(0.1, 110)[:Frames]
-		ctx := Context{Tempo: 120}
-		if n := testing.AllocsPerRun(100, func() { b.Process(x, p, &ctx) }); n != 0 {
+		kind := Find(name)
+		block, knobs := kind.New(), kind.Defaults()
+		samples := guitar(0.1, 110)[:Frames]
+		context := Context{Tempo: 120}
+		if n := testing.AllocsPerRun(100, func() { block.Process(samples, knobs, &context) }); n != 0 {
 			t.Errorf("%s allocates %v times a block", name, n)
 		}
 	}

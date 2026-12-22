@@ -21,7 +21,7 @@ type tank struct {
 	size    float32
 	sweep   float32
 	network signal.Network
-	y       [8][slab]float32 // what comes out of the lines
+	outputs [8][slab]float32 // what comes out of the lines
 	tuning
 	level float32
 	swirl swirl
@@ -40,60 +40,60 @@ type tuning struct {
 
 const deepest = 0.007 * Rate // of the tuning's depth
 
-// scatter returns n numbers from least to most, spread evenly in ratio with
+// scatter returns so many numbers from least to most, spread evenly in ratio with
 // some chance, always the same for a seed.
-func scatter(n int, least, most float32, seed uint32) []float32 {
-	all := make([]float32, n)
+func scatter(count int, least, most float32, seed uint32) []float32 {
+	all := make([]float32, count)
 	for i := range all {
 		seed = seed*1664525 + 1013904223
-		at := (float32(i) + 0.7*float32(seed>>8)/(1<<24)) / float32(n)
+		at := (float32(i) + 0.7*float32(seed>>8)/(1<<24)) / float32(count)
 		all[i] = least * hertz(at*octaves(most/least))
 	}
 	return all
 }
 
-// newTank makes a tank with lines between two lengths in ms.
+// newTank makes a tank with lines between two lengths in milliseconds.
 func newTank(shortest, longest float32) *tank {
-	t := &tank{}
+	tank := &tank{}
 	// neighbours in length go to different sides
-	for i, ms := range scatter(8, shortest, longest, 7) {
+	for i, milliseconds := range scatter(8, shortest, longest, 7) {
 		c := i * 3 % 8
-		t.lengths[c] = ms * Rate / 1000
-		t.lines[c] = signal.NewRing(int(t.lengths[c] + 2*deepest))
+		tank.lengths[c] = milliseconds * Rate / 1000
+		tank.lines[c] = signal.NewRing(int(tank.lengths[c] + 2*deepest))
 	}
-	for c, ms := range scatter(8, 1.7, min(9, shortest/2), 11) {
-		t.smear[c] = int(ms * Rate / 1000)
-		t.smears[c] = signal.NewRing(t.smear[c])
+	for c, milliseconds := range scatter(8, 1.7, min(9, shortest/2), 11) {
+		tank.smear[c] = int(milliseconds * Rate / 1000)
+		tank.smears[c] = signal.NewRing(tank.smear[c])
 	}
-	return t
+	return tank
 }
 
-// read takes the next n frames out of the lines, into y.
-func (t *tank) read(n int, u tuning) {
+// read takes the next frames out of the lines, into outputs.
+func (t *tank) read(count int, tuning tuning) {
 	if t.size == 0 {
-		t.size = u.size
+		t.size = tuning.size
 		for c := range t.at {
-			t.at[c] = t.lengths[c] * u.size
+			t.at[c] = t.lengths[c] * tuning.size
 		}
 	}
 	const fastest = 0.3 * slab / (0.3 * Rate) // so that a turned size bends the pitch by little
-	t.size += min(max(0.02*(u.size-t.size), -fastest), fastest)
-	t.tuning = u
+	t.size += min(max(0.02*(tuning.size-t.size), -fastest), fastest)
+	t.tuning = tuning
 	// ten turns, after which every line is where it began
-	t.sweep = 10 * cycle(t.sweep/10, u.rate*float32(n)/Rate/10)
-	for c, l := range t.lines {
+	t.sweep = 10 * cycle(t.sweep/10, tuning.rate*float32(count)/Rate/10)
+	for c, ring := range t.lines {
 		move := 1 + signal.Sine(t.sweep*(1+0.1*float32(c))+0.4*float32(c))
-		to := max(t.lengths[c]*t.size, 2*slab) + u.depth*move
-		l.Read(t.y[c][:n], t.at[c]-float32(n), to-float32(n))
+		to := max(t.lengths[c]*t.size, 2*slab) + tuning.depth*move
+		ring.Read(t.outputs[c][:count], t.at[c]-float32(count), to-float32(count))
 		t.at[c] = to
 	}
 	// long tails pile up: keep most of that away from the level
-	once := pass(0.5*(t.lengths[0]+t.lengths[3])*t.size, u.decay)
+	once := pass(0.5*(t.lengths[0]+t.lengths[3])*t.size, tuning.decay)
 	level := 0.9 * signal.Exp2(0.3*signal.Log2(1-once*once))
 	if t.level == 0 {
 		t.level = level
 	}
-	t.network.Level, t.network.Louder = t.level, (level-t.level)/float32(n)
+	t.network.Level, t.network.Louder = t.level, (level-t.level)/float32(count)
 	t.level = level
 }
 
@@ -102,32 +102,32 @@ func (t *tank) read(n int, u tuning) {
 func pass(frames, seconds float32) float32 { return signal.Exp2(-9.965784 * frames / (seconds * Rate)) }
 
 // smoothing is the gain of a low pass y += pole (x - y).
-func smoothing(hz float32) float32 { return 1 - signal.Exp2(-9.064720*hz/Rate) }
+func smoothing(frequency float32) float32 { return 1 - signal.Exp2(-9.064720*frequency/Rate) }
 
-// write mixes the lines, damps them and puts them back with l and r, and
-// then puts what came out of the tank in l and r.
-func (t *tank) write(l, r []float32) {
+// write mixes the lines, damps them and puts them back with left and right, and
+// then puts what came out of the tank in left and right.
+func (t *tank) write(left, right []float32) {
 	const scale = 0.35355339 // 1/√8, by which the matrix is too loud
-	w := &t.network
-	w.Damp, w.Split = smoothing(t.damp), smoothing(400)
+	network := &t.network
+	network.Damp, network.Split = smoothing(t.damp), smoothing(400)
 	for c := range t.lines {
 		frames := t.at[c] + float32(t.smear[c])
 		gain := pass(frames, t.decay)
-		w.Gain[c], w.Lows[c] = scale*gain, scale*(pass(frames, t.decay*t.bass)-gain)
+		network.Gain[c], network.Lows[c] = scale*gain, scale*(pass(frames, t.decay*t.bass)-gain)
 	}
-	w.Mix(&t.y, l, r)
+	network.Mix(&t.outputs, left, right)
 	for c, line := range t.lines {
-		v := t.y[c][:len(l)]
-		t.smears[c].Allpass(v, t.smear[c], t.blur)
-		line.Write(v)
+		values := t.outputs[c][:len(left)]
+		t.smears[c].Allpass(values, t.smear[c], t.blur)
+		line.Write(values)
 	}
-	t.swirl.play(l, r, t.depth/deepest, t.rate)
+	t.swirl.play(left, right, t.depth/deepest, t.rate)
 }
 
-// play sends l and r through the tank.
-func (t *tank) play(l, r []float32, u tuning) {
-	t.read(len(l), u)
-	t.write(l, r)
+// play sends left and right through the tank.
+func (t *tank) play(left, right []float32, tuning tuning) {
+	t.read(len(left), tuning)
+	t.write(left, right)
 }
 
 // diffuser smears each sound into many echoes, apart on each side.
@@ -136,22 +136,22 @@ type diffuser struct {
 	frames [2][4]int
 }
 
-// newDiffuser makes one whose echoes are up to longest ms apart.
+// newDiffuser makes one whose echoes are up to so many milliseconds apart.
 func newDiffuser(longest float32) *diffuser {
-	d := &diffuser{}
-	for side := range d.rings {
-		for i, ms := range scatter(4, max(longest/8, 0.8), longest, uint32(3+side)) {
-			d.frames[side][i] = int(ms * Rate / 1000)
-			d.rings[side][i] = signal.NewRing(d.frames[side][i])
+	diffuser := &diffuser{}
+	for side := range diffuser.rings {
+		for i, milliseconds := range scatter(4, max(longest/8, 0.8), longest, uint32(3+side)) {
+			diffuser.frames[side][i] = int(milliseconds * Rate / 1000)
+			diffuser.rings[side][i] = signal.NewRing(diffuser.frames[side][i])
 		}
 	}
-	return d
+	return diffuser
 }
 
-func (d *diffuser) play(l, r []float32, gain float32) {
-	for side, x := range [2][]float32{l, r} {
+func (d *diffuser) play(left, right []float32, gain float32) {
+	for side, samples := range [2][]float32{left, right} {
 		for i, ring := range d.rings[side] {
-			ring.Allpass(x, d.frames[side][i], gain)
+			ring.Allpass(samples, d.frames[side][i], gain)
 		}
 	}
 }
@@ -169,18 +169,18 @@ type crowd struct {
 	fade float32
 }
 
-func newCrowd(n int, seconds float32) *crowd {
-	e := &crowd{}
-	for side := range e.in {
-		e.in[side] = signal.NewRing(int(seconds * Rate))
-		e.at[side] = make([]float32, n)
-		e.sign[side] = make([]float32, n)
-		for i, v := range scatter(n, 1, 2, uint32(21+side)) {
-			e.at[side][i] = octaves(v)
-			e.sign[side][i] = float32(1 - 2*((i*7+side*3)>>1&1))
+func newCrowd(count int, seconds float32) *crowd {
+	crowd := &crowd{}
+	for side := range crowd.in {
+		crowd.in[side] = signal.NewRing(int(seconds * Rate))
+		crowd.at[side] = make([]float32, count)
+		crowd.sign[side] = make([]float32, count)
+		for i, v := range scatter(count, 1, 2, uint32(21+side)) {
+			crowd.at[side][i] = octaves(v)
+			crowd.sign[side][i] = float32(1 - 2*((i*7+side*3)>>1&1))
 		}
 	}
-	return e
+	return crowd
 }
 
 // turn follows a time in frames: the echoes jump to a new one by a crossfade.
@@ -197,23 +197,23 @@ func (e *crowd) turn(frames float32) {
 	}
 }
 
-// write takes l and r in, and with them a part of what went in a time ago.
-func (e *crowd) write(l, r []float32, again float32) {
+// write takes left and right in, and with them a part of what went in a time ago.
+func (e *crowd) write(left, right []float32, again float32) {
 	next := curve(e.fade)
-	for side, x := range [2][]float32{l, r} {
+	for side, samples := range [2][]float32{left, right} {
 		if again > 0 {
-			e.in[side].Tap(x, e.from-len(x), again*(1-next))
-			e.in[side].Tap(x, e.to-len(x), again*next)
+			e.in[side].Tap(samples, e.from-len(samples), again*(1-next))
+			e.in[side].Tap(samples, e.to-len(samples), again*next)
 		}
-		e.in[side].Write(x)
+		e.in[side].Write(samples)
 	}
 }
 
-// play turns l and r into the echoes, each as loud as the shape has it at its
+// play turns left and right into the echoes, each as loud as the shape has it at its
 // part of the time, from 0 to 1.
-func (e *crowd) play(l, r []float32, shape func(at float32) float32) {
+func (e *crowd) play(left, right []float32, shape func(at float32) float32) {
 	next := curve(e.fade)
-	for side, out := range [2][]float32{l, r} {
+	for side, out := range [2][]float32{left, right} {
 		clear(out)
 		for i, at := range e.at[side] {
 			gain := e.sign[side][i] * shape(at)
@@ -231,13 +231,13 @@ type swirl struct {
 	at    [2]float32
 }
 
-func (s *swirl) play(l, r []float32, depth, hz float32) {
-	s.phase = cycle(s.phase, hz*float32(len(l))/Rate)
-	for side, x := range [2][]float32{l, r} {
+func (s *swirl) play(left, right []float32, depth, frequency float32) {
+	s.phase = cycle(s.phase, frequency*float32(len(left))/Rate)
+	for side, samples := range [2][]float32{left, right} {
 		from, to := s.at[side], 0.7*depth*signal.Sine(s.phase+0.2*float32(side))
-		by := (to - from) / float32(len(x))
-		for i := range x {
-			x[i] *= 1 + from + by*float32(i)
+		by := (to - from) / float32(len(samples))
+		for i := range samples {
+			samples[i] *= 1 + from + by*float32(i)
 		}
 		s.at[side] = to
 	}
@@ -251,17 +251,17 @@ func cycle(phase, by float32) float32 {
 	return phase
 }
 
-// ramp turns l and r from one level to another.
-func ramp(l, r []float32, from, to float32) {
-	by := (to - from) / float32(len(l))
-	for i := range l {
+// ramp turns left and right from one level to another.
+func ramp(left, right []float32, from, to float32) {
+	by := (to - from) / float32(len(left))
+	for i := range left {
 		g := from + by*float32(i)
-		l[i] *= g
-		r[i] *= g
+		left[i] *= g
+		right[i] *= g
 	}
 }
 
 // rising is the shape of echoes that rise by so many dB.
-func rising(db float32) func(at float32) float32 {
-	return func(at float32) float32 { return signal.Exp2(db * (at - 1) / 6.0206) }
+func rising(decibels float32) func(at float32) float32 {
+	return func(at float32) float32 { return signal.Exp2(decibels * (at - 1) / 6.0206) }
 }

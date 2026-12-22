@@ -3,12 +3,12 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	level := func(name, title string, normal float32) Param {
-		return Param{Name: name, Title: title, Unit: "dB", Min: silent, Max: 12, Default: normal}
+	level := func(name, title string, normal float32) Parameter {
+		return Parameter{Name: name, Title: title, Unit: "dB", Min: silent, Max: 12, Default: normal}
 	}
 	register(&Kind{Name: "octaver", Title: "Octaver", Group: "pitch",
 		About: "One and two octaves down, for single notes",
-		New:   newOctaver, Params: []Param{
+		New:   newOctaver, Parameters: []Parameter{
 			level("dry", "Dry", -3),
 			level("down", "One down", 3),
 			level("down2", "Two down", silent),
@@ -26,59 +26,59 @@ func init() {
 // pitch detector only tunes the filter that the trigger listens to, so that
 // harmonics do not trigger it too.
 type octaver struct {
-	rumble, hiss   signal.OnePole
-	tracker        tracker
-	rectified      signal.OnePole
-	one, two       divider
-	in             signal.Envelope
-	gate           float32
-	open           bool
-	fold           signal.Rectifier
-	up             signal.OnePole
-	tone           [2]signal.StateVariable
-	toneHz, hz     float32 // log2, smoothed
-	dry, down      signal.Smooth
-	down2, upLevel signal.Smooth
+	rumble, hiss             signal.OnePole
+	tracker                  tracker
+	rectified                signal.OnePole
+	one, two                 divider
+	in                       signal.Envelope
+	gate                     float32
+	open                     bool
+	fold                     signal.Rectifier
+	up                       signal.OnePole
+	tone                     [2]signal.StateVariable
+	toneFrequency, frequency float32 // log2, smoothed
+	dry, down                signal.Smooth
+	down2, upLevel           signal.Smooth
 }
 
 func newOctaver() Block {
-	o := &octaver{toneHz: octaves(900), hz: octaves(220)}
-	o.rumble.Tune(25)
-	o.hiss.Tune(2000)
-	o.up.Tune(30)
-	o.rectified.Tune(20)
-	o.in.Times(0.002, 0.05)
-	o.tracker = newTracker()
-	o.one.init()
-	o.two.init()
-	o.dry.Value = 1
-	return o
+	octaver := &octaver{toneFrequency: octaves(900), frequency: octaves(220)}
+	octaver.rumble.Tune(25)
+	octaver.hiss.Tune(2000)
+	octaver.up.Tune(30)
+	octaver.rectified.Tune(20)
+	octaver.in.Times(0.002, 0.05)
+	octaver.tracker = newTracker()
+	octaver.one.init()
+	octaver.two.init()
+	octaver.dry.Value = 1
+	return octaver
 }
 
 // silent is the least level, which turns a voice off.
 const silent = -24
 
-func loudness(db float32) float32 {
-	if db <= silent {
+func loudness(decibels float32) float32 {
+	if decibels <= silent {
 		return 0
 	}
-	return signal.Gain(db)
+	return signal.Gain(decibels)
 }
 
-func (o *octaver) Process(x, p []float32, _ *Context) {
-	o.toneHz += settle(0.0016, len(x)) * (octaves(p[4]) - o.toneHz)
-	o.tone[0].Tune(hertz(o.toneHz), 0.541)
-	o.tone[1].Tune(hertz(o.toneHz), 1.307)
-	o.hz += settle(0.011, len(x)) * (octaves(o.tracker.hz) - o.hz)
-	hz := hertz(o.hz)
-	o.one.tune(hz)
-	o.two.tune(hz / 2)
-	dry, down, down2, up := loudness(p[0]), loudness(p[1]), loudness(p[2]), loudness(p[3])
-	for i, in := range x {
-		_, v := o.rumble.Process(in)
-		v, _ = o.hiss.Process(v)
-		o.tracker.next(v)
-		level := o.in.Next(v)
+func (o *octaver) Process(samples, knobs []float32, _ *Context) {
+	o.toneFrequency += settle(0.0016, len(samples)) * (octaves(knobs[4]) - o.toneFrequency)
+	o.tone[0].Tune(hertz(o.toneFrequency), 0.541)
+	o.tone[1].Tune(hertz(o.toneFrequency), 1.307)
+	o.frequency += settle(0.011, len(samples)) * (octaves(o.tracker.frequency) - o.frequency)
+	frequency := hertz(o.frequency)
+	o.one.tune(frequency)
+	o.two.tune(frequency / 2)
+	dry, down, down2, up := loudness(knobs[0]), loudness(knobs[1]), loudness(knobs[2]), loudness(knobs[3])
+	for i, in := range samples {
+		_, value := o.rumble.Process(in)
+		value, _ = o.hiss.Process(value)
+		o.tracker.next(value)
+		level := o.in.Next(value)
 		// sputters on a fading note are worse than silence
 		if level > 0.0032 { // -50 dB
 			o.open = true
@@ -93,13 +93,13 @@ func (o *octaver) Process(x, p []float32, _ *Context) {
 
 		// half a wave has the fundamental of the note even when the note
 		// itself has little of it, as low strings often do
-		_, half := o.rectified.Process(max(v, 0))
-		one := o.one.next(half, v, level)
+		_, half := o.rectified.Process(max(value, 0))
+		one := o.one.next(half, value, level)
 		two := o.two.next(one, 0.4*one, level)
-		_, octave := o.up.Process(2 * o.fold.Process(v))
+		_, octave := o.up.Process(2 * o.fold.Process(value))
 		sub, _, _ := o.tone[0].Process(o.down.Next(down)*one + 1.5*o.down2.Next(down2)*two)
 		sub, _, _ = o.tone[1].Process(sub)
-		x[i] = o.dry.Next(dry)*in + o.gate*(sub+o.upLevel.Next(up)*octave)
+		samples[i] = o.dry.Next(dry)*in + o.gate*(sub+o.upLevel.Next(up)*octave)
 	}
 }
 
@@ -120,23 +120,23 @@ func (d *divider) init() {
 
 // tune sets the tracking filter a little below the note, where it passes the
 // fundamental and takes the harmonics away, which would cross zero too.
-func (d *divider) tune(hz float32) {
-	d.filter[0].Tune(0.8*hz, 0.541)
-	d.filter[1].Tune(0.8*hz, 1.307)
-	d.shortest = int(0.6 * Rate / hz)
+func (d *divider) tune(frequency float32) {
+	d.filter[0].Tune(0.8*frequency, 0.541)
+	d.filter[1].Tune(0.8*frequency, 1.307)
+	d.shortest = int(0.6 * Rate / frequency)
 }
 
 // next returns the note an octave down, at the level of the input: as much of
 // the full sound as it is given, with the fundamental that it tracks by.
-func (d *divider) next(x, full, level float32) float32 {
-	track, _, _ := d.filter[0].Process(x)
+func (d *divider) next(sample, full, level float32) float32 {
+	track, _, _ := d.filter[0].Process(sample)
 	track, _, _ = d.filter[1].Process(track)
-	h := 0.03 * d.level.Next(track)
+	hysteresis := 0.03 * d.level.Next(track)
 	d.since++
 	switch {
-	case track < -h:
+	case track < -hysteresis:
 		d.high = false
-	case track > h && !d.high:
+	case track > hysteresis && !d.high:
 		d.high = true
 		if d.since > d.shortest {
 			d.since, d.sign = 0, -d.sign

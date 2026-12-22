@@ -10,7 +10,7 @@ import (
 func init() {
 	register(&Kind{Name: "looper", Title: "Looper", Group: "utility",
 		About: "Records, plays and layers up to a minute",
-		New:   newLooper, Params: []Param{
+		New:   newLooper, Parameters: []Parameter{
 			switchKnob("loop", "Loop", 0, "stop", "record", "play", "overdub", "clear"),
 			{Name: "level", Title: "Level", Unit: "dB", Min: -40, Max: 6},
 			percentKnob("feedback", "Overdub feedback", 0, 100),
@@ -63,19 +63,19 @@ func (k *looper) holds(func(int) float32) (map[any]int, int) {
 	return map[any]int{k: 4 * len(k.tape)}, 0
 }
 
-func (k *looper) Process(x, p []float32, c *Context) {
-	want := choice(p[0], 5)
+func (k *looper) Process(samples, knobs []float32, context *Context) {
+	want := choice(knobs[0], 5)
 	if !k.started {
 		// a preset does not press the switch, a foot does
 		k.started, k.want = true, want
 	}
 	if want != k.want {
 		k.want = want
-		k.press(p, c)
+		k.press(knobs, context)
 	}
-	level, keep := signal.Gain(p[1]), p[2]/100
-	speed := float32(1) - 0.5*p[3]
-	if p[4] > 0.5 {
+	level, keep := signal.Gain(knobs[1]), knobs[2]/100
+	speed := float32(1) - 0.5*knobs[3]
+	if knobs[4] > 0.5 {
 		speed = -speed
 	}
 	if !k.recording && k.open == 0 && (!k.ready || want == loopStop) {
@@ -84,7 +84,7 @@ func (k *looper) Process(x, p []float32, c *Context) {
 		return
 	}
 	k.dull.Tune(20000*max(k.speed, -k.speed, 0.05), 0.6)
-	for i, in := range x {
+	for i, in := range samples {
 		if k.recording {
 			k.record(in, speed)
 		}
@@ -98,7 +98,7 @@ func (k *looper) Process(x, p []float32, c *Context) {
 		k.open, k.dub = towards(k.open, open, 1.0/fade), towards(k.dub, dub, 1.0/fade)
 		smooth, _, _ := k.dull.Process(in)
 		if k.open > 0 {
-			x[i] = in + k.level.Next(level)*curve(k.open)*k.read()
+			samples[i] = in + k.level.Next(level)*curve(k.open)*k.read()
 			// an overdub rests while the head turns round
 			g := curve(k.dub) * min(max(4*max(k.speed, -k.speed)-0.5, 0), 1)
 			if g > 0 && k.passed && (k.ready || !k.recording) {
@@ -116,7 +116,7 @@ func (k *looper) Process(x, p []float32, c *Context) {
 }
 
 // press does what the switch says.
-func (k *looper) press(p []float32, c *Context) {
+func (k *looper) press(knobs []float32, context *Context) {
 	switch {
 	case k.want == loopClear:
 		k.recording, k.ready = false, false
@@ -124,7 +124,7 @@ func (k *looper) press(p []float32, c *Context) {
 		k.recording, k.ready, k.written, k.end = true, false, 0, 0
 	case k.recording && k.end == 0:
 		k.end = max(k.written, Rate/10)
-		if unit := Seconds([]float32{0, 5, 1}[choice(p[5], 3)], c) * Rate; unit > 0 {
+		if unit := Seconds([]float32{0, 5, 1}[choice(knobs[5], 3)], context) * Rate; unit > 0 {
 			times := max(math.Round(float64(float32(k.written)/unit)), 1)
 			k.end = int(min(times, longestLoop/float64(unit)) * float64(unit))
 		}
@@ -163,19 +163,19 @@ func (k *looper) home(on int, speed float32) {
 
 // read returns the loop at the head, between frames by a cubic Hermite curve.
 func (k *looper) read() float32 {
-	var y [4]float32
-	for i := range y {
-		n := k.around(k.cell + i - 1)
+	var around [4]float32
+	for i := range around {
+		cell := k.around(k.cell + i - 1)
 		if k.recording && !k.ready {
 			// a new loop comes in over this one, which fades out ahead of it
-			n = max(n, k.written+1)
+			cell = max(cell, k.written+1)
 		}
-		y[i] = k.tape[n]
+		around[i] = k.tape[cell]
 	}
-	c1 := 0.5 * (y[2] - y[0])
-	c2 := y[0] - 2.5*y[1] + 2*y[2] - 0.5*y[3]
-	c3 := 0.5*(y[3]-y[0]) + 1.5*(y[1]-y[2])
-	return ((c3*k.part+c2)*k.part+c1)*k.part + y[1]
+	c1 := 0.5 * (around[2] - around[0])
+	c2 := around[0] - 2.5*around[1] + 2*around[2] - 0.5*around[3]
+	c3 := 0.5*(around[3]-around[0]) + 1.5*(around[1]-around[2])
+	return ((c3*k.part+c2)*k.part+c1)*k.part + around[1]
 }
 
 // move moves the head by its speed, one frame of the loop at most, and notes
@@ -200,14 +200,14 @@ func (k *looper) move() {
 	k.cell, k.part = k.around(k.cell+int(whole)), to-whole
 }
 
-func (k *looper) around(n int) int {
+func (k *looper) around(cell int) int {
 	switch {
 	case k.recording && !k.ready: // the old loop only fades out
-		return min(max(n, 0), k.length-1)
-	case n < 0:
-		return n + k.length
-	case n >= k.length:
-		return n - k.length
+		return min(max(cell, 0), k.length-1)
+	case cell < 0:
+		return cell + k.length
+	case cell >= k.length:
+		return cell - k.length
 	}
-	return n
+	return cell
 }

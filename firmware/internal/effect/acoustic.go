@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "acoustic", Title: "Acoustic", Group: "filter",
 		About: "Gives an electric the body of an acoustic",
 		New:   func() Block { return newAcoustic() },
-		Params: []Param{
+		Parameters: []Parameter{
 			percentKnob("body", "Body", 0, 75),
 			{Name: "size", Title: "Size", Unit: "%", Min: 40, Max: 200, Default: 100, Log: true},
 			percentKnob("scoop", "Scoop", 0, 70),
@@ -18,7 +18,7 @@ func init() {
 
 // woods are the resonances of a guitar's body: the air in it, the top, the
 // back, and higher plates, by frequency, sharpness and level.
-var woods = [5]struct{ hz, q, level float32 }{{102, 9, 1.0}, {196, 12, 1.1}, {260, 12, -0.7}, {410, 14, 0.7}, {620, 10, -0.5}}
+var woods = [5]struct{ frequency, quality, level float32 }{{102, 9, 1.0}, {196, 12, 1.1}, {260, 12, -0.7}, {410, 14, 0.7}, {620, 10, -0.5}}
 
 // acoustic takes the thick middle that a pickup gives an electric guitar
 // away and adds what it lacks: a wooden body, a glassy top, and the highs of
@@ -45,76 +45,80 @@ type acousticSide struct {
 }
 
 func newAcoustic() *acoustic {
-	a := &acoustic{follower: newFollower(), body: signal.Smooth{Value: 0.75}, scoop: signal.Smooth{Value: 0.7},
+	acoustic := &acoustic{follower: newFollower(), body: signal.Smooth{Value: 0.75}, scoop: signal.Smooth{Value: 0.7},
 		top: signal.Smooth{Value: 1.8}, enhance: signal.Smooth{Value: 0.5}, wet: signal.Smooth{Value: 1}}
-	a.times(1, 60)
-	a.slow.Times(0.03, 0.06)
-	for i := range a.sides {
-		s := &a.sides[i]
-		s.middle.Tune(900, 0.6)
-		s.bright.Tune(2500)
-		s.air.Tune(4000)
-		s.line = signal.NewDelay(Rate / 100)
+	acoustic.times(1, 60)
+	acoustic.slow.Times(0.03, 0.06)
+	for i := range acoustic.sides {
+		acousticSide := &acoustic.sides[i]
+		acousticSide.middle.Tune(900, 0.6)
+		acousticSide.bright.Tune(2500)
+		acousticSide.air.Tune(4000)
+		acousticSide.line = signal.NewDelay(Rate / 100)
 	}
-	return a
+	return acoustic
 }
 
-func (a *acoustic) Process(x, p []float32, c *Context)          { a.play([][]float32{x}, p) }
-func (a *acoustic) ProcessStereo(l, r, p []float32, c *Context) { a.play([][]float32{l, r}, p) }
+func (a *acoustic) Process(samples, knobs []float32, context *Context) {
+	a.play([][]float32{samples}, knobs)
+}
+func (a *acoustic) ProcessStereo(left, right, knobs []float32, context *Context) {
+	a.play([][]float32{left, right}, knobs)
+}
 
 func (a *acoustic) tune() {
 	for i := range a.sides {
-		for j, w := range woods {
-			a.sides[i].wood[j].Tune(w.hz/a.size.hz(), w.q)
+		for j, wood := range woods {
+			a.sides[i].wood[j].Tune(wood.frequency/a.size.frequency(), wood.quality)
 		}
 	}
 }
 
-func (a *acoustic) play(sides [][]float32, p []float32) {
-	if a.size.aim(p[1] / 100) {
-		a.length = p[1] / 100
+func (a *acoustic) play(sides [][]float32, knobs []float32) {
+	if a.size.aim(knobs[1] / 100) {
+		a.length = knobs[1] / 100
 		a.tune()
 	}
-	top := signal.Gain(p[3]) - 1
+	top := signal.Gain(knobs[3]) - 1
 	for i := range sides[0] {
 		if a.size.next() {
 			a.tune()
 		}
-		a.length += 0.001 * (p[1]/100 - a.length)
+		a.length += 0.001 * (knobs[1]/100 - a.length)
 		heard := center(sides, i)
 		level := a.next(heard)
 		pluck := max(level-a.slow.Next(heard), 0) / (level + 0.001)
-		body, scoop, bright := a.body.Next(p[0]/100), a.scoop.Next(p[2]/100), a.top.Next(top)
-		enhance, wet := a.enhance.Next(p[4]/100)*(4+6*pluck), a.wet.Next(p[5]/100)
-		for j, x := range sides {
-			s := &a.sides[j]
-			s.line.Write(x[i])
+		body, scoop, bright := a.body.Next(knobs[0]/100), a.scoop.Next(knobs[2]/100), a.top.Next(top)
+		enhance, wet := a.enhance.Next(knobs[4]/100)*(4+6*pluck), a.wet.Next(knobs[5]/100)
+		for j, samples := range sides {
+			acousticSide := &a.sides[j]
+			acousticSide.line.Write(samples[i])
 			// the walls send some back
-			wood := 0.4*s.line.Read(61*a.length) - 0.3*s.line.Read(103*a.length) + 0.25*s.line.Read(167*a.length)
-			for k, w := range woods {
-				_, band, _ := s.wood[k].Process(x[i])
-				wood += w.level * band / 6
+			echoes := 0.4*acousticSide.line.Read(61*a.length) - 0.3*acousticSide.line.Read(103*a.length) + 0.25*acousticSide.line.Read(167*a.length)
+			for k, wood := range woods {
+				_, band, _ := acousticSide.wood[k].Process(samples[i])
+				echoes += wood.level * band / 6
 			}
-			y := x[i] + 4.5*body*wood
-			_, middle, _ := s.middle.Process(y)
+			y := samples[i] + 4.5*body*echoes
+			_, middle, _ := acousticSide.middle.Process(y)
 			y -= 1.55 * scoop * middle
-			_, high := s.bright.Process(y)
-			s.mixed[i], s.high[i] = 0.25*(y+bright*high), high
+			_, high := acousticSide.bright.Process(y)
+			acousticSide.mixed[i], acousticSide.high[i] = 0.25*(y+bright*high), high
 		}
 		a.enhanced[i], a.wets[i] = 0.25*enhance, wet
 	}
-	for j, x := range sides {
-		s := &a.sides[j]
+	for j, samples := range sides {
+		acousticSide := &a.sides[j]
 		// the size of a wave has twice its pitch
-		air, doubled := s.high[:len(x)], s.doubled[:2*len(x)]
-		s.over.Up(doubled, air)
+		air, doubled := acousticSide.high[:len(samples)], acousticSide.doubled[:2*len(samples)]
+		acousticSide.over.Up(doubled, air)
 		for i, v := range doubled {
 			doubled[i] = max(v, 0)
 		}
-		s.over.Down(air, doubled)
-		s.air.HighPass(air)
-		for i := range x {
-			x[i] = blend(x[i], s.mixed[i]+a.enhanced[i]*air[i], a.wets[i])
+		acousticSide.over.Down(air, doubled)
+		acousticSide.air.HighPass(air)
+		for i := range samples {
+			samples[i] = blend(samples[i], acousticSide.mixed[i]+a.enhanced[i]*air[i], a.wets[i])
 		}
 	}
 }

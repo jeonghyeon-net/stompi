@@ -10,7 +10,7 @@ func init() {
 	register(&Kind{Name: "panner", Title: "Auto Pan", Group: "modulation",
 		About: "Moves the sound from side to side",
 		New:   func() Block { return wide(newPanner()) },
-		Params: []Param{
+		Parameters: []Parameter{
 			sweepRate(0.05, 15, 0.8),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 100),
@@ -24,13 +24,13 @@ func init() {
 // around the listener instead: behind, it is quieter and darker. Shade is
 // what the head does: the far ear hears the sound darker and later.
 type panner struct {
-	lfo   lfo
-	knobs eased
-	dice  dice
-	last  float32    // phase
-	aim   [2]float32 // of the random shape
-	at    [2]float32 // to the side and behind
-	sides [2]struct {
+	oscillator oscillator
+	knobs      eased
+	dice       dice
+	last       float32    // phase
+	aim        [2]float32 // of the random shape
+	at         [2]float32 // to the side and behind
+	sides      [2]struct {
 		line            *signal.Delay
 		low             signal.Allpass
 		at, tone, level slide
@@ -38,18 +38,18 @@ type panner struct {
 }
 
 func newPanner() *panner {
-	a := &panner{lfo: newLFO(0.8)}
-	for s := range a.sides {
-		a.sides[s].line = signal.NewDelay(64)
+	panner := &panner{oscillator: newOscillator(0.8)}
+	for s := range panner.sides {
+		panner.sides[s].line = signal.NewDelay(64)
 	}
-	return a
+	return panner
 }
 
-func (a *panner) ProcessStereo(l, r, p []float32, c *Context) {
-	hz := sweepTarget(p[0], p[1], c)
-	for len(l) > 0 {
-		n := min(len(l), span)
-		phase, k := a.lfo.span(hz, n), a.knobs.span(p)
+func (a *panner) ProcessStereo(left, right, knobs []float32, context *Context) {
+	frequency := sweepTarget(knobs[0], knobs[1], context)
+	for len(left) > 0 {
+		count := min(len(left), span)
+		phase, smoothed := a.oscillator.span(frequency, count), a.knobs.span(knobs)
 		if phase < a.last {
 			a.aim = [2]float32{a.dice.next(), a.dice.next()}
 		}
@@ -57,7 +57,7 @@ func (a *panner) ProcessStereo(l, r, p []float32, c *Context) {
 		for i := range a.at {
 			turn := phase + float32(i)/4
 			at := signal.Sine(turn)
-			switch choice(p[3], 4) {
+			switch choice(knobs[3], 4) {
 			case 1:
 				at = signal.Triangle(turn)
 			case 2:
@@ -71,25 +71,25 @@ func (a *panner) ProcessStereo(l, r, p []float32, c *Context) {
 			// the edges take some 4 ms
 			a.at[i] += 0.08 * (at - a.at[i])
 		}
-		at := a.at[0] * k[2] / 100
-		far := k[4] / 100 * k[2] / 100 * (0.5 - 0.5*a.at[1])
-		for s, x := range [2][]float32{l[:n], r[:n]} {
+		at := a.at[0] * smoothed[2] / 100
+		far := smoothed[4] / 100 * smoothed[2] / 100 * (0.5 - 0.5*a.at[1])
+		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &a.sides[s]
 			near := 0.5 - 0.5*at
 			if s == 1 {
 				near = 1 - near
 			}
-			shade := k[5] / 100 * (1 - near)
-			side.at.to(1+30*shade, n)
-			side.level.to(1.2*float32(math.Sqrt(float64(max(2*near, 0))))*(1+0.4*k[4]/100)*(1-0.85*far), n)
-			side.tone.to(signal.AllpassGain(18000*signal.Exp2(-5*shade-4*far)), n)
-			for i, v := range x {
+			shade := smoothed[5] / 100 * (1 - near)
+			side.at.to(1+30*shade, count)
+			side.level.to(1.2*float32(math.Sqrt(float64(max(2*near, 0))))*(1+0.4*smoothed[4]/100)*(1-0.85*far), count)
+			side.tone.to(signal.AllpassGain(18000*signal.Exp2(-5*shade-4*far)), count)
+			for i, v := range samples {
 				side.line.Write(v)
 				v = side.line.Read(side.at.next())
-				x[i] = 0.5 * (v + side.low.Process(v, side.tone.next())) * side.level.next()
+				samples[i] = 0.5 * (v + side.low.Process(v, side.tone.next())) * side.level.next()
 			}
 		}
-		l, r = l[n:], r[n:]
+		left, right = left[count:], right[count:]
 	}
 }
 
@@ -98,13 +98,13 @@ func (a *panner) ProcessStereo(l, r, p []float32, c *Context) {
 type dice uint32
 
 func (z *dice) next() float32 {
-	v := uint32(*z)
-	if v == 0 {
-		v = 2463534242
+	value := uint32(*z)
+	if value == 0 {
+		value = 2463534242
 	}
-	v ^= v << 13
-	v ^= v >> 17
-	v ^= v << 5
-	*z = dice(v)
-	return float32(int32(v)) / (1 << 31)
+	value ^= value << 13
+	value ^= value >> 17
+	value ^= value << 5
+	*z = dice(value)
+	return float32(int32(value)) / (1 << 31)
 }

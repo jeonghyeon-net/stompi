@@ -17,31 +17,31 @@ type press struct {
 // loopWith plays a sound through a looper as a foot goes through the steps,
 // and returns what comes out, without what goes in.
 func loopWith(in []float32, set map[string]float32, steps ...press) []float32 {
-	k := Find("looper")
-	b, p, ctx := newLooper(), k.Defaults(), Context{Tempo: 120}
+	kind := Find("looper")
+	block, knobs, context := newLooper(), kind.Defaults(), Context{Tempo: 120}
 	for name, v := range set {
-		p[knobIndex(k, name)] = v
+		knobs[knobIndex(kind, name)] = v
 	}
-	b.Process(make([]float32, Frames), p, &ctx)
+	block.Process(make([]float32, Frames), knobs, &context)
 	out := slices.Clone(in)
-	n := 0
-	for _, s := range steps {
-		p[0] = float32(s.loop)
-		for to := n + int(s.seconds*Rate); n+Frames <= min(to, len(out)); n += Frames {
-			b.Process(out[n:n+Frames], p, &ctx)
+	frame := 0
+	for _, press := range steps {
+		knobs[0] = float32(press.loop)
+		for to := frame + int(press.seconds*Rate); frame+Frames <= min(to, len(out)); frame += Frames {
+			block.Process(out[frame:frame+Frames], knobs, &context)
 		}
 	}
 	for i := range out {
 		out[i] -= in[i]
 	}
-	return out[:n]
+	return out[:frame]
 }
 
 // only keeps a stretch of a sound, in seconds.
-func only(x []float32, from, to float64) []float32 {
-	y := make([]float32, len(x))
-	copy(y[int(from*Rate):int(to*Rate)], x[int(from*Rate):])
-	return y
+func only(samples []float32, from, to float64) []float32 {
+	output := make([]float32, len(samples))
+	copy(output[int(from*Rate):int(to*Rate)], samples[int(from*Rate):])
+	return output
 }
 
 func TestLooperRepeats(t *testing.T) {
@@ -74,18 +74,18 @@ func TestLooperDoesNotClick(t *testing.T) {
 }
 
 func TestLooperTurnsSpeedSmoothly(t *testing.T) {
-	k := Find("looper")
-	b, p, ctx := newLooper(), k.Defaults(), Context{Tempo: 120}
+	kind := Find("looper")
+	block, knobs, context := newLooper(), kind.Defaults(), Context{Tempo: 120}
 	in := only(sine(220, 0.3, 6*Rate), 0, 1)
 	out := slices.Clone(in)
 	for n := 0; n+Frames <= len(out); n += Frames {
-		if p[0] = loopRecord; n == 0 {
-			p[0] = loopStop
+		if knobs[0] = loopRecord; n == 0 {
+			knobs[0] = loopStop
 		} else if n > Rate {
-			p[0] = loopPlay
-			p[3], p[4] = float32(n/(Rate/3)%2), float32(n/(Rate/2)%2)
+			knobs[0] = loopPlay
+			knobs[3], knobs[4] = float32(n/(Rate/3)%2), float32(n/(Rate/2)%2)
 		}
-		b.Process(out[n:n+Frames], p, &ctx)
+		block.Process(out[n:n+Frames], knobs, &context)
 	}
 	if r := roughness(out[Rate+fade:]); r > 0.002 {
 		t.Errorf("a roughness of %.4f", r)
@@ -96,17 +96,17 @@ func TestLooperSpeedAndDirection(t *testing.T) {
 	in := only(sine(880, 0.3, 4*Rate), 0, 1)
 	click := make([]float32, 4*Rate)
 	click[Rate/4] = 0.5
-	for _, c := range []struct {
+	for _, test := range []struct {
 		speed, direction float32
-		hz, at           float64
+		frequency, at    float64
 	}{{0, 0, 880, 1.25}, {1, 0, 440, 1.5}, {0, 1, 880, 1.75}, {1, 1, 440, 2.5}} {
-		set := map[string]float32{"speed": c.speed, "direction": c.direction}
+		set := map[string]float32{"speed": test.speed, "direction": test.direction}
 		steps := []press{{loopRecord, 1}, {loopPlay, 3}}
-		if hz := loudestTone(loopWith(in, set, steps...)[Rate*3/2:]); math.Abs(hz-c.hz) > 6 {
-			t.Errorf("%v: 880 Hz plays at %.0f Hz, want %.0f", set, hz, c.hz)
+		if frequency := loudestTone(loopWith(in, set, steps...)[Rate*3/2:]); math.Abs(frequency-test.frequency) > 6 {
+			t.Errorf("%v: 880 Hz plays at %.0f Hz, want %.0f", set, frequency, test.frequency)
 		}
-		if at := float64(loudestFrame(loopWith(click, set, steps...)[:2*Rate+Rate*7/10], 0)) / Rate; math.Abs(at-c.at) > 0.003 {
-			t.Errorf("%v: the click plays at %.3f s, want %.3f", set, at, c.at)
+		if at := float64(loudestFrame(loopWith(click, set, steps...)[:2*Rate+Rate*7/10], 0)) / Rate; math.Abs(at-test.at) > 0.003 {
+			t.Errorf("%v: the click plays at %.3f s, want %.3f", set, at, test.at)
 		}
 	}
 }
@@ -115,11 +115,11 @@ func TestLooperSpeedAndDirection(t *testing.T) {
 // much of the loop stays.
 func TestLooperOverdub(t *testing.T) {
 	click := func(at ...float64) []float32 {
-		x := make([]float32, 8*Rate)
+		samples := make([]float32, 8*Rate)
 		for _, s := range at {
-			copy(x[int(s*Rate):], sine(500, 0.3, Rate/100))
+			copy(samples[int(s*Rate):], sine(500, 0.3, Rate/100))
 		}
-		return x
+		return samples
 	}
 	for _, set := range []map[string]float32{{}, {"speed": 1}, {"direction": 1}, {"speed": 1, "direction": 1}, {"feedback": 50}} {
 		round := 1.0
@@ -145,11 +145,11 @@ func TestLooperOverdub(t *testing.T) {
 func TestLooperQuantize(t *testing.T) {
 	click := make([]float32, 8*Rate)
 	copy(click[Rate/4:], sine(500, 0.3, Rate/100))
-	for _, c := range []struct{ quantize, held, again float64 }{{1, 1.1, 1.25}, {1, 0.9, 1.25}, {2, 1.4, 2.25}, {2, 2.6, 4.25}} {
-		out := loopWith(click, map[string]float32{"quantize": float32(c.quantize)}, press{loopRecord, c.held}, press{loopPlay, 5})
-		first := int(c.again * Rate)
+	for _, test := range []struct{ quantize, held, again float64 }{{1, 1.1, 1.25}, {1, 0.9, 1.25}, {2, 1.4, 2.25}, {2, 2.6, 4.25}} {
+		out := loopWith(click, map[string]float32{"quantize": float32(test.quantize)}, press{loopRecord, test.held}, press{loopPlay, 5})
+		first := int(test.again * Rate)
 		if p := peak(out[first-10 : first+Rate/100]); p < 0.25 || peak(out[:first-10]) > 0.01 {
-			t.Errorf("held for %.1f s, the loop does not come round at %v s", c.held, c.again)
+			t.Errorf("held for %.1f s, the loop does not come round at %v s", test.held, test.again)
 		}
 	}
 }
@@ -181,26 +181,26 @@ func TestLooperStopsAndClears(t *testing.T) {
 // Its knobs are heard, as those of the other kinds are, once a loop plays.
 func TestLooperKnobsAreHeard(t *testing.T) {
 	steps := []press{{loopRecord, 1}, {loopOverdub, 2}, {loopPlay, 2}}
-	k := Find("looper")
-	for _, param := range k.Params[1:] {
-		at := func(v float32) picture {
-			set := map[string]float32{param.Name: v}
-			s := slices.Clone(steps)
-			if param.Name == "quantize" {
-				s[0].seconds = 0.8
+	kind := Find("looper")
+	for _, parameter := range kind.Parameters[1:] {
+		at := func(value float32) picture {
+			set := map[string]float32{parameter.Name: value}
+			presses := slices.Clone(steps)
+			if parameter.Name == "quantize" {
+				presses[0].seconds = 0.8
 			}
-			wet := loopWith(testSound, set, s...)
+			wet := loopWith(testSound, set, presses...)
 			for i := range wet {
 				wet[i] += testSound[i]
 			}
 			return listen(wet)
 		}
-		d := apart(at(param.Min), at(param.Max))
-		if param.Name == "quantize" {
-			d = apart(at(0), at(1))
+		difference := apart(at(parameter.Min), at(parameter.Max))
+		if parameter.Name == "quantize" {
+			difference = apart(at(0), at(1))
 		}
-		if d < 3 {
-			t.Errorf("%s: only %.1f dB from end to end", param.Name, d)
+		if difference < 3 {
+			t.Errorf("%s: only %.1f dB from end to end", parameter.Name, difference)
 		}
 	}
 }

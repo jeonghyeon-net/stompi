@@ -3,15 +3,15 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	p := echoKnobs(420, 60, 65, cutKnobs(150, 6000,
+	parameters := echoKnobs(420, 60, 65, cutKnobs(150, 6000,
 		switchKnob("pitch", "Pitch", 0, "octave up", "fifth up", "octave and fifth", "octave down", "up and down"),
 		switchKnob("direction", "Direction", 0, "reverse", "forward"),
-		Param{Name: "grain", Title: "Grain", Unit: "ms", Min: 40, Max: 600, Default: 240, Log: true},
+		Parameter{Name: "grain", Title: "Grain", Unit: "ms", Min: 40, Max: 600, Default: 240, Log: true},
 	)...)
-	p[5].Max = 10000 // what is above would fold back when it goes up an octave
+	parameters[5].Max = 10000 // what is above would fold back when it goes up an octave
 	register(&Kind{Name: "crystals", Title: "Crystal Echoes", Group: "delay",
 		About: "Repeats that climb an octave or a fifth, note by note",
-		New:   func() Block { return wide(newCrystals()) }, Params: p})
+		New:   func() Block { return wide(newCrystals()) }, Parameters: parameters})
 }
 
 // intervals are the pitch of the left and the right voice.
@@ -49,41 +49,41 @@ func newCrystals() *crystals {
 	return &crystals{line: newLine(2)}
 }
 
-func (k *crystals) ProcessStereo(l, r, p []float32, c *Context) {
-	if k.asleep(l, r, p, c) {
+func (k *crystals) ProcessStereo(left, right, knobs []float32, context *Context) {
+	if k.asleep(left, right, knobs, context) {
 		return
 	}
-	k.tune(p[4], p[5])
-	k.steep.Tune(min(1.2*k.most.hz, 10000), 0.6)
-	for i := range l {
+	k.tune(knobs[4], knobs[5])
+	k.steep.Tune(min(1.2*k.most.frequency, 10000), 0.6)
+	for i := range left {
 		if k.next--; k.next <= 0 {
-			k.start(p)
+			k.start(knobs)
 		}
-		left := k.grains[0].read(k.line) + k.grains[2].read(k.line)
-		right := k.grains[1].read(k.line) + k.grains[3].read(k.line)
-		s := k.cut(0.5*(l[i]+r[i]) + k.back()*0.5*(left+right))
+		wetLeft := k.grains[0].read(k.line) + k.grains[2].read(k.line)
+		wetRight := k.grains[1].read(k.line) + k.grains[3].read(k.line)
+		s := k.cut(0.5*(left[i]+right[i]) + k.back()*0.5*(wetLeft+wetRight))
 		s, _, _ = k.steep.Process(s)
 		k.line.Write(signal.Bound(s))
-		l[i], r[i] = k.mix2(l[i], r[i], left, right)
+		left[i], right[i] = k.mixStereo(left[i], right[i], wetLeft, wetRight)
 	}
-	k.update(len(l))
+	k.update(len(left))
 }
 
 // start starts the next grain: left and right take turns, so that a side
 // always fades in while the other is loudest.
-func (k *crystals) start(p []float32) {
+func (k *crystals) start(knobs []float32) {
 	if k.grains[k.turn].phase < 1 && k.grains[k.turn].step > 0 {
 		k.next = 1 // it still plays, as grains just became shorter
 		return
 	}
-	length := p[8] * Rate / 1000
+	length := knobs[8] * Rate / 1000
 	k.next = int(length / 4)
-	pitch := intervals[choice(p[6], len(intervals))][k.turn&1]
-	g := grain{ago: k.time, speed: 1 + pitch, step: 1 / (4 * float32(k.next))}
-	if choice(p[7], 2) == 1 {
-		g.speed = 1 - pitch
-		g.ago += max(-g.speed, 0) * length
+	pitch := intervals[choice(knobs[6], len(intervals))][k.turn&1]
+	grain := grain{ago: k.time, speed: 1 + pitch, step: 1 / (4 * float32(k.next))}
+	if choice(knobs[7], 2) == 1 {
+		grain.speed = 1 - pitch
+		grain.ago += max(-grain.speed, 0) * length
 	}
-	k.grains[k.turn] = g
+	k.grains[k.turn] = grain
 	k.turn = (k.turn + 1) % len(k.grains)
 }

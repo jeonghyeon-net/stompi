@@ -3,12 +3,12 @@ package effect
 import "testing"
 
 func TestPhaserNotches(t *testing.T) {
-	hz := spread(4000)
+	frequency := spread(4000)
 	for stages := range 6 {
-		db := response(t, "phaser", map[string]float32{"depth": 0, "feedback": 0, "spread": 0, "center": 1000, "stages": float32(stages)}, hz)
+		decibels := response(t, "phaser", map[string]float32{"depth": 0, "feedback": 0, "spread": 0, "center": 1000, "stages": float32(stages)}, frequency)
 		notches := 0
-		for i := 1; i+1 < len(db); i++ {
-			if db[i] < db[i-1] && db[i] <= db[i+1] && db[i] < -20 {
+		for i := 1; i+1 < len(decibels); i++ {
+			if decibels[i] < decibels[i-1] && decibels[i] <= decibels[i+1] && decibels[i] < -20 {
 				notches++
 			}
 		}

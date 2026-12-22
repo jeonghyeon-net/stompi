@@ -25,14 +25,14 @@ type Engine struct {
 	mono   atomic.Bool
 	gains  [2]atomic.Uint32 // of the input and the output, float32 bits
 
-	crew        crew
-	level       float32 // of the chain, which dips while it is changed
-	wet, volume float32 // follow the bypass and the mute
-	l, r, dry   [MaxFrames]float32
-	gain        [2]signal.Smooth
-	ctx         Context
-	mean, most  float32
-	loudest     float32
+	crew             crew
+	level            float32 // of the chain, which dips while it is changed
+	wet, volume      float32 // follow the bypass and the mute
+	left, right, dry [MaxFrames]float32
+	gain             [2]signal.Smooth
+	context          Context
+	mean, most       float32
+	loudest          float32
 }
 
 type change struct {
@@ -41,25 +41,25 @@ type change struct {
 }
 
 func NewEngine() *Engine {
-	e := &Engine{level: 1, wet: 1, volume: 1, gain: [2]signal.Smooth{{Value: 1}, {Value: 1}}}
-	e.SetTempo(120)
-	e.SetGains(0, 0)
-	return e
+	engine := &Engine{level: 1, wet: 1, volume: 1, gain: [2]signal.Smooth{{Value: 1}, {Value: 1}}}
+	engine.SetTempo(120)
+	engine.SetGains(0, 0)
+	return engine
 }
 
 // Use plays a chain from the next block on. With dip the sound fades out
 // and in again on the way, as when another preset is loaded; without it the
 // slots that the chains share carry on.
-func (e *Engine) Use(c *Chain, dip bool) {
-	c.remember()
-	e.next.Store(&change{c, dip})
+func (e *Engine) Use(chain *Chain, dip bool) {
+	chain.remember()
+	e.next.Store(&change{chain, dip})
 }
 
 // Quiet reports whether every block switched off in the chain to play has
 // faded out.
 func (e *Engine) Quiet() bool {
-	n := e.next.Load()
-	return n == nil || n.chain.quiet()
+	change := e.next.Load()
+	return change == nil || change.chain.quiet()
 }
 
 func (e *Engine) Bypass(on bool) { e.bypass.Store(on) }
@@ -67,7 +67,7 @@ func (e *Engine) Bypass(on bool) { e.bypass.Store(on) }
 // Mute silences the output, for the tuner.
 func (e *Engine) Mute(on bool) { e.mute.Store(on) }
 
-func (e *Engine) SetTempo(bpm float32) { e.tempo.Store(math.Float32bits(bpm)) }
+func (e *Engine) SetTempo(tempo float32) { e.tempo.Store(math.Float32bits(tempo)) }
 
 // SetMono sends the same sound, both sides added, to both outputs.
 func (e *Engine) SetMono(on bool) { e.mono.Store(on) }
@@ -88,34 +88,34 @@ func (e *Engine) Faults() uint64 { return e.faults.Load() }
 func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	defer e.measure(time.Now(), len(frames)/2)
 	signal.FlushDenormals()
-	n := min(len(frames)/2, MaxFrames)
-	l, r, dry := e.l[:n], e.r[:n], e.dry[:n]
+	count := min(len(frames)/2, MaxFrames)
+	left, right, dry := e.left[:count], e.right[:count], e.dry[:count]
 	in, out := math.Float32frombits(e.gains[0].Load()), math.Float32frombits(e.gains[1].Load())
-	for i := range l {
-		l[i] = float32(frames[2*i]) * (1.0 / (1 << 31))
+	for i := range left {
+		left[i] = float32(frames[2*i]) * (1.0 / (1 << 31))
 	}
-	listen(l)
+	listen(left)
 	var peak float32
-	for i, v := range l {
+	for i, v := range left {
 		peak = max(peak, v, -v)
-		l[i] *= e.gain[0].Next(in)
+		left[i] *= e.gain[0].Next(in)
 	}
 	e.loudest = max(e.loudest, peak)
-	copy(dry, l)
+	copy(dry, left)
 	target := float32(1)
 	next := e.next.Load()
 	changed := next != nil && next.chain != e.crew.chain
 	// a chain may also become slower while it plays, by a knob
 	if changed || next != nil && (e.level < 1 || e.crew.blocks%timed == 0) {
-		block := time.Duration(n) * time.Second / Rate
-		p := next.chain.plan(block)
+		block := time.Duration(count) * time.Second / Rate
+		plan := next.chain.plan(block)
 		switch {
-		case !changed && next.chain.slowest(e.crew.plan)-next.chain.slowest(p) < block/5:
+		case !changed && next.chain.slowest(e.crew.plan)-next.chain.slowest(plan) < block/5:
 		case e.level == 0:
-			e.crew.take(next.chain, p)
+			e.crew.take(next.chain, plan)
 			e.crew.cold = true
-		case changed && !next.dip && p.stages == 1 && e.crew.stages <= 1 && !next.chain.heavy():
-			e.crew.take(next.chain, p)
+		case changed && !next.dip && plan.stages == 1 && e.crew.stages <= 1 && !next.chain.heavy():
+			e.crew.take(next.chain, plan)
 		default:
 			target = 0
 		}
@@ -126,20 +126,20 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	const step = 1.0 / fade
 	if level := e.level; level < 1 || target < 1 {
 		// what stands still meanwhile must not hear a jump
-		for i := range l {
+		for i := range left {
 			level = towards(level, target, step)
-			l[i] *= curve(level)
+			left[i] *= curve(level)
 		}
 	}
-	e.ctx.Tempo = math.Float32frombits(e.tempo.Load())
-	stereo := e.crew.chain != nil && e.crew.process(l, r, &e.ctx)
+	e.context.Tempo = math.Float32frombits(e.tempo.Load())
+	stereo := e.crew.chain != nil && e.crew.process(left, right, &e.context)
 	if !stereo {
-		copy(r, l)
+		copy(right, left)
 	} else if e.mono.Load() {
-		for i := range l {
-			l[i] = 0.5 * (l[i] + r[i])
+		for i := range left {
+			left[i] = 0.5 * (left[i] + right[i])
 		}
-		copy(r, l)
+		copy(right, left)
 	}
 	wet, volume := float32(1), float32(1)
 	if e.bypass.Load() {
@@ -149,22 +149,22 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 		volume = 0
 	}
 	fault := false
-	for i := range l {
+	for i := range left {
 		e.level = towards(e.level, target, step)
 		e.wet = towards(e.wet, wet, step)
 		e.volume = towards(e.volume, volume, step)
 		chain, effects := curve(e.level), curve(e.wet)
 		master := curve(e.volume) * e.gain[1].Next(out)
-		for side, y := range [2]float32{l[i], r[i]} {
-			if y != y || y > 1e4 || y < -1e4 {
-				y, fault = 0, true
+		for side, output := range [2]float32{left[i], right[i]} {
+			if output != output || output > 1e4 || output < -1e4 {
+				output, fault = 0, true
 			}
-			y = master * (dry[i] + effects*(chain*y-dry[i]))
-			peak = max(peak, y, -y)
-			frames[2*i+side] = int32(limit(y) * (1 << 31))
+			output = master * (dry[i] + effects*(chain*output-dry[i]))
+			peak = max(peak, output, -output)
+			frames[2*i+side] = int32(limit(output) * (1 << 31))
 		}
 	}
-	if e.silent.Add(uint64(n)); peak > played {
+	if e.silent.Add(uint64(count)); peak > played {
 		e.silent.Store(0)
 	}
 	if fault {
@@ -173,8 +173,8 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 }
 
 // measure keeps how much of the time that a block lasts the engine took.
-func (e *Engine) measure(start time.Time, n int) {
-	share := float32(time.Since(start)) / float32(time.Second) * Rate / float32(n)
+func (e *Engine) measure(start time.Time, count int) {
+	share := float32(time.Since(start)) / float32(time.Second) * Rate / float32(count)
 	e.mean += 0.01 * (share - e.mean)
 	if e.read.Swap(false) {
 		e.most, e.loudest = 0, 0
@@ -216,22 +216,22 @@ func (e *Engine) Silence() time.Duration {
 // Input returns the loudest input since Load was last read, from 0 to 1.
 func (e *Engine) Input() float32 { return math.Float32frombits(e.input.Load()) }
 
-func towards(v, target, step float32) float32 {
-	if v < target {
-		return min(v+step, target)
+func towards(value, target, step float32) float32 {
+	if value < target {
+		return min(value+step, target)
 	}
-	return max(v-step, target)
+	return max(value-step, target)
 }
 
 // limit leaves the sound alone up to -1 dB and bends what is louder smoothly
 // towards full scale, which it never reaches.
-func limit(y float32) float32 {
+func limit(output float32) float32 {
 	const knee, room = 0.89, 0.11
-	if y > knee {
-		return knee + room*signal.Tanh((y-knee)/room)*0.999
+	if output > knee {
+		return knee + room*signal.Tanh((output-knee)/room)*0.999
 	}
-	if y < -knee {
-		return -knee - room*signal.Tanh((-y-knee)/room)*0.999
+	if output < -knee {
+		return -knee - room*signal.Tanh((-output-knee)/room)*0.999
 	}
-	return y
+	return output
 }

@@ -12,18 +12,18 @@ import (
 var centres = [...]float32{80, 160, 320, 640, 1250, 2500, 5000, 10000}
 
 func init() {
-	params := make([]Param, 0, len(centres)+1)
-	for i, hz := range centres {
-		title := fmt.Sprint(hz)
-		if hz >= 1000 {
-			title = fmt.Sprint(hz/1000, "k")
+	parameters := make([]Parameter, 0, len(centres)+1)
+	for i, frequency := range centres {
+		title := fmt.Sprint(frequency)
+		if frequency >= 1000 {
+			title = fmt.Sprint(frequency/1000, "k")
 		}
-		params = append(params, Param{Name: "band" + strconv.Itoa(i+1), Title: title, Unit: "dB", Min: -15, Max: 15})
+		parameters = append(parameters, Parameter{Name: "band" + strconv.Itoa(i+1), Title: title, Unit: "dB", Min: -15, Max: 15})
 	}
-	params = append(params, Param{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12})
+	parameters = append(parameters, Parameter{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12})
 	register(&Kind{Name: "graphic-equalizer", Title: "Graphic Equalizer", Group: "equalizer",
-		About:  "Eight sliders from the lowest string to the air",
-		Params: params, New: func() Block { return &graphic{level: signal.Smooth{Value: 1}} }})
+		About:      "Eight sliders from the lowest string to the air",
+		Parameters: parameters, New: func() Block { return &graphic{level: signal.Smooth{Value: 1}} }})
 }
 
 // graphic is bells an octave wide, of constant Q, above a shelf that takes all
@@ -33,14 +33,14 @@ type graphic struct {
 	level signal.Smooth
 }
 
-func (g *graphic) Process(x, p []float32, _ *Context) {
-	g.bands[0].aim(signal.LowShelf, 1.4*centres[0], 0.7071, p[0])
+func (g *graphic) Process(samples, knobs []float32, _ *Context) {
+	g.bands[0].aim(signal.LowShelf, 1.4*centres[0], 0.7071, knobs[0])
 	for i := 1; i < len(g.bands); i++ {
-		g.bands[i].aim(signal.Bell, centres[i], 1.4, p[i])
+		g.bands[i].aim(signal.Bell, centres[i], 1.4, knobs[i])
 	}
-	b := &g.bands
-	filtered(x, &b[0], &b[1], &b[2], &b[3], &b[4], &b[5], &b[6], &b[7])
-	g.level.Scale(x, signal.Gain(p[len(centres)]))
+	bands := &g.bands
+	filtered(samples, &bands[0], &bands[1], &bands[2], &bands[3], &bands[4], &bands[5], &bands[6], &bands[7])
+	g.level.Scale(samples, signal.Gain(knobs[len(centres)]))
 }
 
 // section is a signal.Section whose settings glide: the frequency and the Q in
@@ -55,16 +55,16 @@ type section struct {
 }
 
 // aim sets where the section glides to; the first time it goes there at once.
-func (s *section) aim(shape signal.Shape, hz, q, db float32) {
-	knobs := [3]float32{hz, q, db}
+func (s *section) aim(shape signal.Shape, frequency, quality, decibels float32) {
+	knobs := [3]float32{frequency, quality, decibels}
 	if s.ready && knobs == s.knobs {
 		return
 	}
 	s.shape, s.knobs = shape, knobs
-	s.to = [3]float32{signal.Log2(hz), signal.Log2(q), db}
+	s.to = [3]float32{signal.Log2(frequency), signal.Log2(quality), decibels}
 	if s.moving = s.ready; !s.ready {
 		s.now, s.ready = s.to, true
-		s.Set(shape.At(hz, q, db))
+		s.Set(shape.At(frequency, quality, decibels))
 	}
 }
 
@@ -86,19 +86,19 @@ func (s *section) glide(frames int) {
 
 // filtered runs a block through sections, whose curves go on in a straight line
 // for at most a slab.
-func filtered(x []float32, sections ...*section) {
+func filtered(samples []float32, sections ...*section) {
 	var all [12]*signal.Section
-	for i, s := range sections {
-		all[i] = &s.Section
+	for i, section := range sections {
+		all[i] = &section.Section
 	}
-	for len(x) > 0 {
-		n := min(slab, len(x))
-		for _, s := range sections {
-			if s.moving {
-				s.glide(n)
+	for len(samples) > 0 {
+		count := min(slab, len(samples))
+		for _, section := range sections {
+			if section.moving {
+				section.glide(count)
 			}
 		}
-		signal.Filter(x[:n], all[:len(sections)]...)
-		x = x[n:]
+		signal.Filter(samples[:count], all[:len(sections)]...)
+		samples = samples[count:]
 	}
 }

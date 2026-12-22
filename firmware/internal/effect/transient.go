@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "transient", Title: "Transient Shaper", Group: "dynamics",
 		About: "More pick or less, longer notes or shorter",
 		New:   func() Block { return linked(&transient{}) },
-		Params: []Param{
+		Parameters: []Parameter{
 			{Name: "attack", Title: "Attack", Unit: "%", Min: -100, Max: 100, Default: 60},
 			{Name: "length", Title: "Attack length", Unit: "ms", Min: 5, Max: 200, Default: 40, Log: true},
 			{Name: "sustain", Title: "Sustain", Unit: "%", Min: -100, Max: 100, Default: -70},
@@ -25,23 +25,23 @@ type transient struct {
 	level      ease
 }
 
-func (t *transient) gains(g, l, r, p []float32) {
+func (t *transient) gains(gains, left, right, knobs []float32) {
 	if !t.ready {
 		t.late, t.long, t.ready = -120, -120, true
 	}
-	release, late, long, smooth := pace(30), pace(p[1]), pace(4000), pace(1)
-	level := signal.Gain(p[3])
-	for i := range g {
-		now := ride(&t.peak, louder(l[i], r[i]), release)
+	release, late, long, smooth := pace(30), pace(knobs[1]), pace(4000), pace(1)
+	level := signal.Gain(knobs[3])
+	for i := range gains {
+		now := ride(&t.peak, louder(left[i], right[i]), release)
 		t.late = min(now, max(t.late, -80)+late*(now-t.late))
 		t.long = max(now, t.long+long*(now-t.long))
 		pick := min(now-t.late, 24)
 		ring := min(1.5*(t.long-now), 24)
-		db := p[0]/100*pick + p[2]/100*ring
-		if db > 0 {
-			db = min(db, 18) * awake(now)
+		decibels := knobs[0]/100*pick + knobs[2]/100*ring
+		if decibels > 0 {
+			decibels = min(decibels, 18) * awake(now)
 		}
-		t.gain += smooth * (db - t.gain)
-		g[i] = fromDecibels(t.gain) * t.level.next(level)
+		t.gain += smooth * (decibels - t.gain)
+		gains[i] = fromDecibels(t.gain) * t.level.next(level)
 	}
 }

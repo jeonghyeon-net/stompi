@@ -10,7 +10,7 @@ func init() {
 	register(&Kind{Name: "compressor", Title: "Studio Compressor", Group: "dynamics",
 		About: "Every control of a studio compressor",
 		New:   func() Block { return linked(&compressor{}) },
-		Params: []Param{
+		Parameters: []Parameter{
 			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -60, Max: 0, Default: -40},
 			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 4, Log: true},
 			{Name: "knee", Title: "Knee", Unit: "dB", Min: 0, Max: 60, Default: 6},
@@ -27,26 +27,26 @@ func init() {
 // should not pump the rest. The mix blends in the sound uncompressed.
 type compressor struct {
 	low                             [2]signal.StateVariable
-	hz                              glide
+	frequency                       glide
 	cut                             detector
 	threshold, slope, makeup, blend ease
 }
 
-func (c *compressor) gains(g, l, r, p []float32) {
-	attack, release := pace(p[3]), pace(p[4])
-	makeup := signal.Gain(p[6])
-	tune := c.hz.aim(p[5])
-	for i := range g {
-		if c.hz.next() || tune {
+func (c *compressor) gains(gains, left, right, knobs []float32) {
+	attack, release := pace(knobs[3]), pace(knobs[4])
+	makeup := signal.Gain(knobs[6])
+	tune := c.frequency.aim(knobs[5])
+	for i := range gains {
+		if c.frequency.next() || tune {
 			tune = false
-			hz := c.hz.hz()
-			c.low[0].Tune(hz, math.Sqrt2/2)
-			c.low[1].Tune(hz, math.Sqrt2/2)
+			frequency := c.frequency.frequency()
+			c.low[0].Tune(frequency, math.Sqrt2/2)
+			c.low[1].Tune(frequency, math.Sqrt2/2)
 		}
-		_, _, a := c.low[0].Process(l[i])
-		_, _, b := c.low[1].Process(r[i])
-		over := decibels(louder(a, b)) - c.threshold.next(p[0])
-		cut := c.cut.next(overshoot(over, c.slope.next(1-1/p[1]), p[2]), attack, release)
-		g[i] = blend(1, fromDecibels(-cut)*c.makeup.next(makeup), c.blend.next(p[7]/100))
+		_, _, a := c.low[0].Process(left[i])
+		_, _, b := c.low[1].Process(right[i])
+		over := decibels(louder(a, b)) - c.threshold.next(knobs[0])
+		cut := c.cut.next(overshoot(over, c.slope.next(1-1/knobs[1]), knobs[2]), attack, release)
+		gains[i] = blend(1, fromDecibels(-cut)*c.makeup.next(makeup), c.blend.next(knobs[7]/100))
 	}
 }

@@ -6,10 +6,10 @@ func init() {
 	register(&Kind{Name: "gated", Title: "Gated Fuzz", Group: "drive",
 		About: "Torn, spitting fuzz that shuts between notes",
 		New:   newVelcro,
-		Params: driveParams(percentKnob("fuzz", "Fuzz", 0, 60), percentKnob("starve", "Starve", 0, 55),
-			Param{Name: "gate", Title: "Gate", Unit: "dB", Min: -42, Max: -8, Default: -32},
+		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 60), percentKnob("starve", "Starve", 0, 55),
+			Parameter{Name: "gate", Title: "Gate", Unit: "dB", Min: -42, Max: -8, Default: -32},
 			percentKnob("squeal", "Squeal", 0, 0),
-			Param{Name: "pitch", Title: "Squeal pitch", Unit: "Hz", Min: 80, Max: 3000, Default: 500, Log: true})})
+			Parameter{Name: "pitch", Title: "Squeal pitch", Unit: "Hz", Min: 80, Max: 3000, Default: 500, Log: true})})
 }
 
 // velcro is a fuzz on a dying battery. Starve lifts the bias with the loudness
@@ -24,7 +24,7 @@ type velcro struct {
 	fast, slow          signal.Envelope
 	tone                section
 	gain, starve, noise signal.Smooth
-	pitch               lfo
+	pitch               oscillator
 	open                float32
 	shutter             [MaxFrames]float32
 	shut                bool
@@ -32,23 +32,23 @@ type velcro struct {
 }
 
 func newVelcro() Block {
-	g := &velcro{coupling: pole(80, 1), pitch: newLFO(500), shut: true}
-	g.fast.Times(0.001, 0.03)
-	g.slow.Times(0.02, 0.4)
-	return g
+	velcro := &velcro{coupling: pole(80, 1), pitch: newOscillator(500), shut: true}
+	velcro.fast.Times(0.001, 0.03)
+	velcro.slow.Times(0.02, 0.4)
+	return velcro
 }
 
-func (g *velcro) Process(x, p []float32, _ *Context) {
+func (g *velcro) Process(samples, knobs []float32, _ *Context) {
 	g.tone.aim(signal.LowPass, 5000, 0.7071, 0)
-	g.part(x, p)
-	g.coupling.HighPass(x)
-	gain, gate := turned(p[0], 4, 200), signal.Gain(p[2])
-	for i, v := range x {
-		e, s := g.fast.Next(v), g.slow.Next(v)
+	g.part(samples, knobs)
+	g.coupling.HighPass(samples)
+	gain, gate := turned(knobs[0], 4, 200), signal.Gain(knobs[2])
+	for i, value := range samples {
+		fast, slow := g.fast.Next(value), g.slow.Next(value)
 		// it opens at the gate and shuts 6 dB below
-		if e > gate {
+		if fast > gate {
 			g.shut = false
-		} else if 2*e < gate {
+		} else if 2*fast < gate {
 			g.shut = true
 		}
 		target := float32(1)
@@ -57,16 +57,16 @@ func (g *velcro) Process(x, p []float32, _ *Context) {
 		}
 		g.open += 0.01 * (target - g.open)
 		k := g.gain.Next(gain)
-		song := g.noise.Next(p[3]/100) * signal.Sine(g.pitch.next(p[4]*(0.5+min(4*e, 2))))
-		x[i] = k*(v-g.starve.Next(p[1]/100)*(s+0.02)) + 4*song
+		song := g.noise.Next(knobs[3]/100) * signal.Sine(g.pitch.next(knobs[4]*(0.5+min(4*fast, 2))))
+		samples[i] = k*(value-g.starve.Next(knobs[1]/100)*(slow+0.02)) + 4*song
 		g.shutter[i] = g.open
 	}
-	v := g.up(x)
-	g.half.Process(v)
-	g.down(x, v)
-	for i := range x {
-		x[i] *= g.shutter[i]
+	values := g.up(samples)
+	g.half.Process(values)
+	g.down(samples, values)
+	for i := range samples {
+		samples[i] *= g.shutter[i]
 	}
-	filtered(x, &g.tone)
-	g.join(x, p, -10)
+	filtered(samples, &g.tone)
+	g.join(samples, knobs, -10)
 }

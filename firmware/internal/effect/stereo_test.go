@@ -5,110 +5,110 @@ import "testing"
 // sides plays the left as it is and turns the right upside down.
 type sides struct{}
 
-func (sides) ProcessStereo(_, r []float32, _ []float32, _ *Context) {
-	for i := range r {
-		r[i] = -r[i]
+func (sides) ProcessStereo(_, right []float32, _ []float32, _ *Context) {
+	for i := range right {
+		right[i] = -right[i]
 	}
 }
 
 func TestStereo(t *testing.T) {
-	k := &Kind{Name: "sides"}
+	kind := &Kind{Name: "sides"}
 	before := NewSlot(1, gainKind, gain{}, true, []float32{2})
-	maker := NewSlot(2, k, wide(sides{}), true, nil)
+	maker := NewSlot(2, kind, wide(sides{}), true, nil)
 	after := NewSlot(3, gainKind, gain{}, true, []float32{3})
-	c := &Chain{Slots: []*Slot{before, maker, after}}
-	if twins := c.Twins(); len(twins) != 1 || twins[0] != after {
+	chain := &Chain{Slots: []*Slot{before, maker, after}}
+	if twins := chain.Twins(); len(twins) != 1 || twins[0] != after {
 		t.Fatalf("twins %v", twins)
 	}
 	after.Twin = gain{}
-	l, r := make([]float32, Frames), make([]float32, Frames)
+	left, right := make([]float32, Frames), make([]float32, Frames)
 	for range 20 {
-		for i := range l {
-			l[i], r[i] = 0.1, 9
+		for i := range left {
+			left[i], right[i] = 0.1, 9
 		}
-		if !c.Process(l, r, &Context{}) {
+		if !chain.Process(left, right, &Context{}) {
 			t.Fatal("not stereo")
 		}
 	}
-	if d := l[Frames-1] - 0.6; d > 1e-6 || d < -1e-6 || r[Frames-1] != -l[Frames-1] {
-		t.Errorf("left %v, right %v", l[Frames-1], r[Frames-1])
+	if d := left[Frames-1] - 0.6; d > 1e-6 || d < -1e-6 || right[Frames-1] != -left[Frames-1] {
+		t.Errorf("left %v, right %v", left[Frames-1], right[Frames-1])
 	}
-	c.Slots = c.Slots[:1]
-	if c.Process(l, r, &Context{}) {
+	chain.Slots = chain.Slots[:1]
+	if chain.Process(left, right, &Context{}) {
 		t.Error("stereo without a block that makes it")
 	}
 }
 
 // Mono sends both sides to both outputs, which here cancel.
 func TestEngineMono(t *testing.T) {
-	e := NewEngine()
-	e.Use(&Chain{Slots: []*Slot{NewSlot(1, &Kind{}, wide(sides{}), true, nil)}}, false)
+	engine := NewEngine()
+	engine.Use(&Chain{Slots: []*Slot{NewSlot(1, &Kind{}, wide(sides{}), true, nil)}}, false)
 	var phase float64
 	last := func() []int32 {
-		var b []int32
+		var frames []int32
 		for range 20 {
-			b = block(Frames, &phase, 0.2)
-			e.Run(b, func([]float32) {})
+			frames = block(Frames, &phase, 0.2)
+			engine.Run(frames, func([]float32) {})
 		}
-		return b
+		return frames
 	}
-	if b := last(); b[0] == 0 || b[0] != -b[1] {
-		t.Errorf("stereo %d %d", b[0], b[1])
+	if frames := last(); frames[0] == 0 || frames[0] != -frames[1] {
+		t.Errorf("stereo %d %d", frames[0], frames[1])
 	}
-	e.SetMono(true)
-	if b := last(); b[0] != 0 || b[1] != 0 {
-		t.Errorf("mono %d %d", b[0], b[1])
+	engine.SetMono(true)
+	if frames := last(); frames[0] != 0 || frames[1] != 0 {
+		t.Errorf("mono %d %d", frames[0], frames[1])
 	}
 }
 
 // parting makes a sound stereo from a frame on, for a while.
 type parting struct{ frame, from, to int }
 
-func (p *parting) ProcessStereo(_, r []float32, _ []float32, _ *Context) {
-	for i := range r {
+func (p *parting) ProcessStereo(_, right []float32, _ []float32, _ *Context) {
+	for i := range right {
 		if p.frame++; p.frame > p.from && p.frame <= p.to {
-			r[i] *= 0.5
+			right[i] *= 0.5
 		}
 	}
 }
 
 // counted is an amp that knows how much it played.
 type counted struct {
-	*amp
+	*neuralAmpModeler
 	frames int
 }
 
-func (c *counted) Process(x, p []float32, ctx *Context) {
-	c.frames += len(x)
-	c.amp.Process(x, p, ctx)
+func (c *counted) Process(samples, knobs []float32, context *Context) {
+	c.frames += len(samples)
+	c.neuralAmpModeler.Process(samples, knobs, context)
 }
 
-func (c *counted) wake(from Block) { c.amp.wake(from.(*amp)) }
+func (c *counted) wake(from Block) { c.neuralAmpModeler.wake(from.(*neuralAmpModeler)) }
 
 // A twin rests while both sides are the same, and nobody hears it.
 func TestTwinRests(t *testing.T) {
-	k, block := a2(t)
-	_, right := a2(t)
-	_, reference := a2(t)
-	twin := &counted{amp: right.(*amp)}
+	kind, block := architecture2(t)
+	_, right := architecture2(t)
+	_, reference := architecture2(t)
+	twin := &counted{neuralAmpModeler: right.(*neuralAmpModeler)}
 	const from, to, all = 200 * Frames, 400 * Frames, 2*Rate + 400*Frames
-	slot := NewSlot(2, k, block, true, nil)
+	slot := NewSlot(2, kind, block, true, nil)
 	slot.Twin = twin
-	c := &Chain{Slots: []*Slot{NewSlot(1, &Kind{}, wide(&parting{from: from, to: to}), true, nil), slot}}
-	in, parted, ctx := guitar(float64(all)/Rate, 110), &parting{from: from, to: to}, &Context{Tempo: 120}
+	chain := &Chain{Slots: []*Slot{NewSlot(1, &Kind{}, wide(&parting{from: from, to: to}), true, nil), slot}}
+	in, parted, context := guitar(float64(all)/Rate, 110), &parting{from: from, to: to}, &Context{Tempo: 120}
 	for at := 0; at+Frames <= all; at += Frames {
-		var l, r, want [Frames]float32
-		copy(l[:], in[at:])
+		var left, right, want [Frames]float32
+		copy(left[:], in[at:])
 		copy(want[:], in[at:])
-		c.Process(l[:], r[:], ctx)
+		chain.Process(left[:], right[:], context)
 		parted.ProcessStereo(nil, want[:], nil, nil)
-		reference.Process(want[:], k.Defaults(), ctx)
+		reference.Process(want[:], kind.Defaults(), context)
 		if at < 20*Frames { // in which the slots fade in
 			continue
 		}
-		for i := range r {
-			if d := r[i] - want[i]; d > 1e-4 || d < -1e-4 {
-				t.Fatalf("frame %d is %v, not %v", at+i, r[i], want[i])
+		for i := range right {
+			if d := right[i] - want[i]; d > 1e-4 || d < -1e-4 {
+				t.Fatalf("frame %d is %v, not %v", at+i, right[i], want[i])
 			}
 		}
 	}

@@ -4,9 +4,9 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "reverse", Title: "Reverse Delay", Group: "delay",
-		About:  "Phrases that come back backwards",
-		New:    newReverse,
-		Params: echoKnobs(600, 35, 65, cutKnobs(40, 9000, percentKnob("swell", "Swell", 0, 40))...)})
+		About:      "Phrases that come back backwards",
+		New:        newReverse,
+		Parameters: echoKnobs(600, 35, 65, cutKnobs(40, 9000, percentKnob("swell", "Swell", 0, 40))...)})
 }
 
 // reverse plays each stretch of the sound backwards once it is over. Two heads
@@ -28,34 +28,34 @@ func (b *back) read(line *signal.Delay) float32 {
 		return 0
 	}
 	edge := min(b.at, b.length-b.at)
-	y := line.At(1 + 2*b.at)
+	output := line.At(1 + 2*b.at)
 	if edge < b.fade {
-		y *= curve(float32(edge) / float32(b.fade))
+		output *= curve(float32(edge) / float32(b.fade))
 	}
 	b.at++
-	return y
+	return output
 }
 
 func newReverse() Block {
 	return &reverse{line: newLine(4)}
 }
 
-func (r *reverse) Process(x, p []float32, c *Context) {
-	if r.asleep(x, x, p, c) {
+func (r *reverse) Process(samples, knobs []float32, context *Context) {
+	if r.asleep(samples, samples, knobs, context) {
 		return
 	}
-	r.tune(p[4], p[5])
-	for i, in := range x {
+	r.tune(knobs[4], knobs[5])
+	for i, in := range samples {
 		if r.left == 0 {
 			r.left = int(r.time)
-			fade := max(int(r.time*p[6]/100), min(Rate/200, r.left/2))
+			fade := max(int(r.time*knobs[6]/100), min(Rate/200, r.left/2))
 			r.turn = 1 - r.turn
 			r.heads[r.turn] = back{length: r.left + fade, fade: fade}
 		}
 		r.left--
 		y := r.heads[0].read(r.line) + r.heads[1].read(r.line)
 		r.line.Write(signal.Bound(r.cut(in + r.back()*y)))
-		x[i] = r.mix(in, y)
+		samples[i] = r.mix(in, y)
 	}
-	r.update(len(x))
+	r.update(len(samples))
 }

@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "tremolo", Title: "Tremolo", Group: "modulation",
 		About: "Volume that pulses, soft or square",
 		New:   func() Block { return wide(newTremolo()) },
-		Params: []Param{
+		Parameters: []Parameter{
 			sweepRate(0.2, 20, 5),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 85),
@@ -16,8 +16,8 @@ func init() {
 		}})
 	register(&Kind{Name: "harmonic", Title: "Harmonic Tremolo", Group: "modulation",
 		About: "Lows and highs take turns, soft and swirling",
-		New:   func() Block { return wide(&harmonic{lfo: newLFO(3.5)}) },
-		Params: []Param{
+		New:   func() Block { return wide(&harmonic{oscillator: newOscillator(3.5)}) },
+		Parameters: []Parameter{
 			sweepRate(0.2, 20, 3.5),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 90),
@@ -34,30 +34,30 @@ func init() {
 // strike. The width is how much of a period the first half takes. The edges
 // are rounded off in about 3 ms.
 type tremolo struct {
-	lfo   lfo
-	knobs eased
-	sides [2]struct {
+	oscillator oscillator
+	knobs      eased
+	sides      [2]struct {
 		lamp   lamp
 		edge   [2][2]float32
 		halves halves
 	}
 }
 
-func newTremolo() *tremolo { return &tremolo{lfo: newLFO(5)} }
+func newTremolo() *tremolo { return &tremolo{oscillator: newOscillator(5)} }
 
-func (t *tremolo) ProcessStereo(l, r, p []float32, c *Context) {
-	hz := sweepTarget(p[0], p[1], c)
-	for len(l) > 0 {
-		n := min(len(l), span)
-		phase, k := t.lfo.span(hz, n), t.knobs.span(p)
-		for s, x := range [2][]float32{l[:n], r[:n]} {
+func (t *tremolo) ProcessStereo(left, right, knobs []float32, context *Context) {
+	frequency := sweepTarget(knobs[0], knobs[1], context)
+	for len(left) > 0 {
+		count := min(len(left), span)
+		phase, smoothed := t.oscillator.span(frequency, count), t.knobs.span(knobs)
+		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &t.sides[s]
-			at := bent(phase+float32(s)*k[5]/200, k[4]/100)
+			at := bent(phase+float32(s)*smoothed[5]/200, smoothed[4]/100)
 			wave := signal.Sine(at)
-			light := side.lamp.next(0.5+0.5*wave, t.lfo.hz.Value*float32(n))
+			light := side.lamp.next(0.5+0.5*wave, t.oscillator.frequency.Value*float32(count))
 			low := squash(wave)
 			high := low
-			switch choice(p[3], 6) {
+			switch choice(knobs[3], 6) {
 			case 1:
 				high = -low
 			case 2:
@@ -77,14 +77,14 @@ func (t *tremolo) ProcessStereo(l, r, p []float32, c *Context) {
 				high = low
 			}
 			for j, m := range [2]float32{low, high} {
-				e := &side.edge[j]
-				e[0] += 0.2 * (m - e[0])
-				e[1] += 0.2 * (e[0] - e[1])
-				side.halves.gain[j].to((1+0.003*k[2])*swell(e[1], k[2]/100), n)
+				edge := &side.edge[j]
+				edge[0] += 0.2 * (m - edge[0])
+				edge[1] += 0.2 * (edge[0] - edge[1])
+				side.halves.gain[j].to((1+0.003*smoothed[2])*swell(edge[1], smoothed[2]/100), count)
 			}
-			side.halves.process(x, 800)
+			side.halves.process(samples, 800)
 		}
-		l, r = l[n:], r[n:]
+		left, right = left[count:], right[count:]
 	}
 }
 
@@ -94,43 +94,43 @@ type halves struct {
 	gain  [2]slide
 }
 
-func (b *halves) process(x []float32, hz float32) {
+func (b *halves) process(samples []float32, frequency float32) {
 	// Q 0.5: the low pass less the high pass is an allpass, so the bands sum flat
-	b.split.Tune(hz, 0.5)
-	for i, v := range x {
+	b.split.Tune(frequency, 0.5)
+	for i, v := range samples {
 		low, _, high := b.split.Process(v)
-		x[i] = low*b.gain[0].next() - high*b.gain[1].next()
+		samples[i] = low*b.gain[0].next() - high*b.gain[1].next()
 	}
 }
 
 // squash bends a sine towards a square, as tanh(s) / tanh(1).
-func squash(s float32) float32 { return signal.Tanh(s) * 1.31304 }
+func squash(sample float32) float32 { return signal.Tanh(sample) * 1.31304 }
 
-// swell is the level at m from -1 to 1: 1 at the top and 1 - depth at the
+// swell is the gain of an oscillator from -1 to 1: 1 at the top and 1 - depth at the
 // bottom.
-func swell(m, depth float32) float32 { return 1 - depth*(1-m)*0.5 }
+func swell(level, depth float32) float32 { return 1 - depth*(1-level)*0.5 }
 
 // harmonic turns the lows up while it turns the highs down, and back, as old
 // valve amps did: it sways between dark and bright.
 type harmonic struct {
-	lfo   lfo
-	knobs eased
-	sides [2]halves
+	oscillator oscillator
+	knobs      eased
+	sides      [2]halves
 }
 
-func (h *harmonic) ProcessStereo(l, r, p []float32, c *Context) {
-	hz := sweepTarget(p[0], p[1], c)
-	for len(l) > 0 {
-		n := min(len(l), span)
-		phase, k := h.lfo.span(hz, n), h.knobs.span(p)
-		balance := k[5] / 100
-		for s, x := range [2][]float32{l[:n], r[:n]} {
-			wave := squash(signal.Sine(bent(phase+float32(s)*k[6]/200, k[4]/100)))
-			b := &h.sides[s]
-			b.gain[0].to((1+0.004*k[2])*swell(wave, k[2]/100)*min(1, 1-balance), n)
-			b.gain[1].to((1+0.004*k[2])*swell(-wave, k[2]/100)*min(1, 1+balance), n)
-			b.process(x, k[3])
+func (h *harmonic) ProcessStereo(left, right, knobs []float32, context *Context) {
+	frequency := sweepTarget(knobs[0], knobs[1], context)
+	for len(left) > 0 {
+		count := min(len(left), span)
+		phase, smoothed := h.oscillator.span(frequency, count), h.knobs.span(knobs)
+		balance := smoothed[5] / 100
+		for s, samples := range [2][]float32{left[:count], right[:count]} {
+			wave := squash(signal.Sine(bent(phase+float32(s)*smoothed[6]/200, smoothed[4]/100)))
+			halves := &h.sides[s]
+			halves.gain[0].to((1+0.004*smoothed[2])*swell(wave, smoothed[2]/100)*min(1, 1-balance), count)
+			halves.gain[1].to((1+0.004*smoothed[2])*swell(-wave, smoothed[2]/100)*min(1, 1+balance), count)
+			halves.process(samples, smoothed[3])
 		}
-		l, r = l[n:], r[n:]
+		left, right = left[count:], right[count:]
 	}
 }

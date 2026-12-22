@@ -6,46 +6,46 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
-// leveller turns the sound up and down. gains sets g to the gain of each
+// leveller turns the sound up and down. gains finds the gain of each
 // frame, from both sides, which are the same slice in mono.
 type leveller interface {
-	gains(g, l, r, p []float32)
+	gains(gains, left, right, knobs []float32)
 }
 
 // voiced is a leveller that does more to a side than turn it up and down.
 type voiced interface {
-	voice(side int, x, g, p []float32)
+	voice(side int, samples, gains, knobs []float32)
 }
 
 // linked makes a block of a leveller that gives both sides the same gain, so
 // that the image does not move.
-func linked(v leveller) Block { return &link{leveller: v} }
+func linked(leveller leveller) Block { return &link{leveller: leveller} }
 
 type link struct {
 	leveller
 	gain [MaxFrames]float32
 }
 
-func (b *link) Process(x, p []float32, _ *Context) {
-	g := b.gain[:len(x)]
-	b.gains(g, x, x, p)
-	b.apply(0, x, g, p)
+func (b *link) Process(samples, knobs []float32, _ *Context) {
+	gains := b.gain[:len(samples)]
+	b.gains(gains, samples, samples, knobs)
+	b.apply(0, samples, gains, knobs)
 }
 
-func (b *link) ProcessStereo(l, r, p []float32, _ *Context) {
-	g := b.gain[:len(l)]
-	b.gains(g, l, r, p)
-	b.apply(0, l, g, p)
-	b.apply(1, r, g, p)
+func (b *link) ProcessStereo(left, right, knobs []float32, _ *Context) {
+	gains := b.gain[:len(left)]
+	b.gains(gains, left, right, knobs)
+	b.apply(0, left, gains, knobs)
+	b.apply(1, right, gains, knobs)
 }
 
-func (b *link) apply(side int, x, g, p []float32) {
-	if v, ok := b.leveller.(voiced); ok {
-		v.voice(side, x, g, p)
+func (b *link) apply(side int, samples, gains, knobs []float32) {
+	if voiced, ok := b.leveller.(voiced); ok {
+		voiced.voice(side, samples, gains, knobs)
 		return
 	}
-	for i := range x {
-		x[i] *= g[i]
+	for i := range samples {
+		samples[i] *= gains[i]
 	}
 }
 
@@ -63,27 +63,29 @@ func (e *ease) next(target float32) float32 {
 }
 
 // louder returns the level of the louder side.
-func louder(l, r float32) float32 { return max(l, -l, r, -r) }
+func louder(left, right float32) float32 { return max(left, -left, right, -right) }
 
 // decibels returns a level in dB, -120 at the least.
-func decibels(x float32) float32 { return 6.0206 * signal.Log2(max(x, 1e-6)) }
+func decibels(sample float32) float32 { return 6.0206 * signal.Log2(max(sample, 1e-6)) }
 
 // fromDecibels is signal.DB, cheap enough for every frame.
-func fromDecibels(db float32) float32 { return signal.Exp2(db * (1 / 6.0206)) }
+func fromDecibels(decibels float32) float32 { return signal.Exp2(decibels * (1 / 6.0206)) }
 
 // ride follows the peaks of a wave, down at the release, and returns them in dB.
-func ride(peak *float32, x, release float32) float32 {
-	*peak = max(x, *peak-release**peak)
+func ride(peak *float32, sample, release float32) float32 {
+	*peak = max(sample, *peak-release**peak)
 	return decibels(*peak)
 }
 
 // pace returns the step of a frame towards a target that gets 63% of the way
-// in ms.
-func pace(ms float32) float32 { return 1 - float32(math.Exp(-1000/float64(ms*Rate))) }
+// in milliseconds.
+func pace(milliseconds float32) float32 {
+	return 1 - float32(math.Exp(-1000/float64(milliseconds*Rate)))
+}
 
 // awake falls from 1 at -54 dB to 0 at -72 dB: what makes quiet sounds louder
 // leaves the hiss of a guitar at rest alone.
-func awake(db float32) float32 { return min(max((db+72)/18, 0), 1) }
+func awake(decibels float32) float32 { return min(max((decibels+72)/18, 0), 1) }
 
 // overshoot returns how far to turn down what is over the threshold, all in dB,
 // with a soft knee. slope is 1 - 1/ratio.
@@ -104,8 +106,8 @@ func overshoot(over, slope, knee float32) float32 {
 // and analysis" (Journal of the AES, 2012).
 type detector struct{ held, now float32 }
 
-func (f *detector) next(x, attack, release float32) float32 {
-	f.held = max(x, f.held+release*(x-f.held))
+func (f *detector) next(sample, attack, release float32) float32 {
+	f.held = max(sample, f.held+release*(sample-f.held))
 	f.now += attack * (f.held - f.now)
 	return f.now
 }

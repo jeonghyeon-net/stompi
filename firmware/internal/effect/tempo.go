@@ -8,10 +8,10 @@ var Notes = []string{"free", "1/1", "1/2", "1/2.", "1/2t", "1/4", "1/4.", "1/4t"
 var beats = []float32{0, 4, 2, 3, 4.0 / 3, 1, 1.5, 2.0 / 3, 0.5, 0.75, 1.0 / 3, 0.25, 0.375, 1.0 / 6, 1.25}
 
 // Seconds returns how long a note of Notes is at the tempo, or 0 for free.
-func Seconds(note float32, c *Context) float32 {
+func Seconds(note float32, context *Context) float32 {
 	i := int(note + 0.5)
-	if i <= 0 || i >= len(beats) || c.Tempo <= 0 {
+	if i <= 0 || i >= len(beats) || context.Tempo <= 0 {
 		return 0
 	}
-	return beats[i] * 60 / c.Tempo
+	return beats[i] * 60 / context.Tempo
 }

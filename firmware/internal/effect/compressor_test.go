@@ -6,32 +6,32 @@ import (
 )
 
 func TestCompressorCurve(t *testing.T) {
-	k := Find("compressor")
+	kind := Find("compressor")
 	values := map[string]float32{"threshold": -20, "ratio": 4, "knee": 0, "attack": 1, "release": 1000, "makeup": 0}
-	for _, db := range []float64{-40, -25, -20, -10, 0} {
-		amplitude := math.Pow(10, db/20)
-		out := settled(k, 1000, amplitude, values)
-		want := db
-		if db > -20 {
-			want = -20 + (db+20)/4
+	for _, decibels := range []float64{-40, -25, -20, -10, 0} {
+		amplitude := math.Pow(10, decibels/20)
+		out := settled(kind, 1000, amplitude, values)
+		want := decibels
+		if decibels > -20 {
+			want = -20 + (decibels+20)/4
 		}
 		if got := 20 * math.Log10(peak(out)); math.Abs(got-want) > 0.3 {
-			t.Errorf("a sine peaking at %v dB comes out at %.2f dB, not %.2f", db, got, want)
+			t.Errorf("a sine peaking at %v dB comes out at %.2f dB, not %.2f", decibels, got, want)
 		}
 	}
 	// the knee rounds the corner: at the threshold, it takes off an eighth
 	// of the knee times 1 - 1/ratio
 	values["knee"] = 12
-	out := settled(k, 1000, 0.1, values)
+	out := settled(kind, 1000, 0.1, values)
 	if got, want := 20*math.Log10(peak(out)), -20-12.0/8*(1-1.0/4); math.Abs(got-want) > 0.3 {
 		t.Errorf("in the knee: %.2f dB, not %.2f", got, want)
 	}
 }
 
 func TestCompressorTimes(t *testing.T) {
-	k := Find("compressor")
-	b := k.New()
-	c := b.(*link).leveller.(*compressor)
+	kind := Find("compressor")
+	block := kind.New()
+	compressor := block.(*link).leveller.(*compressor)
 	// a sine that steps from -40 dB to 0 dB, which the threshold at -20 dB and a ratio
 	// of 20 take 19 dB off, then back
 	in := sine(3000, 1, 2*Rate)
@@ -42,9 +42,9 @@ func TestCompressorTimes(t *testing.T) {
 	}
 	var cut []float32
 	values := map[string]float32{"threshold": -20, "ratio": 20, "knee": 0, "attack": 10, "release": 200}
-	play(b, k, in, func(n int, p []float32) {
-		with(k, values)(n, p)
-		cut = append(cut, c.cut.now)
+	play(block, kind, in, func(frame int, knobs []float32) {
+		with(kind, values)(frame, knobs)
+		cut = append(cut, compressor.cut.now)
 	})
 	final := float32(19)
 	crossing := func(from int, above bool, level float32) float64 {
@@ -55,10 +55,10 @@ func TestCompressorTimes(t *testing.T) {
 		}
 		return math.Inf(1)
 	}
-	if ms := crossing(Rate/2, true, final*(1-1/math.E)); math.Abs(ms-10) > 1.5 {
-		t.Errorf("it takes %.1f ms, not 10, to reach 63%% of its cut", ms)
+	if milliseconds := crossing(Rate/2, true, final*(1-1/math.E)); math.Abs(milliseconds-10) > 1.5 {
+		t.Errorf("it takes %.1f ms, not 10, to reach 63%% of its cut", milliseconds)
 	}
-	if ms := crossing(Rate, false, final/math.E); math.Abs(ms-210) > 20 {
-		t.Errorf("it takes %.1f ms, not about 210, to let go of 63%% of its cut", ms)
+	if milliseconds := crossing(Rate, false, final/math.E); math.Abs(milliseconds-210) > 20 {
+		t.Errorf("it takes %.1f ms, not about 210, to let go of 63%% of its cut", milliseconds)
 	}
 }

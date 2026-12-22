@@ -9,7 +9,7 @@ import (
 func init() {
 	register(&Kind{Name: "shifter", Title: "Pitch Shifter", Group: "pitch",
 		About: "Moves whole chords by up to two octaves",
-		New:   newShifter, Params: []Param{
+		New:   newShifter, Parameters: []Parameter{
 			{Name: "shift", Title: "Shift", Unit: "semitones", Min: -24, Max: 24, Default: 7},
 			{Name: "fine", Title: "Fine", Unit: "cents", Min: -100, Max: 100},
 			percentKnob("mix", "Mix", 0, 50),
@@ -27,7 +27,7 @@ type shifter struct {
 	line            *signal.Delay
 	semitones       signal.Smooth
 	low             signal.StateVariable
-	hz              float32 // log2, smoothed
+	frequency       float32 // log2, smoothed
 	delay           float32
 	wet, dry, again signal.Smooth
 	started         bool
@@ -37,26 +37,26 @@ func newShifter() Block {
 	return &shifter{tape: newPitchTape(), line: signal.NewDelay(Rate/2 + MaxFrames)}
 }
 
-func (s *shifter) Process(x, p []float32, _ *Context) {
-	semitones := float32(math.Round(float64(p[0]))) + p[1]/100
-	delay := p[4]*Rate/1000 + 1
-	wet, dry := balance(p[2])
+func (s *shifter) Process(samples, knobs []float32, _ *Context) {
+	semitones := float32(math.Round(float64(knobs[0]))) + knobs[1]/100
+	delay := knobs[4]*Rate/1000 + 1
+	wet, dry := balance(knobs[2])
 	if !s.started {
 		s.started = true
-		s.semitones.Value, s.hz, s.delay = semitones, octaves(p[3]), delay
+		s.semitones.Value, s.frequency, s.delay = semitones, octaves(knobs[3]), delay
 		s.wet.Value, s.dry.Value = wet, dry
 	}
-	s.hz += settle(0.0016, len(x)) * (octaves(p[3]) - s.hz)
-	s.low.Tune(hertz(s.hz), 0.707)
+	s.frequency += settle(0.0016, len(samples)) * (octaves(knobs[3]) - s.frequency)
+	s.low.Tune(hertz(s.frequency), 0.707)
 	s.tape.tune(ratio(s.semitones.Value))
-	for i, in := range x {
+	for i, in := range samples {
 		s.delay += min(max(0.0005*(delay-s.delay), -0.5), 0.5)
-		s.tape.write(in + s.again.Next(p[5]/100)*signal.Tanh(s.line.Read(s.delay)))
-		y, _, _ := s.low.Process(s.head.next(&s.tape, ratio(s.semitones.Next(semitones))))
-		s.line.Write(y)
+		s.tape.write(in + s.again.Next(knobs[5]/100)*signal.Tanh(s.line.Read(s.delay)))
+		output, _, _ := s.low.Process(s.head.next(&s.tape, ratio(s.semitones.Next(semitones))))
+		s.line.Write(output)
 		if s.delay > 1.5 {
-			y = s.line.Read(s.delay)
+			output = s.line.Read(s.delay)
 		}
-		x[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*y
+		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*output
 	}
 }

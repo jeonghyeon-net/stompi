@@ -10,7 +10,7 @@ func init() {
 	register(&Kind{Name: "rotary", Title: "Rotary Speaker", Group: "modulation",
 		About: "A horn and a drum turning in a cabinet",
 		New:   func() Block { return wide(newRotary()) },
-		Params: []Param{
+		Parameters: []Parameter{
 			switchKnob("speed", "Speed", 1, "slow", "fast", "brake"),
 			{Name: "slow", Title: "Slow", Unit: "Hz", Min: 0.2, Max: 3, Default: 0.8, Log: true},
 			{Name: "fast", Title: "Fast", Unit: "Hz", Min: 3, Max: 12, Default: 6.7, Log: true},
@@ -35,8 +35,8 @@ type rotary struct {
 	split  [2]signal.StateVariable
 	rotors [2]struct { // the horn and the drum
 		signal.Oscillator
-		hz    float32
-		sides [2]struct {
+		frequency float32
+		sides     [2]struct {
 			line           *signal.Delay
 			low            signal.Allpass
 			at, tone, gain slide
@@ -48,57 +48,57 @@ type rotary struct {
 var arms = [2]float32{19, 15}
 
 func newRotary() *rotary {
-	t := &rotary{}
-	for i := range t.rotors {
-		for s := range t.rotors[i].sides {
-			t.rotors[i].sides[s].line = signal.NewDelay(64)
+	rotary := &rotary{}
+	for i := range rotary.rotors {
+		for s := range rotary.rotors[i].sides {
+			rotary.rotors[i].sides[s].line = signal.NewDelay(64)
 		}
 	}
-	for s := range t.split {
-		t.split[s].Tune(800, 0.5)
+	for s := range rotary.split {
+		rotary.split[s].Tune(800, 0.5)
 	}
-	return t
+	return rotary
 }
 
-func (t *rotary) ProcessStereo(l, r, p []float32, _ *Context) {
-	for len(l) > 0 {
-		n := min(len(l), span)
-		k := t.knobs.span(p)
-		hz := [3]float32{k[1], k[2], 0}[choice(p[0], 3)]
-		drive := signal.Exp2(k[7] / 16)
+func (t *rotary) ProcessStereo(left, right, knobs []float32, _ *Context) {
+	for len(left) > 0 {
+		count := min(len(left), span)
+		smoothed := t.knobs.span(knobs)
+		frequency := [3]float32{smoothed[1], smoothed[2], 0}[choice(knobs[0], 3)]
+		drive := signal.Exp2(smoothed[7] / 16)
 		level := 0.8 / float32(math.Sqrt(float64(drive)))
 		for i := range t.rotors {
-			o := &t.rotors[i]
-			o.hz += min(1, float32(n)/(Rate*0.4*k[3])*[2]float32{1, 0.25}[i]) * (hz*[2]float32{1, 0.86}[i] - o.hz)
-			phase := o.Next(o.hz * float32(n))
+			rotor := &t.rotors[i]
+			rotor.frequency += min(1, float32(count)/(Rate*0.4*smoothed[3])*[2]float32{1, 0.25}[i]) * (frequency*[2]float32{1, 0.86}[i] - rotor.frequency)
+			phase := rotor.Next(rotor.frequency * float32(count))
 			if i == 1 {
 				phase = 1 - phase // the drum turns the other way
 			}
-			loud := min(1, 1+k[4]/100*[2]float32{1, -1}[i])
-			arm, far := arms[i], k[5]
-			for s := range o.sides {
-				side := &o.sides[s]
-				facing := signal.Sine(phase + 0.25 + float32(s)*k[6]/200)
+			loud := min(1, 1+smoothed[4]/100*[2]float32{1, -1}[i])
+			arm, far := arms[i], smoothed[5]
+			for s := range rotor.sides {
+				side := &rotor.sides[s]
+				facing := signal.Sine(phase + 0.25 + float32(s)*smoothed[6]/200)
 				away := float32(math.Sqrt(float64(far*far + arm*arm - 2*far*arm*facing)))
-				side.at.to(1+(away-far+arm)*Rate/34300, n)
-				side.gain.to(loud*(0.65+(0.2+6/far)*facing)*far/away, n)
-				side.tone.to(signal.AllpassGain([2]float32{4500, 1500}[i]*signal.Exp2((0.8+32/far)*facing)), n)
+				side.at.to(1+(away-far+arm)*Rate/34300, count)
+				side.gain.to(loud*(0.65+(0.2+6/far)*facing)*far/away, count)
+				side.tone.to(signal.AllpassGain([2]float32{4500, 1500}[i]*signal.Exp2((0.8+32/far)*facing)), count)
 			}
 		}
-		for s, x := range [2][]float32{l[:n], r[:n]} {
+		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			horn, drum := &t.rotors[0].sides[s], &t.rotors[1].sides[s]
 			gain := &t.gain[s]
-			gain.to(drive, level, n)
+			gain.to(drive, level, count)
 			var doubled [2 * span]float32
-			for i := range x {
-				x[i] *= gain.dry.next()
+			for i := range samples {
+				samples[i] *= gain.dry.next()
 			}
-			t.drive[s].Up(doubled[:], x)
-			for i, v := range doubled[:2*n] {
+			t.drive[s].Up(doubled[:], samples)
+			for i, v := range doubled[:2*count] {
 				doubled[i] = signal.Tanh(v)
 			}
-			t.drive[s].Down(x, doubled[:])
-			for i, v := range x {
+			t.drive[s].Down(samples, doubled[:])
+			for i, v := range samples {
 				v *= gain.wet.next()
 				low, _, high := t.split[s].Process(v)
 				horn.line.Write(-high)
@@ -106,9 +106,9 @@ func (t *rotary) ProcessStereo(l, r, p []float32, _ *Context) {
 				h, d := horn.line.Read(horn.at.next()), drum.line.Read(drum.at.next())
 				h = 0.5 * (h + horn.low.Process(h, horn.tone.next()))
 				d = 0.5 * (d + drum.low.Process(d, drum.tone.next()))
-				x[i] = 1.6*h*horn.gain.next() + d*drum.gain.next()
+				samples[i] = 1.6*h*horn.gain.next() + d*drum.gain.next()
 			}
 		}
-		l, r = l[n:], r[n:]
+		left, right = left[count:], right[count:]
 	}
 }

@@ -337,7 +337,7 @@ func TestOldPreset(t *testing.T) {
 	if _, err := rig.slot(block); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(effect.Find("neural-amp-modeler").Params); len(block.Values) != n || block.Values[0] != 3 {
+	if n := len(effect.Find("neural-amp-modeler").Parameters); len(block.Values) != n || block.Values[0] != 3 {
 		t.Errorf("values %v of %d knobs", block.Values, n)
 	}
 }

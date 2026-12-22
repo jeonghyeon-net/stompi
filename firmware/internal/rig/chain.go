@@ -86,7 +86,7 @@ func (r *Rig) Set(_ context.Context, request *proto.SetRequest) (*emptypb.Empty,
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	slot := r.chain.Slot(request.Id)
-	if slot == nil || int(request.Param) >= len(slot.Kind.Params) {
+	if slot == nil || int(request.Param) >= len(slot.Kind.Parameters) {
 		return service.Answer(errors.New("no such knob"))
 	}
 	before := slot.Get(int(request.Param))
@@ -224,8 +224,8 @@ func (r *Rig) slot(block *proto.Block) (*effect.Slot, error) {
 	if kind == nil {
 		return nil, fmt.Errorf("no kind %q", block.Kind)
 	}
-	for i := len(block.Values); i < len(kind.Params); i++ { // the kind may have got more since it was saved
-		block.Values = append(block.Values, kind.Params[i].Default)
+	for i := len(block.Values); i < len(kind.Parameters); i++ { // the kind may have got more since it was saved
+		block.Values = append(block.Values, kind.Parameters[i].Default)
 	}
 	return effect.NewSlot(block.Id, kind, r.block(kind, block.File), block.On, block.Values), nil
 }

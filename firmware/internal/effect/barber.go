@@ -5,8 +5,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "barber", Title: "Endless Phaser", Group: "modulation",
 		About: "A phaser that rises or falls forever",
-		New:   func() Block { return wide(&barber{lfo: newLFO(0.3)}) },
-		Params: []Param{
+		New:   func() Block { return wide(&barber{oscillator: newOscillator(0.3)}) },
+		Parameters: []Parameter{
 			sweepRate(0.02, 5, 0.3),
 			sweepSync,
 			switchKnob("direction", "Direction", 0, "up", "down", "apart"),
@@ -23,57 +23,57 @@ func init() {
 // "Barberpole Phasing and Flanging Illusions", DAFx-15. Apart, the left goes
 // up while the right goes down.
 type barber struct {
-	lfo   lfo
-	knobs eased
-	pole  [2]signal.Oscillator
-	sides [2]struct {
+	oscillator oscillator
+	knobs      eased
+	pole       [2]signal.Oscillator
+	sides      [2]struct {
 		filters [8]signal.StateVariable
 		gains   [8]slide
 		level   slide
 	}
 }
 
-func (b *barber) ProcessStereo(l, r, p []float32, c *Context) {
-	hz := sweepTarget(p[0], p[1], c)
-	for len(l) > 0 {
-		n := min(len(l), span)
-		k := b.knobs.span(p)
-		b.lfo.span(hz, n)
-		depth, peak := k[3]/100, k[4]/100
-		q := 1.4 / k[5]
-		for s, x := range [2][]float32{l[:n], r[:n]} {
+func (b *barber) ProcessStereo(left, right, knobs []float32, context *Context) {
+	frequency := sweepTarget(knobs[0], knobs[1], context)
+	for len(left) > 0 {
+		count := min(len(left), span)
+		smoothed := b.knobs.span(knobs)
+		b.oscillator.span(frequency, count)
+		depth, peak := smoothed[3]/100, smoothed[4]/100
+		quality := 1.4 / smoothed[5]
+		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &b.sides[s]
 			// a period moves each notch to the next, a quarter of the way
-			way := b.lfo.hz.Value * float32(n) / 4
-			if d := choice(p[2], 3); d == 1 || d == 2 && s == 1 {
+			way := b.oscillator.frequency.Value * float32(count) / 4
+			if d := choice(knobs[2], 3); d == 1 || d == 2 && s == 1 {
 				way = -way
 			}
-			o := &b.pole[s]
-			if o.Next(way) < 0 {
-				o.Phase++
+			oscillator := &b.pole[s]
+			if oscillator.Next(way) < 0 {
+				oscillator.Phase++
 			}
 			for i := range side.filters {
-				at := o.Phase + float32(i)/8 + float32(s)*k[6]/800
+				at := oscillator.Phase + float32(i)/8 + float32(s)*smoothed[6]/800
 				at -= float32(int(at))
-				f := &side.filters[i]
-				f.Tune(60*signal.Exp2(8*at), q)
-				g := 0.5 - 0.5*signal.Sine(at+0.25)
+				stateVariable := &side.filters[i]
+				stateVariable.Tune(60*signal.Exp2(8*at), quality)
+				gain := 0.5 - 0.5*signal.Sine(at+0.25)
 				if i%2 == 0 {
-					g *= -depth
+					gain *= -depth
 				} else {
-					g *= depth * 5 * peak
+					gain *= depth * 5 * peak
 				}
-				side.gains[i].to(g/q, n)
+				side.gains[i].to(gain/quality, count)
 			}
-			side.level.to(1/(1+0.95*depth*peak), n)
-			for i, v := range x {
+			side.level.to(1/(1+0.95*depth*peak), count)
+			for i, value := range samples {
 				for j := range side.filters {
-					_, band, _ := side.filters[j].Process(v)
-					v += band * side.gains[j].next()
+					_, band, _ := side.filters[j].Process(value)
+					value += band * side.gains[j].next()
 				}
-				x[i] = v * side.level.next()
+				samples[i] = value * side.level.next()
 			}
 		}
-		l, r = l[n:], r[n:]
+		left, right = left[count:], right[count:]
 	}
 }

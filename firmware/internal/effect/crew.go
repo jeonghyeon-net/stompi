@@ -26,40 +26,40 @@ type plan struct {
 }
 
 // plan shares out the slots, each core about the same work.
-func (c *Chain) plan(block time.Duration) (p plan) {
+func (c *Chain) plan(block time.Duration) (plan plan) {
 	var all time.Duration
-	for s, blocks := range c.blocks {
-		all += s.cost * time.Duration(blocks)
+	for slot, blocks := range c.blocks {
+		all += slot.cost * time.Duration(blocks)
 	}
-	p.stages = min(1+int(float64(all)/float64(block)/full), most, max(len(c.Slots), 1))
+	plan.stages = min(1+int(float64(all)/float64(block)/full), most, max(len(c.Slots), 1))
 	var sum time.Duration
-	stage, i := 1, 0
-	for s, blocks := range c.blocks {
-		cost := s.cost * time.Duration(blocks)
-		for stage < p.stages && sum+cost/2 >= all*time.Duration(stage)/time.Duration(p.stages) {
-			p.from[stage] = i
+	stage, index := 1, 0
+	for slot, blocks := range c.blocks {
+		cost := slot.cost * time.Duration(blocks)
+		for stage < plan.stages && sum+cost/2 >= all*time.Duration(stage)/time.Duration(plan.stages) {
+			plan.from[stage] = index
 			stage++
 		}
 		sum += cost
-		i++
+		index++
 	}
 	for ; stage <= most; stage++ {
-		p.from[stage] = len(c.Slots)
+		plan.from[stage] = len(c.Slots)
 	}
-	return p
+	return plan
 }
 
 // slowest is how long the stage with the most work takes.
-func (c *Chain) slowest(p plan) (longest time.Duration) {
+func (c *Chain) slowest(plan plan) (longest time.Duration) {
 	var sums [most]time.Duration
-	stage, i := 0, 0
-	for s, blocks := range c.blocks {
-		for i >= p.from[stage+1] {
+	stage, index := 0, 0
+	for slot, blocks := range c.blocks {
+		for index >= plan.from[stage+1] {
 			stage++
 		}
-		sums[stage] += s.cost * time.Duration(blocks)
+		sums[stage] += slot.cost * time.Duration(blocks)
 		longest = max(longest, sums[stage])
-		i++
+		index++
 	}
 	return longest
 }
@@ -81,20 +81,20 @@ const (
 func (c *Chain) Full() float32 {
 	var all, longest time.Duration
 	memory, streamed, shared := 0, 0, map[*float32]bool{}
-	for s, blocks := range c.blocks {
-		quick := s.quick * time.Duration(blocks)
+	for slot, blocks := range c.blocks {
+		quick := slot.quick * time.Duration(blocks)
 		all += quick
 		longest = max(longest, quick)
-		if b, ok := s.Block.(large); ok {
-			for _, part := range b.memory(s.Get) {
+		if large, ok := slot.Block.(large); ok {
+			for _, part := range large.memory(slot.Get) {
 				if len(part) > 0 && !shared[&part[0]] {
 					shared[&part[0]] = true
 					memory += 4 * len(part) * blocks
 				}
 			}
 		}
-		if b, ok := s.Block.(holder); ok {
-			_, some := b.holds(s.Get)
+		if holder, ok := slot.Block.(holder); ok {
+			_, some := holder.holds(slot.Get)
 			streamed += some * blocks
 		}
 	}
@@ -116,12 +116,12 @@ type holder interface {
 func Held(chains ...*Chain) float32 {
 	known, all := map[any]bool{}, 0
 	for _, chain := range chains {
-		for s, blocks := range chain.blocks {
-			b, ok := s.Block.(holder)
+		for slot, blocks := range chain.blocks {
+			holder, ok := slot.Block.(holder)
 			if !ok {
 				continue
 			}
-			memory, _ := b.holds(s.Get)
+			memory, _ := holder.holds(slot.Get)
 			for what, bytes := range memory {
 				if !known[what] {
 					known[what] = true
@@ -142,11 +142,11 @@ type large interface {
 // remember notes the memory of the slots, for rehearse.
 func (c *Chain) remember() {
 	c.memory = nil
-	for s, blocks := range c.blocks {
+	for slot, blocks := range c.blocks {
 		var all [][]float32
-		for _, block := range []Block{s.Block, s.Twin}[:blocks] {
-			if b, ok := block.(large); ok {
-				all = append(all, b.memory(s.Get)...)
+		for _, block := range []Block{slot.Block, slot.Twin}[:blocks] {
+			if large, ok := block.(large); ok {
+				all = append(all, large.memory(slot.Get)...)
 			}
 		}
 		c.memory = append(c.memory, all)
@@ -156,8 +156,8 @@ func (c *Chain) remember() {
 // heavy reports whether a slot that never played would take long to do so, as
 // all its memory is far away.
 func (c *Chain) heavy() bool {
-	for i, s := range c.Slots {
-		if s.home == 0 && s.on.Load() && len(c.memory[i]) > 0 {
+	for i, slot := range c.Slots {
+		if slot.home == 0 && slot.on.Load() && len(c.memory[i]) > 0 {
 			return true
 		}
 	}
@@ -167,12 +167,12 @@ func (c *Chain) heavy() bool {
 // crew is the cores that work on a chain.
 type crew struct {
 	plan
-	chain  *Chain
-	blocks int
-	ctx    *Context
-	n      int // frames of a block
-	sound  [most]cargo
-	posts  [most]post
+	chain   *Chain
+	blocks  int
+	context *Context
+	frames  int // frames of a block
+	sound   [most]cargo
+	posts   [most]post
 
 	cold     bool // the cores fetch the chain into their caches, and it is silent
 	patience int  // blocks for the helpers to come and do that
@@ -185,8 +185,8 @@ type crew struct {
 
 // cargo is a block on its way through the stages.
 type cargo struct {
-	l, r [MaxFrames]float32
-	_    [64]byte // so that no two cores write to the same line of the cache
+	left, right [MaxFrames]float32
+	_           [64]byte // so that no two cores write to the same line of the cache
 }
 
 // post is where the audio loop gives a stage to its helper. The helper of a
@@ -208,31 +208,31 @@ const (
 
 // take makes a chain the one that plays. Unless everything that sounds goes on
 // as before, the sound must have been faded out.
-func (c *crew) take(chain *Chain, p plan) {
-	if c.stages > 1 || p.stages > 1 {
+func (c *crew) take(chain *Chain, plan plan) {
+	if c.stages > 1 || plan.stages > 1 {
 		c.sound = [most]cargo{}
 	}
-	c.chain, c.plan, c.patience = chain, p, fade/Frames
+	c.chain, c.plan, c.patience = chain, plan, fade/Frames
 	for s := 1; s < most; s++ {
-		p := &c.posts[s]
-		if p.manned.Store(s < c.stages); s >= c.stages {
+		post := &c.posts[s]
+		if post.manned.Store(s < c.stages); s >= c.stages {
 			continue
 		}
-		if p.wake == nil {
-			p.wake = make(chan struct{}, 1)
+		if post.wake == nil {
+			post.wake = make(chan struct{}, 1)
 			go c.help(s)
 		}
 		select {
-		case p.wake <- struct{}{}:
+		case post.wake <- struct{}{}:
 		default:
 		}
 	}
 }
 
-// process sends a block of frames through the chain, and reports whether r
+// process sends a block of frames through the chain, and reports whether right
 // has any sound.
-func (c *crew) process(l, r []float32, ctx *Context) (stereo bool) {
-	c.n, c.ctx = len(l), ctx
+func (c *crew) process(left, right []float32, context *Context) (stereo bool) {
+	c.frames, c.context = len(left), context
 	if c.cold {
 		c.fetches.Add(1)
 		c.work()
@@ -240,15 +240,15 @@ func (c *crew) process(l, r []float32, ctx *Context) (stereo bool) {
 		for s := range c.stages {
 			c.cold = c.cold || c.next(s) >= 0
 		}
-		clear(l)
+		clear(left)
 		return false
 	}
 	c.blocks++
-	copy(c.at(0).l[:], l)
+	copy(c.at(0).left[:], left)
 	c.work()
 	out := c.at(c.stages - 1)
-	copy(l, out.l[:])
-	copy(r, out.r[:])
+	copy(left, out.left[:])
+	copy(right, out.right[:])
 	return c.chain.stereo(len(c.chain.Slots))
 }
 
@@ -288,52 +288,52 @@ func (c *crew) work() {
 // had last.
 func (c *crew) at(stage int) *cargo { return &c.sound[(c.blocks+c.stages-stage)%c.stages] }
 
-func (c *crew) help(s int) {
+func (c *crew) help(stage int) {
 	reserveCore()
-	for p := &c.posts[s]; ; {
+	for post := &c.posts[stage]; ; {
 		switch {
-		case c.try(s):
-		case p.manned.Load():
+		case c.try(stage):
+		case post.manned.Load():
 			nap()
 		default:
 			releaseCore()
-			<-p.wake
+			<-post.wake
 			reserveCore()
 		}
 	}
 }
 
 // try does a stage if nobody has taken it.
-func (c *crew) try(s int) bool {
-	p := &c.posts[s]
-	if !p.state.CompareAndSwap(given, taken) {
+func (c *crew) try(stage int) bool {
+	post := &c.posts[stage]
+	if !post.state.CompareAndSwap(given, taken) {
 		return false
 	}
-	c.stage(s)
-	p.state.Store(idle)
+	c.stage(stage)
+	post.state.Store(idle)
 	wakeCores()
 	return true
 }
 
-func (c *crew) stage(s int) {
+func (c *crew) stage(stage int) {
 	signal.FlushDenormals()
 	if c.cold {
-		c.rehearse(s)
+		c.rehearse(stage)
 		return
 	}
-	b := c.at(s)
-	c.chain.process(c.from[s], c.from[s+1], b.l[:c.n], b.r[:c.n], c.ctx, c.blocks%timed == 0)
-	for _, slot := range c.chain.Slots[c.from[s]:c.from[s+1]] {
+	cargo := c.at(stage)
+	c.chain.process(c.from[stage], c.from[stage+1], cargo.left[:c.frames], cargo.right[:c.frames], c.context, c.blocks%timed == 0)
+	for _, slot := range c.chain.Slots[c.from[stage]:c.from[stage+1]] {
 		if !slot.gone.Load() {
-			slot.home = s + 1
+			slot.home = stage + 1
 		}
 	}
 }
 
 // next returns a slot of a stage that its core does not have in its cache, or -1.
-func (c *crew) next(s int) int {
-	for i := c.from[s]; i < c.from[s+1]; i++ {
-		if slot := c.chain.Slots[i]; slot.home != s+1 && slot.on.Load() {
+func (c *crew) next(stage int) int {
+	for i := c.from[stage]; i < c.from[stage+1]; i++ {
+		if slot := c.chain.Slots[i]; slot.home != stage+1 && slot.on.Load() {
 			return i
 		}
 	}
@@ -342,17 +342,17 @@ func (c *crew) next(s int) int {
 
 // rehearse fetches the slots of a stage into the caches of its core, as many as
 // there is time for in a part of a block.
-func (c *crew) rehearse(s int) {
-	start, part := time.Now(), time.Duration(c.n)*time.Second/Rate*2/5
-	for i := c.next(s); i >= 0 && time.Since(start) < part; i = c.next(s) {
+func (c *crew) rehearse(stage int) {
+	start, part := time.Now(), time.Duration(c.frames)*time.Second/Rate*2/5
+	for i := c.next(stage); i >= 0 && time.Since(start) < part; i = c.next(stage) {
 		slot := c.chain.Slots[i]
 		if slot.fetch(c.chain.memory[i]) {
 			continue
 		}
 		if slot.home == 0 {
-			slot.hush(c.n, c.chain.stereo(i), c.ctx)
+			slot.hush(c.frames, c.chain.stereo(i), c.context)
 		}
-		slot.home, slot.touched = s+1, 0
+		slot.home, slot.touched = stage+1, 0
 	}
 }
 
@@ -373,10 +373,10 @@ func (s *Slot) fetch(memory [][]float32) bool {
 }
 
 // hush plays a block of silence that nobody hears.
-func (s *Slot) hush(frames int, stereo bool, ctx *Context) {
-	var l, r [MaxFrames]float32
+func (s *Slot) hush(frames int, stereo bool, context *Context) {
+	var left, right [MaxFrames]float32
 	for i := range s.values {
 		s.values[i] = s.Get(i)
 	}
-	s.play(l[:frames], r[:frames], stereo, ctx)
+	s.play(left[:frames], right[:frames], stereo, context)
 }

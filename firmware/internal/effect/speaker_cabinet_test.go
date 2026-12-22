@@ -7,11 +7,13 @@ import (
 )
 
 func TestSpeaker(t *testing.T) {
-	k := Find("speaker-cabinet")
-	level := func(hz float64, values map[string]float32) float64 { return at(settled(k, hz, 0.01, values), hz) }
-	for _, c := range []struct {
+	kind := Find("speaker-cabinet")
+	level := func(frequency float64, values map[string]float32) float64 {
+		return at(settled(kind, frequency, 0.01, values), frequency)
+	}
+	for _, test := range []struct {
 		what        string
-		hz          float64
+		frequency   float64
 		loud, quiet map[string]float32
 		by          float64
 	}{
@@ -20,8 +22,8 @@ func TestSpeaker(t *testing.T) {
 		{"a condenser hears more highs than a ribbon", 8000, map[string]float32{"microphone": 1}, map[string]float32{"microphone": 2}, 6},
 		{"a 1x15 goes deeper than a 1x8", 60, map[string]float32{"type": 4}, map[string]float32{"type": 0}, 12},
 	} {
-		if d := level(c.hz, c.loud) - level(c.hz, c.quiet); d < c.by {
-			t.Errorf("%s: only by %.1f dB", c.what, d)
+		if d := level(test.frequency, test.loud) - level(test.frequency, test.quiet); d < test.by {
+			t.Errorf("%s: only by %.1f dB", test.what, d)
 		}
 	}
 	if d := level(1000, nil) - level(12000, nil); d < 25 {
@@ -30,10 +32,10 @@ func TestSpeaker(t *testing.T) {
 	// every cabinet and microphone is about as loud as the guitar
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
 	for b, name := range boxNames {
-		for m, mic := range micNames {
-			out := play(k.New(), k, in, with(k, map[string]float32{"type": float32(b), "microphone": float32(m)}))
+		for m, microphone := range microphoneNames {
+			out := play(kind.New(), kind, in, with(kind, map[string]float32{"type": float32(b), "microphone": float32(m)}))
 			if d := 20 * math.Log10(rootMeanSquare(out)/rootMeanSquare(in)); math.Abs(d) > 3 {
-				t.Errorf("%s with a %s is %.1f dB louder than the guitar", name, mic, d)
+				t.Errorf("%s with a %s is %.1f dB louder than the guitar", name, microphone, d)
 			}
 		}
 	}
@@ -41,21 +43,21 @@ func TestSpeaker(t *testing.T) {
 
 // The amps and the cabinet sound the same in blocks of any size, and turning
 // their knobs allocates nothing.
-func TestAmpBlocks(t *testing.T) {
+func TestAmplifierBlocks(t *testing.T) {
 	names := []string{"speaker-cabinet"}
 	for name := range gains {
 		names = append(names, name)
 	}
 	in := guitar(1, 110, 196)
-	var ctx Context
+	var context Context
 	for _, name := range names {
-		k := Find(name)
-		p := k.Defaults()
-		want, got := play(k.New(), k, in, nil), append([]float32(nil), in...)
-		b, r := k.New(), rand.New(rand.NewPCG(7, 8))
+		kind := Find(name)
+		knobs := kind.Defaults()
+		want, got := play(kind.New(), kind, in, nil), append([]float32(nil), in...)
+		block, random := kind.New(), rand.New(rand.NewPCG(7, 8))
 		for n := 0; n < len(got); {
-			m := min(1+r.IntN(MaxFrames), len(got)-n)
-			b.Process(got[n:n+m], p, &ctx)
+			m := min(1+random.IntN(MaxFrames), len(got)-n)
+			block.Process(got[n:n+m], knobs, &context)
 			n += m
 		}
 		for i := range want[:len(want)/Frames*Frames] {
@@ -64,14 +66,14 @@ func TestAmpBlocks(t *testing.T) {
 				break
 			}
 		}
-		x := make([]float32, Frames)
-		if n := testing.AllocsPerRun(100, func() {
-			for i, param := range k.Params {
-				p[i] = param.Min + r.Float32()*(param.Max-param.Min)
+		samples := make([]float32, Frames)
+		if allocations := testing.AllocsPerRun(100, func() {
+			for i, parameter := range kind.Parameters {
+				knobs[i] = parameter.Min + random.Float32()*(parameter.Max-parameter.Min)
 			}
-			b.Process(x, p, &ctx)
-		}); n > 0 {
-			t.Errorf("%s allocates %v times a block", name, n)
+			block.Process(samples, knobs, &context)
+		}); allocations > 0 {
+			t.Errorf("%s allocates %v times a block", name, allocations)
 		}
 	}
 }

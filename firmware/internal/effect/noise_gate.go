@@ -3,8 +3,8 @@ package effect
 func init() {
 	register(&Kind{Name: "noise-gate", Title: "Noise Gate", Group: "dynamics",
 		About: "Silence between the notes",
-		New:   func() Block { return linked(&gate{}) },
-		Params: []Param{
+		New:   func() Block { return linked(&noiseGate{}) },
+		Parameters: []Parameter{
 			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -70, Max: 0, Default: -34},
 			{Name: "hysteresis", Title: "Hysteresis", Unit: "dB", Min: 0, Max: 24, Default: 4},
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.1, Max: 200, Default: 1, Log: true},
@@ -18,7 +18,7 @@ func init() {
 // last 5 ms rises above the threshold, and closes once it has stayed below
 // the threshold less the hysteresis for the hold, which keeps it from
 // chattering on a note that dies. Its gain moves in dB, as a sound fades.
-type gate struct {
+type noiseGate struct {
 	power float32 // the mean of the square, over about 5 ms
 	open  bool
 	held  int // frames below the threshold
@@ -26,17 +26,17 @@ type gate struct {
 	level float32 // gain in dB
 }
 
-func (g *gate) gains(out, l, r, p []float32) {
-	open := fromDecibels(2 * p[0])
-	shut := open * fromDecibels(-2*p[1])
-	attack, release := pace(p[2]), pace(p[4])
-	hold := int(p[3] / 1000 * Rate)
+func (g *noiseGate) gains(out, left, right, knobs []float32) {
+	open := fromDecibels(2 * knobs[0])
+	shut := open * fromDecibels(-2*knobs[1])
+	attack, release := pace(knobs[2]), pace(knobs[4])
+	hold := int(knobs[3] / 1000 * Rate)
 	const detect = 1.0 / (0.005 * Rate)
 	if g.gain == 0 {
-		g.level, g.gain = p[5], fromDecibels(p[5])
+		g.level, g.gain = knobs[5], fromDecibels(knobs[5])
 	}
 	for i := range out {
-		v := louder(l[i], r[i])
+		v := louder(left[i], right[i])
 		g.power += detect * (v*v - g.power)
 		switch {
 		case g.power > open:
@@ -49,7 +49,7 @@ func (g *gate) gains(out, l, r, p []float32) {
 		case g.open:
 			g.held = 0
 		}
-		target, rate := p[5], release
+		target, rate := knobs[5], release
 		if g.open {
 			target, rate = 0, attack
 		}

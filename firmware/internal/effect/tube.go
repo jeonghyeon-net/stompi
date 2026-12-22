@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "tube", Title: "Tube Preamp", Group: "drive",
 		About: "A tube stage to bias from warm to starved",
 		New:   newTube,
-		Params: driveParams(percentKnob("gain", "Gain", 0, 75), percentKnob("bias", "Bias", 0, 40), percentKnob("sag", "Sag", 0, 60),
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 75), percentKnob("bias", "Bias", 0, 40), percentKnob("sag", "Sag", 0, 60),
 			percentKnob("tone", "Tone", 0, 50))})
 }
 
@@ -28,37 +28,37 @@ type tube struct {
 }
 
 func newTube() Block {
-	t := &tube{between: pole(40, 4), miller: pole(9000, 4)}
-	t.load.Times(0.01, 0.15)
-	return t
+	tube := &tube{between: pole(40, 4), miller: pole(9000, 4)}
+	tube.load.Times(0.01, 0.15)
+	return tube
 }
 
-func (t *tube) Process(x, p []float32, _ *Context) {
+func (t *tube) Process(samples, knobs []float32, _ *Context) {
 	t.body.aim(signal.Bell, 350, 0.6, 9)
 	t.top.aim(signal.LowPass, 5000, 0.7071, 0)
-	t.tone.aim(signal.HighShelf, 1200, 0.5, 0.3*(p[3]-50))
-	t.part(x, p)
-	gain := turned(p[0], 1, 60)
-	for i, v := range x {
+	t.tone.aim(signal.HighShelf, 1200, 0.5, 0.3*(knobs[3]-50))
+	t.part(samples, knobs)
+	gain := turned(knobs[0], 1, 60)
+	for i, value := range samples {
 		g := t.gain.Next(gain)
-		supply := 1 / (1 + t.sag.Next(p[2]/100)*30*t.load.Next(v))
-		v = g*v*supply - t.charge
+		supply := 1 / (1 + t.sag.Next(knobs[2]/100)*30*t.load.Next(value))
+		value = g*value*supply - t.charge
 		// 5 ms to charge, 100 ms to leak away
-		if v > 1 {
-			t.charge += (1.0 / 240) * (v - 1)
+		if value > 1 {
+			t.charge += (1.0 / 240) * (value - 1)
 		}
 		t.charge -= (1.0 / 4800) * t.charge
-		x[i] = v
+		samples[i] = value
 	}
-	v := t.up(x)
-	t.first.process(v, 0.024*(p[1]-100))
-	t.between.HighPass(v)
-	t.miller.LowPass(v)
-	for i := range v {
-		v[i] *= -3
+	values := t.up(samples)
+	t.first.process(values, 0.024*(knobs[1]-100))
+	t.between.HighPass(values)
+	t.miller.LowPass(values)
+	for i := range values {
+		values[i] *= -3
 	}
-	t.last.process(v, -0.4)
-	t.down(x, v)
-	filtered(x, &t.body, &t.top, &t.tone)
-	t.join(x, p, -13.5)
+	t.last.process(values, -0.4)
+	t.down(samples, values)
+	filtered(samples, &t.body, &t.top, &t.tone)
+	t.join(samples, knobs, -13.5)
 }

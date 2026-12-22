@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "phaser", Title: "Phaser", Group: "modulation",
 		About: "A slow, chewy swirl",
 		New:   func() Block { return wide(newPhaser()) },
-		Params: []Param{
+		Parameters: []Parameter{
 			sweepRate(0.02, 10, 0.4),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 65),
@@ -25,59 +25,59 @@ func init() {
 // stable while they move. The switch picks where to take the sound from the
 // chain, and crossfades between two taps.
 type phaser struct {
-	lfo    lfo
-	knobs  eased
-	stages crossfade
-	sides  [2]struct {
-		gain  slide
-		fb    slide
-		mix   mixer
-		chain [12]signal.Allpass
-		block signal.OffsetBlocker
-		last  float32
+	oscillator oscillator
+	knobs      eased
+	stages     crossfade
+	sides      [2]struct {
+		gain     slide
+		feedback slide
+		mix      mixer
+		chain    [12]signal.Allpass
+		block    signal.OffsetBlocker
+		last     float32
 	}
 }
 
-func newPhaser() *phaser { return &phaser{lfo: newLFO(0.4), stages: newCrossfade(1)} }
+func newPhaser() *phaser { return &phaser{oscillator: newOscillator(0.4), stages: newCrossfade(1)} }
 
-func (ph *phaser) ProcessStereo(l, r, p []float32, c *Context) {
-	hz := sweepTarget(p[0], p[1], c)
-	for len(l) > 0 {
-		n := min(len(l), span)
-		phase, k := ph.lfo.span(hz, n), ph.knobs.span(p)
-		ph.stages.set(p[5])
-		fade := ph.stages.t
+func (ph *phaser) ProcessStereo(left, right, knobs []float32, context *Context) {
+	frequency := sweepTarget(knobs[0], knobs[1], context)
+	for len(left) > 0 {
+		count := min(len(left), span)
+		phase, smoothed := ph.oscillator.span(frequency, count), ph.knobs.span(knobs)
+		ph.stages.set(knobs[5])
+		fade := ph.stages.part
 		from, to := 2*ph.stages.from+1, 2*ph.stages.to+1
-		center, fb := signal.Log2(k[3]), k[4]/100
+		center, feedback := signal.Log2(smoothed[3]), smoothed[4]/100
 		// the notches take some 2 dB away, given back
-		mix := k[7] / 100
-		level := 1 + 2*mix*(0.4-0.3*max(fb, -fb))
-		for s, x := range [2][]float32{l[:n], r[:n]} {
+		mix := smoothed[7] / 100
+		level := 1 + 2*mix*(0.4-0.3*max(feedback, -feedback))
+		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &ph.sides[s]
-			ph.stages.t = fade
+			ph.stages.part = fade
 			// a full sweep spans three octaves each way
-			octave := center + float32(s)*k[6]/80 + 3*k[2]/100*signal.Sine(phase+float32(s)*k[6]/200)
-			side.gain.to(signal.AllpassGain(min(signal.Exp2(octave), 20000)), n)
-			side.fb.to(fb, n)
-			side.mix.to(level*(1-mix), level*mix, n)
+			octave := center + float32(s)*smoothed[6]/80 + 3*smoothed[2]/100*signal.Sine(phase+float32(s)*smoothed[6]/200)
+			side.gain.to(signal.AllpassGain(min(signal.Exp2(octave), 20000)), count)
+			side.feedback.to(feedback, count)
+			side.mix.to(level*(1-mix), level*mix, count)
 			chain := side.chain[:max(from, to)+1]
-			for i, v := range x {
+			for i, value := range samples {
 				g := side.gain.next()
-				y := v + side.fb.next()*signal.Tanh(side.block.Process(side.last))
-				var a, b float32
+				output := value + side.feedback.next()*signal.Tanh(side.block.Process(side.last))
+				var first, second float32
 				for j := range chain {
-					y = chain[j].Process(y, g)
+					output = chain[j].Process(output, g)
 					if j == from {
-						a = y
+						first = output
 					}
 					if j == to {
-						b = y
+						second = output
 					}
 				}
-				side.last = blend(a, b, ph.stages.next())
-				x[i] = side.mix.next(v, side.last)
+				side.last = blend(first, second, ph.stages.next())
+				samples[i] = side.mix.next(value, side.last)
 			}
 		}
-		l, r = l[n:], r[n:]
+		left, right = left[count:], right[count:]
 	}
 }

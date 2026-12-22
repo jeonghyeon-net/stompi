@@ -20,7 +20,7 @@ func TestHeld(t *testing.T) {
 	const budget = 1 << 30
 	defer debug.SetMemoryLimit(debug.SetMemoryLimit(4 * budget))
 	kind := Find("impulse-response-reverb")
-	file := interleave(roomIR(48000, 30, 1), roomIR(48000, 30, 2), 48000)
+	file := interleave(roomResponse(48000, 30, 1), roomResponse(48000, 30, 2), 48000)
 	before := live()
 	chain := &Chain{}
 	for i := range 16 {
@@ -44,17 +44,17 @@ func TestHeld(t *testing.T) {
 	compare(440 << 20)
 	block := chain.Slots[0].Block
 	chain.Slots = slices.Clone(chain.Slots[:1])
-	l, r := make([]float32, Frames), make([]float32, Frames)
+	left, right := make([]float32, Frames), make([]float32, Frames)
 	turn := func(size float32) {
 		chain.Slots[0].Set(2, size)
 		for range 2 {
 			for range 3 * 16384 / Frames { // until the longest partitions have gone over
-				chain.Process(l, r, &Context{Tempo: 120})
+				chain.Process(left, right, &Context{Tempo: 120})
 			}
 			ready(block)
 		}
 		for range 3 * 16384 / Frames {
-			chain.Process(l, r, &Context{Tempo: 120})
+			chain.Process(left, right, &Context{Tempo: 120})
 		}
 	}
 	turn(200)
@@ -74,7 +74,7 @@ func TestStreamed(t *testing.T) {
 		count   int
 		fits    bool
 	}{{0.3, 16, true}, {3, 12, true}, {3, 16, false}, {10, 12, true}, {10, 16, false}, {30, 8, true}, {30, 12, false}} {
-		file := interleave(roomIR(48000, test.seconds, 1), roomIR(48000, test.seconds, 2), 48000)
+		file := interleave(roomResponse(48000, test.seconds, 1), roomResponse(48000, test.seconds, 2), 48000)
 		chain := &Chain{}
 		for i := range test.count {
 			chain.Slots = append(chain.Slots, NewSlot(uint32(i+1), kind, load(t, kind.Name, file), true, nil))
@@ -91,12 +91,12 @@ func TestStreamed(t *testing.T) {
 func TestShapeWaits(t *testing.T) {
 	kind := Find("impulse-response-reverb")
 	for _, seconds := range []float64{0.5, 3} {
-		block := load(t, kind.Name, encode(roomIR(48000, seconds, 1), 48000, 3, 32, 1, false))
-		inner, knobs := &block.(*widened).Stereo.(*place).responses, kind.Defaults()
-		x, y := make([]float32, Frames), make([]float32, Frames)
+		block := load(t, kind.Name, encode(roomResponse(48000, seconds, 1), 48000, 3, 32, 1, false))
+		inner, knobs := &block.(*widened).Stereo.(*impulseResponseReverb).responses, kind.Defaults()
+		samples, output := make([]float32, Frames), make([]float32, Frames)
 		run := func(size float32) *variant {
 			knobs[2] = size
-			block.(Stereo).ProcessStereo(x, y, knobs, &Context{Tempo: 120})
+			block.(Stereo).ProcessStereo(samples, output, knobs, &Context{Tempo: 120})
 			ready(block)
 			return inner.last
 		}

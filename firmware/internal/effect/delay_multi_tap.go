@@ -5,10 +5,10 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "multi-tap", Title: "Multi-Tap Delay", Group: "delay",
 		About: "A rhythm of taps instead of one repeat",
-		New:   func() Block { return wide(newMultitap()) },
-		Params: echoKnobs(1000, 35, 50, cutKnobs(80, 9000,
+		New:   func() Block { return wide(newMultiTap()) },
+		Parameters: echoKnobs(1000, 35, 50, cutKnobs(80, 9000,
 			switchKnob("pattern", "Pattern", 1, "even", "clave", "gallop", "triplets", "bounce", "rush"),
-			Param{Name: "shape", Title: "Shape", Unit: "%", Min: -100, Max: 100, Default: -30},
+			Parameter{Name: "shape", Title: "Shape", Unit: "%", Min: -100, Max: 100, Default: -30},
 		)...)})
 }
 
@@ -29,7 +29,7 @@ var pans = [tapped]float32{0.1, 0.9, 0.3, 0.7, 0, 1}
 
 // multitap plays a rhythm of six taps across the sides. The last one feeds the
 // next round. Its shape is from fading in to fading out.
-type multitap struct {
+type multiTap struct {
 	echo
 	cuts
 	line   *signal.Delay
@@ -38,33 +38,33 @@ type multitap struct {
 	last   head
 }
 
-func newMultitap() *multitap {
-	return &multitap{line: newLine(1)}
+func newMultiTap() *multiTap {
+	return &multiTap{line: newLine(1)}
 }
 
-func (m *multitap) ProcessStereo(l, r, p []float32, c *Context) {
-	if m.asleep(l, r, p, c) {
+func (m *multiTap) ProcessStereo(left, right, knobs []float32, context *Context) {
+	if m.asleep(left, right, knobs, context) {
 		return
 	}
-	m.tune(p[4], p[5])
-	pattern := &patterns[choice(p[6], len(patterns))]
+	m.tune(knobs[4], knobs[5])
+	pattern := &patterns[choice(knobs[6], len(patterns))]
 	var levels [tapped]float32
 	for i := range levels {
 		m.taps[i].aim(m.time * pattern[i])
 		// 24 dB from the first to the last at an end
-		along := p[7] / 100 * (float32(i)/(tapped-1) - 0.5)
+		along := knobs[7] / 100 * (float32(i)/(tapped-1) - 0.5)
 		levels[i] = min(signal.Gain(-24*along), 1.5) * 0.7
 	}
 	m.last.aim(m.time)
-	for i := range l {
-		var left, right float32
+	for i := range left {
+		var wetLeft, wetRight float32
 		for j := range m.taps {
 			v := m.levels[j].Next(levels[j]) * m.taps[j].read(m.line)
-			right += pans[j] * v
-			left += (1 - pans[j]) * v
+			wetRight += pans[j] * v
+			wetLeft += (1 - pans[j]) * v
 		}
-		m.line.Write(signal.Bound(m.cut(0.5*(l[i]+r[i]) + m.back()*m.last.read(m.line))))
-		l[i], r[i] = m.mix2(l[i], r[i], left, right)
+		m.line.Write(signal.Bound(m.cut(0.5*(left[i]+right[i]) + m.back()*m.last.read(m.line))))
+		left[i], right[i] = m.mixStereo(left[i], right[i], wetLeft, wetRight)
 	}
-	m.update(len(l))
+	m.update(len(left))
 }

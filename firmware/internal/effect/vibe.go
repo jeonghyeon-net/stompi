@@ -5,8 +5,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "vibe", Title: "Photo Vibe", Group: "modulation",
 		About: "A lamp and four photocells: throbbing and deep",
-		New:   func() Block { return wide(&vibe{lfo: newLFO(1.4)}) },
-		Params: []Param{
+		New:   func() Block { return wide(&vibe{oscillator: newOscillator(1.4)}) },
+		Parameters: []Parameter{
 			sweepRate(0.1, 12, 1.4),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 75),
@@ -25,9 +25,9 @@ var photocells = [...]float32{1, 3.3, 0.24, 9}
 // vibe is one lamp in the middle of four photo resistors: it flares up quickly
 // and dims slowly, and with it go the phase and the level.
 type vibe struct {
-	lfo   lfo
-	knobs eased
-	sides [2]struct {
+	oscillator oscillator
+	knobs      eased
+	sides      [2]struct {
 		lamp   lamp
 		gains  [len(photocells)]slide
 		stages [len(photocells)]signal.Allpass
@@ -35,29 +35,29 @@ type vibe struct {
 	}
 }
 
-func (v *vibe) ProcessStereo(l, r, p []float32, c *Context) {
-	hz := sweepTarget(p[0], p[1], c)
-	for len(l) > 0 {
-		n := min(len(l), span)
-		phase, k := v.lfo.span(hz, n), v.knobs.span(p)
-		depth, throb, dry := k[2]/100, k[5]/100, 1-k[3]
-		for s, x := range [2][]float32{l[:n], r[:n]} {
+func (v *vibe) ProcessStereo(left, right, knobs []float32, context *Context) {
+	frequency := sweepTarget(knobs[0], knobs[1], context)
+	for len(left) > 0 {
+		count := min(len(left), span)
+		phase, smoothed := v.oscillator.span(frequency, count), v.knobs.span(knobs)
+		depth, throb, dry := smoothed[2]/100, smoothed[5]/100, 1-smoothed[3]
+		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &v.sides[s]
-			light := side.lamp.next(0.5+0.5*signal.Sine(phase+float32(s)*k[6]/200), v.lfo.hz.Value*float32(n))
-			at := k[4] * signal.Exp2(2.6*depth*(2*light-1))
+			light := side.lamp.next(0.5+0.5*signal.Sine(phase+float32(s)*smoothed[6]/200), v.oscillator.frequency.Value*float32(count))
+			at := smoothed[4] * signal.Exp2(2.6*depth*(2*light-1))
 			for i := range side.gains {
-				side.gains[i].to(signal.AllpassGain(at*photocells[i]), n)
+				side.gains[i].to(signal.AllpassGain(at*photocells[i]), count)
 			}
 			level := 1.2 - throb*(1-light)
-			side.mix.to(level*dry, level*(1-0.15*dry), n)
-			for i, d := range x {
-				y := d
+			side.mix.to(level*dry, level*(1-0.15*dry), count)
+			for i, dry := range samples {
+				y := dry
 				for j := range side.stages {
 					y = side.stages[j].Process(y, side.gains[j].next())
 				}
-				x[i] = side.mix.next(d, y)
+				samples[i] = side.mix.next(dry, y)
 			}
 		}
-		l, r = l[n:], r[n:]
+		left, right = left[count:], right[count:]
 	}
 }

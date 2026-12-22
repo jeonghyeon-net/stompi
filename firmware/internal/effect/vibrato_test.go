@@ -19,9 +19,9 @@ func TestVibratoDepth(t *testing.T) {
 // TestVibratoRate finds the period of the bend.
 func TestVibratoRate(t *testing.T) {
 	out := run(t, "vibrato", sine(1000, 0.5, 3*Rate), 120, map[string]float32{"sync": note("1/8"), "depth": 100, "spread": 0})[Rate:]
-	p := pitches(out)
-	bent := make([]float32, len(p))
-	for i, f := range p {
+	pitches := pitches(out)
+	bent := make([]float32, len(pitches))
+	for i, f := range pitches {
 		bent[i] = float32(f)
 	}
 	// a half cycle of 1 kHz is 0.5 ms

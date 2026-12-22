@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "warble", Title: "Worn Tape", Group: "modulation",
 		About: "A tired tape machine that drops out",
 		New:   func() Block { return wide(newWarble()) },
-		Params: []Param{
+		Parameters: []Parameter{
 			sweepRate(0.1, 4, 0.6),
 			sweepSync,
 			percentKnob("wow", "Wow", 0, 50),
@@ -22,11 +22,11 @@ func init() {
 // sound drops out for a moment; and age has taken the highs and the lows. It
 // adds no hiss.
 type warble struct {
-	lfo     lfo
-	flutter [2]signal.Oscillator
-	knobs   eased
-	dice    dice
-	sides   [2]struct {
+	oscillator oscillator
+	flutter    [2]signal.Oscillator
+	knobs      eased
+	dice       dice
+	sides      [2]struct {
 		line              *signal.Delay
 		wander, drop, dip float32
 		at, level         slide
@@ -36,35 +36,35 @@ type warble struct {
 }
 
 func newWarble() *warble {
-	w := &warble{lfo: newLFO(0.6)}
-	for s := range w.sides {
-		w.sides[s].line = signal.NewDelay(Rate / 20)
+	warble := &warble{oscillator: newOscillator(0.6)}
+	for s := range warble.sides {
+		warble.sides[s].line = signal.NewDelay(Rate / 20)
 	}
-	return w
+	return warble
 }
 
-func (w *warble) ProcessStereo(l, r, p []float32, c *Context) {
-	hz := sweepTarget(p[0], p[1], c)
-	for len(l) > 0 {
-		n := min(len(l), span)
-		phase, k := w.lfo.span(hz, n), w.knobs.span(p)
-		a, b := w.flutter[0].Next(6.3*float32(n)), w.flutter[1].Next(9.7*float32(n))
+func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
+	frequency := sweepTarget(knobs[0], knobs[1], context)
+	for len(left) > 0 {
+		count := min(len(left), span)
+		phase, smoothed := w.oscillator.span(frequency, count), w.knobs.span(knobs)
+		first, second := w.flutter[0].Next(6.3*float32(count)), w.flutter[1].Next(9.7*float32(count))
 		// at most a semitone and a half, whatever the rate
-		wow := k[2] / 100 * min(0.012, 0.015/w.lfo.hz.Value) * Rate
-		flutter := k[3] / 100 * 0.0014 * Rate
-		age := k[5] / 100
-		for s, x := range [2][]float32{l[:n], r[:n]} {
+		wow := smoothed[2] / 100 * min(0.012, 0.015/w.oscillator.frequency.Value) * Rate
+		flutter := smoothed[3] / 100 * 0.0014 * Rate
+		age := smoothed[5] / 100
+		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &w.sides[s]
-			turn := float32(s) * k[6] / 200
+			turn := float32(s) * smoothed[6] / 200
 			side.wander += 0.004 * (w.dice.next() - side.wander)
 			wander, dip := side.wander, side.dip
 			if s == 1 {
-				wander = blend(w.sides[0].wander, wander, k[6]/100)
-				dip = blend(w.sides[0].dip, dip, k[6]/100)
+				wander = blend(w.sides[0].wander, wander, smoothed[6]/100)
+				dip = blend(w.sides[0].dip, dip, smoothed[6]/100)
 			}
 			side.at.to(2+wow*(1+signal.Sine(phase+turn))+
-				flutter*(2.5+signal.Sine(a+turn)+0.6*signal.Sine(b-turn)+8*wander), n)
-			if side.wait -= n; side.wait <= 0 {
+				flutter*(2.5+signal.Sine(first+turn)+0.6*signal.Sine(second-turn)+8*wander), count)
+			if side.wait -= count; side.wait <= 0 {
 				// a while of sound, then a shorter one of less
 				v := 0.5 + 0.5*w.dice.next()
 				if side.drop == 0 {
@@ -73,14 +73,14 @@ func (w *warble) ProcessStereo(l, r, p []float32, c *Context) {
 					side.drop, side.wait = 0, int((0.05+0.35*v)*Rate)
 				}
 			}
-			side.dip += 0.05 * (side.drop*k[4]/100 - side.dip)
-			side.level.to((1.35+0.9*age+0.004*k[4])*(1-dip)*(1-0.003*k[3]*(1+signal.Sine(a+turn+0.25))), n)
-			side.tint.tune(20*signal.Exp2(4.5*age), 18000*signal.Exp2(-3.5*age-4*dip-0.01*k[2]*(1+signal.Sine(phase+turn+0.25))))
-			for i, v := range x {
+			side.dip += 0.05 * (side.drop*smoothed[4]/100 - side.dip)
+			side.level.to((1.35+0.9*age+0.004*smoothed[4])*(1-dip)*(1-0.003*smoothed[3]*(1+signal.Sine(first+turn+0.25))), count)
+			side.tint.tune(20*signal.Exp2(4.5*age), 18000*signal.Exp2(-3.5*age-4*dip-0.01*smoothed[2]*(1+signal.Sine(phase+turn+0.25))))
+			for i, v := range samples {
 				side.line.Write(v)
-				x[i] = side.tint.process(side.line.Read(side.at.next())) * side.level.next()
+				samples[i] = side.tint.process(side.line.Read(side.at.next())) * side.level.next()
 			}
 		}
-		l, r = l[n:], r[n:]
+		left, right = left[count:], right[count:]
 	}
 }

@@ -11,10 +11,10 @@ func init() {
 	register(&Kind{Name: "impulse-response-reverb", Title: "Impulse Response Reverb", Group: "reverb",
 		About: "A real room, plate or spring captured as an impulse response",
 		Files: "impulses",
-		New:   func() Block { return wide(&place{}) },
-		Params: []Param{
+		New:   func() Block { return wide(&impulseResponseReverb{}) },
+		Parameters: []Parameter{
 			mixKnob(35),
-			preKnob(0),
+			preDelayKnob(0),
 			{Name: "size", Title: "Size", Unit: "%", Min: 50, Max: 200, Default: 100, Log: true},
 			{Name: "decay", Title: "Decay", Unit: "%", Min: 10, Max: 150, Default: 100, Log: true},
 			{Name: "attack", Title: "Attack", Unit: "ms", Max: 500},
@@ -30,7 +30,7 @@ func init() {
 // place plays the sound in a place that an impulse response was taken of, in
 // stereo. Its size makes the response longer and deeper, like a tape at another
 // speed, and its decay bends the way it dies away. Neither makes it louder.
-type place struct {
+type impulseResponseReverb struct {
 	responses
 	started   bool
 	line      [2]*signal.Ring
@@ -42,14 +42,14 @@ type place struct {
 	out       [2][MaxFrames]float32
 }
 
-func (s *place) Load(_ string, data []byte) error {
+func (s *impulseResponseReverb) Load(_ string, data []byte) error {
 	for i := range s.line {
 		s.line[i] = signal.NewRing(Rate / 4)
 	}
-	return s.load(data, placeRecipe)
+	return s.load(data, impulseResponseReverbRecipe)
 }
 
-var placeRecipe = &recipe{
+var impulseResponseReverbRecipe = &recipe{
 	sides: 2,
 	knobs: []int{2, 3, 4, 10}, // size, decay, attack and direction
 	room: func(taps int) (least, most int) {
@@ -58,14 +58,14 @@ var placeRecipe = &recipe{
 		}
 		return 2 * taps, 2 * taps // so that nothing is missing when its size grows
 	},
-	taps: func(taps int, p shape) int { return int(float64(taps) / (100 / float64(p[0]))) },
-	make: func(h []float32, p shape, file *impulse) []float32 {
-		loud := energyOf(h)
-		h = signal.Resample(h, 100/float64(p[0]))
-		// what falls by 60 dB in dying falls so in p[1] percent of it
-		slope := math.Log(1000) / (file.dying * float64(p[0]) / 100) * (1 - 100/float64(p[1]))
-		attack, at := p[2]*Rate/1000, 0
-		for part := range gentle.Pieces(h) {
+	taps: func(taps int, knobs shape) int { return int(float64(taps) / (100 / float64(knobs[0]))) },
+	make: func(response []float32, knobs shape, file *impulse) []float32 {
+		loud := energyOf(response)
+		response = signal.Resample(response, 100/float64(knobs[0]))
+		// what falls by 60 dB in dying falls so in as many percent of it as its decay is
+		slope := math.Log(1000) / (file.dying * float64(knobs[0]) / 100) * (1 - 100/float64(knobs[1]))
+		attack, at := knobs[2]*Rate/1000, 0
+		for part := range gentle.Pieces(response) {
 			for i := range part {
 				part[i] *= float32(math.Exp(min(slope*float64(at), 3.5))) // +30 dB at most, for its noise
 				if t := float32(at) / attack; t < 1 {
@@ -74,29 +74,29 @@ var placeRecipe = &recipe{
 				at++
 			}
 		}
-		if choice(p[3], 2) == 1 {
-			at = len(h)
-			for part := range gentle.Pieces(h[:len(h)/2]) {
+		if choice(knobs[3], 2) == 1 {
+			at = len(response)
+			for part := range gentle.Pieces(response[:len(response)/2]) {
 				for i := range part {
 					at--
-					part[i], h[at] = h[at], part[i]
+					part[i], response[at] = response[at], part[i]
 				}
 			}
 		}
-		if now := energyOf(h); now > 0 {
+		if now := energyOf(response); now > 0 {
 			g := float32(math.Sqrt(loud / now))
-			for part := range gentle.Pieces(h) {
+			for part := range gentle.Pieces(response) {
 				for i := range part {
 					part[i] *= g
 				}
 			}
 		}
-		return h
+		return response
 	},
 }
 
-func energyOf(h []float32) (sum float64) {
-	for part := range gentle.Pieces(h) {
+func energyOf(response []float32) (sum float64) {
+	for part := range gentle.Pieces(response) {
 		for _, v := range part {
 			sum += float64(v) * float64(v)
 		}
@@ -106,64 +106,64 @@ func energyOf(h []float32) (sum float64) {
 
 // decay returns the frames in which a response dies away by 60 dB, from when
 // the energy that is still to come has fallen by 5 dB and by 25.
-func decay(h []float32) float64 {
-	all := energyOf(h)
+func decay(response []float32) float64 {
+	all := energyOf(response)
 	left, from := all, 0
-	for i, v := range h {
+	for i, value := range response {
 		if left > 0.316*all {
 			from = i
 		}
 		if left < 0.00316*all {
 			return 3 * float64(i-from+1)
 		}
-		left -= float64(v) * float64(v)
+		left -= float64(value) * float64(value)
 	}
-	return 3 * float64(len(h)-from)
+	return 3 * float64(len(response)-from)
 }
 
-func (s *place) ProcessStereo(l, r, p []float32, _ *Context) {
+func (s *impulseResponseReverb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	if s.file == nil {
 		return
 	}
-	n := len(l)
-	s.turn(p, n)
-	to := max(p[1]*Rate/1000, 2)
+	count := len(left)
+	s.turn(knobs, count)
+	to := max(knobs[1]*Rate/1000, 2)
 	if !s.started {
 		s.at, s.started = to, true
 	}
-	to = s.at + min(max(to-s.at, -0.25*float32(n)), 0.25*float32(n))
-	for i, x := range [2][]float32{l, r} {
-		out := s.out[i][:n]
-		s.line[i].Write(x)
-		if p[1] == 0 && s.at == to {
-			copy(out, x)
+	to = s.at + min(max(to-s.at, -0.25*float32(count)), 0.25*float32(count))
+	for i, samples := range [2][]float32{left, right} {
+		out := s.out[i][:count]
+		s.line[i].Write(samples)
+		if knobs[1] == 0 && s.at == to {
+			copy(out, samples)
 		} else {
 			s.line[i].Read(out, s.at, to)
 		}
 	}
 	s.at = to
-	s.convolve(s.out[0][:n], s.out[1][:n])
+	s.convolve(s.out[0][:count], s.out[1][:count])
 	for i := range s.out {
-		out := s.out[i][:n]
-		s.low[i].aim(signal.HighPass, p[5], math.Sqrt2/2, 0)
-		s.high[i].aim(signal.LowPass, p[6], math.Sqrt2/2, 0)
+		out := s.out[i][:count]
+		s.low[i].aim(signal.HighPass, knobs[5], math.Sqrt2/2, 0)
+		s.high[i].aim(signal.LowPass, knobs[6], math.Sqrt2/2, 0)
 		s.low[i].filter(out, true)
 		s.high[i].filter(out, true)
 	}
-	wet, dry := balance(p[0])
-	wet *= signal.Gain(p[9])
-	width, duck := p[7]/100, p[8]/100*12
-	for i := range l {
-		v := louder(l[i], r[i])
+	wet, dry := balance(knobs[0])
+	wet *= signal.Gain(knobs[9])
+	width, duck := knobs[7]/100, knobs[8]/100*12
+	for i := range left {
+		value := louder(left[i], right[i])
 		k := float32(1.0 / (0.25 * Rate))
-		if v > s.level {
+		if value > s.level {
 			k = 1.0 / (0.005 * Rate)
 		}
-		s.level += k * (v - s.level)
+		s.level += k * (value - s.level)
 		a, b := s.out[0][i], s.out[1][i]
-		mid, side := 0.5*(a+b), 0.5*(a-b)*s.width.next(width)
+		middle, side := 0.5*(a+b), 0.5*(a-b)*s.width.next(width)
 		g, d := s.wet.next(wet)/(1+duck*s.level), s.dry.next(dry)
-		l[i] = d*l[i] + g*(mid+side)
-		r[i] = d*r[i] + g*(mid-side)
+		left[i] = d*left[i] + g*(middle+side)
+		right[i] = d*right[i] + g*(middle-side)
 	}
 }

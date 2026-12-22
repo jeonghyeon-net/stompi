@@ -7,15 +7,15 @@ import (
 )
 
 func init() {
-	ms := func(name, title string, least, most, normal float32) Param {
-		return Param{Name: name, Title: title, Unit: "ms", Min: least, Max: most, Default: normal, Log: true}
+	milliseconds := func(name, title string, least, most, normal float32) Parameter {
+		return Parameter{Name: name, Title: title, Unit: "ms", Min: least, Max: most, Default: normal, Log: true}
 	}
 	register(&Kind{Name: "freeze", Title: "Freeze", Group: "pitch",
 		About: "Holds a chord while you play over it",
-		New:   newFreeze, Params: []Param{
+		New:   newFreeze, Parameters: []Parameter{
 			switchKnob("hold", "Hold", 0, "each pick", "for ever", "let go"),
-			ms("attack", "Attack", 50, 8000, 250),
-			ms("release", "Release", 20, 5000, 800),
+			milliseconds("attack", "Attack", 50, 8000, 250),
+			milliseconds("release", "Release", 20, 5000, 800),
 			{Name: "decay", Title: "Decay", Unit: "s", Min: 0.5, Max: 15, Default: 12, Log: true},
 			percentKnob("motion", "Motion", 0, 40),
 			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 5000, Default: 2500, Log: true},
@@ -52,7 +52,7 @@ type freeze struct {
 	hold     int
 	due      int // frames until it takes a chord, or 0
 
-	fft             *signal.Transform
+	transform       *signal.Transform
 	window          [freezeSize]float32
 	block, spectrum [freezeSize]float32
 	size            [freezeSize / 2]float32
@@ -70,43 +70,43 @@ type freeze struct {
 
 type layer struct {
 	waves      [partials]held
-	n          int
+	count      int
 	gain, goal float32
 	fall       float32 // as it decays
 	quick      bool    // it must make room
 }
 
 type held struct {
-	r, i, dr, di float32 // the sine, and its turn a frame
-	hz, size     float32
-	gain, step   float32 // what it plays at now, and the change a frame
-	sway, rate   float32 // phase and turns a tick of its motion
+	real, imaginary, turnReal, turnImaginary float32 // the sine, and its turn a frame
+	frequency, size                          float32
+	gain, step                               float32 // what it plays at now, and the change a frame
+	sway, rate                               float32 // phase and turns a tick of its motion
 }
 
 func newFreeze() Block {
-	f := &freeze{fft: signal.NewTransform(freezeSize), drift: drift{seed: 5}}
-	for i := range f.window {
-		f.window[i] = float32(0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/freezeSize))
+	freeze := &freeze{transform: signal.NewTransform(freezeSize), drift: drift{seed: 5}}
+	for i := range freeze.window {
+		freeze.window[i] = float32(0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/freezeSize))
 	}
-	f.level.Times(0.001, 0.1)
-	return f
+	freeze.level.Times(0.001, 0.1)
+	return freeze
 }
 
-func (f *freeze) Process(x, p []float32, _ *Context) {
-	hold := int(p[0] + 0.5)
-	for i, in := range x {
+func (f *freeze) Process(samples, knobs []float32, _ *Context) {
+	hold := int(knobs[0] + 0.5)
+	for i, in := range samples {
 		f.four[f.frame] = in
-		y := f.out[f.frame]
+		pad := f.out[f.frame]
 		if f.frame++; f.frame == 4 {
 			f.frame = 0
 			var slow [1]float32
 			f.down.Down(slow[:], f.four[:])
-			slow[0] = f.next(slow[0], hold, p)
+			slow[0] = f.next(slow[0], hold, knobs)
 			f.up.Up(f.out[:], slow[:])
 		}
 		f.picks.next(in)
 		f.level.Next(in)
-		x[i] = f.dry.Next(p[7]/100)*in + f.pad.Next(p[6]/50)*y
+		samples[i] = f.dry.Next(knobs[7]/100)*in + f.pad.Next(knobs[6]/50)*pad
 	}
 }
 
@@ -120,9 +120,9 @@ func (f *freeze) playing() *layer {
 	return nil
 }
 
-func (f *freeze) next(x float32, hold int, p []float32) (y float32) {
+func (f *freeze) next(sample float32, hold int, knobs []float32) (sum float32) {
 	f.at = (f.at + 1) % freezeSize
-	f.past[f.at], f.past[f.at+freezeSize] = x, x
+	f.past[f.at], f.past[f.at+freezeSize] = sample, sample
 	if f.onsets != f.picks.onsets {
 		f.onsets = f.picks.onsets
 		if hold == 0 || hold == 1 && f.playing() == nil {
@@ -143,41 +143,41 @@ func (f *freeze) next(x float32, hold int, p []float32) (y float32) {
 			f.take(f.taking / freezeStep)
 		}
 		if f.taking++; f.taking > freezeLate+1 {
-			f.taking, f.waiting = 0, f.taken.n > 0
+			f.taking, f.waiting = 0, f.taken.count > 0
 		}
 	}
 	for l := range f.layers {
-		l := &f.layers[l]
-		for i := range l.waves[:l.n] {
-			w := &l.waves[i]
-			w.r, w.i = w.r*w.dr-w.i*w.di, w.r*w.di+w.i*w.dr
-			w.gain += w.step
-			y += w.r * w.gain
+		layer := &f.layers[l]
+		for i := range layer.waves[:layer.count] {
+			held := &layer.waves[i]
+			held.real, held.imaginary = held.real*held.turnReal-held.imaginary*held.turnImaginary, held.real*held.turnImaginary+held.imaginary*held.turnReal
+			held.gain += held.step
+			sum += held.real * held.gain
 		}
 	}
 	if f.tick++; f.tick == freezeTick {
 		f.tick = 0
-		f.fade(hold, p)
+		f.fade(hold, knobs)
 	}
-	return y
+	return sum
 }
 
 // fade moves the levels on, a tick at a time.
-func (f *freeze) fade(hold int, p []float32) {
+func (f *freeze) fade(hold int, knobs []float32) {
 	const second = freezeRate / freezeTick
-	attack, release := 1000/(p[1]*second), 1000/(p[2]*second)
-	decay, motion := float32(1), p[4]/100
+	attack, release := 1000/(knobs[1]*second), 1000/(knobs[2]*second)
+	decay, motion := float32(1), knobs[4]/100
 	if hold == 0 {
-		decay = signal.Exp2(-10 / (p[3] * second)) // 60 dB
+		decay = signal.Exp2(-10 / (knobs[3] * second)) // 60 dB
 	}
 	if f.waiting {
 		// the last one goes; if none is free, the quietest makes room at once
 		quietest := &f.layers[0]
 		for i := range f.layers {
-			l := &f.layers[i]
-			l.goal = 0
-			if l.gain*l.fall < quietest.gain*quietest.fall {
-				quietest = l
+			layer := &f.layers[i]
+			layer.goal = 0
+			if layer.gain*layer.fall < quietest.gain*quietest.fall {
+				quietest = layer
 			}
 		}
 		if quietest.gain == 0 {
@@ -188,37 +188,37 @@ func (f *freeze) fade(hold int, p []float32) {
 		}
 	}
 	for i := range f.layers {
-		l := &f.layers[i]
+		layer := &f.layers[i]
 		if hold == 2 {
-			l.goal = 0
+			layer.goal = 0
 		}
-		if l.gain == 0 && l.goal == 0 {
-			l.n = 0 // silent since the last tick
+		if layer.gain == 0 && layer.goal == 0 {
+			layer.count = 0 // silent since the last tick
 			continue
 		}
 		switch {
-		case l.quick:
-			l.gain = towards(l.gain, 0, 0.1)
-		case l.goal > l.gain:
-			l.gain = towards(l.gain, l.goal, attack)
+		case layer.quick:
+			layer.gain = towards(layer.gain, 0, 0.1)
+		case layer.goal > layer.gain:
+			layer.gain = towards(layer.gain, layer.goal, attack)
 		default:
-			l.gain = towards(l.gain, l.goal, release)
+			layer.gain = towards(layer.gain, layer.goal, release)
 		}
-		if l.fall *= decay; l.fall < 1e-6 {
-			l.gain, l.goal = 0, 0
+		if layer.fall *= decay; layer.fall < 1e-6 {
+			layer.gain, layer.goal = 0, 0
 		}
-		gain := curve(l.gain) * l.fall
-		for j := range l.waves[:l.n] {
-			w := &l.waves[j]
-			w.sway += (0.5 + 1.5*motion) * w.rate
-			tone := w.hz / p[5]
-			g := gain * w.size / (1 + tone*tone*tone*tone)
-			g *= signal.Exp2(motion * (3*signal.Sine(w.sway) - 1))
-			w.step = (g - w.gain) * (1.0 / freezeTick)
+		gain := curve(layer.gain) * layer.fall
+		for j := range layer.waves[:layer.count] {
+			held := &layer.waves[j]
+			held.sway += (0.5 + 1.5*motion) * held.rate
+			tone := held.frequency / knobs[5]
+			g := gain * held.size / (1 + tone*tone*tone*tone)
+			g *= signal.Exp2(motion * (3*signal.Sine(held.sway) - 1))
+			held.step = (g - held.gain) * (1.0 / freezeTick)
 			// keep the sine at its size
-			s := 1.5 - 0.5*(w.r*w.r+w.i*w.i)
-			w.r *= s
-			w.i *= s
+			s := 1.5 - 0.5*(held.real*held.real+held.imaginary*held.imaginary)
+			held.real *= s
+			held.imaginary *= s
 		}
 	}
 }
@@ -226,19 +226,19 @@ func (f *freeze) fade(hold int, p []float32) {
 // take finds the partials of the last sound, in steps, one a block, so that no
 // block has to wait for all of it.
 func (f *freeze) take(step int) {
-	t := &f.taken
+	layer := &f.taken
 	switch step {
 	case 0:
 		for i, v := range f.past[f.at+1 : f.at+1+freezeSize] {
 			f.block[i] = v * f.window[i]
 		}
 	case 1:
-		f.fft.Forward(f.spectrum[:], f.block[:])
+		f.transform.Forward(f.spectrum[:], f.block[:])
 	case 2:
 		f.most = 0
 		for k := 1; k < len(f.size); k++ {
-			re, im := f.bin(k)
-			f.size[k] = float32(math.Sqrt(float64(re*re + im*im)))
+			real, imaginary := f.bin(k)
+			f.size[k] = float32(math.Sqrt(float64(real*real + imaginary*imaginary)))
 			f.most = max(f.most, f.size[k])
 		}
 		f.found = 0
@@ -248,12 +248,12 @@ func (f *freeze) take(step int) {
 				f.found++
 			}
 		}
-		t.n, t.fall, t.gain, t.quick = min(f.found, partials), 1, 0, false
+		layer.count, layer.fall, layer.gain, layer.quick = min(f.found, partials), 1, 0, false
 	default:
 		// the loudest first, as many as there is room for
 		from := (step - 3) * freezeEach
 		peaks := f.peaks[:f.found]
-		for i := from; i < min(from+freezeEach, t.n); i++ {
+		for i := from; i < min(from+freezeEach, layer.count); i++ {
 			best := i
 			for j := i + 1; j < len(peaks); j++ {
 				if f.size[peaks[j]] > f.size[peaks[best]] {
@@ -261,22 +261,22 @@ func (f *freeze) take(step int) {
 				}
 			}
 			peaks[i], peaks[best] = peaks[best], peaks[i]
-			t.waves[i] = f.partial(peaks[i])
+			layer.waves[i] = f.partial(peaks[i])
 		}
 	}
 }
 
-func (f *freeze) bin(k int) (re, im float32) {
-	i := k&^3<<1 | k&3 // as the transform keeps its bins
+func (f *freeze) bin(index int) (real, imaginary float32) {
+	i := index&^3<<1 | index&3 // as the transform keeps its bins
 	return f.spectrum[i], f.spectrum[i+4]
 }
 
 // partial works out a sine from the peak at a bin: how a Hann window spreads
 // it over two bins tells where between them it is.
-func (f *freeze) partial(k int) held {
-	side, r := 1, f.size[k+1]/f.size[k]
-	if f.size[k-1] > f.size[k+1] {
-		side, r = -1, f.size[k-1]/f.size[k]
+func (f *freeze) partial(index int) held {
+	side, r := 1, f.size[index+1]/f.size[index]
+	if f.size[index-1] > f.size[index+1] {
+		side, r = -1, f.size[index-1]/f.size[index]
 	}
 	off := float64((2*r - 1) / (r + 1))
 	off = min(max(off, 0), 0.5)
@@ -285,12 +285,12 @@ func (f *freeze) partial(k int) held {
 		spread = math.Sin(math.Pi*off) / (math.Pi * off) / (1 - off*off)
 	}
 	off *= float64(side)
-	turn := 2 * math.Pi * (float64(k) + off) / freezeSize
-	re, im := f.bin(k)
-	phase := math.Atan2(float64(im), float64(re)) - math.Pi*off + turn*(freezeSize-1+freezeLate)
+	turn := 2 * math.Pi * (float64(index) + off) / freezeSize
+	real, imaginary := f.bin(index)
+	phase := math.Atan2(float64(imaginary), float64(real)) - math.Pi*off + turn*(freezeSize-1+freezeLate)
 	s, c := math.Sincos(phase)
-	ds, dc := math.Sincos(turn)
-	return held{r: float32(c), i: float32(s), dr: float32(dc), di: float32(ds),
-		hz: float32(turn * freezeRate / (2 * math.Pi)), size: float32(float64(f.size[k]) * 4 / freezeSize / spread),
+	bend, offset := math.Sincos(turn)
+	return held{real: float32(c), imaginary: float32(s), turnReal: float32(offset), turnImaginary: float32(bend),
+		frequency: float32(turn * freezeRate / (2 * math.Pi)), size: float32(float64(f.size[index]) * 4 / freezeSize / spread),
 		sway: f.drift.random(), rate: (0.1 + 0.6*f.drift.random()) * freezeTick / freezeRate}
 }

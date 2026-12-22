@@ -34,25 +34,25 @@ type pitchTape struct {
 }
 
 func newPitchTape() pitchTape {
-	var t pitchTape
-	t.tune(1)
-	return t
+	var pitchTape pitchTape
+	pitchTape.tune(1)
+	return pitchTape
 }
 
 // tune takes away what a head at a ratio would push past half the rate.
 func (t *pitchTape) tune(ratio float32) {
-	hz := 21000 / max(ratio, 1)
-	t.low[0].Tune(hz, 0.541)
-	t.low[1].Tune(hz, 1.307)
+	frequency := 21000 / max(ratio, 1)
+	t.low[0].Tune(frequency, 0.541)
+	t.low[1].Tune(frequency, 1.307)
 }
 
-func (t *pitchTape) write(x float32) {
-	t.next(x)
-	x, _, _ = t.low[0].Process(x)
-	x, _, _ = t.low[1].Process(x)
+func (t *pitchTape) write(sample float32) {
+	t.next(sample)
+	sample, _, _ = t.low[0].Process(sample)
+	sample, _, _ = t.low[1].Process(sample)
 	t.at = (t.at + 1) % tapeSize
-	t.frames[t.at], t.frames[t.at+tapeSize] = x, x
-	t.sum += x
+	t.frames[t.at], t.frames[t.at+tapeSize] = sample, sample
+	t.sum += sample
 	if t.at%coarse == coarse-1 {
 		i := t.at / coarse
 		t.small[i], t.small[i+tapeSize/coarse] = t.sum, t.sum
@@ -69,9 +69,9 @@ type picks struct {
 	onsets     int     // how many there were
 }
 
-func (p *picks) next(x float32) {
-	d := x - p.last
-	p.last = x
+func (p *picks) next(sample float32) {
+	d := sample - p.last
+	p.last = sample
 	p.fast += 0.03 * (d*d - p.fast)
 	p.slow += 0.00125 * (p.fast - p.slow)
 	if p.since++; (p.since > Rate/25 || p.onsets == 0) && p.fast > 6*p.slow+1e-9 {
@@ -83,55 +83,55 @@ func (p *picks) next(x float32) {
 // read returns the sound from frames ago, by a cubic Hermite curve.
 func (t *pitchTape) read(frames float32) float32 {
 	n := int(frames)
-	f := frames - float32(n)
+	part := frames - float32(n)
 	i := t.at + tapeSize - n - 2
-	s := t.frames[i : i+4 : i+4]
-	y0, y1, y2, y3 := s[3], s[2], s[1], s[0]
+	around := t.frames[i : i+4 : i+4]
+	y0, y1, y2, y3 := around[3], around[2], around[1], around[0]
 	c1 := 0.5 * (y2 - y0)
 	c2 := y0 - 2.5*y1 + 2*y2 - 0.5*y3
 	c3 := 0.5*(y3-y0) + 1.5*(y1-y2)
-	return ((c3*f+c2)*f+c1)*f + y1
+	return ((c3*part+c2)*part+c1)*part + y1
 }
 
 // pitchHead plays a tape at another pitch.
 type pitchHead struct {
-	at, old float32 // how many frames ago it reads, and would have without the jump
-	t, step float32 // of the fade from old to at, while step is not 0
-	alike   float32 // how alike the two sound
-	reach   float32 // how far a slow head falls behind before it jumps
-	onsets  int
+	at, old    float32 // how many frames ago it reads, and would have without the jump
+	part, step float32 // of the fade from old to at, while step is not 0
+	alike      float32 // how alike the two sound
+	reach      float32 // how far a slow head falls behind before it jumps
+	onsets     int
 }
 
-func (h *pitchHead) next(t *pitchTape, ratio float32) float32 {
+func (h *pitchHead) next(pitchTape *pitchTape, ratio float32) float32 {
 	drift := 1 - ratio
 	h.at += drift
 	if h.step == 0 {
-		if h.onsets != t.onsets {
-			h.onsets = t.onsets
-			h.pick(t, drift)
+		if h.onsets != pitchTape.onsets {
+			h.onsets = pitchTape.onsets
+			h.pick(pitchTape, drift)
 		} else if drift < 0 {
-			h.up(t, drift)
+			h.up(pitchTape, drift)
 		} else if h.at > nearest+h.reach {
-			h.down(t, drift)
+			h.down(pitchTape, drift)
 		}
 	}
 	h.at = min(max(h.at, 1), tapeSize-8)
-	y := t.read(h.at)
+	output := pitchTape.read(h.at)
 	if h.step == 0 {
-		return y
+		return output
 	}
 	h.old = min(max(h.old+drift, 1), tapeSize-8)
-	g := curve(h.t)
+	g := curve(h.part)
 	// the sum is as loud as either, however alike the two are
-	y = (g*y + (1-g)*t.read(h.old)) / float32(math.Sqrt(float64(1-2*g*(1-g)*(1-h.alike))))
-	if h.t += h.step; h.t >= 1 {
+	output = (g*output + (1-g)*pitchTape.read(h.old)) / float32(math.Sqrt(float64(1-2*g*(1-g)*(1-h.alike))))
+	if h.part += h.step; h.part >= 1 {
 		h.step = 0
 	}
-	return y
+	return output
 }
 
 func (h *pitchHead) jump(to, alike, frames float32) {
-	h.old, h.at, h.alike, h.t, h.step = h.at, to, alike, 0, 1/frames
+	h.old, h.at, h.alike, h.part, h.step = h.at, to, alike, 0, 1/frames
 }
 
 // runway is how many frames a fast head has to stay behind for a fade.
@@ -141,7 +141,7 @@ func runway(drift float32) (frames, fade float32) {
 }
 
 // pick goes to a string just picked.
-func (h *pitchHead) pick(t *pitchTape, drift float32) {
+func (h *pitchHead) pick(pitchTape *pitchTape, drift float32) {
 	to := float32(nearest + Rate/1000)
 	if drift < 0 {
 		least, _ := runway(drift)
@@ -153,24 +153,24 @@ func (h *pitchHead) pick(t *pitchTape, drift float32) {
 	}
 }
 
-func (h *pitchHead) up(t *pitchTape, drift float32) {
+func (h *pitchHead) up(pitchTape *pitchTape, drift float32) {
 	least, fade := runway(drift)
 	if h.at >= least {
 		return
 	}
 	// not back past a pick, which would sound twice
 	n := int(max(least, Rate/500))
-	back, alike := t.search(int(h.at), int(h.at), n, min(max(t.since-n, n), farthest))
+	back, alike := pitchTape.search(int(h.at), int(h.at), n, min(max(pitchTape.since-n, n), farthest))
 	h.jump(h.at+back, alike, fade)
 }
 
-func (h *pitchHead) down(t *pitchTape, drift float32) {
+func (h *pitchHead) down(pitchTape *pitchTape, drift float32) {
 	// it falls further behind during the fade, which the jump must make up for
 	short := max(Rate/500, 1.5*drift*jumpFade, h.at-farthest)
 	if h.at < nearest+short+2*coarse {
 		return
 	}
-	back, alike := t.search(int(h.at), 0, nearest-int(h.at), -int(short))
+	back, alike := pitchTape.search(int(h.at), 0, nearest-int(h.at), -int(short))
 	if h.reach < farthest && (alike < 0.99 || back < nearest+coarse-h.at) {
 		h.reach = max(h.reach+Rate/200, h.at-nearest) // a longer jump may fit better
 		return
@@ -183,28 +183,28 @@ func (h *pitchHead) down(t *pitchTape, drift float32) {
 // is most like that of at frames ago and up to ahead later.
 func (t *pitchTape) search(at, ahead, least, most int) (back, alike float32) {
 	end := max(at-min(ahead, compared), 0)
-	const n = compared / coarse &^ 3
-	i := (t.at+1)/coarse + tapeSize/coarse - end/coarse
-	i -= compared/coarse - n
+	const count = compared / coarse &^ 3
+	index := (t.at+1)/coarse + tapeSize/coarse - end/coarse
+	index -= compared/coarse - count
 	var room [(tapeSize + farthest) / coarse]float32
 	all := room[:most/coarse-least/coarse+1]
-	likeness(all, t.small[i-n:i], t.small[:i-least/coarse], 1)
+	likeness(all, t.small[index-count:index], t.small[:index-least/coarse], 1)
 	best := (least/coarse + loudest(all)) * coarse
 	// then between frames around it
-	i = t.at + tapeSize + 1 - end
+	index = t.at + tapeSize + 1 - end
 	from := min(max(best-coarse, least), most-2*coarse)
 	var few [compared / 4]float32
 	for j := range few {
-		few[j] = t.frames[i-compared+4*j]
+		few[j] = t.frames[index-compared+4*j]
 	}
 	around := room[:2*coarse+1]
-	likeness(around, few[:], t.frames[:i-from], 4)
-	k := loudest(around)
-	back = float32(from + k)
-	if k > 0 && k < 2*coarse {
-		back += vertex(-around[k-1], -around[k], -around[k+1])
+	likeness(around, few[:], t.frames[:index-from], 4)
+	place := loudest(around)
+	back = float32(from + place)
+	if place > 0 && place < 2*coarse {
+		back += vertex(-around[place-1], -around[place], -around[place+1])
 	}
-	return back, max(around[k], 0)
+	return back, max(around[place], 0)
 }
 
 // likeness puts in out the correlation, from -1 to 1, of a sound with the end of
@@ -220,19 +220,19 @@ func likeness(out, sound, past []float32, step int) {
 	for len(out) > 0 {
 		var products, squares [signal.Lags]float32
 		signal.Correlate(&products, &squares, sound, past[at:], step)
-		n := min(len(out), signal.Lags)
-		for i := range n {
+		count := min(len(out), signal.Lags)
+		for i := range count {
 			lag := signal.Lags - 1 - i
 			out[i] = products[lag] / (float32(math.Sqrt(float64(size*squares[lag]))) + 1e-9)
 		}
-		out, at = out[n:], at-n
+		out, at = out[count:], at-count
 	}
 }
 
-// loudest returns where x is greatest.
-func loudest(x []float32) (at int) {
-	for i, v := range x {
-		if v > x[at] {
+// loudest returns where the greatest of the values is.
+func loudest(samples []float32) (at int) {
+	for i, v := range samples {
+		if v > samples[at] {
 			at = i
 		}
 	}

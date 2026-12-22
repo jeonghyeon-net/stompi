@@ -3,16 +3,16 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	cents := func(name, title string, normal float32) Param {
-		return Param{Name: name, Title: title, Unit: "cents", Max: 30, Default: normal}
+	cents := func(name, title string, normal float32) Parameter {
+		return Parameter{Name: name, Title: title, Unit: "cents", Max: 30, Default: normal}
 	}
-	late := func(name, title string, normal float32) Param {
-		return Param{Name: name, Title: title, Unit: "ms", Max: 150, Default: normal}
+	late := func(name, title string, normal float32) Parameter {
+		return Parameter{Name: name, Title: title, Unit: "ms", Max: 150, Default: normal}
 	}
 	register(&Kind{Name: "detune", Title: "Doubler", Group: "pitch",
 		About: "Two more of you, slightly out of tune",
 		New:   func() Block { return wide(newDetune()) },
-		Params: []Param{
+		Parameters: []Parameter{
 			cents("left", "Left flat", 12),
 			cents("right", "Right sharp", 12),
 			late("late", "Left delay", 19),
@@ -36,26 +36,26 @@ type doubler struct {
 }
 
 func newDetune() *detune {
-	d := &detune{}
-	for i := range d.sides {
-		d.sides[i].tape = newPitchTape()
-		d.sides[i].line = signal.NewDelay(Rate * 150 / 1000)
+	detune := &detune{}
+	for i := range detune.sides {
+		detune.sides[i].tape = newPitchTape()
+		detune.sides[i].line = signal.NewDelay(Rate * 150 / 1000)
 	}
-	return d
+	return detune
 }
 
-func (d *doubler) next(x, cents, late float32) float32 {
-	d.tape.write(x)
+func (d *doubler) next(sample, cents, late float32) float32 {
+	d.tape.write(sample)
 	d.line.Write(d.head.next(&d.tape, ratio(d.cents.Next(cents)/100)))
 	d.late.Value += 0.0003 * (late - d.late.Value)
 	return d.line.Read(d.late.Value)
 }
 
-func (d *detune) ProcessStereo(l, r, p []float32, _ *Context) {
-	wet, dry := balance(p[4])
-	for i := range l {
+func (d *detune) ProcessStereo(left, right, knobs []float32, _ *Context) {
+	wet, dry := balance(knobs[4])
+	for i := range left {
 		w, n := d.wet.Next(wet), d.dry.Next(dry)
-		l[i] = n*l[i] + w*d.sides[0].next(l[i], -p[0], p[2]*Rate/1000+1)
-		r[i] = n*r[i] + w*d.sides[1].next(r[i], p[1], p[3]*Rate/1000+1)
+		left[i] = n*left[i] + w*d.sides[0].next(left[i], -knobs[0], knobs[2]*Rate/1000+1)
+		right[i] = n*right[i] + w*d.sides[1].next(right[i], knobs[1], knobs[3]*Rate/1000+1)
 	}
 }

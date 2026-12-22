@@ -9,7 +9,7 @@ import (
 func init() {
 	register(&Kind{Name: "stutter", Title: "Stutter", Group: "delay",
 		About: "Catches a moment and repeats it in time",
-		New:   newStutter, Params: []Param{
+		New:   newStutter, Parameters: []Parameter{
 			{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 150, Log: true},
 			sweepSync,
 			switchKnob("mode", "Mode", 0, "repeat", "reverse", "ratchet", "fall"),
@@ -45,10 +45,10 @@ func newStutter() Block {
 	return &stutter{line: newLine(1), round: 99, mix: signal.Smooth{Value: 1}}
 }
 
-func (s *stutter) Process(x, p []float32, c *Context) {
-	length, last := int(noteTime(p[0], p[1], c)), repeats[choice(p[3], len(repeats))]
-	mix := p[6] / 100
-	for i, in := range x {
+func (s *stutter) Process(samples, knobs []float32, context *Context) {
+	length, last := int(noteTime(knobs[0], knobs[1], context)), repeats[choice(knobs[3], len(repeats))]
+	mix := knobs[6] / 100
+	for i, in := range samples {
 		if s.quiet++; in > 0.003 || in < -0.003 {
 			if s.quiet > s.length*(last+1) {
 				s.at, s.round = s.length, 99
@@ -59,9 +59,9 @@ func (s *stutter) Process(x, p []float32, c *Context) {
 			if s.at, s.round = 0, s.round+1; s.round > last {
 				s.round = 0
 			}
-			s.start(length, p)
+			s.start(length, knobs)
 		}
-		y := in
+		output := in
 		if s.round == 0 {
 			s.line.Write(in)
 			s.slice = s.at + 1
@@ -70,25 +70,25 @@ func (s *stutter) Process(x, p []float32, c *Context) {
 			if s.speed < 0 {
 				from += float32(s.slice)
 			}
-			y = ago(s.line, float32(s.slice)-from)
+			output = ago(s.line, float32(s.slice)-from)
 		}
 		n := s.at % s.long
-		y *= s.level * curve(min(float32(max(min(n, s.open-n, s.length-s.at), 0))/edge, 1))
+		output *= s.level * curve(min(float32(max(min(n, s.open-n, s.length-s.at), 0))/edge, 1))
 		s.at++
-		x[i] = blend(in, y, s.mix.Next(mix))
+		samples[i] = blend(in, output, s.mix.Next(mix))
 	}
 }
 
 // start sets the next slice or repeat up, so that no knob moves within one.
-func (s *stutter) start(length int, p []float32) {
+func (s *stutter) start(length int, knobs []float32) {
 	// a longer one has to wait until the next slice is taken
 	if s.round == 0 || length < s.length {
 		s.length = length
 	}
 	s.long, s.speed = s.length, 1
-	s.level = float32(math.Pow(1-float64(p[5]/100), float64(s.round)))
+	s.level = float32(math.Pow(1-float64(knobs[5]/100), float64(s.round)))
 	if s.round > 0 {
-		switch choice(p[2], 4) {
+		switch choice(knobs[2], 4) {
 		case 1:
 			s.speed = -1
 		case 2: // each repeat splits in two, then four, then eight
@@ -97,5 +97,5 @@ func (s *stutter) start(length int, p []float32) {
 			s.speed = float32(math.Pow(0.75, float64(s.round)))
 		}
 	}
-	s.open = max(int(p[4]/100*float32(s.long)), 2*edge)
+	s.open = max(int(knobs[4]/100*float32(s.long)), 2*edge)
 }

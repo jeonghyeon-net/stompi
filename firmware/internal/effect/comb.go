@@ -10,13 +10,13 @@ func init() {
 	register(&Kind{Name: "comb", Title: "Chord Resonator", Group: "filter",
 		About: "Strings that ring along in a chord you choose",
 		New:   func() Block { return wide(newComb()) },
-		Params: []Param{
-			noteParam,
+		Parameters: []Parameter{
+			noteParameter,
 			switchKnob("octave", "Octave", 1, "low", "middle", "high"),
 			switchKnob("chord", "Chord", 3, "unison", "octaves", "fifths", "major", "minor", "fourths"),
 			switchKnob("shape", "Shape", 0, "full", "hollow"),
 			{Name: "decay", Title: "Decay", Unit: "s", Min: 0.1, Max: 10, Default: 2, Log: true},
-			hzKnob("damping", "Damping", 1200, 16000, 6000),
+			frequencyKnob("damping", "Damping", 1200, 16000, 6000),
 			percentKnob("mix", "Mix", 0, 75),
 		}})
 }
@@ -37,17 +37,17 @@ type comb struct {
 }
 
 func newComb() *comb {
-	b := &comb{wet: signal.Smooth{Value: 0.75}}
-	b.low.Tune(60)
-	for i := range b.strings {
-		b.strings[i] = newResonator()
+	comb := &comb{wet: signal.Smooth{Value: 0.75}}
+	comb.low.Tune(60)
+	for i := range comb.strings {
+		comb.strings[i] = newResonator()
 	}
-	return b
+	return comb
 }
 
-func (b *comb) aim(p []float32) {
+func (b *comb) aim(knobs []float32) {
 	for i := range b.strings {
-		b.strings[i].aim(p[4], p[5])
+		b.strings[i].aim(knobs[4], knobs[5])
 	}
 }
 
@@ -65,25 +65,25 @@ func (b *comb) tune(now int) {
 	}
 }
 
-func (b *comb) ProcessStereo(l, r, p []float32, _ *Context) {
-	want := choice(p[0], 12) + 12*(choice(p[1], 3)+3*(choice(p[2], 6)+6*choice(p[3], 2)))
-	b.aim(p)
+func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
+	want := choice(knobs[0], 12) + 12*(choice(knobs[1], 3)+3*(choice(knobs[2], 6)+6*choice(knobs[3], 2)))
+	b.aim(knobs)
 	// the longer it rings the more gathers up
 	in := 0.6 * float32(math.Sqrt(float64(1-b.strings[0].want)))
-	for i := range l {
+	for i := range left {
 		now, level, changed := b.retune.next(want)
 		if changed {
 			b.tune(now)
-			b.aim(p)
+			b.aim(knobs)
 		}
-		_, x := b.low.Process(0.5 * (l[i] + r[i]) * b.in.Next(in))
+		_, x := b.low.Process(0.5 * (left[i] + right[i]) * b.in.Next(in))
 		var out [2]float32
 		for j := range b.strings {
 			out[j&1] += b.strings[j].next(x, b.sign)
 		}
 		a, z := out[0]+0.3*out[1], out[1]+0.3*out[0]
-		wet := b.wet.Next(p[6] / 100)
-		l[i] = blend(l[i], 2*level*signal.Tanh(a), wet)
-		r[i] = blend(r[i], 2*level*signal.Tanh(z), wet)
+		wet := b.wet.Next(knobs[6] / 100)
+		left[i] = blend(left[i], 2*level*signal.Tanh(a), wet)
+		right[i] = blend(right[i], 2*level*signal.Tanh(z), wet)
 	}
 }

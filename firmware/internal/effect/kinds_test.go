@@ -23,12 +23,12 @@ var render = flag.String("render", "", "a folder to write what each kind of bloc
 // noise in a loop as long as the note, which a low pass makes fade.
 func guitar(seconds float64, notes ...float64) []float32 {
 	out := make([]float32, int(seconds*Rate))
-	r := rand.New(rand.NewPCG(1, 2))
+	random := rand.New(rand.NewPCG(1, 2))
 	each := len(out) / len(notes)
-	for n, hz := range notes {
-		loop := make([]float32, int(Rate/hz))
+	for n, frequency := range notes {
+		loop := make([]float32, int(Rate/frequency))
 		for i := range loop {
-			loop[i] = 0.5 * (r.Float32()*2 - 1)
+			loop[i] = 0.5 * (random.Float32()*2 - 1)
 		}
 		for i := range each {
 			j := i % len(loop)
@@ -42,23 +42,23 @@ func guitar(seconds float64, notes ...float64) []float32 {
 
 // play sends a sound through a block in blocks of Frames; turn may
 // change the knobs before each.
-func play(b Block, k *Kind, in []float32, turn func(n int, p []float32)) []float32 {
+func play(block Block, kind *Kind, in []float32, turn func(frame int, knobs []float32)) []float32 {
 	out := make([]float32, len(in))
 	copy(out, in)
-	p := k.Defaults()
-	var ctx Context
-	ctx.Tempo = 120
+	knobs := kind.Defaults()
+	var context Context
+	context.Tempo = 120
 	for n := 0; n+Frames <= len(out); n += Frames {
 		if turn != nil {
-			turn(n, p)
+			turn(n, knobs)
 		}
-		b.Process(out[n:n+Frames], p, &ctx)
+		block.Process(out[n:n+Frames], knobs, &context)
 	}
 	return out
 }
 
-func peak(x []float32) (most float64) {
-	for _, v := range x {
+func peak(samples []float32) (most float64) {
+	for _, v := range samples {
 		if v != v || math.IsInf(float64(v), 0) {
 			return math.Inf(1)
 		}
@@ -72,58 +72,58 @@ func peak(x []float32) (most float64) {
 const tail = 30 * Rate
 
 func TestKinds(t *testing.T) {
-	for _, k := range Kinds() {
-		t.Run(k.Name, func(t *testing.T) {
-			if k.About == "" {
+	for _, kind := range Kinds() {
+		t.Run(kind.Name, func(t *testing.T) {
+			if kind.About == "" {
 				t.Error("does not say what it does")
 			}
-			if k.Files != "" {
+			if kind.Files != "" {
 				t.Skip("plays a file: its own tests load one")
 			}
 			in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
-			out := play(k.New(), k, in, nil)
+			out := play(kind.New(), kind, in, nil)
 			if p := peak(out); p > 8 {
 				t.Errorf("with its defaults it reaches %.2f", p)
 			}
 			if *render != "" {
-				wav(t, filepath.Join(*render, k.Name+".wav"), out)
+				wav(t, filepath.Join(*render, kind.Name+".wav"), out)
 			}
 
 			// every knob at its least and at its most, at once and alone
-			for _, at := range []func(Param) float32{
-				func(p Param) float32 { return p.Min },
-				func(p Param) float32 { return p.Max },
+			for _, at := range []func(Parameter) float32{
+				func(parameter Parameter) float32 { return parameter.Min },
+				func(parameter Parameter) float32 { return parameter.Max },
 			} {
-				turn := func(_ int, p []float32) {
-					for i, param := range k.Params {
-						p[i] = at(param)
+				turn := func(_ int, knobs []float32) {
+					for i, parameter := range kind.Parameters {
+						knobs[i] = at(parameter)
 					}
 				}
-				if p := peak(play(k.New(), k, in, turn)); p > 16 {
+				if p := peak(play(kind.New(), kind, in, turn)); p > 16 {
 					t.Errorf("with every knob at an end it reaches %.2f", p)
 				}
 			}
 
 			// knobs turned anywhere, every 20 ms
-			r := rand.New(rand.NewPCG(3, 4))
-			turn := func(n int, p []float32) {
-				if n%(Rate/50) < Frames {
-					for i, param := range k.Params {
-						p[i] = param.Min + r.Float32()*(param.Max-param.Min)
+			random := rand.New(rand.NewPCG(3, 4))
+			turn := func(frame int, knobs []float32) {
+				if frame%(Rate/50) < Frames {
+					for i, parameter := range kind.Parameters {
+						knobs[i] = parameter.Min + random.Float32()*(parameter.Max-parameter.Min)
 					}
 				}
 			}
-			if p := peak(play(k.New(), k, in, turn)); p > 16 {
+			if p := peak(play(kind.New(), kind, in, turn)); p > 16 {
 				t.Errorf("with knobs turned at random it reaches %.2f", p)
 			}
 
 			// the sound stops: nothing may ring on for ever, whatever the knobs
-			b := k.New()
+			block := kind.New()
 			sound := append(guitar(1, 110), make([]float32, tail)...)
-			out = play(b, k, sound, func(_ int, p []float32) {
-				for i, param := range k.Params {
-					if param.Name == "feedback" || param.Name == "decay" || param.Name == "time" {
-						p[i] = param.Max
+			out = play(block, kind, sound, func(_ int, knobs []float32) {
+				for i, parameter := range kind.Parameters {
+					if parameter.Name == "feedback" || parameter.Name == "decay" || parameter.Name == "time" {
+						knobs[i] = parameter.Max
 					}
 				}
 			})
@@ -139,15 +139,15 @@ func TestKinds(t *testing.T) {
 // with all of them turning. Each pass plays the same, so the least time of a
 // block over some 8 passes is its own and not the machine's.
 func BenchmarkKinds(b *testing.B) {
-	for _, k := range Kinds() {
-		if k.Files != "" {
+	for _, kind := range Kinds() {
+		if kind.Files != "" {
 			continue
 		}
-		b.Run(k.Name, func(b *testing.B) {
+		b.Run(kind.Name, func(b *testing.B) {
 			still, turned := make([]time.Duration, len(testSound)/Frames), make([]time.Duration, len(testSound)/Frames)
 			for range b.N {
-				timeBlocks(k, still, false)
-				timeBlocks(k, turned, true)
+				timeBlocks(kind, still, false)
+				timeBlocks(kind, turned, true)
 			}
 			var sum time.Duration
 			for _, block := range still {
@@ -164,21 +164,21 @@ func BenchmarkKinds(b *testing.B) {
 
 // timeBlocks plays the test sound through a new block and keeps the least time of
 // each block of frames in took.
-func timeBlocks(k *Kind, took []time.Duration, turn bool) {
-	block, knobs, x := k.New(), k.Defaults(), make([]float32, Frames)
+func timeBlocks(kind *Kind, took []time.Duration, turn bool) {
+	block, knobs, samples := kind.New(), kind.Defaults(), make([]float32, Frames)
 	context := Context{Tempo: 120}
-	block.Process(x, knobs, &context)
+	block.Process(samples, knobs, &context)
 	for n := range took {
-		copy(x, testSound[n*Frames:])
+		copy(samples, testSound[n*Frames:])
 		if turn {
-			for i, param := range k.Params {
-				if param.Choices == nil {
-					knobs[i] = param.Min + (param.Max-param.Min)*(0.5+0.5*signal.Sine(float32(n)/1500+float32(i)/7))
+			for i, parameter := range kind.Parameters {
+				if parameter.Choices == nil {
+					knobs[i] = parameter.Min + (parameter.Max-parameter.Min)*(0.5+0.5*signal.Sine(float32(n)/1500+float32(i)/7))
 				}
 			}
 		}
 		start := time.Now()
-		block.Process(x, knobs, &context)
+		block.Process(samples, knobs, &context)
 		if now := time.Since(start); took[n] == 0 || now < took[n] {
 			took[n] = now
 		}
@@ -186,26 +186,26 @@ func timeBlocks(k *Kind, took []time.Duration, turn bool) {
 }
 
 // wav writes 32-bit float mono at the rate.
-func wav(t *testing.T, name string, x []float32) {
+func wav(t *testing.T, name string, samples []float32) {
 	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	b := []byte("RIFF\x00\x00\x00\x00WAVEfmt ")
-	b = binary.LittleEndian.AppendUint32(b, 16)
+	data := []byte("RIFF\x00\x00\x00\x00WAVEfmt ")
+	data = binary.LittleEndian.AppendUint32(data, 16)
 	for _, v := range []uint16{3, 1} {
-		b = binary.LittleEndian.AppendUint16(b, v)
+		data = binary.LittleEndian.AppendUint16(data, v)
 	}
-	b = binary.LittleEndian.AppendUint32(b, Rate)
-	b = binary.LittleEndian.AppendUint32(b, Rate*4)
-	b = binary.LittleEndian.AppendUint16(b, 4)
-	b = binary.LittleEndian.AppendUint16(b, 32)
-	b = append(b, "data"...)
-	b = binary.LittleEndian.AppendUint32(b, uint32(4*len(x)))
-	for _, v := range x {
-		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(v))
+	data = binary.LittleEndian.AppendUint32(data, Rate)
+	data = binary.LittleEndian.AppendUint32(data, Rate*4)
+	data = binary.LittleEndian.AppendUint16(data, 4)
+	data = binary.LittleEndian.AppendUint16(data, 32)
+	data = append(data, "data"...)
+	data = binary.LittleEndian.AppendUint32(data, uint32(4*len(samples)))
+	for _, v := range samples {
+		data = binary.LittleEndian.AppendUint32(data, math.Float32bits(v))
 	}
-	binary.LittleEndian.PutUint32(b[4:], uint32(len(b)-8))
-	if err := os.WriteFile(name, b, 0o644); err != nil {
+	binary.LittleEndian.PutUint32(data[4:], uint32(len(data)-8))
+	if err := os.WriteFile(name, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
 }

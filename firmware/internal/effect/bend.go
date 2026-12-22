@@ -3,12 +3,12 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	semitones := func(name, title string, normal float32) Param {
-		return Param{Name: name, Title: title, Unit: "semitones", Min: -24, Max: 24, Default: normal}
+	semitones := func(name, title string, normal float32) Parameter {
+		return Parameter{Name: name, Title: title, Unit: "semitones", Min: -24, Max: 24, Default: normal}
 	}
 	register(&Kind{Name: "bend", Title: "Pitch Bend", Group: "pitch",
 		About: "Bends whole chords from heel to toe",
-		New:   newBend, Params: []Param{
+		New:   newBend, Parameters: []Parameter{
 			semitones("heel", "Heel", 0),
 			semitones("toe", "Toe", 12),
 			percentKnob("position", "Position", 0, 0),
@@ -21,27 +21,27 @@ func init() {
 // treadle glides between two pitches, chords and all: as a foot on a treadle
 // does, by the position knob, or by itself whenever a string is picked.
 type treadle struct {
-	tape     pitchTape
-	head     pitchHead
-	at       float32 // from 0, the heel, to 1, the toe
-	way      float32 // from 0 to 1 since the pick
-	onsets   int
-	semi     signal.Smooth
-	wet, dry signal.Smooth
-	started  bool
+	tape      pitchTape
+	head      pitchHead
+	at        float32 // from 0, the heel, to 1, the toe
+	way       float32 // from 0 to 1 since the pick
+	onsets    int
+	semitones signal.Smooth
+	wet, dry  signal.Smooth
+	started   bool
 }
 
 func newBend() Block { return &treadle{tape: newPitchTape(), way: 1} }
 
-func (b *treadle) Process(x, p []float32, _ *Context) {
-	auto := int(p[3] + 0.5)
-	step := 1000 / (p[4] * Rate)
-	wet, dry := balance(p[5])
+func (b *treadle) Process(samples, knobs []float32, _ *Context) {
+	auto := int(knobs[3] + 0.5)
+	step := 1000 / (knobs[4] * Rate)
+	wet, dry := balance(knobs[5])
 	if !b.started {
 		b.started = true
-		b.at, b.wet.Value, b.dry.Value = p[2]/100, wet, dry
+		b.at, b.wet.Value, b.dry.Value = knobs[2]/100, wet, dry
 	}
-	for i, in := range x {
+	for i, in := range samples {
 		b.tape.write(in)
 		if b.onsets != b.tape.onsets {
 			b.onsets, b.way = b.tape.onsets, 0
@@ -49,7 +49,7 @@ func (b *treadle) Process(x, p []float32, _ *Context) {
 		b.way = min(b.way+step, 1)
 		switch auto {
 		case 0:
-			b.at = towards(b.at, p[2]/100, step)
+			b.at = towards(b.at, knobs[2]/100, step)
 		case 1:
 			b.at = curve(b.way)
 		case 2:
@@ -57,8 +57,8 @@ func (b *treadle) Process(x, p []float32, _ *Context) {
 		case 3:
 			b.at = curve(1 - max(2*b.way-1, 1-2*b.way))
 		}
-		semi := b.semi.Next(p[0] + b.at*(p[1]-p[0]))
-		x[i] = b.dry.Next(dry)*in + b.wet.Next(wet)*b.head.next(&b.tape, ratio(semi))
+		semitones := b.semitones.Next(knobs[0] + b.at*(knobs[1]-knobs[0]))
+		samples[i] = b.dry.Next(dry)*in + b.wet.Next(wet)*b.head.next(&b.tape, ratio(semitones))
 	}
-	b.tape.tune(ratio(max(p[0], p[1])))
+	b.tape.tune(ratio(max(knobs[0], knobs[1])))
 }

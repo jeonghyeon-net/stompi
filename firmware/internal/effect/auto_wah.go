@@ -5,16 +5,16 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "auto-wah", Title: "Envelope Filter", Group: "filter",
 		About: "A filter that opens as you pick",
-		New:   func() Block { return newAutowah() },
-		Params: []Param{
+		New:   func() Block { return newAutoWah() },
+		Parameters: []Parameter{
 			switchKnob("type", "Type", 0, filterTypes...),
 			switchKnob("direction", "Direction", 0, "up", "down"),
 			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 6},
-			hzKnob("frequency", "Frequency", 60, 1000, 160),
+			frequencyKnob("frequency", "Frequency", 60, 1000, 160),
 			{Name: "range", Title: "Range", Unit: "octaves", Min: 0.5, Max: 6, Default: 4.5},
 			resonanceKnob("peak", "Peak", 16, 7),
-			msKnob("attack", "Attack", 1, 200, 3),
-			msKnob("decay", "Decay", 20, 1500, 120),
+			timeKnob("attack", "Attack", 1, 200, 3),
+			timeKnob("decay", "Decay", 20, 1500, 120),
 			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 12},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
@@ -25,7 +25,7 @@ func init() {
 // so it quacks: it snaps open and is shut again while the note still sounds.
 // The sound is driven on its way in, which gives the filter harmonics to
 // bite on, and again on its way out, both at twice the rate.
-type autowah struct {
+type autoWah struct {
 	follower
 	filter                                           typed
 	over                                             [2]signal.Twice
@@ -34,27 +34,31 @@ type autowah struct {
 	sensitivity, direction, base, span, in, out, wet signal.Smooth
 }
 
-func newAutowah() *autowah {
-	return &autowah{follower: newFollower(), filter: newTyped(0, 7), sensitivity: signal.Smooth{Value: 2},
+func newAutoWah() *autoWah {
+	return &autoWah{follower: newFollower(), filter: newTyped(0, 7), sensitivity: signal.Smooth{Value: 2},
 		base: signal.Smooth{Value: signal.Log2(160)}, span: signal.Smooth{Value: 4.5}, in: signal.Smooth{Value: 4}, out: signal.Smooth{Value: makeup(4)}, wet: signal.Smooth{Value: 1}}
 }
 
-func (a *autowah) Process(x, p []float32, c *Context)          { a.play([][]float32{x}, p) }
-func (a *autowah) ProcessStereo(l, r, p []float32, c *Context) { a.play([][]float32{l, r}, p) }
+func (a *autoWah) Process(samples, knobs []float32, context *Context) {
+	a.play([][]float32{samples}, knobs)
+}
+func (a *autoWah) ProcessStereo(left, right, knobs []float32, context *Context) {
+	a.play([][]float32{left, right}, knobs)
+}
 
-func (a *autowah) play(sides [][]float32, p []float32) {
-	a.times(p[6], p[7])
-	kind, sensitivity, base, drive := choice(p[0], 3), 3*signal.Gain(p[2]), signal.Log2(p[3]), signal.Gain(p[8])
+func (a *autoWah) play(sides [][]float32, knobs []float32) {
+	a.times(knobs[6], knobs[7])
+	kind, sensitivity, base, drive := choice(knobs[0], 3), 3*signal.Gain(knobs[2]), signal.Log2(knobs[3]), signal.Gain(knobs[8])
 	level := makeup(drive)
-	for s, x := range sides {
-		a.over[s].Up(a.doubled[s][:], x)
+	for s, samples := range sides {
+		a.over[s].Up(a.doubled[s][:], samples)
 	}
 	for i := range sides[0] {
 		t := signal.Tanh(a.sensitivity.Next(sensitivity) * a.next(center(sides, i)))
-		t += a.direction.Next(p[1]) * (1 - 2*t)
-		hz := signal.Exp2(a.base.Next(base) + t*a.span.Next(p[4]))
+		t += a.direction.Next(knobs[1]) * (1 - 2*t)
+		frequency := signal.Exp2(a.base.Next(base) + t*a.span.Next(knobs[4]))
 		// at twice the rate, half the frequency
-		a.filter.tune(0.5*min(hz, 12000), p[5], kind)
+		a.filter.tune(0.5*min(frequency, 12000), knobs[5], kind)
 		in, out := a.in.Next(drive), 1.6*a.out.Next(level)
 		for s := range sides {
 			pair := a.doubled[s][2*i : 2*i+2]
@@ -62,9 +66,9 @@ func (a *autowah) play(sides [][]float32, p []float32) {
 				pair[j] = out * signal.Tanh(a.filter.process(s, signal.Tanh(in*v)))
 			}
 		}
-		a.wets[i] = a.wet.Next(p[9] / 100)
+		a.wets[i] = a.wet.Next(knobs[9] / 100)
 	}
-	for s, x := range sides {
-		mixDown(&a.over[s], x, a.doubled[s][:], a.wets[:])
+	for s, samples := range sides {
+		mixDown(&a.over[s], samples, a.doubled[s][:], a.wets[:])
 	}
 }

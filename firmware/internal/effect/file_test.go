@@ -8,52 +8,52 @@ import (
 
 // knobs is TestEveryKnobIsHeard for a kind that plays a file: each knob is
 // turned with others at values, and all of them must be heard.
-func knobs(t *testing.T, k *Kind, load func(knob string) Block, values map[string]map[string]float32, skip ...string) {
-	for i, param := range k.Params {
-		at := func(v float32) sound {
-			p := k.Defaults()
-			for name, v := range values[param.Name] {
-				p[k.index(name)] = v
+func knobs(t *testing.T, kind *Kind, load func(knob string) Block, values map[string]map[string]float32, skip ...string) {
+	for i, parameter := range kind.Parameters {
+		at := func(value float32) sound {
+			knobs := kind.Defaults()
+			for name, v := range values[parameter.Name] {
+				knobs[kind.index(name)] = v
 			}
-			p[i] = v
-			b := load(param.Name)
-			s := NewSlot(1, k, b, true, p)
-			s.Warm()
-			ready(b)
-			return heard(s)
+			knobs[i] = value
+			block := load(parameter.Name)
+			slot := NewSlot(1, kind, block, true, knobs)
+			slot.Warm()
+			ready(block)
+			return heard(slot)
 		}
-		if len(param.Choices) > 0 {
+		if len(parameter.Choices) > 0 {
 			var all []sound
-			for c := range param.Choices {
+			for c := range parameter.Choices {
 				all = append(all, at(float32(c)))
 			}
-			for a := range all {
-				for b := range a {
-					d := all[a].apart(all[b])
-					t.Logf("%-10s %5.1f dB between %s and %s", param.Name, d, param.Choices[b], param.Choices[a])
-					if d < 1.5 && !contains(skip, param.Name) {
-						t.Errorf("%s: %s and %s are only %.1f dB apart", param.Name, param.Choices[b], param.Choices[a], d)
+			for first := range all {
+				for b := range first {
+					d := all[first].apart(all[b])
+					t.Logf("%-10s %5.1f dB between %s and %s", parameter.Name, d, parameter.Choices[b], parameter.Choices[first])
+					if d < 1.5 && !contains(skip, parameter.Name) {
+						t.Errorf("%s: %s and %s are only %.1f dB apart", parameter.Name, parameter.Choices[b], parameter.Choices[first], d)
 					}
 				}
 			}
 			continue
 		}
-		middle := (param.Min + param.Max) / 2
-		if param.Log {
-			middle = float32(math.Sqrt(float64(param.Min) * float64(param.Max)))
+		middle := (parameter.Min + parameter.Max) / 2
+		if parameter.Log {
+			middle = float32(math.Sqrt(float64(parameter.Min) * float64(parameter.Max)))
 		}
-		low, mid, high := at(param.Min), at(middle), at(param.Max)
-		whole, first, second := low.apart(high), low.apart(mid), mid.apart(high)
-		t.Logf("%-10s %5.1f dB, by halves %.1f and %.1f", param.Name, whole, first, second)
+		low, average, high := at(parameter.Min), at(middle), at(parameter.Max)
+		whole, first, second := low.apart(high), low.apart(average), average.apart(high)
+		t.Logf("%-10s %5.1f dB, by halves %.1f and %.1f", parameter.Name, whole, first, second)
 		if whole < 3 || first < 1 || second < 1 {
-			t.Errorf("%s: only %.1f dB from end to end, by halves %.1f and %.1f", param.Name, whole, first, second)
+			t.Errorf("%s: only %.1f dB from end to end, by halves %.1f and %.1f", parameter.Name, whole, first, second)
 		}
 	}
 }
 
-func contains(all []string, s string) bool {
+func contains(all []string, text string) bool {
 	for _, v := range all {
-		if v == s {
+		if v == text {
 			return true
 		}
 	}
@@ -61,31 +61,31 @@ func contains(all []string, s string) bool {
 }
 
 // ready waits until a block has made the responses that its knobs ask for.
-func ready(b Block) {
-	var r *responses
-	switch b := b.(type) {
-	case *cabinet:
-		r = &b.responses
+func ready(block Block) {
+	var responses *responses
+	switch made := block.(type) {
+	case *impulseResponse:
+		responses = &made.responses
 	case *widened:
-		r = &b.Stereo.(*place).responses
+		responses = &made.Stereo.(*impulseResponseReverb).responses
 	default:
 		return
 	}
-	for r.busy && r.ready.Load() == nil {
+	for responses.busy && responses.ready.Load() == nil {
 		time.Sleep(time.Millisecond)
 	}
 }
 
 // heard plays the test sound through a slot.
-func heard(s *Slot) sound {
-	s.level = 1
-	c := &Chain{Slots: []*Slot{s}}
+func heard(slot *Slot) sound {
+	slot.level = 1
+	chain := &Chain{Slots: []*Slot{slot}}
 	n := len(testSound)
 	both := append(append([]float32(nil), testSound...), testSound...)
 	for at := 0; at < n; at += Frames {
 		to := min(at+Frames, n)
-		if l, r := both[at:to], both[n+at:n+to]; !c.Process(l, r, &Context{Tempo: 120}) {
-			copy(r, l)
+		if left, right := both[at:to], both[n+at:n+to]; !chain.Process(left, right, &Context{Tempo: 120}) {
+			copy(right, left)
 		}
 	}
 	return hear(both)

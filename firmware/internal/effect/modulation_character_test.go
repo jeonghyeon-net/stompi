@@ -12,29 +12,29 @@ func init() {
 }
 
 // sidesOf plays a sound through a new block and returns its two sides.
-func sidesOf(t *testing.T, name string, l, r []float32, size int, set map[string]float32) ([]float32, []float32) {
-	k := Find(name)
-	b, p := k.New().(Stereo), k.Defaults()
+func sidesOf(t *testing.T, name string, left, right []float32, size int, set map[string]float32) ([]float32, []float32) {
+	kind := Find(name)
+	stereo, knobs := kind.New().(Stereo), kind.Defaults()
 	for n, v := range set {
-		p[knob(t, k, n)] = v
+		knobs[knob(t, kind, n)] = v
 	}
-	l, r = append([]float32(nil), l...), append([]float32(nil), r...)
-	for at := 0; at < len(l); at += size {
-		to := min(at+size, len(l))
-		b.ProcessStereo(l[at:to], r[at:to], p, &Context{Tempo: 120})
+	left, right = append([]float32(nil), left...), append([]float32(nil), right...)
+	for at := 0; at < len(left); at += size {
+		to := min(at+size, len(left))
+		stereo.ProcessStereo(left[at:to], right[at:to], knobs, &Context{Tempo: 120})
 	}
-	return l, r
+	return left, right
 }
 
 // toneIn returns the level of a frequency.
-func toneIn(x []float32, hz float64) float64 {
-	var re, im float64
-	for i, v := range x {
-		s, c := math.Sincos(2 * math.Pi * hz * float64(i) / Rate)
-		re += float64(v) * c
-		im += float64(v) * s
+func toneIn(samples []float32, frequency float64) float64 {
+	var real, imaginary float64
+	for i, v := range samples {
+		s, c := math.Sincos(2 * math.Pi * frequency * float64(i) / Rate)
+		real += float64(v) * c
+		imaginary += float64(v) * s
 	}
-	return 2 * math.Hypot(re, im) / float64(len(x))
+	return 2 * math.Hypot(real, imaginary) / float64(len(samples))
 }
 
 // The modulation widens a mono sound, but keeps the sides of a stereo one
@@ -42,15 +42,15 @@ func toneIn(x []float32, hz float64) float64 {
 func TestModulationStereo(t *testing.T) {
 	in, none := guitar(2, 110, 196), make([]float32, 2*Rate)
 	for name := range swept {
-		l, r := sidesOf(t, name, in, in, Frames, nil)
-		d := make([]float32, len(l))
-		for i := range d {
-			d[i] = l[i] - r[i]
+		left, right := sidesOf(t, name, in, in, Frames, nil)
+		differences := make([]float32, len(left))
+		for i := range differences {
+			differences[i] = left[i] - right[i]
 		}
-		if wide := rootMeanSquare(d) / rootMeanSquare(l); name != "tremolo" && wide < 0.1 {
+		if wide := rootMeanSquare(differences) / rootMeanSquare(left); name != "tremolo" && wide < 0.1 {
 			t.Errorf("%s: the sides differ by %.3f only", name, wide)
 		}
-		if _, r = sidesOf(t, name, in, none, Frames, nil); peak(r) > 1e-6 {
+		if _, right = sidesOf(t, name, in, none, Frames, nil); peak(right) > 1e-6 {
 			t.Errorf("%s: the left leaks into the right", name)
 		}
 	}
@@ -71,38 +71,38 @@ func TestModulationSizes(t *testing.T) {
 }
 
 func TestModulationSwitches(t *testing.T) {
-	for name, param := range map[string]string{"flanger": "polarity", "vibe": "mode", "rotary": "speed", "ring": "wave",
+	for name, parameter := range map[string]string{"flanger": "polarity", "vibe": "mode", "rotary": "speed", "ring": "wave",
 		"dimension": "mode", "jet": "polarity", "barber": "direction", "panner": "shape", "slicer": "pattern", "frequency": "direction"} {
-		k := Find(name)
-		i, n := knob(t, k, param), 0
-		out := play(k.New(), k, sine(220, 0.5, Rate), func(at int, p []float32) {
+		kind := Find(name)
+		index, n := knob(t, kind, parameter), 0
+		out := play(kind.New(), kind, sine(220, 0.5, Rate), func(at int, knobs []float32) {
 			if at/(Rate/20) != n {
 				n++
-				p[i] = float32(n % len(k.Params[i].Choices))
+				knobs[index] = float32(n % len(kind.Parameters[index].Choices))
 			}
 		})
 		held := 0.002
-		for c := range k.Params[i].Choices {
-			held = max(held, 1.5*roughness(run(t, name, sine(220, 0.5, Rate), 120, map[string]float32{param: float32(c)})[Rate/4:]))
+		for c := range kind.Parameters[index].Choices {
+			held = max(held, 1.5*roughness(run(t, name, sine(220, 0.5, Rate), 120, map[string]float32{parameter: float32(c)})[Rate/4:]))
 		}
 		if r := roughness(out[Rate/4:]); r > held {
-			t.Errorf("%s: switching the %s makes a roughness of %.4f", name, param, r)
+			t.Errorf("%s: switching the %s makes a roughness of %.4f", name, parameter, r)
 		}
 	}
 }
 
 func TestFrequencyShift(t *testing.T) {
 	for way, want := range []float64{540, 340} {
-		x := run(t, "frequency", sine(440, 0.3, 2*Rate), 120, map[string]float32{"shift": 100, "direction": float32(way), "feedback": 0, "mix": 100})[Rate:]
-		if a, rest := toneIn(x, want), max(toneIn(x, 440), toneIn(x, 880-want)); a < 0.28 || rest > 0.005 {
+		samples := run(t, "frequency", sine(440, 0.3, 2*Rate), 120, map[string]float32{"shift": 100, "direction": float32(way), "feedback": 0, "mix": 100})[Rate:]
+		if a, rest := toneIn(samples, want), max(toneIn(samples, 440), toneIn(samples, 880-want)); a < 0.28 || rest > 0.005 {
 			t.Errorf("at %v Hz %.3f, elsewhere %.4f", want, a, rest)
 		}
 	}
 }
 
 func TestRingBands(t *testing.T) {
-	x := run(t, "ring", sine(300, 0.3, 2*Rate), 120, map[string]float32{"carrier": 1000, "depth": 0, "spread": 0, "tone": 16000, "mix": 100})[Rate:]
-	if up, down, rest := toneIn(x, 1300), toneIn(x, 700), max(toneIn(x, 300), toneIn(x, 1000)); up < 0.2 || down < 0.2 || rest > 0.002 {
+	samples := run(t, "ring", sine(300, 0.3, 2*Rate), 120, map[string]float32{"carrier": 1000, "depth": 0, "spread": 0, "tone": 16000, "mix": 100})[Rate:]
+	if up, down, rest := toneIn(samples, 1300), toneIn(samples, 700), max(toneIn(samples, 300), toneIn(samples, 1000)); up < 0.2 || down < 0.2 || rest > 0.002 {
 		t.Errorf("up %.3f, down %.3f, elsewhere %.4f", up, down, rest)
 	}
 }
@@ -124,15 +124,15 @@ func TestJetZero(t *testing.T) {
 }
 
 func TestRotaryInertia(t *testing.T) {
-	k, b := Find("rotary"), newRotary()
+	kind, rotary := Find("rotary"), newRotary()
 	in := make([]float32, Rate/2)
-	horn, drum := &b.rotors[0].hz, &b.rotors[1].hz
-	runBlock(t, k, wide(b), in, 120, nil)
+	horn, drum := &rotary.rotors[0].frequency, &rotary.rotors[1].frequency
+	runBlock(t, kind, wide(rotary), in, 120, nil)
 	if *horn < 4 || *horn > 6 || *drum < 1 || *drum > 3 {
 		t.Errorf("after half a second the horn turns at %.1f Hz and the drum at %.1f", *horn, *drum)
 	}
 	for range 40 {
-		runBlock(t, k, wide(b), in, 120, map[string]float32{"speed": 2})
+		runBlock(t, kind, wide(rotary), in, 120, map[string]float32{"speed": 2})
 	}
 	if *horn > 0.01 || *drum > 0.02 {
 		t.Errorf("the brake leaves them at %.3f and %.3f Hz", *horn, *drum)
@@ -140,8 +140,8 @@ func TestRotaryInertia(t *testing.T) {
 }
 
 func TestSlicerPattern(t *testing.T) {
-	x := run(t, "slicer", steady(4), 120, map[string]float32{"pattern": 1, "spread": 0})[Rate:]
-	if got := period(x); math.Abs(got-0.25) > 0.001 {
+	samples := run(t, "slicer", steady(4), 120, map[string]float32{"pattern": 1, "spread": 0})[Rate:]
+	if got := period(samples); math.Abs(got-0.25) > 0.001 {
 		t.Errorf("eighths at 120 BPM every %.4f s", got)
 	}
 }

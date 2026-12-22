@@ -6,11 +6,11 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
-// ampCircuit is what tells one built-in amp from another.
-type ampCircuit struct {
-	tubes []ampTube   // the last of them drives the power amp
-	stack *stackParts // the tone controls, or nil
-	after int         // how many tubes come before them
+// amplifierCircuit is what tells one built-in amp from another.
+type amplifierCircuit struct {
+	tubes []amplifierTube // the last of them drives the power amp
+	stack *stackParts     // the tone controls, or nil
+	after int             // how many tubes come before them
 	// the power amp: how fast its supply sags and recovers, in seconds, the
 	// band of its transformer, and the resonance of the speaker, which it
 	// hardly holds
@@ -19,12 +19,12 @@ type ampCircuit struct {
 	resonance    float32
 	voice        [3]float32 // what it makes of the lows, the mids and the highs, in dB
 	trim         float32    // in dB, to be as loud as the guitar
-	set          func(a *amplifier, p []float32) ampSettings
+	set          func(amplifier *amplifier, knobs []float32) amplifierSettings
 }
 
-// ampTube is a stage of an amp. It bends towards up where its grid conducts and
+// amplifierTube is a stage of an amp. It bends towards up where its grid conducts and
 // towards down where it cuts off.
-type ampTube struct {
+type amplifierTube struct {
 	gain           float32
 	low, high      float32 // Hz that its capacitors let through
 	up, down       float32
@@ -32,8 +32,8 @@ type ampTube struct {
 	charge         float32 // how fast the grid charges the capacitor before it, which chokes the tube
 }
 
-// ampSettings are the knobs, as the circuit feels them.
-type ampSettings struct {
+// amplifierSettings are the knobs, as the circuit feels them.
+type amplifierSettings struct {
 	gain, bright float32 // of the input, and of its highs above
 	corner       float32 // Hz
 	drive        float32 // of the power amp
@@ -47,7 +47,7 @@ type ampSettings struct {
 // the tone stack, and a power amp whose supply sags, into the load of a
 // speaker. Its curves run at four times the rate.
 type amplifier struct {
-	*ampCircuit
+	*amplifierCircuit
 	ready              bool
 	knobs              [12]float32
 	front, back        [4]section // before the tubes and after the power amp, for those that aim them
@@ -57,179 +57,181 @@ type amplifier struct {
 	stages             []tubeStage
 	pots               [3]float32 // treble, mid, bass, from 0 to 1
 	tone               toneStack
-	power              powerAmp
+	power              powerAmplifier
 	transformer, width signal.OnePole
 	load               signal.StateVariable
 	depth, level       signal.Smooth
-	buf                [4 * MaxFrames]float32
+	buffer             [4 * MaxFrames]float32
 }
 
-func newAmplifier(c *ampCircuit) *amplifier {
-	a := &amplifier{ampCircuit: c, tone: toneStack{parts: c.stack}}
-	for _, t := range c.tubes {
-		a.stages = append(a.stages, tubeStage{ampTube: t, low: onePole(t.low), high: onePole(t.high), below: onePole(t.below),
-			up: 1 / (t.up * t.up), down: 1 / (t.down * t.down), s1: 1})
+func newAmplifier(amplifierCircuit *amplifierCircuit) *amplifier {
+	amplifier := &amplifier{amplifierCircuit: amplifierCircuit, tone: toneStack{parts: amplifierCircuit.stack}}
+	for _, amplifierTube := range amplifierCircuit.tubes {
+		amplifier.stages = append(amplifier.stages, tubeStage{amplifierTube: amplifierTube, low: onePole(amplifierTube.low), high: onePole(amplifierTube.high), below: onePole(amplifierTube.below),
+			up: 1 / (amplifierTube.up * amplifierTube.up), down: 1 / (amplifierTube.down * amplifierTube.down), rootBefore: 1})
 	}
-	a.power = powerAmp{rise: 1 / (c.sag * Rate), fall: 1 / (c.recover * Rate)}
-	a.transformer.Tune(c.low)
-	a.width.Tune(c.high)
-	a.load.Tune(c.resonance, 1.2)
-	return a
+	amplifier.power = powerAmplifier{rise: 1 / (amplifierCircuit.sag * Rate), fall: 1 / (amplifierCircuit.recover * Rate)}
+	amplifier.transformer.Tune(amplifierCircuit.low)
+	amplifier.width.Tune(amplifierCircuit.high)
+	amplifier.load.Tune(amplifierCircuit.resonance, 1.2)
+	return amplifier
 }
 
 // onePole is how far a filter of first order moves in a frame at four times the
 // rate.
-func onePole(hz float32) float32 {
-	return float32(1 - math.Exp(-2*math.Pi*float64(hz)/(4*Rate)))
+func onePole(frequency float32) float32 {
+	return float32(1 - math.Exp(-2*math.Pi*float64(frequency)/(4*Rate)))
 }
 
-// eq turns the knobs of the tone stack, from 0 to 100. The power amp leans
+// equalizer turns the knobs of the tone stack, from 0 to 100. The power amp leans
 // the same way, since a tone stack alone does little once the tubes after it
 // clip. The pot of the bass turns in ratios.
-func (a *amplifier) eq(bass, mid, treble float32) {
-	a.pots = [3]float32{treble / 100, mid / 100, signal.Exp2(5 * (bass/100 - 1))}
+func (a *amplifier) equalizer(bass, middle, treble float32) {
+	a.pots = [3]float32{treble / 100, middle / 100, signal.Exp2(5 * (bass/100 - 1))}
 	a.back[0].aim(signal.LowShelf, 200, 0.7071, a.voice[0]+0.18*(bass-50))
-	a.back[1].aim(signal.Bell, 650, 0.6, a.voice[1]+0.14*(mid-50))
+	a.back[1].aim(signal.Bell, 650, 0.6, a.voice[1]+0.14*(middle-50))
 	a.back[2].aim(signal.HighShelf, 2200, 0.7071, a.voice[2]+0.12*(treble-50))
 }
 
 // presence leaves the highs of the power amp less in its hands.
-func (a *amplifier) presence(db float32) { a.back[3].aim(signal.HighShelf, 3500, 0.7071, db) }
+func (a *amplifier) presence(decibels float32) {
+	a.back[3].aim(signal.HighShelf, 3500, 0.7071, decibels)
+}
 
-func (a *amplifier) Process(x, p []float32, _ *Context) {
+func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 	// the knobs glide, by the block, since what one adds here another takes away
 	// there; the gains follow them by the frame
-	knobs := a.knobs[:len(p)]
-	for i, v := range p {
+	knobs := a.knobs[:len(wanted)]
+	for i, v := range wanted {
 		if away := v - knobs[i]; a.ready && (away > 1e-3 || away < -1e-3) {
-			knobs[i] += min(0.001*float32(len(x)), 1) * away
+			knobs[i] += min(0.001*float32(len(samples)), 1) * away
 		} else {
 			knobs[i] = v
 		}
 	}
-	s := a.set(a, knobs)
-	level := signal.Gain(s.level + a.trim)
+	amplifierSettings := a.set(a, knobs)
+	level := signal.Gain(amplifierSettings.level + a.trim)
 	if !a.ready {
 		a.ready = true
-		a.gain.Value, a.bright.Value, a.depth.Value, a.level.Value = s.gain, s.bright, s.depth, level
-		a.power.drive.Value, a.power.bias.Value, a.power.sag.Value = s.drive, s.bias, s.sag
+		a.gain.Value, a.bright.Value, a.depth.Value, a.level.Value = amplifierSettings.gain, amplifierSettings.bright, amplifierSettings.depth, level
+		a.power.drive.Value, a.power.bias.Value, a.power.sag.Value = amplifierSettings.drive, amplifierSettings.bias, amplifierSettings.sag
 		a.power.settle()
 	}
-	runSections(&a.front, x)
-	a.treble.Tune(s.corner)
-	buf := a.buf[:4*len(x)]
-	for i, v := range x {
+	runSections(&a.front, samples)
+	a.treble.Tune(amplifierSettings.corner)
+	buffer := a.buffer[:4*len(samples)]
+	for i, v := range samples {
 		_, high := a.treble.Process(v)
-		x[i] = v*a.gain.Next(s.gain) + high*a.bright.Next(s.bright)
+		samples[i] = v*a.gain.Next(amplifierSettings.gain) + high*a.bright.Next(amplifierSettings.bright)
 	}
-	a.over.Up(buf, x)
+	a.over.Up(buffer, samples)
 	for i := range a.stages {
 		if i == a.after && a.stack != nil {
-			a.tone.run(buf, a.pots)
+			a.tone.run(buffer, a.pots)
 		}
-		a.stages[i].run(buf)
+		a.stages[i].run(buffer)
 	}
-	a.power.run(buf, &s)
-	a.over.Down(x, buf)
-	a.transformer.HighPass(x)
-	a.width.LowPass(x)
-	for i, y := range x {
+	a.power.run(buffer, &amplifierSettings)
+	a.over.Down(samples, buffer)
+	a.transformer.HighPass(samples)
+	a.width.LowPass(samples)
+	for i, y := range samples {
 		_, band, _ := a.load.Process(y)
-		x[i] = (y + a.depth.Next(s.depth)*band) * a.level.Next(level)
+		samples[i] = (y + a.depth.Next(amplifierSettings.depth)*band) * a.level.Next(level)
 	}
-	runSections(&a.back, x)
+	runSections(&a.back, samples)
 }
 
 // runSections runs a block through those that are aimed.
-func runSections(all *[4]section, x []float32) {
+func runSections(all *[4]section, samples []float32) {
 	var ready [4]*section
-	n := 0
+	count := 0
 	for i := range all {
 		if all[i].ready {
-			ready[n] = &all[i]
-			n++
+			ready[count] = &all[i]
+			count++
 		}
 	}
-	filtered(x, ready[:n]...)
+	filtered(samples, ready[:count]...)
 }
 
 // tubeStage is a tube at work. Its curve is x/√(1+x²/k²), whose mean between two
 // frames, which folds back fewer harmonics (see signal.SoftClip), needs only their
 // two square roots.
 type tubeStage struct {
-	ampTube
-	low, high, below float32 // as parts of the way in a frame
-	up, down         float32 // 1/k²
-	grid, cathode    float32
-	plate            float32
-	x1, s1           float32
+	amplifierTube
+	low, high, below   float32 // as parts of the way in a frame
+	up, down           float32 // 1/k²
+	grid, cathode      float32
+	plate              float32
+	before, rootBefore float32
 	// the last four frames: the slow parts hear the tube that late, so that the
 	// processor can work on several frames at once
 	past [4]float32
 }
 
-func (s *tubeStage) run(buf []float32) {
-	grid, cathode, plate, x1, s1 := s.grid, s.cathode, s.plate, s.x1, s.s1
-	gain, back, charge, knee := s.gain, s.ampTube.cathode, s.charge*s.low, 0.4*s.ampTube.up
+func (s *tubeStage) run(buffer []float32) {
+	grid, cathode, plate, before, rootBefore := s.grid, s.cathode, s.plate, s.before, s.rootBefore
+	gain, back, charge, knee := s.gain, s.amplifierTube.cathode, s.charge*s.low, 0.4*s.amplifierTube.up
 	low, high, below, up, down := s.low, s.high, s.below, s.up, s.down
-	y1, y2, y3, y4 := s.past[0], s.past[1], s.past[2], s.past[3]
-	for i, v := range buf {
-		v *= gain
-		x := v - grid - back*cathode
-		y, root := tubeCurve(x, x1, s1, up, down)
-		x1, s1 = x, root
-		grid = (1-low)*grid + low*v + charge*max(y4-knee, 0)
-		cathode = (1-below)*cathode + below*y4
-		plate = (1-high)*plate + high*y
-		buf[i] = -plate
-		y1, y2, y3, y4 = y, y1, y2, y3
+	past1, past2, past3, past4 := s.past[0], s.past[1], s.past[2], s.past[3]
+	for i, value := range buffer {
+		value *= gain
+		x := value - grid - back*cathode
+		output, root := tubeCurve(x, before, rootBefore, up, down)
+		before, rootBefore = x, root
+		grid = (1-low)*grid + low*value + charge*max(past4-knee, 0)
+		cathode = (1-below)*cathode + below*past4
+		plate = (1-high)*plate + high*output
+		buffer[i] = -plate
+		past1, past2, past3, past4 = output, past1, past2, past3
 	}
-	s.grid, s.cathode, s.plate, s.x1, s.s1 = grid, cathode, plate, x1, s1
-	s.past = [4]float32{y1, y2, y3, y4}
+	s.grid, s.cathode, s.plate, s.before, s.rootBefore = grid, cathode, plate, before, rootBefore
+	s.past = [4]float32{past1, past2, past3, past4}
 }
 
-// tubeCurve returns the mean of the curve from x1 to x, and the root of x for
+// tubeCurve returns the mean of the curve since the last sample, and its root for
 // the next frame.
-func tubeCurve(x, x1, s1, up, down float32) (y, s float32) {
-	k := down
-	if x > 0 {
-		k = up
+func tubeCurve(sample, before, rootBefore, up, down float32) (mean, root float32) {
+	bend := down
+	if sample > 0 {
+		bend = up
 	}
-	s = float32(math.Sqrt(float64(1 + k*x*x)))
-	if (x > 0) == (x1 > 0) {
-		return (x + x1) / (s + s1), s
+	root = float32(math.Sqrt(float64(1 + bend*sample*sample)))
+	if (sample > 0) == (before > 0) {
+		return (sample + before) / (root + rootBefore), root
 	}
-	return (x*x/(s+1) - x1*x1/(s1+1)) / (x - x1), s
+	return (sample*sample/(root+1) - before*before/(rootBefore+1)) / (sample - before), root
 }
 
-// powerAmp is the pair of tubes that drives the speaker. Its supply falls as
+// powerAmplifier is the pair of tubes that drives the speaker. Its supply falls as
 // it works, and recovers.
-type powerAmp struct {
-	rise, fall       float32
-	drive, bias, sag signal.Smooth
-	used             float32
-	x1, s1           float32
+type powerAmplifier struct {
+	rise, fall         float32
+	drive, bias, sag   signal.Smooth
+	used               float32
+	before, rootBefore float32
 }
 
-func (w *powerAmp) settle() {
-	w.x1 = w.bias.Value
-	_, w.s1 = tubeCurve(w.x1, 0, 1, 1, 1)
+func (w *powerAmplifier) settle() {
+	w.before = w.bias.Value
+	_, w.rootBefore = tubeCurve(w.before, 0, 1, 1, 1)
 }
 
-func (w *powerAmp) run(buf []float32, s *ampSettings) {
-	x1, s1 := w.x1, w.s1
-	for i := 0; i+4 <= len(buf); i += 4 {
-		drive, bias := w.drive.Next(s.drive), w.bias.Next(s.bias)
-		supply := 1 / (1 + w.sag.Next(s.sag)*w.used)
+func (w *powerAmplifier) run(buffer []float32, amplifierSettings *amplifierSettings) {
+	before, rootBefore := w.before, w.rootBefore
+	for i := 0; i+4 <= len(buffer); i += 4 {
+		drive, bias := w.drive.Next(amplifierSettings.drive), w.bias.Next(amplifierSettings.bias)
+		supply := 1 / (1 + w.sag.Next(amplifierSettings.sag)*w.used)
 		rest := bias / float32(math.Sqrt(float64(1+bias*bias)))
 		var sum float32
 		for j := i; j < i+4; j++ {
-			x := drive*buf[j] + bias
-			y, root := tubeCurve(x, x1, s1, 1, 1)
-			x1, s1 = x, root
+			x := drive*buffer[j] + bias
+			y, root := tubeCurve(x, before, rootBefore, 1, 1)
+			before, rootBefore = x, root
 			y -= rest
 			sum += 0.25 * y * y
-			buf[j] = supply * y
+			buffer[j] = supply * y
 		}
 		if sum > w.used {
 			w.used += w.rise * (sum - w.used)
@@ -237,13 +239,15 @@ func (w *powerAmp) run(buf []float32, s *ampSettings) {
 			w.used += w.fall * (sum - w.used)
 		}
 	}
-	w.x1, w.s1 = x1, s1
+	w.before, w.rootBefore = before, rootBefore
 }
 
 // taper turns a knob from 0 to 100 into a gain between two levels in dB.
-func taper(v, least, most float32) float32 { return signal.Gain(between(v, least, most)) }
+func taper(value, least, most float32) float32 { return signal.Gain(between(value, least, most)) }
 
-func between(v, least, most float32) float32 { return least + v/100*(most-least) }
+func between(value, least, most float32) float32 { return least + value/100*(most-least) }
 
 // brightSwitch is the switch that lets the highs past the gain knob.
-func brightSwitch(normal float32) Param { return switchKnob("bright", "Bright", normal, "off", "on") }
+func brightSwitch(normal float32) Parameter {
+	return switchKnob("bright", "Bright", normal, "off", "on")
+}

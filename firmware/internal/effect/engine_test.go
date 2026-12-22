@@ -8,22 +8,22 @@ import (
 )
 
 // block makes a block of stereo frames of a sine, as the converters send.
-func block(n int, phase *float64, amplitude float64) []int32 {
-	b := make([]int32, 2*n)
-	for i := range n {
+func block(count int, phase *float64, amplitude float64) []int32 {
+	frames := make([]int32, 2*count)
+	for i := range count {
 		v := int32(amplitude * math.Sin(*phase) * (1 << 31))
-		b[2*i], b[2*i+1] = v, v
+		frames[2*i], frames[2*i+1] = v, v
 		*phase += 2 * math.Pi * 440 / Rate
 	}
-	return b
+	return frames
 }
 
 // jumps returns the largest step between frames, as a fraction of full scale.
 func jumps(blocks [][]int32) float64 {
 	var last, most float64
-	for _, b := range blocks {
-		for i := 0; i < len(b); i += 2 {
-			v := float64(b[i]) / (1 << 31)
+	for _, block := range blocks {
+		for i := 0; i < len(block); i += 2 {
+			v := float64(block[i]) / (1 << 31)
 			most, last = max(most, math.Abs(v-last)), v
 		}
 	}
@@ -32,38 +32,38 @@ func jumps(blocks [][]int32) float64 {
 
 type gain struct{}
 
-func (gain) Process(x, p []float32, _ *Context) {
-	for i := range x {
-		x[i] *= p[0]
+func (gain) Process(samples, knobs []float32, _ *Context) {
+	for i := range samples {
+		samples[i] *= knobs[0]
 	}
 }
 
-var gainKind = &Kind{Name: "gain", Params: []Param{{Name: "gain", Min: 0, Max: 8, Default: 4}}}
+var gainKind = &Kind{Name: "gain", Parameters: []Parameter{{Name: "gain", Min: 0, Max: 8, Default: 4}}}
 
 func TestEngineDoesNotClick(t *testing.T) {
-	e := NewEngine()
+	engine := NewEngine()
 	slot := NewSlot(1, gainKind, gain{}, true, nil)
-	e.Use(&Chain{Slots: []*Slot{slot}}, false)
+	engine.Use(&Chain{Slots: []*Slot{slot}}, false)
 	var phase float64
 	var out [][]int32
 	for i := range 200 {
 		switch i {
 		case 20:
-			e.Bypass(true)
+			engine.Bypass(true)
 		case 40:
-			e.Bypass(false)
+			engine.Bypass(false)
 		case 60:
 			slot.Switch(false)
 		case 80:
 			slot.Switch(true)
 		case 100:
-			e.Use(&Chain{}, true)
+			engine.Use(&Chain{}, true)
 		case 140:
-			e.Mute(true)
+			engine.Mute(true)
 		}
-		b := block(Frames, &phase, 0.2)
-		e.Run(b, func([]float32) {})
-		out = append(out, b)
+		frames := block(Frames, &phase, 0.2)
+		engine.Run(frames, func([]float32) {})
+		out = append(out, frames)
 	}
 	// a 440 Hz sine of 0.8 moves at most 0.046 a frame
 	if j := jumps(out); j > 0.06 {
@@ -75,13 +75,13 @@ func TestEngineDoesNotClick(t *testing.T) {
 }
 
 func TestEngineLimits(t *testing.T) {
-	e := NewEngine()
-	e.Use(&Chain{Slots: []*Slot{NewSlot(1, gainKind, gain{}, true, []float32{8})}}, false)
+	engine := NewEngine()
+	engine.Use(&Chain{Slots: []*Slot{NewSlot(1, gainKind, gain{}, true, []float32{8})}}, false)
 	var phase float64
 	for range 10 {
-		b := block(Frames, &phase, 0.9)
-		e.Run(b, func([]float32) {})
-		for _, v := range b {
+		frames := block(Frames, &phase, 0.9)
+		engine.Run(frames, func([]float32) {})
+		for _, v := range frames {
 			if v == math.MaxInt32 || v == math.MinInt32 {
 				t.Fatal("clipped at full scale")
 			}
@@ -91,84 +91,84 @@ func TestEngineLimits(t *testing.T) {
 
 type broken struct{}
 
-func (broken) Process(x, _ []float32, _ *Context) {
-	for i := range x {
-		x[i] = float32(math.NaN())
+func (broken) Process(samples, _ []float32, _ *Context) {
+	for i := range samples {
+		samples[i] = float32(math.NaN())
 	}
 }
 
 func TestEngineSilencesNaN(t *testing.T) {
-	e := NewEngine()
-	e.Use(&Chain{Slots: []*Slot{NewSlot(1, &Kind{Name: "broken"}, broken{}, true, nil)}}, false)
+	engine := NewEngine()
+	engine.Use(&Chain{Slots: []*Slot{NewSlot(1, &Kind{Name: "broken"}, broken{}, true, nil)}}, false)
 	var phase float64
-	b := block(Frames, &phase, 0.5)
-	e.Run(b, func([]float32) {})
-	if e.Faults() != 1 {
-		t.Errorf("%d faults", e.Faults())
+	frames := block(Frames, &phase, 0.5)
+	engine.Run(frames, func([]float32) {})
+	if engine.Faults() != 1 {
+		t.Errorf("%d faults", engine.Faults())
 	}
 }
 
 func TestEngineLoad(t *testing.T) {
-	e := NewEngine()
-	e.Use(&Chain{Slots: []*Slot{NewSlot(1, gainKind, gain{}, true, nil)}}, false)
+	engine := NewEngine()
+	engine.Use(&Chain{Slots: []*Slot{NewSlot(1, gainKind, gain{}, true, nil)}}, false)
 	var phase float64
 	for range 100 {
-		e.Run(block(Frames, &phase, 0.1), func([]float32) {})
+		engine.Run(block(Frames, &phase, 0.1), func([]float32) {})
 	}
-	mean, most := e.Load()
+	mean, most := engine.Load()
 	if mean <= 0 || most < mean || most > 1 {
 		t.Errorf("load %v on average, %v at most", mean, most)
 	}
 }
 
 func TestEngineSilence(t *testing.T) {
-	e := NewEngine()
+	engine := NewEngine()
 	run := func(blocks int, amplitude float64) {
 		var phase float64
 		for range blocks {
-			e.Run(block(Frames, &phase, amplitude), func([]float32) {})
+			engine.Run(block(Frames, &phase, amplitude), func([]float32) {})
 		}
 	}
-	if run(Rate/Frames, 0.001); e.Silence() != time.Second {
-		t.Errorf("a second of hum is %v of silence", e.Silence())
+	if run(Rate/Frames, 0.001); engine.Silence() != time.Second {
+		t.Errorf("a second of hum is %v of silence", engine.Silence())
 	}
-	if run(2, 0.1); e.Silence() != 0 {
-		t.Errorf("a note is %v of silence", e.Silence())
+	if run(2, 0.1); engine.Silence() != 0 {
+		t.Errorf("a note is %v of silence", engine.Silence())
 	}
-	e.Use(&Chain{Slots: []*Slot{NewSlot(1, &Kind{}, drone{}, true, nil)}}, false)
-	if run(Rate/Frames, 0); e.Silence() != 0 {
-		t.Errorf("a drone is %v of silence", e.Silence())
+	engine.Use(&Chain{Slots: []*Slot{NewSlot(1, &Kind{}, drone{}, true, nil)}}, false)
+	if run(Rate/Frames, 0); engine.Silence() != 0 {
+		t.Errorf("a drone is %v of silence", engine.Silence())
 	}
 }
 
 type drone struct{}
 
-func (drone) Process(x, _ []float32, _ *Context) {
-	for i := range x {
-		x[i] = 0.1
+func (drone) Process(samples, _ []float32, _ *Context) {
+	for i := range samples {
+		samples[i] = 0.1
 	}
 }
 
 func TestEngineMute(t *testing.T) {
-	e := NewEngine()
+	engine := NewEngine()
 	var phase float64
-	loudest := func(n int) (most int32) {
-		for range n {
-			b := block(Frames, &phase, 0.5)
-			e.Run(b, func([]float32) {})
-			for _, v := range b {
+	loudest := func(blocks int) (most int32) {
+		for range blocks {
+			frames := block(Frames, &phase, 0.5)
+			engine.Run(frames, func([]float32) {})
+			for _, v := range frames {
 				most = max(most, v, -v)
 			}
 		}
 		return most
 	}
 	loudest(10)
-	e.Mute(true)
+	engine.Mute(true)
 	loudest(20) // the fade
 	if m := loudest(10); m != 0 {
 		t.Errorf("muted, the output still reaches %d", m)
 	}
-	e.Mute(false)
+	engine.Mute(false)
 	loudest(20)
 	if m := loudest(10); m < 1<<29 {
 		t.Errorf("unmuted, the output only reaches %d", m)

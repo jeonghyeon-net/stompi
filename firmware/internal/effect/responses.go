@@ -29,11 +29,11 @@ type responses struct {
 
 // recipe is how a kind of block shapes a response.
 type recipe struct {
-	sides int                                                 // at least, each with a convolver
-	knobs []int                                               // that shape it
-	room  func(taps int) (least, most int)                    // that it makes of a file: as many at least, and at most
-	taps  func(taps int, p shape) int                         // how many it makes
-	make  func(h []float32, p shape, file *impulse) []float32 // of a channel, which stays as it is
+	sides int                                                            // at least, each with a convolver
+	knobs []int                                                          // that shape it
+	room  func(taps int) (least, most int)                               // that it makes of a file: as many at least, and at most
+	taps  func(taps int, knobs shape) int                                // how many it makes
+	make  func(response []float32, knobs shape, file *impulse) []float32 // of a channel, which stays as it is
 }
 
 // shape is where the knobs of a recipe are.
@@ -70,19 +70,19 @@ var (
 
 // makers has a goroutine that makes the responses, one after the other.
 var makers = sync.OnceValue(func() chan *responses {
-	c := make(chan *responses, 64)
+	wanted := make(chan *responses, 64)
 	go func() {
-		for r := range c {
-			before := r.last
-			r.last = r.variant()
-			next := &reshaped{variant: r.last}
-			for i := range r.play {
-				next.past = append(next.past, r.last.of(i).Past(before.of(i)))
+		for responses := range wanted {
+			before := responses.last
+			responses.last = responses.variant()
+			next := &reshaped{variant: responses.last}
+			for i := range responses.play {
+				next.past = append(next.past, responses.last.of(i).Past(before.of(i)))
 			}
-			r.ready.Store(next)
+			responses.ready.Store(next)
 		}
 	}()
-	return c
+	return wanted
 })
 
 // load takes a file. What plays it is made for the first block of sound, which
@@ -112,8 +112,8 @@ func (r *responses) load(data []byte, recipe *recipe) error {
 func (r *responses) variant() *variant {
 	all, _ := variants.Get(variantKey{r.recipe, r.file.hash, r.shape}, func() (*variant, error) {
 		all := &variant{}
-		for _, h := range r.file.channels {
-			all.responses = append(all.responses, r.plan.Prepare(r.make(h, r.shape, r.file)))
+		for _, response := range r.file.channels {
+			all.responses = append(all.responses, r.plan.Prepare(r.make(response, r.shape, r.file)))
 		}
 		return all, nil
 	})
@@ -121,7 +121,7 @@ func (r *responses) variant() *variant {
 }
 
 // of returns the response of a convolver: one channel is for both sides.
-func (v *variant) of(i int) *signal.Response { return v.responses[min(i, len(v.responses)-1)] }
+func (v *variant) of(index int) *signal.Response { return v.responses[min(index, len(v.responses)-1)] }
 
 // A response of more taps than long is made only once the knobs stand still for a
 // while, in frames: it takes as much memory as many models.
@@ -132,15 +132,15 @@ const (
 
 // turn asks for the responses that the knobs want in the next frames, and plays
 // those that are ready.
-func (r *responses) turn(p []float32, frames int) {
+func (r *responses) turn(knobs []float32, frames int) {
 	if next := r.ready.Load(); next != nil {
-		for i, c := range r.play {
-			c.Use(next.of(i), next.past[i])
+		for i, convolver := range r.play {
+			convolver.Use(next.of(i), next.past[i])
 		}
 		r.ready.Store(nil)
 		r.busy = false
 	}
-	shape := r.wanted(func(i int) float32 { return p[i] })
+	shape := r.wanted(func(index int) float32 { return knobs[index] })
 	if r.still += frames; r.seen != shape {
 		r.seen, r.still = shape, 0
 	}
@@ -165,11 +165,11 @@ func (r *responses) turn(p []float32, frames int) {
 	}
 }
 
-func (r *responses) wanted(knob func(int) float32) (s shape) {
+func (r *responses) wanted(knob func(int) float32) (now shape) {
 	for i, k := range r.knobs {
-		s[i] = knob(k)
+		now[i] = knob(k)
 	}
-	return s
+	return now
 }
 
 // holds counts the memory for where the knobs are, also what is not made yet.
@@ -192,20 +192,20 @@ func (r *responses) holds(knob func(int) float32) (memory map[any]int, streamed 
 // and right to right.
 func (r *responses) convolve(sides ...[]float32) {
 	if len(r.play) < 4 {
-		for i, x := range sides {
-			r.play[i].Process(x)
+		for i, samples := range sides {
+			r.play[i].Process(samples)
 		}
 		return
 	}
 	left, right := sides[0], sides[1]
-	n := len(left)
-	toRight, toLeft := r.across[0][:n], r.across[1][:n]
+	count := len(left)
+	toRight, toLeft := r.across[0][:count], r.across[1][:count]
 	copy(toRight, left)
 	copy(toLeft, right)
-	for i, x := range [4][]float32{left, toRight, toLeft, right} {
-		r.play[i].Process(x)
+	for i, samples := range [4][]float32{left, toRight, toLeft, right} {
+		r.play[i].Process(samples)
 	}
-	for i := range n {
+	for i := range count {
 		left[i] += toLeft[i]
 		right[i] += toRight[i]
 	}

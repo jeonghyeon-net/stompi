@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "dimension", Title: "Wide Chorus", Group: "modulation",
 		About: "Width without any wobble",
 		New:   func() Block { return wide(newDimension()) },
-		Params: []Param{
+		Parameters: []Parameter{
 			switchKnob("mode", "Mode", 2, "1", "2", "3", "4"),
 			toneKnob(9000),
 			lowCutKnob(200),
@@ -26,7 +26,7 @@ var dimensions = [4][4]float32{
 // sharp the other is as flat, and a little of each goes to the other side
 // upside down.
 type dimension struct {
-	lfo          lfo
+	oscillator   oscillator
 	knobs        eased
 	mode         eased
 	delay, swing creep
@@ -40,41 +40,41 @@ type dimension struct {
 }
 
 func newDimension() *dimension {
-	d := &dimension{lfo: newLFO(0.35)}
-	for s := range d.sides {
-		d.sides[s].line = signal.NewDelay(Rate / 18)
+	dimension := &dimension{oscillator: newOscillator(0.35)}
+	for s := range dimension.sides {
+		dimension.sides[s].line = signal.NewDelay(Rate / 18)
 	}
-	return d
+	return dimension
 }
 
-func (d *dimension) ProcessStereo(l, r, p []float32, _ *Context) {
-	for len(l) > 0 {
-		n := min(len(l), span)
-		k, m := d.knobs.span(p), d.mode.span(dimensions[choice(p[0], 4)][:])
-		phase := d.lfo.span(m[0], n)
-		delay, swing := d.delay.span(m[1]*Rate/1000), d.swing.span(m[2]*Rate/1000)
-		dry, wet := equal(k[4] / 100)
+func (d *dimension) ProcessStereo(left, right, knobs []float32, _ *Context) {
+	for len(left) > 0 {
+		count := min(len(left), span)
+		smoothed, mode := d.knobs.span(knobs), d.mode.span(dimensions[choice(knobs[0], 4)][:])
+		phase := d.oscillator.span(mode[0], count)
+		delay, swing := d.delay.span(mode[1]*Rate/1000), d.swing.span(mode[2]*Rate/1000)
+		dry, wet := equal(smoothed[4] / 100)
 		for s := range d.sides {
 			side := &d.sides[s]
-			delay := delay * (1 + float32(s)*k[3]/130)
-			turn := swing * signal.Triangle(phase+float32(s)*k[3]/200)
-			side.at[0].to(delay+turn, n)
-			side.at[1].to(1.6*delay-turn, n)
-			d.mix[s].to(dry, wet, n)
-			side.more.to(m[3], n)
-			side.tint.tune(k[2], k[1])
+			delay := delay * (1 + float32(s)*smoothed[3]/130)
+			turn := swing * signal.Triangle(phase+float32(s)*smoothed[3]/200)
+			side.at[0].to(delay+turn, count)
+			side.at[1].to(1.6*delay-turn, count)
+			d.mix[s].to(dry, wet, count)
+			side.more.to(mode[3], count)
+			side.tint.tune(smoothed[2], smoothed[1])
 		}
-		x, y, cross := l[:n], r[:n], 0.003*k[3]
-		for i := range x {
-			var w [2]float32
-			for s, v := range [2]float32{x[i], y[i]} {
+		samples, output, cross := left[:count], right[:count], 0.003*smoothed[3]
+		for i := range samples {
+			var wet [2]float32
+			for s, v := range [2]float32{samples[i], output[i]} {
 				side := &d.sides[s]
 				side.line.Write(v)
-				w[s] = side.tint.process(side.line.Read(side.at[0].next())+side.more.next()*side.line.Read(side.at[1].next())) * 1.6
+				wet[s] = side.tint.process(side.line.Read(side.at[0].next())+side.more.next()*side.line.Read(side.at[1].next())) * 1.6
 			}
-			x[i] = d.mix[0].next(x[i], w[0]-cross*w[1])
-			y[i] = d.mix[1].next(y[i], w[1]-cross*w[0])
+			samples[i] = d.mix[0].next(samples[i], wet[0]-cross*wet[1])
+			output[i] = d.mix[1].next(output[i], wet[1]-cross*wet[0])
 		}
-		l, r = l[n:], r[n:]
+		left, right = left[count:], right[count:]
 	}
 }
