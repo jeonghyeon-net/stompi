@@ -13,14 +13,14 @@
   margin: auto 0;
 }
 
-.run svg {
+.run > svg {
   position: absolute;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
 
-.run path {
+.run > svg > path {
   fill: none;
   stroke: var(--accent);
   stroke-width: 2;
@@ -39,7 +39,7 @@
 
 .tile .gear {
   flex: none;
-  width: 94%;
+  width: calc(100% - 8px);
   height: var(--tall);
 }
 
@@ -52,10 +52,20 @@
 /* Over the shadow of the gear, and never cut inside of a word. */
 .tile > .short {
   position: relative;
-  max-width: calc(100% - 4px);
+  max-width: calc(100% - 6px);
+  margin-top: 6px;
   font-weight: 500;
   text-align: center;
   text-wrap: balance;
+}
+
+.tile > .big {
+  --lines: 1;
+  font-size: var(--body);
+}
+
+.short > span {
+  white-space: nowrap;
 }
 
 .sample {
@@ -86,6 +96,10 @@
   filter: drop-shadow(0 14px 14px #000a);
 }
 
+.tile.loose .gear.off {
+  filter: grayscale(0.8) brightness(0.5) drop-shadow(0 14px 14px #000a);
+}
+
 /* What was just added says where it went. */
 .tile.fresh .gear {
   animation:
@@ -112,17 +126,20 @@
   display: inline-block;
   width: 7px;
   height: 7px;
-  margin-right: 4px;
   border-radius: 50%;
   background: var(--on);
   box-shadow: 0 0 6px rgb(123 226 123 / 0.7);
 }
 
-.tile.off .lamp {
-  background: #4a5057;
+:is(.tile.off .lamp, .lamp.out) {
+  background: var(--lamp-off);
   box-shadow: none;
 }
 
-.lamp.alone {
-  margin: 0;
+.short .lamp {
+  margin-right: 6px;
+}
+
+.tile > .lamp {
+  margin-top: 5px;
 }

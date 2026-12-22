@@ -1,64 +1,79 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { front } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { live } from "./layers";
-import { called, Look } from "./look";
+import { called, face, Look } from "./look";
 import { createSorting, news } from "./sorting";
 import { act, rig, rigState } from "./state";
 import { fresh } from "./store";
 import { chain, limit } from "./turn";
 import "./grid.css";
 
-const jacks = 0.368; // of the height of the gear, where the cable goes in
 const touch = 44;
+const usual = 1.2; // times as high as wide is most of the gear
 
-/** As many in a row as makes the gear largest while all of it is in sight. Names need room, or are left out. */
-function arrange(count: number, width: number, height: number, line: number) {
-  const tries = (side: number, narrow: number, label: number, gap: number) => {
+type Room = { width: number; height: number; line: number };
+
+/**
+ * The rows that make the gear largest while all of it is in sight: as full as each other, and never one alone while
+ * there is another way. Names need room, or are left out.
+ */
+function arrange(count: number, { width, height, line }: Room) {
+  const tries = (side: number, narrow: number, name: boolean) => {
     const inner = width - 2 * side;
-    const most = Math.max(1, Math.floor(inner / narrow));
+    const most = limit(Math.floor(inner / narrow), 1, count || 1);
     return Array.from({ length: most }, (_, index) => index + 1)
-      .filter((across) => across >= Math.min(3, count, most))
+      .filter((across) => across > 1 || most < 2)
       .map((across) => {
-        const [wide, rows] = [inner / across, Math.ceil(count / across)];
-        const tall = Math.min(wide * 1.05, height / rows - label - gap, Math.max(124, width / 4.5));
-        return { side, across, rows, wide, label, gap, tall };
+        const rows = Math.ceil(count / across);
+        const wide = inner / across;
+        const big = wide > 150;
+        const label = name ? (big ? 1.2 : 2) * line * (big ? 1.25 : 1) + 6 : live() ? 13 : 0;
+        const gap = Math.min(name ? 16 : 10, height / rows / 10);
+        const tall = Math.min(height / rows - label - gap, inner * 0.8, height * 0.6);
+        const size = Math.min(tall, (wide - 8) * usual) * (count % across === 1 && rows > 1 ? 0.8 : 1);
+        return { side, rows, wide, big, name, label, gap, tall: Math.min(tall, (wide - 8) * 1.45), size };
       })
-      .reduce((best, next) => (next.tall > best.tall + 1 ? next : best));
+      .reduce((best, next) => (next.size > best.size + 1 ? next : best));
   };
-  const named = tries(16, 5.1 * line, 2 * line, 14);
-  const best = named.tall < 44 ? tries(width < 360 ? 6 : 16, touch, live() ? 12 : 0, 10) : named;
-  const tall = Math.max(touch - best.label - best.gap, best.tall);
-  return { ...best, tall, high: tall + best.label + best.gap };
+  const named = tries(16, (live() ? 6 : 5.1) * line, true);
+  const best = named.size < 44 ? tries(width < 360 ? 6 : 16, touch, false) : named;
+  return { ...best, high: best.tall + best.label + best.gap };
 }
 
 /** The whole chain at once, in rows as people read. Tap a block, or hold it to move it. */
 export function Grid(properties: { choose: (block: Block) => void; moved: () => void }) {
-  const [size, setSize] = createSignal({ width: 0, height: 0 });
-  const [line, setLine] = createSignal(13); // more when the phone is set to large text
+  const [room, setRoom] = createSignal<Room>({ width: 0, height: 0, line: 13 }); // more with large text
   let area!: HTMLDivElement;
   let sample!: HTMLSpanElement;
   onMount(() => {
-    const measure = () => {
-      setLine(sample.offsetHeight);
-      setSize({ width: area.clientWidth, height: area.clientHeight });
-    };
+    const measure = () => setRoom({ width: area.clientWidth, height: area.clientHeight, line: sample.offsetHeight });
     measure();
-    const watch = new ResizeObserver(measure);
+    const watch = new ResizeObserver(() => requestAnimationFrame(measure));
     watch.observe(area);
     watch.observe(sample);
     onCleanup(() => watch.disconnect());
   });
-  const layout = createMemo(() => arrange(chain.length, size().width, size().height, line()));
+  const layout = createMemo(() => arrange(chain.length, room()));
+  /** The first rows have one more, when they cannot all be as full. */
+  const spots = createMemo(() => {
+    const { rows, wide, high } = layout();
+    const [least, more] = [Math.floor(chain.length / rows), chain.length % rows];
+    return Array.from({ length: rows }, (_, row) =>
+      Array.from({ length: least + +(row < more) }, (_, column) => ({
+        x: room().width / 2 + (column - (least + +(row < more)) / 2) * wide,
+        y: row * high,
+      })),
+    );
+  });
   const sorting = createSorting({
     items: () => chain.map((block) => block.id),
-    at: (place) => ({
-      x: layout().side + (place % layout().across) * layout().wide,
-      y: Math.floor(place / layout().across) * layout().high,
-    }),
+    at: (place) => spots().flat()[place] ?? { x: 0, y: 0 },
     nearest: ({ x, y }) => {
-      const { side, across, wide, high, rows } = layout();
-      const row = limit(Math.round(y / high), 0, rows - 1);
-      return Math.min(chain.length - 1, row * across + limit(Math.round((x - side) / wide), 0, across - 1));
+      const row = limit(Math.round(y / layout().high), 0, layout().rows - 1);
+      const before = spots().slice(0, row).flat().length;
+      const inside = spots()[row];
+      return before + limit(Math.round((x - inside[0].x) / layout().wide), 0, inside.length - 1);
     },
     drop: async (from, to) => {
       if (!(await act(() => rig.move({ id: chain[from].id, place: to })))) return;
@@ -66,16 +81,40 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
       if (chain[to]) await news(rigState);
     },
   });
-  /** It comes from the guitar at the left, and leaves at the right. */
+  /** It comes from the guitar at the left, goes through the jacks of the gear, and leaves at the right. */
   const cable = () => {
-    const { rows, high, tall, gap, side } = layout();
-    const [left, right] = [side / 2, size().width - side / 2];
-    let path = `M0 ${tall * jacks}`;
-    for (let row = 1; row < rows; row++) {
-      const [between, next] = [row * high - gap / 2, row * high + tall * jacks];
-      path += `H${right - 6}q6 0 6 6V${between - 6}q0 6 -6 6H${left + 6}q-6 0 -6 6V${next - 6}q0 6 6 6`;
+    const { rows, high, wide, tall, gap } = layout();
+    const { width } = room();
+    const plugs = chain.map((block) => {
+      const seen = front(face(block));
+      const drawn = Math.min(tall, ((wide - 8) * seen.height) / seen.width);
+      return {
+        half: Math.min(wide - 8, (tall * seen.width) / seen.height) / 2 - 4,
+        top: tall - drawn,
+        jack: seen.jack === undefined ? undefined : tall - drawn * (1 - seen.jack / seen.height),
+      };
+    });
+    let path = "";
+    let place = 0;
+    for (const [row, line] of spots().entries()) {
+      const first = plugs.slice(place, place + line.length).find(({ jack }) => jack)?.jack ?? tall * 0.6;
+      let last = { x: 0, y: row * high + first };
+      path += row ? `V${last.y - 6}q0 6 6 6` : `M0 ${last.y}`;
+      for (const spot of line) {
+        const { half, top, jack } = plugs[place++];
+        // what has no jack hides the cable, wherever it goes
+        const y = row * high + (jack ?? Math.max(last.y - row * high, top + 12));
+        const middle = spot.x + wide / 2;
+        const from = Math.max(last.x, 14);
+        const bend = (from + middle - half) / 2;
+        path += y === last.y ? `H${middle}` : `H${from}C${bend} ${last.y} ${bend} ${y} ${middle - half} ${y}H${middle}`;
+        last = { x: middle + half, y };
+      }
+      if (row === rows - 1) break;
+      const between = (row + 1) * high - gap / 2;
+      path += `H${width - 14}q6 0 6 6V${between - 6}q0 6 -6 6H14q-6 0 -6 6`;
     }
-    return `${path}H${size().width}`;
+    return `${path}H${width}`;
   };
   let touched = false;
   const tile = (block: Block) => {
@@ -93,16 +132,21 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
       },
     };
   };
+  /** Its lamp and the first word are never apart. */
+  const words = (block: Block) =>
+    called(block)
+      .match(/^(\S*)(.*)$/)
+      ?.slice(1) ?? [];
   return (
     <div class="blocks" classList={{ moving: !!sorting.lifted() }} ref={area}>
       <span class="sample" ref={sample} aria-hidden="true">
         A
       </span>
-      <div class="run" style={{ height: `${layout().rows * layout().high - layout().gap}px` }}>
+      <div class="run" style={{ height: `${layout().rows * layout().high}px` }}>
         <svg aria-hidden="true">
           <path d={cable()} />
         </svg>
-        <For each={size().width ? chain : []}>
+        <For each={room().width ? chain : []}>
           {(block) => (
             <button
               type="button"
@@ -124,12 +168,15 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
               {...tile(block)}
             >
               <Look block={block} />
-              <Show when={layout().label}>
-                <span class="short">
-                  <Show when={live()}>
-                    <i class="lamp" classList={{ alone: layout().label <= 12 }} />
-                  </Show>
-                  {layout().label > 12 && called(block)}
+              <Show when={layout().name} fallback={live() && <i class="lamp" />}>
+                <span class="short" classList={{ big: layout().big }}>
+                  <span>
+                    <Show when={live()}>
+                      <i class="lamp" />
+                    </Show>
+                    {words(block)[0]}
+                  </span>
+                  {words(block)[1]}
                 </span>
               </Show>
             </button>

@@ -16,6 +16,19 @@
   line-height: 1.15;
 }
 
+.preset-name small {
+  color: var(--dim);
+}
+
+.board header .late {
+  color: var(--danger);
+}
+
+.live .late {
+  flex: none;
+  max-width: 40%;
+}
+
 .preset-name .long {
   --lines: 2;
   font-size: var(--strong);
@@ -37,28 +50,25 @@
 
 /* The board while the feet play. */
 
-.board .live header,
 .board header.live {
   min-height: calc(112px + var(--top));
 }
 
-.live b {
+.live :is(b, h1) {
+  font-size: var(--display);
+  line-height: 1.15;
+}
+
+.live.long :is(b, h1) {
   font-size: var(--headline);
+}
+
+.live b {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--accent);
 }
 
-.live h1 {
-  font-size: var(--display);
-  line-height: 1.05;
-}
-
-.live h1.long {
-  font-size: var(--headline);
-}
-
-.board .power,
 .hint {
   margin: 0 var(--edge) 8px;
 }
@@ -85,7 +95,7 @@
 }
 
 .dock button:active {
-  background: #33383e;
+  background: var(--pressed);
 }
 
 .dock small {
@@ -222,7 +232,7 @@
 }
 
 /* What the feet need least gives way to a long chain, and on a small phone. */
-.crowded .live h1 {
+.crowded .live :is(b, h1) {
   --lines: 1;
   font-size: var(--headline);
 }
@@ -323,7 +333,7 @@
     min-height: calc(72px + var(--top));
   }
 
-  .live h1 {
+  .live :is(b, h1) {
     font-size: var(--headline);
   }
 
