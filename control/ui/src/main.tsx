@@ -1,9 +1,10 @@
 import { For, Match, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
+import { Board } from "./board";
 import { Icon, Questions, setTab, tab, tuning } from "./parts";
 import { Pedal } from "./pedal";
 import { Presets } from "./presets";
-import { Rig } from "./rig";
+
 import { rigState, toast, unknown } from "./state";
 import { Tones } from "./tones";
 import { Tuner } from "./tuner";
@@ -21,7 +22,7 @@ function App() {
     <>
       <Switch>
         <Match when={tab() === "rig"}>
-          <Rig />
+          <Board />
         </Match>
         <Match when={tab() === "presets"}>
           <Presets />

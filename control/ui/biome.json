@@ -1,4 +1,4 @@
 {
-  "files": { "includes": ["**", "!src/gen", "!dist"] },
+  "files": { "includes": ["**", "!src/gen", "!src/*.json", "!dist", "!public"] },
   "formatter": { "indentStyle": "space", "lineWidth": 120 }
 }

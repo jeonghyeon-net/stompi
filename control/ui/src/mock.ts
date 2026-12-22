@@ -5,117 +5,82 @@ import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
+import kinds from "./mock-kinds.json";
 
-const knob = (title: string, unit: string, min: number, max: number, defaultValue: number, log = false) => ({
-  name: title.toLowerCase(),
-  title,
-  unit,
-  min,
-  max,
-  defaultValue,
-  log,
-  choices: [] as string[],
-});
-const choice = (title: string, choices: string[]) => ({ ...knob(title, "", 0, choices.length - 1, 0), choices });
-const mix = knob("Mix", "%", 0, 100, 30);
-const kinds = [
-  { name: "gate", title: "Noise gate", group: "dynamics", params: [knob("Threshold", "dB", -90, 0, -60)] },
-  {
-    name: "compressor",
-    title: "Compressor",
-    group: "dynamics",
-    params: [knob("Sustain", "", 0, 10, 5), knob("Level", "dB", -20, 20, 0)],
-  },
-  {
-    name: "overdrive",
-    title: "Overdrive",
-    group: "drive",
-    params: [knob("Drive", "", 0, 10, 4), knob("Tone", "", 0, 10, 5), knob("Level", "dB", -20, 20, 0)],
-  },
-  {
-    name: "amp",
-    title: "NAM",
-    group: "amp",
-    files: "models",
-    params: [knob("Input", "dB", -20, 20, 0), knob("Output", "dB", -40, 12, 0)],
-  },
-  {
-    name: "cabinet",
-    title: "IR",
-    group: "cabinet",
-    files: "impulses",
-    params: [knob("Low cut", "Hz", 20, 500, 80, true), knob("High cut", "Hz", 2000, 20000, 8000, true)],
-  },
-  {
-    name: "eq",
-    title: "Five bands",
-    group: "eq",
-    params: ["100", "400", "1k", "3k", "8k"].map((b) => knob(b, "dB", -12, 12, 0)),
-  },
-  {
-    name: "chorus",
-    title: "Chorus",
-    group: "modulation",
-    params: [knob("Rate", "Hz", 0.1, 10, 1, true), knob("Depth", "%", 0, 100, 50), mix],
-  },
-  {
-    name: "delay",
-    title: "Echo",
-    group: "delay",
-    params: [
-      knob("Time", "ms", 20, 2000, 380, true),
-      knob("Feedback", "%", 0, 100, 35),
-      mix,
-      choice("Note", ["Free", "1/4", "1/8", "1/8."]),
-    ],
-  },
-  {
-    name: "reverb",
-    title: "Hall",
-    group: "reverb",
-    params: [knob("Decay", "s", 0.2, 10, 2.5, true), mix, choice("Space", ["Room", "Hall", "Plate"])],
-  },
-  {
-    name: "speaker",
-    title: "Speaker",
-    group: "cabinet",
-    about: "Speakers and microphones to choose from",
-    params: [choice("Size", ["1x12", "2x12", "4x12"]), knob("Distance", "cm", 0, 50, 5)],
-  },
-  { name: "level", title: "Level", group: "utility", params: [knob("Level", "dB", -60, 12, 0)] },
-];
+type Values = Record<string, number>;
 
 let id = 0;
-const block = (kind: string, file = "", on = true) => ({
+const block = (name: string, set: Values = {}, on = true, file = "") => ({
   id: ++id,
-  kind,
+  kind: name,
   on,
   file,
-  values: kinds.find((k) => k.name === kind)?.params.map((p) => p.defaultValue) ?? [],
+  values: kinds.find((k) => k.name === name)?.params.map((p) => set[p.name] ?? p.defaultValue) ?? [],
 });
-const rig = {
-  chain: [
-    block("gate"),
-    block("overdrive", "", false),
-    block("amp", "Bright crunch.nam"),
-    block("cabinet", "4x12 V30.wav"),
-    block("delay"),
-    block("reverb"),
+const chains = [
+  () => [
+    block("compressor"),
+    block("clean", { gain: 35, treble: 62 }),
+    block("speaker", { type: 2, position: 45 }),
+    block("chorus", { mix: 35 }, false),
+    block("reverb", { mix: 28 }),
   ],
-  preset: 2,
-  changed: true,
-  tempo: 120,
-  catalog: "mock",
-};
+  () => [block("overdrive"), block("tweed"), block("speaker", { type: 1 }), block("spring")],
+  () => [
+    block("gate", {}, false),
+    block("overdrive", { drive: 32, tone: 58, level: 3 }),
+    block("crunch", { gain: 72, presence: 60 }),
+    block("speaker", { position: 30, distance: 6 }),
+    block("eq", { band1: -4, band2: 2, band4: -3, band6: 4, band7: 5, band8: -2 }),
+    block("tape", { sync: 9, time: 380, mix: 30 }),
+    block("plate", { mix: 22 }),
+  ],
+  () => [],
+  () => [
+    block("wah", { mode: 2, pedal: 60 }),
+    block("amp", {}, true, "Bright crunch.nam"),
+    block("cabinet", {}, true, "4x12 V30.wav"),
+    block("parametric", { cut1: 80, gain1: 4, frequency2: 420, gain2: -6, gain3: 5, gain4: 3, cut2: 12000 }),
+    block("looper"),
+  ],
+  () => [block("amp", {}, true, "Gone.nam"), block("cabinet"), block("shimmer")],
+];
+const rig = { chain: chains[2](), preset: 2, changed: true, tempo: 120, catalog: "mock 111" };
 const presets = Array.from(
   { length: 128 },
-  (_, i) => ["Clean", "Edge of breakup", "Crunch", "", "Lead", "Ambient"][i] ?? "",
+  (_, i) => ["Clean", "Edge of breakup", "Crunch", "Empty board", "Captured", "Missing tone"][i] ?? "",
 );
 type Saved = { folder: string; name: string; size: number; source?: Source; presets: number[] };
+const source = (title: string, creator: string, from: string, to: string): Source =>
+  ({
+    tone: 1,
+    model: 1,
+    title,
+    name: "Channel 2, gain at noon",
+    creator,
+    gear: "amp",
+    size: "standard",
+    architecture: "2",
+    license: "cc-by",
+    url: "https://example.com",
+    image: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><linearGradient id="a" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient><rect width="400" height="300" fill="url(#a)"/><rect x="60" y="70" width="280" height="160" rx="10" fill="#111"/><rect x="72" y="120" width="256" height="98" fill="#333"/></svg>`)}`,
+  }) as Source;
 const files: Saved[] = [
-  { folder: "models", name: "Bright crunch.nam", size: 296000, presets: [2, 4] },
+  {
+    folder: "models",
+    name: "Bright crunch.nam",
+    size: 296000,
+    source: source("Bright Crunch 50", "Studio Eleven", "#a2542b", "#251a3a"),
+    presets: [2, 4],
+  },
   { folder: "models", name: "Clean twin.nam", size: 58000, presets: [] },
-  { folder: "impulses", name: "4x12 V30.wav", size: 144000, presets: [2] },
+  {
+    folder: "impulses",
+    name: "4x12 V30.wav",
+    size: 144000,
+    source: source("4x12 V30", "Northlight", "#2b5a72", "#141a20"),
+    presets: [2],
+  },
   { folder: "impulses", name: "1x12 open back.wav", size: 96000, presets: [] },
 ];
 const waiting: (() => void)[] = [];
@@ -150,8 +115,8 @@ export const transport = createRouterTransport((router) => {
     add: (q) =>
       edit(() =>
         q.replace
-          ? rig.chain.splice(find(q.replace), 1, block(q.kind, q.file))
-          : rig.chain.splice(q.place, 0, block(q.kind, q.file)),
+          ? rig.chain.splice(find(q.replace), 1, block(q.kind, {}, true, q.file))
+          : rig.chain.splice(q.place, 0, block(q.kind, {}, true, q.file)),
       ),
     remove: (q) => edit(() => rig.chain.splice(find(q.id), 1)),
     move: (q) => edit(() => rig.chain.splice(q.place, 0, ...rig.chain.splice(find(q.id), 1))),
@@ -172,6 +137,7 @@ export const transport = createRouterTransport((router) => {
       edit(() => {
         rig.preset = q.place;
         rig.changed = false;
+        rig.chain = chains[q.place]?.() ?? [];
       }),
     save: (q) =>
       edit(() => {
