@@ -10,15 +10,14 @@ import (
 var gains = map[string][]string{
 	"clean": {"gain"}, "tweed": {"gain"}, "chime": {"gain"}, "crunch": {"gain", "normal"}, "lead": {"gain"},
 	"modern": {"gain"}, "deep": {"gain"}, "solid": {"distortion", "gain"},
-	"black-panel": {"gain"}, "bold": {"gain", "normal"}, "direct": {"gain"}, "doom": {"gain", "normal"},
+	"black-panel": {"gain"}, "bold": {"gain", "normal"}, "doom": {"gain", "normal"},
 	"dry": {"gain"}, "fuzzy": {"gain"}, "garage": {"gain"}, "graphic-lead": {"gain"}, "hard-rock": {"gain"}, "jazz": {"gain"},
-	"pentode": {"gain"}, "razor": {"gain"}, "scooped": {"gain"}, "small": {"gain"}, "smooth-lead": {"gain"},
+	"pentode": {"gain"}, "scooped": {"gain"}, "small": {"gain"}, "smooth-lead": {"gain"},
 	"vintage": {"gain"},
 }
 
 func init() {
 	setup("deep", "frequency", map[string]float32{"middle": 100})
-	setup("direct", "frequency", map[string]float32{"middle": 100})
 }
 
 func driven(name string, value float32) map[string]float32 {
