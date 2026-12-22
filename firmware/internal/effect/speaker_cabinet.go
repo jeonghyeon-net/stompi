@@ -65,7 +65,7 @@ type capsule struct {
 // The boxes were measured with the first of them.
 var capsules = [...]capsule{
 	{speakerBell{250, 0.7, 0}, speakerBell{5000, 0.9, 0}, 0, 1, 0},
-	{speakerBell{90, 0.7, 7}, speakerBell{4000, 0.7, -7}, 7, 0.6, -0.5},
+	{speakerBell{300, 0.5, -5}, speakerBell{4500, 0.8, -1}, 5, 0.4, 4},
 	{speakerBell{200, 0.7, 4.5}, speakerBell{4000, 0.7, -7}, -9, 1.3, -3.5},
 }
 
