@@ -120,7 +120,7 @@ function Browse() {
   return (
     <>
       <Search
-        title={feed() === "creators" ? "Search creators" : "Search amps, pedals, cabinets"}
+        title={feed() === "creators" ? "Search creators" : "Search tones"}
         value={typed() ?? (feed() === "creators" ? somebody() : filter().query)}
         input={type}
       >

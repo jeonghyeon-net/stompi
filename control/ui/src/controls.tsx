@@ -260,7 +260,7 @@ export function Stepper(properties: { hold: Hold; done?: () => void }) {
           onInput={(event) => setText(event.currentTarget.value)}
           onBlur={keep}
         />
-        <Show when={range.unit}>
+        <Show when={!/^[%°]?$/.test(range.unit)}>
           <small>{range.unit}</small>
         </Show>
       </label>

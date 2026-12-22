@@ -180,16 +180,25 @@
 
 .tuner .exact {
   gap: 0;
-  grid-template-columns: 52px 1fr 52px;
+  grid-template: 1fr calc(1.2 * var(--strong)) 1fr / 52px 1fr 52px;
 }
 
-.tuner .exact label {
-  gap: 0;
+.tuner .exact > button {
+  grid-row: 1 / -1;
+}
+
+.tuner .exact small {
+  grid-row: 3;
+  align-self: start;
+  margin: 0 0 6px;
+  line-height: 1.1;
+  pointer-events: none;
 }
 
 .tuner .exact input {
-  height: var(--touch);
-  margin-bottom: -10px;
+  grid-area: 1 / 2 / -1;
+  height: 100%;
+  padding: 0;
   background: none;
   font-size: var(--strong);
 }

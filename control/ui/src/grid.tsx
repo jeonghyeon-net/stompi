@@ -49,7 +49,7 @@ function arrange(blocks: number, { width, height: room, line }: Room, { word, ha
     return named >= Math.max(32, 0.6 * bare);
   };
   const name = Array.from({ length: blocks }, (_, index) => index + 1).every(legible);
-  const best = tries(blocks, room, name, live() ? (name ? 3 : 8) : 0);
+  const best = tries(blocks, room, name, live() ? 8 : 0);
   return { ...best, high: best.tall + best.label + best.gap };
 }
 
