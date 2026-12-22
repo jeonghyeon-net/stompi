@@ -23,13 +23,15 @@ const notches = 24
 
 // hum takes the hum of the mains out of a guitar: a narrow notch at the mains
 // and at each of its harmonics, all as wide in Hz so that none rings longer
-// than another. Hiss goes with it, by a low pass that closes as the
-// note dies away.
+// than another. While a note covers the hum they close to a fifth, and so take
+// nothing from the notes beside them. Hiss goes with it, by a low pass that
+// closes as the note dies away.
 type hum struct {
 	notch [notches]signal.Section
 	knobs [4]float32 // Hz, how many, how deep, Hz wide
 	hiss  ease
 	peak  float32
+	loud  bool // a note covers the hum
 	top   signal.StateVariable
 }
 
@@ -61,9 +63,18 @@ func (h *hum) Process(samples, knobs []float32, _ *Context) {
 	for n := range all {
 		all[n] = &h.notch[n]
 	}
+	if level := decibels(h.peak); level > -40 {
+		h.loud = true
+	} else if level < -46 {
+		h.loud = false
+	}
+	width := knobs[3]
+	if h.loud {
+		width *= 0.2
+	}
 	for rest := samples; len(rest) > 0; {
 		n := min(len(rest), slab)
-		h.tune([4]float32{50 + 10*float32(choice(knobs[0], 2)), knobs[1], knobs[2] / 100, knobs[3]}, n)
+		h.tune([4]float32{50 + 10*float32(choice(knobs[0], 2)), knobs[1], knobs[2] / 100, width}, n)
 		signal.Filter(rest[:n], all[:min(int(h.knobs[1])+1, notches)]...)
 		rest = rest[n:]
 	}
