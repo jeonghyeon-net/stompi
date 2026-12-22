@@ -11,11 +11,13 @@ import "./presets.css";
 
 const names = () => library()?.presets ?? [];
 const begun = "new board";
+let emptied = false; // since then
 /** The preset that was left for a new board: the pedal still tells that it plays. */
 const [left, setLeft] = createSignal<number | undefined>(
   JSON.parse(localStorage.getItem(begun) ?? "null") ?? undefined,
 );
 const leave = (place?: number) => {
+  emptied = false;
   setLeft(place);
   localStorage.setItem(begun, JSON.stringify(place ?? null));
 };
@@ -27,8 +29,12 @@ const [wanted, setWanted] = createSignal<number>(); // ahead of the pedal, for f
 export const playing = () => wanted() ?? current();
 createRoot(() =>
   createEffect(
-    on(rigState, (state, before) => {
-      if (state && left() !== undefined && (state.preset !== left() || (before?.changed && !state.changed))) leave();
+    on(rigState, (state) => {
+      if (state && left() !== undefined) {
+        emptied ||= state.changed && !state.chain.length;
+        // the news of a save before it was begun may still come: only once it is empty, something else ended it
+        if (state.preset !== left() || (emptied && !state.changed)) leave();
+      }
       if (current() === wanted()) setWanted();
     }),
   ),
