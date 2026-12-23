@@ -1,3 +1,4 @@
+import photograph from "./mock-photograph.webp";
 import { mode, sleep, states } from "./mock-states";
 
 type Name = { id: number; name: string };
@@ -21,7 +22,7 @@ type Tone = {
   user: { username: string; is_verified: boolean };
 };
 
-// Stands for TONE3000 without an account: its trending tones are real, the rest is made of them.
+// Stands for TONE3000, and never asks it: too many requests from one network and it lets none in for a while.
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 const none = { a1_models_count: 0, a2_models_count: 0, custom_models_count: 0, irs_count: 0 };
@@ -39,22 +40,96 @@ export const session = mode("in")
   : undefined;
 const many = "Everything that this amplifier can do, with every knob in every position and both channels";
 
-const trending = async (gear: string): Promise<Tone[]> => {
-  const answered = await fetch(`https://www.tone3000.com/api/v1/tones/trending${gear && `?gear=${gear}`}`);
-  return (await answered.json()).data;
+/** Made-up tones, by the gear that was captured. */
+const titles = {
+  amp: [
+    "Bright Stage 40",
+    "Old Tweed, both channels",
+    "Black Panel, clean",
+    "Class A Thirty",
+    "Hot Rodded Fifty",
+    "Bass Head 300",
+  ],
+  "amp-cab": ["Small Combo, near", "Garage Combo 15", "Jazz Combo", "Two by Twelve, loud", "Bass Combo", "Lead Stack"],
+  pedal: ["Green Drive", "Orange Distortion", "Silicon Fuzz", "Treble Booster", "Gold Overdrive", "Bass Preamp"],
+  cab: ["4x12 Closed", "2x12 Open", "1x12 Oval", "8x10 Bass", "1x15 Bass", "4x10 Tweed"],
+  outboard: ["Tube Preamp", "Studio Channel", "Bus Compressor", "Tape Machine", "Passive Equalizer", "Console Channel"],
+  space: ["Stone Church", "Wooden Room", "Steel Plate", "Long Hall", "Stairwell", "Small Spring"],
 };
-let tones: Promise<Tone[]> | undefined;
+const looks: Record<string, string[]> = {
+  amp: ["clean", "tweed", "black-panel", "chime", "lead", "flip-top"],
+  "amp-cab": ["neutral-combo", "blues", "jazz", "solid", "bold", "modern"],
+  pedal: ["overdrive", "distortion", "fuzz", "treble", "gold", "bass-driver"],
+  cab: [
+    "speaker-cabinet",
+    "speaker-cabinet-3",
+    "speaker-cabinet-5",
+    "speaker-cabinet-10",
+    "speaker-cabinet-11",
+    "speaker-cabinet-2",
+  ],
+  outboard: ["tube", "studio-channel", "compressor", "tape", "parametric-equalizer", "neutral-studio"],
+  space: ["church", "room", "plate", "reverb", "slap-room", "spring"],
+};
+const people: [username: string, name: string | null, bio: string | null][] = [
+  ["north_light", "North Light Studio", "Amplifiers and cabinets, captured with four microphones."],
+  ["six-strings", null, null],
+  ["low_end", "Low End Works", "Everything for the bass."],
+  ["a_player_with_a_rather_long_name", null, "I capture what I find."],
+];
+const day = (index: number) => new Date(Date.UTC(2026, 10, 1 + index)).toISOString();
+const made = () =>
+  Array.from({ length: 36 }, (_, index) => {
+    const gears = Object.keys(titles) as (keyof typeof titles)[];
+    const [gear, place] = [gears[index % gears.length], Math.floor(index / gears.length)];
+    const [username, display_name, bio] = people[index % people.length];
+    const response = gear === "cab" || gear === "space";
+    const picture = index % 5 ? `/gear/${looks[gear][place]}.webp` : photograph;
+    return {
+      id: 1000 + index,
+      title: titles[gear][place],
+      description:
+        "Captured at **noon** with every knob in the middle.\n\n* a cable of three metres\n* no pedals before it",
+      gear,
+      format: response ? "ir" : "nam",
+      license: ["t3k", "cc-by", "cc-by-nc-sa", "cco"][index % 4],
+      images: index % 3 ? [picture] : [picture, photograph, `/gear/${looks[gear][0]}.webp`],
+      links: index % 4 ? [] : ["https://example.com/how-it-was-captured"],
+      sizes: index === 2 ? ["standard", "nano"] : null,
+      makes: [{ id: index, name: titles[gear][place] }],
+      tags: ["clean", "crunch", "high-gain", "bass"]
+        .slice(index % 3, (index % 3) + 2)
+        .map((name) => ({ id: name.length, name })),
+      ...none,
+      [response ? "irs_count" : "a2_models_count"]: 4,
+      models_count: 4,
+      downloads_count: Math.round(90000 / (index + 1)),
+      favorites_count: Math.round(4000 / (index + 1)),
+      published_at: day((index * 7) % 36),
+      updated_at: day(40),
+      is_favorite: index % 6 === 1,
+      url: `https://example.com/tones/${1000 + index}`,
+      user: {
+        username,
+        display_name,
+        is_verified: !!display_name,
+        avatar_url: display_name && photograph,
+        url: `https://example.com/${username}`,
+        bio,
+        links: null,
+      },
+    } as Tone;
+  });
+let tones: Tone[] | undefined;
 const all = () => {
-  tones ??= Promise.all(["", "pedal", "cab", "amp", "outboard", "space"].map(trending)).then((lists) => {
-    const list = lists.flat().filter((tone, index, all) => all.findIndex(({ id }) => id === tone.id) === index);
-    const own = Object.entries(kept).map(([id, { tone }]) => ({ ...list[0], ...none, ...tone, id: +id, images: null }));
-    return [...list, ...own].map((tone, index) => {
-      const next = { ...tone, ...others[index] };
-      if (mode("plain")) next.images = null;
-      if (mode("lost")) next.images = ["https://localhost:1/lost.webp"];
-      if (mode("long")) next.title = `${tone.title}: ${many}`;
-      return next;
-    });
+  const list = made();
+  const own = Object.entries(kept).map(([id, { tone }]) => ({ ...list[0], ...none, ...tone, id: +id, images: null }));
+  tones ??= [...list, ...own].map((tone, index) => {
+    const next = { ...tone, ...others[index] };
+    if (mode("plain")) next.images = null;
+    if (mode("lost")) next.images = ["https://localhost:1/lost.webp"];
+    if (mode("long")) next.title = `${tone.title}: ${many}`;
+    return next;
   });
   return tones;
 };
@@ -78,7 +153,7 @@ const models = (tone: Tone, architecture: string | null) =>
     name: `${tone.title} ${["Clean", "Edge", "Crunch", "Lead"][index % 4]}${index > 3 ? ` Gain ${index >> 2}` : ""}`,
     size: tone.format === "nam" ? "standard" : null,
     tone_id: tone.id,
-    model_url: `https://www.tone3000.com/api/v1/models/${first(tone) + index}/file.nam`,
+    model_url: `https://example.com/models/${first(tone) + index}/file.nam`,
     architecture_version: architecture,
     content_hash: null,
   }));
@@ -105,21 +180,21 @@ export const web: typeof fetch = async (request, options) => {
     return answer({
       device_code: "x",
       user_code: "ABCD-1234",
-      verification_uri_complete: "https://www.tone3000.com",
+      verification_uri_complete: "https://example.com",
       expires_in: 600,
       interval: 3,
     });
   if (what === "oauth") return answer({ access_token: "x", refresh_token: "y", expires_in: 3600 });
   // where a recording goes: the "sound" of a model is a direction that its number gives
   if (url.pathname === "/recording") return answer({});
-  if (what === "uploads") return answer({ upload_id: "x", url: "https://www.tone3000.com/recording", headers: {} });
+  if (what === "uploads") return answer({ upload_id: "x", url: "https://example.com/recording", headers: {} });
   if (what === "embeddings") return answer({ embedding: [1, 0] });
   if (more === "embedding") {
     const angle = (+id % 100) / 60;
     return answer({ embedding: [Math.cos(angle), Math.sin(angle)] });
   }
   if (id !== "trending" && !new Headers(options?.headers).has("Authorization")) return answer({}, 401);
-  const list = await all();
+  const list = all();
   if (id === "trending")
     return answer({
       data: mode("nothing") ? [] : list.filter(({ gear }) => [gear, ""].includes(of("gear"))).slice(0, 10),
