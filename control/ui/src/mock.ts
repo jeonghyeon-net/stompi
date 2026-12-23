@@ -21,11 +21,12 @@ const kinds = mode("before")
 type Values = Record<string, number>;
 
 let id = 0;
-const block = (name: string, values: Values = {}, on = true, file = "") => ({
+const block = (name: string, values: Values = {}, on = true, file = "", second = "") => ({
   id: ++id,
   kind: name,
   on,
   file,
+  second,
   idle: [] as number[],
   loop: undefined as { seconds: number; layered: boolean; undone: boolean } | undefined,
   values:
@@ -242,7 +243,7 @@ const feet = standInFeet({
 type Knobs = (name: string) => number;
 type Rules = { files?: string; params: { name: string; needs?: { knob: string; choices: number[] } }[] };
 /** What works in more ways than the needs in mock-kinds.json say, as works() of the firmware does. */
-const works: Record<string, (name: string, knobs: Knobs) => boolean> = {
+const works: Record<string, (name: string, knobs: Knobs, second: string) => boolean> = {
   "tape-loop": (name, knobs) =>
     /^(mix|record)$/.test(name) || (!knobs("record") && (name !== "time" || !knobs("bars"))),
   shifter: (name, knobs) => name !== "second" || knobs("level") > 0,
@@ -256,6 +257,7 @@ const works: Record<string, (name: string, knobs: Knobs) => boolean> = {
   "neural-amp-modeler": (name, knobs) =>
     !/^(size|drive|tone|full-scale)$/.test(name) ||
     (name === "full-scale" && (knobs("calibrate") > 0 || knobs("normalize") === 2)),
+  "impulse-response": (name, _, second) => !/^(second|balance)/.test(name) || !!second,
   "impulse-response-reverb": (name) => name !== "width" || mode("stereo"),
 };
 /** The knobs that change nothing, as the pedal tells them. */
@@ -266,7 +268,7 @@ function rest(block: (typeof rig.chain)[number]) {
   return params.flatMap(({ name, needs }, index) => {
     const synced = params[index + 1]?.name.startsWith("sync") && knobs(params[index + 1].name) > 0;
     const needed = !needs || needs.choices.includes(Math.round(knobs(needs.knob)));
-    return !missing && !synced && needed && (works[block.kind]?.(name, knobs) ?? true) ? [] : [index];
+    return !missing && !synced && needed && (works[block.kind]?.(name, knobs, block.second) ?? true) ? [] : [index];
   });
 }
 const rigNow = () => ({
@@ -349,7 +351,7 @@ export const transport = createRouterTransport(
         if (states.has("picky") && request.kind === "chorus")
           throw new ConnectError("no room for a chorus", Code.FailedPrecondition);
         return edit(() => {
-          const added = block(request.kind, {}, true, request.file);
+          const added = block(request.kind, {}, true, request.file, request.second);
           if (request.id && !rig.chain.some((block) => block.id === request.id)) feet.revive(added, request.id);
           if (request.replace) rig.chain.splice(find(request.replace), 1, added);
           else rig.chain.splice(request.place, 0, added);
@@ -378,7 +380,7 @@ export const transport = createRouterTransport(
       choose: (request) =>
         edit(() => {
           const block = rig.chain[find(request.id)];
-          Object.assign(block, { id: ++id, file: request.file }); // a new one, as on the pedal
+          Object.assign(block, { id: ++id, [request.second ? "second" : "file"]: request.file }); // a new one, as on the pedal
           feet.inherit(request.id, block.id);
         }),
       load: (request) => load(request.place),
@@ -439,7 +441,8 @@ export const transport = createRouterTransport(
         edit(() => {
           for (const file of files) if (file.name === request.file?.name) file.name = request.name;
           for (const block of [...rig.chain, ...(unsaved?.board.chain ?? [])])
-            if (block.file === request.file?.name) block.file = request.name;
+            for (const place of ["file", "second"] as const)
+              if (block[place] === request.file?.name) block[place] = request.name;
         }),
       deleteFile: (request) =>
         edit(() =>

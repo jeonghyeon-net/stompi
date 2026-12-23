@@ -149,6 +149,11 @@ type Loader interface {
 	Load(name string, data []byte) error
 }
 
+// Pair is a Loader that can play a second file beside the first one.
+type Pair interface {
+	LoadSecond(name string, data []byte) error
+}
+
 // picky is a block of which some knobs change nothing with the file it plays, in
 // mono, or by how others are, in more ways than a need says.
 type picky interface {

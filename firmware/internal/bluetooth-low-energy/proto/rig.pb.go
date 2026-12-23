@@ -198,6 +198,7 @@ type Block struct {
 	File          string                 `protobuf:"bytes,5,opt,name=file,proto3" json:"file,omitempty"`
 	Idle          []uint32               `protobuf:"varint,6,rep,packed,name=idle,proto3" json:"idle,omitempty"` // knobs that change nothing now: with this file or switch, or in mono
 	Loop          *Loop                  `protobuf:"bytes,7,opt,name=loop,proto3" json:"loop,omitempty"`         // of a looper; an older pedal does not tell
+	Second        string                 `protobuf:"bytes,8,opt,name=second,proto3" json:"second,omitempty"`     // a file that plays beside the other one, if the kind has a balance between them
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -279,6 +280,13 @@ func (x *Block) GetLoop() *Loop {
 		return x.Loop
 	}
 	return nil
+}
+
+func (x *Block) GetSecond() string {
+	if x != nil {
+		return x.Second
+	}
+	return ""
 }
 
 // What a looper has on its tape.
@@ -1315,6 +1323,7 @@ type AddRequest struct {
 	File          string                 `protobuf:"bytes,3,opt,name=file,proto3" json:"file,omitempty"`        // that it plays
 	Replace       uint32                 `protobuf:"varint,4,opt,name=replace,proto3" json:"replace,omitempty"` // the block it takes the place of, instead of place
 	Id            uint32                 `protobuf:"varint,5,opt,name=id,proto3" json:"id,omitempty"`           // of a block that was removed, which gets its scenes and bindings back
+	Second        string                 `protobuf:"bytes,6,opt,name=second,proto3" json:"second,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1382,6 +1391,13 @@ func (x *AddRequest) GetId() uint32 {
 		return x.Id
 	}
 	return 0
+}
+
+func (x *AddRequest) GetSecond() string {
+	if x != nil {
+		return x.Second
+	}
+	return ""
 }
 
 type BlockRequest struct {
@@ -1612,6 +1628,7 @@ type ChooseRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            uint32                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	File          string                 `protobuf:"bytes,2,opt,name=file,proto3" json:"file,omitempty"`
+	Second        bool                   `protobuf:"varint,3,opt,name=second,proto3" json:"second,omitempty"` // the file is for the second place, or none for no second one
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1658,6 +1675,13 @@ func (x *ChooseRequest) GetFile() string {
 		return x.File
 	}
 	return ""
+}
+
+func (x *ChooseRequest) GetSecond() bool {
+	if x != nil {
+		return x.Second
+	}
+	return false
 }
 
 type PresetRequest struct {
@@ -1969,7 +1993,7 @@ const file_rig_proto_rawDesc = "" +
 	"\x05stage\x18\b \x01(\v2\r.stompi.StageR\x05stage\x12,\n" +
 	"\bbindings\x18\t \x01(\v2\x10.stompi.BindingsR\bbindings\x12,\n" +
 	"\bcontrols\x18\n" +
-	" \x01(\v2\x10.stompi.ControlsR\bcontrols\"\x9d\x01\n" +
+	" \x01(\v2\x10.stompi.ControlsR\bcontrols\"\xb5\x01\n" +
 	"\x05Block\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x0e\n" +
@@ -1977,7 +2001,8 @@ const file_rig_proto_rawDesc = "" +
 	"\x06values\x18\x04 \x03(\x02R\x06values\x12\x12\n" +
 	"\x04file\x18\x05 \x01(\tR\x04file\x12\x12\n" +
 	"\x04idle\x18\x06 \x03(\rR\x04idle\x12 \n" +
-	"\x04loop\x18\a \x01(\v2\f.stompi.LoopR\x04loop\"R\n" +
+	"\x04loop\x18\a \x01(\v2\f.stompi.LoopR\x04loop\x12\x16\n" +
+	"\x06second\x18\b \x01(\tR\x06second\"R\n" +
 	"\x04Loop\x12\x18\n" +
 	"\aseconds\x18\x01 \x01(\x02R\aseconds\x12\x18\n" +
 	"\alayered\x18\x02 \x01(\bR\alayered\x12\x16\n" +
@@ -2061,14 +2086,15 @@ const file_rig_proto_rawDesc = "" +
 	"\x04live\x18\t \x01(\bR\x04live\x12\x18\n" +
 	"\atreadle\x18\n" +
 	" \x01(\bR\atreadle\x12\x14\n" +
-	"\x05heavy\x18\v \x01(\bR\x05heavy\"t\n" +
+	"\x05heavy\x18\v \x01(\bR\x05heavy\"\x8c\x01\n" +
 	"\n" +
 	"AddRequest\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05place\x18\x02 \x01(\rR\x05place\x12\x12\n" +
 	"\x04file\x18\x03 \x01(\tR\x04file\x12\x18\n" +
 	"\areplace\x18\x04 \x01(\rR\areplace\x12\x0e\n" +
-	"\x02id\x18\x05 \x01(\rR\x02id\"\x1e\n" +
+	"\x02id\x18\x05 \x01(\rR\x02id\x12\x16\n" +
+	"\x06second\x18\x06 \x01(\tR\x06second\"\x1e\n" +
 	"\fBlockRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\"3\n" +
 	"\vMoveRequest\x12\x0e\n" +
@@ -2083,10 +2109,11 @@ const file_rig_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x14\n" +
 	"\x05param\x18\x02 \x01(\rR\x05param\x12\x14\n" +
 	"\x05value\x18\x03 \x01(\x02R\x05value\x12#\n" +
-	"\x05reach\x18\x04 \x01(\x0e2\r.stompi.ReachR\x05reach\"3\n" +
+	"\x05reach\x18\x04 \x01(\x0e2\r.stompi.ReachR\x05reach\"K\n" +
 	"\rChooseRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
-	"\x04file\x18\x02 \x01(\tR\x04file\"%\n" +
+	"\x04file\x18\x02 \x01(\tR\x04file\x12\x16\n" +
+	"\x06second\x18\x03 \x01(\bR\x06second\"%\n" +
 	"\rPresetRequest\x12\x14\n" +
 	"\x05place\x18\x01 \x01(\rR\x05place\"7\n" +
 	"\vSaveRequest\x12\x14\n" +

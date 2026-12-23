@@ -119,7 +119,7 @@ func (r *Rig) Fetch(caller context.Context, request *proto.FetchRequest) (*empty
 func (r *Rig) reload(file *proto.File) error {
 	blocks, others := slices.Clone(r.state.Get().Chain), &effect.Chain{}
 	for i, slot := range r.chain.Slots {
-		if slot.Kind.Files != file.Folder || !strings.EqualFold(blocks[i].File, file.Name) {
+		if !uses(blocks[i], file) {
 			others.Slots = append(others.Slots, slot)
 		}
 	}
@@ -259,8 +259,13 @@ func (r *Rig) rename(file *proto.File, to string) error {
 	}
 	change := func(chain []*proto.Block) (changed bool) {
 		for _, block := range chain {
-			if kind := effect.Find(block.Kind); kind != nil && kind.Files == file.Folder && block.File == file.Name {
-				block.File, changed = to, true
+			if kind := effect.Find(block.Kind); kind == nil || kind.Files != file.Folder {
+				continue
+			}
+			for _, name := range []*string{&block.File, &block.Second} {
+				if *name == file.Name {
+					*name, changed = to, true
+				}
 			}
 		}
 		return changed
@@ -345,12 +350,15 @@ func (r *Rig) replace(old, file *proto.File) {
 		return cmp.Or(cmp.Compare(first.Folder, second.Folder), cmp.Compare(first.Name, second.Name))
 	})
 	maps.DeleteFunc(r.ahead, func(_ int, next *prepared) bool {
-		return slices.ContainsFunc(next.blocks, func(block *proto.Block) bool {
-			kind := effect.Find(block.Kind)
-			return kind != nil && kind.Files == old.Folder && strings.EqualFold(block.File, old.Name)
-		})
+		return slices.ContainsFunc(next.blocks, func(block *proto.Block) bool { return uses(block, old) })
 	})
 	r.publish()
+}
+
+// uses tells whether a block plays a file, as its first or its second.
+func uses(block *proto.Block, file *proto.File) bool {
+	kind := effect.Find(block.Kind)
+	return kind != nil && kind.Files == file.Folder && (strings.EqualFold(block.File, file.Name) || strings.EqualFold(block.Second, file.Name))
 }
 
 func (r *Rig) readFiles() {
@@ -387,9 +395,11 @@ func (r *Rig) publish() {
 				look.Choice = uint32(block.Values[0])
 			}
 			gear[place].Kinds, gear[place].Looks = append(gear[place].Kinds, block.Kind), append(gear[place].Looks, look)
-			if kind != nil && kind.Files != "" && block.File != "" {
-				name := path.Join(kind.Files, block.File)
-				if !slices.Contains(users[name], uint32(place)) {
+			for _, file := range []string{block.File, block.Second} {
+				if kind == nil || kind.Files == "" || file == "" {
+					continue
+				}
+				if name := path.Join(kind.Files, file); !slices.Contains(users[name], uint32(place)) {
 					users[name] = append(users[name], uint32(place))
 				}
 			}

@@ -15,6 +15,7 @@ import (
 type responses struct {
 	*recipe
 	file   *impulse
+	wide   bool // it plays both sides, also of a file with one channel
 	plan   signal.Plan
 	play   []*signal.Convolver
 	across [2][MaxFrames]float32
@@ -156,7 +157,7 @@ func (r *responses) turn(knobs []float32, frames int) {
 	r.shape = shape
 	if r.play == nil {
 		r.last = r.variant()
-		for i := range max(r.sides, len(r.file.channels)) {
+		for i := range r.convolvers() {
 			r.play = append(r.play, signal.NewConvolver(r.last.of(i)))
 		}
 		return
@@ -167,6 +168,13 @@ func (r *responses) turn(knobs []float32, frames int) {
 	default:
 		r.shape = before // later
 	}
+}
+
+func (r *responses) convolvers() int {
+	if r.wide {
+		return max(2, len(r.file.channels))
+	}
+	return max(r.sides, len(r.file.channels))
 }
 
 func (r *responses) wanted(knob func(int) float32) (now shape) {
@@ -183,7 +191,7 @@ func (r *responses) holds(knob func(int) float32) (memory map[any]int, streamed 
 	}
 	shape, channels, taps := r.wanted(knob), len(r.file.channels), len(r.file.channels[0])
 	response, own, streamed := r.plan.Size(r.taps(taps, shape), Frames)
-	sides := max(r.sides, channels)
+	sides := r.convolvers()
 	return map[any]int{
 		r.file:                                   4 * taps * channels,
 		variantKey{r.recipe, r.file.hash, shape}: response * channels,

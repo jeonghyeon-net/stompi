@@ -65,6 +65,20 @@ func TestHeld(t *testing.T) {
 	runtime.KeepAlive(file)
 }
 
+// A second response counts too.
+func TestHeldPair(t *testing.T) {
+	file, other := encode(roomResponse(48000, 1, 1), 48000, 3, 32, 1, false), encode(roomResponse(48000, 1, 2), 48000, 3, 32, 1, false)
+	kind := Find("impulse-response")
+	chain := &Chain{Slots: []*Slot{NewSlot(1, kind, load(t, kind.Name, file), true, nil)}}
+	alone := Held(chain)
+	if err := chain.Slots[0].Block.(Pair).LoadSecond("other.wav", other); err != nil {
+		t.Fatal(err)
+	}
+	if both := Held(chain); both < 1.8*alone {
+		t.Errorf("one takes %v, two %v", alone, both)
+	}
+}
+
 // The size of a block is what it takes, of every kind.
 func TestWeigh(t *testing.T) {
 	for _, kind := range Kinds() {

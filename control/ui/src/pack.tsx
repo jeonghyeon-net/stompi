@@ -32,7 +32,9 @@ export const about = (pack: Pack) => {
 /** Deletes files, and asks first when something plays them. */
 function remove(title: string, files: File[]) {
   const places = [...new Set(files.flatMap((file) => file.presets))];
-  const playing = rigState()?.chain.some((block) => files.some((file) => file.name === block.file));
+  const playing = rigState()?.chain.some((block) =>
+    files.some(({ name }) => name === block.file || name === block.second),
+  );
   const users = [
     ...places.slice(0, 5).map((place) => `“${presetName(place)}”`),
     ...(places.length > 5 ? [`${places.length - 5} more presets`] : []),

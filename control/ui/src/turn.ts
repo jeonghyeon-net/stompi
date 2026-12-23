@@ -89,10 +89,10 @@ export function flip({ id, on }: Block) {
 }
 
 /** What a block is, whatever happens to it. */
-export type Settled = Pick<Block, "id" | "kind" | "file" | "values" | "on">;
+export type Settled = Pick<Block, "id" | "kind" | "file" | "second" | "values" | "on">;
 export const kept = (block: Block): Settled => {
-  const { id, kind, file, on } = block;
-  return { id, kind, file, on, values: block.values.map((_, index) => value(block, index)) };
+  const { id, kind, file, second, on } = block;
+  return { id, kind, file, second, on, values: block.values.map((_, index) => value(block, index)) };
 };
 /** Whether a knob is not at what it should be. The pedal keeps numbers with fewer digits. */
 export const strays = (block: Block, index: number, to: number) =>
@@ -180,13 +180,14 @@ export const [asked, setAsked] = createSignal<Hold>();
 const changed = (was: Settled[]) =>
   was.length !== chain.length ||
   chain.some((block, place) => {
-    const { id, on, file, values } = was[place];
+    const { id, on, file, second, values } = was[place];
     const moves = (index: number) =>
       kind(block.kind)?.params[index]?.treadle || trodden({ block: id, parameter: index });
     return (
       block.id !== id ||
       block.on !== on ||
       block.file !== file ||
+      block.second !== second ||
       values.some((to, index) => strays(block, index, to) && !moves(index))
     );
   });

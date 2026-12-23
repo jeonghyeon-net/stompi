@@ -29,7 +29,7 @@ func (r *Rig) Add(_ context.Context, request *proto.AddRequest) (*emptypb.Empty,
 	}
 	chain := slices.Clone(r.state.Get().Chain)
 	r.last++
-	block := &proto.Block{Id: r.last, Kind: kind.Name, On: true, Values: kind.Defaults(), File: request.File}
+	block := &proto.Block{Id: r.last, Kind: kind.Name, On: true, Values: kind.Defaults(), File: request.File, Second: request.Second}
 	if id := request.Id; id > 0 && id < r.last && find(chain, id) < 0 {
 		block.Id, block.On = id, r.on(id)
 		delete(r.edited, id)
@@ -126,7 +126,11 @@ func (r *Rig) Choose(_ context.Context, request *proto.ChooseRequest) (*emptypb.
 		return service.Answer(errors.New("no such block"))
 	}
 	block := protobuf.CloneOf(chain[index])
-	block.File = request.File
+	if request.Second {
+		block.Second = request.File
+	} else {
+		block.File = request.File
+	}
 	r.last++
 	block.Id, chain[index] = r.last, block // a new block, which loads the file
 	err := r.change(chain, true)
@@ -220,7 +224,7 @@ func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain, rest func(*effe
 	}
 	for _, slot := range chain.Twins() {
 		if slot.Twin == nil {
-			slot.Pair(r.block(slot.Kind, blocks[slices.Index(chain.Slots, slot)].File))
+			slot.Pair(r.block(slot.Kind, blocks[slices.Index(chain.Slots, slot)]))
 			if err := rest(chain); err != nil {
 				return nil, err
 			}
@@ -252,25 +256,33 @@ func (r *Rig) slot(block *proto.Block) (*effect.Slot, error) {
 	for i := len(block.Values); i < len(kind.Parameters); i++ { // the kind may have got more since it was saved
 		block.Values = append(block.Values, kind.Parameters[i].Default)
 	}
-	return effect.NewSlot(block.Id, kind, r.block(kind, block.File), block.On, block.Values), nil
+	return effect.NewSlot(block.Id, kind, r.block(kind, block), block.On, block.Values), nil
 }
 
-// block makes a block of a kind. One whose file is gone passes the sound
-// through, so that the rest of its preset still plays.
-func (r *Rig) block(kind *effect.Kind, file string) effect.Block {
+// block makes a block of a kind, with the files of a description. One whose file is
+// gone passes the sound through, so that the rest of its preset still plays.
+func (r *Rig) block(kind *effect.Kind, description *proto.Block) effect.Block {
 	block := kind.New()
-	loader, ok := block.(effect.Loader)
-	if !ok || file == "" || kind.Files == "" {
-		return block
+	if loader, ok := block.(effect.Loader); ok {
+		r.fill(kind, description.File, loader.Load)
+	}
+	if pair, ok := block.(effect.Pair); ok {
+		r.fill(kind, description.Second, pair.LoadSecond)
+	}
+	return block
+}
+
+func (r *Rig) fill(kind *effect.Kind, file string, load func(string, []byte) error) {
+	if file == "" || kind.Files == "" {
+		return
 	}
 	data, err := r.shelf.read(path.Join(kind.Files, file))
 	if err == nil {
-		err = loader.Load(file, data)
+		err = load(file, data)
 	}
 	if err != nil {
 		log.Printf("rig: %s: %v", file, err)
 	}
-	return block
 }
 
 // fadeOut waits until a block that leaves has faded out.

@@ -20,6 +20,7 @@ import {
   orders,
   parameters,
   parametricEqualizer,
+  response,
   speakerCabinet,
   titles,
 } from "./names";
@@ -28,6 +29,7 @@ import { bare } from "./packs";
 import { Away, ask, forget, Undo } from "./parts";
 import { Bypassed } from "./pedal";
 import { Scenes } from "./scenes";
+import { Second } from "./second";
 import { holding } from "./sorting";
 import { kind, rigState, soundState } from "./state";
 import { choose, coming, duplicate, going, remove, setPicking } from "./store";
@@ -535,10 +537,13 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     const counts = [...groups().map((names) => names.filter((name) => !wide(name)).length), curve ? 3 : places];
     return Math.max(1, ...counts.map((count) => lines(count, most())[0] ?? 0));
   });
-  /** How many columns all lines have in common, whether they have one more or less. */
+  /** How many columns all lines have in common, whether they have one more or less: few, as each has a gap. */
   const columns = createMemo(() => {
     const common = (one: number, other: number): number => (other ? common(other, one % other) : one);
-    return [2 * abreast(), ...groups().flatMap(firsts)].reduce((all, count) => (all * count) / common(all, count), 12);
+    return [2 * abreast(), ...groups().flatMap(firsts)].reduce(
+      (all, count) => (all * count) / common(all, count),
+      cabinet ? 12 : 1,
+    );
   });
   /** How many the fullest line has. One that takes a whole line wants some room. */
   const full = () => Math.max(machine ? 5 : kind.files ? 4 : 2, abreast(), ...groups().flatMap(firsts));
@@ -610,6 +615,9 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
       <Show when={kind.files}>
         <div class="slot" style={{ "grid-column": `span ${columns() / (firsts(works())[0] ?? 1)}` }}>
           <Tone block={properties.block} list={() => properties.list()} />
+          <Show when={kind.name === response && has(parameters.balance) && kind.files}>
+            {(folder) => <Second block={properties.block} folder={folder()} />}
+          </Show>
         </div>
       </Show>
       <div class="machine">

@@ -80,6 +80,7 @@ message Block {
   string file = 5;
   repeated uint32 idle = 6; // knobs that change nothing now: with this file or switch, or in mono
   Loop loop = 7; // of a looper; an older pedal does not tell
+  string second = 8; // a file that plays beside the other one, if the kind has a balance between them
 }
 
 // What a looper has on its tape.
@@ -198,6 +199,7 @@ message AddRequest {
   string file = 3; // that it plays
   uint32 replace = 4; // the block it takes the place of, instead of place
   uint32 id = 5; // of a block that was removed, which gets its scenes and bindings back
+  string second = 6;
 }
 
 message BlockRequest {
@@ -232,6 +234,7 @@ message SetRequest {
 message ChooseRequest {
   uint32 id = 1;
   string file = 2;
+  bool second = 3; // the file is for the second place, or none for no second one
 }
 
 message PresetRequest {

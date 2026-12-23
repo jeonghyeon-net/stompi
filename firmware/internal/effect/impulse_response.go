@@ -1,6 +1,8 @@
 package effect
 
 import (
+	"maps"
+
 	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
@@ -23,16 +25,24 @@ func init() {
 			Parameter{Name: "length", Title: "Length", Unit: "%", Min: 1, Max: 100, Default: 100, Log: true}.heavy(),
 			switchKnob("phase", "Phase", 0, "as recorded", "minimum").heavy(),
 			switchKnob("polarity", "Polarity", 0, "normal", "inverted"),
+			percentKnob("balance", "Balance", 0, 50),
+			Parameter{Name: "second-delay", Title: "Second delay", Unit: "ms", Max: 20}.heavy(),
+			switchKnob("second-polarity", "Second polarity", 0, "normal", "inverted"),
 		}})
 }
 
 // impulseResponse plays the sound through the impulse response of a speaker cabinet
 // and a microphone, one for each side when the file is stereo, or four from
 // each side to each. The responses are made as loud as each other on load.
+// A second one may play beside the first, as another microphone would: both begin
+// at the same time, and the second delay sets them apart.
 // Distance moves the microphone away: it takes the lows that a close one adds,
 // and the highs that the air takes.
 type impulseResponse struct {
 	responses
+	second    responses
+	seconds   [2][MaxFrames]float32
+	shares    [2]ease // of the first and of the second
 	low, high [2]section
 	resonance [2]section
 	presence  [2]section
@@ -44,27 +54,34 @@ type impulseResponse struct {
 	right     [MaxFrames]float32
 }
 
-var impulseResponseRecipe = &recipe{
-	sides: 1,
-	knobs: []int{8, 9, 7}, // length, phase and delay
-	room:  func(taps int) (least, most int) { return taps + Rate/10, taps + Rate/10 },
-	taps:  cabinetTaps,
-	make: func(response []float32, knobs shape, _ *impulse) []float32 {
-		response = gentle.Clone(response[:cabinetTaps(len(response), shape{knobs[0]})])
-		if knobs[0] < 100 { // it fades out over the last half
-			half := len(response) / 2
-			for i := range half {
-				response[len(response)-1-i] *= curve(float32(i) / float32(half))
+var (
+	impulseResponseRecipe = cabinetRecipe(7)
+	secondResponseRecipe  = cabinetRecipe(12)
+)
+
+func cabinetRecipe(delay int) *recipe {
+	return &recipe{
+		sides: 1,
+		knobs: []int{8, 9, delay}, // length and phase too
+		room:  func(taps int) (least, most int) { return taps + Rate/10, taps + Rate/10 },
+		taps:  cabinetTaps,
+		make: func(response []float32, knobs shape, _ *impulse) []float32 {
+			response = gentle.Clone(response[:cabinetTaps(len(response), shape{knobs[0]})])
+			if knobs[0] < 100 { // it fades out over the last half
+				half := len(response) / 2
+				for i := range half {
+					response[len(response)-1-i] *= curve(float32(i) / float32(half))
+				}
 			}
-		}
-		if choice(knobs[1], 2) == 1 {
-			response = signal.MinimumPhase(response)
-		}
-		if knobs[2] == 0 {
-			return response
-		}
-		return append(make([]float32, int(knobs[2]*Rate/1000)), response...)
-	},
+			if choice(knobs[1], 2) == 1 {
+				response = signal.MinimumPhase(response)
+			}
+			if knobs[2] == 0 {
+				return response
+			}
+			return append(make([]float32, int(knobs[2]*Rate/1000)), response...)
+		},
+	}
 }
 
 func cabinetTaps(taps int, knobs shape) int {
@@ -75,12 +92,35 @@ func cabinetTaps(taps int, knobs shape) int {
 }
 
 func (c *impulseResponse) Load(_ string, data []byte) error {
+	defer c.widen()
 	return c.load(data, impulseResponseRecipe)
 }
 
-func (c *impulseResponse) works(int, bool, func(int) float32) bool { return c.file != nil }
+// LoadSecond takes the file to play beside the first.
+func (c *impulseResponse) LoadSecond(_ string, data []byte) error {
+	defer c.widen()
+	return c.second.load(data, secondResponseRecipe)
+}
 
-func (c *impulseResponse) stereo() bool { return c.file != nil && len(c.file.channels) > 1 }
+func (c *impulseResponse) widen() { c.wide, c.second.wide = c.stereo(), c.stereo() }
+
+func (c *impulseResponse) works(knob int, _ bool, _ func(int) float32) bool {
+	return c.file != nil && (knob < 11 || c.second.file != nil)
+}
+
+func (c *impulseResponse) stereo() bool {
+	several := func(file *impulse) bool { return file != nil && len(file.channels) > 1 }
+	return c.file != nil && (several(c.file) || several(c.second.file))
+}
+
+func (c *impulseResponse) holds(knob func(int) float32) (map[any]int, int) {
+	memory, streamed := c.responses.holds(knob)
+	more, others := c.second.holds(knob)
+	if memory != nil {
+		maps.Copy(memory, more)
+	}
+	return memory, streamed + others
+}
 
 func (c *impulseResponse) Process(samples, knobs []float32, _ *Context) {
 	if c.file == nil {
@@ -117,6 +157,9 @@ func (c *impulseResponse) process(knobs []float32, sides ...[]float32) {
 		copy(c.dry[s][:], samples)
 	}
 	c.convolve(sides...)
+	if c.second.file != nil {
+		c.join(knobs, sides)
+	}
 	for s, samples := range sides {
 		dry := c.dry[s][:count]
 		c.low[s].cut(samples, signal.HighPass, knobs[1], knobs[1] <= 20)
@@ -131,6 +174,29 @@ func (c *impulseResponse) process(knobs []float32, sides ...[]float32) {
 		c.air[s].filter(samples, knobs[6] != 0)
 		for i, v := range samples {
 			samples[i] = dry[i] + mixes[i]*(gains[i]*v-dry[i])
+		}
+	}
+}
+
+// join adds what the second response makes of the dry sound.
+func (c *impulseResponse) join(knobs []float32, sides [][]float32) {
+	count := len(sides[0])
+	c.second.turn(knobs, count)
+	var others [2][]float32
+	for s := range sides {
+		others[s] = c.seconds[s][:count]
+		copy(others[s], c.dry[s][:count])
+	}
+	c.second.convolve(others[:len(sides)]...)
+	share := knobs[11] / 100
+	second := share
+	if choice(knobs[13], 2) == 1 {
+		second = -share
+	}
+	for i := range count {
+		one, other := c.shares[0].next(1-share), c.shares[1].next(second)
+		for s, samples := range sides {
+			samples[i] = one*samples[i] + other*others[s][i]
 		}
 	}
 }

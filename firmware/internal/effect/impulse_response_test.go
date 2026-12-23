@@ -293,6 +293,58 @@ func wider(samples []float32) (all []float64) {
 	return all
 }
 
+// Two responses play beside each other, in time but for the delay between them, in
+// mono and in stereo.
+func TestCabinetPair(t *testing.T) {
+	kind := Find("impulse-response")
+	click := func(size float64) []float64 {
+		response := make([]float64, 2000)
+		response[1000] = size
+		return response
+	}
+	one, sides := encode(click(0.5), 48000, 3, 32, 1, false), interleave(click(0.5), click(-0.5), 48000)
+	for name, test := range map[string]struct {
+		first, second            []byte
+		balance, delay, polarity float32
+		want                     [2]map[int]float32 // of each side, by frame
+	}{
+		"both":         {one, one, 50, 0, 0, [2]map[int]float32{{4: 1}, {4: 1}}},
+		"the first":    {one, one, 0, 10, 1, [2]map[int]float32{{4: 1}, {4: 1}}},
+		"the second":   {one, one, 100, 10, 1, [2]map[int]float32{{484: -1}, {484: -1}}},
+		"apart":        {one, one, 25, 1, 0, [2]map[int]float32{{4: 0.75, 52: 0.25}, {4: 0.75, 52: 0.25}}},
+		"against":      {one, one, 50, 0, 1, [2]map[int]float32{{}, {}}},
+		"mono, stereo": {one, sides, 50, 1, 0, [2]map[int]float32{{4: 0.5, 52: 0.5}, {4: 0.5, 52: -0.5}}},
+		"stereo, mono": {sides, one, 50, 1, 0, [2]map[int]float32{{4: 0.5, 52: 0.5}, {4: -0.5, 52: 0.5}}},
+	} {
+		cabinet, twin := loaded(t, test.first), loaded(t, test.first)
+		for _, block := range []*impulseResponse{cabinet, twin} {
+			if err := block.LoadSecond("second.wav", test.second); err != nil {
+				t.Fatal(err)
+			}
+		}
+		knobs := kind.Defaults()
+		knobs[kind.index("balance")], knobs[kind.index("second-delay")], knobs[kind.index("second-polarity")] = test.balance, test.delay, test.polarity
+		slot := NewSlot(1, kind, cabinet, true, knobs)
+		slot.Twin = twin
+		slot.Warm()
+		var sound [2][]float32
+		for i := range sound {
+			sound[i] = make([]float32, Rate/10)
+			sound[i][Rate/20] = 1
+		}
+		for at := 0; at < Rate/10; at += Frames {
+			slot.process(sound[0][at:at+Frames], sound[1][at:at+Frames], true, &Context{Tempo: 120})
+		}
+		for side, samples := range sound {
+			for i, v := range samples {
+				if d := v - test.want[side][i-Rate/20]; d > 1e-3 || d < -1e-3 {
+					t.Errorf("%s: side %d, frame %d is %v", name, side, i-Rate/20, v)
+				}
+			}
+		}
+	}
+}
+
 // The shortest and the longest files play with every shape, and as loud.
 func TestCabinetLengths(t *testing.T) {
 	kind := Find("impulse-response")

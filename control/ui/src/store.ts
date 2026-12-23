@@ -117,11 +117,11 @@ export function lead(tone: string) {
 export const [coming, setComing] = createSignal<Where & { kind: string; file: string; box?: number }>();
 
 /** Puts something on the board, and returns its block once the pedal tells of it. */
-async function bring(kind: string, to: Where, file: string, box?: number) {
+async function bring(kind: string, to: Where, file: string, box?: number, second = "") {
   const known = new Set(chain.map(({ id }) => id));
   const late = setTimeout(() => setComing({ kind, file, box, ...to }), 300);
   const arrived = () => chain.find(({ id }) => !known.has(id));
-  const done = await act(() => rig.add({ kind, file, ...to }));
+  const done = await act(() => rig.add({ kind, file, second, ...to }));
   if (done) await until(rigState, arrived); // which may come after the answer
   clearTimeout(late);
   setComing();
@@ -131,17 +131,20 @@ async function bring(kind: string, to: Where, file: string, box?: number) {
   return block;
 }
 
-/** Has a block play another file, and returns it: the pedal may give it another number. */
-async function refile(block: Block, file: string) {
-  if (block.file === file) return block;
+/** Has a block play another file, or another second one, and returns it: the pedal may give it another number. */
+async function refile(block: Block, file: string, which: "file" | "second" = "file") {
+  if (block[which] === file) return block;
   const place = chain.indexOf(block);
-  const late = setTimeout(() => setComing({ kind: block.kind, file, replace: block.id }), 300);
-  const done = await act(() => rig.choose({ id: block.id, file }));
-  if (done) await until(rigState, () => chain[place]?.file === file);
+  const late = setTimeout(
+    () => setComing({ kind: block.kind, file: which === "file" ? file : block.file, replace: block.id }),
+    300,
+  );
+  const done = await act(() => rig.choose({ id: block.id, file, second: which === "second" }));
+  if (done) await until(rigState, () => chain[place]?.[which] === file);
   clearTimeout(late);
   setComing();
   const now = chain[place];
-  if (!done || now?.file !== file) return;
+  if (!done || now?.[which] !== file) return;
   inherits(block.id, now.id);
   return now;
 }
@@ -184,7 +187,7 @@ async function become(block: Block, { values, on }: Settled) {
 /** Puts a block on the board with the file and the settings of another one, and on or off as that was. */
 async function put(what: Settled, where: Where) {
   const come = async () => {
-    const block = await bring(what.kind, where, what.file);
+    const block = await bring(what.kind, where, what.file, undefined, what.second);
     return block && (await become(block, what)) ? block : undefined;
   };
   if (what.on) return come();
@@ -217,7 +220,8 @@ async function restore(blocks: Settled[]) {
     if (chain[place]?.id !== heir(id) && !(await shift(heir(id), place))) return false;
   for (const one of blocks) {
     const now = find(one.id);
-    const block = now && (await refile(now, one.file));
+    const first = now && (await refile(now, one.file));
+    const block = first && (await refile(first, one.second, "second"));
     if (!block || !(await become(block, one))) return false;
   }
   return true;
@@ -235,6 +239,13 @@ remember(wayBack);
 
 /** Has a block play another file of its tone. */
 export const choose = (block: Block, file: string) => add(block.kind, { replace: block.id }, file);
+
+/** Has a block play another file beside its own, or none. */
+export const chooseSecond = (block: Block, file: string) =>
+  doing(async () => {
+    const now = find(block.id);
+    return now && refile(now, file, "second");
+  });
 
 /** Puts a block at another place among the others. */
 export const move = (id: number, to: number) =>

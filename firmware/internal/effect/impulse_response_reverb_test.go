@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -25,8 +26,21 @@ func TestImpulseKnobs(t *testing.T) {
 	small := encode(cabinetResponse(48000, 5000, 0.1), 48000, 3, 32, 1, false)
 	t.Run("impulse-response", func(t *testing.T) {
 		// its phases differ only with the dry sound beside them
-		knobs(t, Find("impulse-response"), func(knob string) Block { return load(t, "impulse-response", small) }, map[string]map[string]float32{
-			"polarity": {"mix": 50}, "phase": {"mix": 50}, "delay": {"mix": 65},
+		other := encode(cabinetResponse(48000, 2500, 0.1), 48000, 3, 32, 1, false)
+		knobs(t, Find("impulse-response"), func(knob string) Block {
+			block := load(t, "impulse-response", small)
+			if knob == "balance" || strings.HasPrefix(knob, "second") {
+				second := other
+				if knob == "second-delay" {
+					second = small
+				}
+				if err := block.(Pair).LoadSecond("other.wav", second); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return block
+		}, map[string]map[string]float32{
+			"polarity": {"mix": 50}, "phase": {"mix": 50}, "delay": {"mix": 65}, "second-delay": {"balance": 40, "second-polarity": 1},
 		})
 	})
 	t.Run("impulse-response-reverb", func(t *testing.T) {
