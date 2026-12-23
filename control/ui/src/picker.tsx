@@ -51,9 +51,11 @@ export function Picker(properties: {
   show?: string; // the key of a tone, to begin with it in sight
   close: () => void;
   choose: (kind: string, file?: string, box?: number) => void;
-  explore: (gears: string[], query: string) => void;
+  group?: string; // and what was typed, when it opens again
+  words?: string;
+  explore: (gears: string[], words: string, group: string) => void;
 }) {
-  const [words, setWords] = createSignal("");
+  const [words, setWords] = createSignal(properties.words ?? "");
   const { show } = properties;
   const keyboard = !byFinger(); // one on the screen would cover the list
   const start = plays(properties.replace)?.pack;
@@ -64,7 +66,7 @@ export function Picker(properties: {
     return plays(replace)?.pack.key ?? (replace && cased(replace.kind, box(replace)));
   });
   const [chosen, setChosen] = createSignal(
-    (sought ?? start)?.group ?? kind(properties.replace?.kind ?? "")?.group ?? last(),
+    properties.group ?? (sought ?? start)?.group ?? kind(properties.replace?.kind ?? "")?.group ?? last(),
   );
   const [opened, setOpened] = createSignal<Pack>();
   // what plays a file is not there without one: the tones are
@@ -238,7 +240,7 @@ export function Picker(properties: {
       title={text() ? `“${words().trim()}” on TONE3000` : `More ${captured[chosen()]?.title ?? ""}`}
       lines={[text() ? "All kinds of gear" : "On TONE3000"]}
       end={<Icon name="next" />}
-      open={() => properties.explore(text() ? [] : (captured[chosen()]?.gears ?? []), words().trim())}
+      open={() => properties.explore(text() ? [] : (captured[chosen()]?.gears ?? []), words().trim(), chosen())}
     />
   );
   return (

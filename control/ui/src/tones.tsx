@@ -2,8 +2,9 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import { Accounts, Me, short, Who } from "./account";
 import { chosen, Filters } from "./filters";
 import { Icon } from "./icons";
-import { setTab, sideways, tab, touched, wide } from "./layers";
+import { layer, setTab, sideways, tab, touched, wide } from "./layers";
 import { Saved } from "./library";
+import { called } from "./look";
 import { Closed, Maker } from "./maker";
 import { Match } from "./match";
 import { Order, sorts } from "./order";
@@ -11,9 +12,10 @@ import { Pages } from "./pages";
 import { Chip, Chosen, Link, Row, Search } from "./parts";
 import { change, feed, feeds, filter, setFeed, unseen } from "./search";
 import { wifiState } from "./state";
-import { open, setStore, setTrail, store, trail, waiting } from "./store";
+import { editing, open, setPicking, setStore, setTrail, store, trail, waiting } from "./store";
 import { Bone, Card, Detail } from "./tone";
 import { type Creator, creators, mine, search, signedIn, type Tone, trending } from "./tone3000";
+import { chain } from "./turn";
 import "./tones.css";
 
 const [filtering, setFiltering] = createSignal(false);
@@ -70,10 +72,7 @@ export function Tones() {
         <Me />
       </header>
       <Show when={waiting()}>
-        <div class="wanted">
-          <span>Choose a tone for the board</span>
-          <Chip choose={() => setTab("board")}>Cancel</Chip>
-        </div>
+        <Wanted />
       </Show>
       <main hidden={!store()}>
         <Browse />
@@ -87,6 +86,27 @@ export function Tones() {
         <Here />
       </Show>
     </section>
+  );
+}
+
+/** What a tone is looked for. The way back leads to the list that it was looked for from. */
+function Wanted() {
+  const close = () => setTab("board");
+  if (editing()) layer(close); // below that list is the page of the block
+  layer(close);
+  const replaced = () => called(chain.find(({ id }) => id === waiting()?.replace));
+  return (
+    <div class="wanted">
+      <span class="short">{replaced() ? `Choose what replaces “${replaced()}”` : "Choose a tone for the board"}</span>
+      <Chip
+        choose={() => {
+          setPicking();
+          setTab("board");
+        }}
+      >
+        Cancel
+      </Chip>
+    </div>
   );
 }
 

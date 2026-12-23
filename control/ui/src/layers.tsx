@@ -2,8 +2,10 @@ import {
   createComputed,
   createEffect,
   createMemo,
+  createRoot,
   createSignal,
   type JSX,
+  on,
   onCleanup,
   onMount,
   untrack,
@@ -13,7 +15,10 @@ import { hush } from "./state";
 import { limit } from "./turn";
 
 export type Tab = "board" | "presets" | "tones" | "pedal";
-export const [tab, setTab] = createSignal<Tab>("board");
+/** What an entry of the browser's history tells: how much lay over the board, and which page showed. */
+type Entry = { depth: number; tab: Tab };
+const entry = (): Entry | null => history.state;
+export const [tab, setTab] = createSignal<Tab>(entry()?.tab ?? "board"); // after a reload the same page
 export const [tuning, setTuning] = createSignal(false);
 export const [live, setLive] = createSignal(false); // the blocks are foot switches
 /** The networks are asked for, and who waits to know whether the pedal is in one. */
@@ -61,11 +66,12 @@ function rest() {
   resting = setTimeout(() => document.body.classList.remove("resting"), 300);
 }
 
-/** Lets the back button of the phone close what is on top, which has the focus while it is there. */
+/** Lets every way back close what is on top, which has the focus while it is there. */
 export function layer(close: () => void, element?: () => HTMLElement, first = element) {
   const mine = { close, element };
   const before = document.activeElement;
   layers.push(mine);
+  soon();
   onMount(() => {
     cover();
     const main = first?.();
@@ -73,26 +79,60 @@ export function layer(close: () => void, element?: () => HTMLElement, first = el
   });
   onCleanup(() => {
     layers.splice(layers.indexOf(mine), 1);
+    soon();
     cover();
     if (element) rest();
     if (element && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
   });
 }
 
-// main.dart calls it, and leaves the app if there was nothing to close
-const back = () => {
-  const close = layers.at(-1)?.close ?? (tab() === "board" ? undefined : () => setTab("board"));
+/** Every page lies over the board, but not the presets where they stand beside it. */
+const away = () => tab() !== "board" && !(tab() === "presets" && broad());
+/** Closes what is on top, and tells whether there was anything. main.dart calls it, and leaves the app if not. */
+function back() {
+  const close = layers.at(-1)?.close ?? (away() ? () => setTab("board") : undefined);
   close?.();
   return !!close;
-};
+}
 Object.assign(window, { back });
-/** A key only closes what lies over something else: it never leads to another page. */
-const over = () =>
-  layers.at(-1)?.close ?? (tab() === "presets" && wide() && !broad() ? () => setTab("board") : undefined);
+
+/*
+ * The browser has an entry for the board and one for each that lies over it, so its own way back closes what is on top.
+ * What closes otherwise takes its entry along, and what takes the place of another has that one's. Nothing opens again
+ * by going forward.
+ */
+let at = entry()?.depth ?? 0; // the entry that the browser shows
+let going = false; // to another one, which takes a moment
+const depth = () => layers.length + +away();
+function follow() {
+  if (going) return;
+  const to = depth();
+  going = to < at;
+  if (going) return history.go(to - at);
+  if (to === at) history.replaceState({ depth: at, tab: tab() }, "");
+  while (at < to) history.pushState({ depth: ++at, tab: tab() }, "");
+}
+let late = false;
+/** Once all is open and closed that one press opens and closes. */
+function soon() {
+  if (!late)
+    queueMicrotask(() => {
+      late = false;
+      follow();
+    });
+  late = true;
+}
+createRoot(() => createEffect(on([tab, away], soon)));
+addEventListener("popstate", () => {
+  at = entry()?.depth ?? 0;
+  const asked = going;
+  going = false;
+  if (!asked) for (let more = depth() - at; more > 0; more--) back();
+  soon();
+});
+
 addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
-  const close = over();
-  if (close) return close();
+  if (event.key !== "Escape" || back()) return;
   // what was turned or pressed last leaves the keys to the board
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 });

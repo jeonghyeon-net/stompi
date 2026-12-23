@@ -13,7 +13,7 @@ import { Network, Pedal } from "./pedal";
 import { Presets, Saving } from "./presets";
 import { Others } from "./several";
 import { rigState, setToast, toast, unknown } from "./state";
-import { setTrail } from "./store";
+import { setPicking, setTrail } from "./store";
 import { Tones } from "./tones";
 import { Tuner } from "./tuner";
 import { setAsked } from "./turn";
@@ -68,7 +68,7 @@ function clear() {
 /** Keeps what breaks to its page, and shows a way out. */
 const Safe = (properties: { page: Tab; children: JSX.Element }) => (
   <ErrorBoundary
-    fallback={(problem, again) => (
+    fallback={(_, again) => (
       <section
         class="page"
         classList={{ listing: properties.page === "presets" }}
@@ -88,10 +88,6 @@ const Safe = (properties: { page: Tab; children: JSX.Element }) => (
           <button type="button" class="wide" onClick={() => location.reload()}>
             Start the app again
           </button>
-          <details>
-            <summary>Details</summary>
-            <small>{String(problem?.message ?? problem)}</small>
-          </details>
         </Missing>
       </section>
     )}
@@ -158,7 +154,10 @@ const App = () => (
             <button
               type="button"
               aria-current={shows(name) ? "page" : undefined}
-              onClick={() => setTab(name === "presets" && wide() && tab() === name ? "board" : name)}
+              onClick={() => {
+                setPicking(); // nobody goes on choosing
+                setTab(name === "presets" && wide() && tab() === name ? "board" : name);
+              }}
             >
               <Icon name={name} />
               {title}

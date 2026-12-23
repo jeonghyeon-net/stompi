@@ -89,7 +89,8 @@ createRoot(() => {
   );
 });
 /** The list of what can be added is open: for another in place of a block, for a place, or to show a tone. */
-export const [picking, setPicking] = createSignal<{ replace?: Block; place?: number; show?: string }>();
+export const [picking, setPicking] = createSignal<Picking>();
+type Picking = { replace?: Block; place?: number; show?: string; group?: string; words?: string };
 /** Leads to where a tone can be put on the board. */
 export function lead(tone: string) {
   setEditing(false);

@@ -250,10 +250,12 @@ export function Board() {
               setPicking();
               add(kind, { replace: replace?.id, place }, file, box);
             }}
-            explore={(gears, query) => {
+            group={picking().group}
+            words={picking().words}
+            explore={(gears, words, group) => {
               const { replace, place } = picking();
-              setPicking();
-              find({ replace: replace?.id, place }, gears, query);
+              setPicking({ replace, place, words, group }); // the way back leads here
+              find({ replace: replace?.id, place }, gears, words);
             }}
           />
         )}
