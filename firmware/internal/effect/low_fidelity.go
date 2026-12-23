@@ -34,6 +34,7 @@ type lowFidelityReverb struct {
 	loud, near   float32 // the most the tail may be, and what the lines hold
 	slow, middle float32
 	cone         [2]signal.StateVariable // of its small, cheap speaker
+	bark         float32
 	even         *steadier
 }
 
@@ -89,12 +90,12 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 		s.thin[i].Tune(20 + 24*knobs[3])
 	}
 	drive := signal.Gain(knobs[3])
-	level := root(0.15*drive) / drive * signal.Gain(4.5-0.225*knobs[3])
+	level := root(0.15*drive) / drive
 	var gain [4]float32
 	for i, n := range lowFidelityLengths {
 		gain[i] = 0.5 * pass(float32(n+lowFidelityTurns[i])*Rate/knobs[0], knobs[2])
 	}
-	out := 1.3 * evened(2*gain[1])
+	out := 1.3 * evened(2*gain[1]) * signal.Gain(4.5-0.225*knobs[3]) // as the speaker makes it louder
 	// the loudness falls as the knob has it, whatever the tail does, so that
 	// no tail stays stuck on a step
 	s.loud *= pass(frames, knobs[2])
@@ -102,6 +103,7 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 	burst := max(0.0024*knobs[3]*knobs[3], 0.01)
 	whole := 0.5 / signal.Tanh(0.5*burst)
 	bark := signal.Gain(0.32*knobs[3]) - 1
+	more := (bark - s.bark) / frames
 	for i := range s.cone {
 		s.cone[i].Tune(1200*signal.Exp2(0.02*(knobs[3]-28)), 1)
 	}
@@ -143,7 +145,8 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 		right[i] = s.was[1] + s.phase*(s.is[1]-s.was[1])
 		_, tone, _ = s.cone[0].Process(left[i])
 		_, b, _ = s.cone[1].Process(right[i])
-		left[i] += bark * tone
-		right[i] += bark * b
+		s.bark += more
+		left[i] += s.bark * tone
+		right[i] += s.bark * b
 	}
 }

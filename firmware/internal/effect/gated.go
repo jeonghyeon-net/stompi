@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", -0.8, newGated,
+	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", -0.5, newGated,
 		Parameter{Name: "hold", Title: "Gate", Unit: "ms", Min: 60, Max: 1000, Default: 420, Log: true},
 		Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 25, Max: 1500, Default: 25, Log: true},
 		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -42, Max: -14, Default: -38},

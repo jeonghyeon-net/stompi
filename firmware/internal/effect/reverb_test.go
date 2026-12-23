@@ -2,6 +2,7 @@ package effect
 
 import (
 	"math"
+	"math/rand/v2"
 	"slices"
 	"testing"
 
@@ -479,17 +480,17 @@ func TestDuckedFollowsThePlayer(t *testing.T) {
 	}
 }
 
-// slowStroke is a chord whose pick is heard at once and whose strings take a while to be loud.
-func slowStroke(seconds, rise float64, gain float32) []float32 {
-	out := make([]float32, int(seconds*Rate))
+// slowStroke is a second of a chord whose pick is heard at once and whose strings take a while to be loud.
+func slowStroke(pick, rise float64, gain float32) []float32 {
+	out, random := make([]float32, Rate), rand.New(rand.NewPCG(1, 2))
 	for i := range out {
 		at := float64(i) / Rate
-		pick := 0.03 * math.Exp(-at/0.01) * math.Sin(2*math.Pi*2500*at)
+		pick := pick * math.Exp(-at/0.01) * (2*random.Float64() - 1)
 		var strings float64
 		for _, frequency := range []float64{110, 164.81, 220, 277.18} {
 			strings += 0.12 * math.Sin(2*math.Pi*frequency*at)
 		}
-		level := math.Pow(10, -40/20*(1-min(at/rise, 1))) * math.Exp(-at/1.5)
+		level := math.Pow(10, -30/20*(1-min(at/rise, 1))) * math.Exp(-at/1.5)
 		out[i] = gain * float32(pick+level*strings)
 	}
 	return out
@@ -498,10 +499,10 @@ func slowStroke(seconds, rise float64, gain float32) []float32 {
 // Loud or soft, a string that takes 30 ms to be at its loudest opens the wall, which
 // stands as high above the guitar each time.
 func TestGatedHearsSlowStrokes(t *testing.T) {
-	for _, gain := range []float32{0.126, 0.35, 1, 2} {
+	for _, gain := range []float32{0.05, 0.15, 0.5, 1, 2} {
 		in := make([]float32, Rate/4)
 		for range 3 {
-			in = append(in, slowStroke(1, 0.03, gain)...)
+			in = append(in, slowStroke(0.05, 0.03, gain)...)
 		}
 		left, _ := tailOf("gated-reverb", in, nil)
 		for stroke := 0.25; stroke < 3; stroke++ {
@@ -519,7 +520,7 @@ func TestGatedHearsSlowStrokes(t *testing.T) {
 func TestDuckedBehindDistortion(t *testing.T) {
 	in := make([]float32, 0, 8*Rate)
 	for range 8 {
-		in = append(in, slowStroke(1, 0.004, 1)...)
+		in = append(in, slowStroke(0.1, 0.004, 1)...)
 	}
 	for _, name := range []string{"distortion", "metal", "fuzz"} {
 		drive := Find(name)
