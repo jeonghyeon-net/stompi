@@ -41,7 +41,7 @@ const places = ({ rows, across }: Level) => rows * across;
  */
 function levels({ width, height, line }: Room, lamp: number, framed: boolean) {
   const inner = width - 2 * side(width);
-  const tries = (named: boolean, count: number) => {
+  const tries = (named: boolean, count: number, before: number) => {
     const all: Level[] = [];
     for (let rows = 1; rows <= 12; rows++)
       for (let across = 2; across <= inner / touch; across++) {
@@ -52,8 +52,8 @@ function levels({ width, height, line }: Room, lamp: number, framed: boolean) {
         const label = (named ? lines * line * (big ? 1.25 : 1) + 8 : 0) + lamp;
         const lane = framed ? 22 : 14;
         const free = (height - lane * (rows - 1)) / rows - label;
-        const tall = Math.min(most * free, usual * (wide - 8), largest);
-        if (named ? tall < legible || wide < 5.2 * line : tall < 12) continue;
+        const tall = Math.min(most * free, usual * (wide - 8), before);
+        if (named ? tall < legible || wide < 4.6 * line : tall < 12) continue;
         const room = tall / most;
         const loose = lane + limit(((free - room) * rows) / (rows + 1), 0, 24);
         all.push({ rows, across, wide, tall, room, named, big, lines, lane: loose, high: room + label + loose });
@@ -65,7 +65,10 @@ function levels({ width, height, line }: Room, lamp: number, framed: boolean) {
   const found: Level[] = [];
   for (const count of [8, 12, 16, 24, 32, 48, 64, 96, 128]) {
     if (found.some((level) => places(level) >= count)) continue;
-    const level = tries(true, count) ?? tries(false, count);
+    const before = found.at(-1)?.tall ?? largest; // more blocks are never larger
+    const [named, bare] = [tries(true, count, before), tries(false, count, before)];
+    // names give way where they would cost too much of the gear
+    const level = named && named.tall * 1.4 > bare.tall ? named : bare;
     if (level) found.push(level);
   }
   return found;

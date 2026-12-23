@@ -365,6 +365,17 @@
   margin: auto;
 }
 
+/* Beside the presets on a tablet the microphones take a line of their own. */
+@container board (width < 560px) {
+  .panel .filled.cabinets {
+    grid-template-rows: 200px;
+  }
+
+  .panel .filled.cabinets > .machine > :is(.microphones, .another, .couple) {
+    grid-area: auto / 1 / auto / -1;
+  }
+}
+
 /* Words only where they fit */
 @container board (width < 720px) {
   .panel .pill:not(.stomp) {

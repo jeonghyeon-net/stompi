@@ -527,7 +527,9 @@
   .preset-name {
     grid-area: name;
     align-self: center;
-    margin: calc(10px + var(--top)) 0 6px var(--edge);
+    align-content: center;
+    min-height: 59px; /* as high for every name */
+    margin: calc(4px + var(--top)) 0 0 var(--edge);
   }
 
   button.preset-name {

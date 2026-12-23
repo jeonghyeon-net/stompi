@@ -569,3 +569,10 @@
     max-width: 38rem;
   }
 }
+
+/* A very wide window shows them larger, not only more of them. */
+@media (width >= 1600px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+}
