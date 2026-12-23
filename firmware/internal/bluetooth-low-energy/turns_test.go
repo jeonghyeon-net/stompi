@@ -92,10 +92,10 @@ func newAir(t *testing.T, trust func(string) bool) *air {
 			return
 		}
 		air.met(request)
-		io.WriteString(writer, "hello "+request.Header.Get("Authorization"))
+		_, _ = io.WriteString(writer, "hello "+request.Header.Get("Authorization"))
 	}), tls.Certificate{Certificate: [][]byte{certificate}, PrivateKey: key})
 	server.ErrorLog = log.New(io.Discard, "", 0)
-	go server.ServeTLS(air, "", "")
+	go func() { _ = server.ServeTLS(air, "", "") }()
 	t.Cleanup(func() {
 		for {
 			air.mutex.Lock()
@@ -126,7 +126,7 @@ func (a *air) connect() *mobile {
 		for {
 			select {
 			case data := <-phone.sent:
-				into.Write(data)
+				_, _ = into.Write(data)
 			case <-phone.done:
 				into.Close()
 				return

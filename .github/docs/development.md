@@ -17,6 +17,7 @@ firmware/   the program on the pedal, in Go
     signal/                 filters, delays, convolution and the like
     pisound/                the converters, MIDI and button of the Pisound
     bluetooth-low-energy/   the phones, and MIDI controllers; proto/ is generated
+    identity/               which one this pedal is among several, and its name
     storage/                the partitions of the SD card
     wifi/  update/  debug/  panel/
     midi/  service/  shared/  gentle/   for the parts above
@@ -27,6 +28,8 @@ control/    StomPi Control, the phone app, in Flutter
 `proto` is the contract, a file for each part of the pedal. Go and TypeScript code is generated from it, so a call that one side does not know, or a message that does not fit, does not compile. Pedals and phones are updated apart, so a change must also be understood by the older versions: `mise run generate` refuses one that is not.
 
 The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these over two Bluetooth characteristics: `firmware/internal/bluetooth-low-energy` is one end, `control/lib/link.dart` the other.
+
+Several pedals can be in one room. Each has an identity, which follows from the serial number of its board: a card that is copied or moved does not take it along (`firmware/internal/identity`). It tells everyone around it that identity, its name, and whether a phone uses it. One phone at a time speaks with a pedal, and one that sleeps, or that the pedal does not know, gives way to the next (`bluetooth-low-energy/turns.go`). `control/lib/pedals.dart` finds the pedals, takes the one used last, and lets the user choose; the page asks it at `/pedals`. What the page keeps of a pedal it keeps with `memorize` of `ui/src/pedals.ts`, apart from that of other pedals.
 
 The sound goes through blocks of 32 frames at 48 kHz, 0.7 ms, and comes out two blocks after it went in. A chain that is too much for one core is cut into stages for up to three, each a block later than the one before (`effect/crew.go`). Each kind of block is plain Go in `effect`, with no plugin layer between it and the audio loop: the chain is swapped whole when it changes, knobs are numbers that the blocks read and smooth, and changes fade over 10 ms so they do not click. The heavy loops of `neural-amp-modeler` and `signal` are in NEON assembly, each with a test against the same in Go. `go test ./internal/effect` puts every kind of block through the same checks, and `-args -render DIR` writes what each makes of a guitar as WAV files.
 
@@ -85,11 +88,13 @@ dart dev/main.dart
 npm --prefix ui run dev
 ```
 
-The first time, hold the pedal's button until its light blinks.
+The first time, hold the pedal's button until its light blinks. `dart dev/main.dart 8090` takes another port than 8080, which `ui/vite.config.ts` then needs too.
 
-Without a pedal, `npm --prefix ui run dev` alone and http://localhost:5173/?mock show the screens with made-up data, from `ui/src/mock.ts`.
+`flutter test` tries the choice between pedals with made-up ones.
 
-While it runs, a pedal in the same Wi-Fi gets every new `.github/build/stompi.update`, from `.github/scripts/image.sh`, and starts again with it.
+Without a pedal, `npm --prefix ui run dev` alone and http://localhost:5173/?mock show the screens with made-up data, from `ui/src/mock.ts`; `?mock=several` has more pedals than one.
+
+While it runs, the pedal that is connected gets every new `.github/build/stompi.update`, from `.github/scripts/image.sh`, over the Wi-Fi, and starts again with it.
 
 ## Updates
 

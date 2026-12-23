@@ -41,6 +41,13 @@ func (c card) copy(t *testing.T) card {
 	return card(other)
 }
 
+func put(t *testing.T, database *kv.DB, key string, value []byte) {
+	t.Helper()
+	if err := database.Put(key, value); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func start(t *testing.T, database *kv.DB, serial uint64) *proto.IdentityState {
 	t.Helper()
 	identity, err := New(database, serial)
@@ -81,8 +88,8 @@ func TestEveryPedalIsAnother(t *testing.T) {
 // A pedal from before goes on with what it has: the phones it knows stay.
 func TestPedalFromBefore(t *testing.T) {
 	database := card(t.TempDir()).open(t)
-	database.Put("key", []byte("secret"))
-	database.Put("phone/anna", nil)
+	put(t, database, "key", []byte("secret"))
+	put(t, database, "phone/anna", nil)
 	start(t, database, first)
 	if now := content(t, database); now["key"] != "secret" || len(now) != 3 {
 		t.Errorf("%v", now)
@@ -95,7 +102,7 @@ func TestCopiedCard(t *testing.T) {
 	before := start(t, database, first)
 	for key, value := range map[string]string{"key": "secret", "name": "Stage", "phone/anna": "", "controller": "feet",
 		"downloaded": "v1", "preset/1": "Crunch", "sound": "loud", "wifi": "home"} {
-		database.Put(key, []byte(value))
+		put(t, database, key, []byte(value))
 	}
 	was := content(t, database)
 
@@ -115,8 +122,8 @@ func TestCopiedCard(t *testing.T) {
 	}
 
 	// both boards keep their own identity on the card, however often it moves
-	database.Put("key", []byte("another"))
-	database.Put("name", []byte("Studio"))
+	put(t, database, "key", []byte("another"))
+	put(t, database, "name", []byte("Studio"))
 	copy := content(t, database)
 	for range 3 {
 		if back := start(t, database, first); back.Id != before.Id || back.Name != "Stage" {

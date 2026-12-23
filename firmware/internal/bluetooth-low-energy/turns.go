@@ -94,7 +94,7 @@ func (t *turns) serve(phone phone) {
 	t.now = mine
 	t.mutex.Unlock()
 	if before != nil {
-		before.Conn.Close()
+		before.Close()
 		go before.phone.Close()
 	}
 	t.change()
