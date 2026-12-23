@@ -12,7 +12,7 @@ func init() {
 			percentKnob("morph", "Morph", 0, 0),
 			{Name: "size", Title: "Voice", Unit: "%", Min: 60, Max: 170, Default: 100, Log: true},
 			{Name: "focus", Title: "Focus", Min: 2, Max: 20, Default: 13, Log: true},
-			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 40, Default: 24},
+			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 46, Default: 24},
 			percentKnob("mix", "Mix", 0, 100),
 		}, motionKnobs(100, 80, 300, 0, 2)...)})
 }
@@ -106,7 +106,7 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 			}
 		}
 		// the band is as loud at its middle as its quality is high
-		level := 0.37 / (2 + 0.4*quality) * restored(in, t.loud.next(heard))
+		level := 0.38 / (2 + 0.4*quality) * restored(in, t.loud.next(heard))
 		for s, samples := range sides {
 			samples[i] = blend(samples[i], level*sum[s], wet)
 		}

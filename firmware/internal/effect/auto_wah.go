@@ -84,7 +84,7 @@ func (a *autoWah) play(sides [][]float32, knobs []float32) {
 		direction := a.direction.Next(knobs[1])
 		in := a.in.Next(drive)
 		if i%2 == 0 { // often enough
-			out = 0.87 * restored(in, loud)
+			out = 0.91 * restored(in, loud)
 			a.filter.body = 0.5 + 0.2*direction
 			low, span := a.base.Next(base), a.span.Next(knobs[4])
 			up, down := min(low+t*span, a.most.Next(highest[kind])), min(low+span, a.rest.Next(rests[kind]))

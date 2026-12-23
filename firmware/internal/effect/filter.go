@@ -156,8 +156,8 @@ func audible(level float32) float32 { return signal.Log2(level + 0.004) }
 // loud playing is held. A little of the drive stays, as filters let less through of what is driven.
 func restored(drive, level float32) float32 {
 	const bend = 1.15 // the level at which the curve holds a sound back by 3 dB
-	level, octaves := level*level/bend/bend, signal.Log2(drive)
-	return float32(math.Sqrt(float64((1+drive*drive*level)/(1+signal.Exp2(1.2*octaves)*level)))) * signal.Exp2(-0.87*octaves)
+	level *= level / bend / bend
+	return float32(math.Sqrt(float64((1+drive*drive*level)/(1+drive*level)))) * signal.Exp2(-0.9*signal.Log2(drive))
 }
 
 var filterTypes = []string{"low pass", "band pass", "high pass"}

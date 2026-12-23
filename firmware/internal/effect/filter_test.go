@@ -109,7 +109,7 @@ func TestFilterAliasing(t *testing.T) {
 		"ladder":   {"drive": 36, "cutoff": 8000, "envelope": 0, "oscillator": 0},
 		"auto-wah": {"drive": 36, "frequency": 1000, "range": 4},
 		"radio":    {"grit": 40, "high": 9000, "fading": 0},
-		"talk-box": {"drive": 40, "size": 170}, "acoustic": {"enhance": 100, "body": 0},
+		"talk-box": {"drive": 46, "size": 170}, "acoustic": {"enhance": 100, "body": 0},
 	} {
 		out := settled(Find(name), 3000, 0.25, values)
 		worst, where := -200.0, 0
