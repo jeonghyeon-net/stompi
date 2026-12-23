@@ -88,12 +88,11 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 	g.tank.play(left, right, tuning{size: 1, decay: 1.5, bass: 1.2, damp: damping(1.15 * knobs[4]), depth: 0.0003 * Rate, rate: 1, blur: 0.6})
 	level := float32(0)
 	if along := g.open / (hold * g.part); along < 1 {
-		// what the tank loses meanwhile is made up for, so that a flat
-		// burst is flat
-		level = 1.1 * signal.Gain(min(28*g.open, 15))
-		// as loud as a whole, however it falls or rises
-		steep := 0.4 * knobs[3]
-		g.slope = steep*(along-0.5) - 0.006*steep*steep
+		// what the tank loses meanwhile is made up for, so that a flat burst is flat;
+		// others fall or rise both before they are squashed and after
+		steep := knobs[3] * (along - 0.5)
+		level = 1.1 * signal.Gain(min(28*g.open+0.5*steep, 15))
+		g.slope = 0.2*steep - 0.0005*knobs[3]*knobs[3] // as loud as a whole
 	}
 	speed := seconds / 0.004
 	if level < g.level {
