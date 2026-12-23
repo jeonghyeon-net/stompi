@@ -927,6 +927,10 @@ main > :has(> .missing) {
   transition: transform var(--quick);
 }
 
+.sheet p {
+  overflow-wrap: anywhere;
+}
+
 .leaving > .sheet {
   animation: fall var(--out);
 }
