@@ -5,8 +5,8 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	parameters := echoKnobs(480, 68, 64, cutKnobs(100, 5000,
 		switchKnob("heads", "Heads", 0, "one", "halves", "gallop", "thirds", "quarters"),
-		percentKnob("wow", "Wow", 0, 45),
-		percentKnob("flutter", "Flutter", 0, 40),
+		percentKnob("wow", "Wow", 0, 50),
+		percentKnob("flutter", "Flutter", 0, 22),
 		percentKnob("age", "Age", 0, 40),
 		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Min: -6, Max: 36, Default: 18},
 	)...)
