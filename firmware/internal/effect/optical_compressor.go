@@ -41,7 +41,7 @@ func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
 	slope, threshold := 0.1+0.0002*knobs[0]*knobs[0], -15-0.4*knobs[0]
 	attack, release, charge := pace(12), pace(60), pace(250)
 	if choice(knobs[1], 2) == 1 {
-		slope, threshold, attack, charge = 15, threshold+8, pace(1), pace(2000)
+		slope, threshold, attack, charge = 15, threshold+6, pace(1), pace(2000)
 	}
 	gain := signal.Gain(knobs[4])
 	o.low[0].Tune(1000)
@@ -69,7 +69,7 @@ func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
 func (o *opticalCompressor) voice(side int, samples, gains, _ []float32) {
 	tube := &o.tube[side]
 	tube.bottom.Tune(220 / 2) // at twice the rate
-	tube.top.Tune((1500 - 900*o.emphasis.Value) / 2)
+	tube.top.Tune((1500 - 1150*o.emphasis.Value) / 2)
 	// blended at twice the rate, where the dry sound is as late as the wet
 	tube.over.Up(o.doubled[:], samples)
 	for i := range samples {

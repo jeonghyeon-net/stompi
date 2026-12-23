@@ -21,7 +21,7 @@ func init() {
 // how hard the output stage is driven, and how many times slower the attack is.
 // With all of them in, the louder it gets the more it turns down, and later, so
 // the sound ducks after a pick and then blooms.
-var transistorRatios = [3]struct{ slope, threshold, drive, lag float32 }{{0.75, -10, 1.5, 1}, {0.97, -26, 14, 1}, {1.3, -18, 40, 5}}
+var transistorRatios = [3]struct{ slope, threshold, drive, lag float32 }{{0.75, -10, 1.5, 1}, {0.97, -28, 8, 1}, {1.3, -18, 40, 5}}
 
 // transistorCompressor is a compressor with a fixed threshold that the input is
 // pushed into, quick enough to bend single waves, whose transistor adds grit,
