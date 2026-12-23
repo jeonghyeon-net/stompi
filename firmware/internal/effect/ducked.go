@@ -19,14 +19,14 @@ type ducked struct {
 	first  *diffuser
 	tank   *tank
 	sparks sparks
-	player player
+	habit  habit
 	since  float32 // seconds since the last stroke
 	cut    float32 // of what the knob says, and more while it stays down
 	level  float32
 }
 
 func newDucked() space {
-	return &ducked{first: newDiffuser(41), tank: newTank(35, 140), sparks: newSparks(), player: newPlayer(), level: 1}
+	return &ducked{first: newDiffuser(41), tank: newTank(35, 140), sparks: newSparks(), habit: newHabit(), level: 1}
 }
 
 // color leaves room for the guitar in the middle.
@@ -36,7 +36,7 @@ func (d *ducked) color() [2]signal.Curve {
 
 func (d *ducked) play(left, right, knobs []float32, _ *Context) {
 	seconds := float32(len(left)) / Rate
-	loud, spark := d.player.next(left, right), d.sparks.next(left, right)
+	loud, spark := d.habit.next(left, right), d.sparks.next(left, right)
 	d.first.play(left, right, 0.7, knobs[3])
 	d.tank.play(left, right, tuning{size: 1, decay: knobs[3], bass: 1.1, damp: damping(knobs[4]), depth: moving(knobs[5]), rate: 0.8, blur: 0.6})
 	if d.since += seconds; spark && d.since > 0.1 && loud > -45 {
@@ -62,27 +62,27 @@ func (d *ducked) play(left, right, knobs []float32, _ *Context) {
 	d.level = level
 }
 
-// player follows how loud someone plays, so that a threshold is for loud and
+// habit follows how loud someone plays, so that a threshold is for loud and
 // soft players alike.
-type player struct {
+type habit struct {
 	peak  float32
 	usual float32 // in dB
 }
 
-func newPlayer() player { return player{usual: -18} }
+func newHabit() habit { return habit{usual: -18} }
 
 // next returns how loud it is in dB, as if the player were usually at -21.5 dB.
-func (p *player) next(left, right []float32) float32 {
+func (h *habit) next(left, right []float32) float32 {
 	seconds := float32(len(left)) / Rate
-	p.peak *= signal.Exp2(-seconds / 0.03)
+	h.peak *= signal.Exp2(-seconds / 0.03)
 	for i, v := range left {
-		p.peak = max(p.peak, v, -v, right[i], -right[i])
+		h.peak = max(h.peak, v, -v, right[i], -right[i])
 	}
-	loud := 6.0206 * signal.Log2(p.peak+1e-6)
-	if loud > p.usual-24 {
-		p.usual = max(p.usual+min(seconds/1.5, 1)*(loud-p.usual), -50)
+	loud := 6.0206 * signal.Log2(h.peak+1e-6)
+	if loud > h.usual-24 {
+		h.usual = max(h.usual+min(seconds/1.5, 1)*(loud-h.usual), -50)
 	}
-	return loud - p.usual - 21.5
+	return loud - h.usual - 21.5
 }
 
 // sparks hears strokes by their highs, which rise even where a distortion holds

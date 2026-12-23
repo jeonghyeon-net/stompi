@@ -18,7 +18,7 @@ type gated struct {
 	first   *diffuser
 	tank    *tank
 	sparks  sparks
-	player  player
+	habit   habit
 	struck  float32 // seconds since the last stroke
 	most    float32 // the loudest of it, as a gain
 	ceiling float32
@@ -37,7 +37,7 @@ type gated struct {
 }
 
 func newGated() space {
-	return &gated{first: newDiffuser(9), tank: newTank(11, 43), struck: 1, open: 1e6, part: 1, squash: 1, tilt: 1, sparks: newSparks(), player: newPlayer()}
+	return &gated{first: newDiffuser(9), tank: newTank(11, 43), struck: 1, open: 1e6, part: 1, squash: 1, tilt: 1, sparks: newSparks(), habit: newHabit()}
 }
 
 // color is that of the big drums it was made for.
@@ -48,7 +48,7 @@ func (g *gated) color() [2]signal.Curve {
 func (g *gated) play(left, right, knobs []float32, _ *Context) {
 	seconds := float32(len(left)) / Rate
 	hold := knobs[0] / 1000
-	loud, spark := g.player.next(left, right), g.sparks.next(left, right)
+	loud, spark := g.habit.next(left, right), g.sparks.next(left, right)
 	g.open += seconds
 	if g.struck += seconds; spark && g.struck > 0.1 {
 		g.struck, g.most, g.swell = 0, 0, false
@@ -73,7 +73,7 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 		if g.most == 0 {
 			g.open = 0
 		}
-		g.most = max(g.most, g.player.peak)
+		g.most = max(g.most, g.habit.peak)
 		// a stroke that only just opens it does so for a shorter time
 		g.part = min(0.3+over/24, 1)
 	}

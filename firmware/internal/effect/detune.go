@@ -31,14 +31,14 @@ func init() {
 // theirs are as late or as far out of tune, and they swell from a softer pick while the
 // player, whose hand leads, steps back.
 type detune struct {
-	players  [2]player
+	players  [2]guitarist
 	onsets   int
 	fresh    float32 // from 1 at each pick of the player down to 0
 	lead     float32 // the same without a step
 	wet, dry signal.Smooth
 }
 
-type player struct {
+type guitarist struct {
 	tape            pitchTape
 	head            pitchHead
 	line            *signal.Delay
@@ -56,7 +56,7 @@ type player struct {
 func newDetune() *detune {
 	detune := &detune{}
 	for i := range detune.players {
-		detune.players[i] = player{tape: newPitchTape(), line: signal.NewDelay(Rate * 310 / 1000), dice: dice(5 + i), last: 1, now: 1, turn: 1, tune: 1, loud: 1, force: 1}
+		detune.players[i] = guitarist{tape: newPitchTape(), line: signal.NewDelay(Rate * 310 / 1000), dice: dice(5 + i), last: 1, now: 1, turn: 1, tune: 1, loud: 1, force: 1}
 	}
 	detune.players[0].soft, detune.players[1].soft = 0.42, 0.3
 	detune.players[0].pickup.Tune(850, 0.7)
@@ -64,7 +64,7 @@ func newDetune() *detune {
 	return detune
 }
 
-func (p *player) next(sample, cents, late float32) float32 {
+func (p *guitarist) next(sample, cents, late float32) float32 {
 	p.tape.write(sample)
 	if p.onsets != p.tape.onsets {
 		p.onsets = p.tape.onsets
