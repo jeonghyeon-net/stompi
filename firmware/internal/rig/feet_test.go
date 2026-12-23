@@ -514,10 +514,6 @@ func TestExpression(t *testing.T) {
 	if math.Abs(float64(volume(rig)-0.5)) > 0.01 {
 		t.Errorf("with another preset the volume is %v", volume(rig))
 	}
-	rig.obey(arrival{source: "cable", left: true})
-	if volume(rig) != 1 {
-		t.Errorf("without the pedal the volume is %v", volume(rig))
-	}
 	// the app is told, though not at every step
 	move(7, 1, 30)
 	bind(t, rig, false, &proto.Binding{Slot: target(proto.Target_EXPRESSION, 2), Targets: []*proto.Target{{Action: proto.Target_KNOB, Block: 1, From: -12, To: 12}}})

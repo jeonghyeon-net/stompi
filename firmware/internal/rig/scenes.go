@@ -26,19 +26,39 @@ const (
 // forgotten with the next scene.
 type scenes struct {
 	kept     []*proto.Scene
-	scene    int              // the one that plays
-	previous int              // and the one before
-	knobs    []*proto.Knob    // that have a value in each scene: replaced, not changed
-	bindings []*proto.Binding // of the preset: also replaced
+	scene    int                  // the one that plays
+	previous int                  // and the one before
+	chosen   int                  // how often one was chosen
+	knobs    []*proto.Knob        // that have a value in each scene: replaced, not changed
+	edited   map[uint32][]float32 // the values of the other knobs by block, without what the feet did
+	bindings []*proto.Binding     // of the preset: also replaced
 }
 
-func newScenes() scenes { return scenes{kept: []*proto.Scene{{Name: "Scene 1"}}} }
+func newScenes() scenes {
+	return scenes{kept: []*proto.Scene{{Name: "Scene 1"}}, edited: map[uint32][]float32{}}
+}
 
 // on reports whether a block is on in the scene that plays.
 func (s *scenes) on(id uint32) bool { return !slices.Contains(s.kept[s.scene].Off, id) }
 
 func (s *scenes) knob(id, parameter uint32) int {
 	return slices.IndexFunc(s.knobs, func(knob *proto.Knob) bool { return knob.Block == id && knob.Place == parameter })
+}
+
+// says is where the scene that plays has a knob.
+func (s *scenes) says(id, parameter uint32) float32 {
+	if at := s.knob(id, parameter); at >= 0 {
+		return s.kept[s.scene].Values[at]
+	}
+	return s.edited[id][parameter]
+}
+
+// differ gives a knob a value of its own in each scene.
+func (s *scenes) differ(id, parameter uint32) {
+	s.knobs = append(slices.Clone(s.knobs), &proto.Knob{Block: id, Place: parameter})
+	for _, scene := range s.kept {
+		scene.Values = append(scene.Values, s.edited[id][parameter])
+	}
 }
 
 // keepSwitch notes that the app turned a block on or off.
@@ -54,30 +74,33 @@ func (s *scenes) keepSwitch(id uint32, on bool, reach proto.Reach) {
 	}
 }
 
-// keepKnob notes that the app turned a knob, which was somewhere else before. It reports
-// whether the knob has got a value for each scene, or lost them.
-func (s *scenes) keepKnob(slot *effect.Slot, parameter uint32, before float32, reach proto.Reach) bool {
-	about, value := slot.Kind.Parameters[parameter], slot.Get(int(parameter))
-	at := s.knob(slot.ID, parameter)
-	switch {
-	case at >= 0 && reach == proto.Reach_ALL:
-		s.share(at)
-		return true
-	case at >= 0:
-		s.kept[s.scene].Values[at] = value
-	case reach == proto.Reach_ACTIVE && len(s.kept) > 1 && !about.Live && !about.Heavy:
-		s.knobs = append(slices.Clone(s.knobs), &proto.Knob{Block: slot.ID, Place: parameter})
-		for _, scene := range s.kept {
-			scene.Values = append(scene.Values, before)
-		}
-		s.kept[s.scene].Values[len(s.knobs)-1] = value
-		return true
+// keepKnob notes that the app turned a knob. It reports whether the knob has got a value
+// for each scene, or lost them.
+func (s *scenes) keepKnob(slot *effect.Slot, parameter uint32, reach proto.Reach) bool {
+	value, at, count := slot.Get(int(parameter)), s.knob(slot.ID, parameter), len(s.knobs)
+	if at < 0 && reach == proto.Reach_ACTIVE && len(s.kept) > 1 && mayDiffer(slot.Kind.Parameters[parameter]) {
+		s.differ(slot.ID, parameter)
+		at = count
 	}
-	return false
+	if at >= 0 && reach == proto.Reach_ALL {
+		s.share(at)
+		at = -1
+	}
+	if at >= 0 {
+		s.kept[s.scene].Values[at] = value
+	} else {
+		s.edited[slot.ID][parameter] = value
+	}
+	return len(s.knobs) != count
 }
 
-// share has a knob the same in all scenes.
+func mayDiffer(parameter effect.Parameter) bool { return !parameter.Live && !parameter.Heavy }
+
+// share has a knob the same in all scenes, as it is in the one that plays.
 func (s *scenes) share(at int) {
+	if knob := s.knobs[at]; int(knob.Place) < len(s.edited[knob.Block]) {
+		s.edited[knob.Block][knob.Place] = s.kept[s.scene].Values[at]
+	}
 	s.knobs = slices.Delete(slices.Clone(s.knobs), at, at+1)
 	for _, scene := range s.kept {
 		scene.Values = slices.Delete(scene.Values, at, at+1)
@@ -99,21 +122,30 @@ func (r *Rig) inherit(from, to uint32) {
 			r.knobs[i] = &proto.Knob{Block: to, Place: knob.Place}
 		}
 	}
+	r.edited[to] = slices.Clone(r.edited[from])
 	r.bindings = slices.Clone(r.bindings)
 	for i, binding := range r.bindings {
-		binding = protobuf.CloneOf(binding)
-		for _, target := range binding.Targets {
-			if target.Block == from {
-				target.Block = to
-			}
-		}
-		r.bindings[i] = binding
+		r.bindings[i] = protobuf.CloneOf(binding)
+		r.bindings[i].Targets = withBlock(binding.Targets, from, to)
 	}
+	r.eachHeld(func(held *press) { held.targets = withBlock(held.targets, from, to) })
 	r.tell(func(*proto.RigState) {})
-	r.hold(false)
+	r.hold()
 }
 
-// choose plays a scene. Nothing is made or loaded for it.
+// withBlock are targets with another id for a block.
+func withBlock(targets []*proto.Target, from, to uint32) []*proto.Target {
+	targets = slices.Clone(targets)
+	for i, target := range targets {
+		if target.Block == from {
+			targets[i] = protobuf.CloneOf(target)
+			targets[i].Block = to
+		}
+	}
+	return targets
+}
+
+// choose plays a scene, without what the feet did. Nothing is made or loaded for it.
 func (r *Rig) choose(scene int) error {
 	if scene < 0 || scene >= len(r.kept) {
 		return errors.New("no such scene")
@@ -121,17 +153,36 @@ func (r *Rig) choose(scene int) error {
 	if scene != r.scene {
 		r.previous, r.scene = r.scene, scene
 	}
-	now := r.kept[scene]
+	r.chosen++
 	for _, slot := range r.chain.Slots {
-		slot.Switch(r.on(slot.ID))
+		// echoes go off before their knobs turn, and what comes on finds them turned
+		on := r.on(slot.ID)
+		if !on {
+			slot.Switch(false)
+		}
+		for i, parameter := range slot.Kind.Parameters {
+			if value := r.says(slot.ID, uint32(i)); !parameter.Live && slot.Get(i) != value {
+				slot.Move(i, value, turning)
+			}
+		}
+		slot.Switch(on)
 	}
-	for i, knob := range r.knobs {
-		if slot := r.chain.Slot(knob.Block); slot != nil {
-			slot.Move(int(knob.Place), now.Values[i], turning)
+	r.hold()
+	return nil
+}
+
+// part gives the knobs that a switch moved, and that were the same in all scenes, a value
+// in each of them, so that one scene can keep what is heard. Where an expression pedal
+// is, it is in all scenes.
+func (r *Rig) part() {
+	for _, slot := range r.chain.Slots {
+		for i, parameter := range slot.Kind.Parameters {
+			place := uint32(i)
+			if mayDiffer(parameter) && slot.Get(i) != r.edited[slot.ID][i] && r.knob(slot.ID, place) < 0 && !r.treads(slot.ID, place) {
+				r.differ(slot.ID, place)
+			}
 		}
 	}
-	r.hold(false)
-	return nil
 }
 
 // sounding is the scene that is heard, with what the feet did.
@@ -150,6 +201,15 @@ func (r *Rig) sounding(name string) *proto.Scene {
 	return scene
 }
 
+// values are where the knobs of a slot are.
+func values(slot *effect.Slot) []float32 {
+	all := make([]float32, len(slot.Kind.Parameters))
+	for i := range all {
+		all[i] = slot.Get(i)
+	}
+	return all
+}
+
 func (r *Rig) SetScenes(_ context.Context, request *proto.SetScenesRequest) (*emptypb.Empty, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -158,6 +218,14 @@ func (r *Rig) SetScenes(_ context.Context, request *proto.SetScenesRequest) (*em
 	}
 	var all []*proto.Scene
 	playing, used := -1, map[uint32]bool{}
+	for _, wanted := range request.Scenes {
+		if used[wanted.From] && int(wanted.From) == r.scene {
+			r.part()
+			break
+		}
+		used[wanted.From] = true
+	}
+	clear(used)
 	for i, wanted := range request.Scenes {
 		if int(wanted.From) >= len(r.kept) {
 			return service.Answer(errors.New("no such scene"))
@@ -182,16 +250,22 @@ func (r *Rig) SetScenes(_ context.Context, request *proto.SetScenesRequest) (*em
 		}
 	}
 	r.previous = r.scene
-	if len(all) == 1 {
-		r.knobs, all[0].Values = nil, nil
+	for len(all) == 1 && len(r.knobs) > 0 {
+		r.share(0)
 	}
 	r.sync(func(state *proto.RigState) { state.Changed = true })
 	return service.Answer(nil)
 }
 
-// pack makes a preset of what is heard. Its chain is as in the first scene, which is how
-// it starts.
+// pack makes a preset of what is heard in the scene that plays, and of the others. Its
+// chain is as in the first scene, which is how it starts.
 func (r *Rig) pack() *proto.Preset {
+	if len(r.kept) > 1 {
+		r.part()
+	}
+	for _, slot := range r.chain.Slots {
+		r.edited[slot.ID] = values(slot)
+	}
 	r.kept[r.scene] = r.sounding(r.kept[r.scene].Name)
 	now := r.state.Get()
 	known := func(id uint32) bool { return find(now.Chain, id) >= 0 }
@@ -216,7 +290,7 @@ func (r *Rig) pack() *proto.Preset {
 	first := r.kept[0]
 	for _, block := range now.Chain {
 		block = protobuf.CloneOf(block)
-		block.On = !slices.Contains(first.Off, block.Id)
+		block.On, block.Values = !slices.Contains(first.Off, block.Id), slices.Clone(r.edited[block.Id])
 		for i, knob := range r.knobs {
 			if knob.Block == block.Id {
 				block.Values[knob.Place] = first.Values[i]

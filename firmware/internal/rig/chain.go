@@ -32,6 +32,7 @@ func (r *Rig) Add(_ context.Context, request *proto.AddRequest) (*emptypb.Empty,
 	block := &proto.Block{Id: r.last, Kind: kind.Name, On: true, Values: kind.Defaults(), File: request.File}
 	if id := request.Id; id > 0 && id < r.last && find(chain, id) < 0 {
 		block.Id, block.On = id, r.on(id)
+		delete(r.edited, id)
 	}
 	if i := find(chain, request.Replace); i >= 0 {
 		chain[i] = block
@@ -100,7 +101,7 @@ func (r *Rig) Set(_ context.Context, request *proto.SetRequest) (*emptypb.Empty,
 		return service.Answer(err)
 	}
 	r.spare()
-	marked := r.keepKnob(slot, request.Param, before, request.Reach)
+	marked := r.keepKnob(slot, request.Param, request.Reach)
 	now := r.state.Get()
 	at := find(now.Chain, request.Id)
 	idle := r.chain.Idle(at) // which a switch changes
@@ -148,7 +149,7 @@ func (r *Rig) change(blocks []*proto.Block, dip bool) error {
 		return err
 	}
 	r.play(chain, dip, func(state *proto.RigState) { state.Chain, state.Changed = blocks, true })
-	r.hold(false)
+	r.hold()
 	return nil
 }
 
@@ -182,6 +183,11 @@ func (r *Rig) judge(late bool) {
 func (r *Rig) play(chain *effect.Chain, dip bool, change func(*proto.RigState)) {
 	r.engine.Use(chain, dip)
 	r.chain = chain
+	for _, slot := range chain.Slots {
+		if r.edited[slot.ID] == nil {
+			r.edited[slot.ID] = values(slot)
+		}
+	}
 	r.spare()
 	r.tell(func(state *proto.RigState) {
 		state.Full = chain.Full()

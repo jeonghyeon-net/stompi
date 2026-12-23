@@ -38,7 +38,7 @@ func usualTreadle(number uint32, moves bool) int {
 	return 0
 }
 
-func (r *Rig) followUsual(arrival arrival, trigger trigger, before sound, moves bool) error {
+func (r *Rig) followUsual(arrival arrival, trigger trigger, before sound, last *sound) error {
 	number, value := trigger.number, trigger.value
 	do := func(action proto.Target_Action, number uint32) error {
 		return r.step(arrival, &proto.Target{Action: action, Number: number}, true, false)
@@ -61,7 +61,19 @@ func (r *Rig) followUsual(arrival arrival, trigger trigger, before sound, moves 
 		}
 		return nil
 	}
-	if treadle := usualTreadle(number, moves); treadle >= 0 {
+	if last.moves && !before.moves {
+		// it was no switch, whatever its first message did
+		if err := r.step(arrival, &proto.Target{}, false, true); err != nil {
+			return err
+		}
+		if last.bypass > 0 {
+			if err := do(proto.Target_BYPASS, last.bypass); err != nil {
+				return err
+			}
+			last.bypass = 0
+		}
+	}
+	if treadle := usualTreadle(number, last.moves); treadle >= 0 {
 		r.moveTo(treadle, arrival.source, float32(value)/127)
 		return nil
 	}
@@ -100,6 +112,11 @@ func (r *Rig) followUsual(arrival arrival, trigger trigger, before sound, moves 
 	case number >= 80 && number <= 83:
 		return hold(number - 80)
 	case value == 127 || value >= 64 && value == before.strong:
+		if last.bypass == 0 {
+			if last.bypass = 2; r.pedal.Bypassed() {
+				last.bypass = 1
+			}
+		}
 		return do(proto.Target_BYPASS, 0)
 	}
 	return nil

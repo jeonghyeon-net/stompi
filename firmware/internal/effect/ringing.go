@@ -1,7 +1,8 @@
 package effect
 
 // The echoes of a delay or a reverb that goes off ring on. It is at rest when it has
-// been silent for longer than any of them pause, or fades out when it never ends.
+// been silent for longer than any of them pause, or fades out when it never ends. Its
+// knobs wait until it is on again, since a scene may have others for it.
 const (
 	faint   = 1e-5
 	resting = 10 * Rate

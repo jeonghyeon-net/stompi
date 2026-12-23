@@ -13,6 +13,7 @@ type arrival struct {
 	message midi.Message
 	at      time.Time
 	left    bool // the controller is gone
+	missed  bool // and has been for a while
 	long    int  // the foot is still on the switch of this press
 }
 

@@ -55,11 +55,12 @@ func (r *Rig) load(place int) error {
 	tempo := inRange(next.preset.Tempo)
 	r.engine.SetTempo(tempo)
 	r.unpack(next.preset, next.blocks)
+	r.forget()
 	r.bank = place / r.count()
 	r.play(next.chain, true, func(state *proto.RigState) {
 		state.Chain, state.Tempo, state.Preset, state.Changed = next.blocks, tempo, int32(place), false
 	})
-	r.hold(true)
+	r.hold()
 	r.later.Put("preset", []byte{byte(place)})
 	r.lookAheadSoon()
 	return nil
@@ -180,7 +181,7 @@ func (r *Rig) Save(_ context.Context, request *proto.SaveRequest) (*emptypb.Empt
 		return service.Answer(err)
 	}
 	r.later.Put("preset", []byte{byte(place)})
-	r.tell(func(state *proto.RigState) { state.Preset, state.Changed = int32(place), false })
+	r.sync(func(state *proto.RigState) { state.Preset, state.Changed = int32(place), false })
 	r.publish()
 	return service.Answer(nil)
 }

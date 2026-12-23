@@ -88,7 +88,7 @@ func (r *Rig) Configure(_ context.Context, request *proto.Controls) (*emptypb.Em
 	}
 	r.keepControls()
 	r.sync(func(*proto.RigState) {})
-	r.hold(true)
+	r.hold()
 	r.lookAheadSoon()
 	return service.Answer(nil)
 }

@@ -2,6 +2,7 @@ package effect
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 )
@@ -57,6 +58,61 @@ func TestTail(t *testing.T) {
 	slot.Switch(true)
 	if loud := effective(play(0.2, 0)); loud > 1e-4 {
 		t.Errorf("old echoes at %.4f when it comes back", loud)
+	}
+}
+
+// Echoes ring on as they were when the scene that turns their block off also has other
+// knobs for it. These count once it is on again, in the middle of the echoes or later.
+func TestTailKeepsItsKnobs(t *testing.T) {
+	kind := Find("delay")
+	knob := func(name string) int {
+		return slices.IndexFunc(kind.Parameters, func(parameter Parameter) bool { return parameter.Name == name })
+	}
+	play := func(slot *Slot, phase *float64, seconds float64, amplitude float64) (out []float32) {
+		chain, context := &Chain{Slots: []*Slot{slot}}, &Context{Tempo: 120}
+		for range int(seconds * Rate / Frames) {
+			left, right := make([]float32, Frames), make([]float32, Frames)
+			for i := range left {
+				left[i] = float32(amplitude * math.Sin(*phase))
+				*phase += 2 * math.Pi * 440 / Rate
+			}
+			chain.Process(left, right, context)
+			out = append(out, left...)
+		}
+		return out
+	}
+	tail := func(change bool) (out []float32, slot *Slot) {
+		slot = NewSlot(1, kind, kind.New(), true, nil)
+		slot.Set(knob("mix"), 80)
+		slot.Set(knob("time"), 600)
+		slot.Set(knob("feedback"), 60)
+		phase := 0.0
+		play(slot, &phase, 2, 0.2)
+		slot.Switch(false)
+		if change {
+			slot.Move(knob("mix"), 30, 20*time.Millisecond)
+			slot.Move(knob("time"), 350, 20*time.Millisecond)
+			slot.Set(knob("feedback"), 10)
+		}
+		return play(slot, &phase, 3, 0), slot
+	}
+	still, _ := tail(false)
+	moved, slot := tail(true)
+	if !slices.Equal(still, moved) {
+		t.Error("the echoes follow knobs that were turned after their block went off")
+	}
+	phase := 0.0
+	slot.Switch(true)
+	play(slot, &phase, 0.1, 0)
+	if at := slot.values[knob("time")]; at != 350 {
+		t.Errorf("on again its time is %v", at)
+	}
+	slot.Switch(false)
+	slot.Set(knob("time"), 200)
+	play(slot, &phase, 25, 0)
+	slot.Switch(true)
+	if play(slot, &phase, 0.001, 0); !slot.playing || slot.values[knob("time")] != 200 {
+		t.Errorf("after its rest its time is %v", slot.values[knob("time")])
 	}
 }
 

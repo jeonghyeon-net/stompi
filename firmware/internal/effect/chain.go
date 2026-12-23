@@ -205,7 +205,9 @@ func (s *Slot) process(left, right []float32, stereo bool, context *Context) {
 		return
 	}
 	s.gone.Store(false)
-	s.turn(len(left))
+	if target == 1 || !s.Kind.ringsOn() { // echoes that ring on stay as they were
+		s.turn(len(left))
+	}
 	if s.level == 1 && target == 1 && s.tail.level == 1 {
 		s.play(left, right, stereo, context)
 		return

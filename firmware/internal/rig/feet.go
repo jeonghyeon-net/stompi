@@ -15,6 +15,12 @@ import (
 const (
 	usualSwitches, mostSwitches = 4, 10
 	pedals                      = 8 // expression pedals
+	bySwitch                    = pedals + 1
+	// patience is how long a controller may be gone until the volume that it moved comes
+	// back: its battery may be empty, but mostly it is only the radio.
+	patience = 10 * time.Second
+	// rising is how long that takes, as nobody waits for a sudden noise.
+	rising = 3 * time.Second
 )
 
 // feet is what the controllers do. Presses change the chain with r.mu locked. Expression
@@ -26,6 +32,7 @@ type feet struct {
 	courses  atomic.Pointer[courses]
 	treadles [pedals]treadle
 	volume   atomic.Uint32 // by foot, float32 bits
+	mover    atomic.Int32  // of the volume: an expression pedal from 1, bySwitch, or 0 for none
 	showing  atomic.Bool   // the app will be told where the knobs are
 
 	// The rest is for whoever has locked r.mu.
@@ -36,6 +43,9 @@ type feet struct {
 	lessons     *lessons            // of the controls
 	controllers []*proto.Controller // also replaced
 	moment      time.Time           // of the press that is obeyed
+	sender      string              // of that press, empty for the app
+	quieter     string              // the controller with the switch that moved the volume
+	missed      time.Time           // since when the one that moved the volume is gone
 
 	// Only the goroutine that obeys uses these.
 	heard   [3][128]sound // by sort and number of the message
@@ -101,6 +111,8 @@ func (r *Rig) obey(arrival arrival) {
 	switch status := arrival.message.Status; {
 	case arrival.left:
 		r.release(arrival.source)
+	case arrival.missed:
+		r.giveUp(arrival)
 	case arrival.long > 0:
 		err = r.pressLong(arrival.long)
 	case status == 0xf8:
@@ -122,11 +134,15 @@ type sound struct {
 	value  uint32
 	strong uint32 // the last value that a switch may send
 	moves  bool   // it has values as only an expression pedal sends
+	bypass uint32 // how to undo that it switched the bypass, 1 for on and 2 for off
 }
 
 // echo is how long the same message from another way is taken for the same press: a
 // controller may be connected by Bluetooth and by a cable.
 const echo = 200 * time.Millisecond
+
+// none is no value of a message.
+const none = 128
 
 func (r *Rig) follow(arrival arrival) error {
 	trigger, ok := triggerOf(arrival.message)
@@ -139,7 +155,7 @@ func (r *Rig) follow(arrival arrival) error {
 		if arrival.at.Sub(last.at) < echo {
 			return nil
 		}
-		*last = sound{source: arrival.source, value: 128}
+		*last = sound{source: arrival.source, value: none}
 	}
 	before := *last
 	inside := func(value uint32) bool { return value > 0 && value < 127 }
@@ -155,7 +171,7 @@ func (r *Rig) follow(arrival arrival) error {
 	if all := courses.learned[trigger.sort][trigger.number]; len(all) > 0 {
 		return r.followLearned(arrival, trigger, all)
 	}
-	return r.followUsual(arrival, trigger, before, last.moves)
+	return r.followUsual(arrival, trigger, before, last)
 }
 
 // trigger is a message as it can be learned.
@@ -251,6 +267,7 @@ func (r *Rig) drive(number int) {
 		case proto.Target_KNOB:
 			move.slot.Move(int(move.target.Knob), between(move.slot.Kind.Parameters[move.target.Knob], from, to, bent), course.takes)
 		case proto.Target_VOLUME:
+			r.mover.Store(int32(number + 1))
 			r.setVolume(from+bent*(to-from), course.takes)
 		}
 	}
@@ -270,24 +287,57 @@ func (r *Rig) setVolume(volume float32, takes time.Duration) {
 	r.engine.SetVolume(volume*volume, takes)
 }
 
-// hold has the knobs stay where the feet are when a scene or a chain comes that has them
-// somewhere else. Afresh the volume is full, unless a pedal has it.
-func (r *Rig) hold(afresh bool) {
-	moved, volume := false, false
+// hold has the knobs stay where the expression pedals are when a scene or a chain comes
+// that has them somewhere else.
+func (r *Rig) hold() {
 	for number, course := range r.courses.Load().pedals {
 		if r.treadles[number].known.Load() && len(course.moves) > 0 {
-			moved = true
-			volume = volume || slices.ContainsFunc(course.moves, func(move move) bool { return move.target.Action == proto.Target_VOLUME })
 			r.drive(number)
+			r.show()
 		}
 	}
-	if afresh && !volume && float32frombits(&r.volume) != 1 {
-		moved = true
-		r.setVolume(1, turning)
+}
+
+// treads reports whether an expression pedal has a knob where the foot is.
+func (r *Rig) treads(id, parameter uint32) bool {
+	for number, course := range r.courses.Load().pedals {
+		if r.treadles[number].known.Load() && slices.ContainsFunc(course.moves, func(move move) bool {
+			return move.target.Action == proto.Target_KNOB && move.target.Block == id && move.target.Knob == parameter
+		}) {
+			return true
+		}
 	}
-	if moved {
-		r.show()
+	return false
+}
+
+func isVolume(target *proto.Target) bool { return target.Action == proto.Target_VOLUME }
+
+// freeVolume brings the volume back when nothing moves it any more, such as after another
+// preset, or another binding for the pedal that had it.
+func (r *Rig) freeVolume() {
+	if float32frombits(&r.volume) == 1 {
+		return
 	}
+	switch mover := int(r.mover.Load()); mover {
+	case 0:
+		return
+	case bySwitch:
+		if slices.ContainsFunc(r.controls.Controls, func(control *proto.Control) bool { return isVolume(control.Target) }) {
+			return
+		}
+		for number := range r.count() {
+			if slices.ContainsFunc(r.binding(proto.Target_SWITCH, number).GetTargets(), isVolume) {
+				return
+			}
+		}
+	default:
+		moves := r.courses.Load().pedals[mover-1].moves
+		if (r.treadles[mover-1].known.Load() || !r.missed.IsZero()) && slices.ContainsFunc(moves, func(move move) bool { return isVolume(move.target) }) {
+			return
+		}
+	}
+	r.mover.Store(0)
+	r.setVolume(1, rising)
 }
 
 // show tells the app soon where the knobs are that the feet moved. Not at every step, as
@@ -325,6 +375,7 @@ func (r *Rig) tell(change func(*proto.RigState)) {
 		state.Stage, state.Bindings, state.Controls = r.stage(state), &proto.Bindings{Bindings: r.bindings}, r.settings()
 	})
 	r.direct()
+	r.freeVolume()
 }
 
 // direct works out what the messages and the expression pedals lead to.
@@ -350,31 +401,64 @@ func (r *Rig) direct() {
 	r.courses.Store(next)
 }
 
-// release lets go of what a controller held that is gone, and forgets its pedals.
+// release lets go of what a controller held that is gone, and forgets its pedals. The
+// volume stays for a while.
 func (r *Rig) release(source string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	held := r.pressed
-	r.pressed, r.waiting = nil, nil
+	r.pressed, r.waiting, r.sender = nil, nil, source
 	for _, press := range held {
 		if press.source != source {
 			r.pressed = append(r.pressed, press)
-		} else if err := r.act(press.deed, false); err != nil {
+		} else if err := r.letGo(press); err != nil {
 			log.Printf("controller: %v", err)
 		}
 	}
 	for number := range r.treadles {
 		if treadle := &r.treadles[number]; treadle.source == source {
 			treadle.known.Store(false)
-			treadle.source, treadle.came = "", false
+			treadle.came = false
 		}
 	}
 	for sort := range r.heard {
 		for number := range r.heard[sort] {
-			if r.heard[sort][number].source == source {
-				r.heard[sort][number] = sound{}
+			if last := &r.heard[sort][number]; last.source == source {
+				*last = sound{source: source, value: none, moves: last.moves}
 			}
 		}
 	}
-	r.hold(true)
+	if r.moverSource() == source && float32frombits(&r.volume) != 1 {
+		gone := arrival{source: source, at: time.Now(), missed: true}
+		r.missed = gone.at
+		time.AfterFunc(patience, func() { r.queue.put(gone) })
+	}
+	r.sync(func(*proto.RigState) {})
+}
+
+// moverSource is the controller that moved the volume last.
+func (r *Rig) moverSource() string {
+	switch mover := r.mover.Load(); mover {
+	case 0:
+		return ""
+	case bySwitch:
+		return r.quieter
+	default:
+		return r.treadles[mover-1].source
+	}
+}
+
+// giveUp brings the volume back when the controller that moved it does not come back.
+func (r *Rig) giveUp(gone arrival) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if gone.at != r.missed || r.moverSource() != gone.source || slices.ContainsFunc(r.controllers, func(known *proto.Controller) bool {
+		return known.Id == gone.source && known.Connected
+	}) {
+		return
+	}
+	r.missed = time.Time{}
+	r.mover.Store(0)
+	r.setVolume(1, rising)
+	r.sync(func(*proto.RigState) {})
 }

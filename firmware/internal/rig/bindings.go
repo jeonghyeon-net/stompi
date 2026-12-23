@@ -179,7 +179,7 @@ func (r *Rig) Bind(_ context.Context, request *proto.BindRequest) (*emptypb.Empt
 		r.bindings = all
 	}
 	r.sync(func(state *proto.RigState) { state.Changed = state.Changed || !request.Everywhere })
-	r.hold(true)
+	r.hold()
 	return service.Answer(nil)
 }
 
@@ -267,9 +267,13 @@ func (r *Rig) slotOf(target *proto.Target) *effect.Slot {
 func (r *Rig) Do(_ context.Context, target *proto.Target) (*emptypb.Empty, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	target, r.moment = protobuf.CloneOf(target), time.Now()
+	target, r.moment, r.sender = protobuf.CloneOf(target), time.Now(), ""
 	if err := r.checkTarget(target); err != nil {
 		return service.Answer(err)
 	}
-	return service.Answer(r.act(only(target), true))
+	err := r.act(only(target), true)
+	if target.Action == proto.Target_VOLUME {
+		r.mover.Store(0) // the app can always bring it back
+	}
+	return service.Answer(err)
 }

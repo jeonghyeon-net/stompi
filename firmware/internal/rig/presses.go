@@ -16,7 +16,8 @@ type press struct {
 	from   trigger
 	number int // of the switch, or -1 for what is no switch
 	deed
-	id int
+	id     int
+	chosen int // how often a scene was chosen until then
 }
 
 // deed is what a press does.
@@ -33,7 +34,7 @@ func only(target *proto.Target) deed { return deed{targets: []*proto.Target{targ
 func (r *Rig) step(arrival arrival, target *proto.Target, down, holds bool) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.moment = arrival.at
+	r.moment, r.sender = arrival.at, arrival.source
 	from, _ := triggerOf(arrival.message)
 	from.value = 0
 	now := press{source: arrival.source, from: from, number: -1, deed: only(target)}
@@ -52,7 +53,9 @@ func (r *Rig) step(arrival arrival, target *proto.Target, down, holds bool) erro
 		if r.controls.Hold && now.number >= 0 && !now.momentary {
 			return r.wait(now)
 		}
-		return r.act(now.deed, true)
+		err := r.act(now.deed, true)
+		r.pressed[len(r.pressed)-1].chosen = r.chosen
+		return err
 	case at >= 0:
 		now = r.pressed[at]
 		r.pressed = slices.Delete(r.pressed, at, at+1)
@@ -60,9 +63,38 @@ func (r *Rig) step(arrival arrival, target *proto.Target, down, holds bool) erro
 			r.waiting = nil
 			return r.act(now.deed, true)
 		}
-		return r.act(now.deed, false)
+		return r.letGo(now)
 	}
 	return nil
+}
+
+// letGo ends what a switch did while it was held. If another scene was chosen meanwhile,
+// that one says how the blocks and their knobs are.
+func (r *Rig) letGo(held press) error {
+	if held.chosen != r.chosen {
+		held.targets = slices.DeleteFunc(slices.Clone(held.targets), func(target *proto.Target) bool {
+			return ofBlock(target) || target.Action == proto.Target_CHOOSE_SCENE
+		})
+	}
+	return r.act(held.deed, false)
+}
+
+func (r *Rig) eachHeld(change func(*press)) {
+	for i := range r.pressed {
+		change(&r.pressed[i])
+	}
+	if r.waiting != nil {
+		change(r.waiting)
+	}
+}
+
+// forget has the switches that are held know nothing more of the preset that was there.
+func (r *Rig) forget() {
+	r.eachHeld(func(held *press) {
+		held.targets = slices.DeleteFunc(slices.Clone(held.targets), func(target *proto.Target) bool {
+			return ofBlock(target) || target.Action == proto.Target_CHOOSE_SCENE
+		})
+	})
 }
 
 // aLongPress is how long a foot stays on a switch to do more than press it.
@@ -97,7 +129,7 @@ func (r *Rig) pressLong(id int) error {
 	if press == nil || press.id != id {
 		return nil
 	}
-	r.waiting = nil
+	r.waiting, r.sender = nil, press.source
 	switch press.number {
 	case 0:
 		return r.act(only(&proto.Target{Action: proto.Target_TUNER}), true)
@@ -111,7 +143,8 @@ func (r *Rig) pressLong(id int) error {
 func (r *Rig) count() int { return int(cmp.Or(r.controls.Switches, usualSwitches)) }
 
 // act moves targets as a foot does. A switch that is not momentary turns them all to the
-// other side of where the first one is.
+// other side of where the first one is. When it goes back to a scene, that one says how
+// the blocks are.
 func (r *Rig) act(deed deed, down bool) error {
 	if len(deed.targets) == 0 || !down && !deed.momentary {
 		return nil
@@ -120,15 +153,46 @@ func (r *Rig) act(deed deed, down bool) error {
 	if !deed.momentary {
 		on = !r.lit(r.state.Get(), deed.targets[0])
 	}
+	targets := slices.Clone(deed.targets)
+	slices.SortStableFunc(targets, func(one, other *proto.Target) int { return rank(one) - rank(other) })
+	back := !on && rank(targets[0]) == 0
 	var problem error
-	for _, target := range deed.targets {
+	for _, target := range targets {
 		if target.Action == proto.Target_CHOOSE_SCENE && !deed.bound {
 			on = true
+		}
+		if back && ofBlock(target) {
+			r.restore(target)
+			continue
 		}
 		problem = errors.Join(problem, r.turn(target, on, down))
 	}
 	r.sync(func(*proto.RigState) {})
 	return problem
+}
+
+// rank is when a target has its turn: a scene comes before what else a switch does, which
+// it would undo, and a preset after it, since that one has other blocks.
+func rank(target *proto.Target) int {
+	switch target.Action {
+	case proto.Target_CHOOSE_SCENE, proto.Target_PREVIOUS_SCENE, proto.Target_NEXT_SCENE:
+		return 0
+	case proto.Target_LOAD_PRESET, proto.Target_PREVIOUS_PRESET, proto.Target_NEXT_PRESET, proto.Target_PREVIOUS, proto.Target_NEXT:
+		return 2
+	}
+	return 1
+}
+
+// restore has a block or a knob as the scene that plays says.
+func (r *Rig) restore(target *proto.Target) {
+	slot := r.slotOf(target)
+	switch {
+	case slot == nil:
+	case target.Action == proto.Target_BLOCK:
+		slot.Switch(r.on(slot.ID))
+	default:
+		slot.Move(int(target.Knob), r.says(slot.ID, target.Knob), turning)
+	}
 }
 
 func (r *Rig) turn(target *proto.Target, on, down bool) error {
@@ -149,6 +213,8 @@ func (r *Rig) turn(target *proto.Target, on, down bool) error {
 		}
 		return nil
 	case proto.Target_VOLUME:
+		r.mover.Store(bySwitch)
+		r.quieter = r.sender
 		r.setVolume(value, turning)
 		return nil
 	case proto.Target_CHOOSE_SCENE:
