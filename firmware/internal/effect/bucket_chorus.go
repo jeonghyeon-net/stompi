@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "bucket-chorus", Title: "Analog Chorus", Group: "modulation",
-		About: "One warm, chewy voice, with a vibrato switch",
+		About: "One dark, seasick voice behind a warm preamp",
 		New:   func() Block { return wide(newBucketChorus()) },
 		Parameters: []Parameter{
 			sweepRate(0.1, 8, 0.8),
@@ -22,8 +22,8 @@ func init() {
 // and one delay made of a chain of capacitors, which a triangle sweeps with
 // nothing left out, so that the lows sway too. The slower its clock, the later
 // and the darker the voice: "Practical Modeling of Bucket-Brigade
-// Device Circuits", DAFx-10. The more they spread, the less of the
-// voice is on the right, down to none and then upside down. As a chorus it leaves
+// Device Circuits", DAFx-10. The more they spread, the more of the
+// voice is on the left and the less on the right, down to none and then upside down. As a chorus it leaves
 // the lowest notes to the guitar, which would come and go with it.
 type bucketChorus struct {
 	oscillator oscillator

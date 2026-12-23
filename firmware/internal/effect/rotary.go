@@ -25,7 +25,8 @@ func init() {
 // rotary is a cabinet with a horn for the highs and a drum for the lows,
 // which turn in front of two microphones. What faces a microphone is near,
 // loud and bright; what turns away is far, late, quiet and dark, and what
-// comes nearer is sharp. The drum is heavier, and takes four times as long to
+// comes nearer is sharp. The farther apart the microphones are, the more each hears of
+// what turns away, by way of the wall. The drum is heavier, and takes four times as long to
 // gain and to lose speed. After J. O. Smith and others, on simulating the
 // Doppler effect, DAFx-02.
 type rotary struct {

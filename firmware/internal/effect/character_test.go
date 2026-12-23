@@ -302,10 +302,10 @@ func TestEveryKindHasItsOwnSound(t *testing.T) {
 var musical = map[string]bool{"scale": true, "key": true, "note": true, "chord": true, "octave": true, "pattern": true,
 	"range": true, "voice1": true, "voice2": true, "interval": true, "sync-right": true, "wave": true, "from": true, "to": true, "direction": true}
 
-// subtle is how much less than others a kind has to change: as a player leaves it a
-// modulation bends the pitch by a few cents only, of which these bands hear little.
+// subtle is how much less than others a kind has to change: what is hardly more than
+// nothing may be a tool.
 func subtle(name string) float64 {
-	if name == "nothing" || slices.Contains(swaying, name) {
+	if name == "nothing" {
 		return 0.6
 	}
 	return 1

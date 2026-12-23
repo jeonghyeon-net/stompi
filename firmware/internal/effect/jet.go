@@ -25,7 +25,7 @@ func init() {
 // jet plays the sound from two tapes, and holds one back, then the other: as
 // they pass each other the comb opens up through the highest notes and closes
 // again, which no delay against the dry sound can do. With minus they cancel
-// there. The lowest notes stay as they are. The tape that leads is never late,
+// there, and only the deepest lows stay. The tape that leads is never late,
 // so neither is the playing.
 type jet struct {
 	oscillator oscillator

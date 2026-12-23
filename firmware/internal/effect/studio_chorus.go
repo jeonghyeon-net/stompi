@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "studio-chorus", Title: "Studio Chorus", Group: "modulation",
-		About: "Three glossy voices, very wide around your guitar",
+		About: "Three voices like polished glass around your guitar",
 		New:   func() Block { return wide(newStudioChorus()) },
 		Parameters: []Parameter{
 			sweepRate(0.05, 5, 0.45),

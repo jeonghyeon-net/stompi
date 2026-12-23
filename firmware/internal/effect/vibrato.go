@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "vibrato", Title: "Vibrato", Group: "modulation",
-		About: "Pitch that bends up and down",
+		About: "The whole note bends up and down, and throbs",
 		New:   func() Block { return wide(newVibrato()) },
 		Parameters: []Parameter{
 			sweepRate(0.1, 12, 5.5),

@@ -23,7 +23,7 @@ func init() {
 
 // barber moves its notches up without end, or down, like the stripes of a barber's
 // pole: a chain of allpass filters spread over the spectrum, whose sound is turned by a
-// phase that only ever grows, as Harald Bode's barber pole phaser does. What is fed back
+// phase that only ever grows, as in the barber pole phaser of H. Bode. What is fed back
 // is turned again, so that the peaks between the notches climb too. The chain is as wide
 // as the knob says. Apart, the notches part from the middle on the left and meet there
 // on the right.

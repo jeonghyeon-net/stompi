@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "dimension", Title: "Wide Chorus", Group: "modulation",
-		About: "Width without any wobble",
+		About: "Hollow and wide, without any wobble",
 		New:   func() Block { return wide(newDimension()) },
 		Parameters: []Parameter{
 			switchKnob("mode", "Mode", 1, "1", "2", "3", "4"),
@@ -23,8 +23,8 @@ var dimensions = [4][5]float32{
 
 // dimension widens the sound without a sweep that one can hear: a triangle
 // moves the voices of the two sides against each other, so that while one is
-// sharp the other is as flat, and a little of each goes to the other side
-// upside down. What is below the low cut stays as it is.
+// sharp the other is as flat, and some of each goes to the other side
+// upside down. The delays are short, and what one hears is their hollow, airy comb. What is below the low cut stays as it is.
 type dimension struct {
 	oscillator   oscillator
 	knobs        eased

@@ -39,10 +39,6 @@ func init() {
 	setup("slicer", "rate", map[string]float32{"sync": 0})
 }
 
-// swaying are the kinds that move by a slow oscillator so little that these bands hardly
-// hear it.
-var swaying []string
-
 // A player with one cable hears the left side only: there, too, each kind must differ
 // from the guitar and from every other as it comes.
 func TestModulationInOneOutput(t *testing.T) {

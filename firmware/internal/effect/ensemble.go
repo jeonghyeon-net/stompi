@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "ensemble", Title: "String Ensemble", Group: "modulation",
-		About: "The lush choir of a string machine",
+		About: "Your guitar, bowed and shivering like a string machine",
 		New:   func() Block { return wide(newEnsemble()) },
 		Parameters: []Parameter{
 			sweepRate(0.1, 6, 0.6),
@@ -20,7 +20,8 @@ func init() {
 
 // ensemble is the triple chorus of the old string machines: three copies whose
 // delays are a third of a turn apart, each swept by a slow and a fast oscillator at
-// once. The lowest notes stay as they are.
+// once. As a string machine knows no pick, each stroke swells up as if it were bowed, and
+// what fades is held up for a while. The lowest notes do not sway.
 type ensemble struct {
 	oscillator oscillator
 	fast       signal.Oscillator
@@ -61,7 +62,7 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 		for i, v := range left[:count] {
 			loud := max(v, -v, right[i], -right[i])
 			quick, slow := e.bow[0].Next(loud), e.bow[1].Next(loud)
-			bowed[i] = min(2.4*(slow+1e-5)/(quick+1e-5), 3.5)
+			bowed[i] = min(2.4*(slow+1e-5)/(quick+1e-5), 3.5, 1+1500*quick) // but not the noise
 		}
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &e.sides[s]
