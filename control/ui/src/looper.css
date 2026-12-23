@@ -1,4 +1,4 @@
-/* The page of the looper: its colour and its word tell from afar what it does. Nothing on it blinks. */
+/* The page of the looper: its color and its word tell from afar what it does. Nothing on it blinks. */
 .looping {
   --does: var(--track);
   z-index: 7;

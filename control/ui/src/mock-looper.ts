@@ -1,8 +1,6 @@
 /** The looper of the stand-in, as rig/looper.go and effect/looper_press.go of the firmware have it, without a sound. */
 import { create } from "@bufbuild/protobuf";
-import type { ServiceImpl } from "@connectrpc/connect";
 import {
-  type Looper,
   type LooperSettings,
   LooperSettings_Click,
   LooperSettings_Stop,
@@ -181,6 +179,6 @@ export function standInLooper(tempo: () => number, changed: () => void) {
         changed();
         return {};
       },
-    } satisfies Partial<ServiceImpl<typeof Looper>>,
+    },
   };
 }
