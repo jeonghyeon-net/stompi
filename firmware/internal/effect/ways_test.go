@@ -25,8 +25,7 @@ func init() {
 }
 
 // unproven are the knobs that this test cannot hear yet, or that are still to be repaired.
-var unproven = []string{"reverb damping", "ducked-reverb damping", "pulse-reverb damping", "shimmer damping", "snowfall damping", "choir-reverb damping",
-	"bloom damping", "ducking low", "low-fidelity-delay low", "octaver tone", "polyphonic-octave tone", "freeze tone", "choir bright", "chorus cut", "dimension cut"}
+var unproven = []string{"ducking low", "low-fidelity-delay low", "octaver tone", "polyphonic-octave tone", "freeze tone", "choir bright", "chorus cut", "dimension cut"}
 
 // share is how loud the bands of a sound from one on are to the others, in dB.
 func (s sound) share(from int) float64 {

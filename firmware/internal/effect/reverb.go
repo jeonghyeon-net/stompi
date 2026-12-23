@@ -90,6 +90,7 @@ type reverb struct {
 	level                    float32
 	parameters               []Parameter
 	preDelay, low, high, mix int // where their knobs are; preDelay may be -1
+	damping                  int // may be -1
 	knobs                    []float32
 	started                  bool
 
@@ -109,7 +110,7 @@ func newReverb(space space, level float32, parameters []Parameter) *reverb {
 		return slices.IndexFunc(parameters, func(parameter Parameter) bool { return parameter.Name == name })
 	}
 	reverb := &reverb{space: space, level: level, parameters: parameters, knobs: make([]float32, len(parameters)),
-		preDelay: index("pre-delay"), low: index("low"), high: index("high"), mix: index("mix")}
+		preDelay: index("pre-delay"), low: index("low"), high: index("high"), mix: index("mix"), damping: index("damping")}
 	if reverb.preDelay >= 0 {
 		for i := range reverb.line {
 			reverb.line[i] = signal.NewRing(0.4 * Rate)
@@ -177,7 +178,11 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 		r.at = to
 	}
 	r.play(wetLeft, wetRight, r.knobs, context)
-	for i, frequency := range [2]float32{r.knobs[r.low], r.knobs[r.high]} {
+	high := r.knobs[r.high]
+	if r.damping >= 0 {
+		high = min(high, muffled(r.knobs[r.damping]))
+	}
+	for i, frequency := range [2]float32{r.knobs[r.low], high} {
 		if frequency == r.cut[i] {
 			continue
 		}
@@ -262,6 +267,10 @@ func (h *hall) play(left, right, knobs []float32, _ *Context) {
 // damping returns the frequency above which a tail dies sooner, for a knob in
 // percent.
 func damping(percent float32) float32 { return 16000 * signal.Exp2(-0.06*percent) }
+
+// muffled returns the high cut of all of the reverb for the same knob, from its half on:
+// the tail alone would only get shorter then, and leave the first echoes, which are bright.
+func muffled(percent float32) float32 { return 12000 * signal.Exp2(-0.08*(percent-50)) }
 
 // moving returns how far the lines of a tank move, for a knob in percent.
 func moving(percent float32) float32 {
