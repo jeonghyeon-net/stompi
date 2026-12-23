@@ -41,7 +41,8 @@ var scaleSteps = [...][7]int{
 
 // harmony plays along with single notes, in two voices that keep to a scale:
 // each is as many steps from the note as it is told, so that a third is major
-// or minor as the scale has it. The voices follow bends and vibrato.
+// or minor as the scale has it. The voices follow bends and vibrato, and sound like two
+// guitars that play a solo.
 type harmony struct {
 	tape      pitchTape
 	voices    [2]pitchVoice
@@ -105,7 +106,7 @@ func (h *harmony) Process(samples, knobs []float32, _ *Context) {
 			h.semitones[v] += 0.004 * (target[v] - h.semitones[v])
 			output += h.level[v].Next(1.4*raised(knobs[3+2*v]/100)) * h.voices[v].next(&h.tape, ratio(h.semitones[v]))
 		}
-		// lead guitars push their mids, and hold a note that fades
+		// a lead guitar pushes what is around 1 kHz, and holds a note that fades
 		_, band, _ := h.lead.Process(output)
 		hold := float32(math.Sqrt(float64(0.05 / max(h.loud.Next(in), 0.005))))
 		samples[i] = h.dry.Next(knobs[6]/70)*in + 1.6*hold*(0.5*output+0.9*band)

@@ -121,7 +121,7 @@ type breath struct {
 func (s *breath) next(onsets int, attack float32) float32 {
 	if s.onsets != onsets {
 		s.onsets = onsets
-		s.level *= 0.25
+		s.level *= 0.15
 	}
 	s.level += min(3000/(attack*Rate), 1) * (1 - s.level)
 	s.heard += 0.004 * (s.level - s.heard)

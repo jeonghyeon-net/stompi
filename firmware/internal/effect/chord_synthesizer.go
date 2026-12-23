@@ -112,8 +112,8 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 			y *= c.breath.next(c.strokes.onsets, knobs[6])
 			c.line.Write(y)
 			dry, width := c.dry.next(), c.width.next()
-			y *= 1 - 0.6*width
-			width *= 0.75
+			y *= 1 - 0.75*width
+			width *= 0.9
 			left[i] = dry*a + y + width*(c.line.Read(c.at[0].next())+c.line.Read(c.at[2].next()))
 			output[i] = dry*b + y + width*(c.line.Read(c.at[1].next())+c.line.Read(c.at[3].next()))
 		}

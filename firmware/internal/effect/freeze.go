@@ -15,7 +15,7 @@ func init() {
 		New:   newFreeze, Parameters: []Parameter{
 			switchKnob("hold", "Hold", 0, "each pick", "for ever", "let go"),
 			milliseconds("attack", "Attack", 50, 8000, 150).with("hold", 0, 1),
-			milliseconds("release", "Release", 20, 10000, 800).with("hold", 0),
+			milliseconds("release", "Release", 100, 12000, 800).with("hold", 0),
 			Parameter{Name: "decay", Title: "Decay", Unit: "s", Min: 0.5, Max: 15, Default: 12, Log: true}.with("hold", 0),
 			percentKnob("motion", "Motion", 0, 25).with("hold", 0, 1),
 			Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 5000, Default: 2500, Log: true}.with("hold", 0, 1),
@@ -127,6 +127,9 @@ func (f *freeze) next(sample float32, hold int, knobs []float32) (sum float32) {
 		f.onsets = f.picks.onsets
 		if hold == 0 || hold == 1 && f.playing() == nil {
 			f.due = freezeRate / 5
+			if playing := f.playing(); playing != nil && f.level.Level > 0.002 {
+				playing.goal = 0 // it goes while the next one is heard
+			}
 		}
 	}
 	if hold == 1 && f.hold != 1 && f.due == 0 && f.level.Level > 0.002 && f.playing() == nil {

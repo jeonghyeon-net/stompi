@@ -17,9 +17,9 @@ func init() {
 		}})
 }
 
-// glitch throws dice at each step of the beat. Most steps go by as they are played;
-// the others play the last moment again: over and over, an octave up or down,
-// backwards, or slowing down until it stands still.
+// glitch throws dice at each step of the beat. Some steps go by as they are played; the
+// others play the last moment again: over and over, at last twice as quick, an octave up
+// or down, backwards, or slowing down until it stands still.
 type glitch struct {
 	line      [2]*signal.Delay
 	clock     oscillator

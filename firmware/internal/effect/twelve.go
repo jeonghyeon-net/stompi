@@ -37,7 +37,7 @@ type twelve struct {
 
 func newTwelve() Block {
 	low := newChordTape()
-	twelve := &twelve{low: low, octave: newPitchVoice(&low), high: newPitchTape(), line: signal.NewDelay(Rate * 90 / 1000), late: Rate * 9 / 1000, drift: drift{seed: 7}}
+	twelve := &twelve{low: low, octave: newPitchVoice(&low), high: newPitchTape(), line: signal.NewDelay(Rate * 90 / 1000), late: Rate * 14 / 1000, drift: drift{seed: 7}}
 	twelve.split.Tune(350, 0.6)
 	twelve.cut.Tune(1800)
 	twelve.body.Tune(200)

@@ -107,7 +107,7 @@ func (c *choir) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	for len(left) > 0 {
 		count := min(len(left), span)
 		smoothed := c.knobs.span(knobs)
-		c.low, c.high = 4*raised(smoothed[1]/100), 8*raised(smoothed[2]/100)
+		c.low, c.high = 4*raised(smoothed[1]/100), 10*raised(smoothed[2]/100)
 		crowd := smoothed[5] / 100
 		// one throat is near, a crowd farther away and rounder
 		c.bright = turned(smoothed[6], 700, 8000) * signal.Exp2(0.55-crowd)

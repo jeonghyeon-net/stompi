@@ -80,9 +80,9 @@ func (o *organ) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		o.drive = smoothed[8] / 100
 		phase := o.scanner.Next(6.9 * float32(count))
 		for s := range o.at {
-			o.at[s].to(2+(0.0008+0.0012*smoothed[7]/100)*Rate*(0.5+0.5*signal.Triangle(phase+0.25*float32(s))), count)
+			o.at[s].to(2+(0.0006+0.0018*smoothed[7]/100)*Rate*(0.5+0.5*signal.Triangle(phase+0.25*float32(s))), count)
 		}
-		scanned := 0.55 * smoothed[7] / 100
+		scanned := 0.5 * smoothed[7] / 100
 		o.mix.to(1-scanned, scanned, count)
 		o.dry.to(smoothed[9]/100, count)
 		output := right[:count]
