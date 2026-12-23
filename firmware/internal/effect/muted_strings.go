@@ -24,6 +24,7 @@ type struck struct {
 	strokes
 	peak, release float32
 	since         int
+	deaf          bool // to strokes
 }
 
 func newStruck() struck { return struck{strokes: newStrokes(), release: pace(40), since: Rate} }
@@ -33,7 +34,7 @@ func (s *struck) next(sample float32) int {
 	s.strokes.next(sample)
 	s.since++
 	size := max(sample, -sample)
-	if s.onsets != before || size > 2*s.peak+0.002 && s.since > Rate/14 {
+	if !s.deaf && (s.onsets != before || size > 2*s.peak+0.002 && s.since > Rate/14) {
 		s.since = 0
 	}
 	s.peak = max(size, s.peak-s.release*s.peak)

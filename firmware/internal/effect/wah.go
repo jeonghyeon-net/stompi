@@ -67,6 +67,7 @@ func (w *wah) ProcessStereo(left, right, knobs []float32, context *Context) {
 func (w *wah) play(sides [][]float32, knobs []float32, context *Context) {
 	w.mode.set(knobs[0])
 	w.times(2, 200)
+	w.foot.deaf = context.New
 	w.foot.times(knobs[5], knobs[6])
 	frequency := sweepTarget(knobs[7], knobs[8], context)
 	low, high := signal.Log2(knobs[2]), signal.Log2(knobs[3])

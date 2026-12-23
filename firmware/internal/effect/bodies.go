@@ -194,13 +194,16 @@ func newBody(body *body) *strungBody {
 	return strung
 }
 
-func (s *strungBody) Process(samples, knobs []float32, _ *Context) { s.process(knobs, samples) }
-
-func (s *strungBody) ProcessStereo(left, right, knobs []float32, _ *Context) {
-	s.process(knobs, left, right)
+func (s *strungBody) Process(samples, knobs []float32, context *Context) {
+	s.process(knobs, context, samples)
 }
 
-func (s *strungBody) process(knobs []float32, sides ...[]float32) {
+func (s *strungBody) ProcessStereo(left, right, knobs []float32, context *Context) {
+	s.process(knobs, context, left, right)
+}
+
+func (s *strungBody) process(knobs []float32, context *Context, sides ...[]float32) {
+	s.struck.deaf = context.New
 	count, size := len(sides[0]), knobs[1]/100
 	s.turn(knobs, count)
 	var woods [2][]float32

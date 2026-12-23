@@ -55,13 +55,14 @@ var (
 )
 
 func (a *autoWah) Process(samples, knobs []float32, context *Context) {
-	a.play([][]float32{samples}, knobs)
+	a.play([][]float32{samples}, knobs, context)
 }
 func (a *autoWah) ProcessStereo(left, right, knobs []float32, context *Context) {
-	a.play([][]float32{left, right}, knobs)
+	a.play([][]float32{left, right}, knobs, context)
 }
 
-func (a *autoWah) play(sides [][]float32, knobs []float32) {
+func (a *autoWah) play(sides [][]float32, knobs []float32, context *Context) {
+	a.gesture.deaf = context.New
 	a.times(2, 200)
 	a.gesture.times(knobs[6], knobs[7])
 	kind, base, drive := choice(knobs[0], 3), signal.Log2(knobs[3]), signal.Gain(knobs[8])

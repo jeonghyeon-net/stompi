@@ -94,10 +94,10 @@ func newWaveSynthesizer() *waveSynthesizer {
 }
 
 func (b *waveSynthesizer) Process(samples, knobs []float32, context *Context) {
-	b.play([][]float32{samples}, knobs)
+	b.play([][]float32{samples}, knobs, context)
 }
 func (b *waveSynthesizer) ProcessStereo(left, right, knobs []float32, context *Context) {
-	b.play([][]float32{left, right}, knobs)
+	b.play([][]float32{left, right}, knobs, context)
 }
 
 // wave bends a string whose top is near 1.
@@ -148,7 +148,8 @@ func (b *waveSynthesizer) strand(s *strands, sample, part, sub float32, heard bo
 	return s.from + (s.to-s.from)*float32(s.frames%strandEvery)/strandEvery
 }
 
-func (b *waveSynthesizer) play(sides [][]float32, knobs []float32) {
+func (b *waveSynthesizer) play(sides [][]float32, knobs []float32, context *Context) {
+	b.gesture.deaf = context.New
 	b.times(0.5, 150)
 	b.gesture.times(knobs[5], knobs[6])
 	b.mode.set(knobs[0])

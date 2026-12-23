@@ -130,6 +130,7 @@ func newMotion() motion {
 
 // aim takes the knobs at the start of a block and returns the rate.
 func (m *motion) aim(knobs []float32, context *Context) float32 {
+	m.deaf = context.New
 	m.times(knobs[1], knobs[2])
 	m.loud.times(0.5, 200)
 	return sweepTarget(knobs[4], knobs[5], context)

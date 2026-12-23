@@ -129,7 +129,8 @@ func (p *pipes) tune(now int) {
 	}
 }
 
-func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
+func (b *comb) ProcessStereo(left, right, knobs []float32, context *Context) {
+	b.struck.deaf = context.New
 	note := choice(knobs[0], 13)
 	if note < 12 {
 		b.pipes[b.at].root = lowestRoot + 100*note

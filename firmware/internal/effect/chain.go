@@ -260,6 +260,11 @@ func (s *Slot) listen(left, right []float32, stereo bool, context *Context) {
 	if !s.listens {
 		return
 	}
+	if s.early > 0 {
+		s.context = *context
+		s.context.New = true
+		context = &s.context
+	}
 	s.early = max(s.early-len(left), 0)
 	s.turn(len(left))
 	left, right = s.dry[0][:copy(s.dry[0][:], left)], s.dry[1][:copy(s.dry[1][:], right)]
