@@ -58,10 +58,12 @@ func TestModelKnobs(t *testing.T) {
 
 func TestUnknownFiles(t *testing.T) {
 	for _, test := range []struct{ file, want string }{
-		{"", "none of them"},
-		{"AAS1\x00\x01binary", "none of them"},
-		{`{"name":"a snapshot"}`, "none of them"},
+		{"", "no model that the pedal knows"},
+		{"AAS1\x00\x01binary", "no model that the pedal knows"},
+		{`{"name":"a snapshot"}`, "no model that the pedal knows"},
 		{`{"architecture":"WaveNet"`, "broken"},
+		{`{"version":"0.5.4","architecture":"WaveNet","sample_rate":"48k"}`, "the model is broken, or of a kind"},
+		{`{"version":"0.8.0","architecture":"WaveNet"}`, "and this is one of 0.8.0"},
 		{`{"version":"0.5.4","architecture":"LSTM","config":{"input_size":1,"hidden_size":400,"num_layers":1},"weights":[` +
 			strings.Repeat("0,", 4*400*402) + `0]}`, "too big"},
 		{`{"version":"0.7.0","architecture":"WaveNet","config":{"layers":[{"input_size":1,"condition_size":1,"channels":4096,` +

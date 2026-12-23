@@ -88,7 +88,8 @@ func TestNeuralAmpModelerKnobs(t *testing.T) {
 		}
 		return withLevel(t, `"output_level_dbu": 12.3, `)
 	}, map[string]map[string]float32{
-		"full-scale": {"calibrate": 1, "normalize": 0},
+		"full-scale": {"normalize": 0},
+		"normalize":  {"calibrate": 1}, // calibrated, this model happens to be as loud as a guitar
 	}, "size")
 }
 
@@ -119,6 +120,7 @@ func TestForeignFiles(t *testing.T) {
 	}
 	refused("snapshot", []byte("\x01\x02 not a model"))
 	refused("impulse.wav", []byte("RIFF\x00\x00\x00\x00WAVEfmt "))
+	refused("loud", []byte(`{"version":"0.5.4","architecture":"Linear","config":{"receptive_field":1,"bias":false},"weights":[1e30]}`))
 	defer func(share float64) { busiest = share }(busiest)
 	busiest = 0
 	refused("slow", []byte(captured))
@@ -133,7 +135,7 @@ func TestNeuralAmpModelerMix(t *testing.T) {
 	at := func(mix float32) float64 {
 		_, block := architecture2(t)
 		return rootMeanSquare(play(block, kind, in, func(_ int, knobs []float32) {
-			knobs[kind.index("mix")], knobs[kind.index("input")], knobs[kind.index("level")] = mix, -24, 12
+			knobs[kind.index("mix")], knobs[kind.index("input")], knobs[kind.index("level")] = mix, -13, 7
 		}))
 	}
 	if dry, half, wet := at(0), at(50), at(100); half < 1.1*max(dry, wet) || half > 1.26*max(dry, wet) {
@@ -160,6 +162,26 @@ func TestNeuralAmpModelerBlocks(t *testing.T) {
 		for i := range out {
 			if d := math.Abs(float64(out[i] - want[i])); d > 1e-4 {
 				t.Fatalf("in blocks of %d, frame %d is %g off", frames, i, d)
+			}
+		}
+	}
+}
+
+// A model must get as many dBu as the amp did when it was captured, and as from a usual
+// audio interface when its file does not say how many those were: too hot a guitar is
+// all that every capture sounds like.
+func TestNeuralAmpModelerLevel(t *testing.T) {
+	kind, in := Find("neural-amp-modeler"), guitar(1, 110, 220)
+	for file, level := range map[string]float32{"core_example_A2.nam": 14.76, "a1_nano.nam": 12} {
+		data, err := os.ReadFile("../neural-amp-modeler/testdata/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := playWith(kind, load(t, "neural-amp-modeler", data), in, 120, map[string]float32{"normalize": 0})
+		want := playWith(kind, load(t, "neural-amp-modeler", data), in, 120, map[string]float32{"normalize": 0, "calibrate": 1, "input": 1 - level})
+		for i := range got {
+			if math.Abs(float64(got[i]-want[i])) > 1e-4 {
+				t.Fatalf("%s: frame %d is %g, not %g", file, i, got[i], want[i])
 			}
 		}
 	}

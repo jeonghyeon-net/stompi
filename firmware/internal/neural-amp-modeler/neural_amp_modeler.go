@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -59,7 +60,16 @@ type file struct {
 // the pedal multiplies by 8 of them at most 2.4 billion times a second.
 const mostWeights = 400000
 
-var errTooBig = errors.New("the model is too big for the pedal")
+// refusal is an error that tells a player what to do. The others are for the log.
+type refusal string
+
+func (r refusal) Error() string { return string(r) }
+
+const (
+	errTooBig  = refusal("the model is too big for the pedal")
+	errUnknown = refusal("this is no model that the pedal knows: it plays those of Neural Amp Modeler, AIDA-X and Proteus")
+	errBroken  = refusal("the model is broken, or of a kind that the pedal does not know")
+)
 
 // loader is what the files within a file share.
 type loader struct {
@@ -133,7 +143,7 @@ func (l *loader) sizes(file *file) ([]part, error) {
 	case "SlimmableContainer":
 		return l.container(file.Configuration)
 	}
-	return nil, errors.New("not an architecture that is known")
+	return nil, refusal("the pedal does not know this kind of model: " + file.Architecture)
 }
 
 // whole makes the network of a file within another, which plays in full.
@@ -197,7 +207,7 @@ func version(text string) error {
 		}
 	}
 	if numbers[0] != 0 || numbers[1] < 5 || numbers[1] > 7 {
-		return fmt.Errorf("models of version %s are not supported, only 0.5 to 0.7", text)
+		return refusal("the pedal plays models of the versions 0.5 to 0.7, and this is one of " + text)
 	}
 	return nil
 }
@@ -226,7 +236,16 @@ type part struct {
 func Load(data []byte) (model *Model, err error) {
 	defer func() {
 		if reason := recover(); reason != nil {
-			model, err = nil, fmt.Errorf("a broken model: %v", reason)
+			err = fmt.Errorf("%v", reason)
+		}
+		if err != nil {
+			model = nil
+			if told := refusal(""); errors.As(err, &told) {
+				err = told
+			} else {
+				log.Print("a model: ", err)
+				err = errBroken
+			}
 		}
 	}()
 	data = bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\ufeff")))
@@ -263,7 +282,7 @@ func Load(data []byte) (model *Model, err error) {
 		model.parts[i].rest = part.network.settle(rest)
 		for _, v := range model.parts[i].rest {
 			if v-v != 0 {
-				return nil, errors.New("a broken model: it plays what is no number")
+				return nil, errors.New("it plays what is no number")
 			}
 		}
 	}
@@ -279,9 +298,6 @@ func Load(data []byte) (model *Model, err error) {
 	return model, nil
 }
 
-var errUnknown = errors.New("the pedal plays the models of Neural Amp Modeler, AIDA-X and Proteus, and this is none of them: " +
-	"a snapshot, say, plays only in the program that made it")
-
 // foreign makes the network of a file that is no .nam file, which what it
 // holds tells, or returns nil.
 func (l *loader) foreign(data []byte) (neuralNetwork, error) {
@@ -292,7 +308,7 @@ func (l *loader) foreign(data []byte) (neuralNetwork, error) {
 		Variables    json.RawMessage `json:"variables"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
-		return nil, fmt.Errorf("a broken model: %w", err)
+		return nil, err
 	}
 	switch {
 	case file.Architecture != nil:

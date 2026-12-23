@@ -27,8 +27,8 @@ func init() {
 			{Name: "gate", Title: "Gate", Unit: "dB", Min: -70, Max: 0, Default: -70},
 			{Name: "tight", Title: "Tight", Unit: "Hz", Min: 20, Max: 800, Default: 20, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
-			switchKnob("calibrate", "Input calibration", 0, "off", "on"),
-			{Name: "full-scale", Title: "Full scale", Unit: "dBu", Min: -40, Max: 24, Default: 1},
+			switchKnob("calibrate", "Input calibration", 0, "on", "off"), // on is 0, which older presets have
+			{Name: "full-scale", Title: "Calibration level", Unit: "dBu", Min: -40, Max: 24, Default: pisound},
 			tone("drive", "Captured gain"),
 			tone("tone", "Captured tone"),
 		}})
@@ -45,15 +45,16 @@ var busiest = 0.75
 // have them here. Its loudness is as the model was captured, or normalized to
 // that of the guitar, or calibrated: as many dBu as the captured amp gave.
 // The input is calibrated when the model gets as many dBu as it did when it was
-// captured. For both the pedal has to know what full scale is, in dBu: about 1
-// with the gain of the input all the way down. A size that comes in starts at
-// rest, so the sound dips for 10 ms out and 10 ms in on the way, rather than
-// click.
+// captured, or as from a usual audio interface when its file does not say. For both the
+// pedal has to know what full scale is, in dBu: the 2.5 V from peak to peak at which the
+// Pisound clips, with the gain of its input all the way down, are 1. A size that comes
+// in starts at rest, so the sound dips for 10 ms out and 10 ms in on the way, rather
+// than click.
 type neuralAmpModeler struct {
 	model *neural_amp_modeler.Model
-	late  int     // how many frames the model delays the sound
-	sign  float32 // whether it turns the sound upside down
-	gain  float32 // in dB, how much louder than a guitar it plays it
+	late  int        // how many frames the model delays the sound
+	sign  float32    // whether it turns the sound upside down
+	gain  [2]float32 // in dB, how much louder than a guitar it plays it, calibrated or not
 	size  int
 	fade  float32 // of the output, which dips while the size changes and rises after Load
 
@@ -76,16 +77,31 @@ func (a *neuralAmpModeler) Load(_ string, data []byte) error {
 		return errors.New("the model is too big: a processor of the pedal cannot play it in time")
 	}
 	a.late, a.sign = model.Delay()
-	a.gain = hears(model)
 	a.model, a.dry = model, signal.NewDelay(a.late+MaxFrames)
+	a.gain = [2]float32{hears(model, pisound-a.captured()), hears(model, 0)}
+	if !(a.gain[1] <= 60) { // it may be no number
+		a.model = nil
+		return errors.New("the model is broken: it is far too loud")
+	}
 	a.settle()
 	return nil
 }
 
+// The dBu of full scale of the pedal and of a usual audio interface.
+const pisound, usual = 1, 12
+
+// captured is the dBu of full scale at the input when the model was made.
+func (a *neuralAmpModeler) captured() float32 {
+	if level, ok := a.model.InputLevel(); ok {
+		return level
+	}
+	return usual
+}
+
 // hears plays noise as low and as loud as a guitar through a model, which it leaves
-// at rest, and returns by how many dB that comes out louder. What a file says of its
-// loudness is about a much louder sound, and many say nothing.
-func hears(model *neural_amp_modeler.Model) float32 {
+// at rest, after a gain, and returns by how many dB that comes out louder. What a file
+// says of its loudness is about a much louder sound, and many say nothing.
+func hears(model *neural_amp_modeler.Model, decibels float32) float32 {
 	const blocks = 32
 	var samples, second [MaxFrames]float32
 	var right []float32
@@ -94,11 +110,12 @@ func hears(model *neural_amp_modeler.Model) float32 {
 	}
 	low, before, after, seed := pole(300, 1), pole(100, 1), pole(100, 1), uint32(1)
 	var in, out float32
+	gain := signal.Gain(decibels)
 	for block := range blocks {
 		for i := range samples {
 			seed = seed*1664525 + 1013904223
 			value, _ := low.Process(0.5 * float32(int32(seed)) / (1 << 31))
-			samples[i] = value
+			samples[i] = value * gain
 			if _, value = before.Process(value); block >= blocks/2 {
 				in += value * value
 			}
@@ -112,7 +129,8 @@ func hears(model *neural_amp_modeler.Model) float32 {
 		}
 	}
 	model.Reset()
-	return min(max(10*float32(math.Log10(float64(max(out, 1e-12)/in))), -40), 40)
+	const strokes = 4 // an amp presses those of a guitar together, which steady noise does not show
+	return max(10*float32(math.Log10(float64(max(out, 1e-12)/in)))-strokes, -40)
 }
 
 func (a *neuralAmpModeler) settle() {
@@ -133,15 +151,12 @@ func (a *neuralAmpModeler) works(knob int, _ bool, knobs func(int) float32) bool
 	if a.model == nil {
 		return false
 	}
-	_, input := a.model.InputLevel()
 	_, output := a.model.OutputLevel()
 	switch knob {
 	case 3:
 		return a.model.Sizes() > 1
-	case 11:
-		return input
 	case 12: // full scale, for what is calibrated
-		return input && choice(knobs(11), 2) == 1 || output && choice(knobs(2), 3) == 2
+		return choice(knobs(11), 2) == 0 || output && choice(knobs(2), 3) == 2
 	case 13, 14:
 		return a.model.Knobs() > knob-13
 	}
@@ -191,9 +206,9 @@ func (a *neuralAmpModeler) play(samples, right, knobs []float32) {
 	}
 	gains := a.gains[:len(samples)]
 	a.gate.gains(gains, samples, samples, []float32{threshold, 4, 0.3, 20, 60, -60})
-	decibels := knobs[0]
-	if level, ok := a.model.InputLevel(); ok && choice(knobs[11], 2) == 1 {
-		decibels += knobs[12] - level
+	decibels, calibrate := knobs[0], choice(knobs[11], 2)
+	if calibrate == 0 {
+		decibels += knobs[12] - a.captured()
 	}
 	input := signal.Gain(decibels)
 	a.tight.aim(signal.HighPass, knobs[9], math.Sqrt2/2, 0)
@@ -216,7 +231,7 @@ func (a *neuralAmpModeler) play(samples, right, knobs []float32) {
 	decibels = knobs[1]
 	switch choice(knobs[2], 3) {
 	case 1:
-		decibels -= a.gain
+		decibels -= a.gain[calibrate]
 	case 2:
 		if level, ok := a.model.OutputLevel(); ok {
 			decibels += level - knobs[12]

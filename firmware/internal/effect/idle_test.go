@@ -23,9 +23,9 @@ func (a *apartSides) ProcessStereo(_, right, _ []float32, _ *Context) {
 	}
 }
 
-// unheard are the knobs that only another sound makes heard: one beside them, or
-// noise, which the test sound has none of.
-var unheard = []string{"level phase", "impulse-response polarity", "hum hiss", "noise-gate threshold"}
+// unheard are the knobs that only another sound makes heard: one beside them,
+// noise, which the test sound has none of, or a model that is driven.
+var unheard = []string{"level phase", "impulse-response polarity", "hum hiss", "noise-gate threshold", "neural-amp-modeler calibrate"}
 
 // The app shows only the knobs that change the sound, so Idle must name those that do
 // not and no others: in mono and in stereo, with each kind of file, and at each choice
