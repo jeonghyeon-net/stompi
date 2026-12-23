@@ -36,6 +36,19 @@ class Link {
     return Link._(ClientTransportConnection.viaSocket(secure), base64.encode(secure.peerCertificate!.sha1));
   }
 
+  /// Tells the pedal something of the app itself: turns.go knows what.
+  Future<void> tell(String path, String secret) => _http
+      .makeRequest([
+        Header.ascii(':method', 'POST'),
+        Header.ascii(':scheme', 'https'),
+        Header.ascii(':authority', 'stompi'),
+        Header.ascii(':path', path),
+        Header.ascii('authorization', secret),
+      ], endStream: true)
+      .incomingMessages
+      .drain<void>()
+      .timeout(const Duration(seconds: 5));
+
   /// Passes a call of the screens on to the pedal, and its answer back. Tells
   /// [met] whether the pedal knows this phone.
   Future<void> forward(HttpRequest request, String secret, void Function(bool) met) async {

@@ -7,18 +7,22 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"io"
 	"log"
 	"math/big"
 	mathematics "math/rand/v2"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 )
 
 // air joins the phones of a test to a pedal: what the pedal sends reaches every
@@ -36,7 +40,7 @@ type mobile struct {
 	sent     chan []byte
 	done     chan struct{}
 	once     sync.Once
-	asleep   bool
+	asleep   atomic.Bool // it keeps what comes until it wakes
 	web      *http.Client
 }
 
@@ -69,9 +73,7 @@ func (a *air) send(data []byte) error {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 	for phone := range a.phones {
-		if !phone.asleep {
-			phone.sent <- append([]byte(nil), data...)
-		}
+		phone.sent <- append([]byte(nil), data...)
 	}
 	return nil
 }
@@ -87,14 +89,16 @@ func newAir(t *testing.T, trust func(string) bool) *air {
 		t.Fatal(err)
 	}
 	air := &air{phones: map[*mobile]bool{}}
+	hello := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		_, _ = io.WriteString(writer, "hello "+request.Header.Get("Authorization"))
+	})
 	air.turns = newTurns(air.send)
 	server := air.server(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if !trust(request.Header.Get("Authorization")) {
 			writer.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		air.met(request)
-		_, _ = io.WriteString(writer, "hello "+request.Header.Get("Authorization"))
+		air.let(hello, writer, request)
 	}), tls.Certificate{Certificate: [][]byte{certificate}, PrivateKey: key})
 	server.ErrorLog = log.New(io.Discard, "", 0)
 	go func() { _ = server.ServeTLS(air, "", "") }()
@@ -128,6 +132,12 @@ func (a *air) connect() *mobile {
 		for {
 			select {
 			case data := <-phone.sent:
+				for phone.asleep.Load() && phone.connected() {
+					select {
+					case <-phone.done:
+					case <-time.After(time.Second):
+					}
+				}
 				_, _ = into.Write(data)
 			case <-phone.done:
 				into.Close()
@@ -146,7 +156,12 @@ func (a *air) connect() *mobile {
 
 func (m *mobile) ask(t *testing.T, secret string) string {
 	t.Helper()
-	request, _ := http.NewRequest(http.MethodPost, "https://stompi/", strings.NewReader(""))
+	return m.call(t, secret, "/")
+}
+
+func (m *mobile) call(t *testing.T, secret, path string) string {
+	t.Helper()
+	request, _ := http.NewRequest(http.MethodPost, "https://stompi"+path, strings.NewReader(""))
 	request.Header.Set("Authorization", secret)
 	answer, err := m.web.Do(request)
 	if err != nil {
@@ -207,9 +222,7 @@ func TestPhoneThatSleepsGivesWay(t *testing.T) {
 		air := newAir(t, friends)
 		anna := air.connect()
 		anna.ask(t, "anna")
-		air.mutex.Lock()
-		anna.asleep = true
-		air.mutex.Unlock()
+		anna.asleep.Store(true)
 		time.Sleep(time.Minute)
 		if air.taken() {
 			t.Fatal("a phone that sleeps keeps the pedal from others")
@@ -225,6 +238,52 @@ func TestPhoneThatSleepsGivesWay(t *testing.T) {
 			t.Error("two phones at once")
 		}
 	})
+}
+
+// An app that is not on the screen may still be awake, or be put to sleep.
+func TestHiddenAppStaysUntilAnotherPhoneComes(t *testing.T) {
+	for _, asleep := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			air := newAir(t, friends)
+			anna := air.connect()
+			for range 3 { // nobody else comes: it goes on at once, on the same connection
+				anna.ask(t, "anna")
+				if answer := anna.call(t, "anna", "/hidden"); answer != "" {
+					t.Fatal(answer)
+				}
+				anna.asleep.Store(asleep)
+				if air.taken() {
+					t.Fatal("a hidden app keeps the pedal from others")
+				}
+				time.Sleep(3 * time.Hour)
+				if air.taken() || !anna.connected() {
+					t.Fatal("a hidden app was sent away, or took the pedal again by itself")
+				}
+				anna.asleep.Store(false)
+				time.Sleep(time.Second)
+				back := time.Now()
+				anna.call(t, "anna", "/shown")
+				if answer := anna.ask(t, "anna"); answer != "hello anna" || time.Since(back) > time.Second {
+					t.Fatalf("%s after %v", answer, time.Since(back))
+				}
+				if !air.taken() {
+					t.Fatal("the app is on the screen, but does not keep the pedal")
+				}
+				if ben := air.connect(); ben.connected() {
+					t.Fatal("another phone took the pedal from one in use")
+				}
+			}
+			anna.call(t, "anna", "/hidden")
+			anna.asleep.Store(asleep)
+			ben := air.connect()
+			if answer := ben.ask(t, "ben"); answer != "hello ben" {
+				t.Fatal(answer)
+			}
+			if anna.connected() || !air.taken() {
+				t.Error("two phones at once")
+			}
+		})
+	}
 }
 
 func TestStrangerGivesWay(t *testing.T) {
@@ -317,10 +376,88 @@ func TestAdvertisementFits(t *testing.T) {
 	if err != nil || len(first) > 31 || len(answer) > 31 {
 		t.Fatalf("%d and %d bytes, %v", len(first), len(answer), err)
 	}
-	if end := string(first[len(first)-7:]); end != "\xff\xff\x01\x23\xab\xcd\x01" {
+	if end := string(first[len(first)-8:]); end != "\xff\xff\x01\x23\xab\xcd\x01"+string([]byte{check(name)}) {
 		t.Errorf("% x", end)
+	}
+	if check("Stage") != 0xde || check("작업실") != 0xca { // control/test/pedals_test.dart has the same
+		t.Errorf("%#x %#x", check("Stage"), check("작업실"))
 	}
 	if string(answer[2:]) != name || int(answer[0]) != len(name)+1 {
 		t.Errorf("% x", answer)
 	}
+}
+
+// chip is a chip that advertises, as strict as the specification.
+type chip struct {
+	sync.Mutex
+	on        bool
+	kind      byte
+	told      string
+	refusals  int
+	refuseAll bool
+}
+
+func (c *chip) command(code uint16, data []byte) error {
+	c.Lock()
+	defer c.Unlock()
+	switch {
+	case c.refuseAll, code == setAdvertisingKind && c.on:
+		c.refusals++
+		return errors.New("command disallowed")
+	case code == setAdvertising:
+		c.on = data[0] == 1
+	case code == setAdvertisingKind:
+		c.kind = data[4]
+	case code == setAdvertisement:
+		c.told = string(data[1 : 1+data[0]])
+	}
+	return nil
+}
+
+func TestAdvertisingFollowsThePhones(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		log.SetOutput(io.Discard)
+		defer log.SetOutput(os.Stderr)
+		air, chip, names := newAir(t, friends), &chip{}, make(chan *proto.IdentityState)
+		context, stop := context.WithCancel(t.Context())
+		defer stop()
+		go air.advertise(context, names, func(what advertisement) error { return what.tell(chip.command) })
+		expect := func(when string, kind byte, name string) {
+			t.Helper()
+			time.Sleep(1500 * time.Millisecond)
+			chip.Lock()
+			defer chip.Unlock()
+			manufacturer, _ := advertisement{id: "0123abcd", name: name, taken: kind != 0}.manufacturer()
+			if !chip.on || chip.kind != kind || !strings.HasSuffix(chip.told, string(manufacturer)) {
+				t.Errorf("%s: on %v, kind %d, % x", when, chip.on, chip.kind, chip.told)
+			}
+		}
+		const connectable, visible = 0, 2
+		names <- &proto.IdentityState{Id: "0123abcd", Name: "Stage"}
+		expect("free", connectable, "Stage")
+		chip.Lock()
+		chip.on = false // as after every connection
+		chip.Unlock()
+		anna := air.connect()
+		anna.ask(t, "anna")
+		expect("in use", visible, "Stage")
+		names <- &proto.IdentityState{Id: "0123abcd", Name: "Living room"}
+		expect("renamed", visible, "Living room")
+		chip.Lock()
+		chip.refuseAll = true
+		chip.Unlock()
+		anna.call(t, "anna", "/hidden")
+		time.Sleep(time.Minute)
+		chip.Lock()
+		if chip.refusals < 60 {
+			t.Error("it gave up after", chip.refusals)
+		}
+		chip.refuseAll = false
+		chip.Unlock()
+		expect("hidden", connectable, "Living room")
+		anna.call(t, "anna", "/shown")
+		expect("shown", visible, "Living room")
+		anna.Close()
+		expect("free again", connectable, "Living room")
+	})
 }

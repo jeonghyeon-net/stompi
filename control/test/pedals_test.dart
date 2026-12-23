@@ -33,7 +33,7 @@ class Pedal {
   bool get taken => line != null && line!.met;
 
   /// No other phone can connect. One that has just come has some time to show who it is.
-  bool get closed => line != null && (line!.met || line!.age.elapsed < second * 8);
+  bool get closed => line != null && !line!.hidden && (line!.met || line!.age.elapsed < second * 8);
 
   void off() {
     on = false;
@@ -59,7 +59,7 @@ class Line {
   final Pedal pedal;
   final Completer<void> end = Completer();
   final Stopwatch age = Stopwatch()..start();
-  bool met = false;
+  bool met = false, hidden = false;
 
   void cut() {
     if (pedal.line == this) pedal.line = null;
@@ -78,8 +78,14 @@ class Air implements Radio {
   bool deaf = false;
   int scans = 0;
 
-  /// How long it takes from the connection until both can speak.
-  Duration setup = const Duration(milliseconds: 5);
+  /// The name that the phone gives when a packet has none: it read that while it was connected.
+  String remembered = 'StomPi';
+
+  /// How many packets come without the id of the pedal.
+  int bare = 0;
+
+  /// How long it takes from the connection until both can speak, and to close it.
+  Duration setup = const Duration(milliseconds: 5), farewell = Duration.zero;
 
   @override
   Stream<Sighting> scan() {
@@ -93,17 +99,18 @@ class Air implements Radio {
         if (deaf || !works) return;
         final pedal = room[turn++ % room.length];
         if (!pedal.on || pedal.old && pedal.line != null) return;
-        final tells = pedal.old
+        final tells = pedal.old || bare > 0 && bare-- > 0
             ? <int>[]
             : [
                 for (var at = 0; at < 8; at += 2) int.parse(pedal.id.substring(at, at + 2), radix: 16),
                 pedal.closed ? 1 : 0,
+                Sighting.check(pedal.name),
               ];
         // the name comes in every second packet only
         found.add(
           Sighting.heard(
             '$phone ${pedal.id}',
-            turn % 4 < 2 ? pedal.name : '',
+            turn % 4 < 2 || pedal.old ? pedal.name : remembered,
             -50 - room.indexOf(pedal),
             tells,
           ),
@@ -139,6 +146,7 @@ class Air implements Radio {
       end: end.future,
       close: () async {
         over = true;
+        await Future.delayed(farewell);
         line?.cut();
       },
     );
@@ -152,6 +160,12 @@ class Wire implements Link {
 
   @override
   String get id => line.pedal.key;
+
+  @override
+  Future<void> tell(String path, String secret) async {
+    await Future.delayed(const Duration(milliseconds: 5));
+    if (line.pedal.trusted.contains(secret)) line.hidden = path == '/hidden';
+  }
 
   @override
   Future<void> forward(HttpRequest request, String secret, void Function(bool) met) async {
@@ -205,6 +219,17 @@ class Phone {
     phone._page = Timer.periodic(second, (_) => phone.call('/stompi.Rig/Follow').ignore());
     addTearDown(phone.stop);
     return phone;
+  }
+
+  /// The app leaves the screen, and its page cannot call any more.
+  void hide() {
+    pedals.show(false);
+    _page?.cancel();
+  }
+
+  void show() {
+    pedals.show(true);
+    _page = Timer.periodic(second, (_) => call('/stompi.Rig/Follow').ignore());
   }
 
   Future<void> stop() async {
@@ -486,18 +511,123 @@ void main() {
     await until(() async => stage.taken, most: 6);
   });
 
-  test('lets the pedal go when the app is not on the screen', () async {
+  test('keeps the pedal while the app is not on the screen and nobody else comes', () async {
     final phone = await Phone.start([stage, studio], kept: await friend(last: stage));
+    phone.air.setup = second * 3;
     await until(() async => stage.taken);
-    phone.pedals.show(false);
-    await seconds(30);
-    expect(stage.taken, true, reason: 'a glance at another app');
-    await until(() async => stage.line == null, most: 45);
+    final connections = stage.connections, scans = phone.air.scans;
+    for (final away in [5, 70, 300]) {
+      phone.hide();
+      await seconds(away);
+      expect((stage.line?.hidden, stage.closed), (true, false), reason: 'another phone could have it');
+      final back = Stopwatch()..start();
+      phone.show();
+      expect(await phone.call('/stompi.Rig/Watch'), HttpStatus.ok, reason: 'back after $away seconds');
+      expect(back.elapsed, lessThan(second * 2));
+      await until(() async => stage.closed, most: 3);
+    }
+    expect((stage.connections, phone.air.scans), (connections, scans));
+  });
+
+  test('gives the pedal to another phone while the app is not on the screen', () async {
+    final memories = [await friend(last: stage), await friend(last: stage)];
+    final anna = await Phone.start([stage], kept: memories.first);
+    await until(() async => stage.taken);
+    final ben = await Phone.start([stage], name: 'ben', kept: memories.last);
+    await seconds(12);
+    expect((await anna.connected(), await ben.connected()), (stage.id, null));
+    anna.hide();
+    await until(() async => await ben.connected() == stage.id, most: 6);
+    await until(() async => stage.taken);
+    final line = stage.line;
+    await seconds(20);
+    ben.hide();
+    await seconds(80);
+    expect(stage.line, line, reason: 'two that are not on the screen do not take it from each other');
+    anna.show();
+    await until(() async => await anna.connected() == stage.id, most: 6);
+    ben.show();
+    await until(() async => (await ben.list())['choose'], most: 10);
+    expect(await anna.connected(), stage.id);
+  });
+
+  test('looks for the pedal only for a while when the app is not on the screen', () async {
+    final phone = await Phone.start([stage], kept: await friend(last: stage));
+    await until(() async => stage.taken);
+    phone.hide();
+    stage.off();
+    await seconds(20);
+    stage.on = true;
+    await until(() async => stage.line?.hidden ?? false, most: 6);
+    stage.off();
+    await seconds(60);
     final scans = phone.air.scans;
-    await seconds(30);
-    expect((stage.line, studio.line, phone.air.scans), (null, null, scans));
-    phone.pedals.show(true);
+    stage.on = true;
+    await seconds(40);
+    expect((stage.line, phone.air.scans), (null, scans));
+    phone.show();
     await until(() async => stage.taken, most: 5);
+  });
+
+  test('comes back to the pedal that it is just leaving', () async {
+    final phone = await Phone.start([stage, studio], kept: await friend(last: stage));
+    phone.air.farewell = second;
+    await until(() async => stage.taken);
+    await until(() async => (await phone.list())['pedals'].every((pedal) => pedal['here'] == true));
+    expect(await phone.choose(studio), HttpStatus.ok);
+    expect(await phone.choose(stage), HttpStatus.ok);
+    await until(() async => await phone.connected() == null, most: 3);
+    await until(() async => stage.taken, most: 6);
+    await seconds(10);
+    expect((await phone.connected(), studio.line), (stage.id, null));
+  });
+
+  test('stays with a new pedal that the user chose', () async {
+    final kept = await friend(last: stage);
+    stage.off();
+    final phone = await Phone.start([neighbor, stage], kept: kept);
+    await until(() async => await phone.connected() == neighbor.id, most: 12);
+    expect(await phone.choose(neighbor), HttpStatus.ok);
+    stage.on = true;
+    await seconds(15);
+    expect(await phone.connected(), neighbor.id);
+    neighbor.pairing = true;
+    await until(() async => neighbor.taken);
+    await phone.choose(stage);
+    await until(() async => stage.taken);
+  });
+
+  test('a packet without the id does not make a second pedal', () async {
+    final phone = await Phone.start([stage]);
+    phone.air.bare = 1;
+    await until(() async => await phone.connected() == stage.id, most: 8);
+    phone.air.bare = 40;
+    for (var look = 0; look < 12; look++) {
+      final list = await phone.list();
+      expect((list['pedals'].single['id'], list['choose']), (stage.id, false));
+      await seconds(1);
+    }
+    expect(phone.air.bare, 0);
+  });
+
+  test('a name that the phone remembers does not hide the new one', () async {
+    final phone = await Phone.start([stage], kept: await friend(last: stage));
+    await until(() async => stage.taken);
+    phone.air.remembered = 'Stage';
+    stage.name = 'Living room';
+    // the list is not open: the app listens by itself after the change
+    await phone.call('/stompi.Identity/Rename');
+    await seconds(3);
+    for (var look = 0; look < 30; look++) {
+      expect((await phone.names()).first, 'Living room');
+      expect(phone.kept.all['pedals'], contains('Living room'));
+      await Future.delayed(const Duration(milliseconds: 7));
+    }
+  });
+
+  test('checks a name as the pedal does', () {
+    // firmware/internal/bluetooth-low-energy/turns_test.go has the same
+    expect((Sighting.check('Stage'), Sighting.check('작업실')), (0xde, 0xca));
   });
 
   test('a new name shows, and stays when the pedal is off', () async {

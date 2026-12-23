@@ -20,8 +20,9 @@ const (
 	// to show that the pedal knows it. Two that come at once would otherwise send
 	// each other away again and again.
 	grace = 8 * time.Second
-	// forgotten is when a phone that does not answer is let go in any case.
-	forgotten = 10 * time.Minute
+	// forgotten is when a phone that does not answer is let go in any case. Until
+	// then an app that comes back to the screen goes on at once.
+	forgotten = 24 * time.Hour
 )
 
 // phone is the connection to one.
@@ -32,7 +33,8 @@ type phone interface {
 
 // turns lets one phone after the other speak with the pedal. One that is known
 // and awake keeps its turn, and so does one that has just come. One that sleeps in
-// a pocket, or that the pedal does not know, gives way to the next.
+// a pocket, whose app is not on the screen, or that the pedal does not know, stays
+// connected too, but gives way to the next.
 type turns struct {
 	phones  chan net.Conn
 	send    func([]byte) error // to the phone
@@ -48,6 +50,7 @@ type turn struct {
 	phone    phone
 	received chan []byte
 	known    bool
+	hidden   bool // the app is not on the screen
 	came     time.Time
 	heard    time.Time
 }
@@ -61,7 +64,7 @@ func (t *turn) stays() bool {
 	case <-t.phone.Done():
 		return false
 	default:
-		return time.Since(t.came) < grace || t.known && time.Since(t.heard) < patience
+		return !t.hidden && (time.Since(t.came) < grace || t.known && time.Since(t.heard) < patience)
 	}
 }
 
@@ -168,14 +171,26 @@ func (t *turns) answer(mine *turn, data []byte) error {
 	return t.send(data)
 }
 
-// met notes that the pedal knows the phone that a request came from.
-func (t *turns) met(request *http.Request) {
-	mine, _ := request.Context().Value(turn{}).(*turn)
-	t.mutex.Lock()
-	defer t.mutex.Unlock()
-	if mine != nil && !mine.known {
+// let answers a request of a phone that the pedal knows. The app itself, and not its
+// page, tells when it leaves the screen and when it is back.
+func (t *turns) let(next http.Handler, writer http.ResponseWriter, request *http.Request) {
+	const hidden, shown = "/hidden", "/shown"
+	path := request.URL.Path
+	if mine, _ := request.Context().Value(turn{}).(*turn); mine != nil {
+		t.mutex.Lock()
+		before := mine.stays()
 		mine.known = true
-		t.change()
+		if path == hidden || path == shown {
+			mine.hidden = path == hidden
+		}
+		changed := mine.stays() != before
+		t.mutex.Unlock()
+		if changed {
+			t.change()
+		}
+	}
+	if path != hidden && path != shown {
+		next.ServeHTTP(writer, request)
 	}
 }
 

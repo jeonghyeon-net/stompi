@@ -30,7 +30,9 @@ func New() *Bluetooth { return &Bluetooth{} }
 // receive. The database holds the phones and the controller it knows.
 func (b *Bluetooth) Start(database *kv.DB, identity *identity.Identity, handler http.Handler, receive func(midi.Message)) error {
 	b.database, b.identity = database, identity
-	adapter, err := bluetooth.Open(bluetooth.Config{Name: identity.Get().Name})
+	// A phone that was connected remembers this name, which cannot change while the
+	// pedal runs. The one that the user gave is only in what the pedal advertises.
+	adapter, err := bluetooth.Open(bluetooth.Config{Name: "StomPi"})
 	if err != nil {
 		return err
 	}

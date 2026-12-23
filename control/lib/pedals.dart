@@ -20,16 +20,19 @@ class Sighting {
   });
 
   /// Reads what follows the number of the company in what the pedal tells:
-  /// firmware/internal/bluetooth-low-energy/advertisement.go writes it.
-  factory Sighting.heard(String address, String name, int strength, List<int> tells) => tells.length < 5
+  /// firmware/internal/bluetooth-low-energy/advertisement.go writes it. A name that
+  /// is not the one it was written for is one that the phone remembers.
+  factory Sighting.heard(String address, String name, int strength, List<int> tells) => tells.length < 6
       ? Sighting(address: address, id: '$before$address', name: name, strength: strength)
       : Sighting(
           address: address,
           id: [for (final part in tells.take(4)) part.toRadixString(16).padLeft(2, '0')].join(),
-          name: name,
+          name: check(name) == tells[5] ? name : '',
           strength: strength,
           taken: tells[4] != 0,
         );
+
+  static int check(String name) => utf8.encode(name).fold(0, (sum, part) => (31 * sum + part) & 0xff);
 
   /// Begins the id of a pedal whose program is from before pedals had one.
   static const before = 'before-';
@@ -41,6 +44,9 @@ class Sighting {
 
   /// In dBm: -40 is beside the phone, -90 is far away.
   final int strength;
+
+  /// How the pedal would be called with a program from before.
+  String get old => '$before$address';
 
   /// A phone uses it, so no other one can connect.
   final bool taken;
@@ -103,7 +109,8 @@ class Pedals {
   /// and after which a scan that hears nothing starts anew.
   static const glance = 10, deaf = 20;
 
-  /// Seconds after the app left the screen until the pedal is free for others.
+  /// Seconds after the app left the screen until it stops looking for a pedal. One
+  /// that it has it keeps, until another phone comes for it.
   static const idle = 60;
 
   final Radio _radio;
@@ -123,6 +130,7 @@ class Pedals {
   int _missed = 0; // attempts in a row after which the pedal did not know this phone
   int _again = 0; // when the next one may begin
   int? _hidden; // since when the app is not on the screen
+  bool _yielded = false; // to another phone since then
   String? _wanted;
   StreamSubscription<Sighting>? _scan;
   bool _silent = false; // Bluetooth is off, or not allowed
@@ -131,20 +139,31 @@ class Pedals {
   Link? _link;
   bool? _met; // the pedal knows this phone, once it answered
   Completer<void> _leave = Completer();
+  Future<void> _told = Future.value(); // the pedal knows whether the app is on the screen
 
   /// Runs until the timer is cancelled. A test has shorter seconds.
   Timer run([Duration second = const Duration(seconds: 1)]) => Timer.periodic(second, (_) => _tick());
 
-  /// Tells whether the app is on the screen. Without it nobody needs the pedal.
+  /// Tells whether the app is on the screen. Without it the pedal is free for others.
   void show(bool shown) {
+    if (shown == (_hidden == null)) return;
     if (shown && _rests) {
       _seen.clear();
       _searched = 0;
     }
-    _hidden = shown ? null : _hidden ?? _now;
+    _hidden = shown ? null : _now;
+    _yielded = false;
+    _tell();
   }
 
-  bool get _rests => _now - (_hidden ?? _now) >= idle;
+  /// Tells the pedal the same, one after the other: it answers calls in any order.
+  void _tell() {
+    final link = _link, id = _current, path = _hidden == null ? '/shown' : '/hidden';
+    if (link == null || id == null) return;
+    _told = _told.then((_) => link.tell(path, _secret(link, id))).catchError((_) {});
+  }
+
+  bool get _rests => _yielded || _now - (_hidden ?? _now) >= idle;
 
   void _tick() {
     _now++;
@@ -172,8 +191,13 @@ class Pedals {
   void _hear(Sighting pedal) {
     _silent = false;
     _heard = _now;
+    if (pedal.id != pedal.old) {
+      _seen.remove(pedal.old);
+      if (_wanted == pedal.old) _wanted = pedal.id; // it got a new program
+    } else if (_around.any((other) => other.address == pedal.address && other.id != pedal.id)) {
+      return; // a packet without the id
+    }
     _seen[pedal.id] = (pedal, _now);
-    if (_wanted == '${Sighting.before}${pedal.address}') _wanted = pedal.id; // it got a new program
     // the name comes in a packet of its own, which may be missing
     if (pedal.name.isNotEmpty && _called[pedal.id] != pedal.name) {
       _called[pedal.id] = pedal.name;
@@ -190,14 +214,15 @@ class Pedals {
   Sighting? _find(String? id) => _around.where((pedal) => pedal.id == id).firstOrNull;
 
   void _decide() {
-    if (_rests) return _part();
     final wanted = _find(_wanted);
     if (_current != null) {
       // a pedal that does not know this phone was only the best guess
       if (_met == false && wanted != null && !wanted.taken && _wanted != _current) _part();
       return;
     }
-    if (_now < _again) return;
+    // two apps that are not on the screen would take it from each other
+    if (_hidden != null && wanted != null && wanted.taken) _yielded = true;
+    if (_rests || _now < _again) return;
     if (wanted != null) {
       if (!wanted.taken) _visit(wanted).ignore();
     } else if (_searched >= _wait) {
@@ -224,6 +249,8 @@ class Pedals {
           Future.any([step, over.then((_) => throw const SocketException.closed())]);
       await unlessOver(connection.ready);
       _link = await unlessOver(_open(connection));
+      _told = Future.value();
+      if (_hidden != null) _tell();
       await over;
     } catch (_) {
       // it is tried again when it is heard again
@@ -297,15 +324,19 @@ class Pedals {
     };
   }
 
-  /// Goes to another pedal, and returns whether it is there.
+  /// Goes to a pedal, and returns whether it is there. That may be the one that the
+  /// app is just leaving, or the one that it has taken by itself, and then stays with.
   bool choose(String id) {
-    if (id == _current) return true;
     final pedal = _find(id);
-    if (pedal == null || pedal.taken) return false;
+    if (id != _current && (pedal == null || pedal.taken)) return false;
     _wanted = id;
     _wait = patience;
     _missed = _again = 0;
-    _current == null ? _decide() : _part();
+    if (_current == null) {
+      _decide();
+    } else if (_current != id) {
+      _part();
+    }
     return true;
   }
 
@@ -340,6 +371,7 @@ class Pedals {
       } else if (meant != null && meant != id) {
         response.statusCode = HttpStatus.conflict; // the page still shows another one
       } else {
+        if (path == '/stompi.Identity/Rename') _looked = _now; // the new name is heard, and kept
         await link.forward(request, _secret(link, id), (met) => _meet(link, met));
         return true;
       }
