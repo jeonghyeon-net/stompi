@@ -110,6 +110,7 @@ type motion struct {
 	loud          follower
 	oscillator    oscillator
 	amount, depth signal.Smooth
+	wave          float32 // where the oscillator has the filter
 }
 
 func motionKnobs(envelope, attack, decay, depth, rate float32) []Parameter {
@@ -135,13 +136,16 @@ func (m *motion) aim(knobs []float32, context *Context) float32 {
 }
 
 // next returns where the filter is against its rest: 1 is as far as the
-// envelope takes it, and the oscillator swings by half as much each way. A stroke that
-// opens the filter lifts the oscillator to its top as well, so that every note is heard,
-// wherever that was.
+// envelope takes it, and the oscillator swings by half as much each way.
 func (m *motion) next(sample float32, knobs []float32, frequency float32) float32 {
-	amount, swing, wave := m.amount.Next(knobs[0]/100), m.gesture.next(sample), signal.Sine(m.oscillator.next(frequency))
-	wave += min(max(2.5*amount, 0), 1) * swing * (1 - wave)
-	return amount*swing + 0.5*m.depth.Next(knobs[3]/100)*wave
+	m.wave = 0.5 * m.depth.Next(knobs[3]/100) * signal.Sine(m.oscillator.next(frequency))
+	return m.amount.Next(knobs[0]/100)*m.gesture.next(sample) + m.wave
+}
+
+// lift is how far a stroke that opens the filter has to take the oscillator to its top, so
+// that every note is heard, wherever that was.
+func (m *motion) lift() float32 {
+	return min(max(2.5*m.amount.Value, 0), 1) * m.swing * (0.5*m.depth.Value - m.wave)
 }
 
 // audible returns how loud a level is, in octaves, down to what is hardly heard.

@@ -23,7 +23,7 @@ func init() {
 		}
 		parameters = append(parameters, Parameter{Name: "band" + strconv.Itoa(i+1), Title: title, Unit: "dB", Min: -16, Max: 16, Default: smile[i]})
 	}
-	parameters = append(parameters, Parameter{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 9, Default: -4})
+	parameters = append(parameters, Parameter{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 5, Default: -4})
 	register(&Kind{Name: "graphic-equalizer", Title: "Graphic Equalizer", Group: "equalizer",
 		About:      "Eight sliders from the lowest string to the air",
 		Parameters: parameters, New: func() Block { return &graphic{level: signal.Smooth{Value: 1}} }})

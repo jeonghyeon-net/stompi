@@ -13,7 +13,7 @@ func init() {
 		Parameters: []Parameter{
 			percentKnob("body", "Body", 0, 75),
 			{Name: "size", Title: "Size", Unit: "%", Min: 40, Max: 200, Default: 100, Log: true},
-			percentKnob("scoop", "Scoop", 0, 60),
+			percentKnob("scoop", "Scoop", 0, 28),
 			{Name: "top", Title: "Top", Unit: "dB", Min: -12, Max: 15, Default: 5},
 			percentKnob("enhance", "Enhance", 0, 65),
 			percentKnob("mix", "Mix", 0, 100),
@@ -137,7 +137,7 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		side.low.aim(signal.HighPass, 90/size, 0.9, 0)
 		side.air.aim(signal.Bell, 102/size, 4, 0.08*knobs[0])
 		side.chest.aim(signal.Bell, 190/size, 2.5, 0.16*knobs[0])
-		side.scoop.aim(signal.Bell, 540/size, 0.8, -0.08*knobs[2])
+		side.scoop.aim(signal.Bell, 540/size, 0.8, -0.17*knobs[2])
 		side.top.aim(signal.HighShelf, 2200, 0.5, knobs[3])
 		// the size of a wave has twice its pitch
 		side.over.Up(doubled, high)

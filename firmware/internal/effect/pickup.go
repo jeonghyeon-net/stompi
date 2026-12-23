@@ -14,7 +14,7 @@ func init() {
 			switchKnob("from", "Your pickup", 0, "single coil", "humbucker"),
 			switchKnob("to", "Becomes", 5, names...),
 			percentKnob("tone", "Tone", 0, 100),
-			{Name: "cable", Title: "Cable", Unit: "m", Min: 1, Max: 60, Default: 4, Log: true},
+			{Name: "cable", Title: "Cable", Unit: "m", Min: 1, Max: 80, Default: 4, Log: true},
 			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12},
 		}})
 }
@@ -38,7 +38,7 @@ var (
 		{"neck single coil", 2.4, 0.11, 6, 1500, -7, 1, -3},
 		{"fat single coil", 9, 0.3, -3, 1300, 8, 0, -1},
 		{"bridge humbucker", 7, 0.2, -2, 650, 11, -9, -5},
-		{"neck humbucker", 5, 0.2, 8, 1600, -10, -8, -4.5},
+		{"neck humbucker", 5, 0.2, 10, 2100, -13, -7, -6.2},
 		{"out of phase", 1.3, 0.11, -20, 1100, 5, 3, 4},
 		{"active", 1.2, 0.05, 5, 2000, 11, 3, -4},
 	}
@@ -70,14 +70,14 @@ func (p *pickup) Process(samples, knobs []float32, _ *Context) {
 	p.middle.aim(signal.Bell, to.middle, 0.7, to.bell-from.bell)
 	p.high.aim(signal.HighShelf, 2500, 0.6, to.high-from.high)
 	filtered(samples, &p.low, &p.middle, &p.high)
-	p.level.Scale(samples, signal.Gain(knobs[4]+to.level+from.level-4*(1-parts[4])*(1-parts[4])))
+	p.level.Scale(samples, signal.Gain(knobs[4]+to.level+from.level+4*(1-parts[4])*(3*parts[4]-1)))
 }
 
 // circuit is what a coil under its load divides its sound by, a polynomial: with
 // the capacity of its own and of the cable, in millionths of a farad, and the tone knob
 // from 0 to 1.
 func circuit(henries, megohms, tone, cable float32) [3]float32 {
-	const wire, dark = 0.008, 0.022 // megohms of the wire, and the capacitor of the tone
+	const wire, dark = 0.008, 0.033 // megohms of the wire, and the capacitor of the tone
 	own := 0.00012 + 0.00016*cable
 	capacity, across, knob := own, 1/megohms, 0.5*tone*tone*tone*tone*tone
 	for range 3 { // what the tone knob and its capacitor are at the resonance
