@@ -120,7 +120,7 @@ const accept = (session: { access_token: string; refresh_token: string; expires_
 export async function signIn(show: (code: Code) => void, signal: AbortSignal) {
   const answer = await form("device_authorization", {});
   if (!answer.ok) throw new Problem(resting);
-  const code = await answer.json();
+  const code = await read(answer);
   show({ user_code: code.user_code, address: code.verification_uri_complete });
   let pause = code.interval ?? 5;
   for (const end = Date.now() + code.expires_in * 1000; Date.now() < end; ) {
@@ -130,10 +130,10 @@ export async function signIn(show: (code: Code) => void, signal: AbortSignal) {
     const next = await form("token", { grant_type, device_code: code.device_code }).catch(() => undefined);
     const body = await next?.json().catch(() => undefined);
     if (signal.aborted) return;
-    if (next?.ok) return accept(body);
+    if (next?.ok && body) return accept(body);
     if (body?.error === "slow_down") pause += 5;
     else if (body?.error === "access_denied") throw new Problem("TONE3000 did not let StomPi in. Try again.");
-    else if (body?.error === "expired_token") break;
+    else if (body?.error === "expired_token" || body?.error === "invalid_grant") break;
   }
   throw new Problem("The code is too old. Try again.");
 }
@@ -163,18 +163,25 @@ export async function token() {
   return now.access;
 }
 
-async function call<Answer>(path: string, method = "GET", body?: unknown): Promise<Answer> {
+async function call<Answer>(path: string, method = "GET", body?: unknown, last = false): Promise<Answer> {
   const headers: Record<string, string> = {};
-  if (session()) headers.Authorization = `Bearer ${await token()}`;
+  const key = session() && (await token());
+  if (key) headers.Authorization = `Bearer ${key}`;
   if (body) headers["Content-Type"] = "application/json";
   const answer = await web(api + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   if (answer.status === 401) {
+    if (key && !last) {
+      if (session()?.access === key) await renew(); // unless another call did
+      return call(path, method, body, true);
+    }
     keep();
     throw new Problem("Sign in to TONE3000 first.");
   }
   if (answer.status === 429) throw new Problem("TONE3000 needs a rest. Wait a minute, and try again.");
   if (answer.status >= 500) throw new Problem(resting);
   if (answer.status === 404) throw new Problem("This tone is no longer on TONE3000.");
+  if (answer.status === 403) throw new Problem("This is private on TONE3000.");
+  if (answer.status === 422) throw new Problem("There is nothing to hear in the recording. Choose another one.");
   if (!answer.ok) throw new Problem("TONE3000 could not do that. Try again later.");
   if (answer.status === 204) return undefined as Answer;
   return read(answer);
@@ -269,14 +276,20 @@ const byGear = async (wanted: Search, page: number, ask: (gear: string, page: nu
   const all = await together(wanted.gears.length ? wanted.gears : [""], page, ask);
   return { ...all, data: all.data.filter((tone) => fits(tone, wanted)) };
 };
+/** A list of the ten best, which has no more pages. */
+const ten = async (path: string, gear = "") => ({
+  ...(await get<{ data: Tone[] }>(path, { gear })),
+  page: 1,
+  total: 10,
+  total_pages: 1,
+});
 /** What everybody plays now, which needs no account. */
-export const trending = (wanted: Search) =>
-  byGear(wanted, 1, async (gear) => ({
-    ...(await get<{ data: Tone[] }>("/tones/trending", { gear })),
-    page: 1,
-    total: 10,
-    total_pages: 1,
-  }));
+export const trending = (wanted: Search) => byGear(wanted, 1, (gear) => ten("/tones/trending", gear));
+/** What was published last. */
+export const latest = async (wanted: Search) => {
+  const all = await ten("/tones/latest");
+  return { ...all, data: all.data.filter((tone) => fits(tone, wanted)) };
+};
 export const mine = (list: string, wanted: Search, page: number) =>
   byGear(wanted, page, (gear, page) =>
     get<Page<Tone>>(`/tones/${list}`, { gear, query: wanted.query, page, page_size: 25 }),

@@ -20,6 +20,7 @@ export const nothing: Search = {
 };
 export const feeds: Record<string, string> = {
   search: "All",
+  latest: "New",
   creators: "Creators",
   favorited: "Liked",
   downloaded: "Downloaded",

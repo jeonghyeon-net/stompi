@@ -199,6 +199,12 @@ export const web: typeof fetch = async (request, options) => {
     return answer({
       data: mode("nothing") ? [] : list.filter(({ gear }) => [gear, ""].includes(of("gear"))).slice(0, 10),
     });
+  if (id === "latest")
+    return answer({
+      data: list
+        .toSorted((one, other) => (other.published_at ?? "").localeCompare(one.published_at ?? ""))
+        .slice(0, 10),
+    });
   const creators = [...new Map(list.map(({ user }) => [user.username, user])).values()].map((user) => ({
     ...user,
     tones_count: 12,

@@ -14,7 +14,7 @@ import { change, feed, feeds, filter, setFeed, unseen } from "./search";
 import { wifiState } from "./state";
 import { editing, open, setPicking, setStore, setTrail, store, trail, waiting } from "./store";
 import { Bone, Card, Detail } from "./tone";
-import { type Creator, creators, mine, search, signedIn, type Tone, trending } from "./tone3000";
+import { type Creator, creators, latest, mine, search, signedIn, type Tone, trending } from "./tone3000";
 import { chain } from "./turn";
 import "./tones.css";
 
@@ -169,7 +169,8 @@ function Browse() {
   const load = unseen((page) => {
     const wanted = { ...filter(), sort: sort() };
     if (!signedIn()) return trending(wanted);
-    return feed() === "search" ? search(wanted, page) : mine(feed(), wanted, page);
+    if (feed() === "search") return search(wanted, page);
+    return feed() === "latest" ? latest(wanted) : mine(feed(), wanted, page);
   });
   return (
     <>
@@ -247,6 +248,7 @@ function Browse() {
 const icons: Record<string, string> = { favorited: "heart", downloaded: "download", created: "person" };
 const nothingIn: Record<string, string> = {
   search: "Nothing found. Try other words or fewer filters.",
+  latest: "There is nothing new now.",
   favorited: "Tones that you give a heart on TONE3000 are here.",
   downloaded: "Tones that you got from TONE3000 are here.",
   created: "Tones that you share on TONE3000 are here.",
