@@ -363,32 +363,35 @@ func TestSag(t *testing.T) {
 	for _, name := range saggers {
 		kind := Find(name)
 		normal := kind.Parameters[slices.IndexFunc(kind.Parameters, func(p Parameter) bool { return p.Name == "sag" })].Default
-		for _, by := range []float32{-9, 0, 9} {
-			in := turnedUp(strummed(3, 3), by)
-			sagged := func(sag float32) []float64 {
-				return levels(play(kind.New(), kind, in, with(kind, map[string]float32{"sag": sag})))
-			}
-			stiff := sagged(0)
-			// how far it falls behind a stiff supply, against where both end
-			fall := func(sag float32) (deepest, later float64) {
-				var behind []float64
-				for i, level := range sagged(sag) {
-					behind = append(behind, stiff[i]-level)
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for _, by := range []float32{-9, 0, 9} {
+				in := turnedUp(strummed(3, 3), by)
+				sagged := func(sag float32) []float64 {
+					return levels(play(kind.New(), kind, in, with(kind, map[string]float32{"sag": sag})))
 				}
-				rest := average(behind[150:200])
-				return slices.Max(behind[3:100]) - rest, average(behind[45:55]) - rest
+				stiff := sagged(0)
+				// how far it falls behind a stiff supply, against where both end
+				fall := func(sag float32) (deepest, later float64) {
+					var behind []float64
+					for i, level := range sagged(sag) {
+						behind = append(behind, stiff[i]-level)
+					}
+					rest := average(behind[150:200])
+					return slices.Max(behind[3:100]) - rest, average(behind[45:55]) - rest
+				}
+				shallow, _ := fall(normal / 2)
+				usual, back := fall(normal)
+				deep, _ := fall(100)
+				t.Logf("%-12s %+3v dB: falls by %.1f, %.1f and %.1f dB, and by %.1f dB half a second later", name, by, shallow, usual, deep, back)
+				if usual < 2.5 || usual > 5.2 || back > 0.6*usual {
+					t.Errorf("%s at %+v dB: falls by %.1f dB, and by %.1f dB half a second later", name, by, usual, back)
+				}
+				if usual-shallow < 1 || deep-usual < 2 || deep > 10 {
+					t.Errorf("%s at %+v dB: falls by %.1f, %.1f and %.1f dB", name, by, shallow, usual, deep)
+				}
 			}
-			shallow, _ := fall(normal / 2)
-			usual, back := fall(normal)
-			deep, _ := fall(100)
-			t.Logf("%-12s %+3v dB: falls by %.1f, %.1f and %.1f dB, and by %.1f dB half a second later", name, by, shallow, usual, deep, back)
-			if usual < 2.5 || usual > 5.2 || back > 0.6*usual {
-				t.Errorf("%s at %+v dB: falls by %.1f dB, and by %.1f dB half a second later", name, by, usual, back)
-			}
-			if usual-shallow < 1 || deep-usual < 2 || deep > 10 {
-				t.Errorf("%s at %+v dB: falls by %.1f, %.1f and %.1f dB", name, by, shallow, usual, deep)
-			}
-		}
+		})
 	}
 }
 

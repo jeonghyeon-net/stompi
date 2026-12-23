@@ -51,7 +51,7 @@ var studioChannel = amplifierCircuit{
 		amplifier.back[0].aim(signal.LowShelf, 90, 0.7071, 0.16*(knobs[2]-40)-6)
 		amplifier.back[3].aim(signal.LowShelf, 250, 0.5, tone.low)
 		amplifier.back[1].aim(signal.Bell, tone.frequency, tone.quality, tone.bell)
-		amplifier.back[2].aim(signal.HighShelf, 5000, 0.7071, tone.high+0.25*(knobs[4]-50))
+		amplifier.back[2].aim(signal.HighShelf, 5000, 0.7071, tone.high+0.26*(knobs[4]-50))
 		return amplifierSettings{gain: taper(knobs[0], 2, 34), drive: taper(knobs[2], -8, 26), bias: 0.1,
 			level: knobs[5] + levelled(knobs[0], 8.3, -3.5) + levelled(knobs[2], 11.8, -3.5) + levelled(knobs[3], -0.9, 0.3)}
 	},

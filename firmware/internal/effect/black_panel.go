@@ -24,7 +24,8 @@ var blackPanelAmplifier = amplifierCircuit{
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[1], 50, knobs[2])
 		amplifier.loosen(0.045 * (knobs[3] - 45))
-		return amplifierSettings{gain: taper(knobs[0], -14, 28), corner: 1500, drive: 1.4,
-			bias: 0.15, sag: 0.8 * sagging(knobs[3]), depth: 0.5 + 0.007*knobs[3], level: knobs[4] + 0.028*(knobs[2]-55) - 0.02*(knobs[3]-45) + levelled(knobs[0], 18.6, -7.5)}
+		gain := taper(knobs[0], -14, 28)
+		return amplifierSettings{gain: gain, bright: gain * max(1-knobs[0]/64, 0), corner: 1500, drive: 1.4,
+			bias: 0.15, sag: 0.8 * sagging(knobs[3]), depth: 0.5 + 0.007*knobs[3], level: knobs[4] + 0.028*(knobs[2]-55) - 0.02*(knobs[3]-45) + levelled(knobs[0], 16.8, -7.6)}
 	},
 }

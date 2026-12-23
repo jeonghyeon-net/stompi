@@ -30,7 +30,7 @@ var leadAmplifier = amplifierCircuit{
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		amplifier.presence(0.3*(knobs[5]-35) + 6*knobs[1])
 		gain := taper(knobs[0], -40, 25.5)
-		return amplifierSettings{gain: gain, bright: knobs[1] * taper(knobs[0], -4, 32), corner: 1500, drive: amplifier.master(knobs[6], -18, 16),
+		return amplifierSettings{gain: gain, bright: knobs[1] * taper(knobs[0], -4, 26), corner: 1500, drive: amplifier.master(knobs[6], -18, 16),
 			gap: 0.005 * min(gain*gain/8, 1), sag: 0.4, depth: 0.8, level: knobs[7] + 0.024*(knobs[4]-60) + 0.029*(knobs[3]-75) + levelled(knobs[0], 17.9, -2.2) + levelled(knobs[6], 12.7, -3.6)}
 	},
 }
