@@ -31,7 +31,7 @@ const names = [124, 70];
 const longest = 48; // blocks
 /** What another size has to be worth, so that it does not change with every other block. */
 const change = 1.5;
-/** What the first row is worth where the controls of a block stand under the chain: they get the room of the others. */
+/** What it is worth that a chain stays in one row, on a screen that is wider than high. */
 const row = 0.15;
 /** What is over the cable, and how high the gear is: parts of the room for the gear. */
 export const [over, most] = [0.44, 0.875];
@@ -97,7 +97,7 @@ export function levels(room: Room) {
       if (!way && holds(next) < first) continue;
       const score = Math.min(next.score, way?.score ?? next.score);
       let sum = (holds(next) - holds(way)) * Math.log(score) + (plans.get(next)?.sum ?? 0) - change;
-      if (room.framed)
+      if (room.width > 1.5 * room.height)
         for (let count = holds(way) + 1; count <= holds(next); count++)
           sum -= row * (Math.ceil(count / next.across) - 1);
       if (sum > best.sum - 1e-9) best = { sum, next };

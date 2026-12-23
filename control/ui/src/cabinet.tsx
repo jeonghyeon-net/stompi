@@ -4,11 +4,23 @@ import { there } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
 import { lastStep } from "./history";
 import { Icon } from "./icons";
+import { sideways } from "./layers";
 import { cased } from "./look";
 import { ofSecond, parameters, speakerCabinet, titles } from "./names";
-import { position, told, valueAt } from "./state";
+import { kind, position, told, valueAt } from "./state";
 import { draw, type Finger, type Hold, keys, knob, knock, limit, portion, said, setAsked, spoken } from "./turn";
 import "./cabinet.css";
+
+const scene = (box: number) => `parts/scene-${box}.webp`;
+const picture = (model: number) => `parts/microphone-${model}.webp`;
+const sprites = (model: number) => `parts/standing-${model}.webp`;
+/** Has everything that a cabinet shows there before it opens. */
+export function prepare(box = 0) {
+  const models = kind(speakerCabinet)?.params.find(({ name }) => name === parameters.microphone)?.choices ?? [];
+  there(scene(box));
+  for (const model of models.keys()) [picture(model), sprites(model)].forEach(there);
+  for (const { box } of boxes()) there(`gear/${cased(speakerCabinet, box)}.webp`);
+}
 
 /** Whether what is set now belongs to the second microphone. */
 export const [second, setSecond] = createSignal(false);
@@ -98,7 +110,7 @@ export function Scene(properties: { block: Block; kind: Kind }) {
   /** The cabinet whose picture is there: the one before stays until the next has come. */
   const box = createMemo<number>((before) => {
     const next = Math.round(speakers.value());
-    return there(`parts/scene-${next}.webp`) === undefined && before >= 0 ? before : next;
+    return there(scene(next)) === undefined && before >= 0 ? before : next;
   }, -1);
   const cone = createMemo(() => {
     const inches = Number(speakers.range.choices[box()]?.match(/x(\d+)/)?.[1]);
@@ -268,7 +280,7 @@ export function Scene(properties: { block: Block; kind: Kind }) {
     return `${line([seen(end.x - wide, 0, end.z), one.head(), seen(end.x + wide, 0, end.z)])}Z`;
   };
   const Microphone = ({ one }: { one: Stand }) => {
-    const source = () => `parts/standing-${one.kind()}.webp`;
+    const source = () => sprites(one.kind());
     const frame = () => Math.round(one.angle.value() / sprite.step);
     const rest = () => (standing(one.kind()) ? 0 : swung(one.angle.value()) - swung(frame() * sprite.step));
     const shade = () => seen(one.at().x + beside(one.which) + 0.3 * one.at().z, -0.5 * one.at().z, 0);
@@ -309,9 +321,13 @@ export function Scene(properties: { block: Block; kind: Kind }) {
       ref={stage}
       {...draw(() => both().flatMap(({ distance, place }) => [distance, place]), go, settle)}
     >
-      <div class="view" style={{ transform: `translate(${cover().left}px, ${cover().top}px) scale(${cover().by})` }}>
-        <Show when={there(`parts/scene-${box()}.webp`)}>
-          <img src={`parts/scene-${box()}.webp`} alt="" draggable={false} />
+      <div
+        class="view"
+        classList={{ unseen: there(scene(box())) === undefined }}
+        style={{ transform: `translate(${cover().left}px, ${cover().top}px) scale(${cover().by})` }}
+      >
+        <Show when={there(scene(box()))}>
+          <img src={scene(box())} alt="" decoding="sync" draggable={false} />
         </Show>
         <i class="dark" style={{ opacity: 0.97 * (1 - part(parameters.room)) }} />
         <svg viewBox={`0 0 ${view.width} ${view.height}`} aria-hidden="true">
@@ -444,7 +460,7 @@ export function Shelf(properties: { block: Block; kind: Kind }) {
   const speakers = hold(parameters.speakers);
   const now = () => Math.round(speakers.value());
   const other = () => pair && second() && hold(parameters.second).value() > 0.5;
-  const model = () => hold(other() ? parameters.second : parameters.microphone);
+  const chosen = () => hold(other() ? parameters.second : parameters.microphone);
   const names = hold(parameters.microphone).range.choices;
   let stands!: HTMLDivElement;
   /** Large text needs two rows. */
@@ -456,11 +472,12 @@ export function Shelf(properties: { block: Block; kind: Kind }) {
     const watch = new ResizeObserver(() => requestAnimationFrame(wrap));
     watch.observe(stands);
     onCleanup(() => watch.disconnect());
+    sideways(row);
   });
   /** Those of the second begin with none. */
   const offered = () => [
-    ...(other() ? [{ name: "None", picture: -1 }] : []),
-    ...names.map((name, picture) => ({ name, picture })),
+    ...(other() ? [{ name: "None", model: -1 }] : []),
+    ...names.map((name, model) => ({ name, model })),
   ];
   createEffect(on(other, () => requestAnimationFrame(wrap), { defer: true }));
   let row!: HTMLDivElement;
@@ -492,7 +509,7 @@ export function Shelf(properties: { block: Block; kind: Kind }) {
               <img
                 src={`gear/${cased(speakerCabinet, box)}.webp`}
                 alt=""
-                loading="lazy"
+                decoding="sync"
                 draggable={false}
                 onError={({ currentTarget }) => {
                   currentTarget.style.visibility = "hidden";
@@ -507,30 +524,30 @@ export function Shelf(properties: { block: Block; kind: Kind }) {
         class="microphones"
         classList={{ second: other() }}
         role="radiogroup"
-        aria-label={model().range.title}
+        aria-label={chosen().range.title}
         ref={stands}
       >
         <For each={offered()}>
-          {({ name, picture }) => (
+          {({ name, model }) => (
             // biome-ignore lint/a11y/useSemanticElements: a radio input cannot look like this
             <button
               type="button"
               role="radio"
               class="outlined"
-              aria-checked={picture + (other() ? 1 : 0) === Math.round(model().value())}
+              aria-checked={model + (other() ? 1 : 0) === Math.round(chosen().value())}
               onClick={() => {
                 knock(8);
-                model().set(picture + (other() ? 1 : 0));
-                if (picture >= 0) return;
+                chosen().set(model + (other() ? 1 : 0));
+                if (model >= 0) return;
                 setSecond(false);
                 told("The second microphone is gone.", lastStep());
               }}
             >
               <Show
-                when={picture >= 0 && there(`parts/microphone-${picture}.webp`)}
-                fallback={<Icon name={picture < 0 ? "close" : "microphone"} />}
+                when={model >= 0 && there(picture(model)) !== false}
+                fallback={<Icon name={model < 0 ? "close" : "microphone"} />}
               >
-                <img src={`parts/microphone-${picture}.webp`} alt="" draggable={false} />
+                <img src={picture(model)} alt="" decoding="sync" draggable={false} />
               </Show>
               {name.replace(" drum", "")}
             </button>

@@ -26,6 +26,16 @@ function remember() {
   used = [];
   if (now.length) setTimeout(() => setRecent([...new Set([...now, ...recent()])].slice(0, 12)), 250);
 }
+const worst = 5;
+/** How well a name fits what was typed: the less, the better. */
+function rank(title: string, text: string) {
+  const [name, words] = [title.toLowerCase(), title.toLowerCase().split(/[\s-]+/)];
+  if (name === text || words.includes(text)) return 0;
+  if (name.startsWith(text)) return 1;
+  if (words.some((word) => word.startsWith(text)) || ` ${words.join(" ")}`.includes(` ${text}`)) return 2;
+  if (initials(title).startsWith(text)) return 3;
+  return name.includes(text) ? 4 : worst; // or only what is said about it
+}
 const initials = (title: string) => title.replace(/\B\w|\W/g, "").toLowerCase();
 
 const yours = "Your tones";
@@ -88,29 +98,31 @@ export function Picker(properties: {
       chosen() === "recent"
         ? recent().flatMap((key) => all().find((thing) => thing.key === key) ?? [])
         : all().filter(inside);
-    if (!text()) return { own, others: [] };
-    const short = (thing: Thing) => initials(thing.title).startsWith(text());
+    if (!text()) return own;
     const has = (thing: Thing) => {
       const said = `${thing.title} ${thing.about} ${thing.names}`.toLowerCase();
       return text()
         .split(/\s+/)
         .every((word) => said.includes(word));
     };
-    const found = all()
-      .filter((thing) => short(thing) || has(thing))
-      .sort((one, other) => +short(other) - +short(one));
-    return {
-      own: found.filter((thing) => own.includes(thing)),
-      others: found.filter((thing) => !own.includes(thing)),
-    };
+    // the best name first, whatever group it is in, and of those as good the shorter one
+    return all()
+      .map((thing) => ({ thing, rank: rank(thing.title, text()), mine: own.includes(thing) }))
+      .filter(({ thing, rank }) => rank < worst || has(thing))
+      .sort(
+        (one, other) =>
+          one.rank - other.rank ||
+          (one.rank < worst ? one.thing.title.length - other.thing.title.length : +other.mine - +one.mine),
+      )
+      .map(({ thing }) => thing);
   });
   /** The parts of the group, if it has more than one. The first has what was captured of it. */
   const parts = createMemo(() => {
     const more = captured[chosen()] ? [yours] : [];
-    const titles = [...new Set([...more, ...shown().own.map((thing) => thing.part)])];
+    const titles = [...new Set([...more, ...shown().map((thing) => thing.part)])];
     const listed = !text() && groups.includes(chosen());
     return listed && titles.length > 1
-      ? titles.map((title) => ({ title, of: shown().own.filter((thing) => thing.part === title) }))
+      ? titles.map((title) => ({ title, of: shown().filter((thing) => thing.part === title) }))
       : [];
   });
   const pick = (thing: Thing) => {
@@ -128,7 +140,7 @@ export function Picker(properties: {
     properties.choose(thing.kind, undefined, thing.box);
   };
   const enter = () => {
-    const [first] = [...shown().own, ...shown().others];
+    const [first] = shown();
     if (text() && first) pick(first);
   };
   /** The arrows go from the search to the list, and through it. */
@@ -256,8 +268,9 @@ export function Picker(properties: {
               {(name) => (
                 <button
                   type="button"
-                  aria-pressed={name === chosen()}
+                  aria-pressed={!text() && name === chosen()}
                   onClick={() => {
+                    setWords(""); // which looks in all of them
                     setChosen(name);
                     list.scrollTop = 0;
                   }}
@@ -269,7 +282,7 @@ export function Picker(properties: {
           </div>
           <div class="kinds">
             <div class="long" ref={list}>
-              <For each={parts()} fallback={<Things of={shown().own} />}>
+              <For each={parts()} fallback={<Things of={shown()} />}>
                 {({ title, of }) => (
                   <>
                     <h3>{title}</h3>
@@ -280,11 +293,7 @@ export function Picker(properties: {
                   </>
                 )}
               </For>
-              <Show when={shown().others.length}>
-                <h3>{shown().own.length ? "In other groups" : `Not in ${chosen()}, but in others`}</h3>
-                <Things of={shown().others} />
-              </Show>
-              <Show when={!shown().own.length && !shown().others.length}>
+              <Show when={!shown().length}>
                 <Show
                   when={text()}
                   fallback={

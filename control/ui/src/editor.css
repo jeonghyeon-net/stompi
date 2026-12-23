@@ -160,8 +160,6 @@
   display: flex;
   justify-content: safe center;
   padding: 0 var(--edge);
-  overflow: auto hidden;
-  scrollbar-width: none;
 }
 
 /* On one cable, as on the board */
@@ -263,6 +261,11 @@
 
 .panel .cell > span {
   padding-inline: 6px;
+}
+
+/* The ring keeps away from the sides of its ground. */
+.panel .knob svg {
+  max-width: calc(100% - 20px);
 }
 
 /* Up to eight in one line */

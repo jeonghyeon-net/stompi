@@ -1,7 +1,8 @@
 import { create } from "@bufbuild/protobuf";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { firstBox } from "./boxes";
+import { box, firstBox } from "./boxes";
+import { prepare } from "./cabinet";
 import { Stepper } from "./controls";
 import { Editor, Panel } from "./editor";
 import { ready, Strip } from "./gear";
@@ -12,7 +13,7 @@ import { Icon } from "./icons";
 import { broad, covering, layer, live, mouse, setLive, setTab, setTuning, stayAwake, tab, wide } from "./layers";
 import { cased, faces } from "./look";
 import { blockMenu } from "./menu";
-import { starters } from "./names";
+import { speakerCabinet, starters } from "./names";
 import { Away, PedalSheet, Undo } from "./parts";
 import { Bypassed, Levels, levels } from "./pedal";
 import { Picker } from "./picker";
@@ -137,6 +138,9 @@ export function Board() {
       else faces(all[place]).forEach(ready);
     }, 20);
     onCleanup(() => clearInterval(timer));
+  });
+  createEffect(() => {
+    for (const block of chain) if (block.kind === speakerCabinet) prepare(box(block));
   });
   // the last one stays while its page leaves
   const block = createMemo<Block>((last) => chain[place()] ?? last, create(BlockSchema));

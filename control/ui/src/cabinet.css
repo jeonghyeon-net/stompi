@@ -279,10 +279,13 @@
 .microphones {
   position: relative;
   display: flex;
-  overflow: auto hidden;
-  scrollbar-width: none;
   border-radius: var(--radius);
   background: var(--surface);
+}
+
+.microphones {
+  overflow: auto hidden;
+  scrollbar-width: none;
 }
 
 .cabinets button,

@@ -1,8 +1,8 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Accounts, Me, short, Who } from "./account";
 import { chosen, Filters } from "./filters";
 import { Icon } from "./icons";
-import { setTab, tab, touched, wide } from "./layers";
+import { setTab, sideways, tab, touched, wide } from "./layers";
 import { Saved } from "./library";
 import { Closed, Maker } from "./maker";
 import { Match } from "./match";
@@ -111,6 +111,7 @@ function Here() {
 function Browse() {
   let feedsRow: HTMLDivElement | undefined;
   let top!: HTMLParagraphElement;
+  onMount(() => feedsRow && sideways(feedsRow));
   createEffect(
     on(
       [feed, filter],

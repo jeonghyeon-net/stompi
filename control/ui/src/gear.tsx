@@ -247,15 +247,18 @@ export function fitting(gear: Face[], wide: number, tall: number, room: number) 
 }
 
 const widest = 1.5; // times its height, in a row
+const longest = 10; // blocks: more would be too small to know them
 
-/** The gear of a chain in a row, on the cable. It is lit for the one that plays. */
+/** The gear of a chain in a row, on the cable: all of it, or how much more there is. It is lit for the one that plays. */
 export function Strip(properties: { gear: Face[]; lit?: boolean }) {
-  const line = createMemo(() => hang(properties.gear, widest, 1));
+  const shown = () => (properties.gear.length > longest ? properties.gear.slice(0, longest - 1) : properties.gear);
+  const more = () => properties.gear.length - shown().length;
+  const line = createMemo(() => hang(shown(), widest, 1));
   const ratio = (face: Face) => {
     const { width, height } = front(face);
     return width / height;
   };
-  const wide = () => properties.gear.reduce((sum, face) => sum + Math.min(widest, ratio(face)), 0);
+  const wide = () => shown().reduce((sum, face) => sum + Math.min(widest, ratio(face)), 0);
   return (
     <div
       class="strip"
@@ -263,18 +266,23 @@ export function Strip(properties: { gear: Face[]; lit?: boolean }) {
       classList={{ lit: properties.lit, bare: !properties.gear.length }}
       style={{
         "--wide": wide(),
-        "--gaps": properties.gear.length - 1,
+        "--gaps": shown().length - 1,
+        "--sign": more() ? "30px" : "0px",
+        "--gap": shown().length > 7 ? "4px" : undefined,
         "--share": line().high || 1,
         "--cable": line().cable,
       }}
     >
-      <For each={properties.gear} fallback={<small>Nothing on it</small>}>
+      <For each={shown()} fallback={<small>Nothing on it</small>}>
         {(face, place) => (
           <span class="hung" style={{ "--down": line().pieces[place()].down, "--part": line().pieces[place()].high }}>
             <Gear {...face} />
           </span>
         )}
       </For>
+      <Show when={more()}>
+        <small class="further">+{more()}</small>
+      </Show>
     </div>
   );
 }

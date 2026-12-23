@@ -6,7 +6,7 @@ import { gears } from "./filters";
 import { fitting, light } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
 import { Icon } from "./icons";
-import { bound, PageOver, wide as roomy } from "./layers";
+import { bound, PageOver, wide as roomy, sideways } from "./layers";
 import { called, face, Look, plays, silent } from "./look";
 import { Curve, Faders, Loop, Tone } from "./machines";
 import { blockMenu, moreMenu } from "./menu";
@@ -89,7 +89,7 @@ const widest = 1400; // points of the controls
 const hint = (page: HTMLElement) =>
   void page.classList.toggle("more", page.scrollHeight - page.clientHeight - page.scrollTop > 4);
 
-/** How many each line has, when none has more than there is room for: all are as full as each other. */
+/** How many each line has, when none has more than there is room for: all are about as full as each other. */
 function lines(count: number, most: number) {
   const all = Math.ceil(count / Math.max(1, most));
   return Array.from({ length: all }, (_, line) => Math.floor(count / all) + +(line < count % all));
@@ -237,6 +237,7 @@ export function Panel(properties: { block: Block; there: (panel: HTMLElement) =>
 /** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
 export function Editor(properties: { block: Block; close: () => void; choose: (id: number) => void }) {
   let strip!: HTMLDivElement;
+  onMount(() => sideways(strip));
   createEffect(
     on(
       () => properties.block.id,
@@ -484,23 +485,24 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
       cabinet ? (split() ? 80 : 290) : machine && !split() ? 200 : 0,
     );
     const size = (line: number) =>
-      Math.min(across() / line - 24, (room().height - taken) / Math.ceil(count / line) - 76, 220);
+      Math.min(across() / line - 28, (room().height - taken) / Math.ceil(count / line) - 76, 220);
     const tries = Array.from({ length: count }, (_, index) => count - index).filter(
       (line) => across() / line > (cabinet ? 68 : 76),
     );
     return tries.reduce((best, line) => (size(line) > 1.05 * size(best) ? line : best), tries[0] ?? 3);
   };
-  const cells = (names: string[]) => lines(names.filter((name) => !wide(name)).length, most());
-  /** How many columns the lines have in common, whether they have one more or less. */
+  /** How many knobs stand beside each other: all lines have the same places, and the last one may have fewer. */
+  const abreast = createMemo(() => {
+    const counts = [...groups().map((names) => names.filter((name) => !wide(name)).length), curve ? 3 : 0];
+    return Math.max(1, ...counts.map((count) => lines(count, most())[0] ?? 0));
+  });
+  /** How many columns all lines have in common, whether they have one more or less. */
   const columns = createMemo(() => {
     const common = (one: number, other: number): number => (other ? common(other, one % other) : one);
-    return groups()
-      .flatMap((names) => [...cells(names), ...firsts(names)])
-      .reduce((all, count) => (all * count) / common(all, count), 12);
+    return [abreast(), ...groups().flatMap(firsts)].reduce((all, count) => (all * count) / common(all, count), 12);
   });
   /** How many the fullest line has. One that takes a whole line wants some room. */
-  const full = () =>
-    Math.max(machine ? 5 : kind.files ? 4 : 2, ...groups().flatMap(cells), ...groups().flatMap(firsts));
+  const full = () => Math.max(machine ? 5 : kind.files ? 4 : 2, abreast(), ...groups().flatMap(firsts));
   /** Where each stands: how many of the columns it takes, and whether it has no other beside it. */
   const spots = createMemo(() => {
     const spans = (counts: number[]) => counts.flatMap((count) => Array<number>(count).fill(columns() / count));
@@ -508,14 +510,14 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
       groups().flatMap((names) => {
         const rows = names.filter(wide);
         const knobs = names.filter((name) => !wide(name));
+        const alone = knobs.length === 1;
         // those before the first knob choose what the others are. Where there is room, all of them stand above
         const top = rows.filter((name) => (roomy() ? words(name) : names.indexOf(name) < names.indexOf(knobs[0])));
         const above = roomy() ? spans(firsts(names)).slice(+!!kind.files) : [];
         const row = (name: string, place: number) => [name, { span: above[place] ?? columns(), alone: true }] as const;
-        const wides = spans(cells(names));
         return [
           ...top.map(row),
-          ...knobs.map((name, place) => [name, { span: wides[place], alone: knobs.length === 1 }] as const),
+          ...knobs.map((name) => [name, { span: alone ? columns() : columns() / abreast(), alone }] as const),
           ...rows.filter((name) => !top.includes(name)).map((name) => row(name, above.length)),
         ];
       }),
@@ -582,7 +584,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
           </div>
           <For each={ofBand()}>
             {({ title, name }) => (
-              <div class="slot" style={{ "grid-column": `span ${columns() / ofBand().length}` }}>
+              <div class="slot" style={{ "grid-column": `span ${columns() / abreast()}` }}>
                 <Knob hold={hold(name)} title={title} />
               </div>
             )}

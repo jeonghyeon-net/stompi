@@ -641,8 +641,70 @@ body:has(.toast) .hint {
   .dock.live {
     grid-area: tools;
     width: 100%;
-    max-width: 900px;
+    max-width: 1400px;
     margin-inline: auto;
+    padding-inline: 24px;
+    gap: 10px;
+  }
+
+  /* What is before and after, to be read from afar */
+  .live .steps {
+    gap: 10px;
+  }
+
+  .live .steps button {
+    min-height: clamp(96px, 13cqh, 150px);
+    grid-template: auto / auto 1fr;
+    align-items: center;
+    padding: 8px 20px 8px 12px;
+  }
+
+  .live .steps button + button {
+    grid-template: auto / 1fr auto;
+    padding: 8px 12px 8px 20px;
+  }
+
+  .live .steps button + button > .icon {
+    grid-column: 2;
+  }
+
+  .live .steps small {
+    grid-row: 1;
+    min-height: 0;
+    font-size: clamp(22px, 2.6cqw, 38px);
+    line-height: 1.15;
+  }
+
+  .live .steps button + button > small {
+    grid-column: 1;
+  }
+
+  .dock.live > :is(.tempo, .word) {
+    min-height: clamp(56px, 8cqh, 84px);
+    flex-direction: row;
+    gap: 10px;
+    font-size: clamp(20px, 2cqw, 28px);
+  }
+
+  .dock.live > :is(.tempo, .word) small {
+    font-size: clamp(17px, 1.6cqw, 22px);
+  }
+
+  .dock.live .tempo i {
+    width: 14px;
+    height: 14px;
+  }
+
+  .board header.live {
+    height: calc(6em + var(--top));
+  }
+
+  .played {
+    --most: clamp(40px, 5cqw, 64px);
+  }
+
+  .played small {
+    font-size: var(--strong);
   }
 
   .starters {

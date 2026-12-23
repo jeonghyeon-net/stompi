@@ -124,17 +124,12 @@
   opacity: 1;
 }
 
-/*
- * As high as fits, but no smaller than people see: what is still longer than the whole width fades out at the right. The gear
- * hangs on the cable by its jacks.
- */
+/* As high as fits. The gear hangs on the cable by its jacks. */
 .strip {
   container-type: inline-size;
-  --least: 28px;
   --high: 52px;
   --gap: 7px;
   --side: 16px;
-  --long: calc(var(--least) * var(--wide) + var(--gap) * var(--gaps) + var(--side));
   position: relative;
   display: flex;
   align-items: flex-start;
@@ -142,19 +137,18 @@
   height: var(--high);
   padding: 0 var(--side);
   overflow: hidden;
-  mask: linear-gradient(to left, transparent, #000 clamp(0px, calc((var(--long) - 100%) * 99), 56px));
 }
 
 .strip::before,
 .hung {
-  --tall: min(max(var(--least), (100cqw - var(--gap) * var(--gaps)) / var(--wide)), var(--high) / var(--share));
+  --tall: min((100cqw - var(--sign) - var(--gap) * var(--gaps)) / var(--wide), var(--high) / var(--share));
   --over: calc((var(--high) - var(--tall) * var(--share)) / 2);
 }
 
 .strip::before {
   content: "";
   position: absolute;
-  inset: calc(var(--over) + var(--tall) * var(--cable) - 1px) 0 auto;
+  inset: calc(var(--over) + var(--tall) * var(--cable) - 1px) calc(1.5 * var(--sign)) auto 0;
   height: 2px;
   background: var(--track);
 }
@@ -172,6 +166,13 @@
 .hung .gear {
   width: calc(var(--tall) * var(--part) * var(--ratio));
   height: calc(var(--tall) * var(--part));
+}
+
+/* At the end of the cable */
+.further {
+  align-self: center;
+  margin-left: auto;
+  font-weight: 600;
 }
 
 .strip.bare {

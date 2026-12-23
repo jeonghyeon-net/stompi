@@ -78,7 +78,13 @@ Object.assign(window, { back });
 /** A key only closes what lies over something else: it never leads to another page. */
 const over = () =>
   layers.at(-1)?.close ?? (tab() === "presets" && wide() && !broad() ? () => setTab("board") : undefined);
-addEventListener("keydown", (event) => event.key === "Escape" && over()?.());
+addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const close = over();
+  if (close) return close();
+  // what was turned or pressed last leaves the keys to the board
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+});
 
 /** Keeps the screen on, where the phone lets a page do that. */
 export function stayAwake() {
@@ -91,7 +97,7 @@ export function farewell(gone: () => HTMLElement) {
   onCleanup(() => {
     const [element, home] = [gone(), gone().parentElement];
     const lists = [...element.querySelectorAll("*")].flatMap((list) =>
-      list.scrollTop ? { list, at: list.scrollTop } : [],
+      list.scrollTop || list.scrollLeft ? { list, top: list.scrollTop, left: list.scrollLeft } : [],
     );
     const near = [...element.querySelectorAll<HTMLElement>(".long > .row")].filter((row) => {
       const { top, bottom } = row.getBoundingClientRect();
@@ -104,7 +110,7 @@ export function farewell(gone: () => HTMLElement) {
       // put back, a row that was in sight would be drawn a moment late
       for (const row of near) row.style.contentVisibility = "visible";
       home.append(element);
-      for (const { list, at } of lists) list.scrollTop = at;
+      for (const { list, top, left } of lists) list.scrollTo({ top, left, behavior: "instant" });
       setTimeout(() => element.remove(), 180);
     });
   });
@@ -129,31 +135,96 @@ addEventListener("pointerdown", press, true);
 addEventListener("keydown", press, true);
 
 const margin = 12;
-/** Keeps a panel beside a place on the screen: under it, over it, or next to it. */
-export function stand(panel: HTMLElement, at: () => DOMRect | undefined) {
+type Place = Pick<DOMRect, "left" | "top" | "right" | "bottom">;
+const meet = (one: Place, other?: Place) =>
+  !!other && one.left < other.right && one.right > other.left && one.top < other.bottom && one.bottom > other.top;
+/**
+ * Keeps a panel beside a place on the screen: under it, over it, or next to it. It never covers the way around, and
+ * nothing that has to stay in sight if there is another place.
+ */
+export function stand(panel: HTMLElement, at: () => DOMRect | undefined, clear?: () => DOMRect | undefined) {
   const put = () => {
     const [box, width, height] = [at(), panel.offsetWidth, panel.offsetHeight];
     const [right, bottom] = [innerWidth - width - margin, innerHeight - height - margin];
-    let [left, top] = [right / 2, bottom / 2];
-    if (box?.width === 0)
-      [left, top] = [box.left, box.top]; // a mouse
-    else if (box) {
-      const [under, over] = [box.bottom + 8, box.top - 8 - height];
-      left = box.left + (box.width - width) / 2;
-      top = under <= bottom ? under : over;
-      if (top < margin) {
-        left = box.right + 8 <= right ? box.right + 8 : box.left - 8 - width;
-        top = box.top;
-      }
-    }
-    panel.style.left = `${limit(left, margin, Math.max(margin, right))}px`;
-    panel.style.top = `${limit(top, margin, Math.max(margin, bottom))}px`;
+    const first = margin + ((wide() && document.querySelector("nav")?.getBoundingClientRect().right) || 0);
+    const place = (x: number, y: number): Place => {
+      const [left, top] = [limit(x, first, Math.max(first, right)), limit(y, margin, Math.max(margin, bottom))];
+      return { left, top, right: left + width, bottom: top + height };
+    };
+    const go = () => {
+      if (!box) return place((first + right) / 2, bottom / 2);
+      if (!box.width) return place(box.left, box.top); // a mouse
+      const kept = clear?.();
+      const middle = box.left + (box.width - width) / 2;
+      const all = [
+        place(middle, box.bottom + 8),
+        place(middle, box.top - 8 - height),
+        place(box.right + 8, box.top),
+        place(box.left - 8 - width, box.top),
+        ...(kept ? [place(middle, kept.bottom + 8), place(kept.right + 8, box.bottom + 8)] : []),
+      ].filter((one) => !meet(one, box));
+      return all.find((one) => !meet(one, kept)) ?? all[0] ?? place(middle, box.bottom + 8);
+    };
+    const { left, top } = go();
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
   };
   put();
   const watch = new ResizeObserver(put);
   watch.observe(panel);
   watch.observe(document.body);
   onCleanup(() => watch.disconnect());
+}
+
+/**
+ * Lets a mouse move a row that is longer than its place, with its wheel or by dragging. Its ends fade where there is
+ * more of it.
+ */
+export function sideways(row: HTMLElement) {
+  let from: { x: number; left: number } | undefined;
+  let dragged = false;
+  const show = () => {
+    row.classList.toggle("before", row.scrollLeft > 2);
+    row.classList.toggle("after", row.scrollWidth - row.clientWidth - row.scrollLeft > 2);
+  };
+  const roll = (event: WheelEvent) => {
+    if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    const before = row.scrollLeft;
+    row.scrollLeft += event.deltaY * (event.deltaMode ? 30 : 1);
+    if (row.scrollLeft !== before) event.preventDefault();
+  };
+  const down = ({ pointerType, button, clientX: x }: PointerEvent) => {
+    dragged = false;
+    from = pointerType === "mouse" && !button ? { x, left: row.scrollLeft } : undefined;
+  };
+  const drag = ({ clientX, pointerId }: PointerEvent) => {
+    if (!from || (!dragged && Math.abs(clientX - from.x) < 6)) return;
+    if (!dragged) row.setPointerCapture(pointerId);
+    dragged = true;
+    row.scrollLeft = from.left + from.x - clientX;
+  };
+  const end = () => {
+    from = undefined;
+  };
+  /** The one that was dragged is not chosen. */
+  const press = (event: Event) => {
+    if (dragged) event.stopPropagation();
+    dragged = false;
+  };
+  row.classList.add("sideways");
+  row.addEventListener("wheel", roll, { passive: false });
+  row.addEventListener("pointerdown", down);
+  row.addEventListener("pointermove", drag);
+  row.addEventListener("pointerup", end);
+  row.addEventListener("pointercancel", end);
+  row.addEventListener("click", press, true);
+  row.addEventListener("scroll", show, { passive: true });
+  onMount(() => {
+    const watch = new ResizeObserver(show);
+    watch.observe(row);
+    for (const one of row.children) watch.observe(one);
+    onCleanup(() => watch.disconnect());
+  });
 }
 
 /** A name begins no line with a dash, and none begins with the number of a model. */
@@ -244,6 +315,8 @@ export function Sheet(properties: {
     if (properties.at || !from?.element.isConnected) return properties.at ?? from?.box;
     return from.element.getBoundingClientRect();
   };
+  /** The block that is set below the board */
+  const chosen = () => document.querySelector(".tile[aria-current=true] .hold")?.getBoundingClientRect();
   const small = () => !!properties.at || (wide() && !properties.full && !properties.side);
   const leave = () => properties.close();
   const about = properties.clear && document.querySelector(properties.clear)?.getBoundingClientRect();
@@ -269,7 +342,7 @@ export function Sheet(properties: {
     onCleanup(() => removeEventListener("resize", leave));
   }
   createEffect(() => {
-    if (small()) stand(panel, place);
+    if (small()) stand(panel, place, properties.at ? undefined : chosen);
     else panel.style.left = panel.style.top = "";
   });
   return (

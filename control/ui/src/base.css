@@ -173,7 +173,7 @@ input::-webkit-search-cancel-button {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(130% 300px at 50% -60px, #202429, transparent) no-repeat;
+  background: var(--background);
 }
 
 [hidden][hidden] {
@@ -452,13 +452,31 @@ nav .dot {
   flex-wrap: nowrap;
   margin: 0 calc(-1 * var(--edge));
   padding: 0 var(--edge);
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(90deg, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent);
 }
 
-.scrolling::-webkit-scrollbar {
+/* A row that is longer than its place fades where there is more of it. */
+.sideways {
+  overflow: auto hidden;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 var(--before, 0px),
+    #000 calc(100% - var(--after, 0px)),
+    transparent
+  );
+}
+
+.sideways::-webkit-scrollbar {
   display: none;
+}
+
+.sideways.before {
+  --before: 40px;
+}
+
+.sideways.after {
+  --after: 40px;
 }
 
 /* It looks smaller than what the finger may touch. */
@@ -976,9 +994,15 @@ body:has(.dock) .toast button {
     bottom: calc(16px + var(--bottom));
   }
 
-  body:has(.scrim:not(.leaving, .menu), .editor:not(.leaving), .tuner) .toast {
+  body:has(.editor:not(.leaving), .tuner) .toast {
     top: calc(8px + var(--top));
     bottom: auto;
+  }
+
+  /* What a sheet says lies at its end: neither on its handle nor on its title */
+  body:has(.scrim:not(.leaving, .menu)) .toast {
+    top: auto;
+    bottom: calc(16px + var(--bottom));
   }
 
   /* Clear of the button that closes it */
@@ -997,9 +1021,15 @@ body:has(.dock) .toast button {
   }
 }
 
-/* What can be taken back waits while a small panel is open: half of it would lie under that. */
+/* What can be taken back waits while a panel is open that it would lie on, or under. */
 body:has(.scrim.small:not(.leaving)) .toast:has(button) {
   visibility: hidden;
+}
+
+@media (width < 700px) {
+  body:has(.scrim:not(.leaving)) .toast:has(button) {
+    visibility: hidden;
+  }
 }
 
 .toast.leaving {

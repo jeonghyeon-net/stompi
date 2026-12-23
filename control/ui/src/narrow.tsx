@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { sideways } from "./layers";
 import { words } from "./packs";
 import { Chip, Search } from "./parts";
 
@@ -87,7 +88,7 @@ export function Narrow<Item>(properties: {
             }}
           />
           <Show when={chosen().length || facets().length}>
-            <div class="chips scrolling">
+            <div class="chips scrolling" ref={sideways}>
               <For each={chosen()}>
                 {(one) => (
                   <Chip on choose={() => choose(chosen().filter((other) => other !== one))}>

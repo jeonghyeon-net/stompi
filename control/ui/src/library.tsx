@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, Show } from "solid-js";
 import { Star } from "./favorites";
 import { chosen } from "./filters";
 import type { File } from "./gen/rig_pb";
+import { sideways } from "./layers";
 import { pictured } from "./look";
 import { captured } from "./names";
 import { amount, Files, manage, things, type } from "./pack";
@@ -61,7 +62,7 @@ export function Saved() {
   return (
     <>
       <Search title="Search the pedal" value={filter().query} input={(query) => change({ query })} />
-      <div class="chips scrolling">
+      <div class="chips scrolling" ref={sideways}>
         <For each={Object.entries(folders)}>
           {([name, title]) => (
             <Chip
