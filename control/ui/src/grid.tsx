@@ -4,7 +4,7 @@ import { type Face, front, Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { bound, live, wide } from "./layers";
-import { appearance, called, face, Look, silent, titled } from "./look";
+import { appearance, called, face, Look, plays, silent, titled } from "./look";
 import { type Action, ask, Menu } from "./parts";
 import { clear, type Level, levels, over, side } from "./sizes";
 import { createSorting, news } from "./sorting";
@@ -98,14 +98,33 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
   };
   const pen = document.createElement("canvas").getContext("2d");
   const label = () => layout().wide - clear(shared());
-  /** How large the letters of a name are: smaller where its longest word has no room, or all of it on the only line. */
+  /** A browser draws none smaller than 9 points. */
+  const smallest = () => 9 / Number.parseFloat(getComputedStyle(sample).fontSize);
+  /** How large the letters of a name are, if all of it has room: smaller ones, down to what can still be read. */
   const letters = (name: string) => {
-    const usual = layout().letters;
+    const { letters: usual, lines } = layout();
     if (!pen || !room().width) return usual;
     pen.font = getComputedStyle(sample).font;
-    const size = (text: string) => label() / (pen.measureText(text).width * usual + 2);
-    const whole = layout().lines === 1 ? size(name) : 0;
-    return usual * Math.min(1, whole > 0.72 ? whole : Math.max(0.7, Math.min(...name.split(" ").map(size))));
+    const fits = (size: number) => {
+      const wide = label() / size - 2;
+      const words = bound(name)
+        .split(" ")
+        .map((word) => pen.measureText(word).width);
+      const space = pen.measureText(" ").width;
+      let [used, line] = [1, -space];
+      for (const word of words) {
+        if (word > wide) return false;
+        line += space + word;
+        if (line > wide) [used, line] = [used + 1, word];
+      }
+      return used <= lines;
+    };
+    return [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7].map((part) => Math.max(smallest(), part * usual)).find(fits);
+  };
+  /** The name, or its first words where there is no room for "Amp" or "Compressor" at its end. */
+  const brief = (name: string): string => {
+    const words = name.split(" ");
+    return letters(name) || words.length < 2 ? name : brief(words.slice(0, -1).join(" "));
   };
   const find = (id: number) => chain.find((block) => block.id === id);
   const sorting = createSorting({
@@ -184,23 +203,21 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     };
   };
   /** The name under the gear. Where there is no room for it, it shows while a mouse is over the gear. */
-  const Name = (properties: { text: string }) => (
-    <span
-      class="short"
-      classList={{ peek: !layout().lines }}
-      style={
-        layout().lines
-          ? {
-              "--lines": layout().lines,
-              "max-width": `${label() / letters(properties.text)}px`,
-              zoom: letters(properties.text),
-            }
-          : undefined
-      }
-    >
-      {bound(properties.text)}
-    </span>
-  );
+  const Name = (properties: { text: string; whole?: boolean }) => {
+    const text = () => (layout().lines && !properties.whole ? brief(properties.text) : properties.text);
+    const zoom = () => letters(text()) ?? smallest();
+    return (
+      <span
+        class="short"
+        classList={{ peek: !layout().lines }}
+        style={
+          layout().lines ? { "--lines": layout().lines, "max-width": `${label() / zoom()}px`, zoom: zoom() } : undefined
+        }
+      >
+        {bound(text())}
+      </span>
+    );
+  };
   let touched = false;
   const tile = (block: Block) => {
     if (!live()) return { ...sorting.hand(block.id), onClick: () => sorting.tapped() && properties.choose(block) };
@@ -256,7 +273,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
                   <Show when={live()}>
                     <i class="lamp" />
                   </Show>
-                  <Name text={called(block)} />
+                  <Name text={called(block)} whole={!!plays(block)} />
                   <Show when={silent(block)}>
                     <small>{layout().wide > 66 ? "No tone" : "!"}</small>
                   </Show>

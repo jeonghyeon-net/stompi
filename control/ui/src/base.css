@@ -199,7 +199,7 @@ input::-webkit-search-cancel-button {
   inset: 0 0 auto;
   z-index: 2;
   display: grid;
-  grid-template-columns: var(--touch) 1fr var(--touch);
+  grid-template-columns: var(--touch) 1fr repeat(var(--tools, 1), var(--touch));
   padding: var(--top) 6px 0;
   pointer-events: none;
   transition: background-color var(--quick);

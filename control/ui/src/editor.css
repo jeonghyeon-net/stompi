@@ -4,6 +4,12 @@
   overflow-x: hidden;
 }
 
+.editor > header {
+  --tools: 2;
+
+  gap: 2px;
+}
+
 /* As high for every block, so that nothing moves from one to the next. */
 .portrait {
   --high: clamp(150px, 28vh, 320px);
@@ -19,7 +25,7 @@
 /* As large as fits between the buttons, or under them. */
 .portrait .front {
   width: max(
-    min(100cqw - 88px, calc(100cqh * var(--ratio))),
+    min(100cqw - 188px, calc(100cqh * var(--ratio))),
     min(100cqw, calc((100cqh - var(--touch)) * var(--ratio)))
   );
 }
