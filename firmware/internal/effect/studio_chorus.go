@@ -79,14 +79,15 @@ func (c *studioChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 			}
 			for s := range voice.gain {
 				side := 2*float32(s) - 1
-				drift := min(2*depth, 1) * signal.Sine(own+0.25) * side
+				drift := min(1.4*depth, 1) * signal.Sine(own+0.25) * side
 				voice.now[s] = loud * (1 + drift) * (1 + side*0.5*float32(v-1))
 				powers[s] += voice.now[s] * voice.now[s]
 			}
 		}
-		// as loud whichever of them one hears
+		// about as loud whichever of them one hears
+		mean := 0.3 + dry*dry + 1.5*center*center + 3.75*sides*sides
 		for s, power := range powers {
-			level := (1.35 + 0.15*(center+sides)) / float32(math.Sqrt(float64(power*(1+0.12*gloss*gloss))))
+			level := (1.35 + 0.15*(center+sides)) * float32(math.Pow(float64(power/mean), 0.18)/math.Sqrt(float64(power*(1+0.12*gloss*gloss))))
 			for v := range c.voices {
 				c.voices[v].gain[s].to(level*c.voices[v].now[s], count)
 			}
