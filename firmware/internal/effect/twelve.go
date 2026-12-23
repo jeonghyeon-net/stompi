@@ -9,7 +9,7 @@ func init() {
 			percentKnob("octave", "Octave strings", 0, 65),
 			percentKnob("unison", "Unison strings", 0, 45),
 			{Name: "detune", Title: "Detune", Unit: "cents", Max: 100, Default: 14},
-			{Name: "spread", Title: "Spread", Unit: "ms", Min: 1, Max: 120, Default: 14, Log: true},
+			{Name: "spread", Title: "Spread", Unit: "ms", Min: 1, Max: 160, Default: 14, Log: true},
 			percentKnob("bright", "Bright", 0, 65),
 		}})
 }
@@ -33,7 +33,7 @@ type twelve struct {
 
 func newTwelve() Block {
 	low := newChordTape()
-	twelve := &twelve{low: low, octave: newPitchVoice(&low), high: newPitchTape(), line: signal.NewDelay(Rate * 120 / 1000), late: Rate * 14 / 1000, drift: drift{seed: 7}}
+	twelve := &twelve{low: low, octave: newPitchVoice(&low), high: newPitchTape(), line: signal.NewDelay(Rate * 160 / 1000), late: Rate * 14 / 1000, drift: drift{seed: 7}}
 	twelve.split.Tune(350, 0.6)
 	twelve.cut.Tune(1800)
 	twelve.body.Tune(200)
@@ -53,11 +53,12 @@ func (t *twelve) Process(samples, knobs []float32, _ *Context) {
 		t.line.Write(y)
 		t.late += min(max(0.0005*(knobs[3]*Rate/1000-t.late), -0.5), 0.5)
 		y = 0.6*in + t.line.Read(t.late)
-		// thin and bright, and squeezed until it chimes
+		// thin and bright, and squeezed until it chimes, but not the hiss
 		_, edge := t.cut.Process(y)
 		body, _ := t.body.Process(y)
 		y += (t.edge.Next(knobs[4]/25)-1)*edge - 0.6*body
-		squeeze := signal.Exp2(-0.42 * signal.Log2(max(t.loud.Next(y), 0.012)/0.05))
+		loud := t.loud.Next(y)
+		squeeze := signal.Exp2(-0.42*signal.Log2(max(loud, 0.012)/0.05)) * min(loud/0.02, 1)
 		samples[i] = 1.1 * squeeze * y
 	}
 }

@@ -16,7 +16,7 @@ func init() {
 			switchKnob("octave", "Octave", 1, "down", "as played", "up"),
 			timeKnob("decay", "Decay", 40, 4000, 500),
 			percentKnob("slide", "Slide", 0, 0),
-			percentKnob("hit", "Noise hit", 0, 35),
+			percentKnob("hit", "Noise hit", 0, 42),
 			percentKnob("dry", "Dry", 0, 0),
 		}})
 }
@@ -126,7 +126,7 @@ func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 				g.noise = 1 - 2*float32(g.shift&1)
 			}
 			g.hit -= ring * g.hit
-			output += 0.009 * knobs[6] * g.hit * g.noise
+			output += 0.0075 * knobs[6] * g.hit * g.noise
 		}
 		output, _ = g.soft.Process(output)
 		samples[i] = g.dry.Next(knobs[7]/100)*in + output

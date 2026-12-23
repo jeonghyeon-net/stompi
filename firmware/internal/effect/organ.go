@@ -92,8 +92,9 @@ func (o *organ) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			o.at[s].to(2+(0.001+0.0015*smoothed[7]/100)*Rate*(0.5+0.5*signal.Triangle(phase+0.25*float32(s))), count)
 		}
 		scanned := 0.45 * float32(math.Sqrt(float64(smoothed[7]/100)))
-		o.mix.to(1-scanned, scanned, count)
-		o.dry.to(1.3*smoothed[9]/100, count)
+		behind := 1 - 0.3*smoothed[9]/100 // the guitar beside it
+		o.mix.to(behind*(1-scanned), behind*scanned, count)
+		o.dry.to(1.2*smoothed[9]/100, count)
 		output := right[:count]
 		for i, a := range left[:count] {
 			b := output[i]

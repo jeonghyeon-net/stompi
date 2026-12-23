@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "synthesizer", Title: "Lead Synthesizer", Group: "pitch",
@@ -141,10 +145,12 @@ func (s *synthesizer) Process(samples, knobs []float32, _ *Context) {
 		} else {
 			output = both(s.wave.to)
 		}
-		output += 2 * s.subOctave.Next(knobs[2]/100) * square(s.phase[2], steps[2])
+		sub := s.subOctave.Next(knobs[2] / 100)
+		output += 2 * sub * square(s.phase[2], steps[2])
 		frequency := signal.Exp2(s.cutoff.Next(signal.Log2(knobs[4])) + 5*s.top.Next(knobs[6]/100)*s.sweep)
 		s.filter.Tune(min(frequency, 18000), 0.6+8*s.resonance.Next(knobs[5]/100)*s.resonance.Value)
 		output, _, _ = s.filter.Process(output)
-		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*1.4*s.even*s.gain*signal.Tanh(0.5*output)
+		full := 1 / float32(math.Sqrt(float64(1+0.8*sub*sub))) // as loud with a sub
+		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*1.4*full*s.even*s.gain*signal.Tanh(0.5*output)
 	}
 }

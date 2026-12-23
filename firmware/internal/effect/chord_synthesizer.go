@@ -114,16 +114,17 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 		width := smoothed[8] / 100
 		phase := c.oscillator.Next((0.3 + 0.6*width) * float32(count))
 		slow := c.slow.Next(0.37 * float32(count))
-		quick, deep := c.quick.Next(5.6*float32(count)), 0.0006*Rate*width*width
+		quick, deep := c.quick.Next(5.6*float32(count)), 0.0008*Rate*width*width
 		for s := range 2 {
 			side := 0.5 * float32(s)
 			c.at[s].to(0.003*Rate+0.0024*Rate*signal.Sine(phase+side)+deep*signal.Sine(quick+side), count)
 			c.at[2+s].to(0.0075*Rate+0.004*Rate*signal.Sine(slow+side)-deep*signal.Sine(quick+side+0.3), count)
 		}
-		c.dry.to(1.3*smoothed[9]/100, count)
+		c.dry.to(1.2*smoothed[9]/100, count)
+		behind := 1 - 0.3*smoothed[9]/100 // the guitar beside it
 		c.width.to(width, count)
 		// as loud at every width
-		alone := 1 - 0.75*width
+		alone := 1 - 0.85*width
 		c.whole.to(1/float32(math.Sqrt(float64(alone*alone+2*width*width*(1+1.9*width)))), count)
 		output := right[:count]
 		for i, a := range left[:count] {
@@ -133,7 +134,7 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 				c.onsets, c.open = c.strokes.onsets, 1
 			}
 			y, _ := c.chord.next(in, &touch, c)
-			y *= c.breath.next(c.strokes.onsets, knobs[6])
+			y *= behind * c.breath.next(c.strokes.onsets, knobs[6])
 			dry, width := c.dry.next(), c.width.next()
 			low, y := c.low.Process(y)
 			// the wider, the brighter
@@ -142,7 +143,7 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 			_, high := c.under.Process(y)
 			c.line.Write(high)
 			wide := c.whole.next()
-			y = low + wide*y*(1-0.75*width)
+			y = low + wide*y*(1-0.85*width)
 			width *= wide
 			left[i] = dry*a + y + width*(c.line.Read(c.at[0].next())+c.line.Read(c.at[2].next()))
 			output[i] = dry*b + y + width*(c.line.Read(c.at[1].next())+c.line.Read(c.at[3].next()))

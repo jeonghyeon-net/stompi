@@ -16,7 +16,7 @@ func init() {
 			percentKnob("level1", "First level", 0, 75),
 			switchKnob("voice2", "Second voice", 11, voicings...),
 			percentKnob("level2", "Second level", 0, 60),
-			percentKnob("dry", "Dry", 0, 35),
+			percentKnob("dry", "Dry", 0, 42),
 		}})
 }
 
@@ -106,9 +106,10 @@ func (h *harmony) Process(samples, knobs []float32, _ *Context) {
 			h.semitones[v] += 0.004 * (target[v] - h.semitones[v])
 			output += h.level[v].Next(1.4*raised(knobs[3+2*v]/100)) * h.voices[v].next(&h.tape, ratio(h.semitones[v]))
 		}
-		// a lead guitar pushes what is around 1 kHz, and holds a note that fades
+		// a lead guitar pushes what is around 1 kHz, and holds a note that fades, but no hiss
 		_, band, _ := h.lead.Process(output)
-		hold := float32(math.Sqrt(float64(0.05 / max(h.loud.Next(in), 0.005))))
-		samples[i] = h.dry.Next(knobs[6]/70)*in + 1.6*hold*(0.5*output+0.9*band)
+		loud := h.loud.Next(in)
+		hold := float32(math.Sqrt(float64(0.05/max(loud, 0.005)))) * min(loud/0.003, 1)
+		samples[i] = h.dry.Next(knobs[6]/85)*in + 1.6*hold*(0.5*output+0.9*band)
 	}
 }

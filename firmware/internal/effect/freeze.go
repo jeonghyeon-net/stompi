@@ -115,7 +115,7 @@ func (f *freeze) Process(samples, knobs []float32, _ *Context) {
 		}
 		f.picks.next(in)
 		f.level.Next(in)
-		samples[i] = f.dry.Next(dry)*in + f.pad.Next(knobs[6]/105)*pad
+		samples[i] = f.dry.Next(dry)*in + f.pad.Next(knobs[6]/125)*pad
 	}
 }
 

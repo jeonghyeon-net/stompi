@@ -7,31 +7,34 @@ import (
 )
 
 func init() {
-	cents := func(name, title string, most, normal float32) Parameter {
-		return Parameter{Name: name, Title: title, Unit: "cents", Max: most, Default: normal}
+	cents := func(name, title string, normal float32) Parameter {
+		return Parameter{Name: name, Title: title, Unit: "cents", Max: 150, Default: normal}
 	}
 	late := func(name, title string, normal float32) Parameter {
-		return Parameter{Name: name, Title: title, Unit: "ms", Max: 200, Default: normal}
+		return Parameter{Name: name, Title: title, Unit: "ms", Max: 250, Default: normal}
 	}
 	register(&Kind{Name: "detune", Title: "Doubler", Group: "pitch",
 		About: "Two more guitarists play along, a little late and out of tune",
 		New:   func() Block { return wide(newDetune()) },
 		Parameters: []Parameter{
-			cents("left", "Left flat", 100, 28),
-			cents("right", "Right sharp", 150, 24),
-			late("late", "Left delay", 30),
-			late("later", "Right delay", 60),
+			cents("left", "Left flat", 32),
+			cents("right", "Right sharp", 28),
+			late("late", "Left delay", 40),
+			late("later", "Right delay", 80),
 			percentKnob("mix", "Mix", 0, 42),
 		}})
 }
 
 // detune doubles the guitar with two more players, one to each side, who hear each
-// other. The left one has a dark guitar and plays flat, the right one a bright guitar
-// and sharp. No two picks of theirs are as late or as far out of tune, and they swell
-// from a softer pick up to the player's own level, so that the player's hand always leads.
+// other. The left one plays flat on a guitar without highs, the right one sharp on one
+// without lows, so that together they are no brighter than the player. No two picks of
+// theirs are as late or as far out of tune, and they swell from a softer pick while the
+// player, whose hand leads, steps back.
 type detune struct {
 	players  [2]player
-	body     signal.StateVariable // which the bright guitar lacks
+	onsets   int
+	fresh    float32 // from 1 at each pick of the player down to 0
+	lead     float32 // the same without a step
 	wet, dry signal.Smooth
 }
 
@@ -53,12 +56,11 @@ type player struct {
 func newDetune() *detune {
 	detune := &detune{}
 	for i := range detune.players {
-		detune.players[i] = player{tape: newPitchTape(), line: signal.NewDelay(Rate * 290 / 1000), dice: dice(5 + i), last: 1, now: 1, turn: 1, tune: 1, loud: 1, force: 1}
+		detune.players[i] = player{tape: newPitchTape(), line: signal.NewDelay(Rate * 310 / 1000), dice: dice(5 + i), last: 1, now: 1, turn: 1, tune: 1, loud: 1, force: 1}
 	}
-	detune.players[0].soft, detune.players[1].soft = 0.27, 0.13
-	detune.players[0].pickup.Tune(850, 1.4)
-	detune.players[1].pickup.Tune(3400, 1.3)
-	detune.body.Tune(735, 0.7)
+	detune.players[0].soft, detune.players[1].soft = 0.35, 0.2
+	detune.players[0].pickup.Tune(850, 0.7)
+	detune.players[1].pickup.Tune(600, 0.7)
 	return detune
 }
 
@@ -86,17 +88,20 @@ func (d *detune) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	wet, dry := even(knobs[4])
 	dry = float32(math.Sqrt(float64(dry)))
 	even := 1 / float32(math.Sqrt(float64(dry*dry+4*wet*wet))) // three are louder than one
-	wet, dry = even*wet, even*dry
+	wet, dry = 2*even*wet, even*dry
 	for i := range left {
 		w, n := d.wet.Next(wet), d.dry.Next(dry)
+		if onsets := d.players[0].tape.onsets; d.onsets != onsets {
+			d.onsets, d.fresh = onsets, 1
+		}
+		d.fresh -= d.fresh / (0.06 * Rate)
+		d.lead += 0.02 * (d.fresh - d.lead)
+		n = min(n*(1+0.6*d.lead), 1)
 		dark := d.players[0].next(left[i], -knobs[0], knobs[2]*Rate/1000)
-		low, band, _ := d.players[0].pickup.Process(dark)
-		dark = 1.5*low + 0.8*band
+		dark, _, _ = d.players[0].pickup.Process(dark)
 		bright := d.players[1].next(right[i], knobs[1], knobs[3]*Rate/1000)
-		_, _, high := d.body.Process(bright)
-		_, band, _ = d.players[1].pickup.Process(high)
-		bright = 1.7*high + 2*band
-		left[i] = n*left[i] + w*(1.2*dark+1.9*bright)
-		right[i] = n*right[i] + w*(2.05*bright+0.57*dark)
+		_, _, bright = d.players[1].pickup.Process(bright)
+		left[i] = n*left[i] + w*(1.2*dark+1.1*bright)
+		right[i] = n*right[i] + w*(1.7*bright+0.65*dark)
 	}
 }

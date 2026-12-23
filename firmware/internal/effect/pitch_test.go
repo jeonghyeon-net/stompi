@@ -2,6 +2,7 @@ package effect
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
@@ -348,6 +349,70 @@ func TestDetuneSides(t *testing.T) {
 	}
 	if decibels := 20 * math.Log10(rootMeanSquare(left)/alone); decibels < -3 || decibels > 3 {
 		t.Errorf("in mono it is %.1f dB louder", decibels)
+	}
+}
+
+// distorted is a guitar with all the overtones that a drive gives it.
+func distorted(seconds float64) (samples []float32) {
+	for len(samples) < int(seconds*Rate) {
+		for _, root := range []float64{110, 147, 98, 131} {
+			samples = append(samples, strum(0.5, root, 1.5*root, 2*root)...)
+		}
+	}
+	for i, v := range samples {
+		samples[i] = 0.1 * signal.Tanh(30*v)
+	}
+	return samples
+}
+
+// More players make a distorted guitar neither shrill nor much louder, and three
+// doublers in a row do not clip a clean one.
+func TestDetuneKeepsTheTone(t *testing.T) {
+	kind := Find("detune")
+	in := distorted(4)
+	left, right := both(kind.New(), kind, in, in, nil)
+	if p := max(peak(left), peak(right)); p > 0.89 {
+		t.Errorf("it peaks at %.2f", p)
+	}
+	for side, out := range map[string][]float32{"left": left, "right": right} {
+		if d := 20 * math.Log10(rootMeanSquare(out)/rootMeanSquare(in)); d < -1.5 || d > 3 {
+			t.Errorf("%s: %+.1f dB louder", side, d)
+		}
+		for frequency := 125.0; frequency < 6000; frequency *= 2 {
+			if d := 20 * math.Log10(rootMeanSquare(around(out, frequency, 1.4))/rootMeanSquare(around(in, frequency, 1.4))); d < -3 || d > 3 {
+				t.Errorf("%s: %+.1f dB around %.0f Hz", side, d, frequency)
+			}
+		}
+	}
+	left = guitar(3, 110, 164.8, 220)
+	for i := range left {
+		left[i] *= 0.35 / float32(peak(left))
+	}
+	right = slices.Clone(left)
+	for range 3 {
+		left, right = both(kind.New(), kind, left, right, nil)
+	}
+	if p := max(peak(left), peak(right)); p > 0.89 {
+		t.Errorf("three in a row peak at %.2f", p)
+	}
+}
+
+// What lifts a string that fades must not lift the hiss between the phrases.
+func TestPitchLeavesTheHiss(t *testing.T) {
+	hiss := dice(3)
+	noise := make([]float32, 4*Rate)
+	for i := range noise {
+		noise[i] = 5e-4 * hiss.next()
+	}
+	in := slices.Clone(noise)
+	for i, v := range strum(1, 110, 164.8, 220) {
+		in[i] += v
+	}
+	for _, name := range []string{"twelve", "harmony", "detune"} {
+		out := playWith(Find(name), Find(name).New(), in, 120, nil)
+		if d := 20 * math.Log10(rootMeanSquare(out[3*Rate:])/rootMeanSquare(noise[3*Rate:])); d > 6 {
+			t.Errorf("%s: the hiss is %.1f dB louder", name, d)
+		}
 	}
 }
 
