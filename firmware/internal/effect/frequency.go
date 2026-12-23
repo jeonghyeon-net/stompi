@@ -72,7 +72,7 @@ func (f *frequency) ProcessStereo(left, right, knobs []float32, context *Context
 			f.delay = time * Rate
 		}
 		// as a tape speeds up or slows down to a new time
-		most := 0.5 * float32(count)
+		most := 0.35 * float32(count)
 		f.delay += min(max(time*Rate-f.delay, -most), most)
 		start := f.spin
 		start.Tune(smoothed[0])

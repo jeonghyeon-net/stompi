@@ -7,12 +7,12 @@ func init() {
 		About: "One dark, seasick voice behind a warm preamp",
 		New:   func() Block { return wide(newBucketChorus()) },
 		Parameters: []Parameter{
-			sweepRate(0.1, 8, 0.8),
+			sweepRate(0.1, 8, 1.3),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 70),
 			switchKnob("mode", "Mode", 0, "chorus", "vibrato"),
 			{Name: "drive", Title: "Preamp", Unit: "dB", Max: 30, Default: 18},
-			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 800, Max: 12000, Default: 1150, Log: true},
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 800, Max: 12000, Default: 1000, Log: true},
 			spreadKnob(15).with("mode", 0),
 		}})
 }
@@ -46,7 +46,7 @@ type bucketChorus struct {
 const bucketDelay = 0.0055 * Rate // frames
 
 func newBucketChorus() *bucketChorus {
-	chorus := &bucketChorus{oscillator: newOscillator(0.8)}
+	chorus := &bucketChorus{oscillator: newOscillator(1.3)}
 	for s := range chorus.sides {
 		chorus.sides[s].line = signal.NewDelay(Rate / 50)
 		chorus.sides[s].clip = signal.SoftClip{Up: 1, Down: 0.7}
@@ -71,11 +71,11 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &c.sides[s]
 			spread := smoothed[6] / 100 * (1 - smoothed[3])
-			side.at.to(delay*(1+spread*(1.2*float32(s)-0.5)), count)
+			side.at.to(delay*(1+spread*(1.5*float32(s)-0.65)), count)
 			side.in.Tune(tone, 0.6)
 			side.out.Tune(1.3*tone, 0.8)
 			side.preamp.to(drive, makeup(drive), count)
-			voice := 0.9 + spread*(1-2.8*float32(s))
+			voice := 0.75 + spread*(1.4-3.3*float32(s))
 			side.mix.to(0.8*(1-smoothed[3])*(1+0.2*spread*float32(s)), (0.95+0.05*smoothed[3])*voice, count)
 			side.lows.to(1-smoothed[3], count)
 			side.dark.Tune(min(smoothed[5]*signal.Exp2(smoothed[4]/15), 20000))

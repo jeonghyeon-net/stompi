@@ -7,13 +7,13 @@ func init() {
 		About: "Clean guitars under water: bright, wet and swirling",
 		New:   func() Block { return wide(newChorus()) },
 		Parameters: []Parameter{
-			sweepRate(0.05, 10, 0.9),
+			sweepRate(0.05, 10, 1.5),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 60),
-			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 3, Log: true},
+			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 4, Log: true},
 			toneKnob(12000),
 			lowCutKnob(25),
-			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 65},
+			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 70},
 			spreadKnob(50),
 			percentKnob("mix", "Mix", 0, 65),
 		}})
@@ -41,7 +41,7 @@ type chorus struct {
 }
 
 func newChorus() *chorus {
-	chorus := &chorus{oscillator: newOscillator(0.8)}
+	chorus := &chorus{oscillator: newOscillator(1.5)}
 	for s := range chorus.sides {
 		chorus.sides[s].line = signal.NewDelay(Rate * 95 / 1000)
 		chorus.sides[s].bright.Tune(3000)
