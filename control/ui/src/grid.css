@@ -6,13 +6,12 @@
   display: flex;
   overflow: hidden auto;
   scrollbar-width: none;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
 }
 
-/* As large as the chain may become */
-.extent {
-  position: absolute;
-  inset: 0;
-  visibility: hidden;
+.blocks::-webkit-scrollbar {
+  display: none;
 }
 
 .run {
@@ -77,7 +76,7 @@
   height: var(--rest);
 }
 
-/* The one that is set below the board */
+/* The one that is set below the board, or that a menu is about */
 .tile[aria-current="true"] .hold::before,
 .tile.asked .hold::before {
   content: "";
@@ -85,11 +84,6 @@
   inset: -6px;
   border: 1.5px solid var(--accent);
   border-radius: var(--radius);
-}
-
-/* The one that a menu is about */
-.tile.asked .hold::before {
-  border-color: var(--text);
 }
 
 .hold > .short,
@@ -143,11 +137,6 @@
   visibility: hidden;
 }
 
-.blocks.moving {
-  z-index: 5;
-  overflow: visible;
-}
-
 .tile.off .short {
   color: var(--dim);
 }
@@ -163,55 +152,91 @@
   white-space: nowrap;
 }
 
-.gliding .tile.loose {
-  z-index: 2;
-  transition: none;
-}
-
-/* It would lie on the names below. */
-.tile.loose :is(.short, .lamp) {
+/* The one in the hand is drawn in the air. Here it only keeps the finger. */
+.tile.loose {
   opacity: 0;
 }
 
-/* Where a block goes to be removed: all below the chain, over the buttons */
+.gliding .tile.loose {
+  transition: none;
+}
+
+.air {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/* Where a block goes to be removed: over the buttons, where a thumb gets to. Its words are below what the finger holds. */
 .bin {
   position: absolute;
   inset: auto 0 0;
   z-index: 4;
   height: var(--dock);
+  display: grid;
+  place-items: end center;
   outline: 2px dashed var(--track);
-  outline-offset: -12px;
+  outline-offset: -8px;
   border-radius: var(--bend);
   background: var(--bar);
+  color: var(--soft);
+}
+
+.bin > p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px calc(18px + var(--bottom)) 14px;
+  font-weight: 600;
 }
 
 .bin.aimed {
   outline-color: var(--danger);
   background: #351a19;
+  color: var(--text);
 }
 
-/* On its upper edge, and over the block: it can be read wherever the finger is. */
-.bin-words {
-  position: absolute;
-  inset: auto 0 calc(var(--dock) - 32px);
-  z-index: 6;
-  width: fit-content;
-  margin: 0 auto;
-  padding: 7px 18px 7px 14px;
+/* The whole of a chain that is longer than the board, and a frame around what is in sight */
+.hint:has(> .whole-chain) {
+  place-content: stretch center;
+}
+
+.whole-chain {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  border-radius: var(--round);
-  background: var(--over);
-  color: var(--soft);
-  font-size: var(--body);
-  font-weight: 600;
-  pointer-events: none;
+  cursor: pointer;
+  touch-action: none;
 }
 
-.bin-words.aimed {
-  background: var(--danger);
-  color: #1c0503;
+.whole-chain > .cable {
+  position: absolute;
+  inset: calc(50% + var(--below) - 1px) 0 auto;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0.55;
+}
+
+.whole-chain > span {
+  position: relative;
+  flex: none;
+  display: grid;
+  justify-items: center;
+}
+
+.whole-chain .gear {
+  width: calc(100% - 1px);
+  height: var(--tall);
+  margin-top: var(--down);
+}
+
+.sight {
+  position: absolute;
+  inset: 2px auto;
+  border: 1.5px solid var(--soft);
+  border-radius: var(--corner);
 }
 
 /* On its way, while the pedal takes its time: dark, so that the cable stays behind it. */

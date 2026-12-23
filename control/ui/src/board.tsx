@@ -61,7 +61,7 @@ function keyboard(open: (block: Block) => void) {
     // whoever tries one after the other in a list beside the board can take each back there
     const trying = !!picking()?.replace && wide() && ["y", "z"].includes(key) && (event.metaKey || event.ctrlKey);
     const typing = target.closest("select") || (target instanceof HTMLInputElement && (target.value || !trying));
-    if (event.defaultPrevented || (covering() && !trying) || !rigState() || typing) return;
+    if (event.defaultPrevented || (covering() && !trying) || !rigState() || typing || next() !== undefined) return;
     const block = chain[place()];
     const go = () => {
       if (event.metaKey || event.ctrlKey)
@@ -185,18 +185,19 @@ export function Board() {
             <Live />
           </Show>
           <Show when={chain.length || coming()} fallback={<Empty />}>
-            <Grid choose={choose} menu={blockMenu} />
-          </Show>
-          <Show when={live() || chain.length > 0 || coming()}>
-            <p class="hint">
-              {!live() &&
+            <Grid
+              choose={choose}
+              menu={blockMenu}
+              hint={
+                !live() &&
                 !known() &&
-                (mouse() ? "Drag to move, right click for more" : "Hold a block to move or remove it")}
-            </p>
+                (mouse() ? "Drag to move, right click for more" : "Hold a block to move or remove it")
+              }
+            />
           </Show>
           <Dock />
           <Show when={wide() && !live() && place() >= 0}>
-            <Panel block={block()} there={reach} />
+            <Panel block={block()} there={reach} still={next() !== undefined} />
           </Show>
         </Show>
       </section>
@@ -240,18 +241,16 @@ function Head() {
   /** The one that is on its way has its name here at once. */
   const at = () => next() ?? playing();
   const busy = () => power() > 0.7;
+  /** What there is to say, and what of it matters most where not all of it has room. */
   const state = () => {
-    if (loading() !== undefined) return "Loading…";
-    if (rigState()?.late && chain.length) return innerWidth < 360 ? "Turn a block off" : tooMuch;
+    if (loading() !== undefined) return ["Loading…"];
+    if (rigState()?.late && chain.length) return [tooMuch, "Turn a block off"];
     const place = at();
     const saved = place < 0 ? "Not saved yet" : `Preset ${place + 1}`;
-    return [
-      saved,
-      next() === undefined && place >= 0 && rigState()?.changed && "edited",
-      busy() && `${Math.round(100 * power())}%`,
-    ]
-      .filter(Boolean)
-      .join(", ");
+    const edited = next() === undefined && place >= 0 && rigState()?.changed;
+    const full = busy() && `${Math.round(100 * power())}%`;
+    const all = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(", ");
+    return [all(saved, edited && "edited", full), all(edited ? "Edited" : saved, full), edited ? "Edited" : saved];
   };
   return (
     <header>
@@ -264,9 +263,7 @@ function Head() {
         onClick={() => broad() || setTab(tab() === "board" ? "presets" : "board")}
       >
         <Whole text={presetName(at())} />
-        <small class="short" classList={{ full: busy(), late: rigState()?.late && !!chain.length }}>
-          {state()}
-        </small>
+        <Told of={state()} classes={{ full: busy(), late: !!rigState()?.late && !!chain.length }} />
       </Dynamic>
       <Undo />
       <button type="button" class="tool undo" aria-label="Redo" disabled={!repeatable()} onClick={stepAgain}>
@@ -303,6 +300,25 @@ function Whole(properties: { text: string }) {
     document.fonts.ready.then(fit);
   });
   return <h1 ref={name}>{properties.text}</h1>;
+}
+
+/** The first of these that has room on one line. */
+function Told(properties: { of: string[]; classes: Record<string, boolean> }) {
+  let line!: HTMLElement;
+  const fit = () => {
+    for (const text of properties.of) {
+      line.textContent = text;
+      if (line.scrollWidth <= line.clientWidth) return;
+    }
+  };
+  onMount(() => {
+    createEffect(on(() => [properties.of.join(), ...Object.values(properties.classes)].join(), fit));
+    const watch = new ResizeObserver(fit);
+    watch.observe(line.parentElement as HTMLElement);
+    onCleanup(() => watch.disconnect());
+    document.fonts.ready.then(fit);
+  });
+  return <small classList={properties.classes} ref={line} />;
 }
 
 /** What holds while the feet play, also when the pedal is away. */
@@ -348,8 +364,10 @@ function Live() {
         </Show>
         <div>
           <Name />
-          <small classList={{ saved: playing() >= 0 ? !rigState()?.changed : !chain.length }}>
-            {playing() >= 0 ? "Edited" : "Not saved yet"}
+          <small
+            classList={{ saved: loading() === undefined && (playing() >= 0 ? !rigState()?.changed : !chain.length) }}
+          >
+            {loading() !== undefined ? "Loading…" : playing() >= 0 ? "Edited" : "Not saved yet"}
           </small>
         </div>
       </div>
@@ -477,7 +495,7 @@ function Dock() {
         <Steps />
         <Tune />
         <Word icon="live" title="Live" press={() => setLive(true)} />
-        <Word icon="plus" title="Add" class="add" press={() => setPicking({})} />
+        <Word icon="plus" title="Add" class="add" off={next() !== undefined} press={() => setPicking({})} />
       </Show>
     </div>
   );

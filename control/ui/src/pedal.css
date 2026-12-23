@@ -98,18 +98,13 @@
   vertical-align: 1px;
 }
 
-/* Three, and two under them */
+/* Three, and three under them */
 .vitals {
   grid-auto-flow: row;
-  grid-template-columns: repeat(6, 1fr);
-}
-
-.vitals > div {
-  grid-column: span 2;
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .vitals > :nth-child(n + 4) {
-  grid-column: span 3;
   border-top: 1px solid var(--line);
 }
 

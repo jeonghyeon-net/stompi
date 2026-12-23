@@ -8,7 +8,19 @@ import { type } from "./pack";
 import { own } from "./packs";
 import { rigState, valueAt } from "./state";
 import { choose } from "./store";
-import { describe, draw, type Finger, type Hold, keys, knock, limit, portion, setAsked, spoken } from "./turn";
+import {
+  describe,
+  draw,
+  type Finger,
+  type Hold,
+  keys,
+  knock,
+  limit,
+  portion,
+  setAsked,
+  spoken,
+  wheeling,
+} from "./turn";
 import "./machines.css";
 
 type Holds = (name: string) => Hold;
@@ -79,17 +91,20 @@ const inHertz = (hold: Hold): Hold => ({
   range: { ...hold.range, title: hold.range.title.replace(/k?$/, (kilo) => ` ${kilo}Hz`) },
 });
 
+const half = (decibels: number) => Math.round(2 * decibels) / 2;
+
 /** The sliders of a graphic equalizer: draw the curve with a finger, or tap one to set it precisely. */
 export function Faders(properties: { holds: Hold[] }) {
   let field!: HTMLDivElement;
   let rail!: HTMLElement;
   let drew = false;
+  let clicked = false; // a click of a mouse only chooses, and two ask for the number, as with a knob
   const go = ({ x, y, width }: Finger) => {
     const { holds } = properties;
     const hold = holds[limit(Math.floor((x / width) * holds.length), 0, holds.length - 1)];
     const { top, height } = rail.getBoundingClientRect();
     const over = top - field.getBoundingClientRect().top;
-    const to = Math.round(valueAt(hold.range, 1 - (y - over) / height) * 2) / 2;
+    const to = half(valueAt(hold.range, 1 - (y - over) / height));
     drew = true;
     if (to === hold.value()) return;
     if (to === 0) knock(10);
@@ -114,10 +129,16 @@ export function Faders(properties: { holds: Hold[] }) {
             aria-valuenow={hold.value()}
             tabindex="0"
             onKeyDown={keys(inHertz(hold))}
-            onPointerDown={() => {
+            onPointerDown={(event) => {
               drew = false;
+              clicked = event.pointerType === "mouse";
             }}
-            onClick={() => drew || setAsked(inHertz(hold))}
+            onClick={() => drew || clicked || setAsked(inHertz(hold))}
+            onDblClick={() => setAsked(inHertz(hold))}
+            on:wheel={wheeling({
+              ...hold,
+              next: (by) => hold.set(limit(half(hold.value() + Math.sign(by) / 2), hold.range.min, hold.range.max)),
+            })}
           >
             <b>{describe(hold.range, hold.value())[0]}</b>
             <i ref={rail}>

@@ -19,7 +19,6 @@ import {
   rigState,
   say,
   settle,
-  throttle,
   toast,
 } from "./state";
 import { become, drop, kept, put } from "./store";
@@ -43,8 +42,25 @@ const current = () => (left() === undefined ? (rigState()?.preset ?? -1) : -1);
 /** The places that have a preset. */
 const places = () => names().flatMap((text, place) => (text ? [place] : []));
 
-const [wanted, setWanted] = createSignal<number>(); // ahead of the pedal, for fast steps
-export const playing = () => wanted() ?? current();
+/** The preset that is on its way to the board. Until it is there, nothing can be done to the blocks of the last one. */
+export const [next, setNext] = createSignal<number>();
+/** The same, once the pedal takes its time. */
+export const loading = createRoot(() => {
+  const [late, setLate] = createSignal(false);
+  createEffect(
+    on(
+      createMemo(() => next() !== undefined),
+      (waits) => {
+        setLate(false);
+        if (!waits) return;
+        const timer = setTimeout(() => setLate(true), 300);
+        onCleanup(() => clearTimeout(timer));
+      },
+    ),
+  );
+  return () => (late() ? next() : undefined);
+});
+export const playing = () => next() ?? current();
 createRoot(() =>
   createEffect(
     on(rigState, (state) => {
@@ -53,7 +69,6 @@ createRoot(() =>
         // the news of a save before it was begun may still come: only once it is empty, something else ended it
         if (state.preset !== left() || (emptied && !state.changed)) leave();
       }
-      if (current() === wanted()) setWanted();
     }),
   ),
 );
@@ -90,27 +105,35 @@ async function keep(place: number, text: string) {
   return kept;
 }
 
-export const [next, setNext] = createSignal<number>(); // on its way to the board
-export const [loading, setLoading] = createSignal<number>(); // the same, when the pedal takes its time
+let last: Promise<unknown> = Promise.resolve();
+/** Has the pedal put a preset on the board, and waits for it. Of several that are wanted fast, only the newest comes. */
+function bring(place: number) {
+  setNext(place);
+  const mine = last.then(async () => {
+    if (next() !== place) return false;
+    const before = rigState();
+    const gone = () => !rigState()?.chain.some(({ id }) => before?.chain.some((block) => block.id === id));
+    const done = await act(() => rig.load({ place }));
+    if (done) {
+      leave();
+      await until(rigState, () => next() !== place || (rigState() !== before && gone())); // it may come after the answer
+    }
+    if (next() === place) setNext();
+    return done;
+  });
+  last = mine;
+  return mine;
+}
 export const load = (place: number) =>
-  instead("Load", `“${presetName(place)}”`, async () => {
+  instead("Load", `“${presetName(place)}”`, () => {
     settle();
     forgetSteps();
-    setNext(place);
-    setLoading();
-    const late = setTimeout(() => next() === place && setLoading(place), 300);
-    if (await act(() => rig.load({ place }))) {
-      leave();
-      if (current() !== place) await news(rigState); // which may come after the answer
-    }
-    clearTimeout(late);
-    if (next() !== place) return; // another one was wanted meanwhile
-    setNext();
-    setLoading();
+    bring(place);
   });
 
 /** Takes everything off the board, for a sound of its own. */
 async function clear() {
+  await last; // it would only empty the board of before
   settle();
   forgetSteps();
   leave(rigState()?.preset ?? -1);
@@ -148,27 +171,19 @@ export function near(by: 1 | -1, from = playing()) {
   return at < 0 ? all.at(by < 0 ? -1 : 0) : all[(at + by + all.length) % all.length];
 }
 
-const jump = throttle((place) =>
-  rig.load({ place }).catch((problem) => {
-    setWanted();
-    throw problem;
-  }),
-);
-
 /** While the feet play, changes that were not saved go without a question, and can come back. */
 export function step(by: 1 | -1, live: boolean) {
   const to = near(by);
   if (to === undefined || to === playing()) return;
   if (rigState()?.changed && !live) return load(to);
-  if (wanted() === undefined && chain.length && (playing() < 0 || rigState()?.changed)) {
+  if (next() === undefined && chain.length && (playing() < 0 || rigState()?.changed)) {
     offerBack(
       returning ?? { place: playing(), blocks: chain.map((block) => ({ ...kept(block), title: called(block) })) },
     );
   } else if (lostBoard && lostBoard === toast()) linger();
   else settle();
   forgetSteps();
-  setWanted(to);
-  jump(to);
+  bring(to);
 }
 
 type Lost = { place: number; blocks: (ReturnType<typeof kept> & { title: string })[] };
@@ -182,13 +197,13 @@ function offerBack(lost: Lost) {
 createRoot(() =>
   // what is changed now is another board, which the one before must not take away
   createEffect(
-    () => rigState()?.changed && current() >= 0 && wanted() === undefined && toast() === lostBoard && settle(),
+    () => rigState()?.changed && current() >= 0 && next() === undefined && toast() === lostBoard && settle(),
   ),
 );
 
 /** Brings a board back that was not saved, unless another one is wanted meanwhile. */
 async function rebuild(lost: Lost) {
-  while (wanted() !== undefined) await news(rigState);
+  await last;
   if (lost.place < 0 ? !(await clear()) : !(await again(lost.place))) return offerBack(lost);
   returning = lost;
   const missing: string[] = [];
@@ -208,13 +223,7 @@ async function rebuild(lost: Lost) {
 /** Has a preset on the board as it was saved. */
 async function again(place: number) {
   if (current() === place && !rigState()?.changed) return true;
-  const before = chain.map(({ id }) => id);
-  if (!(await act(() => rig.load({ place })))) return false;
-  await until(rigState, () => {
-    const now = rigState();
-    return now?.preset === place && !now.chain.some(({ id }) => before.includes(id));
-  });
-  return true;
+  return bring(place);
 }
 
 /** Loads a preset and keeps it at the next free place too, to make another of it. */
@@ -223,8 +232,7 @@ function copy(place: number) {
   const title = presetName(place);
   if (free < 0) return say("Every place is taken. Delete a preset first.");
   instead("Duplicate", `“${title}”`, async () => {
-    if (!(await act(() => rig.load({ place })))) return;
-    leave();
+    if (!(await bring(place))) return;
     if (await keep(free, `${title.slice(0, 55)} copy`)) say(`“${title} copy” is preset ${free + 1}, and on the board.`);
   });
 }

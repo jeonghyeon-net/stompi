@@ -106,6 +106,12 @@ export function Pedal() {
           <dl class="numbers vitals">
             <Vital title="Power" good="Fine up to 85%" value={`${Math.round(100 * power())}%`} bad={power() > 0.85} />
             <Vital
+              title="Highest load"
+              good="Fine up to 80%"
+              value={report() && `${Math.round(100 * (report()?.mostLoad ?? 0))}%`}
+              bad={(report()?.mostLoad ?? 0) > 0.8}
+            />
+            <Vital
               title="Temperature"
               good="Fine up to 70 °C"
               value={report()?.temperature.toFixed(0).concat(" °C")}

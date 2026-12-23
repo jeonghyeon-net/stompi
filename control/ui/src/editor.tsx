@@ -24,7 +24,7 @@ import {
 } from "./names";
 import { Files } from "./pack";
 import { bare } from "./packs";
-import { type Action, Away, ask, forget, Undo } from "./parts";
+import { Away, ask, forget, Undo } from "./parts";
 import { Bypassed } from "./pedal";
 import { holding } from "./sorting";
 import { kind, rigState, soundState } from "./state";
@@ -107,8 +107,6 @@ function lines(count: number, most: number) {
 /** The name of a block, and what can be done with it. Where there is room, words say what the signs mean. */
 function Named(properties: { block: Block; removed?: () => void }) {
   const quiet = () => silent(properties.block);
-  /** Its name replaces nothing: a cabinet has all the others below, and a panel has a button with words. */
-  const fixed = () => roomy() || housed(properties.block);
   const more = () => ask(called(properties.block), moreMenu(properties.block), told(properties.block));
   const Do = (properties: { icon: string; title: string; run: () => void }) => (
     <button
@@ -146,15 +144,15 @@ function Named(properties: { block: Block; removed?: () => void }) {
         </button>
       </Show>
       <Dynamic
-        component={fixed() ? "div" : "button"}
-        type={fixed() ? undefined : "button"}
+        component={roomy() ? "div" : "button"}
+        type={roomy() ? undefined : "button"}
         class="name"
         classList={{ silent: quiet() }}
-        aria-label={fixed() ? undefined : `Replace ${called(properties.block)}`}
-        onClick={() => fixed() || setPicking({ replace: properties.block })}
+        aria-label={roomy() ? undefined : `Replace ${called(properties.block)}`}
+        onClick={() => roomy() || setPicking({ replace: properties.block })}
       >
         <Title text={called(properties.block)} />
-        <Show when={!fixed()}>
+        <Show when={!roomy()}>
           <Icon name="swap" />
         </Show>
       </Dynamic>
@@ -224,13 +222,14 @@ function Sound(properties: { block: Block }) {
 const loading = (block: Block) => coming()?.replace === block.id;
 
 /** The controls of the chosen block, under the board, which shows its picture. */
-export function Panel(properties: { block: Block; there: (panel: HTMLElement) => void }) {
+export function Panel(properties: { block: Block; still: boolean; there: (panel: HTMLElement) => void }) {
   let whole!: HTMLElement;
   onMount(() => properties.there(whole));
   return (
     <section
       ref={whole}
       class="panel"
+      inert={properties.still}
       classList={{ off: !properties.block.on, coming: loading(properties.block) }}
       style={{ "--light": light(properties.block.kind) }}
       aria-label={called(properties.block)}
@@ -258,12 +257,6 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
     ),
   );
   const line = createMemo(() => fitting(chain.map(face), 42, 46, 48));
-  /** The cabinets themselves are on the page. */
-  const other: Action = {
-    label: "Replace with other gear",
-    icon: "swap",
-    run: () => setPicking({ replace: properties.block }),
-  };
   return (
     <PageOver
       class={`editor ${properties.block.on ? "" : "off"} ${housed(properties.block) ? "stand" : ""}`}
@@ -282,7 +275,6 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
               ask(
                 called(properties.block),
                 [
-                  ...(housed(properties.block) ? [other] : []),
                   { label: "Duplicate", icon: "copy", run: () => duplicate(properties.block) },
                   ...moreMenu(properties.block),
                 ],
@@ -556,6 +548,11 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
       name ? [{ title, name }] : [],
     );
   });
+  /** They stand in the middle, also when a band has only one. */
+  const ofPlace = (place: number) => {
+    const span = columns() / abreast();
+    return `${place ? "" : `${1 + ((abreast() - ofBand().length) * span) / 2} / `}span ${span}`;
+  };
   const Control = ({ name }: { name: string }) => {
     const mine = hold(name);
     if (mine.range.choices.length) return <Choice hold={mine} />;
@@ -571,7 +568,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   return (
     <div
       class="controls"
-      classList={{ split: split(), filled: machine && !split(), housed: cabinet }}
+      classList={{ split: split(), filled: machine && !split(), housed: cabinet, curved: curve }}
       style={{ "--columns": columns(), "--half": columns() / 2, "--full": full(), "--beside": `${across() - 8}px` }}
       ref={all}
     >
@@ -609,8 +606,8 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
             </For>
           </div>
           <For each={ofBand()}>
-            {({ title, name }) => (
-              <div class="slot" style={{ "grid-column": `span ${columns() / abreast()}` }}>
+            {({ title, name }, place) => (
+              <div class="slot" style={{ "grid-column": ofPlace(place()) }}>
                 <Knob hold={hold(name)} title={title} />
               </div>
             )}

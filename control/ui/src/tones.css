@@ -89,6 +89,11 @@
   contain-intrinsic-height: auto 260px;
 }
 
+/* Those of the first view are always measured: after a leap of the window the others keep their old height. */
+.card:nth-child(-n + 24) {
+  content-visibility: visible;
+}
+
 .shot {
   position: relative;
   display: block;
@@ -518,13 +523,20 @@
     grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   }
 
+  /* As high as those beside it, whatever its picture is */
   .spot .card:first-child {
     grid-area: span 2 / span 2;
+    min-height: 260px;
   }
 
   .spot .card:first-child .shot {
     flex: 1;
     aspect-ratio: auto;
+  }
+
+  .spot .card:first-child .photo {
+    position: absolute;
+    inset: 0;
   }
 }
 

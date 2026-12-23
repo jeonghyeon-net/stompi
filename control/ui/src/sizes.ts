@@ -6,9 +6,9 @@ export type Room = {
   feet: boolean; // whether the blocks are foot switches, with a lamp under each
   framed: boolean; // whether one of the blocks has a frame
 };
-/** How blocks stand: one for all the chains that have the same size. */
+/** How blocks stand. */
 export type Level = {
-  rows: number; // at most
+  rows: number; // that are in sight
   across: number;
   wide: number; // of the place of a block
   tall: number; // the gear at most
@@ -46,14 +46,6 @@ export const none = {
   lamp: 0,
 };
 const longest = 48; // blocks
-const many = 20; // blocks: with more of them the gear may get small at once
-const usually = 12; // blocks at most: all these chains have one size, if it does not get too small
-/** Places in a row over the controls: as many as show their names well, and as many as still can be read. */
-const [clearly, full] = [80, 12];
-/** How much larger the gear may be than with more blocks: more would be a leap when one comes. */
-const step = 1.3;
-/** The part of a size that another one keeps, so that it can do for both. */
-const enough = 0.7;
 /** What is over the cable, and how high the gear is: parts of the room for the gear. */
 export const [over, most] = [0.44, 0.875];
 /** Left and right of the places, for the cable. */
@@ -87,48 +79,49 @@ function way({ width, height, line, feet, framed }: Room, across: number, rows: 
   add(0, 1, nameless);
   return best;
 }
-const holds = ({ rows, across }: Level) => rows * across;
+const value = ({ tall, worth }: Way) => tall * worth;
+const numbers = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+
+/** Points that a place on the board of a phone is wide, about. There are never fewer than four in a row. */
+const place = 95;
+const [few, fewer] = [7, 4];
+/** So much of the largest gear is enough where that gives more places. */
+const nearly = 0.88;
 
 /**
- * How the blocks stand in this room: a few sizes, each for as many as have a place. A row never has fewer places than
- * with fewer blocks, and the gear is never larger. The first size is for all ordinary chains.
+ * How all chains stand on the board: the same for one block and for as many as there can be, so that nothing changes its
+ * size when one comes or goes. Two rows are always in sight, and more where they have room.
  */
+export function board(room: Room): Level {
+  const usable = room.width - 2 * side(room.width);
+  const across = Math.max(fewer, Math.round(usable / place));
+  const of = (rows: number) =>
+    (room.framed ? numbers(few, Math.max(few, Math.floor(usable / touch))) : [across]).flatMap(
+      (across) => way(room, across, rows) ?? [],
+    );
+  const ways = of(2).length ? of(2) : of(1);
+  if (!ways.length) return none;
+  const enough = nearly * Math.max(...ways.map(value));
+  const all = room.framed ? ways : [...ways, ...numbers(3, 8).flatMap(of)];
+  const best = all.filter((way) => value(way) >= enough);
+  return arranged(best[best.length - 1], room);
+}
+
+/** How blocks stand while the feet play: a few sizes, each for as many as have a place. */
 export function levels(room: Room) {
-  const { width, feet, framed } = room;
-  const all = Array.from({ length: longest }, (_, across) =>
-    Array.from({ length: Math.ceil(longest / (across + 1)) }, (_, rows) => way(room, across + 1, rows + 1) ?? []),
-  ).flat(2);
+  const all = numbers(fewer, longest).flatMap((across) =>
+    numbers(1, Math.ceil(longest / across)).flatMap((rows) => way(room, across, rows) ?? []),
+  );
   const found: Way[] = [];
-  const find = (count: number, among = all) => {
+  const holds = ({ rows, across }: Level) => rows * across;
+  for (const count of [8, 12, 16, 20, 24, 32, 40, longest]) {
     const last = found.at(-1);
-    const value = ({ tall, worth }: Way) => Math.min(tall, last?.tall ?? tall) * worth;
-    return among
+    if (last && holds(last) >= count) continue;
+    const worth = (way: Way) => Math.min(way.tall, last?.tall ?? way.tall) * way.worth;
+    const best = all
       .filter((way) => holds(way) >= count && way.across >= (last?.across ?? 0))
-      .reduce<Way | undefined>((best, way) => (best && value(best) >= value(way) ? best : way), undefined);
-  };
-  const held = () => (found.length ? holds(found[found.length - 1]) : 0);
-  const add = (way?: Way) => {
-    if (way && holds(way) > held()) found.push({ ...way, tall: Math.min(way.tall, found.at(-1)?.tall ?? way.tall) });
-  };
-  if (feet) for (const count of [8, 12, 16, 20, 24, 32, 40, longest]) add(find(count));
-  else {
-    let among = all;
-    if (framed) {
-      // one row as long as that is possible: what is under it stays where it is
-      const first = Math.min(full, Math.floor((width - 2 * side(width)) / clearly));
-      const single = all.filter(({ rows, lines }) => rows === 1 && lines);
-      const [some, more] = [first, full].map((count) => single.find(({ across }) => across === count));
-      add(some);
-      if (some && more && more.tall > enough * some.tall) add(more);
-      among = all.filter(({ rows, across }) => rows > 1 && (across === first || across >= full));
-    } else {
-      const [some, more] = [find(8), find(usually)];
-      add(some && more && more.tall < enough * some.tall ? some : more);
-    }
-    if (held() < usually) add(find(usually, among));
-    for (let next = find(held() + 1, among); next && held() < longest; next = find(held() + 1, among)) add(next);
-    for (let place = found.length - 2; place >= 0; place--)
-      if (holds(found[place]) < many) found[place].tall = Math.min(found[place].tall, step * found[place + 1].tall);
+      .reduce<Way | undefined>((best, way) => (best && worth(best) >= worth(way) ? best : way), undefined);
+    if (best) found.push({ ...best, tall: Math.min(best.tall, last?.tall ?? best.tall) });
   }
   return found.map((way) => arranged(way, room));
 }

@@ -356,7 +356,11 @@ export function Sheet(properties: {
   }
   createEffect(() => {
     if (small())
-      stand(panel, place, properties.at ? undefined : () => from?.element.closest(".listing")?.getBoundingClientRect());
+      stand(
+        panel,
+        place,
+        properties.at ? undefined : () => from?.element.closest(".listing, .faders")?.getBoundingClientRect(),
+      );
     else panel.style.left = panel.style.top = "";
   });
   return (

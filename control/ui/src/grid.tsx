@@ -1,12 +1,13 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
-import { type Face, front, Gear, ready } from "./gear";
+import { createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
+import { type Face, fitting, front, Gear, ready } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { bound, live, wide } from "./layers";
 import { appearance, called, face, Look, silent, titled } from "./look";
 import { brief } from "./names";
 import { type Action, ask } from "./parts";
-import { clear, type Level, levels, none, over, side } from "./sizes";
+import { next } from "./presets";
+import { board, clear, type Level, levels, none, over, side } from "./sizes";
 import { createSorting, news } from "./sorting";
 import { rigState } from "./state";
 import { chosen, coming, going, move, remove, setChosen, setKnown } from "./store";
@@ -14,6 +15,11 @@ import { chain, limit } from "./turn";
 import "./grid.css";
 
 const margin = 8; // around the chain
+/** The part of the page for the chain, at most, where the controls of a block are below it. They need some height. */
+const part = (width: number, height: number) =>
+  height > width || height < 660 ? 0.4 : limit(1 - 524 / height, 0.44, 0.5);
+const beneath = 40; // points under it, for a message
+const small = { wide: 32, tall: 28 }; // the gear of the whole chain at most
 
 /** Where a piece of gear hangs on the cable by its jacks, whatever hangs beside it. */
 function hung(face: Face, { broad, tall, room }: Level) {
@@ -24,35 +30,42 @@ function hung(face: Face, { broad, tall, room }: Level) {
 }
 
 /**
- * The whole chain at once, in rows as people read: from left to right, and on in the next row once one is full. Tap a
- * block, or hold it: to move it, to drop it where it goes away, or for what else can be done with it.
+ * The chain, in rows as people read: from left to right, and on in the next row once one is full. Every block has a
+ * place of the same size, however many there are. Tap a block, or hold it: to move it, to drop it where it goes away,
+ * or for what else can be done with it.
  */
-export function Grid(properties: { choose: (block: Block) => void; menu: (block: Block) => Action[] }) {
+export function Grid(properties: {
+  choose: (block: Block) => void;
+  menu: (block: Block) => Action[];
+  hint?: JSX.Element; // below the chain
+}) {
   /** Whether the page has the controls of a block below the chain. */
   const shared = () => wide() && !live();
   const [room, setRoom] = createSignal({ width: 0, height: 0, line: 13 }); // more with large text
+  const [seen, setSeen] = createSignal({ top: 0, height: 0 }); // of the chain
   let area!: HTMLDivElement;
-  let whole!: HTMLElement; // as large as the chain can become
   let sample!: HTMLSpanElement;
   onMount(() => {
-    const measure = () =>
-      setRoom((last) => {
-        const line = Number.parseFloat(getComputedStyle(area).paddingBottom); // for what is said under the chain
-        const next = {
-          width: whole.clientWidth,
-          height: whole.clientHeight - line - (shared() ? 2 * margin : 0),
-          line: sample.offsetHeight,
-        };
-        return next.width === last.width && next.height === last.height && next.line === last.line ? last : next;
-      });
+    const page = area.parentElement as HTMLElement;
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = page;
+      const free = shared() ? part(width, height) * height - beneath - 2 * margin : area.clientHeight;
+      const next = { width: area.clientWidth, height: free, line: sample.offsetHeight };
+      setRoom((last) =>
+        next.width === last.width && next.height === last.height && next.line === last.line ? last : next,
+      );
+      look();
+    };
     measure();
     // before anything shows, once all around it has its new size
     createEffect(on([shared, live], () => queueMicrotask(measure), { defer: true }));
     const watch = new ResizeObserver(measure);
-    watch.observe(whole);
+    watch.observe(page);
+    watch.observe(area);
     watch.observe(sample);
     onCleanup(() => watch.disconnect());
   });
+  const look = () => setSeen({ top: area.scrollTop, height: area.clientHeight });
   const [late, setLate] = createSignal(false); // the pictures
   const complete = createMemo(() => !chain.map((block) => ready(face(block))).includes(false));
   createEffect(() => {
@@ -71,18 +84,19 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     if (place !== undefined) all.splice(place, 0, ghost);
     return all;
   });
-  const sizes = createMemo(() => levels({ ...room(), feet: live(), framed: shared() }));
+  const sizes = createMemo(() => {
+    const all = { ...room(), feet: live(), framed: shared() };
+    return live() ? levels(all) : [board(all)];
+  });
   const level = createMemo<Level>(
     () => sizes().find(({ rows, across }) => items().length <= rows * across) ?? sizes().at(-1) ?? none,
   );
-  /** How many stand in each row. All but the last are full, and in a long chain that one never has only one block. */
+  /** How many stand in each row. On the board all but the last are full, so that no block moves when one comes. */
   const rows = createMemo(() => {
     const [count, { across }] = [items().length, level()];
     const all = Math.max(1, Math.ceil(count / across));
-    const most = live() ? Math.ceil(count / all) : across; // where nothing is added, all are about as full
-    const last = count - most * (all - 1);
-    const alone = +(last === 1 && all > 1 && (live() || shared()) && most > 2);
-    return Array.from({ length: all }, (_, row) => (row < all - 1 ? most - (row < all - 2 ? 0 : alone) : last + alone));
+    if (!live()) return Array.from({ length: all }, (_, row) => (row < all - 1 ? across : count - across * (all - 1)));
+    return Array.from({ length: all }, (_, row) => Math.floor(count / all) + +(row < count % all));
   });
   const layout = createMemo<Level>(() => {
     const { width } = room();
@@ -90,13 +104,11 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     return { ...level(), wide: (width - 2 * side(width)) / Math.max(...rows()) };
   });
   const tall = () => rows().length * layout().high - layout().lane;
-  /** What the page keeps for the chain: the same for all chains with as many rows. */
-  const space = () => {
-    const { high, lane } = sizes()[0] ?? none;
-    return Math.max(tall(), rows().length * high - lane);
-  };
-  /** A single row stands in the middle. Of several each begins at the left. */
-  const start = () => (rows().length > 1 ? side(room().width) : (room().width - items().length * layout().wide) / 2);
+  /** What the page keeps for the chain, however long that is. */
+  const space = () => level().rows * level().high - level().lane;
+  /** While the feet play, a single row stands in the middle. */
+  const start = () =>
+    live() && rows().length < 2 ? (room().width - items().length * layout().wide) / 2 : side(room().width);
   const spots = createMemo(() =>
     rows().flatMap((count, row) => Array.from({ length: count }, (_, column) => ({ row, column }))),
   );
@@ -105,11 +117,16 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     return { x: start() + column * layout().wide, y: row * layout().high };
   };
   const find = (id: number) => chain.find((block) => block.id === id);
+  let bin: HTMLDivElement | undefined;
   const sorting = createSorting({
     items,
     at,
+    page: () => area,
     away: {
-      over: ({ y }) => y > area.getBoundingClientRect().bottom,
+      over: ({ x, y }) => {
+        const { left, top, right, bottom } = bin?.getBoundingClientRect() ?? new DOMRect();
+        return x > left && x < right && y > top && y < bottom;
+      },
       drop: (id) => {
         const block = find(id);
         return block && remove(block);
@@ -117,6 +134,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     },
     menu: (id, at, held) => {
       const block = find(id);
+      if (shared()) setChosen(id);
       const menu = block && ask(called(block), properties.menu(block), undefined, { at, held });
       setAsked(menu && { id, open: menu.open });
       return menu;
@@ -150,11 +168,11 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
   const cable = () => {
     const { high, lane, room: above } = layout();
     const { width } = room();
-    const line = over * above;
-    let path = `M0 ${line}`;
+    const jacks = over * above;
+    let path = `M0 ${jacks}`;
     for (let row = 1; row < rows().length; row++) {
       const between = row * high - lane / 2;
-      path += `H${width - 14}q6 0 6 6V${between - 6}q0 6 -6 6H14q-6 0 -6 6V${row * high + line - 6}q0 6 6 6`;
+      path += `H${width - 14}q6 0 6 6V${between - 6}q0 6 -6 6H14q-6 0 -6 6V${row * high + jacks - 6}q0 6 6 6`;
     }
     return `${path}H${width}`;
   };
@@ -174,13 +192,41 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     if (items().includes(ghost)) add(ghost, arriving());
     return rows;
   });
-  const place = (item: number, look: Face) => {
+  /** Brings the row of a block into sight. */
+  const reveal = (place: number) => {
+    const { high, lane } = layout();
+    const top = spots()[place].row * high;
+    const under = top + high - lane + (shared() ? 2 * margin : 0) - area.clientHeight;
+    if (top < area.scrollTop) area.scrollTo({ top });
+    else if (under > area.scrollTop) area.scrollTo({ top: under });
+  };
+  let sought: number | undefined; // it may come only later
+  createEffect(
+    on([() => (coming() && !coming()?.replace ? ghost : chosen()), items], ([item, now], before) => {
+      const [last, those] = before ?? [];
+      if (item !== last) sought = item;
+      if (those?.length && !those.some((id) => now.includes(id))) {
+        area.scrollTo({ top: 0, behavior: "instant" });
+        sought = shared() ? item : undefined;
+      }
+      const place = now.indexOf(sought ?? Number.NaN);
+      if (place < 0 || live()) return;
+      sought = undefined;
+      requestAnimationFrame(() => spots()[place] && reveal(place));
+    }),
+  );
+  const spot = (item: number) => {
+    const { x, y } = sorting.spot(item);
+    // the one in the hand is drawn above all others, and must not make the board longer
+    return moving() && sorting.lifted()?.item === item ? { x, y: limit(y, 0, tall() - layout().high) } : { x, y };
+  };
+  const stand = (item: number, look: Face) => {
     const { wide, high, lane } = layout();
     const { high: tall, wide: across, down } = hung(look, layout());
     return {
       width: `${wide}px`,
       height: `${high - lane}px`,
-      transform: `translate(${sorting.spot(item).x}px, ${sorting.spot(item).y}px)`,
+      transform: `translate(${spot(item).x}px, ${spot(item).y}px)`,
       "--down": `${down}px`,
       "--tall": `${tall}px`,
       "--wide": `${across}px`,
@@ -221,6 +267,75 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
       },
     };
   };
+  /** The block in the hand, over everything. */
+  const Hand = (properties: { block: Block }) => {
+    const [from, setFrom] = createSignal({ x: 0, y: 0 });
+    let air!: HTMLDivElement;
+    onMount(() => {
+      const [here, there] = [air, area].map((element) => element.getBoundingClientRect());
+      const top = area.querySelector<HTMLElement>(".run")?.offsetTop ?? 0;
+      setFrom({ x: there.left - here.left, y: there.top - here.top + top });
+    });
+    const at = () => sorting.spot(properties.block.id);
+    return (
+      <div class="air" ref={air} aria-hidden="true">
+        <div
+          class="tile"
+          style={{
+            ...stand(properties.block.id, face(properties.block)),
+            transform: `translate(${from().x + at().x}px, ${from().y + at().y - seen().top}px)`,
+          }}
+        >
+          <span class="hold">
+            <Look block={properties.block} />
+          </span>
+        </div>
+      </div>
+    );
+  };
+  const each = () => Math.min(small.wide, (room().width - 2 * side(room().width)) / shown().length);
+  const line = createMemo(() => fitting(shown().map(face), each() - 1, small.tall, small.tall));
+  /** The part of the chain that is in sight: where it begins, and how long it is. */
+  const sight = () => {
+    const { high, across } = layout();
+    const row = (at: number) => limit((at * across) / high / shown().length, 0, 1);
+    const from = row(seen().top);
+    return { left: `${100 * from}%`, width: `${100 * (row(seen().top + seen().height + layout().lane) - from)}%` };
+  };
+  const longer = () => !live() && rows().length > level().rows;
+  /** All of a chain that is longer than the board, small, and what of it is in sight. A finger on it goes there. */
+  const Whole = () => {
+    const go = (event: PointerEvent & { currentTarget: HTMLElement }) => {
+      if (!event.buttons) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const { left, width } = event.currentTarget.getBoundingClientRect();
+      const at = ((event.clientX - left) / width) * (shown().length / layout().across) * layout().high;
+      area.scrollTo({ top: at - area.clientHeight / 2, behavior: "instant" });
+    };
+    return (
+      <div class="hint">
+        <div class="whole-chain" aria-hidden="true" onPointerDown={go} onPointerMove={go}>
+          <i class="cable" style={{ "--below": `${line().cable - line().high / 2}px` }} />
+          <For each={shown()}>
+            {(block, place) => (
+              <span
+                classList={{ now: shared() && chosen() === block.id }}
+                style={{
+                  width: `${each()}px`,
+                  height: `${line().high}px`,
+                  "--down": `${line().pieces[place()]?.down ?? 0}px`,
+                  "--tall": `${line().pieces[place()]?.high ?? 0}px`,
+                }}
+              >
+                <Gear {...face(block)} />
+              </span>
+            )}
+          </For>
+          <i class="sight" style={sight()} />
+        </div>
+      </div>
+    );
+  };
   return (
     <>
       <div
@@ -228,8 +343,9 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
         classList={{ moving: !!sorting.lifted(), gliding: gliding() }}
         style={{ "--chain": `${tall()}px`, "--space": `${space()}px`, "--lamp": `${layout().lamp}px` }}
         ref={area}
+        inert={next() !== undefined}
+        onScroll={look}
       >
-        <i class="extent" ref={whole} />
         <span class="sample" ref={sample} aria-hidden="true">
           A
         </span>
@@ -248,7 +364,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
                   asked: asked()?.id === block.id && asked()?.open(),
                   coming: coming()?.replace === block.id || going().includes(block.id),
                 }}
-                style={place(block.id, face(block))}
+                style={stand(block.id, face(block))}
                 aria-label={called(block)}
                 aria-pressed={live() ? block.on : undefined}
                 aria-current={shared() && chosen() === block.id}
@@ -270,7 +386,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
             )}
           </For>
           <Show when={items().includes(ghost)}>
-            <div class="tile coming" style={place(ghost, arriving())} role="status" aria-label="Adding">
+            <div class="tile coming" style={stand(ghost, arriving())} role="status" aria-label="Adding">
               <span class="hold">
                 <Gear {...arriving()} />
                 <i class="rest" />
@@ -280,13 +396,19 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
           </Show>
         </div>
       </div>
+      <Show when={longer()} fallback={<p class="hint">{!moving() && properties.hint}</p>}>
+        <Whole />
+      </Show>
       <Show when={moving()}>
-        <div class="bin" classList={{ aimed: sorting.out() }} />
-        {/* Over what is dragged */}
-        <p class="bin-words" classList={{ aimed: sorting.out() }}>
-          <Icon name="trash" />
-          {sorting.out() ? "Let go to remove" : "Drop here to remove"}
-        </p>
+        <div class="bin" classList={{ aimed: sorting.out() }} ref={bin}>
+          <p>
+            <Icon name="trash" />
+            {sorting.out() ? "Let go to remove" : "Drop here to remove"}
+          </p>
+        </div>
+        <Show when={shown().find(({ id }) => id === sorting.lifted()?.item)}>
+          {(block) => <Hand block={block()} />}
+        </Show>
       </Show>
     </>
   );

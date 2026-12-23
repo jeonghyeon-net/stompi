@@ -336,6 +336,12 @@
   gap: 8px;
 }
 
+/* The bands level with the top of the curve, and what is below them down to its end */
+.split.curved > .knobs {
+  align-self: stretch;
+  align-content: space-between;
+}
+
 .split > .machine:empty {
   display: none;
 }

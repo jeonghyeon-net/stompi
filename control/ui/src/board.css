@@ -18,7 +18,9 @@
 }
 
 .preset-name small {
-  --lines: 1;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
   color: var(--soft);
   font-size: var(--body);
   line-height: 1.2;
@@ -31,7 +33,6 @@
 }
 
 .preset-name .late {
-  --lines: 2;
   color: var(--danger);
 }
 
@@ -49,7 +50,6 @@
 }
 
 .preset-name :is(.long, .longer, .longest) + small {
-  --lines: 1;
   font-size: var(--small);
 }
 
@@ -67,10 +67,10 @@ body:has(.toast) .hint {
   visibility: hidden;
 }
 
-/* Another preset is on its way. */
-.loading > :is(.blocks, .panel) {
+/* Another preset is on its way, or a block is in the hand. */
+.loading > :is(.blocks, .panel, .hint),
+.board:has(> .bin) > .panel {
   filter: brightness(0.45);
-  pointer-events: none;
 }
 
 .save.lit {
@@ -592,36 +592,22 @@ body:has(.toast) .hint {
 
   .blocks {
     grid-area: chain;
-    margin: 0;
-    padding-bottom: 40px; /* for a message, clear of the names */
+    margin: 0 0 40px; /* for a message */
   }
 
-  /*
-   * As high as its rows need, with as much room above as below. What it leaves goes to the panel, until that has all it can
-   * use. The size of the gear is for the most that the chain can have, so that it stays the same.
-   */
+  /* As high as the rows need that are always in sight, whether there is a second one or not: what is below stays. */
   .board:not(:has(> .live)) > .blocks {
-    --most: 44cqh;
-    --air: 76px;
-    --room: clamp(min(var(--space) + var(--air), var(--most)), 100cqh - 690px, var(--most));
-    height: var(--room);
-  }
-
-  .board:not(:has(> .live)) > .blocks > .extent {
-    inset: 0 0 auto;
-    height: var(--most);
+    height: calc(var(--space) + 16px);
   }
 
   .board:not(:has(> .live)) > .blocks > .run {
-    --left: calc(var(--room) - var(--space));
-    margin-top: max(8px, min(var(--left) / 2, var(--left) - 46px));
+    margin-block: 8px;
   }
 
   .hint {
     grid-area: chain;
     align-self: end;
     height: 40px;
-    pointer-events: none;
   }
 
   .panel {
@@ -714,26 +700,19 @@ body:has(.toast) .hint {
     grid-template-columns: 1fr 1fr;
   }
 
+  /* Clear of the border, so that one let go a little low only goes back */
   .bin {
     position: relative;
     grid-area: panel;
-    height: auto;
-    border-radius: 0;
-  }
-
-  .bin-words {
-    position: relative;
-    inset: auto;
-    grid-area: panel;
     place-self: start center;
-    margin-top: 20px;
+    width: min(400px, 80%);
+    height: 132px;
+    margin-top: 68px;
+    background: var(--panel);
   }
-}
 
-@container board (orientation: portrait) or (height < 660px) {
-  .board:not(:has(> .live)) > .blocks {
-    --most: 40cqh;
-    --air: 56px;
+  .bin > p {
+    padding-bottom: 16px;
   }
 }
 

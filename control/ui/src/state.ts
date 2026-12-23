@@ -241,12 +241,15 @@ export function reason(problem: unknown) {
   return `${rawMessage.charAt(0).toUpperCase()}${rawMessage.slice(1)}.`.replace(/\.\.$/, ".");
 }
 
+/** What came too late for a block: it is off the board, so there is nothing to say about it. */
+const gone = (problem: unknown) => ConnectError.from(problem).rawMessage === "no such block";
+
 export async function act(call: () => Promise<unknown>) {
   try {
     await call();
     return true;
   } catch (problem) {
-    say(reason(problem));
+    if (!gone(problem)) say(reason(problem));
     return false;
   }
 }

@@ -30,7 +30,7 @@ export function createSorting(list: {
   nearest: (spot: Spot) => number;
   drop: (from: number, to: number) => Promise<unknown>; // until the pedal has it there
   fixed?: () => boolean; // nothing can be moved now
-  page?: () => HTMLElement; // that scrolls
+  page?: () => HTMLElement; // that scrolls, but not on the way to where an item goes for good
   away?: { over: (finger: Spot) => boolean; drop: (item: number) => unknown }; // where an item goes for good
   menu: (item: number, ...asked: Parameters<Held>) => ReturnType<Held>; // held, or the other button of a mouse
 }) {
@@ -72,8 +72,9 @@ export function createSorting(list: {
     const page = list.page?.();
     if (!page || !lifted()?.loose) return;
     const box = page.getBoundingClientRect();
-    const by = Math.min(0, finger.y - box.top - 70) || Math.max(0, finger.y - box.bottom + 70);
-    if (by) {
+    const edge = list.away ? 40 : 70;
+    const by = Math.min(0, finger.y - box.top - edge) || Math.max(0, finger.y - box.bottom + edge);
+    if (by && !(list.away && (!moved() || by > edge))) {
       page.scrollTop += by / 6;
       follow();
     }
