@@ -12,9 +12,10 @@ import (
 	protobuf "google.golang.org/protobuf/proto"
 )
 
-// Online starts the network and keeps the pedal in the Wi-Fi it knows.
-func (w *Wifi) Online() (*network.Interface, error) {
-	link, err := network.Start(w.radio, network.Config{Hostname: "stompi"})
+// Online starts the network and keeps the pedal in the Wi-Fi it knows. The router
+// calls the pedal hostname.
+func (w *Wifi) Online(hostname string) (*network.Interface, error) {
+	link, err := network.Start(w.radio, network.Config{Hostname: hostname})
 	if err != nil {
 		return nil, err
 	}

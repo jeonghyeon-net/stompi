@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/debug"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/identity"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/rig"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/sound"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/tuner"
@@ -17,8 +18,9 @@ import (
 )
 
 // services answers the calls of the app, which proto describes.
-func services(sound *sound.Sound, rig *rig.Rig, wifi *wifi.Wifi, update *update.Update, debug *debug.Debug, tuner *tuner.Tuner) http.Handler {
+func services(identity *identity.Identity, sound *sound.Sound, rig *rig.Rig, wifi *wifi.Wifi, update *update.Update, debug *debug.Debug, tuner *tuner.Tuner) http.Handler {
 	server, routes := connect.NewServer(), http.NewServeMux()
+	proto.RegisterIdentityHandler(server, identity)
 	proto.RegisterSoundHandler(server, sound)
 	proto.RegisterRigHandler(server, rig)
 	proto.RegisterWifiHandler(server, wifi)

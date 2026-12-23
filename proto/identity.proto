@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package stompi;
+
+import "google/protobuf/empty.proto";
+
+// Which one this pedal is, among several.
+service Identity {
+  // The state now, and again after every change.
+  rpc Watch(google.protobuf.Empty) returns (stream IdentityState);
+  // Gives the pedal a name, which the phones around it see at once. An empty
+  // one gives back its first name.
+  rpc Rename(RenameRequest) returns (google.protobuf.Empty);
+}
+
+message IdentityState {
+  string id = 1; // the same for ever, and no other pedal has it
+  string name = 2; // at first "StomPi" and the beginning of id
+}
+
+message RenameRequest {
+  string name = 1; // at most 29 bytes of UTF-8, which is what fits into an advertisement
+}

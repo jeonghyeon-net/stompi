@@ -5,8 +5,8 @@
 #   rig, debug, update, panel                        what the app and MIDI change
 #   sound                                            the audio loop
 #   effect, pisound, wifi, bluetooth-low-energy      blocks and chips
-#   signal, neural-amp-modeler, latency, service,
-#   midi, proto                                      what the others share
+#   signal, neural-amp-modeler, latency, identity,
+#   service, midi, proto                             what the others share
 #   gentle, shared, storage                          memory without a rush, once for all, and the card
 #
 # A new library or a new way between the parts has to be added here.
@@ -38,13 +38,14 @@ components:
   pisound: { in: internal/pisound }
   wifi: { in: internal/wifi }
   bluetooth-low-energy: { in: internal/bluetooth-low-energy }
+  identity: { in: internal/identity }
   service: { in: internal/service }
   storage: { in: internal/storage }
   midi: { in: internal/midi }
   proto: { in: internal/bluetooth-low-energy/proto }
 deps:
   entrypoint:
-    mayDependOn: [rig, tuner, sound, effect, debug, update, panel, pisound, storage, wifi, bluetooth-low-energy, proto]
+    mayDependOn: [identity, rig, tuner, sound, effect, debug, update, panel, pisound, storage, wifi, bluetooth-low-energy, proto]
     canUse: [tamago, go-raspi5, connect, roots]
   rig:
     mayDependOn: [effect, gentle, service, midi, proto]
@@ -78,8 +79,11 @@ deps:
     mayDependOn: [service, proto]
     canUse: [go-raspi5, connect, protobuf]
   bluetooth-low-energy:
-    mayDependOn: [midi]
+    mayDependOn: [identity, midi, proto]
     canUse: [go-raspi5]
+  identity:
+    mayDependOn: [service, proto]
+    canUse: [go-raspi5, protobuf]
   service:
     canUse: [go-raspi5, connect, protobuf]
   storage:
