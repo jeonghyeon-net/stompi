@@ -12,13 +12,21 @@ import (
 
 // press is a foot on a switch.
 type press struct {
-	source    string
-	from      trigger
-	number    int // of the switch, or -1 for what is no switch
+	source string
+	from   trigger
+	number int // of the switch, or -1 for what is no switch
+	deed
+	id int
+}
+
+// deed is what a press does.
+type deed struct {
 	targets   []*proto.Target
 	momentary bool
-	id        int
+	bound     bool // by the player, so that a scene goes back when it is pressed again
 }
+
+func only(target *proto.Target) deed { return deed{targets: []*proto.Target{target}} }
 
 // step does what a message says that a switch sent. One that holds also tells when the
 // foot goes.
@@ -28,14 +36,15 @@ func (r *Rig) step(arrival arrival, target *proto.Target, down, holds bool) erro
 	r.moment = arrival.at
 	from, _ := triggerOf(arrival.message)
 	from.value = 0
-	now := press{source: arrival.source, from: from, number: -1, targets: []*proto.Target{target}}
+	now := press{source: arrival.source, from: from, number: -1, deed: only(target)}
 	if target.Action == proto.Target_SWITCH {
 		now.number = int(target.Number)
-		now.targets, now.momentary = r.does(now.number)
+		now.deed = r.does(now.number)
 	}
 	switch at := slices.IndexFunc(r.pressed, func(held press) bool { return held.source == now.source && held.from == now.from }); {
 	case !holds:
-		return r.act(now.targets, false, true)
+		now.momentary = false
+		return r.act(now.deed, true)
 	case down && at >= 0:
 		return nil // it said so before
 	case down:
@@ -43,15 +52,15 @@ func (r *Rig) step(arrival arrival, target *proto.Target, down, holds bool) erro
 		if r.controls.Hold && now.number >= 0 && !now.momentary {
 			return r.wait(now)
 		}
-		return r.act(now.targets, now.momentary, true)
+		return r.act(now.deed, true)
 	case at >= 0:
 		now = r.pressed[at]
 		r.pressed = slices.Delete(r.pressed, at, at+1)
 		if r.waiting != nil && r.waiting.number == now.number {
 			r.waiting = nil
-			return r.act(now.targets, false, true)
+			return r.act(now.deed, true)
 		}
-		return r.act(now.targets, now.momentary, false)
+		return r.act(now.deed, false)
 	}
 	return nil
 }
@@ -66,11 +75,11 @@ func (r *Rig) wait(now press) error {
 		r.waiting = nil
 		switch left, right := min(other.number, now.number), max(other.number, now.number); {
 		case left == 0 && right == 1:
-			return r.act([]*proto.Target{{Action: proto.Target_PREVIOUS}}, false, true)
+			return r.act(only(&proto.Target{Action: proto.Target_PREVIOUS}), true)
 		case left == last-1 && right == last:
-			return r.act([]*proto.Target{{Action: proto.Target_NEXT}}, false, true)
+			return r.act(only(&proto.Target{Action: proto.Target_NEXT}), true)
 		}
-		if err := r.act(other.targets, false, true); err != nil {
+		if err := r.act(other.deed, true); err != nil {
 			return err
 		}
 	}
@@ -91,11 +100,11 @@ func (r *Rig) pressLong(id int) error {
 	r.waiting = nil
 	switch press.number {
 	case 0:
-		return r.act([]*proto.Target{{Action: proto.Target_TUNER}}, false, true)
+		return r.act(only(&proto.Target{Action: proto.Target_TUNER}), true)
 	case r.count() - 1:
-		return r.act([]*proto.Target{{Action: proto.Target_NEXT_MODE}}, false, true)
+		return r.act(only(&proto.Target{Action: proto.Target_NEXT_MODE}), true)
 	}
-	return r.act(press.targets, false, true)
+	return r.act(press.deed, true)
 }
 
 // count is how many switches the controller has.
@@ -103,16 +112,19 @@ func (r *Rig) count() int { return int(cmp.Or(r.controls.Switches, usualSwitches
 
 // act moves targets as a foot does. A switch that is not momentary turns them all to the
 // other side of where the first one is.
-func (r *Rig) act(targets []*proto.Target, momentary, down bool) error {
-	if len(targets) == 0 || !down && !momentary {
+func (r *Rig) act(deed deed, down bool) error {
+	if len(deed.targets) == 0 || !down && !deed.momentary {
 		return nil
 	}
 	on := down
-	if !momentary {
-		on = !r.lit(r.state.Get(), targets[0])
+	if !deed.momentary {
+		on = !r.lit(r.state.Get(), deed.targets[0])
 	}
 	var problem error
-	for _, target := range targets {
+	for _, target := range deed.targets {
+		if target.Action == proto.Target_CHOOSE_SCENE && !deed.bound {
+			on = true
+		}
 		problem = errors.Join(problem, r.turn(target, on, down))
 	}
 	r.sync(func(*proto.RigState) {})
@@ -187,8 +199,9 @@ func (r *Rig) turn(target *proto.Target, on, down bool) error {
 	case proto.Target_NEXT_BANK:
 		return r.showBankBeside(1)
 	case proto.Target_SWITCH:
-		targets, _ := r.does(number)
-		return r.act(targets, false, true)
+		deed := r.does(number)
+		deed.momentary = false
+		return r.act(deed, true)
 	}
 	return nil
 }

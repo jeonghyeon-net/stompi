@@ -109,7 +109,7 @@ func (r *Rig) followUsual(arrival arrival, trigger trigger, before sound, moves 
 // others it is a press.
 func (r *Rig) turnTo(arrival arrival, number uint32, on bool) error {
 	r.mu.Lock()
-	targets, _ := r.does(int(number))
+	targets := r.does(int(number)).targets
 	press := on
 	if r.mode == proto.Mode_STOMP {
 		press = len(targets) > 0 && r.lit(r.state.Get(), targets[0]) != on

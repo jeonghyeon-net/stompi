@@ -291,7 +291,9 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   function act(binding: Bound | undefined, down: boolean, momentary = !!binding?.momentary) {
     if (!binding?.targets.length || (!down && !momentary)) return;
     const on = momentary ? down : !lit(binding.targets[0]);
-    for (const target of binding.targets) turn(target, on, down);
+    // only a switch that the player bound to a scene goes back
+    const back = playing === Mode.STOMP && binding.slot.action === Action.SWITCH;
+    for (const target of binding.targets) turn(target, on || (target.action === Action.CHOOSE_SCENE && !back), down);
   }
 
   Object.assign(states, {

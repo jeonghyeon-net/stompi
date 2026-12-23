@@ -73,17 +73,17 @@ func (r *Rig) usualPedal(number int) *proto.Target {
 }
 
 // does is what a switch does in the mode that is on.
-func (r *Rig) does(number int) (targets []*proto.Target, momentary bool) {
+func (r *Rig) does(number int) deed {
 	switch place := r.bank*r.count() + number; {
 	case r.mode == proto.Mode_STOMP:
 		binding := r.binding(proto.Target_SWITCH, number)
-		return binding.GetTargets(), binding.GetMomentary()
+		return deed{targets: binding.GetTargets(), momentary: binding.GetMomentary(), bound: true}
 	case r.mode == proto.Mode_SCENE && number < len(r.kept):
-		return []*proto.Target{{Action: proto.Target_CHOOSE_SCENE, Number: uint32(number)}}, false
+		return only(&proto.Target{Action: proto.Target_CHOOSE_SCENE, Number: uint32(number)})
 	case r.mode == proto.Mode_PRESET && number < r.count() && place < places && r.presets[place] != nil:
-		return []*proto.Target{{Action: proto.Target_LOAD_PRESET, Number: uint32(place)}}, false
+		return only(&proto.Target{Action: proto.Target_LOAD_PRESET, Number: uint32(place)})
 	}
-	return nil, false
+	return deed{}
 }
 
 // stage is what the feet have before them.
@@ -94,7 +94,7 @@ func (r *Rig) stage(state *proto.RigState) *proto.Stage {
 	}
 	for number := range r.count() {
 		drawn := &proto.Switch{}
-		if targets, _ := r.does(number); len(targets) > 0 {
+		if targets := r.does(number).targets; len(targets) > 0 {
 			drawn.Target, drawn.On, drawn.Name = targets[0], r.lit(state, targets[0]), r.called(targets[0])
 			if r.mode == proto.Mode_STOMP {
 				if name := r.binding(proto.Target_SWITCH, number).Name; name != "" {
@@ -271,5 +271,5 @@ func (r *Rig) Do(_ context.Context, target *proto.Target) (*emptypb.Empty, error
 	if err := r.checkTarget(target); err != nil {
 		return service.Answer(err)
 	}
-	return service.Answer(r.act([]*proto.Target{target}, false, true))
+	return service.Answer(r.act(only(target), true))
 }

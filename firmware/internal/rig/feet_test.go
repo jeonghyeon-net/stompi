@@ -286,6 +286,8 @@ func TestUsualMessages(t *testing.T) {
 		{message(controlChange, 85, 127), "SCENE bank 2 preset 9 scene 0 |||."},
 		{message(controlChange, 85, 0), "SCENE bank 2 preset 9 scene 0 |||."},
 		{message(controlChange, 66, 127), "SCENE bank 2 preset 9 scene 2 ||||"},
+		{message(controlChange, 66, 127), "SCENE bank 2 preset 9 scene 2 ||||"}, // still there
+		{message(controlChange, 107, 2), "SCENE bank 2 preset 9 scene 1 ||||"},
 		{message(controlChange, 107, 2), "SCENE bank 2 preset 9 scene 1 ||||"},
 		{message(controlChange, 107, 127), "SCENE bank 2 preset 9 scene 0 |||."},
 		{message(controlChange, 109, 9), "SCENE bank 2 preset 9 scene 2 ||||"},
@@ -749,6 +751,13 @@ func TestFlood(t *testing.T) {
 	send(11, 2)
 	settle(rig)
 	var before, after runtime.MemStats
+	for range 20 { // until the rigs of the other tests have prepared their presets
+		runtime.ReadMemStats(&before)
+		time.Sleep(time.Second / 2)
+		if runtime.ReadMemStats(&after); after.TotalAlloc-before.TotalAlloc < 20<<10 {
+			break
+		}
+	}
 	runtime.ReadMemStats(&before)
 	states.Store(0)
 	start := time.Now()
@@ -758,7 +767,7 @@ func TestFlood(t *testing.T) {
 	}
 	settle(rig)
 	runtime.ReadMemStats(&after)
-	if garbage, seconds := after.TotalAlloc-before.TotalAlloc, time.Since(start).Seconds(); float64(garbage)/seconds > 800<<10 || float64(states.Load()) > 5*seconds+1 {
+	if garbage, seconds := after.TotalAlloc-before.TotalAlloc, time.Since(start).Seconds(); float64(garbage)/seconds > 60<<10 || float64(states.Load()) > 5*seconds+1 {
 		t.Errorf("%d KB of garbage and %d states in %.1f seconds", garbage>>10, states.Load(), seconds)
 	} else {
 		t.Logf("%.0f KB of garbage and %.1f states a second", float64(garbage)/seconds/1024, float64(states.Load())/seconds)

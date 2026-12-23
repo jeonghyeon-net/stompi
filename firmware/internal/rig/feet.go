@@ -359,7 +359,7 @@ func (r *Rig) release(source string) {
 	for _, press := range held {
 		if press.source != source {
 			r.pressed = append(r.pressed, press)
-		} else if err := r.act(press.targets, press.momentary, false); err != nil {
+		} else if err := r.act(press.deed, false); err != nil {
 			log.Printf("controller: %v", err)
 		}
 	}
