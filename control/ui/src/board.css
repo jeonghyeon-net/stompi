@@ -202,15 +202,19 @@ body:has(.toast) .hint {
 
 .level {
   grid-column: span 3;
-  gap: 10px;
+  gap: 8px;
   font-size: var(--small);
 }
 
 /* As wide for every value */
 .level span {
-  min-width: 4.3em;
+  min-width: 3.95em;
   text-align: left;
   white-space: nowrap;
+}
+
+.level span + span {
+  min-width: 4.75em;
 }
 
 .level .icon {
@@ -569,7 +573,7 @@ body:has(.toast) .hint {
 
   .dock:not(.live) > .level {
     flex: 2.4;
-    gap: 12px;
+    min-width: 176px;
   }
 
   .dock:not(.live) > :is(.tempo, .steps) {
@@ -683,6 +687,7 @@ body:has(.toast) .hint {
 @container board (800px <= width < 1060px) {
   .dock:not(.live) > .level {
     flex: 1.7;
+    min-width: 0;
     flex-direction: column;
     gap: 0;
     line-height: 1.3;

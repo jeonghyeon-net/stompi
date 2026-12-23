@@ -1,6 +1,5 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import type { Block } from "./gen/rig_pb";
-import { lastStep } from "./history";
 import { Icon } from "./icons";
 import { wide as roomy } from "./layers";
 import { plays } from "./look";
