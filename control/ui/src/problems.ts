@@ -26,6 +26,7 @@ const refusals: [RegExp, string][] = [
   [/too many requests to TONE3000/, "TONE3000 needs a rest. Try again in a few minutes."],
   [/may keep it private/, "The creator of this tone does not share it any more. Choose another one."],
   [/no longer on TONE3000/, "This tone is no longer on TONE3000."],
+  [/the internet broke off/, "The internet broke off in the middle. Try again."],
   [/TONE3000 does not answer now/, "TONE3000 does not answer now. Try again in a few minutes."],
 ];
 
