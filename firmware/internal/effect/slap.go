@@ -38,7 +38,7 @@ var slapAmplifier = amplifierCircuit{
 		amplifier.back[0].aim(signal.LowShelf, 150, 0.7071, 0.3*(knobs[4]-50))
 		amplifier.back[1].aim(signal.Bell, 400, 0.5, -18*shape+0.3*(knobs[5]-50))
 		amplifier.back[2].aim(signal.Bell, 4000, 0.5, 13*shape+0.24*(knobs[6]-50))
-		return amplifierSettings{gain: taper(knobs[0], -4, 36), drive: 1.5, bias: 0.1, sag: 0.05, depth: 0.3, level: knobs[7] + levelled(knobs[0], 12.9, -3.9)}
+		return amplifierSettings{gain: taper(knobs[0], -4, 36), drive: 1.5, bias: 0.1, sag: 0.05, depth: 0.3, level: knobs[7] + 0.01*(knobs[6]-50) + levelled(knobs[0], 12.9, -3.9)}
 	},
 }
 

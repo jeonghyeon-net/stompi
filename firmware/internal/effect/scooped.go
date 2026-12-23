@@ -23,7 +23,7 @@ var scoopedAmplifier = amplifierCircuit{
 		{gain: 3, low: 30, high: 14000, up: 1.1, down: 1.1},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 47e3, 500e-12, 20e-9, 20e-9}, after: 3,
-	sag: 0.025, recover: 0.15, low: 49, high: 7050, resonance: 75, voice: [3]float32{1, -8.5, 5.5}, middle: 880, trim: -22.7,
+	sag: 0.025, recover: 0.15, low: 49, high: 7050, resonance: 75, voice: [3]float32{1, -8.5, 5.5}, middle: 880, trim: -22.3,
 	face: [4]amplifierBell{{170, 1.3, -0.5}, {470, 1.3, 1}, {810, 1.4, -3.5}, {4400, 1.5, 8.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		loose := knobs[1] / 100
@@ -32,6 +32,6 @@ var scoopedAmplifier = amplifierCircuit{
 		amplifier.presence(0.3 * (knobs[5] - 45))
 		gain := taper(knobs[0], -22, 30)
 		return amplifierSettings{gain: gain, bright: 0.5 * gain, corner: 1200, drive: amplifier.master(knobs[6], -16, 18),
-			sag: 2.3 * loose, depth: 0.5 + 2.5*loose, level: knobs[7] + levelled(knobs[0], 8.2, 0.0) + levelled(knobs[6], 13.3, -1.6)}
+			sag: 1.5 * loose, depth: 0.5 + 2.5*loose, level: knobs[7] + 0.021*(knobs[5]-45) + 0.033*(knobs[4]-55) + 0.030*(knobs[3]-30) - 0.015*(knobs[2]-50) + levelled(knobs[0], 8.2, 0.0) + levelled(knobs[6], 13.2, -5.2)}
 	},
 }

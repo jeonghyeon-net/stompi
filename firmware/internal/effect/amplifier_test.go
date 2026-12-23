@@ -126,7 +126,7 @@ func TestAmplifiers(t *testing.T) {
 		if math.Abs(alone-1) > 3.5 || math.Abs(both-0.5) > 5 {
 			t.Errorf("%s is %.1f dB louder than the guitar, and %.1f dB into the cabinet", name, alone, both)
 		}
-		if clean > -18 || dirty < -26 {
+		if clean > -20 || dirty < -26 {
 			t.Errorf("%s: the harmonics go from %.1f to %.1f dB", name, clean, dirty)
 		}
 	}
@@ -168,7 +168,7 @@ func TestAmplifierAliasing(t *testing.T) {
 			top := max(at(out, 5000), at(out, 10000))
 			least := 55.0
 			if settings != nil {
-				least = 48
+				least = 50
 			}
 			for frequency := 1000.0; frequency < 20000; frequency += 1000 {
 				if l := at(out, frequency); math.Mod(frequency, 5000) != 0 && top-l < least {
@@ -281,7 +281,7 @@ func TestAmplifiersStayAsLoud(t *testing.T) {
 					least, most, highest = min(least, loud), max(most, loud), max(highest, peak(out))
 				}
 				t.Logf("%-16s %4.1f dB, peaks at %5.1f dB", parameter.Name, most-least, 20*math.Log10(highest))
-				if most-least > 8 {
+				if most-least > 7 {
 					t.Errorf("%s makes it %.1f dB louder", parameter.Name, most-least)
 				}
 				if highest > 0.89 {
@@ -336,29 +336,112 @@ func TestLeadSustains(t *testing.T) {
 	}
 }
 
-// The supply of an amp sags under a hard chord and comes back while it rings, the more the
-// further its knob is up, and not at all with the knob down.
+// saggers are the amps with a knob for how far the supply gives in.
+var saggers = []string{"tweed", "black-panel", "vintage", "flip-top"}
+
+// levels is how loud each hundredth of a second is, in dB.
+func levels(samples []float32) []float64 {
+	var all []float64
+	for part := range slices.Chunk(samples, Rate/100) {
+		all = append(all, 20*math.Log10(rootMeanSquare(part)+1e-9))
+	}
+	return all
+}
+
+// turnedUp is a sound turned up by some decibels.
+func turnedUp(samples []float32, by float32) []float32 {
+	out := slices.Clone(samples)
+	for i := range out {
+		out[i] *= signal.Gain(by)
+	}
+	return out
+}
+
+// The supply of an amp sags after the attack of a hard chord and comes back while it rings, the
+// more the further its knob is up. However loud the guitar is, the chord is never swallowed.
 func TestSag(t *testing.T) {
-	in := strummed(3, 3)
-	for _, name := range []string{"tweed", "black-panel", "vintage", "flip-top"} {
+	for _, name := range saggers {
 		kind := Find(name)
-		var attacks, swells []float64
-		for _, sag := range []float32{0, 25, 50, 75, 100} {
-			out := play(kind.New(), kind, in, with(kind, map[string]float32{"sag": sag}))
-			attacks = append(attacks, decline(out, 0.02, 0.15))
-			swells = append(swells, decline(out, 0.15, 0.9))
-			t.Logf("%-12s %3v: an attack falls by %4.1f dB, and the note then by %5.1f dB", name, sag, attacks[len(attacks)-1], swells[len(swells)-1])
-		}
-		for i := range 4 {
-			if swells[i]-swells[i+1] < 1 {
-				t.Errorf("%s: between %d and %d a note swells by only %.1f dB more", name, 25*i, 25*i+25, swells[i]-swells[i+1])
+		normal := kind.Parameters[slices.IndexFunc(kind.Parameters, func(p Parameter) bool { return p.Name == "sag" })].Default
+		for _, by := range []float32{-9, 0, 9} {
+			in := turnedUp(strummed(3, 3), by)
+			sagged := func(sag float32) []float64 {
+				return levels(play(kind.New(), kind, in, with(kind, map[string]float32{"sag": sag})))
+			}
+			stiff := sagged(0)
+			// how far it falls behind a stiff supply, against where both end
+			fall := func(sag float32) (deepest, later float64) {
+				var behind []float64
+				for i, level := range sagged(sag) {
+					behind = append(behind, stiff[i]-level)
+				}
+				rest := average(behind[150:200])
+				return slices.Max(behind[3:100]) - rest, average(behind[45:55]) - rest
+			}
+			shallow, _ := fall(normal / 2)
+			usual, back := fall(normal)
+			deep, _ := fall(100)
+			t.Logf("%-12s %+3v dB: falls by %.1f, %.1f and %.1f dB, and by %.1f dB half a second later", name, by, shallow, usual, deep, back)
+			if usual < 2.5 || usual > 5.2 || back > 0.6*usual {
+				t.Errorf("%s at %+v dB: falls by %.1f dB, and by %.1f dB half a second later", name, by, usual, back)
+			}
+			if usual-shallow < 1 || deep-usual < 2 || deep > 10 {
+				t.Errorf("%s at %+v dB: falls by %.1f, %.1f and %.1f dB", name, by, shallow, usual, deep)
 			}
 		}
-		if swells[0] < 2 || swells[4] > -5 {
-			t.Errorf("%s: a note falls by %.1f dB with the knob down, and by %.1f dB with it up", name, swells[0], swells[4])
+	}
+}
+
+func average(values []float64) float64 {
+	var sum mean
+	for _, value := range values {
+		sum.add(value)
+	}
+	return sum.value()
+}
+
+// A note that is held stays as loud, whatever the supply does: it does not pump by itself. And
+// no amp lets a chord fall faster than the string once the attack is over.
+func TestAmplifiersHoldSteady(t *testing.T) {
+	chord := strummed(3, 3)
+	guitar := levels(chord)
+	for name := range gains {
+		kind := Find(name)
+		all := []map[string]float32{nil, driven(name, 100)}
+		if slices.Contains(saggers, name) {
+			for _, sag := range []float32{0, 50, 100} {
+				settings := driven(name, 100)
+				settings["sag"] = sag
+				all = append(all, map[string]float32{"sag": sag}, settings)
+			}
 		}
-		if attacks[4]-attacks[0] < 3 {
-			t.Errorf("%s: the knob squashes an attack by only %.1f dB", name, attacks[4]-attacks[0])
-		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for _, settings := range all {
+				for _, frequency := range []float64{110, 220, 330} {
+					for _, amplitude := range []float64{0.05, 0.14, 0.4} {
+						held := levels(play(kind.New(), kind, sine(frequency, amplitude, 8*Rate), with(kind, settings)))
+						least, most := math.Inf(1), math.Inf(-1)
+						for i := 200; i < len(held); i += 10 {
+							now := average(held[i : i+10])
+							least, most = min(least, now), max(most, now)
+						}
+						if span := most - least; span > 0.5 {
+							t.Errorf("%v: a tone of %v Hz at %v moves by %.1f dB", settings, frequency, amplitude, span)
+						}
+					}
+				}
+				for _, by := range []float32{0, 9} {
+					out := levels(play(kind.New(), kind, turnedUp(chord, by), with(kind, settings)))
+					for i := 50; i+50 < 200; i++ {
+						fall := average(out[i:i+20]) - average(out[i+30:i+50])
+						if own := average(guitar[i:i+20]) - average(guitar[i+30:i+50]); fall > own+3 {
+							t.Errorf("%v at %+v dB: the chord falls by %.1f dB at %.2f s, and the string by %.1f", settings, by, fall, float64(i)/100, own)
+							break
+						}
+					}
+				}
+			}
+		})
 	}
 }

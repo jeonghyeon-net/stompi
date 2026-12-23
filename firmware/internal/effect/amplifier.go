@@ -1,6 +1,7 @@
 package effect
 
 import (
+	"cmp"
 	"math"
 	"math/cmplx"
 
@@ -12,10 +13,11 @@ type amplifierCircuit struct {
 	tubes []amplifierTube // the last of them drives the power amp
 	stack *stackParts     // the tone controls, or nil
 	after int             // how many tubes come before them
-	// the power amp: how fast its supply sags and recovers, in seconds, the
-	// band of its transformer, and the resonance of the speaker, which it
-	// hardly holds
+	// the power amp: how fast its supply sags, recovers, and swells back while a
+	// note rings, in seconds, the band of its transformer, and the resonance of
+	// the speaker, which it hardly holds
 	sag, recover float32
+	swell        float32
 	low, high    float32
 	resonance    float32
 	voice        [3]float32       // what it makes of the lows, the middles and the highs, in dB
@@ -45,7 +47,7 @@ type amplifierSettings struct {
 	corner       float32 // Hz
 	drive        float32 // of the power amp
 	bias         float32 // how far off its middle it rests
-	sag          float32
+	sag          float32 // at most, as a part of the supply
 	gap          float32 // how much its tubes leave out as they take turns
 	depth        float32 // of the resonance
 	level        float32 // dB
@@ -80,7 +82,7 @@ func newAmplifier(circuit *amplifierCircuit) *amplifier {
 		amplifier.stages = append(amplifier.stages, tubeStage{amplifierTube: part, low: onePole(part.low), high: onePole(part.high), below: onePole(part.below),
 			up: 1 / (part.up * part.up), down: 1 / (part.down * part.down), rootBefore: 1})
 	}
-	amplifier.power = powerAmplifier{rise: 1 / (circuit.sag * Rate), fall: 1 / (circuit.recover * Rate)}
+	amplifier.power = powerAmplifier{rise: 1 / (circuit.sag * Rate), fall: 1 / (circuit.recover * Rate), swell: 1 / (cmp.Or(circuit.swell, 0.3) * Rate)}
 	amplifier.transformer.Tune(circuit.low)
 	amplifier.width.Tune(circuit.high, math.Sqrt2/2)
 	amplifier.load.Tune(circuit.resonance, 1.2)
@@ -111,6 +113,12 @@ func (a *amplifier) equalizer(bass, middle, treble float32) {
 // presence leaves the highs of the power amp less in its hands.
 func (a *amplifier) presence(decibels float32) {
 	a.back[3].aim(signal.HighShelf, 2600, 0.7071, decibels)
+}
+
+// loosen is what a soft supply does to the sound besides: the lows bloom and the edge goes.
+func (a *amplifier) loosen(decibels float32) {
+	a.back[8].aim(signal.LowShelf, 180, 0.7071, decibels)
+	a.back[9].aim(signal.HighShelf, 1800, 0.7071, -decibels)
 }
 
 // master is how hard the power amp works. Turned down it is thin and fizzes; turned up
@@ -301,9 +309,10 @@ func tubeCurve(sample, before, rootBefore, up, down float32) (mean, root float32
 }
 
 // powerAmplifier is the pair of tubes that drives the speaker. Its supply falls as
-// it works, and recovers.
+// it works, and recovers. What it has to give is told from what comes in, not from
+// what the weak supply makes of that, or it would pump by itself.
 type powerAmplifier struct {
-	rise, fall         float32
+	rise, fall, swell  float32
 	drive, bias, sag   signal.Smooth
 	gap                signal.Smooth
 	used, held         float32 // now, and for so long that the supply has caught up
@@ -320,15 +329,21 @@ func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 	var biased, rest float32
 	for i := 0; i+4 <= len(buffer); i += 4 {
 		drive, bias := w.drive.Next(settings.drive), w.bias.Next(settings.bias)
-		weak := 1 + w.sag.Next(settings.sag)*max(w.used-0.8*w.held, 0)
-		w.held += (4 / (0.5 * 4 * Rate)) * (w.used - w.held)
-		supply := 1 / weak
 		if bias != biased {
 			biased, rest = bias, bias/float32(math.Sqrt(float64(1+bias*bias)))
 		}
-		drive *= weak // it bends the sooner, the less there is
+		x := drive*0.25*(buffer[i]+buffer[i+1]+buffer[i+2]+buffer[i+3]) + bias
+		y := x/float32(math.Sqrt(float64(1+x*x))) - rest
+		if load := y * y / (y*y + 0.05); load > w.used {
+			w.used += w.rise * (load - w.used)
+		} else {
+			w.used += w.fall * (load - w.used)
+		}
+		w.held += w.swell * (w.used - w.held)
+		weak := 1 + w.sag.Next(settings.sag)*max(w.used-0.9*w.held, 0)
+		supply := 1 / weak
+		drive *= 0.75 + 0.25*weak // it bends the sooner, the less there is
 		gap := w.gap.Next(settings.gap)
-		var sum float32
 		for j := i; j < i+4; j++ {
 			x := buffer[j]
 			if gap > 0 {
@@ -337,21 +352,14 @@ func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 			x = drive*x + bias
 			y, root := tubeCurve(x, before, rootBefore, 1, 1)
 			before, rootBefore = x, root
-			y -= rest
-			sum += 0.25 * y * y
-			buffer[j] = supply * y
-		}
-		if sum > w.used {
-			w.used += w.rise * (sum - w.used)
-		} else {
-			w.used += w.fall * (sum - w.used)
+			buffer[j] = supply * (y - rest)
 		}
 	}
 	w.before, w.rootBefore = before, rootBefore
 }
 
 // sagging is how much a supply gives in at a knob from 0 to 100.
-func sagging(value float32) float32 { return value * (0.1 + 0.0003*value) }
+func sagging(value float32) float32 { return value * (0.0168 + 0.000022*value) }
 
 // taper turns a knob from 0 to 100 into a gain between two levels in dB.
 func taper(value, least, most float32) float32 { return signal.Gain(between(value, least, most)) }

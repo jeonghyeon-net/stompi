@@ -51,7 +51,7 @@ func (p *parallelBass) Process(samples, knobs []float32, context *Context) {
 	p.part(samples, []float32{0, knobs[2], 0})
 	p.gritty.Process(samples, knobs[:1], context)
 	attack, release := pace(2), pace(200)
-	level := signal.Gain(knobs[8] + p.even.level + 4.8)
+	level := signal.Gain(knobs[8] + 0.29*p.tone[1].now[2] + p.even.level + 4.8)
 	for i, v := range samples {
 		dry := p.dry.next(1 - knobs[1]/100)
 		low := pressed(p.low[i], &p.steady, p.hold.next(knobs[3]/100), attack, release)
