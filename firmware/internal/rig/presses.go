@@ -127,12 +127,12 @@ func (r *Rig) turn(target *proto.Target, on, down bool) error {
 	number := int(target.Number)
 	switch target.Action {
 	case proto.Target_BLOCK:
-		if slot := r.chain.Slot(target.Block); slot != nil {
+		if slot := r.slotOf(target); slot != nil {
 			slot.Switch(value >= 0.5)
 		}
 		return nil
 	case proto.Target_KNOB:
-		if slot := r.chain.Slot(target.Block); slot != nil {
+		if slot := r.slotOf(target); slot != nil {
 			slot.Move(int(target.Knob), value, turning)
 		}
 		return nil
@@ -299,7 +299,7 @@ func (r *Rig) lit(state *proto.RigState, target *proto.Target) bool {
 	_, loop := r.looper()
 	switch target.Action {
 	case proto.Target_BLOCK, proto.Target_KNOB:
-		slot := r.chain.Slot(target.Block)
+		slot := r.slotOf(target)
 		if slot == nil {
 			return false
 		}

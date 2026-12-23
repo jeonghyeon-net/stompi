@@ -131,11 +131,11 @@ func (r *Rig) called(target *proto.Target) string {
 	number := int(target.Number)
 	switch target.Action {
 	case proto.Target_BLOCK:
-		if slot := r.chain.Slot(target.Block); slot != nil {
+		if slot := r.slotOf(target); slot != nil {
 			return slot.Kind.Title
 		}
 	case proto.Target_KNOB:
-		if slot := r.chain.Slot(target.Block); slot != nil {
+		if slot := r.slotOf(target); slot != nil {
 			return slot.Kind.Parameters[target.Knob].Title
 		}
 	case proto.Target_CHOOSE_SCENE:
@@ -186,11 +186,12 @@ func (r *Rig) Bind(_ context.Context, request *proto.BindRequest) (*emptypb.Empt
 // check refuses what a foot cannot do, and gives a block and the volume their ends if they
 // have none.
 func (r *Rig) check(binding *proto.Binding, everywhere bool) error {
-	pedal := binding.GetSlot().GetAction() == proto.Target_EXPRESSION
-	if number := binding.GetSlot().GetNumber(); !(pedal && number < pedals ||
-		binding.GetSlot().GetAction() == proto.Target_SWITCH && number < mostSwitches) {
+	most := map[proto.Target_Action]uint32{proto.Target_SWITCH: mostSwitches, proto.Target_EXPRESSION: pedals}
+	slot := binding.GetSlot()
+	if slot.GetNumber() >= most[slot.GetAction()] {
 		return errors.New("only switches and expression pedals can be bound")
 	}
+	pedal := slot.GetAction() == proto.Target_EXPRESSION
 	if len(binding.Targets) > mostTargets || binding.Smoothing > 500 || !(binding.Curve >= -3 && binding.Curve <= 3) {
 		return errors.New("that is more than a switch or a pedal can do")
 	}
@@ -212,42 +213,38 @@ func (r *Rig) check(binding *proto.Binding, everywhere bool) error {
 }
 
 func (r *Rig) checkTarget(target *proto.Target) error {
-	switch target.Action {
-	case proto.Target_NOTHING:
-		return errors.New("nothing to do")
-	case proto.Target_BLOCK, proto.Target_VOLUME:
-		if target.From == target.To {
-			target.From, target.To = 0, 1
-		}
-		target.From, target.To = min(max(target.From, 0), 1), min(max(target.To, 0), 1)
-	case proto.Target_CHOOSE_SCENE:
-		if target.Number >= mostScenes {
-			return errors.New("no such scene")
-		}
-	case proto.Target_LOAD_PRESET, proto.Target_SHOW_BANK:
-		if target.Number >= places {
-			return errors.New("no such preset")
-		}
-	case proto.Target_SET_MODE:
-		if int(target.Number) >= len(proto.Mode_name) {
-			return errors.New("no such mode")
-		}
+	switch action := target.Action; {
+	case ofBlock(target):
+		return r.checkBlock(target)
+	case action == proto.Target_VOLUME:
+		fromOffToOn(target)
+	case action == proto.Target_CHOOSE_SCENE && target.Number >= mostScenes:
+		return errors.New("no such scene")
+	case (action == proto.Target_LOAD_PRESET || action == proto.Target_SHOW_BANK) && target.Number >= places:
+		return errors.New("no such preset")
+	case action == proto.Target_SET_MODE && int(target.Number) >= len(proto.Mode_name):
+		return errors.New("no such mode")
+	case action <= proto.Target_NOTHING || action >= proto.Target_EXPRESSION:
+		return errors.New("nothing that a foot can do")
 	}
-	if !ofBlock(target) {
-		if names[target.Action] == "" && target.Action <= proto.Target_BLOCK {
-			return errors.New("nothing that a foot can do")
-		}
-		return nil
+	return nil
+}
+
+func fromOffToOn(target *proto.Target) {
+	if target.From == target.To {
+		target.From, target.To = 0, 1
 	}
-	slot := r.chain.Slot(target.Block)
+	target.From, target.To = min(max(target.From, 0), 1), min(max(target.To, 0), 1)
+}
+
+func (r *Rig) checkBlock(target *proto.Target) error {
+	slot := r.slotOf(target)
 	if slot == nil {
-		return errors.New("no such block")
+		return errors.New("no such block or knob")
 	}
 	if target.Action == proto.Target_BLOCK {
+		fromOffToOn(target)
 		return nil
-	}
-	if int(target.Knob) >= len(slot.Kind.Parameters) {
-		return errors.New("no such knob")
 	}
 	parameter := slot.Kind.Parameters[target.Knob]
 	if parameter.Heavy {
@@ -255,6 +252,16 @@ func (r *Rig) checkTarget(target *proto.Target) error {
 	}
 	target.From, target.To = min(max(target.From, parameter.Min), parameter.Max), min(max(target.To, parameter.Min), parameter.Max)
 	return nil
+}
+
+// slotOf is the slot of a target's block, or nil when the chain has no such block or
+// it no such knob, as in a preset of a newer pedal.
+func (r *Rig) slotOf(target *proto.Target) *effect.Slot {
+	slot := r.chain.Slot(target.Block)
+	if slot != nil && target.Action == proto.Target_KNOB && int(target.Knob) >= len(slot.Kind.Parameters) {
+		return nil
+	}
+	return slot
 }
 
 func (r *Rig) Do(_ context.Context, target *proto.Target) (*emptypb.Empty, error) {

@@ -2,7 +2,7 @@
 # uses the layers below it, so no two parts can need each other:
 #
 #   entrypoint
-#   rig, debug, update, panel                        what the app and MIDI change
+#   rig, debug, update, panel, usb-controllers       what the app and MIDI change
 #   sound                                            the audio loop
 #   effect, pisound, wifi, bluetooth-low-energy      blocks and chips
 #   signal, neural-amp-modeler, latency, identity,
@@ -39,13 +39,14 @@ components:
   wifi: { in: internal/wifi }
   bluetooth-low-energy: { in: internal/bluetooth-low-energy }
   identity: { in: internal/identity }
+  usb-controllers: { in: internal/usb-controllers }
   service: { in: internal/service }
   storage: { in: internal/storage }
   midi: { in: internal/midi }
   proto: { in: internal/bluetooth-low-energy/proto }
 deps:
   entrypoint:
-    mayDependOn: [identity, rig, tuner, sound, effect, debug, update, panel, pisound, storage, wifi, bluetooth-low-energy, proto]
+    mayDependOn: [identity, rig, tuner, sound, effect, debug, update, panel, pisound, storage, wifi, bluetooth-low-energy, usb-controllers, midi, proto]
     canUse: [tamago, go-raspi5, connect, roots]
   rig:
     mayDependOn: [effect, gentle, service, midi, proto]
@@ -80,6 +81,9 @@ deps:
     canUse: [go-raspi5, connect, protobuf]
   bluetooth-low-energy:
     mayDependOn: [identity, midi, proto]
+    canUse: [go-raspi5, protobuf]
+  usb-controllers:
+    mayDependOn: [midi, proto]
     canUse: [go-raspi5]
   identity:
     mayDependOn: [service, proto]

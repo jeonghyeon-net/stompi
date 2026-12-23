@@ -335,7 +335,7 @@ func (r *Rig) direct() {
 		for _, target := range binding.GetTargets() {
 			move := move{target: target}
 			if ofBlock(target) {
-				if move.slot = r.chain.Slot(target.Block); move.slot == nil {
+				if move.slot = r.slotOf(target); move.slot == nil {
 					continue
 				}
 			}
