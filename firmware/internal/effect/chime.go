@@ -21,13 +21,13 @@ var chimeAmplifier = amplifierCircuit{
 		{gain: 4, low: 40, high: 16000, up: 1.2, down: 1.2},
 	},
 	stack: &stackParts{1e6, 1e6, 25e3, 100e3, 50e-12, 22e-9, 22e-9}, after: 2,
-	sag: 0.012, recover: 0.12, low: 200, high: 3050, resonance: 110, voice: [3]float32{-10.5, -6.5, 2}, middle: 1077, trim: -11.9,
-	face: [4]speakerBell{{80, 2.5, 3.5}, {232, 0.7, 10.5}, {1458, 2.5, 6}, {3433, 0.8, 12}},
+	sag: 0.012, recover: 0.12, low: 160, high: 2850, resonance: 110, voice: [3]float32{-9.5, -9.5, -2.5}, middle: 882, trim: -13.5,
+	face: [4]speakerBell{{219, 1.3, 4}, {317, 0.8, 4.5}, {2600, 0.4, 5.5}, {3871, 1.0, 8.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighShelf, 1600, 0.7071, 7)
 		amplifier.equalizer(knobs[1], 50, knobs[2])
 		amplifier.presence(8 - 0.3*knobs[3])
 		return amplifierSettings{gain: taper(knobs[0], -20, 22), bright: taper(knobs[0], -18, 16), corner: 1200, drive: amplifier.master(knobs[4], -16, 18),
-			bias: 0.25, sag: 1.5, depth: 0.9, level: knobs[5] + levelled(knobs[0], 13.5, -7.6) + levelled(knobs[4], 9.9, -8.3)}
+			bias: 0.25, sag: 1.5, depth: 0.9, level: knobs[5] + levelled(knobs[0], 13.0, -2.7) + levelled(knobs[4], 8.9, -0.3)}
 	},
 }

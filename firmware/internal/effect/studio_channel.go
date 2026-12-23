@@ -5,11 +5,26 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "studio-channel", Title: "Studio Channel", Group: "amplifier",
 		About: "A tube and a transformer straight into the desk",
-		New:   func() Block { return newAmplifier(&studioChannel) },
+		New:   func() Block { return &studio{amplifier: newAmplifier(&studioChannel)} },
 		Parameters: []Parameter{
 			percentKnob("gain", "Gain", 0, 30), switchKnob("tone", "Tone", 3, "flat", "wide", "hollow", "smooth", "lean"),
 			percentKnob("iron", "Iron", 0, 40), percentKnob("squeeze", "Squeeze", 0, 75), percentKnob("air", "Air", 0, 50), levelParameter,
 		}})
+}
+
+// studio squeezes what comes in as a desk does, up to 10:1, so that a note stands still.
+type studio struct {
+	*amplifier
+	held    detector
+	squeeze ease
+}
+
+func (s *studio) Process(samples, knobs []float32, context *Context) {
+	attack, release := pace(4), pace(120)
+	for i, v := range samples {
+		samples[i] = pressed(v, &s.held, s.squeeze.next(0.009*knobs[3]), attack, release)
+	}
+	s.amplifier.Process(samples, knobs, context)
 }
 
 // studioTones are the curves of the tone switch: a shelf of the lows, a bell with
@@ -17,10 +32,10 @@ func init() {
 // and what it needs to be as loud as the others.
 var studioTones = [...]struct{ low, frequency, quality, bell, high, level float32 }{
 	{0, 700, 0.5, 0, 0, 0.8},
-	{3, 700, 0.35, -10, 3, 4},
+	{7, 700, 0.35, -12, 8, 4},
 	{2, 700, 0.7, -24, 0, 5.5},
-	{3, 3500, 0.8, -11, 4, 0.2},
-	{-16, 700, 0.5, 0, 1, 6},
+	{4, 3000, 0.5, -18, 0, 0.2},
+	{-20, 1200, 0.5, 4, 3, 6},
 }
 
 // studioChannel is one tube and a transformer, which the lowest notes fill first:
@@ -29,8 +44,8 @@ var studioChannel = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 4, high: 14000, up: 1, down: 2, cathode: 0.2, below: 30},
 	},
-	sag: 0.01, recover: 0.2, low: 200, high: 20000, resonance: 40, trim: 18.6,
-	face: [4]speakerBell{{260, 0.4, -16}, {777, 0.5, -15}, {1477, 0.4, -10}, {4151, 2.5, 7}},
+	sag: 0.01, recover: 0.2, low: 160, high: 20000, resonance: 40, trim: 0.5,
+	face: [4]speakerBell{{260, 0.4, -11}, {558, 0.4, -9}, {956, 0.7, -8.5}, {7740, 0.4, 13}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		tone := &studioTones[choice(knobs[1], len(studioTones))]
 		amplifier.front[0].aim(signal.LowShelf, 90, 0.7071, 6)
@@ -38,7 +53,7 @@ var studioChannel = amplifierCircuit{
 		amplifier.back[3].aim(signal.LowShelf, 250, 0.5, tone.low)
 		amplifier.back[1].aim(signal.Bell, tone.frequency, tone.quality, tone.bell)
 		amplifier.back[2].aim(signal.HighShelf, 5000, 0.7071, tone.high+0.35*(knobs[4]-50))
-		return amplifierSettings{gain: taper(knobs[0], -6, 22), drive: taper(knobs[2], -3, 18), bias: 0.1, sag: 0.006 * knobs[3] * knobs[3],
-			level: knobs[5] + tone.level + levelled(knobs[0], 9, -3.8) + levelled(knobs[2], 6.5, -2.4)}
+		return amplifierSettings{gain: taper(knobs[0], -6, 22), drive: taper(knobs[2], -8, 26), bias: 0.1,
+			level: knobs[5] + tone.level + levelled(knobs[0], 10.3, 1.8) + levelled(knobs[2], 14.1, 1.0)}
 	},
 }

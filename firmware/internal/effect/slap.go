@@ -29,8 +29,8 @@ var slapAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 5, high: 22000, up: 1, down: 1.5},
 	},
-	sag: 0.005, recover: 0.05, low: 39, high: 13550, resonance: 50, trim: -18.3,
-	face: [4]speakerBell{{95, 1.0, 10}, {254, 2.0, -4}, {740, 1.1, -6}, {2937, 0.4, 7}},
+	sag: 0.005, recover: 0.05, low: 48, high: 9500, resonance: 50, trim: -16.9,
+	face: [4]speakerBell{{97, 1.2, 6}, {310, 0.6, -4.5}, {846, 2.1, -7.5}, {3461, 1.8, 2.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		// the shape in full: 12 dB up at 50 Hz and 4 kHz, and 18 down at 400 Hz
 		shape := knobs[1] / 100
@@ -38,7 +38,7 @@ var slapAmplifier = amplifierCircuit{
 		amplifier.back[0].aim(signal.LowShelf, 150, 0.7071, 0.3*(knobs[4]-50))
 		amplifier.back[1].aim(signal.Bell, 400, 0.5, -18*shape+0.3*(knobs[5]-50))
 		amplifier.back[2].aim(signal.Bell, 4000, 0.5, 13*shape+0.24*(knobs[6]-50))
-		return amplifierSettings{gain: taper(knobs[0], -4, 30), drive: 1.5, bias: 0.1, sag: 0.1, depth: 0.3, level: knobs[7] + levelled(knobs[0], 14.8, -7.4)}
+		return amplifierSettings{gain: taper(knobs[0], -4, 36), drive: 1.5, bias: 0.1, sag: 0.1, depth: 0.3, level: knobs[7] + levelled(knobs[0], 12.8, -2.2)}
 	},
 }
 
@@ -60,5 +60,5 @@ func (s *slap) Process(samples, knobs []float32, context *Context) {
 // between the notes.
 func pressed(sample float32, band *detector, slope, attack, release float32) float32 {
 	over := band.next(max(decibels(max(sample, -sample))+50, -20), attack, release)
-	return sample * fromDecibels(slope*min(25-over, 25+1.25*over))
+	return sample * fromDecibels(slope*min(32-over, 32+1.6*over))
 }

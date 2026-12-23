@@ -1,14 +1,39 @@
 package effect
 
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+
 func init() {
 	register(&Kind{Name: "solid", Title: "Solid-State Amp", Group: "amplifier",
 		About: "Fast, dry cleans and a distortion of its own",
-		New:   func() Block { return newAmplifier(&solidAmplifier) },
+		New:   newSolid,
 		Parameters: []Parameter{
 			percentKnob("gain", "Gain", 0, 38), brightSwitch(0),
 			percentKnob("bass", "Bass", 0, 60), percentKnob("middle", "Middle", 0, 60), percentKnob("treble", "Treble", 0, 45),
 			percentKnob("distortion", "Distortion", 0, 0), levelParameter,
 		}})
+}
+
+// solid has no tubes to round off what a pick does: it jumps out of the note, less so
+// the more the transistors have to give.
+type solid struct {
+	*amplifier
+	quick, slow signal.Envelope
+	snap        ease
+}
+
+func newSolid() Block {
+	solid := &solid{amplifier: newAmplifier(&solidAmplifier)}
+	solid.quick.Times(0.0005, 0.02)
+	solid.slow.Times(0.03, 0.12)
+	return solid
+}
+
+func (s *solid) Process(samples, knobs []float32, context *Context) {
+	for i, v := range samples {
+		ahead := s.quick.Next(v)/(s.slow.Next(v)+1e-3) - 1
+		samples[i] = v * (1 + s.snap.next(1-knobs[0]/100)*2*min(max(ahead, 0), 2))
+	}
+	s.amplifier.Process(samples, knobs, context)
 }
 
 // solidAmplifier has transistors, for quick playing: full lows, hollow middles and clean at
@@ -19,12 +44,13 @@ var solidAmplifier = amplifierCircuit{
 		{gain: 3, low: 15, high: 20000, up: 2, down: 2},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 56e3, 330e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.01, recover: 0.1, low: 200, high: 20000, resonance: 75, voice: [3]float32{-3, -10.5, 9}, middle: 2137, trim: -10.3,
-	face: [4]speakerBell{{68, 2.1, 4.5}, {604, 0.7, -5.5}, {903, 2.5, -3.5}, {9000, 0.4, 4.5}},
+	sag: 0.01, recover: 0.1, low: 67, high: 11100, resonance: 75, voice: [3]float32{0, 6.5, 6.5}, middle: 1051, trim: -26.3,
+	face: [4]speakerBell{{85, 2.1, 4.5}, {257, 0.7, -3.5}, {1425, 2.1, 4.5}, {6242, 1.0, 3.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
+		amplifier.front[0].aim(signal.HighShelf, 2500, 0.7071, 14)
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		gain := taper(knobs[5], -6, 44)
-		return amplifierSettings{gain: gain, bright: 4 * knobs[1] * gain, corner: 2500, drive: taper(knobs[0], -14, 26), sag: -0.7, depth: 0.3,
-			level: knobs[6] + levelled(knobs[5], 18.3, -10.3) + levelled(knobs[0], 10, -13.6)}
+		return amplifierSettings{gain: gain, bright: 4 * knobs[1] * gain, corner: 2500, drive: taper(knobs[0], -4, 34), depth: 0.3,
+			level: knobs[6] + levelled(knobs[5], 9.9, -0.1) + levelled(knobs[0], 11.9, -6.3)}
 	},
 }

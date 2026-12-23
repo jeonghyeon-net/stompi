@@ -22,15 +22,15 @@ var smoothLeadAmplifier = amplifierCircuit{
 		{gain: 4, low: 70, high: 6000, up: 0.9, down: 1.5, cathode: 0.3, below: 90, charge: 3},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 150e3, 330e-12, 100e-9, 50e-9}, after: 1,
-	sag: 0.015, recover: 0.45, low: 200, high: 1500, resonance: 95, voice: [3]float32{-6, -10, -4}, middle: 1123, trim: -7.6,
-	face: [4]speakerBell{{103, 0.4, 5}, {479, 0.4, 7.5}, {1568, 2.5, 3}, {3890, 1.7, 8.5}},
+	sag: 0.015, recover: 0.45, low: 131, high: 2600, resonance: 95, voice: [3]float32{4.5, 5, -13.5}, middle: 632, trim: -18.9,
+	face: [4]speakerBell{{91, 2.1, 7}, {245, 1.1, 2.5}, {689, 1.5, 1.5}, {3900, 1.8, 9}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.LowShelf, 300, 0.7071, -10*knobs[1])
 		amplifier.front[1].aim(signal.Bell, 650, 0.7071, 6)
 		amplifier.front[2].aim(signal.HighShelf, 1500, 0.7071, 14*knobs[1]-10)
 		amplifier.equalizer(knobs[2], knobs[3]+0.6*knobs[1]*(100-knobs[3]), knobs[4])
-		amplifier.presence(0.3*(knobs[5]-35) + 9*knobs[1])
+		amplifier.presence(0.5*(knobs[5]-35) + 9*knobs[1])
 		return amplifierSettings{gain: taper(knobs[0], -14, 26) * (1 + 5*knobs[1]), corner: 1000, drive: amplifier.master(knobs[6], -16, 18),
-			bias: 0.1, sag: 5, depth: 0.8, level: knobs[7] - 2*knobs[1] + levelled(knobs[0], 12.9, -6.6) + levelled(knobs[6], 8.5, -4.8)}
+			bias: 0.1, sag: 5, depth: 0.8, level: knobs[7] - 2*knobs[1] + levelled(knobs[0], 12.4, -0.9) + levelled(knobs[6], 8.3, -0.3)}
 	},
 }

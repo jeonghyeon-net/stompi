@@ -33,8 +33,8 @@ var grittyAmplifier = amplifierCircuit{
 		{gain: 5, low: 80, high: 8000, up: 1, down: 1.4, cathode: 0.4, below: 150},
 		{gain: 4, low: 60, high: 8000, up: 1, down: 1.1},
 	},
-	sag: 0.005, recover: 0.05, low: 12, high: 1500, resonance: 100, trim: -25.3,
-	face: [4]speakerBell{{82, 1.9, 16}, {262, 0.9, -16}, {1713, 1.1, 11.5}, {3531, 1.2, 15}},
+	sag: 0.005, recover: 0.05, low: 12, high: 2600, resonance: 100, trim: -37.1,
+	face: [4]speakerBell{{211, 1.4, -14}, {211, 1.4, -14}, {1237, 0.5, 13.5}, {2971, 0.6, 13}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.back[0].aim(signal.Bell, 1800, 0.7, 6)
 		return amplifierSettings{gain: taper(knobs[0], -16, 28), drive: 1.5}

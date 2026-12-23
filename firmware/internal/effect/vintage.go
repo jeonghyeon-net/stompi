@@ -17,13 +17,13 @@ var vintageAmplifier = amplifierCircuit{
 		{gain: 2, low: 25, high: 5000, up: 1.4, down: 2.4},
 		{gain: 1.8, low: 40, high: 4500, up: 0.9, down: 2.2, charge: 1.5},
 	},
-	sag: 0.009, recover: 0.3, low: 200, high: 5200, resonance: 85, voice: [3]float32{-4, 14, -10}, middle: 508, trim: -18.5,
-	face: [4]speakerBell{{205, 2.5, 6}, {516, 0.4, 14}, {801, 2.5, -4.5}, {8175, 2.1, -5}},
+	sag: 0.009, recover: 0.3, low: 160, high: 3300, resonance: 85, voice: [3]float32{-11.5, 14, -4}, middle: 478, trim: -22.6,
+	face: [4]speakerBell{{241, 0.5, 5.5}, {241, 0.5, 5.5}, {600, 2.0, 3}, {9000, 1.4, -10.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(50, 50, knobs[1])
 		amplifier.presence(0.25 * (knobs[1] - 45))
 		gain := taper(knobs[0], -18, 18)
 		return amplifierSettings{gain: gain, bright: 0.7 * gain * knobs[1] / 100, corner: 900, drive: 1.4,
-			bias: 0.4, sag: 22 * knobs[2] / 100, depth: 1.2, level: knobs[3] + levelled(knobs[0], 8.6, -5.4)}
+			bias: 0.4, sag: 70 * knobs[2] * knobs[2] / 1e4, depth: 1.2, level: knobs[3] + levelled(knobs[0], 12.6, -0.8)}
 	},
 }

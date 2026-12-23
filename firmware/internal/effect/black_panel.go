@@ -6,7 +6,7 @@ func init() {
 		New:   func() Block { return newAmplifier(&blackPanelAmplifier) },
 		Parameters: []Parameter{
 			percentKnob("gain", "Gain", 0, 64), percentKnob("bass", "Bass", 0, 45), percentKnob("treble", "Treble", 0, 55),
-			percentKnob("sag", "Sag", 0, 50), levelParameter,
+			percentKnob("sag", "Sag", 0, 45), levelParameter,
 		}})
 }
 
@@ -19,11 +19,11 @@ var blackPanelAmplifier = amplifierCircuit{
 		{gain: 2, low: 60, high: 12000, up: 1, down: 1.3, charge: 1},
 	},
 	stack: &stackParts{250e3, 250e3, 13.6e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.012, recover: 0.18, low: 135, high: 1750, resonance: 95, voice: [3]float32{4, -4.5, -4}, middle: 738, trim: -10.6,
-	face: [4]speakerBell{{113, 0.6, 6.5}, {551, 0.6, -3}, {1622, 1.7, 14.5}, {4006, 0.8, 11.5}},
+	sag: 0.012, recover: 0.18, low: 160, high: 2600, resonance: 95, voice: [3]float32{5.5, -8, -12.5}, middle: 678, trim: -13.3,
+	face: [4]speakerBell{{96, 1.6, 5.5}, {180, 1.4, 3.5}, {1638, 1.7, 13.5}, {3744, 0.9, 11}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[1], 50, knobs[2])
 		return amplifierSettings{gain: taper(knobs[0], -14, 28), corner: 1500, drive: 1.4,
-			bias: 0.15, sag: 9 * knobs[3] / 100, depth: 0.9, level: knobs[4] + levelled(knobs[0], 14.8, -6.7)}
+			bias: 0.15, sag: 50 * knobs[3] * knobs[3] / 1e4, depth: 0.9, level: knobs[4] + levelled(knobs[0], 16.4, -2.0)}
 	},
 }

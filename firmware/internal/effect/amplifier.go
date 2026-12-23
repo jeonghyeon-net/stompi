@@ -40,7 +40,7 @@ type amplifierSettings struct {
 	corner       float32 // Hz
 	drive        float32 // of the power amp
 	bias         float32 // how far off its middle it rests
-	sag          float32 // below 0 it gives more to a loud note instead
+	sag          float32
 	gap          float32 // how much its tubes leave out as they take turns
 	depth        float32 // of the resonance
 	level        float32 // dB
@@ -243,8 +243,9 @@ func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 	before, rootBefore := w.before, w.rootBefore
 	for i := 0; i+4 <= len(buffer); i += 4 {
 		drive, bias := w.drive.Next(settings.drive), w.bias.Next(settings.bias)
-		supply := 1 / (1 + w.sag.Next(settings.sag)*w.used)
+		supply := 1 / float32(math.Sqrt(float64(1+w.sag.Next(settings.sag)*w.used)))
 		rest := bias / float32(math.Sqrt(float64(1+bias*bias)))
+		drive /= supply // it bends the sooner, the less there is
 		gap := w.gap.Next(settings.gap)
 		var sum float32
 		for j := i; j < i+4; j++ {

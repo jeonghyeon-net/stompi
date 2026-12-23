@@ -22,13 +22,13 @@ var crunchAmplifier = amplifierCircuit{
 		{gain: 5, low: 40, high: 14000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 33e3, 470e-12, 22e-9, 22e-9}, after: 2,
-	sag: 0.01, recover: 0.08, low: 200, high: 1500, resonance: 100, voice: [3]float32{-11.5, -7, -1.5}, middle: 657, trim: -7.2,
-	face: [4]speakerBell{{96, 2.5, 6.5}, {428, 1.8, -11}, {1125, 2.5, 3}, {3919, 1.0, 13}},
+	sag: 0.01, recover: 0.08, low: 160, high: 2600, resonance: 100, voice: [3]float32{-10.5, -8, -9}, middle: 557, trim: -11.5,
+	face: [4]speakerBell{{98, 2.1, 4.5}, {428, 1.7, -7}, {1105, 1.6, 3}, {3886, 1.2, 11.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.Bell, 1000, 0.7071, 5)
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		amplifier.presence(0.3 * (knobs[5] - 50))
 		return amplifierSettings{gain: taper(knobs[1], -24, 26), bright: taper(knobs[0], -26, 26), corner: 500, drive: amplifier.master(knobs[6], -16, 18),
-			bias: 0.2, sag: 0.6, depth: 0.8, level: knobs[7] + levelled(max(knobs[0], knobs[1]), 11.3, -2.5) + levelled(knobs[6], 8, -5.3)}
+			bias: 0.2, sag: 0.6, depth: 0.8, level: knobs[7] + levelled(max(knobs[0], knobs[1]), 10.1, 0.5) + levelled(knobs[6], 10.9, -0.4)}
 	},
 }

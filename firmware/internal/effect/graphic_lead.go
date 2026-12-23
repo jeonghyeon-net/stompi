@@ -29,7 +29,11 @@ type graphicLead struct {
 func (g *graphicLead) Process(samples, knobs []float32, context *Context) {
 	g.amplifier.Process(samples, knobs, context)
 	for i, frequency := range graphicLeadBands {
-		g.bands[i].aim(signal.Bell, frequency, 0.9, knobs[5+i])
+		shape, quality := signal.Bell, float32(0.9)
+		if i == len(g.bands)-1 {
+			shape, frequency, quality = signal.HighShelf, 4500, 0.7071
+		}
+		g.bands[i].aim(shape, frequency, quality, knobs[5+i])
 	}
 	bands := &g.bands
 	filtered(samples, &bands[0], &bands[1], &bands[2], &bands[3], &bands[4])
@@ -45,12 +49,12 @@ var graphicLeadAmplifier = amplifierCircuit{
 		{gain: 2, low: 40, high: 9000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.006, recover: 0.06, low: 103, high: 2100, resonance: 85, voice: [3]float32{10.5, -9.5, -0.5}, middle: 799, trim: -20.1,
-	face: [4]speakerBell{{88, 2.5, 3.5}, {387, 1.0, -9.5}, {1642, 2.5, 4.5}, {3375, 2.3, 5.5}},
+	sag: 0.006, recover: 0.06, low: 90, high: 2900, resonance: 85, voice: [3]float32{11, -11, -3.5}, middle: 723, trim: -23.2,
+	face: [4]speakerBell{{88, 1.9, 3}, {371, 1.2, -6.5}, {2545, 0.5, 5}, {9000, 1.1, -4.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.Bell, 650, 0.7071, 0.08*(knobs[2]-45))
 		amplifier.equalizer(knobs[1], knobs[2], knobs[3])
 		return amplifierSettings{gain: taper(knobs[0], -16, 24), bright: taper(knobs[0], -10, 22), corner: 1500, drive: amplifier.master(knobs[4], -16, 24),
-			sag: 0.2, depth: 0.4 + 1.3*knobs[4]/100, level: knobs[10] - 0.05*(knobs[1]-25) + levelled(knobs[0], 5.8, -3.4) + levelled(knobs[4], 11.6, -1.5)}
+			sag: 0.2, depth: 0.4 + 1.3*knobs[4]/100, level: knobs[10] - 0.05*(knobs[1]-25) + levelled(knobs[0], 6.4, -2.9) + levelled(knobs[4], 17.5, -9.5)}
 	},
 }
