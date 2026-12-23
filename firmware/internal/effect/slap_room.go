@@ -6,10 +6,10 @@ func init() {
 	registerSpace("slap-room", "Slap Room", "A hard slap off the far wall that flutters between the tiles", -14, newSlapRoom,
 		Parameter{Name: "time", Title: "Back wall", Unit: "ms", Min: 40, Max: 320, Default: 170, Log: true},
 		percentKnob("slap", "Slap", 0, 100),
-		percentKnob("again", "Second slap", 0, 60),
-		percentKnob("tiles", "Tiles", 0, 75),
+		percentKnob("again", "Second slap", 0, 70),
+		percentKnob("tiles", "Tiles", 0, 80),
 		secondsKnob("decay", "Decay", 0.1, 5, 0.5),
-		lowKnob(250), highKnob(12000, 7000), mixKnob(68))
+		lowKnob(250), highKnob(12000, 7000), mixKnob(70))
 }
 
 // slapRoom is a hallway or a tiled room with a loudspeaker at one end and a

@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("room", "Room", "Real walls around your amp", -6, newRoom,
+	registerSpace("room", "Room", "Real walls around your amp", -6.5, newRoom,
 		percentKnob("size", "Size", 0, 30),
-		secondsKnob("decay", "Decay", 0.1, 3, 0.5),
+		secondsKnob("decay", "Decay", 0.1, 3, 0.7),
 		percentKnob("walls", "Hard walls", 0, 40),
 		percentKnob("balance", "Early to late", 0, 55),
 		percentKnob("diffusion", "Diffusion", 0, 50),
-		preDelayKnob(0), lowKnob(150), highKnob(8000, 4000), mixKnob(70))
+		preDelayKnob(0), lowKnob(150), highKnob(8000, 4000), mixKnob(72))
 }
 
 // A room is heard by its walls: single reflections first, from another place

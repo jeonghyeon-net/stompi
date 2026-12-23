@@ -172,9 +172,9 @@ func init() {
 	registerSpace("reverb", "Hall", "A long, warm concert hall", -5.6, newHall,
 		percentKnob("size", "Size", 0, 80),
 		// longer would still ring after the 30 s that a tail may take
-		secondsKnob("decay", "Decay", 0.3, 12, 5),
+		secondsKnob("decay", "Decay", 0.3, 12, 6),
 		Parameter{Name: "bass", Title: "Bass", Unit: "x", Min: 0.2, Max: 4, Default: 2, Log: true},
-		percentKnob("damping", "Damping", 0, 20),
+		percentKnob("damping", "Damping", 0, 12),
 		percentKnob("diffusion", "Diffusion", 0, 80),
 		percentKnob("modulation", "Modulation", 0, 50),
 		preDelayKnob(40), lowKnob(70), highKnob(7000, 6000), mixKnob(70))
