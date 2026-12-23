@@ -39,6 +39,7 @@ export type Tone = {
   downloads_count: number;
   favorites_count: number;
   is_favorite: boolean;
+  is_public?: boolean | null;
   url: string;
 };
 export type Model = {
@@ -52,7 +53,14 @@ export type Model = {
   metadata?: Record<string, string | number | boolean | null> | null;
 };
 export type Similar = { similarity: number; model: Model; tone: Tone };
-export type Page<Item> = { data: Item[]; page: number; total: number; total_pages: number };
+export type Page<Item> = {
+  data: Item[];
+  page: number;
+  total: number;
+  total_pages: number;
+  /** Where each one belongs in a list that is made of several, and how far all of those are known by now. */
+  order?: { of: (item: Item) => number; until: number };
+};
 export type Search = {
   query: string;
   sort: string;
@@ -226,16 +234,19 @@ async function together(
       return page === 1 ? first : page > first.total_pages ? { ...first, data: [] } : ask(one, page);
     }),
   );
-  const order: Record<string, (tone: Tone) => number> = {
+  const orders: Record<string, (tone: Tone) => number> = {
     "downloads-all-time": (tone) => -tone.downloads_count,
     newest: (tone) => -Date.parse(tone.published_at ?? tone.updated_at),
     oldest: (tone) => Date.parse(tone.published_at ?? tone.updated_at),
   };
+  const more = pages.filter(({ data, total_pages }) => data.length && page < total_pages);
+  const last = orders[sort];
+  const order = last && { of: last, until: Math.min(...more.map(({ data }) => last(data[data.length - 1]))) };
   const data = pages
-    .flatMap((page) => page.data.map((tone, index) => ({ tone, at: order[sort]?.(tone) ?? index })))
-    .sort((one, other) => one.at - other.at)
+    .flatMap((page) => page.data.map((tone, index) => ({ tone, index })))
+    .sort((one, other) => one.index - other.index)
     .map(({ tone }) => tone);
-  return { ...pages[0], data, total_pages: Math.max(...pages.map((page) => page.total_pages)) };
+  return { ...pages[0], data, order, total_pages: Math.max(...pages.map((page) => page.total_pages)) };
 }
 
 /** Searches all architectures, unless one is asked for: TONE3000 takes none to mean A2. */
@@ -321,14 +332,23 @@ export async function models(tone: Tone) {
   return (await Promise.all(kinds.map(all))).flat();
 }
 
+/** The list of what was downloaded is another one now. */
+export const forgetDownloads = () => {
+  for (const url of answers.keys()) if (url.startsWith("/tones/downloaded")) answers.delete(url);
+};
+
 export async function favorite(tone: Tone, on: boolean) {
   await call(`/tones/${tone.id}/favorite`, on ? "PUT" : "DELETE");
   answers.clear();
 }
 
 /** The tones that sound most like a model, or like a vector from embed. */
-export const similar = (near: { model_id: number } | { embedding: number[] }, limit = 10) =>
-  call<{ data: Similar[] }>("/models/similar", "POST", { ...near, limit });
+export const similar = (near: { model_id: number } | { embedding: number[] }, limit = 10, wanted?: Search) => {
+  const { gears: gear, makes, tags, creators, verified } = wanted ?? {};
+  const some = Object.entries({ gear, makes, tags, creators }).filter(([, names]) => names?.length);
+  const only = { ...Object.fromEntries(some), ...(verified && { verified }) };
+  return call<{ data: Similar[] }>("/models/similar", "POST", { ...near, limit, ...only });
+};
 export const embedding = (model: number) => get<{ embedding: number[] }>(`/models/${model}/embedding`);
 
 /** Where a recording of a guitar is among the models: mono, 48 kHz, 24 bits. */

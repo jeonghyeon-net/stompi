@@ -43,13 +43,22 @@ const start = (next: Partial<Search>) =>
 export const showCreator = (who: Creator, first = false) => setTrail(first ? [who] : [...trail(), who]);
 export const showNamed = (what: "makes" | "tags", name: string) => start({ [what]: [name] });
 
-/** The pages of a list, each tone once: one with A1 and A2 models is found twice. */
+/**
+ * The pages of a list, each tone once: one with A1 and A2 models is found twice. What comes after a tone that is
+ * not known yet waits for it.
+ */
 export function unseen(ask: (page: number) => Promise<Page<Tone>>) {
   let seen = new Set<number>();
+  let early: Tone[] = [];
   return async (page: number) => {
-    if (page === 1) seen = new Set();
     const found = await ask(page);
-    return { ...found, data: found.data.filter(({ id }) => !seen.has(id) && seen.add(id)) };
+    if (page === 1) [seen, early] = [new Set(), []];
+    const fresh = found.data.filter(({ id }) => !seen.has(id) && seen.add(id));
+    const { order } = found;
+    if (!order) return { ...found, data: fresh };
+    const all = [...early, ...fresh].sort((one, other) => order.of(one) - order.of(other));
+    early = all.filter((tone) => order.of(tone) > order.until);
+    return { ...found, data: all.filter((tone) => order.of(tone) <= order.until) };
   };
 }
 

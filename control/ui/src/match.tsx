@@ -8,6 +8,7 @@ import { Files } from "./pack";
 import { lookUp, own as named, type Pack, player } from "./packs";
 import { Photo, Row } from "./parts";
 import { Problem, reason } from "./problems";
+import { filter } from "./search";
 import { library, say } from "./state";
 import { open, play, waiting } from "./store";
 import { alike, Near, Use } from "./tone";
@@ -62,15 +63,15 @@ export function Match(properties: { close: () => void }) {
     setBusy(true);
     try {
       const vector = await embed(await recording(file), clean && (await recording(clean)));
-      setFound((await similar({ embedding: vector }, 25)).data);
+      setFound((await similar({ embedding: vector }, 25, filter())).data);
       const saved = (library()?.files ?? []).filter((file) => file.source?.architecture === "2");
-      const near = await Promise.all(
-        saved.map(async (file) => {
-          const other = (await embedding(file.source?.model ?? 0).catch(() => undefined))?.embedding ?? [];
-          const share = other.reduce((sum, value, index) => sum + value * vector[index], 0);
-          return { file, share, pack: lookUp(file.folder, file.name)?.pack };
-        }),
-      );
+      const near = [];
+      // one after the other, and not all of a big library: TONE3000 answers only so many in a minute
+      for (const file of saved.slice(0, 50)) {
+        const other = (await embedding(file.source?.model ?? 0).catch(() => undefined))?.embedding ?? [];
+        const share = other.reduce((sum, value, index) => sum + value * vector[index], 0);
+        near.push({ file, share, pack: lookUp(file.folder, file.name)?.pack });
+      }
       setOwn(
         near
           .flatMap(({ pack, ...more }) => (pack && more.share > 0.5 ? [{ pack, ...more }] : []))

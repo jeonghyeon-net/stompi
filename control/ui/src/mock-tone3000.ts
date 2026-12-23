@@ -108,6 +108,7 @@ const made = () =>
       published_at: day((index * 7) % 36),
       updated_at: day(40),
       is_favorite: index % 6 === 1,
+      is_public: index % 9 !== 4,
       url: `https://example.com/tones/${1000 + index}`,
       user: {
         username,
