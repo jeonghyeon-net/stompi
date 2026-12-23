@@ -191,8 +191,13 @@ func plain(kind *Kind) []float32 {
 	return knobs
 }
 
+// idleQuarters are the knobs of which the test sound has nothing to hear in some quarter: it
+// is not as loud, as quiet or as bright as that.
+var idleQuarters = map[string]bool{"expander threshold": true, "expander high-cut": true, "noise-gate hysteresis": true,
+	"multi-band-compressor threshold1": true, "freeze decay": true, "swell sensitivity": true}
+
 // Every knob must be heard: from one end to the other it moves the sound by
-// at least 3 dB, and no half of its way is dead. Every choice of a switch
+// at least 3 dB, and no half or quarter of its way is dead. Every choice of a switch
 // must sound different from every other.
 func TestEveryKnobIsHeard(t *testing.T) {
 	for _, kind := range Kinds() {
@@ -213,10 +218,10 @@ func TestEveryKnobIsHeard(t *testing.T) {
 				for name, v := range setups[kind.Name+"."+parameter.Name] {
 					knobs[kind.index(name)] = v
 				}
-				at := func(value float32) sound { knobs[i] = value; return through(kind, knobs) }
+				turned := func(value float32) sound { knobs[i] = value; return through(kind, knobs) }
 				if parameter.Name == "sync" {
 					// the times are what they say; that they are followed is enough
-					if d := at(5).apart(at(11)); d < 1.5 {
+					if d := turned(5).apart(turned(11)); d < 1.5 {
 						t.Errorf("sync: 1/4 and 1/16 are only %.1f dB apart", d)
 					}
 					continue
@@ -224,7 +229,7 @@ func TestEveryKnobIsHeard(t *testing.T) {
 				if len(parameter.Choices) > 0 {
 					var all []sound
 					for c := range parameter.Choices {
-						all = append(all, at(float32(c)))
+						all = append(all, turned(float32(c)))
 					}
 					least, pair := math.Inf(1), ""
 					for a := range all {
@@ -248,14 +253,17 @@ func TestEveryKnobIsHeard(t *testing.T) {
 					}
 					continue
 				}
-				middle := (parameter.Min + parameter.Max) / 2
-				if parameter.Log {
-					middle = float32(math.Sqrt(float64(parameter.Min) * float64(parameter.Max)))
+				var sounds [5]sound
+				for at, value := range parameter.quarters() {
+					sounds[at] = turned(value)
 				}
-				low, average, high := at(parameter.Min), at(middle), at(parameter.Max)
-				whole, first, second := low.apart(high), low.apart(average), average.apart(high)
+				whole, first, second := sounds[0].apart(sounds[4]), sounds[0].apart(sounds[2]), sounds[2].apart(sounds[4])
+				var quarters [4]float64
+				for at := range quarters {
+					quarters[at] = sounds[at].apart(sounds[at+1])
+				}
 				if *table {
-					t.Logf("%-12s %5.1f dB, by halves %.1f and %.1f", parameter.Name, whole, first, second)
+					t.Logf("%-12s %5.1f dB, by quarters %.1f", parameter.Name, whole, quarters)
 				}
 				least := 3.0
 				if kind.Group == "reverb" && parameter.Name == "modulation" {
@@ -263,6 +271,9 @@ func TestEveryKnobIsHeard(t *testing.T) {
 				}
 				if whole < least || first < 1 || second < 1 {
 					t.Errorf("%s: only %.1f dB from end to end, by halves %.1f and %.1f", parameter.Name, whole, first, second)
+				}
+				if slices.Min(quarters[:]) < 0.2 && !idleQuarters[knob] {
+					t.Errorf("%s: a quarter of its way does nothing: %.2f", parameter.Name, quarters)
 				}
 			}
 		})
