@@ -27,7 +27,7 @@ const usual = 1.2; // times as high as wide is most of the gear
 const largest = 380; // points that the gear is high
 const legible = 26; // points of gear that make room for its name
 const nameless = 0.4; // a name is worth more than larger gear
-const least = 0.75; // of the usual size of a name: 9 points
+const least = 0.75; // of the usual size of a name: 9 points, however large the text is
 /** How wide a name can be, on one line and on two: of all that the pedal has, in points at the usual size. */
 const names = [124, 70];
 /** What a page has that shows no chain. */
@@ -81,7 +81,7 @@ function way({ width, height, line, feet, framed }: Room, across: number, rows: 
     // while the feet play, names are read from afar
     for (const share of feet ? [1, 0.8, 0.65, 0.5] : [1]) {
       const size = Math.min(feet ? 3 : 1, share * fits);
-      if (size >= least) add(more + 1, size, feet ? size ** 0.6 : size);
+      if (size * line >= least * 13) add(more + 1, size, feet ? size ** 0.6 : size);
     }
   }
   add(0, 1, nameless);

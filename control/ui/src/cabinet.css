@@ -382,6 +382,14 @@
   .microphones:not(.wrapped) button {
     font-size: 11px;
   }
+
+  .microphones:not(.wrapped) img {
+    width: 40px;
+  }
+
+  .wrapped.microphones :is(img, .icon) {
+    width: 21px;
+  }
 }
 
 /* In the panel under the board the scene is a field like others. */

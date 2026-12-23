@@ -31,6 +31,7 @@
 }
 
 .preset-name .late {
+  --lines: 2;
   color: var(--danger);
 }
 
@@ -218,6 +219,7 @@ body:has(.toast) .hint {
 }
 
 .level .icon {
+  flex: 0 1 24px; /* large text takes its room */
   color: var(--dim);
 }
 
@@ -783,6 +785,10 @@ body:has(.toast) .hint {
 }
 
 @container board (width >= 1060px) {
+  .dock:not(.live) > .tempo {
+    min-width: max-content;
+  }
+
   .board > .dock:not(.live) {
     width: 560px;
     gap: 8px;
