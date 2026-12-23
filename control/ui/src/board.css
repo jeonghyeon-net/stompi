@@ -18,10 +18,16 @@
 }
 
 .preset-name small {
-  --lines: 2;
+  --lines: 1;
   color: var(--soft);
   font-size: var(--body);
-  line-height: 1.05;
+  line-height: 1.2;
+}
+
+/* With the power it says more, still on one line. */
+.preset-name .full {
+  font-size: var(--small);
+  line-height: calc(1.2 * var(--body));
 }
 
 .preset-name .late {
@@ -53,6 +59,11 @@
 
 .undo {
   color: var(--soft);
+}
+
+/* Where a message lies */
+body:has(.toast) .hint {
+  visibility: hidden;
 }
 
 /* Another preset is on its way. */
@@ -193,6 +204,13 @@
   grid-column: span 3;
   gap: 10px;
   font-size: var(--small);
+}
+
+/* As wide for every value */
+.level span {
+  min-width: 4.3em;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .level .icon {
@@ -617,6 +635,14 @@
     grid-area: panel;
     height: auto;
     border-radius: 0;
+  }
+
+  .bin-words {
+    position: relative;
+    inset: auto;
+    grid-area: panel;
+    place-self: start center;
+    margin-top: 20px;
   }
 }
 

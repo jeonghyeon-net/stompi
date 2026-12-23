@@ -976,7 +976,7 @@ body:has(.dock) .toast button {
     bottom: calc(16px + var(--bottom));
   }
 
-  body:has(.scrim:not(.leaving), .editor:not(.leaving), .tuner) .toast {
+  body:has(.scrim:not(.leaving, .menu), .editor:not(.leaving), .tuner) .toast {
     top: calc(8px + var(--top));
     bottom: auto;
   }
@@ -995,6 +995,11 @@ body:has(.dock) .toast button {
     text-align: center;
     text-wrap: balance;
   }
+}
+
+/* A small panel is about something else that lies there. */
+body:has(.scrim:is(.small, .menu):not(.leaving)) .toast {
+  z-index: 9;
 }
 
 .toast.leaving {
@@ -1116,6 +1121,7 @@ body:has(.dock) .toast button {
     --rail: 84px;
     --list: 320px;
     --beside: clamp(360px, 45vw - 38px, 640px);
+    --sheet: min(420px, max(320px, 43vw));
     display: grid;
     grid-template: minmax(0, 1fr) / calc(var(--rail) + env(safe-area-inset-left, 0px)) auto minmax(0, 1fr);
     padding-right: env(safe-area-inset-right, 0px);
@@ -1137,6 +1143,14 @@ body:has(.dock) .toast button {
 
   body:has(.tones.left:not([hidden]) > .over) .toast {
     left: calc(var(--rail) + var(--beside) + 24px);
+  }
+
+  body:has(.scrim.side:not(.left, .leaving)) .toast {
+    right: calc(var(--sheet) + 24px);
+  }
+
+  body:has(.scrim.side.left:not(.leaving)) .toast {
+    left: calc(var(--sheet) + 24px);
   }
 
   body:has(.board > :is(.empty, .missing)) .toast {
@@ -1233,7 +1247,7 @@ body:has(.dock) .toast button {
   .side > .sheet {
     position: absolute;
     inset: 0 0 0 auto;
-    width: min(420px, max(320px, 43%));
+    width: var(--sheet);
     height: 100%;
     max-height: none;
     border-radius: 0;

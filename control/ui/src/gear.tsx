@@ -70,6 +70,9 @@ function source(face: Face) {
   return there(own) === false ? own.replace(/-\d+\.webp$/, ".webp") : own;
 }
 
+/** Whether its picture can be shown at once. Asking has it loaded. */
+export const ready = (face: Face) => there(source(face)) !== undefined;
+
 /** The front of a kind that nobody painted yet: as many knobs as it has, up to twelve. */
 function plain(name: string): Front {
   const names = (kind(name)?.params ?? []).slice(0, 12).map((parameter) => parameter.name);
@@ -194,7 +197,7 @@ export function Gear(properties: Face & { value?: (name: string) => number | und
       <span class="front">
         <Show when={there(from()) !== false} fallback={<Plain kind={properties.kind} of={size()} />}>
           <Show when={there(from())}>
-            <img src={from()} alt="" draggable={false} style={picture()} />
+            <img src={from()} alt="" decoding="sync" draggable={false} style={picture()} />
           </Show>
         </Show>
         <Show when={there(from()) !== undefined && !photo()}>

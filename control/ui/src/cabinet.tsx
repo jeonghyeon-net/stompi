@@ -2,10 +2,11 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import { boxes } from "./boxes";
 import { there } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
+import { lastStep } from "./history";
 import { Icon } from "./icons";
 import { cased } from "./look";
 import { ofSecond, parameters, speakerCabinet, titles } from "./names";
-import { position, valueAt } from "./state";
+import { position, told, valueAt } from "./state";
 import { draw, type Finger, type Hold, keys, knob, knock, limit, portion, said, setAsked, spoken } from "./turn";
 import "./cabinet.css";
 
@@ -520,7 +521,9 @@ export function Shelf(properties: { block: Block; kind: Kind }) {
               onClick={() => {
                 knock(8);
                 model().set(picture + (other() ? 1 : 0));
-                if (picture < 0) setSecond(false);
+                if (picture >= 0) return;
+                setSecond(false);
+                told("The second microphone is gone.", lastStep());
               }}
             >
               <Show

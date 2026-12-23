@@ -1,6 +1,6 @@
-import { createComputed, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
-import { type Face, front, Gear } from "./gear";
+import { type Face, front, Gear, ready } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { bound, live, wide } from "./layers";
@@ -9,7 +9,7 @@ import { type Action, ask, Menu } from "./parts";
 import { clear, type Level, levels, over, side } from "./sizes";
 import { createSorting, news } from "./sorting";
 import { rigState } from "./state";
-import { chosen, coming, fresh, going, move, remove, setChosen, setKnown } from "./store";
+import { chosen, coming, going, move, remove, setChosen, setKnown } from "./store";
 import { chain, limit } from "./turn";
 import "./grid.css";
 
@@ -52,10 +52,20 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     watch.observe(sample);
     onCleanup(() => watch.disconnect());
   });
+  const [late, setLate] = createSignal(false); // the pictures
+  const whole = createMemo(() => !chain.map((block) => ready(face(block))).includes(false));
+  createEffect(() => {
+    setLate(false);
+    if (whole()) return;
+    const timer = setTimeout(() => setLate(true), 1000);
+    onCleanup(() => clearTimeout(timer));
+  });
+  /** The blocks that show: those from before stay until all pictures of the next ones are there. */
+  const shown = createMemo<Block[]>((last) => (whole() || late() ? [...chain] : last), []);
   const ghost = -1; // stands for the block that comes
   /** The blocks, and a place for the one that the pedal puts among them. */
   const items = createMemo(() => {
-    const all = chain.map((block) => block.id);
+    const all = shown().map((block) => block.id);
     const place = coming()?.place;
     if (place !== undefined) all.splice(place, 0, ghost);
     return all;
@@ -65,31 +75,19 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     () =>
       sizes()(items().length) ?? {
         ...{ rows: 1, across: 8, wide: 44, tall: 44, broad: 44, room: 44 },
-        ...{ lines: 0, letters: 1, lane: 14, top: 0, high: 60 },
+        ...{ lines: 0, letters: 1, lane: 14, high: 60 },
       },
-  );
-  // with another size everything is at its new place at once, instead of sliding over each other
-  const [settled, setSettled] = createSignal(true);
-  createComputed(
-    on(
-      layout,
-      () => {
-        setSettled(false);
-        requestAnimationFrame(() => requestAnimationFrame(() => setSettled(true)));
-      },
-      { defer: true },
-    ),
   );
   const rows = () => Math.max(1, Math.ceil(items().length / layout().across));
   /**
-   * The first row keeps its place at the top, and more of them come below it. Only in a low and wide room a single one
-   * stands in the middle.
+   * The first row keeps its place at the top, and more of them come below it. Only while the feet play, a single one
+   * stands in the middle of a low and wide room.
    */
   const top = () => {
     const { width, height } = room();
-    const { top, high, lane } = layout();
-    const low = rows() === 1 && width > 2 * height;
-    return (low ? Math.max(top, (height - high + lane) / 2) : top) + (shared() ? margin : 0);
+    const { high, lane } = layout();
+    const low = live() && rows() === 1 && width > 2 * height;
+    return (low ? Math.max(0, (height - high + lane) / 2) : 0) + (shared() ? margin : 0);
   };
   /** A single row stands in the middle. Of several each begins at the left, and all but the last are full. */
   const start = () => (rows() > 1 ? side(room().width) : (room().width - items().length * layout().wide) / 2);
@@ -122,10 +120,11 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     };
     return [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7].map((part) => Math.max(smallest(), part * usual)).find(fits);
   };
-  /** The name, or its first words where there is no room for "Amp" or "Compressor" at its end. */
+  /** The name, or the words that tell what it is where there is no room for all: "Compressor", but not "Amp". */
   const brief = (name: string): string => {
     const words = name.split(" ");
-    return letters(name) || words.length < 2 ? name : brief(words.slice(0, -1).join(" "));
+    if (letters(name) || words.length < 2) return name;
+    return brief((words.at(-1) === "Amp" ? words.slice(0, -1) : words.slice(1)).join(" "));
   };
   const find = (id: number) => chain.find((block) => block.id === id);
   const sorting = createSorting({
@@ -162,6 +161,13 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
       if (chain[to]) await news(rigState);
     },
   });
+  // others make room for what is moved. Whatever else changes is at its place at once
+  const [gliding, setGliding] = createSignal(false);
+  createEffect(() => {
+    if (sorting.lifted()) return setGliding(true);
+    const timer = setTimeout(() => setGliding(false), 200);
+    onCleanup(() => clearTimeout(timer));
+  });
   /** What can be done with the block that a finger holds. It can be chosen from once the finger is up. */
   const [menu, setMenu] = createSignal<{ block: Block; at: DOMRect }>();
   const offer = (block: Block, at: DOMRect) => ask(called(block), properties.menu(block), undefined, { at });
@@ -190,8 +196,20 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     const { kind = "", file = "", box } = coming() ?? {};
     return appearance({ kind, file, box });
   };
+  /** The names of a row stand under the lowest gear in it. */
+  const lowest = createMemo(() => {
+    const rows: number[] = [];
+    const add = (item: number, look: Face) => {
+      const row = Math.floor(sorting.place(item) / layout().across);
+      const { high, down } = hung(look, layout());
+      rows[row] = Math.max(rows[row] ?? 0, high + down);
+    };
+    for (const block of shown()) add(block.id, face(block));
+    if (items().includes(ghost)) add(ghost, arriving());
+    return rows;
+  });
   const place = (item: number, look: Face) => {
-    const { wide, high, lane } = layout();
+    const { wide, high, lane, across: most } = layout();
     const { high: tall, wide: across, down } = hung(look, layout());
     return {
       width: `${wide}px`,
@@ -200,7 +218,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
       "--down": `${down}px`,
       "--tall": `${tall}px`,
       "--wide": `${across}px`,
-      "--rest": `${layout().room - down - tall}px`,
+      "--rest": `${lowest()[Math.floor(sorting.place(item) / most)] - down - tall}px`,
     };
   };
   /** The name under the gear. Where there is no room for it, it shows while a mouse is over the gear. */
@@ -237,7 +255,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
   };
   return (
     <>
-      <div class="blocks" classList={{ moving: !!sorting.lifted(), settled: settled() }} ref={area}>
+      <div class="blocks" classList={{ moving: !!sorting.lifted(), gliding: gliding() }} ref={area}>
         <span class="sample" ref={sample} aria-hidden="true">
           A
         </span>
@@ -251,7 +269,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
           <svg aria-hidden="true">
             <path d={cable()} />
           </svg>
-          <For each={room().width ? chain : []}>
+          <For each={room().width ? shown() : []}>
             {(block) => (
               <button
                 type="button"
@@ -264,7 +282,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
                 style={place(block.id, face(block))}
                 aria-label={called(block)}
                 aria-pressed={live() ? block.on : undefined}
-                aria-current={(shared() ? chosen() : live() ? undefined : fresh()) === block.id}
+                aria-current={shared() && chosen() === block.id}
                 on:touchmove={{ passive: false, handleEvent: sorting.guard }}
                 {...tile(block)}
               >
@@ -294,10 +312,12 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
         </div>
       </div>
       <Show when={sorting.lifted()?.loose}>
-        <div class="bin" classList={{ aimed: sorting.out() }}>
+        <div class="bin" classList={{ aimed: sorting.out() }} />
+        {/* Over what is dragged */}
+        <p class="bin-words" classList={{ aimed: sorting.out() }}>
           <Icon name="trash" />
           {sorting.out() ? "Let go to remove" : "Drop here to remove"}
-        </div>
+        </p>
       </Show>
       <Show when={menu()}>
         {(menu) => (

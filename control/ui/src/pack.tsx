@@ -65,6 +65,19 @@ export function used(presets: number[]) {
   return count > 0 && `in\u00a0${count}\u00a0preset${count > 1 ? "s" : ""}`;
 }
 
+const addition = (run: () => void): Action => ({ label: "Add it to the board", icon: "plus", run });
+/** What can be done with a tone. What leads elsewhere goes there with away. */
+export function manage({ key, title, source, files }: Pack, away = (go: () => void) => go()): Action[] {
+  const tone = source?.tone;
+  const show = { label: "Show on TONE3000", icon: "tones", run: () => tone && away(() => open(tone)) };
+  const all = { label: `Delete all ${files.length}`, icon: "trash", danger: true, run: () => remove(title, files) };
+  return [
+    addition(() => away(() => lead(key))),
+    ...(tone ? [show] : []),
+    ...(files.length > 1 ? [all] : actions(files[0])),
+  ];
+}
+
 /** Every file of a tone that is on the pedal, to choose from, or to manage them. */
 export function Files(properties: {
   pack: Pack;
@@ -78,20 +91,11 @@ export function Files(properties: {
   const source = () => properties.pack.source;
   const alone = () => !properties.choose && files().length === 1;
   const facts = (file: File) => [type(file), amount(file.size), used(file.presets)].filter(Boolean).join(" · ");
-  const mine = (): Action[] => {
-    const tone = source()?.tone;
-    if (properties.choose) return [];
-    const show = { label: "Show on TONE3000", icon: "tones", run: () => tone && away(() => open(tone)) };
-    const all = { label: `Delete all ${files().length}`, icon: "trash", danger: true };
-    const own = alone() ? actions(files()[0]) : [{ ...all, run: () => remove(properties.pack.title, files()) }];
-    return [...(tone ? [show] : []), ...own];
-  };
   const away = (go: () => void) => {
     properties.close();
     properties.leave?.();
     go();
   };
-  const add = (run: () => void) => ({ label: "Add it to the board", icon: "plus", run: () => away(run) });
   return (
     <PedalSheet title={properties.pack.title} close={properties.close} clear={properties.clear} full={!alone()}>
       <p class="dim">
@@ -99,16 +103,7 @@ export function Files(properties: {
       </p>
       <Show when={!properties.choose}>
         <div class="box">
-          <Row
-            picture={<Icon name="plus" />}
-            title="Add it to the board"
-            end={<Icon name="next" />}
-            open={() => {
-              const { key } = properties.pack;
-              away(() => lead(key));
-            }}
-          />
-          <For each={mine()}>
+          <For each={manage(properties.pack, away)}>
             {(action) => (
               <Row
                 picture={<Icon name={action.icon ?? ""} />}
@@ -138,7 +133,9 @@ export function Files(properties: {
                 </Show>
               }
               open={() =>
-                properties.choose ? properties.choose(file) : ask(own(file), [add(() => place(file)), ...actions(file)])
+                properties.choose
+                  ? properties.choose(file)
+                  : ask(own(file), [addition(() => away(() => place(file))), ...actions(file)])
               }
             />
           )}

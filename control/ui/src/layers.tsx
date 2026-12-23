@@ -75,7 +75,10 @@ const back = () => {
   return !!close;
 };
 Object.assign(window, { back });
-addEventListener("keydown", (event) => event.key === "Escape" && back());
+/** A key only closes what lies over something else: it never leads to another page. */
+const over = () =>
+  layers.at(-1)?.close ?? (tab() === "presets" && wide() && !broad() ? () => setTab("board") : undefined);
+addEventListener("keydown", (event) => event.key === "Escape" && over()?.());
 
 /** Keeps the screen on, where the phone lets a page do that. */
 export function stayAwake() {
@@ -229,6 +232,7 @@ export function Sheet(properties: {
   full?: boolean;
   side?: boolean; // at an edge, though it may be short
   clear?: string; // what has to stay in sight beside it
+  end?: JSX.Element; // beside its title
   at?: DOMRect;
 }) {
   const [pulled, setPulled] = createSignal(0);
@@ -307,6 +311,7 @@ export function Sheet(properties: {
           onPointerCancel={end}
         >
           <h2>{bound(properties.title)}</h2>
+          {properties.end}
           <button type="button" class="tool" aria-label="Close" onClick={leave}>
             <Icon name="close" />
           </button>

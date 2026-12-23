@@ -4,9 +4,9 @@ import { chosen } from "./filters";
 import type { File } from "./gen/rig_pb";
 import { pictured } from "./look";
 import { captured } from "./names";
-import { amount, Files, things, type } from "./pack";
+import { amount, Files, manage, things, type } from "./pack";
 import { type Pack, packs, player } from "./packs";
-import { Away, Chip, Chosen, Missing, Photo, Row, Search } from "./parts";
+import { Away, ask, Chip, Chosen, Missing, Photo, Row, Search } from "./parts";
 import { change, filter } from "./search";
 import { library } from "./state";
 import { formatOf, formats, play, waiting } from "./store";
@@ -108,6 +108,7 @@ export function Saved() {
         >
           {(pack) => (
             <Row
+              menu={waiting() ? undefined : (at) => ask(pack.title, manage(pack), undefined, { at })}
               picture={<Photo kind={player(pack.files[0])} {...pictured(pack)} />}
               title={pack.title}
               lines={[

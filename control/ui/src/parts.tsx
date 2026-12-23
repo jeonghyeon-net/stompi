@@ -17,6 +17,7 @@ import { undoable } from "./history";
 import { Icon } from "./icons";
 import { bound, Sheet, stand } from "./layers";
 import { choose, createPedals, type Pedal, type Pedals } from "./pedals";
+import { holding } from "./sorting";
 import { act, rigState, takeBack, unknown } from "./state";
 
 /** A line of a list. What is in it opens something, and what stands after that does more. */
@@ -26,31 +27,36 @@ export const Row = (properties: {
   lines?: (JSX.Element | false)[];
   end?: JSX.Element;
   open?: () => void;
+  menu?: (at: DOMRect) => void; // for one who holds it, or the other button of a mouse
   label?: boolean; // of a field inside
   current?: boolean;
   sought?: boolean;
   danger?: boolean;
   children?: JSX.Element;
-}) => (
-  <div class="row" classList={{ now: properties.current, sought: properties.sought }}>
-    <Dynamic
-      component={properties.label ? "label" : properties.open ? "button" : "div"}
-      type={properties.open && "button"}
-      class="open"
-      classList={{ danger: properties.danger }}
-      aria-current={properties.current || undefined}
-      onClick={() => properties.open?.()}
-    >
-      {properties.picture}
-      <span class="text">
-        <b class="short">{bound(properties.title)}</b>
-        <For each={properties.lines?.filter(Boolean)}>{(line) => <small class="short">{line}</small>}</For>
-      </span>
-      {properties.end}
-    </Dynamic>
-    {properties.children}
-  </div>
-);
+}) => {
+  const { held, ...hand } = holding((at) => properties.menu?.(at));
+  return (
+    <div class="row" classList={{ now: properties.current, sought: properties.sought }}>
+      <Dynamic
+        component={properties.label ? "label" : properties.open ? "button" : "div"}
+        type={properties.open && "button"}
+        class="open"
+        classList={{ danger: properties.danger }}
+        aria-current={properties.current || undefined}
+        {...(properties.menu ? hand : {})}
+        onClick={() => held() || properties.open?.()}
+      >
+        {properties.picture}
+        <span class="text">
+          <b class="short">{bound(properties.title)}</b>
+          <For each={properties.lines?.filter(Boolean)}>{(line) => <small class="short">{line}</small>}</For>
+        </span>
+        {properties.end}
+      </Dynamic>
+      {properties.children}
+    </div>
+  );
+};
 
 export type Action = {
   label: string;
@@ -234,6 +240,8 @@ export function Search(properties: {
   title: string;
   value?: string;
   input: (words: string) => void;
+  first?: boolean; // has the focus when what it is in opens
+  enter?: () => void;
   children?: JSX.Element;
 }) {
   const more = children(() => properties.children);
@@ -248,7 +256,17 @@ export function Search(properties: {
         aria-label={properties.title}
         value={properties.value ?? ""}
         onInput={(event) => properties.input(event.currentTarget.value)}
-        onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+        data-first={properties.first}
+        onKeyDown={(event) => {
+          const { key, currentTarget: field } = event;
+          if (key === "Enter") return properties.enter ? properties.enter() : field.blur();
+          if (key !== "Escape" || !field.value) return;
+          // the first press empties it, the next one is for what it is in
+          event.preventDefault();
+          event.stopPropagation();
+          field.value = "";
+          properties.input("");
+        }}
       />
       <Show when={properties.value}>
         <button type="button" class="tool clear" aria-label="Clear the search" onClick={() => properties.input("")}>
@@ -363,6 +381,7 @@ export function PedalSheet(properties: ComponentProps<typeof Sheet> & { here?: b
       full={properties.full && there()}
       side={properties.side}
       clear={properties.clear}
+      end={properties.end}
       at={properties.at}
     >
       <Show when={met()}>

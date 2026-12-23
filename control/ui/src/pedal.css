@@ -27,6 +27,7 @@
     flex: 0 1 auto;
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-auto-rows: max-content; /* it scrolls before anything is cut */
     gap: 16px clamp(24px, 4vw, 64px);
     width: 100%;
     max-width: 1080px;

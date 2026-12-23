@@ -388,6 +388,10 @@
   touch-action: none;
 }
 
+.panel .microphones button {
+  padding-inline: 2px;
+}
+
 .panel .cabinets {
   margin: 0;
   padding: 0;

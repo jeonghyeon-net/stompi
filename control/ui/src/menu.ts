@@ -1,6 +1,6 @@
 import type { Block } from "./gen/rig_pb";
 import { heir, note, quietly } from "./history";
-import { called } from "./look";
+import { called, silent } from "./look";
 import { response, responseReverb } from "./names";
 import type { Action } from "./parts";
 import { kind, told } from "./state";
@@ -17,7 +17,7 @@ const beside = (block: Block): Action[] =>
 
 /** What the board offers for a block. */
 export const blockMenu = (block: Block): Action[] => [
-  { label: block.on ? "Turn off" : "Turn on", icon: "power", run: () => flip(block) },
+  ...(silent(block) ? [] : [{ label: block.on ? "Turn off" : "Turn on", icon: "power", run: () => flip(block) }]),
   { label: "Replace", icon: "swap", run: () => setPicking({ replace: block }) },
   { label: "Duplicate", icon: "copy", run: () => duplicate(block) },
   { label: "Copy", icon: "copy", run: () => copy(block) },

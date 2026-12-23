@@ -1,16 +1,16 @@
 import { create } from "@bufbuild/protobuf";
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { firstBox } from "./boxes";
 import { Stepper } from "./controls";
 import { Editor, Panel } from "./editor";
-import { Strip } from "./gear";
+import { ready, Strip } from "./gear";
 import { type Block, BlockSchema } from "./gen/rig_pb";
 import { Grid } from "./grid";
 import { repeatable, stepAgain } from "./history";
 import { Icon } from "./icons";
 import { broad, covering, layer, live, mouse, setLive, setTab, setTuning, stayAwake, tab, wide } from "./layers";
-import { cased } from "./look";
+import { cased, faces } from "./look";
 import { blockMenu } from "./menu";
 import { starters } from "./names";
 import { Away, PedalSheet, Undo } from "./parts";
@@ -19,7 +19,7 @@ import { Picker } from "./picker";
 import { power, tooMuch } from "./power";
 import { loading, near, next, playing, save, saveNow, step } from "./presets";
 import { find } from "./search";
-import { act, presetName, rig, rigState, soundState, takeBack, throttle } from "./state";
+import { act, library, presetName, rig, rigState, soundState, takeBack, throttle } from "./state";
 import {
   add,
   chosen,
@@ -56,8 +56,11 @@ const arrows: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 
 function keyboard(open: (block: Block) => void) {
   const press = (event: KeyboardEvent) => {
     const target = event.target as Element;
-    if (event.defaultPrevented || covering() || !rigState() || target.closest("input, select")) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    // whoever tries one after the other in a list beside the board can take each back there
+    const trying = !!picking()?.replace && wide() && ["y", "z"].includes(key) && (event.metaKey || event.ctrlKey);
+    const typing = target.closest("select") || (target instanceof HTMLInputElement && (target.value || !trying));
+    if (event.defaultPrevented || (covering() && !trying) || !rigState() || typing) return;
     const block = chain[place()];
     const go = () => {
       if (event.metaKey || event.ctrlKey)
@@ -110,6 +113,31 @@ export function Board() {
       },
     ),
   );
+  // what is to be replaced may come back as another one, which is replaced then
+  createEffect(
+    on(
+      () => chain.map((block) => block.id),
+      (next, before = []) => {
+        const now = picking();
+        if (!now?.replace || next.includes(now.replace.id)) return;
+        const [came, more] = next.filter((id) => !before.includes(id));
+        const replace = next.length === before.length && !more && chain.find(({ id }) => id === came);
+        setPicking(replace ? { ...now, replace } : undefined);
+      },
+    ),
+  );
+  // the pictures of all presets, those beside this one first: none of them comes late
+  createEffect(() => {
+    const all = library()?.gear ?? [];
+    const far = (place: number) => Math.min(...[-1, 1].map((by) => Math.abs(place - (near(by as 1 | -1) ?? 0))));
+    const places = untrack(() => [...all.keys()].sort((one, other) => far(one) - far(other)));
+    const timer = setInterval(() => {
+      const place = places.shift();
+      if (place === undefined) clearInterval(timer);
+      else faces(all[place]).forEach(ready);
+    }, 20);
+    onCleanup(() => clearInterval(timer));
+  });
   // the last one stays while its page leaves
   const block = createMemo<Block>((last) => chain[place()] ?? last, create(BlockSchema));
 
@@ -207,6 +235,7 @@ export function Board() {
 function Head() {
   /** The one that is on its way has its name here at once. */
   const at = () => next() ?? playing();
+  const busy = () => power() > 0.7;
   const state = () => {
     if (loading() !== undefined) return "Loading…";
     if (rigState()?.late && chain.length) return tooMuch;
@@ -215,7 +244,7 @@ function Head() {
     return [
       saved,
       next() === undefined && place >= 0 && rigState()?.changed && "edited",
-      power() > 0.7 && `power ${Math.round(100 * power())}%`,
+      busy() && `${Math.round(100 * power())}%`,
     ]
       .filter(Boolean)
       .join(", ");
@@ -231,7 +260,7 @@ function Head() {
         onClick={() => broad() || setTab(tab() === "board" ? "presets" : "board")}
       >
         <Whole text={presetName(at())} />
-        <small class="short" classList={{ late: rigState()?.late && !!chain.length }}>
+        <small class="short" classList={{ full: busy(), late: rigState()?.late && !!chain.length }}>
           {state()}
         </small>
       </Dynamic>

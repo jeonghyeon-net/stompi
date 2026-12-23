@@ -261,6 +261,15 @@
   padding: var(--pad, 10px) 1px;
 }
 
+.panel .cell > span {
+  padding-inline: 6px;
+}
+
+/* Up to eight in one line */
+.panel .housed .cell b {
+  font-size: var(--body);
+}
+
 .panel .words {
   align-content: center;
 }
@@ -269,7 +278,11 @@
   container-type: inline-size;
 }
 
-/* The words beside what they are about */
+/* All of a row in the same way: the words below what they are about, or beside it where there is room */
+.panel .beside {
+  display: grid;
+}
+
 @container (width >= 350px) {
   .panel .words {
     display: flex;
@@ -326,7 +339,7 @@
 
 /* What a cabinet is and what hears it in one line, and below them the scene with its knobs */
 .panel .housed {
-  grid-template-rows: auto minmax(180px, 1fr);
+  grid-template-rows: max-content minmax(auto, 1fr);
 }
 
 .panel .housed > .machine {

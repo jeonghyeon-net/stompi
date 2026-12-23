@@ -26,10 +26,11 @@ export function createSorting(list: {
   at: (place: number) => Spot;
   nearest: (spot: Spot) => number;
   drop: (from: number, to: number) => Promise<unknown>; // until the pedal has it there
+  fixed?: () => boolean; // nothing can be moved now
   page?: () => HTMLElement; // that scrolls
   away?: { over: (finger: Spot) => boolean; drop: (item: number) => unknown }; // where an item goes for good
   held?: (item: number, box: DOMRect) => void; // before it moves
-  menu?: (item: number, box: DOMRect) => void; // the other button of a mouse
+  menu?: (item: number, box: DOMRect) => void; // the other button of a mouse, or held without held
 }) {
   const [lifted, setLifted] = createSignal<Lifted>();
   const [moved, setMoved] = createSignal(false); // since it was lifted
@@ -50,6 +51,7 @@ export function createSorting(list: {
   let still = true; // the last touch neither moved nor held
   let down = ""; // what kind of finger holds an item
   let last = "";
+  let box = new DOMRect(); // of what was lifted
   onCleanup(() => clearTimeout(timer));
 
   const follow = () => {
@@ -88,6 +90,7 @@ export function createSorting(list: {
     const from = list.items().indexOf(now.item);
     if (from !== now.to) await list.drop(from, now.to);
     setLifted();
+    if (!moved() && !list.held) list.menu?.(now.item, box);
   };
   /** Lifts an item, or shows what can be done with it where it stands. */
   const lift = (item: number, { currentTarget: element, pointerId }: Pick<Touch, "currentTarget" | "pointerId">) => {
@@ -95,10 +98,11 @@ export function createSorting(list: {
     still = false;
     element.setPointerCapture(pointerId);
     knock(20);
+    box = element.getBoundingClientRect();
     setMoved(false);
     setOut(false);
     setLifted({ item, to: list.items().indexOf(item), x, y, loose: true });
-    list.held?.(item, element.getBoundingClientRect());
+    list.held?.(item, box);
     requestAnimationFrame(scroll);
   };
   return {
@@ -106,6 +110,7 @@ export function createSorting(list: {
     moved,
     out,
     /** Where an item is now. */
+    place: (item: number) => order().indexOf(item),
     spot: (item: number): Spot => {
       const now = lifted();
       return now?.loose && now.item === item ? now : list.at(order().indexOf(item));
@@ -128,13 +133,19 @@ export function createSorting(list: {
         start = { x, y, left, top, scrolled: scrolled() };
         finger = { x, y };
         clearTimeout(timer);
-        timer = setTimeout(() => lift(item, { currentTarget, pointerId }), 280);
+        timer = setTimeout(() => {
+          if (!list.fixed?.()) return lift(item, { currentTarget, pointerId });
+          still = false;
+          down = "";
+          knock(20);
+          list.menu?.(item, currentTarget.getBoundingClientRect());
+        }, 280);
       },
       onPointerMove: (event: Touch) => {
         finger = { x: event.clientX, y: event.clientY };
         if (!down || Math.hypot(finger.x - start.x, finger.y - start.y) < (moved() && lifted() ? 0 : 9)) return;
         // a mouse has nothing to scroll by that way
-        if (!lifted() && down === "mouse") lift(item, event);
+        if (!lifted() && down === "mouse" && !list.fixed?.()) lift(item, event);
         if (lifted()) {
           setMoved(true);
           return follow();

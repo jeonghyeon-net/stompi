@@ -174,4 +174,9 @@ const App = () => (
   </>
 );
 
+/** Only where there is text to copy or to paste the browser has a menu of its own. */
+addEventListener("contextmenu", (event) => {
+  if (!(event.target as Element).closest("input, .log")) event.preventDefault();
+});
+
 render(() => <App />, document.body);

@@ -35,7 +35,8 @@
   align-items: flex-start;
 }
 
-.settled .tile {
+/* Others make room for the one that is moved. */
+.gliding .tile {
   transition: transform var(--quick);
 }
 
@@ -133,7 +134,7 @@
   white-space: nowrap;
 }
 
-.tile.loose {
+.gliding .tile.loose {
   z-index: 2;
   transition: none;
 }
@@ -149,23 +150,39 @@
   inset: auto 0 0;
   z-index: 4;
   height: var(--dock);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
   outline: 2px dashed var(--track);
   outline-offset: -12px;
   border-radius: var(--bend);
   background: var(--bar);
-  color: var(--soft);
-  font-size: var(--strong);
-  font-weight: 600;
 }
 
 .bin.aimed {
   outline-color: var(--danger);
   background: #351a19;
-  color: var(--danger);
+}
+
+/* On its upper edge, and over the block: it can be read wherever the finger is. */
+.bin-words {
+  position: absolute;
+  inset: auto 0 calc(var(--dock) - 32px);
+  z-index: 6;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 7px 18px 7px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: var(--round);
+  background: var(--over);
+  color: var(--soft);
+  font-size: var(--body);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.bin-words.aimed {
+  background: var(--danger);
+  color: #1c0503;
 }
 
 /* On its way, while the pedal takes its time: dark, so that the cable stays behind it. */

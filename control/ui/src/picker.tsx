@@ -4,14 +4,16 @@ import { favorites, Star } from "./favorites";
 import { Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Icon } from "./icons";
+import { byFinger, wide } from "./layers";
 import { cased, pictured, plays } from "./look";
 import { captured, speakerCabinet } from "./names";
 import { about, Files } from "./pack";
 import { type Pack, packs, player } from "./packs";
-import { Missing, PedalSheet, Photo, Row, Search } from "./parts";
+import { Missing, PedalSheet, Photo, Row, Search, Undo } from "./parts";
 import { Power } from "./power";
 import { place } from "./shelves";
 import { catalog, group, groups, kind } from "./state";
+import { limit } from "./turn";
 import "./picker.css";
 
 const recentKinds = "recent kinds";
@@ -43,6 +45,7 @@ export function Picker(properties: {
 }) {
   const [words, setWords] = createSignal("");
   const { show } = properties;
+  const keyboard = !byFinger(); // one on the screen would cover the list
   const start = plays(properties.replace)?.pack;
   const sought = packs().find(({ key }) => key === show);
   /** What is there now: another one after each that was tried. */
@@ -123,6 +126,20 @@ export function Picker(properties: {
     used = [thing.key, ...used];
     localStorage.setItem(recentKinds, JSON.stringify([...new Set([...used, ...recent()])].slice(0, 12)));
     properties.choose(thing.kind, undefined, thing.box);
+  };
+  const enter = () => {
+    const [first] = [...shown().own, ...shown().others];
+    if (text() && first) pick(first);
+  };
+  /** The arrows go from the search to the list, and through it. */
+  const walk = (event: KeyboardEvent & { currentTarget: HTMLElement }) => {
+    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const field = event.currentTarget.querySelector("input");
+    const all = [field, ...list.querySelectorAll<HTMLElement>(".open")];
+    const now = all.indexOf((event.target as Element).closest<HTMLElement>("input, .open"));
+    all[limit(now + by, 0, all.length - 1)]?.focus();
   };
   const tabs = () => [
     "favorites",
@@ -217,10 +234,14 @@ export function Picker(properties: {
       title={properties.replace ? "Replace" : "Add"}
       close={properties.close}
       clear={properties.replace && ".tile[aria-current=true]"}
+      end={properties.replace && wide() && <Undo />}
       full
     >
-      <div class="picker">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the field and the buttons in it are what is pressed */}
+      <div class="picker" onKeyDown={walk}>
         <Search
+          first={keyboard}
+          enter={keyboard ? enter : undefined}
           title={`Search ${all().length} sounds`}
           value={words()}
           input={(text) => {

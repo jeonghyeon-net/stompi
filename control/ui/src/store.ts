@@ -59,9 +59,6 @@ function fitting(it: string) {
 /** The block under the hand, and whether its page is open. */
 export const [chosen, setChosen] = createSignal<number>();
 export const [editing, setEditing] = createSignal(false);
-/** The block that just came: it is marked until the next touch, so that people see where it went. */
-export const [fresh, setFresh] = createSignal<number>();
-addEventListener("pointerdown", () => setFresh(), true);
 /** The list of what can be added is open: for another in place of a block, for a place, or to show a tone. */
 export const [picking, setPicking] = createSignal<{ replace?: Block; place?: number; show?: string }>();
 /** Leads to where a tone can be put on the board. */
@@ -100,7 +97,6 @@ async function bring(kind: string, where: Where, file: string, box: number | und
   if (!done) return;
   const block = arrived();
   if (before || block) setChosen(block?.id);
-  setFresh(before ? undefined : block?.id);
   if (block && box !== undefined) turn(block, boxPlace(), box);
   return block;
 }

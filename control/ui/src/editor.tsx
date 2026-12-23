@@ -98,8 +98,8 @@ function lines(count: number, most: number) {
 /** The name of a block, and what can be done with it. Where there is room, words say what the signs mean. */
 function Named(properties: { block: Block; removed?: () => void }) {
   const quiet = () => silent(properties.block);
-  /** Its name replaces nothing: an empty one has a larger button below, a cabinet all the others, a panel words. */
-  const fixed = () => quiet() || roomy() || housed(properties.block);
+  /** Its name replaces nothing: a cabinet has all the others below, and a panel has a button with words. */
+  const fixed = () => roomy() || housed(properties.block);
   const more = () => ask(called(properties.block), moreMenu(properties.block), told(properties.block));
   const Do = (properties: { icon: string; title: string; run: () => void }) => (
     <button
@@ -116,16 +116,26 @@ function Named(properties: { block: Block; removed?: () => void }) {
   );
   return (
     <div class="named">
-      <button
-        type="button"
-        class="pill stomp"
-        aria-label="On"
-        aria-pressed={properties.block.on}
-        onClick={() => flip(properties.block)}
+      <Show
+        when={!quiet()}
+        fallback={
+          <span class="pill stomp">
+            <i class="lamp out" />
+            No tone
+          </span>
+        }
       >
-        <i class="lamp" classList={{ out: !properties.block.on }} />
-        {properties.block.on ? "On" : "Off"}
-      </button>
+        <button
+          type="button"
+          class="pill stomp"
+          aria-label="On"
+          aria-pressed={properties.block.on}
+          onClick={() => flip(properties.block)}
+        >
+          <i class="lamp" classList={{ out: !properties.block.on }} />
+          {properties.block.on ? "On" : "Off"}
+        </button>
+      </Show>
       <Dynamic
         component={fixed() ? "div" : "button"}
         type={fixed() ? undefined : "button"}
@@ -140,9 +150,7 @@ function Named(properties: { block: Block; removed?: () => void }) {
         </Show>
       </Dynamic>
       <Show when={roomy()}>
-        <Show when={!quiet()}>
-          <Do icon="swap" title="Replace" run={() => setPicking({ replace: properties.block })} />
-        </Show>
+        <Do icon="swap" title="Replace" run={() => setPicking({ replace: properties.block })} />
         <Do icon="copy" title="Duplicate" run={() => duplicate(properties.block)} />
       </Show>
       <Do
@@ -461,7 +469,9 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   });
   /** Whether what it has besides knobs stands beside them. */
   const split = () => roomy() && machine && (curve || works().length > 1) && room().width > 700;
-  const across = () => (split() ? (room().width - 16) * (loop ? 0.6 : 0.5) : room().width) + 8;
+  /** The part that is left for knobs. In a low window those of a cabinet stand in one line. */
+  const part = () => (loop || (cabinet && room().height < 330) ? 0.62 : 0.5);
+  const across = () => (split() ? (room().width - 16) * part() : room().width) + 8;
   /** What stands in the first lines: the tone, and what is chosen from a few words. */
   const firsts = (names: string[]) =>
     roomy() ? lines(names.filter(words).length + +!!kind.files, Math.floor(across() / 225)) : [];
@@ -475,7 +485,9 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     );
     const size = (line: number) =>
       Math.min(across() / line - 24, (room().height - taken) / Math.ceil(count / line) - 76, 220);
-    const tries = Array.from({ length: count }, (_, index) => count - index).filter((line) => across() / line > 76);
+    const tries = Array.from({ length: count }, (_, index) => count - index).filter(
+      (line) => across() / line > (cabinet ? 68 : 76),
+    );
     return tries.reduce((best, line) => (size(line) > 1.05 * size(best) ? line : best), tries[0] ?? 3);
   };
   const cells = (names: string[]) => lines(names.filter((name) => !wide(name)).length, most());

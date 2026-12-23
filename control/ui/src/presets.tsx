@@ -2,7 +2,7 @@ import { createEffect, createMemo, createRoot, createSignal, For, on, onCleanup,
 import { Strip } from "./gear";
 import { forgetSteps } from "./history";
 import { Icon } from "./icons";
-import { broad, byFinger, farewell, point, setTab, wide } from "./layers";
+import { broad, byFinger, farewell, mouse, point, setTab, wide } from "./layers";
 import { called, face, faces } from "./look";
 import { type Action, Away, askOf, Missing, name, PedalSheet, Search } from "./parts";
 import { memorize, recall } from "./pedals";
@@ -354,6 +354,7 @@ export function Presets() {
       await move(all[from], all[to]);
     },
     page: () => page,
+    fixed: () => !!words(),
     menu,
   });
   let whole!: HTMLElement;
@@ -407,9 +408,9 @@ export function Presets() {
                   class="open"
                   aria-current={place === current()}
                   on:touchmove={{ passive: false, handleEvent: sorting.guard }}
-                  {...(words() ? {} : sorting.hand(place))}
+                  {...sorting.hand(place)}
                   onClick={() => {
-                    if (!words() && !sorting.tapped()) return;
+                    if (!sorting.tapped()) return;
                     if (place === current()) setTab("board");
                     else load(place);
                   }}
@@ -439,7 +440,9 @@ export function Presets() {
           </For>
         </div>
         <Show when={places().length > 1 && !words()}>
-          <p class="dim center credit">Hold a preset to move it</p>
+          <p class="dim center credit">
+            {mouse() ? "Drag a preset to move it, right click for more" : "Hold a preset to move it, or for more"}
+          </p>
         </Show>
       </main>
     </section>
