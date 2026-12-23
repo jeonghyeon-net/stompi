@@ -20,11 +20,11 @@ var doomAmplifier = amplifierCircuit{
 		{gain: 4, low: 20, high: 9000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 56e3, 250e-12, 47e-9, 22e-9}, after: 2,
-	sag: 0.02, recover: 0.2, low: 160, high: 2600, resonance: 65, voice: [3]float32{-8, -13, -9}, middle: 822, trim: -22.7,
-	face: [4]speakerBell{{91, 2.1, 14}, {180, 0.5, 8.5}, {1797, 0.8, 10}, {3727, 1.0, 11}},
+	sag: 0.02, recover: 0.2, low: 160, high: 2600, resonance: 65, voice: [3]float32{-9, -11.5, -7.5}, middle: 818, trim: -22.7,
+	face: [4]speakerBell{{91, 2.1, 14}, {180, 0.5, 9}, {1708, 1.0, 9}, {3619, 1.0, 11.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		return amplifierSettings{gain: taper(knobs[1], -26, 26), bright: taper(knobs[0], -14, 36), corner: 700, drive: amplifier.master(knobs[5], -16, 18),
-			sag: 4, depth: 1.8, level: knobs[6] + levelled(max(knobs[0], knobs[1]), 4.8, 1.7) + levelled(knobs[5], 14.4, -5.1)}
+			sag: 4, depth: 1.8, level: knobs[6] + levelled(max(knobs[0], knobs[1]), 5.2, 1.5) + levelled(knobs[5], 14.4, -5.4)}
 	},
 }

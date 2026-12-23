@@ -99,7 +99,7 @@ func onePole(frequency float32) float32 {
 func (a *amplifier) equalizer(bass, middle, treble float32) {
 	a.pots = [3]float32{treble / 100, middle / 100, signal.Exp2(5 * (bass/100 - 1))}
 	a.eased = 0.03 * (150 - bass - middle - treble)
-	a.back[0].aim(signal.LowShelf, 200, 0.7071, a.voice[0]+0.2*(bass-50))
+	a.back[0].aim(signal.LowShelf, 200, 0.7071, a.voice[0]+0.26*(bass-50))
 	a.back[1].aim(signal.Bell, a.middle, 0.7, a.voice[1]+0.2*(middle-50))
 	a.back[2].aim(signal.HighShelf, 2200, 0.7071, a.voice[2]+0.16*(treble-50))
 }
@@ -123,7 +123,7 @@ func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 	knobs := a.knobs[:len(wanted)]
 	for i, v := range wanted {
 		if away := v - knobs[i]; a.ready && (away > 1e-3 || away < -1e-3) {
-			knobs[i] += min(0.001*float32(len(samples)), 1) * away
+			knobs[i] += min(0.0005*float32(len(samples)), 1) * away
 		} else {
 			knobs[i] = v
 		}
@@ -245,12 +245,12 @@ func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 		drive, bias := w.drive.Next(settings.drive), w.bias.Next(settings.bias)
 		supply := 1 / float32(math.Sqrt(float64(1+w.sag.Next(settings.sag)*w.used)))
 		rest := bias / float32(math.Sqrt(float64(1+bias*bias)))
-		drive /= supply // it bends the sooner, the less there is
+		drive *= float32(math.Sqrt(float64(1 / supply))) // it bends the sooner, the less there is
 		gap := w.gap.Next(settings.gap)
 		var sum float32
 		for j := i; j < i+4; j++ {
-			x := drive * buffer[j]
-			x += bias - 0.9*x*gap/(x*x+gap+1e-9)
+			x := buffer[j]
+			x = drive*(x-0.9*x*gap/(x*x+gap+1e-9)) + bias
 			y, root := tubeCurve(x, before, rootBefore, 1, 1)
 			before, rootBefore = x, root
 			y -= rest

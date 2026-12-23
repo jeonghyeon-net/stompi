@@ -20,8 +20,8 @@ var clearBassAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1, low: 5, high: 22000, up: 3, down: 3},
 	},
-	sag: 0.005, recover: 0.05, low: 160, high: 10900, resonance: 60, trim: -15.1,
-	face: [4]speakerBell{{92, 2.1, 14}, {323, 0.6, -9.5}, {817, 2.1, -8.5}, {6520, 1.4, -4}},
+	sag: 0.005, recover: 0.05, low: 119, high: 14200, resonance: 60, trim: -18.9,
+	face: [4]speakerBell{{92, 2.1, 14}, {316, 1.0, -6.5}, {819, 1.7, -8}, {1800, 1.0, 5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.LowShelf, 150, 0.7071, 0.3*(knobs[1]-50))
 		amplifier.front[1].aim(signal.Bell, knobs[3], 0.9, 0.4*(knobs[2]-50))
@@ -30,7 +30,7 @@ var clearBassAmplifier = amplifierCircuit{
 		amplifier.back[0].aim(signal.Bell, 500, 0.6, -12*knobs[0])
 		amplifier.back[1].aim(signal.Bell, 1100, 0.6, 7)
 		amplifier.back[2].aim(signal.HighShelf, 5000, 0.7071, 7)
-		return amplifierSettings{gain: 1, drive: taper(knobs[5], 0, 42), bias: 0.00005 * knobs[5] * knobs[5], sag: 0.1,
-			level: knobs[6] + levelled(knobs[5], 15.5, -4.6)}
+		return amplifierSettings{gain: 1, drive: taper(knobs[5], 0, 42), bias: 0.00001 * knobs[5] * knobs[5], sag: 0.1,
+			level: knobs[6] + levelled(knobs[5], 15.3, -4.3)}
 	},
 }

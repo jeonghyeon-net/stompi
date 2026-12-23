@@ -7,7 +7,7 @@ func init() {
 		About: "Chiming cleans that break up early, with a top cut",
 		New:   func() Block { return newAmplifier(&chimeAmplifier) },
 		Parameters: []Parameter{
-			percentKnob("gain", "Gain", 0, 62), percentKnob("bass", "Bass", 0, 35), percentKnob("treble", "Treble", 0, 65),
+			percentKnob("gain", "Gain", 0, 60), percentKnob("bass", "Bass", 0, 35), percentKnob("treble", "Treble", 0, 65),
 			percentKnob("cut", "Cut", 0, 30), percentKnob("master", "Master", 0, 60), levelParameter,
 		}})
 }
@@ -21,13 +21,13 @@ var chimeAmplifier = amplifierCircuit{
 		{gain: 4, low: 40, high: 16000, up: 1.2, down: 1.2},
 	},
 	stack: &stackParts{1e6, 1e6, 25e3, 100e3, 50e-12, 22e-9, 22e-9}, after: 2,
-	sag: 0.012, recover: 0.12, low: 160, high: 2650, resonance: 110, voice: [3]float32{-14, -12.5, 8}, middle: 760, trim: -27.3,
-	face: [4]speakerBell{{98, 2.1, 14}, {219, 0.8, 14}, {600, 0.4, 14}, {3355, 0.5, 14}},
+	sag: 0.012, recover: 0.12, low: 160, high: 3050, resonance: 110, voice: [3]float32{-14, -13.5, 6}, middle: 765, trim: -25.6,
+	face: [4]speakerBell{{97, 2.1, 14}, {216, 0.8, 14}, {600, 0.4, 14}, {3215, 0.5, 13}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighShelf, 1600, 0.7071, 7)
 		amplifier.equalizer(knobs[1], 50, knobs[2])
 		amplifier.presence(8 - 0.3*knobs[3])
 		return amplifierSettings{gain: taper(knobs[0], -20, 22), bright: taper(knobs[0], -18, 16), corner: 1200, drive: amplifier.master(knobs[4], -16, 18),
-			bias: 0.25, sag: 1.5, depth: 0.9, level: knobs[5] + levelled(knobs[0], 13.0, -2.7) + levelled(knobs[4], 8.9, -0.3)}
+			bias: 0.25, sag: 1.5, depth: 0.9, level: knobs[5] + levelled(knobs[0], 12.9, -2.9) + levelled(knobs[4], 8.7, -0.9)}
 	},
 }

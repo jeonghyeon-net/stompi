@@ -23,14 +23,14 @@ var dryAmplifier = amplifierCircuit{
 		{gain: 4, low: 40, high: 12000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 47e3, 470e-12, 22e-9, 22e-9}, after: 3,
-	sag: 0.004, recover: 0.04, low: 155, high: 10200, resonance: 110, voice: [3]float32{11.5, 8, -1.5}, middle: 877, trim: -27.8,
-	face: [4]speakerBell{{161, 2.1, -4}, {333, 1.6, -4}, {1159, 2.1, 9.5}, {4516, 2.1, 7.5}},
+	sag: 0.004, recover: 0.04, low: 160, high: 9700, resonance: 110, voice: [3]float32{0, 6, -2.5}, middle: 863, trim: -26.5,
+	face: [4]speakerBell{{93, 2.1, 12.5}, {375, 2.1, -4}, {1153, 2.1, 10}, {4530, 2.1, 7.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, 150, 0.7071, 0)
 		amplifier.equalizer(knobs[2]+0.5*(100-knobs[2])*knobs[1], knobs[3]*(1-0.7*knobs[1]), knobs[4])
 		amplifier.presence(0.3*(knobs[5]-45) + 7*knobs[1])
 		gain := taper(knobs[0], -26, 30)
 		return amplifierSettings{gain: gain, bright: 0.6 * gain, corner: 900, drive: amplifier.master(knobs[6], -16, 20),
-			depth: 0.2 + 2*knobs[6]/100, level: knobs[7] + levelled(knobs[0], 9.0, 0.9) + levelled(knobs[6], 12.5, -4.7)}
+			depth: 0.2 + 2*knobs[6]/100, level: knobs[7] + levelled(knobs[0], 9.2, 0.9) + levelled(knobs[6], 12.6, -5.0)}
 	},
 }

@@ -22,15 +22,15 @@ var hardRockAmplifier = amplifierCircuit{
 		{gain: 5, low: 60, high: 14000, up: 1, down: 1.3, charge: 1},
 	},
 	stack: &stackParts{220e3, 1e6, 22e3, 33e3, 470e-12, 22e-9, 22e-9}, after: 3,
-	sag: 0.008, recover: 0.08, low: 160, high: 2600, resonance: 105, voice: [3]float32{-14, -7, -1}, middle: 477, trim: -27.7,
-	face: [4]speakerBell{{98, 2.1, 12.5}, {900, 2.1, -2}, {1843, 0.6, 11.5}, {3863, 1.2, 9.5}},
+	sag: 0.008, recover: 0.08, low: 160, high: 2600, resonance: 105, voice: [3]float32{-14, -6, -2}, middle: 769, trim: -26.5,
+	face: [4]speakerBell{{98, 2.1, 10.5}, {386, 2.1, -5}, {1775, 0.8, 10.5}, {3784, 1.1, 11.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
-		amplifier.front[0].aim(signal.LowShelf, 200, 0.7071, 0.15*(knobs[1]-50))
+		amplifier.front[0].aim(signal.LowShelf, 200, 0.7071, 0.2*(knobs[1]-50))
 		amplifier.front[1].aim(signal.Bell, 650, 0.7071, 0.08*(knobs[2]-65))
 		amplifier.front[2].aim(signal.Bell, 2000, 0.7071, 6)
 		amplifier.equalizer(knobs[1], knobs[2], knobs[3])
 		amplifier.presence(0.3*(knobs[4]-45) + 0.1*(knobs[3]-55))
 		return amplifierSettings{gain: taper(knobs[0], -26, 20), bright: taper(knobs[0], -14, 22), corner: 700, drive: amplifier.master(knobs[5], -16, 20),
-			sag: 0.4, depth: 0.2 + 2*knobs[5]/100, level: knobs[6] + levelled(knobs[0], 5.0, 0.9) + levelled(knobs[5], 7.9, 2.9)}
+			sag: 0.4, depth: 0.2 + 2*knobs[5]/100, level: knobs[6] + levelled(knobs[0], 4.9, 0.9) + levelled(knobs[5], 7.8, 2.6)}
 	},
 }

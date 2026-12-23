@@ -21,12 +21,12 @@ var leadAmplifier = amplifierCircuit{
 		{gain: 1, low: 40, high: 10000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.01, recover: 0.12, low: 70, high: 5450, resonance: 95, voice: [3]float32{6, 8.5, 2.5}, middle: 547, trim: -26.7,
-	face: [4]speakerBell{{65, 2.1, -12.5}, {595, 0.9, 4.5}, {1188, 2.1, 7}, {9000, 2.1, -6.5}},
+	sag: 0.01, recover: 0.12, low: 160, high: 3150, resonance: 95, voice: [3]float32{-12, 4.5, 3.5}, middle: 250, trim: -21.5,
+	face: [4]speakerBell{{94, 2.1, 14}, {297, 1.9, -8}, {600, 0.4, 10.5}, {2434, 2.1, -9}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		amplifier.presence(0.3*(knobs[5]-35) + 6*knobs[1])
 		return amplifierSettings{gain: taper(knobs[0], -16, 24), bright: knobs[1] * taper(knobs[0], -4, 32), corner: 1500, drive: amplifier.master(knobs[6], -18, 16),
-			sag: 0.5, depth: 0.8, level: knobs[7] + levelled(knobs[0], 7.2, 0.2) + levelled(knobs[6], 13.7, -2.7)}
+			sag: 0.5, depth: 0.8, level: knobs[7] + levelled(knobs[0], 7.1, 0.2) + levelled(knobs[6], 13.5, -2.9)}
 	},
 }

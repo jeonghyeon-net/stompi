@@ -49,12 +49,12 @@ var graphicLeadAmplifier = amplifierCircuit{
 		{gain: 2, low: 40, high: 9000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.006, recover: 0.06, low: 160, high: 2600, resonance: 85, voice: [3]float32{4, -14, -7}, middle: 736, trim: -21.5,
-	face: [4]speakerBell{{95, 2.1, 14}, {378, 2.1, -7.5}, {1667, 1.9, 4.5}, {3711, 1.2, 5.5}},
+	sag: 0.006, recover: 0.06, low: 160, high: 2600, resonance: 85, voice: [3]float32{5.5, -14, -7}, middle: 737, trim: -21.4,
+	face: [4]speakerBell{{95, 2.1, 14}, {378, 2.1, -7.5}, {1668, 1.9, 4.5}, {3708, 1.2, 5.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.Bell, 650, 0.7071, 0.08*(knobs[2]-45))
 		amplifier.equalizer(knobs[1], knobs[2], knobs[3])
 		return amplifierSettings{gain: taper(knobs[0], -16, 24), bright: taper(knobs[0], -10, 22), corner: 1500, drive: amplifier.master(knobs[4], -16, 24),
-			sag: 0.2, depth: 0.4 + 1.3*knobs[4]/100, level: knobs[10] - 0.05*(knobs[1]-25) + levelled(knobs[0], 6.4, -2.9) + levelled(knobs[4], 17.5, -9.5)}
+			sag: 0.2, depth: 0.4 + 1.3*knobs[4]/100, level: knobs[10] - 0.05*(knobs[1]-25) + levelled(knobs[0], 5.5, -2.5) + levelled(knobs[4], 16.0, -9.6)}
 	},
 }

@@ -22,13 +22,13 @@ var cleanAmplifier = amplifierCircuit{
 		{gain: 1, low: 30, high: 16000, up: 1.5, down: 1.5},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.01, recover: 0.1, low: 160, high: 5400, resonance: 90, voice: [3]float32{-6, -10, 6}, middle: 732, trim: -16.3,
-	face: [4]speakerBell{{99, 2.1, 14}, {180, 0.7, 14}, {1417, 1.8, 4.5}, {5400, 1.0, 6}},
+	sag: 0.01, recover: 0.1, low: 160, high: 5650, resonance: 90, voice: [3]float32{-5.5, -10, 6}, middle: 731, trim: -16.0,
+	face: [4]speakerBell{{98, 2.1, 14}, {180, 0.7, 14}, {1417, 1.8, 4.5}, {5286, 1.0, 5.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighShelf, 2000, 0.7071, 7)
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		amplifier.presence(0.3*(knobs[5]-50) - 14*(1-knobs[1]))
 		return amplifierSettings{gain: taper(knobs[0], -16, 26), bright: knobs[1] * taper(knobs[0], -8, 10), corner: 1200,
-			drive: 1.8, bias: 0.06, sag: 1.2, depth: 0.7, level: knobs[6] + levelled(knobs[0], 12.4, -7.5)}
+			drive: 1.8, bias: 0.06, sag: 1.2, depth: 0.7, level: knobs[6] + levelled(knobs[0], 12.1, -7.2)}
 	},
 }

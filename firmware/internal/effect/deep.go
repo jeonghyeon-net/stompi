@@ -23,8 +23,8 @@ var deepAmplifier = amplifierCircuit{
 		{gain: 2.5, low: 12, high: 7000, up: 1, down: 1.6, cathode: 0.2, below: 40, charge: 1},
 		{gain: 1.5, low: 12, high: 7000, up: 1, down: 1},
 	},
-	sag: 0.02, recover: 0.15, low: 102, high: 2950, resonance: 60, trim: -23.0,
-	face: [4]speakerBell{{108, 1.1, 14}, {368, 1.7, -4.5}, {1476, 2.1, 9}, {8993, 1.2, -7.5}},
+	sag: 0.02, recover: 0.15, low: 136, high: 2600, resonance: 60, trim: -20.4,
+	face: [4]speakerBell{{105, 1.2, 14}, {601, 0.6, -6.5}, {1392, 2.0, 8.5}, {9000, 1.2, -6}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.LowShelf, 120, 0.7071, 0.14*(knobs[3]-50))
 		amplifier.front[1].aim(signal.HighShelf, 2000, 0.7071, 0.3*(knobs[6]-50)+20*knobs[2])
@@ -33,6 +33,6 @@ var deepAmplifier = amplifierCircuit{
 		amplifier.back[2].aim(signal.Bell, 500, 0.8, -12*knobs[1])
 		amplifier.back[3].aim(signal.HighShelf, 1800, 0.7071, 0.24*(knobs[6]-50)+6*knobs[2])
 		return amplifierSettings{gain: taper(knobs[0], -18, 24), drive: amplifier.master(knobs[7], -16, 18), sag: 2, depth: 1,
-			level: knobs[8] + 0.03*(100-knobs[3]-knobs[4]) + levelled(knobs[0], 15.9, -3.5) + levelled(knobs[7], 17.4, -7.7)}
+			level: knobs[8] + 0.03*(100-knobs[3]-knobs[4]) + levelled(knobs[0], 15.2, -3.3) + levelled(knobs[7], 16.3, -7.7)}
 	},
 }

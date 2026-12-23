@@ -19,13 +19,13 @@ var garageAmplifier = amplifierCircuit{
 		{gain: 1.5, low: 80, high: 7000, up: 1, down: 1.2, cathode: 0.2, below: 150},
 		{gain: 5, low: 110, high: 6000, up: 0.6, down: 1.6, cathode: 0.2, below: 150, charge: 8},
 	},
-	sag: 0.02, recover: 0.3, low: 160, high: 2600, resonance: 140, voice: [3]float32{-14, 14, -11}, middle: 1608, trim: -19.4,
-	face: [4]speakerBell{{99, 2.1, 14}, {785, 1.7, -4}, {1519, 2.1, 8}, {3850, 1.5, 10}},
+	sag: 0.02, recover: 0.3, low: 160, high: 2600, resonance: 140, voice: [3]float32{-14, 14, -6}, middle: 1567, trim: -17.5,
+	face: [4]speakerBell{{99, 2.1, 14}, {786, 1.4, -4.5}, {1507, 2.1, 8}, {3998, 1.8, 8}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(50, 50, knobs[1])
 		amplifier.front[0].aim(signal.Bell, 1000, 0.8, 0.22*knobs[2])
 		amplifier.presence(0.25 * (knobs[1] - 55))
 		return amplifierSettings{gain: taper(knobs[0], -20, 22), corner: 1000, drive: 1.6,
-			bias: 0.7, gap: 0.15, sag: 4, depth: 1, level: knobs[3] + levelled(knobs[0], 22.5, -1.1)}
+			bias: 0.7, gap: 0.1, sag: 4, depth: 1, level: knobs[3] + levelled(knobs[0], 21.2, -3.6)}
 	},
 }
