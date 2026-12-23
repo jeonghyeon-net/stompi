@@ -35,8 +35,8 @@ var standing = map[string][2]struct{ guitar, sibling float64 }{
 	"utility":    {{2.5, 0}, {2.5, 0}},
 }
 
-// exposure is a plucked guitar: chords, a line of single notes and then nothing.
-func exposure() []float32 {
+// riff is a plucked guitar: chords, a line of single notes and then nothing.
+func riff() []float32 {
 	in := strumming(0.012, openChords...)
 	for _, frequency := range []float64{110, 146.8, 196, 246.9, 329.6, 440} {
 		in = append(in, pickedString(frequency, 0.3, true)...)
@@ -122,7 +122,7 @@ func (f fine) from(other fine) (apart float64) {
 }
 
 func TestEveryKindStandsClearInOneJack(t *testing.T) {
-	in := exposure()
+	in := riff()
 	kinds := slices.DeleteFunc(Kinds(), func(kind *Kind) bool {
 		return kind.Files != "" || kind.Name == "looper" || slices.Contains(transparent, kind.Name)
 	})
