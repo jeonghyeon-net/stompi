@@ -84,9 +84,9 @@ export function farewell(gone: () => HTMLElement) {
   });
 }
 
-/** A name begins no line with a dash, and breaks at none inside of a word. */
+/** A name begins no line with a dash, and none begins with the number of a model. */
 export const bound = <Text,>(text: Text) =>
-  typeof text === "string" ? text.replaceAll(" - ", "\u00a0- ").replace(/\b-\b/g, "\u2060-\u2060") : text;
+  typeof text === "string" ? text.replaceAll(" - ", "\u00a0- ").replace(/\b-(?=\d)/g, "\u2060-\u2060") : text;
 
 /**
  * A page over the others: the way back, its name once the large one is under the bar, and what else can be done. The

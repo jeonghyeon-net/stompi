@@ -305,8 +305,8 @@ export function Microphone(properties: {
     }),
   );
   const scale = () => at()[0].y + 27; // of the distances
-  const tight = () => right() - left() < 1.5 * word();
-  const high = () => speaker().top + speaker().height;
+  const tight = () => right() - left() < 1.4 * word();
+  const high = () => Math.max(speaker().top + speaker().height, scale() + 60); // with room for the readings
   const across = (part: number) => left() + (right() - left()) * part;
   // the heights are not all as far from each other: how many of them something is up, and back
   const count = (part: number) => {
