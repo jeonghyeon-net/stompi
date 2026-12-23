@@ -44,11 +44,11 @@ func (g *gold) Process(samples, knobs []float32, _ *Context) {
 	for i := range samples {
 		c := g.clean.Next(clean)
 		for j := 4 * i; j < 4*i+4; j++ {
-			values[j] = 1.8*c*values[j] + 0.12*(1-c)*middles[j]
+			values[j] = 2.3*c*values[j] + 0.15*(1-c)*middles[j]
 		}
 	}
 	g.rail.Process(values)
 	g.down(samples, values)
 	filtered(samples, &g.treble)
-	g.out(samples, knobs[3]-2)
+	g.out(samples, knobs[3]-4)
 }

@@ -43,7 +43,7 @@ func newCrusher() Block {
 func (c *crusher) Process(samples, knobs []float32, _ *Context) {
 	c.filter.aim(signal.LowPass, knobs[3], 0.9, 0)
 	steps := signal.Exp2(knobs[0] - 1)
-	level := signal.Gain(knobs[5] + 1.8)
+	level := signal.Gain(knobs[5] + 1.6)
 	crushed := c.crushed[:len(samples)]
 	for i, v := range samples {
 		size := c.size.Next(v)
@@ -53,7 +53,7 @@ func (c *crusher) Process(samples, knobs []float32, _ *Context) {
 			// as large as the note at its loudest, more and more so as it dies, and silent for hiss
 			size := 0.5*float32(math.Sqrt(float64(size))) + 0.0001
 			quiet := min(c.size.Level/0.002, 1)
-			v := min(max(v/size, -1.99), 1.99)
+			v := min(max(v/size, -1.25), 1.25)
 			c.held = (float32(math.Floor(float64(v*steps))) + 0.5) / steps * size * quiet * quiet
 			c.seed = c.seed*1664525 + 1013904223
 			c.jitter = signal.Exp2(knobs[2] / 100 * (float32(c.seed>>16)/65536 - 0.8) * 6)

@@ -30,7 +30,7 @@ type tube struct {
 
 func newTube() Block {
 	tube := &tube{between: pole(40, 4), miller: pole(9000, 4)}
-	tube.load.Times(0.01, 0.25)
+	tube.load.Times(0.006, 0.25)
 	return tube
 }
 

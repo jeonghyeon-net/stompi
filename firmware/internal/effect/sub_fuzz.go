@@ -94,5 +94,5 @@ func (s *subFuzz) Process(samples, knobs []float32, _ *Context) {
 		samples[i] = 0.9*s.levels[i]*value + s.subs[i]
 	}
 	filtered(samples, &s.tone)
-	s.join(samples, knobs, -6.2-0.05*(knobs[1]-50)-0.06*(knobs[2]-30))
+	s.join(samples, knobs, -6.7-0.05*(knobs[1]-50)-0.06*(knobs[2]-30))
 }

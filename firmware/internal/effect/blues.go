@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "blues", Title: "Blues Breakup", Group: "drive",
 		About: "A small wooden amp: chimes when you pick softly, barks when you dig in",
 		New:   newBlues,
-		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 65), percentKnob("touch", "Touch", 0, 70),
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 70), percentKnob("touch", "Touch", 0, 80),
 			Parameter{Name: "body", Title: "Body", Unit: "dB", Min: -12, Max: 12, Default: 5}, percentKnob("tone", "Tone", 0, 70))})
 }
 
@@ -31,8 +31,8 @@ func newBlues() Block {
 func (b *blues) Process(samples, knobs []float32, _ *Context) {
 	b.body.aim(signal.LowShelf, 300, 0.7071, knobs[2])
 	b.tone.aim(signal.HighShelf, 1600, 0.6, (knobs[3]-50)*0.36)
-	b.box.aim(signal.Bell, 300, 1.2, 12)
-	b.scoop.aim(signal.Bell, 900, 0.8, -8)
+	b.box.aim(signal.Bell, 300, 1.2, 14)
+	b.scoop.aim(signal.Bell, 850, 0.7, -13)
 	b.top.aim(signal.LowPass, 7000, 0.7071, 0)
 	b.part(samples, knobs)
 	gain := turned(knobs[0], 1.2, 50)
@@ -57,5 +57,5 @@ func (b *blues) Process(samples, knobs []float32, _ *Context) {
 		samples[i] *= b.lift[i]
 	}
 	filtered(samples, &b.body, &b.box, &b.scoop, &b.tone, &b.top)
-	b.join(samples, knobs, -29)
+	b.join(samples, knobs, -25.2)
 }
