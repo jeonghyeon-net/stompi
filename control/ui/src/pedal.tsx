@@ -164,7 +164,7 @@ export function Pedal() {
                 value={
                   known()
                     .map(({ name }) => name)
-                    .join(", ") || "Switches, expression pedals"
+                    .join(", ") || "Foot switches"
                 }
                 open={() => setWiring(true)}
               />

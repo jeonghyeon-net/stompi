@@ -105,13 +105,12 @@
 
 @media (width < 360px) {
   .turned .open {
-    gap: 10px;
-    padding-right: 8px;
+    padding-right: 4px;
   }
 
   .turned .row > .pill {
-    margin-right: 10px;
-    padding-inline: 12px;
+    margin-right: 8px;
+    padding-inline: 10px;
   }
 }
 
@@ -185,6 +184,6 @@
 }
 
 /* What stands after a name gives way, not the name. */
-.pedal > main > .box .text {
+.pedal > main > .box:not(.turned) .text {
   flex: 1 0 auto;
 }
