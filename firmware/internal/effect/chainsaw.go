@@ -7,7 +7,7 @@ func init() {
 		About: "The buzzing wall of death metal",
 		New:   newChainsaw,
 		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 70), percentKnob("low", "Low", 0, 80), percentKnob("high", "High", 0, 80),
-			percentKnob("buzz", "Buzz", 0, 50))})
+			percentKnob("buzz", "Buzz", 0, 40))})
 }
 
 // chainsaw is the buzz-saw of Swedish death metal: far too much gain into
@@ -28,9 +28,9 @@ func newChainsaw() Block {
 }
 
 func (c *chainsaw) Process(samples, knobs []float32, _ *Context) {
-	c.low.aim(signal.Bell, 100, 0.7, 0.36*knobs[1]-16)
-	c.high.aim(signal.Bell, 960, 1.4, 0.2*knobs[2]-6)
-	c.higher.aim(signal.Bell, 1300, 1.4, 0.2*knobs[2]-6)
+	c.low.aim(signal.Bell, 90, 1, 0.36*knobs[1]-16)
+	c.high.aim(signal.Bell, 960, 2, 0.24*knobs[2]-7)
+	c.higher.aim(signal.Bell, 1300, 2, 0.24*knobs[2]-7)
 	c.fizz.aim(signal.LowPass, turned(knobs[3], 1500, 13000), 1, 0)
 	c.part(samples, knobs)
 	c.coupling.HighPass(samples)
@@ -45,5 +45,5 @@ func (c *chainsaw) Process(samples, knobs []float32, _ *Context) {
 	c.last.Process(values)
 	c.down(samples, values)
 	filtered(samples, &c.low, &c.high, &c.higher, &c.fizz)
-	c.join(samples, knobs, -36.5)
+	c.join(samples, knobs, -31)
 }

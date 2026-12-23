@@ -11,10 +11,10 @@ func init() {
 		About: "Fewer bits and a slower clock, from grain to ruin",
 		New:   func() Block { return newCrusher() },
 		Parameters: []Parameter{
-			{Name: "bits", Title: "Bits", Min: 1, Max: 5, Default: 3},
-			{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 300, Max: 24000, Default: 6000, Log: true},
+			{Name: "bits", Title: "Bits", Min: 1, Max: 6, Default: 2.5},
+			{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 300, Max: 24000, Default: 3000, Log: true},
 			percentKnob("jitter", "Jitter", 0, 0),
-			{Name: "filter", Title: "Filter", Unit: "Hz", Min: 300, Max: 16000, Default: 5000, Log: true},
+			{Name: "filter", Title: "Filter", Unit: "Hz", Min: 300, Max: 16000, Default: 8000, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
 			levelParameter,
 		}})
@@ -22,7 +22,8 @@ func init() {
 
 // crusher is an early sampler: it holds each frame until its own slow clock
 // comes round and rounds it to few steps, and what folds back is the sound it is for.
-// The steps shrink with the note, so that its end does not fall between them.
+// The steps shrink half as fast as the note, so that it falls to pieces as it dies, down
+// to a square of the last step, but does not fall between them.
 // Jitter makes the clock stumble, and the filter takes the edges off.
 type crusher struct {
 	held, clock, jitter float32
@@ -35,24 +36,26 @@ type crusher struct {
 
 func newCrusher() Block {
 	crusher := &crusher{seed: 1, jitter: 1}
-	crusher.size.Times(0.001, 0.1)
+	crusher.size.Times(0.001, 0.15)
 	return crusher
 }
 
 func (c *crusher) Process(samples, knobs []float32, _ *Context) {
 	c.filter.aim(signal.LowPass, knobs[3], 0.9, 0)
 	steps := signal.Exp2(knobs[0] - 1)
-	level := signal.Gain(knobs[5])
+	level := signal.Gain(knobs[5] + 1.8)
 	crushed := c.crushed[:len(samples)]
 	for i, v := range samples {
 		size := c.size.Next(v)
 		c.clock += knobs[1] / Rate * c.jitter
 		if c.clock >= 1 {
 			c.clock -= 1
-			size := 1.6 * max(size, 0.003)
-			c.held = float32(math.Floor(float64(v/size*steps+0.5))) / steps * size
+			// as large as the note at its loudest, more and more so as it dies, and silent for hiss
+			size := 0.5*float32(math.Sqrt(float64(size))) + 0.0001
+			quiet := min(c.size.Level/0.0008, 1)
+			c.held = (float32(math.Floor(float64(v/size*steps))) + 0.5) / steps * size * quiet * quiet
 			c.seed = c.seed*1664525 + 1013904223
-			c.jitter = signal.Exp2(knobs[2] / 100 * (float32(c.seed>>16)/32768 - 1) * 2)
+			c.jitter = signal.Exp2(knobs[2] / 100 * (float32(c.seed>>16)/65536 - 0.8) * 6)
 		}
 		crushed[i] = c.held
 	}

@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "treble", Title: "Treble Booster", Group: "drive",
 		About: "Pushes the top into the amp, sweet and sharp",
 		New:   func() Block { return &treble{} },
-		Parameters: []Parameter{percentKnob("boost", "Boost", 0, 60), switchKnob("range", "Range", 0, "treble", "middle", "full"),
+		Parameters: []Parameter{percentKnob("boost", "Boost", 0, 55), switchKnob("range", "Range", 0, "treble", "middle", "full"),
 			percentKnob("bias", "Bias", 0, 50), levelParameter}})
 }
 
@@ -21,14 +21,14 @@ type treble struct {
 }
 
 func (t *treble) Process(samples, knobs []float32, _ *Context) {
-	shelf := [3][3]float32{{700, -14, -13}, {250, -12, -16}, {100, -4, -21}}[choice(knobs[1], 3)]
-	t.cap.aim(signal.LowShelf, shelf[0], 0.5, shelf[1])
-	t.body.aim(signal.LowPass, 4000, 0.7071, 0)
+	voice := [3][4]float32{{900, -24, 8000, -14}, {300, -24, 1900, -18}, {90, -6, 6000, -23}}[choice(knobs[1], 3)]
+	t.cap.aim(signal.LowShelf, voice[0], 0.5, voice[1])
+	t.body.aim(signal.LowPass, voice[2], 0.7071, 0)
 	filtered(samples, &t.cap, &t.body)
-	t.boost.Scale(samples, turned(knobs[0], 7, 35))
+	t.boost.Scale(samples, turned(knobs[0], 6, 600))
 	values := t.up(samples)
-	bias := 0.015 * knobs[2]
+	bias := 0.02 * knobs[2]
 	t.bend.process(values, bias)
 	t.down(samples, values)
-	t.out(samples, knobs[3]+shelf[2]+5*signal.Log2(1+bias*bias))
+	t.out(samples, knobs[3]+voice[3]-5+5*signal.Log2(1+bias*bias))
 }

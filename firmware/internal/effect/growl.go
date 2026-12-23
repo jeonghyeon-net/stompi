@@ -27,18 +27,18 @@ type growl struct {
 func newGrowl() Block { return &growl{between: pole(60, 4), round: pole(7000, 4)} }
 
 func (g *growl) Process(samples, knobs []float32, _ *Context) {
-	attack := [...]float32{-14, 4, 14}[choice(knobs[2], 3)]
+	attack := [...]float32{-24, 3, 18}[choice(knobs[2], 3)]
 	grunt := [...]float32{-18, 0, 20}[choice(knobs[1], 3)]
 	g.grunt.aim(signal.LowShelf, 200, 0.6, grunt)
 	g.weight.aim(signal.LowShelf, 150, 0.6, 4+0.4*grunt)
 	g.attack.aim(signal.HighShelf, 1500, 0.6, 0.3*attack)
 	g.edge.aim(signal.HighShelf, 2500, 0.6, 0.8*attack)
-	g.hollow.aim(signal.Bell, 400, 0.7, -6)
-	g.voice.aim(signal.Bell, 1900, 0.9, 11)
-	g.dull.aim(signal.LowPass, 7000, 0.7071, 0)
+	g.hollow.aim(signal.Bell, 350, 0.7, -11)
+	g.voice.aim(signal.Bell, 1500, 1.1, 14)
+	g.dull.aim(signal.LowPass, 5000, 0.7071, 0)
 	g.bass.aim(signal.LowShelf, 100, 0.7071, 0.24*(knobs[3]-50))
 	g.middle.aim(signal.Bell, 800, 0.7, 0.24*(knobs[4]-50))
-	g.treble.aim(signal.HighShelf, 3000, 0.7071, 0.24*(knobs[5]-50))
+	g.treble.aim(signal.HighShelf, 3000, 0.7071, 0.3*(knobs[5]-50))
 	g.part(samples, knobs)
 	filtered(samples, &g.grunt, &g.attack)
 	g.gain.Scale(samples, turned(knobs[0], 2, 60))
@@ -52,6 +52,6 @@ func (g *growl) Process(samples, knobs []float32, _ *Context) {
 	g.last.process(values, -0.2)
 	g.down(samples, values)
 	filtered(samples, &g.hollow, &g.voice, &g.edge, &g.weight, &g.dull)
-	g.join(samples, knobs, -24.6-1.7*knobs[1]-0.9*knobs[2]+0.05*(60-knobs[0]))
+	g.join(samples, knobs, -19.1-1.7*knobs[1]-0.9*knobs[2]+0.05*(60-knobs[0]))
 	filtered(samples, &g.bass, &g.middle, &g.treble)
 }

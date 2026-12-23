@@ -4,10 +4,10 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "recorder-drive", Title: "Recorder Drive", Group: "drive",
-		About: "Straight into a little tape recorder, far into the red",
+		About: "Straight into a pocket tape recorder: a small box that pumps and crunches",
 		New:   newRecorderDrive,
-		Parameters: driveParameters(percentKnob("record", "Record level", 0, 60), percentKnob("automatic", "Automatic level", 0, 85),
-			percentKnob("age", "Age", 0, 17), percentKnob("tone", "Tone", 0, 54))})
+		Parameters: driveParameters(percentKnob("record", "Record level", 0, 60), percentKnob("automatic", "Automatic level", 0, 90),
+			percentKnob("age", "Age", 0, 45), percentKnob("tone", "Tone", 0, 50))})
 }
 
 // recorderDrive is the preamplifier of a portable recorder, two germanium transistors
@@ -35,22 +35,22 @@ func newRecorderDrive() Block {
 }
 
 func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
-	r.low.aim(signal.HighPass, turned(knobs[2], 40, 200), 0.7071, 0)
+	r.low.aim(signal.HighPass, turned(knobs[2], 60, 700), 0.8, 0)
 	r.bump.aim(signal.Bell, 110, 0.8, 3)
-	r.box.aim(signal.Bell, 1100, 0.6, 0.12*knobs[2])
-	r.smooth.aim(signal.HighShelf, 3000, 0.7071, -6)
-	r.high.aim(signal.LowPass, turned(knobs[3], 1000, 10000), 0.9, 0)
+	r.box.aim(signal.Bell, 1000, 1, 4+0.12*knobs[2])
+	r.smooth.aim(signal.HighShelf, 2500, 0.7071, 0.2*(knobs[3]-50-knobs[2]))
+	r.high.aim(signal.LowPass, turned(knobs[3], 700, 10000), 0.9, 0)
 	r.part(samples, knobs)
 	r.coupling.HighPass(samples)
-	record := turned(knobs[0], 2.5, 280)
+	record := turned(knobs[0], 1.2, 400)
 	for i, v := range samples {
 		amount := r.automatic.Next(knobs[1] / 110)
 		_, highs := r.hiss.Process(v)
 		pick, note := r.pick.Next(v+3*highs), r.note.Next(v)
 		gain := r.gain.Next(record)
 		samples[i] = v * gain * (1 - amount + amount*0.022/(pick+0.006))
-		duck := 1 - amount + amount*min((2.8*note+0.0005)/(pick+0.0005), 1)
-		r.ducks[i] = duck * duck * (1 + 170/gain + 0.002*gain)
+		duck := 1 - amount + amount*min((2*note+0.0005)/(pick+0.0005), 1)
+		r.ducks[i] = duck * duck * duck * (1 + 170/gain + 0.002*gain)
 	}
 	values := r.up(samples)
 	r.first.process(values, 0.8)
@@ -67,5 +67,5 @@ func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
 	}
 	filtered(samples, &r.low, &r.bump, &r.box, &r.smooth)
 	filtered(samples, &r.high)
-	r.join(samples, knobs, -35+0.075*(knobs[1]-80)-0.028*(knobs[2]-17))
+	r.join(samples, knobs, -24.7+0.075*(knobs[1]-80)-0.028*(knobs[2]-17))
 }

@@ -59,5 +59,5 @@ func (t *tornSpeaker) Process(samples, knobs []float32, _ *Context) {
 	}
 	t.down(samples, values)
 	filtered(samples, &t.box, &t.cone, &t.tone)
-	t.join(samples, knobs, -22.5-0.06*(knobs[0]-60))
+	t.join(samples, knobs, -20.3-0.06*(knobs[0]-60))
 }

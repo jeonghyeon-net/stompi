@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "feedback-drive", Title: "Feedback Drive", Group: "drive",
 		About: "Long notes bloom into feedback, at any volume",
 		New:   newFeedbackDrive,
-		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 60), percentKnob("feedback", "Feedback", 0, 45),
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 60), percentKnob("feedback", "Feedback", 0, 70),
 			Parameter{Name: "bloom", Title: "Bloom", Unit: "ms", Min: 50, Max: 5000, Default: 350, Log: true},
 			switchKnob("harmonic", "Harmonic", 1, "low", "middle", "high", "highest"), percentKnob("tone", "Tone", 0, 66))})
 }
@@ -48,7 +48,7 @@ func (f *feedbackDrive) Process(samples, knobs []float32, _ *Context) {
 	f.part(samples, knobs)
 	f.coupling.HighPass(samples)
 	gain, rise := turned(knobs[0], 6, 120), 1000/(knobs[2]*Rate)
-	near := [...]float32{300, 480, 760, 1150}[choice(knobs[3], 4)]
+	near := [...]float32{300, 480, 820, 1300}[choice(knobs[3], 4)]
 	// the song goes a little faster or slower until it swings with the string
 	f.song.Tune(f.note - f.sine/(max(f.sine, -f.sine)+max(f.cosine, -f.cosine)+1e-6))
 	for i, v := range samples {
@@ -68,14 +68,14 @@ func (f *feedbackDrive) Process(samples, knobs []float32, _ *Context) {
 		f.song.Next()
 		f.cosine += 0.0006 * (v*f.song.Cosine - f.cosine)
 		f.sine += 0.0006 * (v*f.song.Sine - f.sine)
-		part := f.bloom * f.held * f.sing.Next(0.0135*knobs[1])
+		part := f.bloom * f.held * f.sing.Next(0.02*knobs[1])
 		samples[i] = f.gain.Next(gain) * (v + part*loud*f.song.Cosine)
 	}
 	values := f.up(samples)
 	f.bend.process(values, 0.8)
 	f.down(samples, values)
 	filtered(samples, &f.bite, &f.tone)
-	f.join(samples, knobs, -24)
+	f.join(samples, knobs, -22.2)
 }
 
 // follow hears a pick, and whether the strings ring on.

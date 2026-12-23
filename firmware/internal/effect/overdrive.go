@@ -8,9 +8,9 @@ import (
 
 func init() {
 	register(&Kind{Name: "overdrive", Title: "Overdrive", Group: "drive",
-		About:      "A smooth push in the middles that stays clear",
+		About:      "The nasal middles of the green classic, squeezed until they sing",
 		New:        newOverdrive,
-		Parameters: driveParameters(percentKnob("drive", "Drive", 0, 50), percentKnob("tone", "Tone", 0, 65))})
+		Parameters: driveParameters(percentKnob("drive", "Drive", 0, 65), percentKnob("tone", "Tone", 0, 45))})
 }
 
 // overdrive is the clipping stage of the classic green overdrive as Yeh, Abel
@@ -18,7 +18,7 @@ func init() {
 // distortion and overdrive guitar effects pedals" (DAFx-07): an amplifier
 // with diodes across it, whose gain is 1 for the lows and rises with the drive
 // above 720 Hz, so that only the middles and highs clip and the clean sound is
-// added back. That is its hump in the middles, and why it stays clear. A tone of
+// added back, here less of it than in the circuit. That is its hump in the middles. A tone of
 // a low pass and a shelf follows.
 type overdrive struct {
 	drive
@@ -38,8 +38,8 @@ func newOverdrive() Block { return &overdrive{coupling: pole(40, 1), hump: pole(
 const diode = 0.5
 
 func (o *overdrive) Process(samples, knobs []float32, _ *Context) {
-	gain := turned(knobs[0], 11.85, 118)
-	o.tone.aim(signal.LowPass, turned(knobs[1], 700, 7000), 0.5, 0)
+	gain := turned(knobs[0], 5, 200)
+	o.tone.aim(signal.LowPass, turned(knobs[1], 500, 8000), 0.5, 0)
 	o.shelf.aim(signal.HighShelf, 2500, 0.7071, max(0, 0.12*(knobs[1]-50)))
 	// the cap's corner falls as the drive rises, from 61 kHz to 5.7 kHz
 	o.cap.Tune(min(1/(2*math.Pi*max(o.gain.Value-1, 1)*4700*51e-12), 0.45*4*Rate) / 4)
@@ -56,9 +56,9 @@ func (o *overdrive) Process(samples, knobs []float32, _ *Context) {
 	}
 	o.bend.Process(bent)
 	for i := range values {
-		values[i] += diode * bent[i]
+		values[i] = 0.4*values[i] + diode*bent[i]
 	}
 	o.down(samples, values)
 	filtered(samples, &o.tone, &o.shelf)
-	o.join(samples, knobs, -15.5)
+	o.join(samples, knobs, -12.8)
 }

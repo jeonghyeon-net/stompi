@@ -6,8 +6,8 @@ func init() {
 	register(&Kind{Name: "gated", Title: "Gated Fuzz", Group: "drive",
 		About: "Torn, spitting fuzz that shuts between notes",
 		New:   newVelcro,
-		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 50), percentKnob("starve", "Starve", 0, 55),
-			Parameter{Name: "gate", Title: "Gate", Unit: "dB", Min: -50, Max: -12, Default: -44},
+		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 50), percentKnob("starve", "Starve", 0, 70),
+			Parameter{Name: "gate", Title: "Gate", Unit: "dB", Min: -50, Max: -8, Default: -40},
 			percentKnob("squeal", "Squeal", 0, 0),
 			Parameter{Name: "pitch", Title: "Squeal pitch", Unit: "Hz", Min: 80, Max: 3000, Default: 500, Log: true})})
 }
@@ -22,7 +22,7 @@ type velcro struct {
 	drive
 	coupling            signal.OnePole
 	fast, slow          signal.Envelope
-	tone                section
+	rip, tone           section
 	gain, starve, noise signal.Smooth
 	pitch               oscillator
 	open                float32
@@ -32,14 +32,15 @@ type velcro struct {
 }
 
 func newVelcro() Block {
-	velcro := &velcro{coupling: pole(80, 1), pitch: newOscillator(500), shut: true}
+	velcro := &velcro{coupling: pole(180, 1), pitch: newOscillator(500), shut: true}
 	velcro.fast.Times(0.001, 0.03)
 	velcro.slow.Times(0.02, 0.4)
 	return velcro
 }
 
 func (g *velcro) Process(samples, knobs []float32, _ *Context) {
-	g.tone.aim(signal.LowPass, 5000, 0.7071, 0)
+	g.rip.aim(signal.Bell, 2200, 0.8, 9)
+	g.tone.aim(signal.LowPass, 6000, 0.7071, 0)
 	g.part(samples, knobs)
 	g.coupling.HighPass(samples)
 	gain, gate := turned(knobs[0], 8, 200), signal.Gain(knobs[2])
@@ -67,6 +68,11 @@ func (g *velcro) Process(samples, knobs []float32, _ *Context) {
 	for i := range samples {
 		samples[i] *= g.shutter[i]
 	}
-	filtered(samples, &g.tone)
-	g.join(samples, knobs, -13.5)
+	filtered(samples, &g.rip, &g.tone)
+	g.join(samples, knobs, -12)
+}
+
+// Without a squeal there is no pitch to turn.
+func (*velcro) works(knob int, _ bool, knobs func(int) float32) bool {
+	return knob != 4 || knobs(3) > 0
 }

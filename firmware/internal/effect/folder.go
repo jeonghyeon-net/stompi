@@ -44,5 +44,5 @@ func (f *folder) Process(samples, knobs []float32, _ *Context) {
 	f.down(samples, values)
 	f.swap.fade(samples, want, [3]float32{-13, -18.5, -21}[f.swap.now])
 	filtered(samples, &f.tone, &f.air)
-	f.join(samples, knobs, -5.5)
+	f.join(samples, knobs, -2.3)
 }

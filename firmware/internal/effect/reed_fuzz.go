@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "reed-fuzz", Title: "Reed Fuzz", Group: "drive",
 		About: "The first fuzz: a thin, brassy buzz like a saxophone",
 		New:   newReedFuzz,
-		Parameters: driveParameters(percentKnob("attack", "Attack", 0, 50), percentKnob("body", "Body", 0, 30),
+		Parameters: driveParameters(percentKnob("attack", "Attack", 0, 50), percentKnob("body", "Body", 0, 20),
 			percentKnob("tone", "Tone", 0, 55))})
 }
 
@@ -29,7 +29,7 @@ func newReedFuzz() Block {
 }
 
 func (r *reedFuzz) Process(samples, knobs []float32, _ *Context) {
-	r.edge.aim(signal.LowShelf, turned(knobs[1], 1500, 150), 0.5, -18)
+	r.edge.aim(signal.LowShelf, turned(knobs[1], 1800, 100), 0.5, -26)
 	r.tone.aim(signal.LowPass, turned(knobs[2], 1500, 9000), 0.7071, 0)
 	r.part(samples, knobs)
 	r.coupling.HighPass(samples)
@@ -51,5 +51,5 @@ func (r *reedFuzz) Process(samples, knobs []float32, _ *Context) {
 	r.last.process(values, -1.8)
 	r.down(samples, values)
 	filtered(samples, &r.edge, &r.tone)
-	r.join(samples, knobs, -12.5-0.05*(knobs[1]-30)-0.1*(attack-50))
+	r.join(samples, knobs, -5-0.05*(knobs[1]-30)-0.1*(attack-50))
 }

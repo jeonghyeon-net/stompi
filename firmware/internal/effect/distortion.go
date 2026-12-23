@@ -4,9 +4,9 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "distortion", Title: "Distortion", Group: "drive",
-		About: "Tight clipping with a choice of diodes",
+		About: "Hard, thin and sharp as sandpaper, with a choice of diodes",
 		New:   newDistortion,
-		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 45), percentKnob("tone", "Tone", 0, 50),
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 55), percentKnob("tone", "Tone", 0, 65),
 			switchKnob("clip", "Clip", 0, "silicon", "germanium", "led", "none"))})
 }
 
@@ -43,7 +43,7 @@ type distortion struct {
 }
 
 func newDistortion() Block {
-	return &distortion{coupling: pole(165, 1), lows: pole(700, 1), highs: pole(900, 1)}
+	return &distortion{coupling: pole(165, 1), lows: pole(234, 1), highs: pole(1060, 1)}
 }
 
 func (d *distortion) Process(samples, knobs []float32, _ *Context) {
@@ -73,5 +73,5 @@ func (d *distortion) Process(samples, knobs []float32, _ *Context) {
 		_, h := d.highs.Process(y)
 		samples[i] = (1-m)*l + m*h
 	}
-	d.join(samples, knobs, -0.5)
+	d.join(samples, knobs, 3.5)
 }

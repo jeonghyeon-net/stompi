@@ -11,7 +11,7 @@ func init() {
 		About: "Round, woolly fuzz that cleans up with your volume",
 		New:   newFace,
 		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 90), Parameter{Name: "input", Title: "Input", Unit: "dB", Min: -30, Max: 6},
-			percentKnob("bias", "Bias", 0, 65), percentKnob("tone", "Tone", 0, 90))})
+			percentKnob("bias", "Bias", 0, 60), percentKnob("tone", "Tone", 0, 38))})
 }
 
 // face is two transistors in a loop. Its input draws on the guitar, so that
@@ -29,12 +29,12 @@ type face struct {
 }
 
 func newFace() Block {
-	return &face{input: signal.Smooth{Value: 1}, coupling: pole(50, 1), between: pole(30, 4), dull: pole(9000, 4), envelope: newTouch(0.002, 0.1)}
+	return &face{input: signal.Smooth{Value: 1}, coupling: pole(30, 1), between: pole(30, 4), dull: pole(9000, 4), envelope: newTouch(0.002, 0.1)}
 }
 
 func (f *face) Process(samples, knobs []float32, _ *Context) {
-	f.tone.aim(signal.LowPass, turned(knobs[3], 700, 9000), 0.6, 0)
-	f.round.aim(signal.Bell, 160, 0.7, 6)
+	f.tone.aim(signal.LowPass, turned(knobs[3], 500, 9000), 0.6, 0)
+	f.round.aim(signal.LowShelf, 220, 0.7071, 9)
 	f.part(samples, knobs)
 	f.coupling.HighPass(samples)
 	input, gain, off := signal.Gain(knobs[1]), turned(knobs[0], 8, 120), 0.015*(100-knobs[2])
@@ -59,5 +59,5 @@ func (f *face) Process(samples, knobs []float32, _ *Context) {
 	for i := range samples {
 		samples[i] *= f.lift[i]
 	}
-	f.join(samples, knobs, -26.5)
+	f.join(samples, knobs, -25.2)
 }

@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "rodent", Title: "Hard Distortion", Group: "drive",
 		About:      "Hard, thick and growling, darker as the filter turns",
 		New:        newRodent,
-		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 55), percentKnob("filter", "Filter", 0, 50), percentKnob("slew", "Slew", 0, 35))})
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 55), percentKnob("filter", "Filter", 0, 55), percentKnob("slew", "Slew", 0, 45))})
 }
 
 // rodent is an old op-amp with far too much gain and diodes to ground, after
@@ -17,7 +17,7 @@ func init() {
 type rodent struct {
 	drive
 	leg1, leg2, width, dull signal.OnePole
-	filter                  section
+	growl, filter           section
 	gain, slew              signal.Smooth
 	at                      float32
 	clip                    signal.Clip
@@ -28,6 +28,7 @@ func newRodent() Block {
 }
 
 func (r *rodent) Process(samples, knobs []float32, _ *Context) {
+	r.growl.aim(signal.Bell, 1000, 0.9, 9)
 	r.filter.aim(signal.LowPass, turned(knobs[1], 14000, 475), 0.6, 0)
 	// the resistance of the gain knob, from 100 Ω to 100 kΩ, over the legs'
 	ohms := turned(knobs[0], 1000, 100e3)
@@ -43,12 +44,12 @@ func (r *rodent) Process(samples, knobs []float32, _ *Context) {
 	values := r.up(samples)
 	r.clip.Process(values)
 	r.dull.LowPass(values)
-	most := turned(knobs[2], 1, 0.01)
+	most := turned(knobs[2], 0.4, 0.006)
 	for i, to := range values {
 		r.at += r.slew.Next(most) * signal.Bent(to-r.at)
 		values[i] = r.at
 	}
 	r.down(samples, values)
-	filtered(samples, &r.filter)
-	r.join(samples, knobs, -25.5)
+	filtered(samples, &r.growl, &r.filter)
+	r.join(samples, knobs, -23.8)
 }

@@ -6,14 +6,14 @@ func init() {
 	register(&Kind{Name: "gold", Title: "Clear Drive", Group: "drive",
 		About: "Adds some grit and keeps every note clear",
 		New:   newGold,
-		Parameters: []Parameter{percentKnob("gain", "Gain", 0, 68), {Name: "treble", Title: "Treble", Unit: "dB", Min: -12, Max: 12, Default: 4},
-			percentKnob("clean", "Clean", 0, 65), levelParameter}})
+		Parameters: []Parameter{percentKnob("gain", "Gain", 0, 65), {Name: "treble", Title: "Treble", Unit: "dB", Min: -12, Max: 12, Default: 7},
+			percentKnob("clean", "Clean", 0, 50), levelParameter}})
 }
 
 // gold keeps a clean path beside the one that clips: the whole guitar goes
 // through untouched, and the middles alone are pushed into a pair of germanium
-// diodes and added to it. More gain leans from the one to the other. So it
-// thickens a note without taking its attack away.
+// diodes and added to it. Clean leans from the one to the other. So a note keeps
+// its lows, its attack and its air, with a growl under it.
 type gold struct {
 	clipping
 	low, high   signal.OnePole
@@ -24,11 +24,11 @@ type gold struct {
 	middles     [4 * MaxFrames]float32
 }
 
-func newGold() Block { return &gold{low: pole(350, 4), high: pole(2200, 4), dull: pole(3500, 4)} }
+func newGold() Block { return &gold{low: pole(900, 4), high: pole(3000, 4), dull: pole(7000, 4)} }
 
 func (g *gold) Process(samples, knobs []float32, _ *Context) {
 	g.treble.aim(signal.HighShelf, 1800, 0.7071, knobs[1])
-	gain, clean := turned(knobs[0], 4, 250), knobs[2]/100*(1.3-knobs[0]/100)
+	gain, clean := turned(knobs[0], 3, 400), knobs[2]/100
 	values := g.up(samples)
 	middles := g.middles[:len(values)]
 	for i := range samples {
@@ -44,7 +44,7 @@ func (g *gold) Process(samples, knobs []float32, _ *Context) {
 	for i := range samples {
 		c := g.clean.Next(clean)
 		for j := 4 * i; j < 4*i+4; j++ {
-			values[j] = 6*c*values[j] + 0.3*middles[j]
+			values[j] = 9*c*values[j] + 0.6*(1-c)*middles[j]
 		}
 	}
 	g.down(samples, values)

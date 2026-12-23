@@ -6,16 +6,16 @@ func init() {
 	equalizer := func(name, title string, normal float32) Parameter {
 		return Parameter{Name: name, Title: title, Unit: "dB", Min: -15, Max: 15, Default: normal}
 	}
-	parameters := driveParameters(percentKnob("drive", "Drive", 0, 45), equalizer("bass", "Bass", 4), equalizer("treble", "Treble", 2), equalizer("presence", "Presence", 9))
+	parameters := driveParameters(percentKnob("drive", "Drive", 0, 65), equalizer("bass", "Bass", 6), equalizer("treble", "Treble", 4), equalizer("presence", "Presence", 9))
 	parameters[len(parameters)-2].Default = 200
 	register(&Kind{Name: "split", Title: "Split Drive", Group: "drive",
-		About:      "Drives the highs and leaves the lows clean and firm",
+		About:      "Two in one: deep clean lows, and a shredded top above them",
 		Parameters: parameters, New: newSplitDrive})
 }
 
 // splitDrive keeps the lows whole beside the drive: below the crossover
 // they pass clean, and the grit of two tube-like stages sits on the highs with
-// its low middles scooped. Presence goes in before the clipping, for the clank of
+// a hole between the two. Presence goes in before the clipping, for the clank of
 // the strings, and the bass and the treble shape both together.
 type splitDrive struct {
 	drive
@@ -29,8 +29,8 @@ func newSplitDrive() Block { return &splitDrive{between: pole(150, 4), dull: pol
 
 func (b *splitDrive) Process(samples, knobs []float32, _ *Context) {
 	b.presence.aim(signal.Bell, 3000, 0.7, knobs[3])
-	b.scoop.aim(signal.Bell, 600, 0.7, -4)
-	b.speaker.aim(signal.LowPass, 5000, 0.8, 0)
+	b.scoop.aim(signal.Bell, 550, 0.6, -14)
+	b.speaker.aim(signal.LowPass, 6500, 0.8, 0)
 	b.low.aim(signal.LowShelf, 120, 0.7071, knobs[1])
 	b.high.aim(signal.HighShelf, 2000, 0.7071, knobs[2])
 	b.part(samples, knobs)
@@ -46,6 +46,6 @@ func (b *splitDrive) Process(samples, knobs []float32, _ *Context) {
 	b.last.process(values, -0.3)
 	b.down(samples, values)
 	filtered(samples, &b.scoop, &b.speaker)
-	b.join(samples, knobs, -22)
+	b.join(samples, knobs, -21.3)
 	filtered(samples, &b.low, &b.high)
 }

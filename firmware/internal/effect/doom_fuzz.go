@@ -83,5 +83,5 @@ func (d *doomFuzz) Process(samples, knobs []float32, _ *Context) {
 	d.hollow.hear(samples)
 	filtered(samples, &d.notch, &d.weight, &d.tone)
 	d.hollow.keep(samples, 3)
-	d.join(samples, knobs, -28)
+	d.join(samples, knobs, -23.7)
 }

@@ -4,9 +4,9 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "biting-fuzz", Title: "Biting Fuzz", Group: "drive",
-		About: "Raw and snarling in the middles, it cuts through any band",
+		About: "A fuzz with a snarl like a half open wah, it cuts through any band",
 		New:   newBitingFuzz,
-		Parameters: driveParameters(percentKnob("attack", "Attack", 0, 62), percentKnob("bias", "Bias", 0, 72), percentKnob("middles", "Middles", 0, 38),
+		Parameters: driveParameters(percentKnob("attack", "Attack", 0, 62), percentKnob("bias", "Bias", 0, 50), percentKnob("middles", "Middles", 0, 70),
 			percentKnob("tone", "Tone", 0, 70))})
 }
 
@@ -22,11 +22,11 @@ type bitingFuzz struct {
 }
 
 func newBitingFuzz() Block {
-	return &bitingFuzz{coupling: pole(70, 1), between: pole(130, 4), dull: pole(4500, 4)}
+	return &bitingFuzz{coupling: pole(120, 1), between: pole(300, 4), dull: pole(4500, 4)}
 }
 
 func (b *bitingFuzz) Process(samples, knobs []float32, _ *Context) {
-	b.snarl.aim(signal.Bell, 850, 0.8, between(knobs[2], -7, 19))
+	b.snarl.aim(signal.Bell, 1700, 1.6, between(knobs[2], -8, 26))
 	b.tone.aim(signal.LowPass, turned(knobs[3], 900, 10000), 0.7071, 0)
 	b.part(samples, knobs)
 	b.coupling.HighPass(samples)
@@ -38,8 +38,8 @@ func (b *bitingFuzz) Process(samples, knobs []float32, _ *Context) {
 	for i := range values {
 		values[i] *= 9
 	}
-	b.last.process(values, -0.035*knobs[1])
+	b.last.process(values, -0.05*knobs[1])
 	b.down(samples, values)
 	filtered(samples, &b.snarl, &b.tone)
-	b.join(samples, knobs, -27.5-0.05*(knobs[2]-38)-0.04*(knobs[0]-62))
+	b.join(samples, knobs, -23.7-0.05*(knobs[2]-38)-0.04*(knobs[0]-62))
 }

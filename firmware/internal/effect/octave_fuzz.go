@@ -40,5 +40,5 @@ func (o *octaveFuzz) Process(samples, knobs []float32, _ *Context) {
 	o.last.Process(values)
 	o.down(samples, values)
 	filtered(samples, &o.tone)
-	o.join(samples, knobs, -21.5)
+	o.join(samples, knobs, -19.1)
 }

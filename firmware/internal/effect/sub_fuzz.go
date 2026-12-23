@@ -8,21 +8,22 @@ import (
 
 func init() {
 	register(&Kind{Name: "sub-fuzz", Title: "Octave-Down Fuzz", Group: "drive",
-		About: "Square waves one and two octaves under every single note",
+		About: "A square bass one and two octaves under the lowest string you play",
 		New:   newSubFuzz,
-		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 50), percentKnob("down", "One down", 0, 70),
-			percentKnob("down2", "Two down", 0, 30), percentKnob("tone", "Tone", 0, 45))})
+		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 50), percentKnob("down", "One down", 0, 60),
+			percentKnob("down2", "Two down", 0, 30), percentKnob("tone", "Tone", 0, 60))})
 }
 
 // subFuzz clips a note to a square, lets it count two flip-flops, which play
-// one and two octaves down, and cuts the note out in their time, as loud as
-// it was played.
+// one and two octaves down, as loud as it was played. A chord would only confuse
+// them, so there two oscillators play that under its lowest string.
 type subFuzz struct {
 	drive
 	hiss, rectified      signal.OnePole
 	melody               melody
 	picks                picks
 	one, two             divider
+	lowest               [2]signal.Oscillator
 	frequency            float32 // log2 Hz
 	single               float32 // 1 for a note, 0 for a chord
 	ringing              float32 // 1 while the note goes on
@@ -52,7 +53,7 @@ func (s *subFuzz) Process(samples, knobs []float32, _ *Context) {
 	s.frequency += settle(0.011, len(samples)) * (octaves(s.melody.note) - s.frequency)
 	s.one.tune(hertz(s.frequency))
 	s.two.tune(hertz(s.frequency) / 2)
-	gain := turned(knobs[0], 3, 300)
+	gain, octave := turned(knobs[0], 3, 300), hertz(s.frequency)/2
 	for i, in := range samples {
 		value, _ := s.hiss.Process(in)
 		s.picks.next(in)
@@ -78,7 +79,9 @@ func (s *subFuzz) Process(samples, knobs []float32, _ *Context) {
 		s.levels[i] = level
 		under, deepest := s.under.Next(knobs[1]/100), s.deepest.Next(knobs[2]/100)
 		samples[i] = s.gain.Next(gain) * in
-		_, _, s.subs[i] = s.rumble.Process(1.2 * level * s.single * s.ringing * (under*s.one.flip + 2*deepest*s.two.flip))
+		one := blend(signal.Bent(5*signal.Sine(s.lowest[0].Next(octave))), s.one.flip, s.single)
+		two := blend(signal.Bent(5*signal.Sine(s.lowest[1].Next(octave/2))), s.two.flip, s.single)
+		_, _, s.subs[i] = s.rumble.Process(1.2 * level * s.ringing * (1.6*under*one + 3*deepest*two))
 	}
 	values := s.up(samples)
 	s.bend.Process(values)
@@ -87,5 +90,5 @@ func (s *subFuzz) Process(samples, knobs []float32, _ *Context) {
 		samples[i] = 0.6*s.levels[i]*value + s.subs[i]
 	}
 	filtered(samples, &s.tone)
-	s.join(samples, knobs, -1.2)
+	s.join(samples, knobs, -5.1)
 }

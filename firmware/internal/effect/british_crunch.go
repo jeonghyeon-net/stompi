@@ -4,14 +4,15 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "british-crunch", Title: "British Crunch", Group: "drive",
-		About: "A loud British stack in a box, all bark and bite",
+		About: "A loud British stack through its own speakers, all bark and chest",
 		New:   newBritishCrunch,
-		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 65), percentKnob("bass", "Bass", 0, 53), percentKnob("middle", "Middle", 0, 88),
-			percentKnob("treble", "Treble", 0, 35), percentKnob("presence", "Presence", 0, 49))})
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 55), percentKnob("bass", "Bass", 0, 60), percentKnob("middle", "Middle", 0, 80),
+			percentKnob("treble", "Treble", 0, 50), percentKnob("presence", "Presence", 0, 50))})
 }
 
 // britishCrunch has two transistors in place of tubes and light emitting diodes
-// that clip hard, before the tone controls of a British stack.
+// that clip hard, before the tone controls of a British stack, and then what four
+// speakers in a closed box make of it: a chest, a bark, and nothing above.
 type britishCrunch struct {
 	drive
 	coupling, between, dull   signal.OnePole
@@ -19,7 +20,8 @@ type britishCrunch struct {
 	first                     uneven
 	last                      signal.Clip
 	tone                      toneStack
-	push, bass, presence, air section
+	push, bass, presence, top section
+	speaker, paper            section
 }
 
 func newBritishCrunch() Block {
@@ -28,13 +30,15 @@ func newBritishCrunch() Block {
 }
 
 func (b *britishCrunch) Process(samples, knobs []float32, _ *Context) {
-	b.push.aim(signal.Bell, 1050, 0.7, 6)
-	b.presence.aim(signal.HighShelf, 3000, 0.7071, between(knobs[4], -8, 12))
-	b.bass.aim(signal.LowShelf, 200, 0.7071, 0.17*(knobs[1]-50))
-	b.air.aim(signal.LowPass, 8000, 0.7071, 0)
+	b.push.aim(signal.Bell, 800, 0.8, between(knobs[2], -10, 12))
+	b.presence.aim(signal.Bell, 2900, 0.9, between(knobs[4], -10, 14))
+	b.bass.aim(signal.Bell, 115, 0.9, between(knobs[1], -10, 14))
+	b.top.aim(signal.HighShelf, 1800, 0.7071, 0.16*(knobs[3]-50))
+	b.speaker.aim(signal.LowPass, 4600, 0.54, 0)
+	b.paper.aim(signal.LowPass, 4600, 1.31, 0)
 	b.part(samples, knobs)
 	b.coupling.HighPass(samples)
-	b.gain.Scale(samples, turned(knobs[0], 5, 300))
+	b.gain.Scale(samples, turned(knobs[0], 3, 300))
 	values := b.up(samples)
 	b.first.process(values, 0.6)
 	b.between.HighPass(values)
@@ -45,6 +49,6 @@ func (b *britishCrunch) Process(samples, knobs []float32, _ *Context) {
 	b.last.Process(values)
 	b.tone.run(values, [3]float32{knobs[3] / 100, knobs[2] / 100, signal.Exp2(5 * (knobs[1]/100 - 1))})
 	b.down(samples, values)
-	filtered(samples, &b.push, &b.bass, &b.presence, &b.air)
-	b.join(samples, knobs, -24)
+	filtered(samples, &b.push, &b.bass, &b.presence, &b.top, &b.speaker, &b.paper)
+	b.join(samples, knobs, -21.7)
 }
