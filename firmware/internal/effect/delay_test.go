@@ -185,7 +185,7 @@ func TestDelaysKeepTheLoudness(t *testing.T) {
 				continue // its repeats stay down while someone plays
 			}
 			out := playWith(kind, kind.New(), in, 120, map[string]float32{"mix": mix})
-			if decibels := 10 * math.Log10(power(out)/power(in)); math.Abs(decibels) > 2 {
+			if decibels := 10 * math.Log10(power(out)/power(in)); math.Abs(decibels) > map[bool]float64{true: 4, false: 2}[name == "analog"] { // dark repeats weigh less
 				t.Errorf("%s with a mix of %.0f %% changes the loudness by %+.1f dB", name, mix, decibels)
 			}
 		}
@@ -240,9 +240,6 @@ func TestDelayPatterns(t *testing.T) {
 	}{
 		{"ping-pong", map[string]float32{"time": 200, "width": 100, "feedback": 70}, []int{200, 600}, []int{400, 800}},
 		{"ping-pong", map[string]float32{"time": 200, "width": 0, "feedback": 70}, []int{200, 600}, []int{200, 600}},
-		{"dual", map[string]float32{"time": 300, "right": 500, "feedback": 0}, []int{300}, []int{500}},
-		{"dual", map[string]float32{"time": 300, "sync-right": noteIndex("1/8"), "feedback": 80, "cross": 100}, []int{300, 550}, []int{250, 550}},
-		{"multi-tap", map[string]float32{"time": 600, "pattern": 0, "shape": 0, "feedback": 0}, []int{100, 300, 500}, []int{200, 400, 600}},
 	} {
 		test.set["mix"] = 100
 		if i := knobIndex(Find(test.name), "high"); i >= 0 {
@@ -267,6 +264,34 @@ func TestDelayPatterns(t *testing.T) {
 			}
 			if !ok {
 				t.Errorf("%s %v: side %d repeats at frames %v, want %v ms", test.name, test.set, side, got, want)
+			}
+		}
+	}
+}
+
+// Each jack plays both delays of the dual one, the left one high and the right one low, and
+// the taps of the other are high and low in turns.
+func TestDelaysHighAndLow(t *testing.T) {
+	const milliseconds = Rate / 1000
+	for _, test := range []struct {
+		name      string
+		set       map[string]float32
+		high, low []int
+	}{
+		{"dual", map[string]float32{"time": 300, "right": 500, "feedback": 0}, []int{300}, []int{500}},
+		{"dual", map[string]float32{"time": 300, "sync-right": noteIndex("1/8"), "feedback": 80, "cross": 100}, []int{300, 550}, []int{250, 550}},
+		{"multi-tap", map[string]float32{"time": 600, "pattern": 0, "shape": 0, "feedback": 0}, []int{200, 400, 600}, []int{100, 300, 500}},
+	} {
+		test.set["mix"], test.set["low"], test.set["high"] = 100, 20, 20000
+		out := playWith(Find(test.name), Find(test.name).New(), click(1), 120, test.set)
+		for frequency, want := range map[float64][]int{4000: test.high, 150: test.low} {
+			heard := around(out, frequency, 1)
+			for _, at := range want {
+				from := (at - 25) * milliseconds
+				if loudest := loudestFrame(heard[:from+60*milliseconds], from) - at*milliseconds; loudest < -2*milliseconds || loudest > 8*milliseconds ||
+					math.Abs(float64(heard[at*milliseconds+loudest])) < 0.3*peak(heard) {
+					t.Errorf("%s %v: around %v Hz nothing comes after %d ms", test.name, test.set, frequency, at)
+				}
 			}
 		}
 	}

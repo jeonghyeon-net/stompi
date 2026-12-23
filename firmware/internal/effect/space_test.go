@@ -105,7 +105,7 @@ func TestRackSteps(t *testing.T) {
 	for wave := float32(1); wave <= 2; wave++ {
 		for _, rate := range []float32{0.3, 3} {
 			out := playWith(Find("rack-delay"), Find("rack-delay").New(), sine(440, 0.3, 8*Rate), 120,
-				map[string]float32{"wave": wave, "rate": rate, "depth": 100, "feedback": 0, "mix": 100})
+				map[string]float32{"wave": wave, "rate": rate, "depth": 100, "spread": 0, "feedback": 0, "mix": 100})
 			least, most := 1000.0, 0.0
 			for at := 2 * Rate; at+Rate/20 <= len(out); at += Rate / 20 {
 				var turns float64

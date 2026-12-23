@@ -9,9 +9,9 @@ import (
 func init() {
 	register(&Kind{Name: "low-fidelity-delay", Title: "Low-Fidelity Delay", Group: "delay",
 		About: "Crunching, wobbling repeats out of a broken toy sampler",
-		New:   newLowFidelity, Parameters: echoKnobs(360, 55, 54, cutKnobs(350, 9000,
-			Parameter{Name: "bits", Title: "Bits", Min: 1, Max: 4, Default: 2},
-			Parameter{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 1000, Max: 24000, Default: 5000, Log: true},
+		New:   newLowFidelity, Parameters: echoKnobs(360, 58, 58, cutKnobs(350, 5000,
+			Parameter{Name: "bits", Title: "Bits", Min: 1, Max: 4, Default: 2.6},
+			Parameter{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 1000, Max: 24000, Default: 4200, Log: true},
 			percentKnob("wow", "Wow", 0, 50),
 		)...)})
 }

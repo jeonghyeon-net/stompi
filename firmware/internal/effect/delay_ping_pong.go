@@ -19,15 +19,13 @@ type pingPong struct {
 	line              *signal.Delay
 	left, right, last head
 	far               signal.Smooth
-	distant           [2]signal.StateVariable
-	close             [2]signal.OnePole
+	dull              [2]signal.OnePole
 }
 
 func newPingPong() *pingPong {
 	bounce := &pingPong{line: newLine(2)}
-	for i := range bounce.distant {
-		bounce.distant[i].Tune(900, 0.8)
-		bounce.close[i].Tune(700)
+	for i := range bounce.dull {
+		bounce.dull[i].Tune(500)
 	}
 	return bounce
 }
@@ -46,12 +44,10 @@ func (b *pingPong) ProcessStereo(left, right, knobs []float32, context *Context)
 		loud := 1 + 0.2*far // each side alone has to be louder
 		wetLeft := loud * b.left.read(b.line)
 		wetRight := loud * b.right.read(b.line) * (1 + far*(back-1))
-		distantLeft, _, _ := b.distant[0].Process(wetLeft)
-		distantRight, _, _ := b.distant[1].Process(wetRight)
-		lowLeft, _ := b.close[0].Process(wetLeft)
-		lowRight, _ := b.close[1].Process(wetRight)
-		wetLeft += far * (distantRight - 0.75*lowLeft)
-		wetRight += far * (distantLeft - 0.75*lowRight)
+		lowLeft, _ := b.dull[0].Process(wetLeft)
+		lowRight, _ := b.dull[1].Process(wetRight)
+		wetLeft += far * (1.2*lowRight - 0.75*lowLeft)
+		wetRight += far * (1.2*lowLeft - 0.75*lowRight)
 		b.line.Write(signal.Bound(b.cut(0.5*(left[i]+right[i]) + back*back*b.last.read(b.line))))
 		left[i], right[i] = b.mixStereo(left[i], right[i], wetLeft, wetRight)
 	}

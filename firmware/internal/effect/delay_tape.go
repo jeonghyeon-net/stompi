@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(480, 66, 61, cutKnobs(100, 5000,
+	parameters := echoKnobs(480, 68, 64, cutKnobs(100, 5000,
 		switchKnob("heads", "Heads", 0, "one", "halves", "gallop", "thirds", "quarters"),
 		percentKnob("wow", "Wow", 0, 45),
 		percentKnob("flutter", "Flutter", 0, 40),

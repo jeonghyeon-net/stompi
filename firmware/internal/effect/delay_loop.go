@@ -6,11 +6,11 @@ func init() {
 	register(&Kind{Name: "tape-loop", Title: "Tape Loop", Group: "delay",
 		About: "Two recorders and a long tape: what you play comes back in layers",
 		New:   func() Block { return wide(newTapeLoop()) }, Parameters: []Parameter{
-			secondsKnob("time", "Length", 0.5, longestTape, 2),
+			secondsKnob("time", "Length", 0.5, longestTape, 2.3),
 			switchKnob("bars", "Bars", 0, "free", "half", "one", "two"),
 			percentKnob("feedback", "Layers", 0, 75),
 			percentKnob("mix", "Mix", 0, 50),
-			percentKnob("wear", "Wear", 0, 45),
+			percentKnob("wear", "Wear", 0, 40),
 			percentKnob("width", "Width", 0, 60),
 			switchKnob("record", "Record", 0, "on", "hold").live(),
 		}})
@@ -42,7 +42,6 @@ func newTapeLoop() *tapeLoop {
 	loop := &tapeLoop{drift: drift{seed: 31}, life: 1, press: 1, fresh: longestTape * Rate}
 	for i := range loop.lines {
 		loop.lines[i] = signal.NewDelay((longestTape + 0.1) * Rate)
-		loop.thin[i].Tune(60)
 	}
 	return loop
 }
@@ -92,9 +91,10 @@ func (t *tapeLoop) ProcessStereo(left, right, knobs []float32, context *Context)
 	layers, wear, width := knobs[2]/100, knobs[4]/100, sqrt(knobs[5]/100)
 	keep := layers * (1.25 - 0.27*layers)
 	dry, wet := equal(knobs[3] / 100)
-	wet *= 1.15 // what the tape swallows
+	wet *= 1.15 + 0.15*width // what the tape swallows, and what the other side does not get
 	for i := range t.dull {
 		t.dull[i].Tune(16000 * signal.Exp2(-5.5*wear))
+		t.thin[i].Tune(60 * signal.Exp2(2.7*wear))
 	}
 	loud = 0
 	var came, stayed float32

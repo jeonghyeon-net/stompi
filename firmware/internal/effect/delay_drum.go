@@ -49,7 +49,7 @@ var drumHeads = [4]float32{0.2541, 0.4963, 0.7527, 1}
 var drumColors = [4]float32{2400, 420, 1100, 700}
 
 // drumPlaces are where the heads stand, from 0 on the left to 1 on the right.
-var drumPlaces = [4]float32{0.25, 0.75, 0.35, 0.6}
+var drumPlaces = [4]float32{0.35, 0.7, 0.6, 0.45}
 
 // drumHaze is how much each of the first heads takes again of what it gave.
 var drumHaze = [3]float32{0.66, -0.6, 0.55}
@@ -87,7 +87,7 @@ func (d *drumEcho) ProcessStereo(left, right, knobs []float32, context *Context)
 	loud := 3 / sqrt(max(play[0]*play[0]+play[1]*play[1]+play[2]*play[2]+play[3]*play[3], 2))
 	var smear [3]float32
 	if choice(knobs[4], 2) == 1 {
-		d.gain = float32(math.Pow(float64(d.gain), 0.9)) // the way round is longer
+		d.gain = float32(math.Pow(float64(d.gain), 0.5)) // the way round is longer
 		for i := range smear {
 			smear[i] = min(knobs[5+i]/25, 1)
 		}

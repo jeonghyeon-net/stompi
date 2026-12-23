@@ -29,7 +29,7 @@ var patterns = [6][tapped]float32{
 }
 
 // pans are where the taps stand, from 0 on the left to 1 on the right.
-var pans = [tapped]float32{0.25, 0.75, 0.35, 0.65, 0.25, 0.75}
+var pans = [tapped]float32{0.25, 0.3, 0.7, 0.7, 0.3, 0.7}
 
 // multiTap plays a rhythm of six taps across the sides, low and high in turns as from two
 // drums. The last one feeds the

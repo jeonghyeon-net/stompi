@@ -133,14 +133,27 @@ func (e *echo) back() float32 { return e.feedback.Next(e.gain) }
 // mix returns a frame of the sound with its repeats.
 func (e *echo) mix(in, output float32) float32 {
 	e.loud = max(e.loud, output, -output)
-	return e.dry.Next(e.dryTo)*in + e.wet.Next(e.wetTo)*output
+	return e.dry.Next(e.dryTo)*in + e.wet.Next(e.wetTo)*overlapping(output)
 }
 
 // mixStereo is mix for both sides.
 func (e *echo) mixStereo(left, right, wetLeft, wetRight float32) (float32, float32) {
 	e.loud = max(e.loud, wetLeft, -wetLeft, wetRight, -wetRight)
 	dry, wet := e.dry.Next(e.dryTo), e.wet.Next(e.wetTo)
-	return dry*left + wet*wetLeft, dry*right + wet*wetRight
+	return dry*left + wet*overlapping(wetLeft), dry*right + wet*overlapping(wetRight)
+}
+
+// overlapping leaves repeats alone up to 4 dB below full scale and bends what is louder, where many
+// fall on one another.
+func overlapping(sample float32) float32 {
+	const free, room = 0.6, 0.2
+	if sample > free {
+		return free + room*signal.Tanh((sample-free)/room)
+	}
+	if sample < -free {
+		return room*signal.Tanh((sample+free)/room) - free
+	}
+	return sample
 }
 
 // update ends a block of frames. After 10 s no head finds anything but silence.
