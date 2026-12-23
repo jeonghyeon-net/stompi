@@ -106,7 +106,7 @@ export function Card(properties: { tone: Tone; open: () => void; note?: string; 
         <small class="short who">
           <Person who={tone().user} />
         </small>
-        <small class="counts">
+        <small class="counts" classList={{ short: !!properties.note }}>
           <Show when={!properties.note} fallback={properties.note}>
             <Icon name="download" /> {short(tone().downloads_count)} <Icon name="heart" />{" "}
             {short(tone().favorites_count)}
