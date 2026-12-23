@@ -35,7 +35,6 @@ const names = createRoot(() =>
 );
 const begun = "new board";
 let emptied = false; // since then
-let ended: RigState | undefined; // what came in its place
 /** The preset that was left for a new board: the pedal still tells that it plays. */
 const [left, setLeft] = createSignal<number | undefined>(JSON.parse(recall(begun) ?? "null") ?? undefined);
 const leave = (place?: number) => {
@@ -66,20 +65,6 @@ export const loading = createRoot(() => {
   return () => (late() ? next() : undefined);
 });
 export const playing = () => next() ?? current();
-createRoot(() =>
-  createEffect(
-    on(rigState, (state) => {
-      if (state && left() !== undefined) {
-        emptied ||= state.changed && !state.chain.length;
-        // the news of a save before it was begun may still come: only once it is empty, something else ended it
-        if (state.preset !== left() || (emptied && !state.changed)) {
-          ended = state;
-          leave();
-        }
-      }
-    }),
-  ),
-);
 
 const [saving, setSaving] = createSignal(false);
 export const save = () => setSaving(true);
@@ -192,17 +177,25 @@ function offerBack(place: number, back: number) {
   lostBoard = toast();
 }
 let known: RigState | undefined;
-/** A foot that loads another preset asks nobody: the pedal keeps what it left unsaved. */
+/** Another board ends a new one. A foot that loads it asks nobody: the pedal keeps what it left unsaved. */
 createRoot(() =>
   createEffect(
     on(rigState, (state) => {
       const before = known;
       known = state ?? known;
-      if (!state || !before || !renewed(state, before)) return;
+      if (!state) return;
+      const another = !!before && renewed(state, before);
+      const from = left();
+      if (from !== undefined) {
+        emptied ||= state.changed && !state.chain.length;
+        // the news of a save before it was begun may still come: only once it is empty, something else ended it
+        if (another || state.preset !== from || (emptied && !state.changed)) leave();
+      }
+      if (!another) return;
       forgetSteps();
-      const [now, last] = [state.stage?.boards, before.stage?.boards];
+      const [now, last] = [state.stage?.boards, before?.stage?.boards];
       if (now && last && now.unsaved > last.unsaved && (next() === undefined || played))
-        offerBack(ended === state ? -1 : now.preset, now.preset);
+        offerBack(from === undefined ? now.preset : -1, now.preset);
       else if (lostBoard && lostBoard === toast()) linger();
     }),
   ),
