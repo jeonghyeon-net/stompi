@@ -35,7 +35,21 @@ type card struct {
 }
 
 func (c card) Create(name string) (io.WriteCloser, error) {
-	return os.Create(filepath.Join(c.folder, name))
+	file, err := os.Create(filepath.Join(c.folder, name))
+	return &small{file, c.free - spare/2}, err
+}
+
+// small is a file on a card that is full after some bytes, before it says so.
+type small struct {
+	io.WriteCloser
+	free int64
+}
+
+func (s *small) Write(data []byte) (int, error) {
+	if s.free -= int64(len(data)); s.free < 0 {
+		return 0, errors.New("write models/a.nam: no space")
+	}
+	return s.WriteCloser.Write(data)
 }
 func (c card) Rename(from, to string) error {
 	return os.Rename(filepath.Join(c.folder, from), filepath.Join(c.folder, to))
@@ -79,7 +93,7 @@ func open(t testing.TB, folder string) (*Rig, *effect.Engine, *pedal) {
 	engine := effect.NewEngine()
 	pedal := &pedal{}
 	rig := New(engine, pedal)
-	if err := rig.Start(database, cardIn(folder, 1<<20)); err != nil {
+	if err := rig.Start(database, cardIn(folder, 1<<30)); err != nil {
 		t.Fatal(err)
 	}
 	return rig, engine, pedal
@@ -526,18 +540,18 @@ func TestChangeCard(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(writer, impulse) }))
 	defer server.Close()
 	fetch := &proto.FetchRequest{File: &proto.File{Folder: "impulses", Name: "a.wav"}, Url: server.URL}
-	for _, free := range []int64{0, int64(len(impulse)) - 1, int64(len(impulse))} {
+	for _, free := range []int64{0, spare/2 + int64(len(impulse))/2, spare + int64(len(impulse)) - 1, spare + int64(len(impulse))} {
 		folder := t.TempDir()
 		check(t)(nil, os.MkdirAll(filepath.Join(folder, "models"), 0o755))
 		check(t)(nil, os.WriteFile(filepath.Join(folder, "models", "old.nam"), nil, 0o644))
 		check(t)(nil, rig.ChangeCard(func(use func(Card)) error { use(cardIn(folder, free)); return nil }))
 		_, err := rig.Fetch(context, fetch)
-		if fits := free == int64(len(impulse)); (err == nil) != fits || !fits && !strings.Contains(err.Error(), "full") {
+		if fits := free == spare+int64(len(impulse)); (err == nil) != fits || !fits && !strings.Contains(err.Error(), "full") {
 			t.Errorf("%d bytes on %d: %v", len(impulse), free, err)
 		}
 		files := rig.library.Get().Files
 		left, _ := rig.card.ReadDir("impulses")
-		if fetched := int(free) / len(impulse); len(files) != 1+fetched || files[fetched].Name != "old.nam" || len(left) != fetched {
+		if fetched := int(max(0, free-spare)) / len(impulse); len(files) != 1+fetched || files[fetched].Name != "old.nam" || len(left) != fetched {
 			t.Errorf("%d bytes free: files %v and on the card %v", free, files, left)
 		}
 	}

@@ -157,13 +157,16 @@ func refusal(answer *http.Response) error {
 // unfinished ends the name of a file that is still being written.
 const unfinished = ".part"
 
+// spare is what the card keeps for its folders and for whole clusters.
+const spare = 1 << 20
+
 // write puts a file on the card as it comes.
 func (r *Rig) write(name string, from io.Reader) error {
 	free, _, err := r.card.Space()
 	if err != nil {
 		return err
 	}
-	most := min(biggest, free)
+	most := min(biggest, free-spare)
 	if err := r.card.MkdirAll(path.Dir(name), 0o755); err != nil {
 		return err
 	}

@@ -30,7 +30,10 @@ const refusals: [RegExp, string][] = [
   [/the Wi-Fi chip does not work/, "The Wi-Fi of the pedal does not work. Turn the pedal off and on again."],
   [/no Bluetooth now/, "The Bluetooth of the pedal does not work. Turn the pedal off and on again."],
   [/no board to bring back/, "That board cannot be brought back any more."],
-  [/^(?!Get ).*(activation|layer|model|channels|kernel)/, "The pedal cannot play this model. Choose another one."],
+  [
+    /^(?!Get ).*(activation|layer|model(?!s\/)|channels|kernel)/,
+    "The pedal cannot play this model. Choose another one.",
+  ],
   // what TONE3000 answers when the pedal gets a tone
   [/sign in to TONE3000 again/, "Sign in to TONE3000 again. The pedal needs it for this tone."],
   [/too many requests to TONE3000/, "TONE3000 needs a rest. Try again in a few minutes."],
