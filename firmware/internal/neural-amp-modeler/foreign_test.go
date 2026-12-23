@@ -135,10 +135,7 @@ func BenchmarkForeignModels(b *testing.B) {
 					b.Fatal(err)
 				}
 				input := make([]float32, MaxFrames)
-				for b.Loop() {
-					network.run(input, 0, input, 0, len(input))
-				}
-				b.ReportMetric(100*float64(b.Elapsed().Nanoseconds())/float64(b.N)*Rate/MaxFrames/1e9, "%block")
+				least(b, MaxFrames, func(int) { network.run(input, 0, input, 0, MaxFrames) })
 			})
 		}
 	}

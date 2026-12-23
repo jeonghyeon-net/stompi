@@ -151,8 +151,9 @@ type product struct {
 	next            *product
 	dot             bool // it is done by dots
 
-	sum   *line // for a whole layer, as multiplyTile does it
-	slope float32
+	sum       *line // for a whole layer, as multiplyTile does it
+	constants *constants
+	tanh      bool
 }
 
 // run is rows of a line over a tile: how many, and the bytes between frames.
@@ -290,7 +291,7 @@ func (p *product) run(memory *memory, index int) {
 	if p.sum != nil {
 		sum = &memory.numbers[p.sum.tile(index)]
 	}
-	multiplyTile(output, outputStep, carry, carryStep, &memory.numbers[0], at, ahead, &p.shape[0], len(p.shape), &memory.weights[p.weights], &memory.weights[p.biases], p.rows, sum, p.slope)
+	multiplyTile(output, outputStep, carry, carryStep, &memory.numbers[0], at, ahead, &p.shape[0], len(p.shape), &memory.weights[p.weights], &memory.weights[p.biases], p.rows, sum, p.constants, p.tanh)
 }
 
 // taps are those of a convolution of so many frames, the oldest first.

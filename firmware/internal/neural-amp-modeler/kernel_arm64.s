@@ -1,6 +1,6 @@
 #include "textflag.h"
 
-// TANH is fastTanh, with its constants in V24 to V28.
+// TANH is fastTanh, with its constants in V24 to V28 and four registers to work in.
 #define TANH(x, a, b, c, d) \
 	VFABS x.S4, a.S4 \
 	VFMUL x.S4, x.S4, b.S4 \
@@ -10,13 +10,19 @@
 	VFMLA a.S4, V26.S4, d.S4 \
 	VFMLA b.S4, d.S4, c.S4 \
 	VFMUL c.S4, x.S4, c.S4 \
-	VFMUL x.S4, V28.S4, d.S4 \
-	VFMLA a.S4, d.S4, x.S4 \
-	VFABS x.S4, x.S4 \
+	VFMLA b.S4, V28.S4, a.S4 \
 	VFADD b.S4, V27.S4, b.S4 \
 	VORR  V27.B16, V27.B16, d.B16 \
-	VFMLA x.S4, b.S4, d.S4 \
+	VFMLA a.S4, b.S4, d.S4 \
 	VFDIV d.S4, c.S4, x.S4
+
+// CONSTANTS takes those of TANH from r.
+#define CONSTANTS(r) \
+	VLD1R.P 4(r), [V24.S4] \
+	VLD1R.P 4(r), [V25.S4] \
+	VLD1R.P 4(r), [V26.S4] \
+	VLD1R.P 4(r), [V27.S4] \
+	VLD1R   (r), [V28.S4]
 
 // FMLA is d += n·m[lane], over four numbers.
 #define FMLA(d, n, m, lane) WORD $(0x4f801000 | (m)<<16 | (lane&1)<<21 | (lane>>1)<<11 | (n)<<5 | (d))
@@ -84,9 +90,29 @@
 	VFMAX V18.S4, c.S4, c.S4 \
 	VFMAX V19.S4, d.S4, d.S4
 
-// HEAD applies LEAKY and adds to the numbers at R24.
+// CURVE is TANH for all of the frames, V0 to V15.
+#define CURVE \
+	ADD $4, R26, R20 \
+	CONSTANTS(R20) \
+	TANH(V0, V16, V17, V18, V19) \
+	TANH(V1, V20, V21, V22, V23) \
+	TANH(V2, V16, V17, V18, V19) \
+	TANH(V3, V20, V21, V22, V23) \
+	TANH(V4, V16, V17, V18, V19) \
+	TANH(V5, V20, V21, V22, V23) \
+	TANH(V6, V16, V17, V18, V19) \
+	TANH(V7, V20, V21, V22, V23) \
+	TANH(V8, V16, V17, V18, V19) \
+	TANH(V9, V20, V21, V22, V23) \
+	TANH(V10, V16, V17, V18, V19) \
+	TANH(V11, V20, V21, V22, V23) \
+	TANH(V12, V16, V17, V18, V19) \
+	TANH(V13, V20, V21, V22, V23) \
+	TANH(V14, V16, V17, V18, V19) \
+	TANH(V15, V20, V21, V22, V23)
+
+// HEAD adds to the numbers at R24.
 #define HEAD(a, b, c, d) \
-	LEAKY(a, b, c, d) \
 	VLD1 (R24), [V16.S4, V17.S4, V18.S4, V19.S4] \
 	VFADD a.S4, V16.S4, V16.S4 \
 	VFADD b.S4, V17.S4, V17.S4 \
@@ -130,8 +156,8 @@
 	LANE(16, 26, 8, 2) \
 	LANE(16, 27, 8, 3)
 
-// func multiplyTile(output *float32, outputStep int, carry *float32, carryStep int, numbers *float32, at, ahead *int32, shape *run, runs int, weights, biases *float32, rows int, sum *float32, slope float32)
-TEXT ·multiplyTile(SB), NOSPLIT, $0-108
+// func multiplyTile(output *float32, outputStep int, carry *float32, carryStep int, numbers *float32, at, ahead *int32, shape *run, runs int, weights, biases *float32, rows int, sum *float32, constants *constants, tanh bool)
+TEXT ·multiplyTile(SB), NOSPLIT, $0-113
 	MOVD output+0(FP), R0
 	MOVD outputStep+8(FP), R1
 	MOVD carry+16(FP), R2
@@ -147,8 +173,8 @@ TEXT ·multiplyTile(SB), NOSPLIT, $0-108
 	LSL  $2, R1
 	LSL  $2, R3
 	MOVD sum+96(FP), R24
-	FMOVS slope+104(FP), F31
-	VDUP V31.S[0], V31.S4
+	MOVD constants+104(FP), R26
+	MOVBU tanh+112(FP), R25
 
 rows:
 	CMP    $4, R11
@@ -240,6 +266,18 @@ end:
 
 	// the rest of a layer
 wideLayer:
+	CBNZ  R25, wideCurve
+	VLD1R (R26), [V31.S4]
+	LEAKY(V0, V1, V2, V3)
+	LEAKY(V4, V5, V6, V7)
+	LEAKY(V8, V9, V10, V11)
+	LEAKY(V12, V13, V14, V15)
+	B     wideSum
+
+wideCurve:
+	CURVE
+
+wideSum:
 	HEAD(V0, V8, V1, V9)
 	HEAD(V2, V10, V3, V11)
 	HEAD(V4, V12, V5, V13)
@@ -351,6 +389,18 @@ store:
 	RET
 
 layer:
+	CBNZ  R25, curve
+	VLD1R (R26), [V31.S4]
+	LEAKY(V0, V1, V2, V3)
+	LEAKY(V4, V5, V6, V7)
+	LEAKY(V8, V9, V10, V11)
+	LEAKY(V12, V13, V14, V15)
+	B     sumUp
+
+curve:
+	CURVE
+
+sumUp:
 	HEAD(V0, V1, V2, V3)
 	HEAD(V4, V5, V6, V7)
 	HEAD(V8, V9, V10, V11)
@@ -451,14 +501,14 @@ TEXT ·activate(SB), NOSPLIT, $0-33
 	MOVD    constants+24(FP), R6
 	MOVBU   tanh+32(FP), R7
 	VLD1R.P 4(R6), [V29.S4]
-	VLD1R.P 4(R6), [V24.S4]
-	VLD1R.P 4(R6), [V25.S4]
-	VLD1R.P 4(R6), [V26.S4]
-	VLD1R.P 4(R6), [V27.S4]
-	VLD1R   (R6), [V28.S4]
+	CONSTANTS(R6)
+
+	// what reads has a register of its own, so as not to wait for what writes
+	MOVD R0, R3
+	MOVD R1, R4
 
 part:
-	VLD1  (R0), [V0.S4, V1.S4]
+	VLD1.P 32(R3), [V0.S4, V1.S4]
 	CBNZ  R7, tanh
 	VFMUL V0.S4, V29.S4, V2.S4
 	VFMUL V1.S4, V29.S4, V3.S4
@@ -473,7 +523,7 @@ tanh:
 sum:
 	VST1.P [V0.S4, V1.S4], 32(R0)
 	CBZ    R1, more
-	VLD1   (R1), [V2.S4, V3.S4]
+	VLD1.P 32(R4), [V2.S4, V3.S4]
 	VFADD  V0.S4, V2.S4, V2.S4
 	VFADD  V1.S4, V3.S4, V3.S4
 	VST1.P [V2.S4, V3.S4], 32(R1)
@@ -482,6 +532,13 @@ more:
 	SUBS $8, R2
 	BNE  part
 	RET
+
+// COLUMN adds sixteen weights times a lane of V8 to four registers from d.
+#define COLUMN(d, w, lane) \
+	FMLA(d+0, w+0, 8, lane) \
+	FMLA(d+1, w+1, 8, lane) \
+	FMLA(d+2, w+2, 8, lane) \
+	FMLA(d+3, w+3, 8, lane)
 
 // func gates(output, weights, input *float32, rows, columns int)
 TEXT ·gates(SB), NOSPLIT, $0-40
@@ -501,34 +558,32 @@ rows:
 	VEOR V6.B16, V6.B16, V6.B16
 	VEOR V7.B16, V7.B16, V7.B16
 	MOVD R2, R5
-	SUBS $2, R4, R6
-	BLT  odd
+	SUBS $4, R4, R6
+	BLT  rest
 
-	// two columns at a time, so that no sum waits for the one before
 columns:
-	VLD1R.P 4(R5), [V8.S4]
-	VLD1R.P 4(R5), [V9.S4]
-	VLD1.P  64(R1), [V16.S4, V17.S4, V18.S4, V19.S4]
-	VLD1.P  64(R1), [V20.S4, V21.S4, V22.S4, V23.S4]
-	VFMLA   V8.S4, V16.S4, V0.S4
-	VFMLA   V8.S4, V17.S4, V1.S4
-	VFMLA   V8.S4, V18.S4, V2.S4
-	VFMLA   V8.S4, V19.S4, V3.S4
-	VFMLA   V9.S4, V20.S4, V4.S4
-	VFMLA   V9.S4, V21.S4, V5.S4
-	VFMLA   V9.S4, V22.S4, V6.S4
-	VFMLA   V9.S4, V23.S4, V7.S4
-	SUBS    $2, R6
-	BGE     columns
-
-odd:
-	TBZ    $0, R6, sum
-	VLD1R  (R5), [V8.S4]
+	VLD1.P 16(R5), [V8.S4]
 	VLD1.P 64(R1), [V16.S4, V17.S4, V18.S4, V19.S4]
-	VFMLA  V8.S4, V16.S4, V0.S4
-	VFMLA  V8.S4, V17.S4, V1.S4
-	VFMLA  V8.S4, V18.S4, V2.S4
-	VFMLA  V8.S4, V19.S4, V3.S4
+	VLD1.P 64(R1), [V20.S4, V21.S4, V22.S4, V23.S4]
+	VLD1.P 64(R1), [V24.S4, V25.S4, V26.S4, V27.S4]
+	VLD1.P 64(R1), [V28.S4, V29.S4, V30.S4, V31.S4]
+	COLUMN(0, 16, 0)
+	COLUMN(4, 20, 1)
+	COLUMN(0, 24, 2)
+	COLUMN(4, 28, 3)
+	SUBS   $4, R6
+	BGE    columns
+
+rest:
+	ADDS $4, R6
+	BEQ  sum
+
+column:
+	VLD1R.P 4(R5), [V8.S4]
+	VLD1.P  64(R1), [V16.S4, V17.S4, V18.S4, V19.S4]
+	COLUMN(0, 16, 0)
+	SUBS    $1, R6
+	BNE     column
 
 sum:
 	VFADD   V4.S4, V0.S4, V0.S4
@@ -551,11 +606,7 @@ TEXT ·cells(SB), NOSPLIT, $0-40
 	ADD   R3<<2, R4, R5
 	ADD   R3<<2, R5, R7
 	ADD   $4, R6
-	VLD1R.P 4(R6), [V24.S4]
-	VLD1R.P 4(R6), [V25.S4]
-	VLD1R.P 4(R6), [V26.S4]
-	VLD1R.P 4(R6), [V27.S4]
-	VLD1R (R6), [V28.S4]
+	CONSTANTS(R6)
 	FMOVS $0.5, F29
 	VDUP  V29.S[0], V29.S4
 

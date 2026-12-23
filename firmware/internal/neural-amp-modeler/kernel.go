@@ -23,12 +23,12 @@ var tanhConstants = newConstants(0)
 // rows where there are fewer.
 //
 // When sum is not nil, it does a whole layer of eight rows or fewer without
-// leaving the registers: the product goes through a leaky ReLU and is added to
-// sum, and the output, when it is not nil, is a product of that, with the biases and
-// weights that follow, plus carry.
+// leaving the registers: the product goes through a leaky ReLU, as max(x, slope·x)
+// for slopes from 0 to 1, or fastTanh, and is added to sum. The output, when it is not
+// nil, is a product of that, with the biases and weights that follow, plus carry.
 //
 //go:noescape
-func multiplyTile(output *float32, outputStep int, carry *float32, carryStep int, numbers *float32, at, ahead *int32, shape *run, runs int, weights, biases *float32, rows int, sum *float32, slope float32)
+func multiplyTile(output *float32, outputStep int, carry *float32, carryStep int, numbers *float32, at, ahead *int32, shape *run, runs int, weights, biases *float32, rows int, sum *float32, constants *constants, tanh bool)
 
 // dots is multiplyTile for one row of output, whose weights are those of each
 // input in turn, up to a multiple of four in each run.
@@ -36,9 +36,8 @@ func multiplyTile(output *float32, outputStep int, carry *float32, carryStep int
 //go:noescape
 func dots(output *float32, outputStep int, numbers *float32, at *int32, shape *run, runs int, weights, biases *float32)
 
-// activate applies a leaky ReLU, as max(x, slope·x) for slopes from 0 to 1, or
-// fastTanh to so many numbers, a multiple of 8, and adds them to those of sum
-// when it is not nil.
+// activate applies the same leaky ReLU or fastTanh to so many numbers, a multiple
+// of 8, and adds them to those of sum when it is not nil.
 //
 //go:noescape
 func activate(frames, sum *float32, count int, constants *constants, tanh bool)

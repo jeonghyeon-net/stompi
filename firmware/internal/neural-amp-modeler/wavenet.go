@@ -638,10 +638,11 @@ func (n *graph) layer(array *array, layer layer, input, taken, out, sum *line, t
 		first.with = condition
 	}
 	simple, tanh, slope := layer.activation.kernel()
+	constants := newConstants(slope)
 	plain := simple && layer.mode == none && modulations[activationPost] == nil && !array.headMix && sum.step == activated.step
-	if plain && !tanh && first.with != nil && modulations[activationBefore] == nil && modulations[residualPost] == nil && array.residual &&
+	if plain && first.with != nil && modulations[activationBefore] == nil && modulations[residualPost] == nil && array.residual &&
 		(slim.bottleneck+3)/4 == (slim.channels+3)/4 && slim.bottleneck <= 8 {
-		first.to, first.carry, first.sum, first.slope = out, input, sum, slope
+		first.to, first.carry, first.sum, first.constants, first.tanh = out, input, sum, constants, tanh
 		made := multiply(first, taps(layer.kernel, layer.dilation), convolution, mix, bias)
 		memory.pack(slim.channels, false, []run{{rows: int32(slim.bottleneck)}}, residual, residualBias)
 		return made, nil
@@ -661,7 +662,6 @@ func (n *graph) layer(array *array, layer layer, input, taken, out, sum *line, t
 	}
 	step(modulations[activationBefore])
 	if plain {
-		constants := newConstants(slope)
 		n.step(func(index int) {
 			activate(&memory.numbers[activated.tile(index)], &memory.numbers[sum.tile(index)], tile*activated.step, constants, tanh)
 		})

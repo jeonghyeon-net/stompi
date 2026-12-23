@@ -54,7 +54,7 @@ func TestKernels(t *testing.T) {
 					}
 					in += wide * (2*inputs + 1)
 				}
-				multiplyTile(&output[0], outputStep, c0, carryStep, &numbers[0], &at[0], &at[0], &shape[0], runs, &weights[0], &biases[0], rows, nil, 0)
+				multiplyTile(&output[0], outputStep, c0, carryStep, &numbers[0], &at[0], &at[0], &shape[0], runs, &weights[0], &biases[0], rows, nil, nil, false)
 				for i := range output {
 					if i%outputStep >= rows {
 						continue
@@ -85,7 +85,9 @@ func TestKernels(t *testing.T) {
 		}
 	}
 	// a whole layer is its products and activation in turn
-	for rows := 1; rows <= 8; rows++ {
+	constants := newConstants(0.1)
+	for test := range 16 {
+		rows, tanh := 1+test%8, test >= 8
 		step := (rows + 3) &^ 3
 		at, shape := []int32{100, 300, 900}, []run{{int32(4 * step), int32(rows)}, {int32(4 * step), int32(rows)}, {4, 1}}
 		inputs := 2*rows + 1
@@ -100,14 +102,14 @@ func TestKernels(t *testing.T) {
 		frames, output, wantY := make([]float32, tile*step), make([]float32, tile*step), make([]float32, tile*step)
 		sum := random(tile * step)
 		wantSum := append([]float32(nil), sum...)
-		multiplyTile(&frames[0], step, nil, 0, &numbers[0], &at[0], &at[0], &shape[0], 3, &weights[0], &bias[0], rows, nil, 0)
-		activate(&frames[0], &wantSum[0], len(frames), newConstants(0.1), false)
+		multiplyTile(&frames[0], step, nil, 0, &numbers[0], &at[0], &at[0], &shape[0], 3, &weights[0], &bias[0], rows, nil, nil, false)
+		activate(&frames[0], &wantSum[0], len(frames), constants, tanh)
 		one := []run{{int32(4 * step), int32(rows)}}
-		multiplyTile(&wantY[0], step, &carry[0], step, &frames[0], new(int32), new(int32), &one[0], 1, &w1[step], &w1[0], rows, nil, 0)
-		multiplyTile(&output[0], step, &carry[0], step, &numbers[0], &at[0], &at[0], &shape[0], 3, &weights[0], &bias[0], rows, &sum[0], 0.1)
+		multiplyTile(&wantY[0], step, &carry[0], step, &frames[0], new(int32), new(int32), &one[0], 1, &w1[step], &w1[0], rows, nil, nil, false)
+		multiplyTile(&output[0], step, &carry[0], step, &numbers[0], &at[0], &at[0], &shape[0], 3, &weights[0], &bias[0], rows, &sum[0], constants, tanh)
 		for i := range output {
 			if d := math.Abs(float64(output[i]-wantY[i])) + math.Abs(float64(sum[i]-wantSum[i])); i%step < rows && d > 1e-4 {
-				t.Fatalf("a layer of %d rows: at %d %g and %g, not %g and %g", rows, i, output[i], sum[i], wantY[i], wantSum[i])
+				t.Fatalf("a layer of %d rows, tanh %v: at %d %g and %g, not %g and %g", rows, tanh, i, output[i], sum[i], wantY[i], wantSum[i])
 			}
 		}
 	}

@@ -175,19 +175,27 @@ func BenchmarkModels(b *testing.B) {
 				}
 				in := samples(b, "chirp2048.samples")
 				input := make([]float32, frames)
-				best := time.Hour // the machine does other things too
-				for b.Loop() {
-					start := time.Now()
-					for i := range 50 {
-						copy(input, in[i*frames%(len(in)-frames):])
-						model.Process(input, nil)
-					}
-					best = min(best, time.Since(start))
-				}
-				b.ReportMetric(2*best.Seconds()*Rate/float64(frames), "%block")
+				least(b, frames, func(block int) {
+					copy(input, in[block*frames%(len(in)-frames):])
+					model.Process(input, nil)
+				})
 			})
 		}
 	}
+}
+
+// least reports the least share of the time of 50 blocks that their work takes, as the
+// machine does other things too.
+func least(b *testing.B, frames int, work func(block int)) {
+	best := time.Hour
+	for b.Loop() {
+		start := time.Now()
+		for block := range 50 {
+			work(block)
+		}
+		best = min(best, time.Since(start))
+	}
+	b.ReportMetric(2*best.Seconds()*Rate/float64(frames), "%block")
 }
 
 func BenchmarkLoad(b *testing.B) {

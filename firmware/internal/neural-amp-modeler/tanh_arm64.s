@@ -34,9 +34,10 @@ TEXT ·tanh(SB), NOSPLIT, $0-16
 	VLD1R.P 4(R2), [V26.S4]
 	VLD1R.P 4(R2), [V27.S4]
 	VLD1R   (R2), [V28.S4]
+	MOVD    R0, R3                  // to read, so as not to wait for what writes
 
 four:
-	VLD1   (R0), [V0.S4]
+	VLD1.P 16(R3), [V0.S4]
 	VFMIN  V27.S4, V0.S4, V0.S4
 	VFMAX  V28.S4, V0.S4, V0.S4
 	VFMUL  V0.S4, V0.S4, V1.S4
