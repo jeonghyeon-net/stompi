@@ -11,7 +11,7 @@ func init() {
 			switchKnob("mode", "Mode", 0, "compress", "limit"),
 			percentKnob("emphasis", "Emphasis", 0, 0),
 			percentKnob("warmth", "Warmth", 0, 80),
-			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 30, Default: 12},
+			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 30, Default: 14},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -38,12 +38,14 @@ type opticalCompressor struct {
 }
 
 func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
-	slope, threshold := 0.1+0.0002*knobs[0]*knobs[0], -15-0.4*knobs[0]
+	reduction := knobs[0] / 100
+	slope, threshold := reduction*(0.7+2.6*reduction*reduction), -15-45*reduction
 	attack, release, charge := pace(12), pace(60), pace(250)
 	if choice(knobs[1], 2) == 1 {
-		slope, threshold, attack, charge = 15, threshold+6, pace(1), pace(2000)
+		slope, threshold, attack, charge = 15, threshold+9, pace(1), pace(2000)
 	}
-	gain := signal.Gain(knobs[4])
+	// what it takes away is made up for in part
+	gain := signal.Gain(knobs[4] + 20*reduction - 14)
 	o.low[0].Tune(1000)
 	o.low[1].Tune(1000)
 	for i := range gains {
