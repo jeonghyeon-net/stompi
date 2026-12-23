@@ -22,6 +22,7 @@ type Bluetooth struct {
 	trusted sync.Map // the secrets of phones that were looked up in the database
 	// set by Pair, for a minute or until one is learned
 	newPhone, newController atomic.Bool
+	pairs                   atomic.Uint32 // how often the pedal began to pair
 }
 
 func New() *Bluetooth { return &Bluetooth{} }
