@@ -45,7 +45,7 @@ type chordSynthesizer struct {
 	at               [4]slide
 	slow, quick      signal.Oscillator
 	low              signal.OnePole // stays in the middle: a copy so late would cancel it
-	air              signal.OnePole
+	under, air       signal.OnePole
 	dry, width       slide
 	whole            slide
 	knobs            eased
@@ -54,6 +54,7 @@ type chordSynthesizer struct {
 func newChordSynthesizer() *chordSynthesizer {
 	synthesizer := &chordSynthesizer{chord: newChordVoices(), strokes: newStrokes(), wave: newCrossfade(0), line: signal.NewDelay(Rate / 50)}
 	synthesizer.low.Tune(270)
+	synthesizer.under.Tune(270)
 	synthesizer.air.Tune(1800)
 	return synthesizer
 }
@@ -122,8 +123,8 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 		c.dry.to(1.3*smoothed[9]/100, count)
 		c.width.to(width, count)
 		// as loud at every width
-		alone := 1 - 0.9*width
-		c.whole.to(1/float32(math.Sqrt(float64(alone*alone+2*width*width*(1+1.3*width)))), count)
+		alone := 1 - 0.75*width
+		c.whole.to(1/float32(math.Sqrt(float64(alone*alone+2*width*width*(1+1.9*width)))), count)
 		output := right[:count]
 		for i, a := range left[:count] {
 			b := output[i]
@@ -135,11 +136,13 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 			y *= c.breath.next(c.strokes.onsets, knobs[6])
 			dry, width := c.dry.next(), c.width.next()
 			low, y := c.low.Process(y)
-			// the ensemble is brighter than the voices themselves
+			// the wider, the brighter
 			_, air := c.air.Process(y)
-			c.line.Write(y + 2.4*width*air)
+			y += 2.8 * width * air
+			_, high := c.under.Process(y)
+			c.line.Write(high)
 			wide := c.whole.next()
-			y = low + wide*y*(1-0.9*width)
+			y = low + wide*y*(1-0.75*width)
 			width *= wide
 			left[i] = dry*a + y + width*(c.line.Read(c.at[0].next())+c.line.Read(c.at[2].next()))
 			output[i] = dry*b + y + width*(c.line.Read(c.at[1].next())+c.line.Read(c.at[3].next()))
