@@ -275,6 +275,87 @@ func TestOpticalRelease(t *testing.T) {
 	}
 }
 
+// However hard a compressor is played, more guitar never makes less sound.
+func TestHarderIsNotQuieter(t *testing.T) {
+	alternating := strums()
+	for i := range alternating {
+		if i/Rate%2 == 0 {
+			alternating[i] *= 0.25
+		}
+	}
+	for _, test := range []struct {
+		name string
+		mode float32
+	}{{"optical-compressor", 0}, {"optical-compressor", 1}, {"transistor-compressor", 2}, {"compressor", 0}, {"limiter", 0}} {
+		kind, set := Find(test.name), map[string]float32{}
+		switch test.name {
+		case "optical-compressor":
+			set["mode"] = test.mode
+		case "transistor-compressor":
+			set["ratio"] = test.mode
+		}
+		before := math.Inf(-1)
+		for _, louder := range []float64{-12, 0, 9} {
+			in := strums()
+			for i := range in {
+				in[i] *= float32(0.3 * math.Pow(10, louder/20))
+			}
+			level := 20 * math.Log10(rootMeanSquare(play(kind.New(), kind, in, with(kind, set))[Rate:]))
+			if level < before-0.3 {
+				t.Errorf("%s, choice %v: %v dB more guitar comes out at %.1f dB, after %.1f", test.name, test.mode, louder, level, before)
+			}
+			before = level
+		}
+		if test.name != "optical-compressor" {
+			continue
+		}
+		out := play(kind.New(), kind, alternating, with(kind, set))
+		body := func(strum int) float64 {
+			return 20 * math.Log10(rootMeanSquare(out[strum*Rate+Rate/5:strum*Rate+Rate*9/10]))
+		}
+		for strum := 1; strum < 4; strum += 2 {
+			if got := body(strum) - body(strum-1); got < 0 {
+				t.Errorf("%s, choice %v: a strum 12 dB harder comes out %.1f dB louder", test.name, test.mode, got)
+			}
+		}
+	}
+}
+
+// As a limiter the optical compressor makes up for what it takes away.
+func TestOpticalLimitKeepsTheLevel(t *testing.T) {
+	kind, in := Find("optical-compressor"), strums()
+	least, most := math.Inf(1), math.Inf(-1)
+	for _, reduction := range []float32{0, 20, 40, 55, 70, 85, 100} {
+		level := 20 * math.Log10(rootMeanSquare(play(kind.New(), kind, in, with(kind, map[string]float32{"mode": 1, "reduction": reduction}))))
+		least, most = min(least, level), max(most, level)
+	}
+	if most-least > 6 {
+		t.Errorf("the reduction changes the level by %.1f dB", most-least)
+	}
+}
+
+// In a fast line the compressor keeps a body behind the pick, and the transient shaper
+// only leaves a slap.
+func TestTransientShortensFastNotes(t *testing.T) {
+	for _, every := range []float64{0.14, 0.18, 0.22} {
+		in := lineAfterChord(false, 3, every)
+		stands := func(name string) float64 {
+			kind := Find(name)
+			out := play(kind.New(), kind, in, nil)
+			var pick, body float64
+			for n := 5; n < 15; n++ {
+				at := Rate + int(float64(n)*every*Rate)
+				pick += 20 * math.Log10(rootMeanSquare(out[at:at+Rate/50]))
+				body += 20 * math.Log10(rootMeanSquare(out[at+Rate*6/100:at+Rate*13/100]))
+			}
+			return (pick - body) / 10
+		}
+		if shaper, compressor := stands("transient"), stands("compressor"); shaper < compressor+3 {
+			t.Errorf("notes every %v s stand %.1f dB over their bodies, and %.1f in the compressor", every, shaper, compressor)
+		}
+	}
+}
+
 // Every pick starts from nothing and rises over the time set.
 func TestSwell(t *testing.T) {
 	kind := Find("swell")

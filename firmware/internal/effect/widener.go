@@ -11,9 +11,9 @@ func init() {
 		About: "Two more players beside you: wide, and the lows stay centred",
 		New:   func() Block { return wide(&widener{line: signal.NewDelay(Rate / 12)}) },
 		Parameters: []Parameter{
-			percentKnob("width", "Width", 0, 65),
+			percentKnob("width", "Width", 0, 75),
 			{Name: "spread", Title: "Spread", Unit: "ms", Min: 0.5, Max: 45, Default: 24, Log: true},
-			{Name: "lows", Title: "Mono below", Unit: "Hz", Min: 20, Max: 6000, Default: 120, Log: true},
+			{Name: "lows", Title: "Mono below", Unit: "Hz", Min: 20, Max: 6000, Default: 250, Log: true},
 		}})
 }
 

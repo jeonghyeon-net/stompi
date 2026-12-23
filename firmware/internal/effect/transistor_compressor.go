@@ -23,10 +23,10 @@ func init() {
 
 // transistorRatios are the choices of ratio: the slope, the threshold in dB,
 // how hard the output stage is driven, how many times slower the attack is, by how
-// many dB a pick presses the rest down, and the level that makes them alike. With
-// all of them in, the louder it gets the more it turns down, and later, so the sound
+// many dB a pick presses the rest down, and the level that makes them alike. All of
+// them in hold the sound at one level, however loud it comes in, and later, so that it
 // ducks after a pick and then blooms.
-var transistorRatios = [3]struct{ slope, threshold, drive, lag, press, level float32 }{{0.75, -10, 0.5, 1, 0, 0.2}, {0.97, -28, 6, 1, 0, 1}, {1.3, -18, 40, 2.5, 10, 1.15}}
+var transistorRatios = [3]struct{ slope, threshold, drive, lag, press, level float32 }{{0.75, -10, 0.5, 1, 0, 0.2}, {0.97, -28, 6, 1, 0, 1}, {0.93, -22, 40, 2.5, 10, 0.83}}
 
 // transistorCompressor is a compressor with a fixed threshold that the input is
 // pushed into, quick enough to bend single waves, whose transistor adds grit,
@@ -49,7 +49,7 @@ func (f *transistorCompressor) gains(gains, left, right, knobs []float32) {
 	ratio := transistorRatios[choice(knobs[1], len(transistorRatios))]
 	attack, release := pace(ratio.lag*knobs[2]), pace(knobs[3])
 	press := ratio.press * knobs[0] * knobs[0] / (24 * 24)
-	output, late, short := ratio.level*signal.Gain(knobs[5]), signal.Log2(knobs[2]), pace(30)
+	output, late, short := ratio.level*signal.Gain(knobs[5]), signal.Log2(knobs[2]), pace(min(24+4*knobs[2], 75))
 	for i := range gains {
 		input := f.input.next(knobs[0])
 		over := decibels(louder(left[i], right[i])) + input - f.threshold.next(ratio.threshold)
@@ -82,7 +82,7 @@ func (f *transistorCompressor) voice(side int, samples, gains, _ []float32) {
 	for i := range samples {
 		straight, part := 1.15*f.drives[i]-0.15, f.blends[i]
 		// what is bent flat gets no louder with more drive
-		out := f.outputs[i] * float32(math.Sqrt(float64(1/(straight*straight)+0.043*0.043)))
+		out := f.outputs[i] * float32(math.Sqrt(float64(1/(straight*straight)+0.05*0.05)))
 		for j := 2 * i; j < 2*i+2; j++ {
 			bent, _ := fizz.Process(wet[j])
 			dry[j] = blend(dry[j], 0.7*roof(1.4*bent*out), part)

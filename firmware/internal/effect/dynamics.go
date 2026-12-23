@@ -228,9 +228,9 @@ func (p *pump) next(left, right, attack, release float32) (open, pressed float32
 	p.hurry = max(p.hurry-1, 0)
 	if p.strikes.next(left, right, 9) {
 		p.struck, p.held = 1, 1
-		if p.hurry < Rate/5 { // else it is another string of the same strum
-			p.calm = max(1-float32(p.hurry)/(0.07*Rate), -1.5)
-			p.hurry = Rate * 3 / 10
+		if p.hurry < Rate*3/10 { // else it is another string of the same strum
+			p.calm = max(1-float32(p.hurry)/(0.08*Rate), -1.5)
+			p.hurry = Rate * 2 / 5
 		}
 	}
 	const smooth = 1.0 / (0.001 * Rate) // no click

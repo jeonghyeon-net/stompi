@@ -56,7 +56,7 @@ func (c *compressor) gains(gains, left, right, knobs []float32) {
 		over := decibels(louder(a, b)) - c.threshold.next(knobs[0])
 		cut := c.cut.next(overshoot(over-knobs[2]/2, c.slope.next(1-1/knobs[1]), knobs[2]), attack, release)
 		open, pressed := c.pump.next(left[i], right[i], attack, release)
-		cut = (cut + 6*pressed*c.pump.slow) * (1 - open)
+		cut = (cut + 8*pressed*c.pump.slow) * (1 - open)
 		gains[i] = fromDecibels(-cut) * c.makeup.next(makeup)
 		c.blends[i] = c.blend.next(knobs[7]/100) * c.player.next(left[i], right[i])
 	}
