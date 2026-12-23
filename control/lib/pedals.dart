@@ -196,7 +196,8 @@ class Pedals {
       if (_met == true) _wait = pedal.id.startsWith(Sighting.before) ? all : patience;
       _met = null;
       await connection?.close().catchError((_) {});
-      _seen.remove(pedal.id);
+      // one that was left by choice is still there, one that went away has to be heard again
+      _leave.isCompleted ? _seen[pedal.id] = (pedal, _now) : _seen.remove(pedal.id);
       _searched = 0;
       _current = null;
     }
