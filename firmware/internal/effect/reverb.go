@@ -20,24 +20,31 @@ type colored interface{ color() [2]signal.Curve }
 // as it plays one band of it or squeezes it.
 type steadied interface{ steadied() *steadier }
 
-// steadier keeps a tail as loud as what goes in, over some seconds of playing.
-type steadier struct{ in, out, gain float32 }
+// steadier keeps what a block makes about as loud as what goes in, over some seconds of
+// playing: against that never below least nor above most.
+type steadier struct{ least, most, in, out, gain float32 }
 
-func newSteadier() *steadier { return &steadier{in: 0.001, out: 0.001, gain: 1} }
+func newSteadier(least, most float32) *steadier {
+	return &steadier{least: least, most: most, in: 0.001, out: 0.001, gain: 1}
+}
 
-func (s *steadier) play(dryLeft, dryRight, left, right []float32) {
-	var in, out float32
-	for i := range left {
-		in += dryLeft[i]*dryLeft[i] + dryRight[i]*dryRight[i]
-		out += left[i]*left[i] + right[i]*right[i]
+// power is that of both sides together.
+func power(left, right []float32) (sum float32) {
+	for i, v := range left {
+		sum += v*v + right[i]*right[i]
 	}
-	count := float32(len(left))
-	if in /= count; in > 0.1*s.in { // not while it rings out
-		part := count / (1.5 * Rate)
+	return sum / float32(len(left))
+}
+
+// play evens out left and right, of which the power was in before.
+func (s *steadier) play(in float32, left, right []float32) {
+	if in > 0.1*s.in { // not while it rings out
+		part := float32(len(left)) / (1.5 * Rate)
 		s.in += part * (in - s.in)
-		s.out += part * (out/count - s.out)
+		s.out += part * (power(left, right) - s.out)
 	}
-	gain := min(max(1.1*sqrt(s.in/s.out), 0.3), 1)
+	ratio := sqrt(s.in / s.out)
+	gain := min(max(min(max(1, s.least*ratio), s.most*ratio), 0.3), 2)
 	ramp(left, right, s.gain, gain)
 	s.gain = gain
 }
@@ -187,7 +194,7 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 		signal.Filter(samples, &cuts[0], &cuts[1], &cuts[2], &cuts[3])
 	}
 	if space, ok := r.space.(steadied); ok {
-		space.steadied().play(left, right, wetLeft, wetRight)
+		space.steadied().play(power(left, right), wetLeft, wetRight)
 	}
 	for i := range wetLeft {
 		w, d := r.wet.Next(wet), r.dry.Next(dry)

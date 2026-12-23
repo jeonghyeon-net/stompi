@@ -23,11 +23,14 @@ type ducked struct {
 	since  float32 // seconds since the last stroke
 	cut    float32 // of what the knob says, and more while it stays down
 	level  float32
+	even   *steadier
 }
 
 func newDucked() space {
-	return &ducked{first: newDiffuser(41), tank: newTank(35, 140), sparks: newSparks(), habit: newHabit(), level: 1}
+	return &ducked{first: newDiffuser(41), tank: newTank(35, 140), sparks: newSparks(), habit: newHabit(), level: 1, even: newSteadier(0, 1.4)}
 }
+
+func (d *ducked) steadied() *steadier { return d.even }
 
 // color leaves room for the guitar in the middle.
 func (d *ducked) color() [2]signal.Curve {

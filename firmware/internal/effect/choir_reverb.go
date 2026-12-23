@@ -51,7 +51,7 @@ type chorister struct {
 }
 
 func newChoirReverb() space {
-	choir := &choirReverb{first: newDiffuser(53), tank: newTank(55, 210), even: newSteadier()}
+	choir := &choirReverb{first: newDiffuser(53), tank: newTank(55, 210), even: newSteadier(0, 1.1)}
 	choir.singer = [2][3]chorister{
 		{{rate: 4.8, part: 1}, {rate: 5.5, part: 0.7}, {rate: 5.9, part: 1.2}},
 		{{rate: 5.1, part: 1.1}, {rate: 5.7, part: 0.8}, {rate: 5.3, part: 0.9}},

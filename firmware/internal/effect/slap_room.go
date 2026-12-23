@@ -27,12 +27,13 @@ type slapRoom struct {
 	tiles  [2]*signal.Ring // between which it flutters
 	bright [2]signal.OnePole
 	thin   [2]signal.OnePole
+	even   *steadier
 }
 
 var slapRoomTiles = [2]int{Rate * 21 / 1000, Rate * 25 / 1000}
 
 func newSlapRoom() space {
-	room := &slapRoom{near: newDiffuser(2.4), first: newDiffuser(9), tank: newTank(7, 29)}
+	room := &slapRoom{near: newDiffuser(2.4), first: newDiffuser(9), tank: newTank(7, 29), even: newSteadier(0, 7)}
 	for side := range room.wall {
 		room.wall[side], room.tiles[side] = signal.NewRing(0.7*Rate), signal.NewRing(slapRoomTiles[1])
 		room.bright[side].Tune(6000)
@@ -40,6 +41,8 @@ func newSlapRoom() space {
 	}
 	return room
 }
+
+func (r *slapRoom) steadied() *steadier { return r.even }
 
 // color is the glare of the tiles.
 func (r *slapRoom) color() [2]signal.Curve {

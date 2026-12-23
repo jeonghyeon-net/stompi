@@ -69,7 +69,7 @@ var (
 )
 
 func newLowFidelityReverb() space {
-	lowFidelityReverb := &lowFidelityReverb{even: newSteadier()}
+	lowFidelityReverb := &lowFidelityReverb{even: newSteadier(0, 1.1)}
 	for i, n := range lowFidelityLengths {
 		lowFidelityReverb.lines[i].past = make([]float32, n)
 		lowFidelityReverb.turns[i].past = make([]float32, lowFidelityTurns[i])

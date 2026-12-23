@@ -26,6 +26,7 @@ type plate struct {
 	sweep  float32
 	depth  float32 // frames by which its lines move
 	soft   [2]float32
+	even   *steadier
 }
 
 type plateHalf struct {
@@ -53,13 +54,15 @@ var plateTaps = [2][8]int{
 }
 
 func newPlate() space {
-	plate := &plate{first: newDiffuser(11)}
+	plate := &plate{first: newDiffuser(11), even: newSteadier(0, 1.9)}
 	for i := range plate.halves {
 		lengths := plateLengths[i]
 		plate.halves[i] = plateHalf{moving: signal.NewRing(lengths[0] + 5*deepest), long: signal.NewRing(lengths[1] + 3*deepest), still: signal.NewRing(lengths[2]), last: signal.NewRing(lengths[3]), at: float32(lengths[0]), end: float32(lengths[1])}
 	}
 	return plate
 }
+
+func (s *plate) steadied() *steadier { return s.even }
 
 // color is the sizzle of the steel, which swings little below.
 func (s *plate) color() [2]signal.Curve {
