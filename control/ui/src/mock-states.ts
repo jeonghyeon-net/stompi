@@ -9,6 +9,7 @@
  * in: signed in to TONE3000. alone: the pedal is in no network. disconnected: no internet. unreachable: TONE3000 fails. crowded: slow TONE3000. plain: tones without pictures.
  * lost: pictures that do not load. before: a pedal with an older program. nothing: TONE3000 finds nothing. throwing: a page breaks.
  * picky: the pedal refuses a chorus.
+ * several: more pedals than one. With offline none of them is connected, and one has to be chosen. mute: no Bluetooth.
  * stereo: two sides come to every block. behind: the state comes some time after the answer.
  */
 const now = new Set((new URLSearchParams(location.search).get("mock") ?? "").split(",").filter(Boolean));

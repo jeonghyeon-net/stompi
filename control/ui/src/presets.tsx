@@ -4,6 +4,7 @@ import { Icon } from "./icons";
 import { setTab } from "./layers";
 import { called, face, faces } from "./look";
 import { type Action, Away, askOf, Missing, name, PedalSheet, Search } from "./parts";
+import { memorize, recall } from "./pedals";
 import { createSorting, news } from "./sorting";
 import { act, library, linger, presetName, rig, rigState, say, settle, throttle, toast } from "./state";
 import { drop, kept, put } from "./store";
@@ -14,13 +15,11 @@ const names = () => library()?.presets ?? [];
 const begun = "new board";
 let emptied = false; // since then
 /** The preset that was left for a new board: the pedal still tells that it plays. */
-const [left, setLeft] = createSignal<number | undefined>(
-  JSON.parse(localStorage.getItem(begun) ?? "null") ?? undefined,
-);
+const [left, setLeft] = createSignal<number | undefined>(JSON.parse(recall(begun) ?? "null") ?? undefined);
 const leave = (place?: number) => {
   emptied = false;
   setLeft(place);
-  localStorage.setItem(begun, JSON.stringify(place ?? null));
+  memorize(begun, JSON.stringify(place ?? null));
 };
 const current = () => (left() === undefined ? (rigState()?.preset ?? -1) : -1);
 /** The places that have a preset. */

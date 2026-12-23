@@ -17,6 +17,7 @@
     ".github/build",
     "**/node_modules",
     "control/ui/dist",
+    "control/build",
     "control/ui/src/gen",
     "firmware/internal/bluetooth-low-energy/proto",
     "**/*.lock",
@@ -227,6 +228,8 @@
         "/\\b(os|path|filepath|fs)\\.\\w+|\\.(IsDir|Info)\\(\\)/g"
       ],
       "ignoreWords": [
+        "HCI",
+        "synctest",
         "connecthttp",
         "sched",
         "emptypb",
@@ -415,7 +418,7 @@
         "control/pubspec.yaml"
       ],
       "ignoreRegExpList": [
-        "/\\b(UniversalBle|universal_ble|requestMtu)\\b/g"
+        "/\\b(UniversalBle|universal_ble|requestMtu|PlatformConfig|platformConfig|rssi)\\b/g"
       ]
     },
     {

@@ -1,0 +1,335 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'link.dart';
+
+const service = '5f7a0001-8d4e-4b0f-9c57-73746f6d7069';
+const toPedal = '5f7a0002-8d4e-4b0f-9c57-73746f6d7069';
+const toPhone = '5f7a0003-8d4e-4b0f-9c57-73746f6d7069';
+
+/// A pedal that the radio heard.
+class Sighting {
+  Sighting({
+    required this.address,
+    required this.id,
+    required this.name,
+    required this.strength,
+    this.taken = false,
+  });
+
+  /// Reads what follows the number of the company in what the pedal tells:
+  /// firmware/internal/bluetooth-low-energy/advertisement.go writes it.
+  factory Sighting.heard(String address, String name, int strength, List<int> tells) => tells.length < 5
+      ? Sighting(address: address, id: '$before$address', name: name, strength: strength)
+      : Sighting(
+          address: address,
+          id: [for (final part in tells.take(4)) part.toRadixString(16).padLeft(2, '0')].join(),
+          name: name,
+          strength: strength,
+          taken: tells[4] != 0,
+        );
+
+  /// Begins the id of a pedal whose program is from before pedals had one.
+  static const before = 'before-';
+
+  /// How the radio of this phone finds it. Another phone may call it differently.
+  final String address;
+  final String id;
+  final String name;
+
+  /// In dBm: -40 is beside the phone, -90 is far away.
+  final int strength;
+
+  /// A phone uses it, so no other one can connect.
+  final bool taken;
+}
+
+/// The Bluetooth of the phone or of the Mac.
+abstract interface class Radio {
+  /// Every pedal, again and again, for as long as somebody listens.
+  Stream<Sighting> scan();
+  Future<Connection> connect(String address);
+}
+
+class Connection {
+  Connection({required this.incoming, required this.send, required this.end, required this.close});
+
+  final Stream<List<int>> incoming;
+  final Future<void> Function(List<int>) send;
+
+  /// Comes when the pedal has gone.
+  final Future<void> end;
+  final Future<void> Function() close;
+}
+
+/// What the app remembers after it was closed. What is written can be read at once.
+abstract interface class Memory {
+  String? read(String key);
+  Future<void> write(String key, String? value);
+}
+
+/// The pedals around, and the one that the page speaks with.
+///
+/// The one used last is taken as soon as it is there. Without it, the only one
+/// around is taken, and among several the user chooses.
+class Pedals {
+  Pedals(this._radio, this._memory, {Future<Link> Function(Connection)? open})
+    : _open = open ?? ((connection) => Link.open(connection.incoming, connection.send)) {
+    final Map<String, dynamic> kept = jsonDecode(_memory.read(_known) ?? '{}');
+    _names.addAll(kept.cast());
+    _called.addAll(_names);
+    _wanted = _memory.read(_last);
+  }
+
+  static const _known = 'pedals', _last = 'last pedal';
+
+  /// Seconds: until every pedal around was heard, until the one that was lost is
+  /// given up, and until one that is not heard any more counts as gone.
+  static const all = 4, patience = 30, fresh = 8;
+
+  /// Seconds for which the list is kept up to date after the page looked at it,
+  /// and after which a scan that hears nothing starts anew.
+  static const glance = 10, deaf = 20;
+
+  final Radio _radio;
+  final Memory _memory;
+  final Future<Link> Function(Connection) _open;
+
+  final Map<String, String> _names = {}; // of the pedals that know this phone, by id
+  final Map<String, String> _called = {}; // the names of all that were heard
+  final Map<String, (Sighting, int)> _seen = {}; // and when
+
+  int _now = 0; // seconds that the app has run, which a sleeping phone does not count
+  int _heard = 0; // something, or the scan started
+  int _looked = -glance;
+  int _searched = 0; // seconds without a pedal
+  int _wait = all;
+  String? _wanted;
+  StreamSubscription<Sighting>? _scan;
+  bool _silent = false; // Bluetooth is off, or not allowed
+
+  String? _current; // connected or connecting
+  Link? _link;
+  bool? _met; // the pedal knows this phone, once it answered
+  Completer<void> _leave = Completer();
+
+  /// Runs until the timer is cancelled. A test has shorter seconds.
+  Timer run([Duration second = const Duration(seconds: 1)]) => Timer.periodic(second, (_) => _tick());
+
+  void _tick() {
+    _now++;
+    if (_current == null) _searched++;
+    final listen = _current == null || _link != null && (_met == false || _now - _looked < glance);
+    if (!listen || _scan != null && _now - _heard > deaf) {
+      _scan?.cancel().ignore();
+      _scan = null;
+    }
+    if (listen && _scan == null) {
+      _heard = _now;
+      _scan = _radio.scan().listen(
+        _hear,
+        onError: (_) {
+          _silent = true;
+          _scan?.cancel().ignore();
+          _scan = null;
+        },
+      );
+    }
+    _decide();
+  }
+
+  void _hear(Sighting pedal) {
+    _silent = false;
+    _heard = _now;
+    _seen[pedal.id] = (pedal, _now);
+    // the name comes in a packet of its own, which may be missing
+    if (pedal.name.isNotEmpty && _called[pedal.id] != pedal.name) {
+      _called[pedal.id] = pedal.name;
+      if (_names.containsKey(pedal.id)) _remember(pedal.id);
+    }
+    if (pedal.id == _wanted) _decide();
+  }
+
+  Iterable<Sighting> get _around => [
+    for (final (pedal, time) in _seen.values)
+      if (_now - time < fresh) pedal,
+  ];
+
+  Sighting? _find(String? id) => _around.where((pedal) => pedal.id == id).firstOrNull;
+
+  void _decide() {
+    final wanted = _find(_wanted);
+    if (_current != null) {
+      // a pedal that does not know this phone was only the best guess
+      if (_met == false && wanted != null && !wanted.taken && _wanted != _current) _part();
+      return;
+    }
+    if (wanted != null) {
+      if (!wanted.taken) _visit(wanted).ignore();
+    } else if (_searched >= _wait) {
+      final around = _around;
+      if (around.length == 1 && !around.first.taken) _visit(around.first).ignore();
+    }
+  }
+
+  void _part() {
+    if (!_leave.isCompleted) _leave.complete();
+  }
+
+  Future<void> _visit(Sighting pedal) async {
+    _current = pedal.id;
+    _leave = Completer();
+    Connection? connection;
+    try {
+      await _scan?.cancel().catchError((_) {});
+      _scan = null;
+      connection = await _radio.connect(pedal.address);
+      if (_leave.isCompleted) return;
+      _link = await _open(connection);
+      await Future.any([connection.end, _leave.future]);
+    } catch (_) {
+      // it is tried again when it is heard again
+    } finally {
+      _link = null;
+      if (_met == true) _wait = pedal.id.startsWith(Sighting.before) ? all : patience;
+      _met = null;
+      await connection?.close().catchError((_) {});
+      _seen.remove(pedal.id);
+      _searched = 0;
+      _current = null;
+    }
+  }
+
+  /// The pedal answered, and knows this phone or not.
+  void _meet(Link link, bool met) {
+    if (link != _link || met == _met) return;
+    _met = met;
+    final id = _current;
+    if (!met || id == null) return;
+    _wanted = id;
+    if (id.startsWith(Sighting.before)) return;
+    _memory.write(_last, id).ignore();
+    _remember(id);
+  }
+
+  void _remember(String id) {
+    _names[id] = _called[id] ?? '';
+    _memory.write(_known, jsonEncode(_names)).ignore();
+  }
+
+  /// Everything that the page has to know about the pedals.
+  Map<String, Object?> list() {
+    final around = {for (final pedal in _around) pedal.id: pedal};
+    final ids = {..._names.keys, ...around.keys, ?_current};
+    final pedals = [
+      for (final id in ids)
+        {
+          'id': id,
+          'name': _called[id] ?? '',
+          'known': _names.containsKey(id),
+          'here': id == _current || around.containsKey(id),
+          'taken': id != _current && (around[id]?.taken ?? false),
+          'strength': around[id]?.strength,
+        },
+    ];
+    int rank(Map<String, Object?> pedal) => pedal['known'] == true ? 0 : 1;
+    pedals.sort((one, other) {
+      final order = rank(one).compareTo(rank(other));
+      return order != 0 ? order : '${one['name']} ${one['id']}'.compareTo('${other['name']} ${other['id']}');
+    });
+    return {
+      'connected': _link == null ? null : _current,
+      'wanted': _wanted,
+      'choose': _current == null && _find(_wanted) == null && _searched >= _wait && around.length > 1,
+      'bluetooth': !_silent,
+      'pedals': pedals,
+    };
+  }
+
+  /// Goes to another pedal, and returns whether it is there.
+  bool choose(String id) {
+    if (id == _current) return true;
+    final pedal = _find(id);
+    if (pedal == null || pedal.taken) return false;
+    _wanted = id;
+    _wait = patience;
+    _current == null ? _decide() : _part();
+    return true;
+  }
+
+  /// Forgets a pedal: it needs pairing the next time.
+  void forget(String id) {
+    final link = _memory.read('$_linkOf$id');
+    _memory.write('$_linkOf$id', null).ignore();
+    _names.remove(id);
+    _memory.write(_known, jsonEncode(_names)).ignore();
+    // pedals from copies of one card, made before pedals had an id, share it
+    if (link != null && !_names.keys.any((other) => _memory.read('$_linkOf$other') == link)) {
+      _memory.write(link, null).ignore();
+    }
+    if (_wanted == id) {
+      _wanted = null;
+      _memory.write(_last, null).ignore();
+    }
+    if (_current == id) _part();
+  }
+
+  static const _linkOf = 'link of ';
+
+  /// Answers a call of the page: for the pedal, or about the pedals. Returns
+  /// false for any other one.
+  Future<bool> answer(HttpRequest request) async {
+    final response = request.response, path = request.uri.path;
+    if (path.startsWith('/stompi.')) {
+      final link = _link, id = _current;
+      final meant = request.headers.value('stompi-pedal');
+      if (link == null || id == null) {
+        response.statusCode = HttpStatus.serviceUnavailable;
+      } else if (meant != null && meant != id) {
+        response.statusCode = HttpStatus.conflict; // the page still shows another one
+      } else {
+        await link.forward(request, _secret(link, id), (met) => _meet(link, met));
+        return true;
+      }
+    } else if (request.method == 'GET' && (path == '/pedals' || path == '/pedals/look')) {
+      if (path == '/pedals/look') _looked = _now;
+      _write(response, list());
+    } else if (path == '/pedals/choose' || path == '/pedals/forget') {
+      // a page of the internet cannot send this type without being asked for leave
+      if (request.method != 'POST' || request.headers.contentType?.mimeType != 'application/json') {
+        response.statusCode = HttpStatus.badRequest;
+      } else {
+        final asked = jsonDecode(await utf8.decodeStream(request));
+        final id = asked is Map ? '${asked['id']}' : '';
+        if (path == '/pedals/forget') {
+          forget(id);
+        } else if (!choose(id)) {
+          response.statusCode = HttpStatus.conflict;
+        }
+        _write(response, list());
+      }
+    } else {
+      return false;
+    }
+    await response.close();
+    return true;
+  }
+
+  void _write(HttpResponse response, Object? value) => response
+    ..headers.contentType = ContentType.json
+    ..headers.set('cache-control', 'no-store')
+    ..write(jsonEncode(value));
+
+  /// What this phone tells the pedal so that it is recognized, made up once for each.
+  String _secret(Link link, String id) {
+    if (_memory.read('$_linkOf$id') != link.id) _memory.write('$_linkOf$id', link.id).ignore();
+    final known = _memory.read(link.id);
+    if (known != null) return known;
+    final random = Random.secure();
+    final secret = [for (var digit = 0; digit < 32; digit++) random.nextInt(16).toRadixString(16)].join();
+    _memory.write(link.id, secret).ignore();
+    return secret;
+  }
+}

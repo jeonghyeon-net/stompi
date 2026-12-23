@@ -1,11 +1,15 @@
-// Joins standard input and output to the pedal's Bluetooth service, until the
-// pedal goes away.
+// The Bluetooth of the Mac for main.dart. "scan" writes a line for every
+// advertisement of a pedal: the name that the Mac gives it, the strength, what
+// the pedal tells in hexadecimal, and its name. "connect" and the name that the
+// Mac gives it joins standard input and output to that pedal, until it goes away.
 import CoreBluetooth
 import Foundation
 
 let service = CBUUID(string: "5f7a0001-8d4e-4b0f-9c57-73746f6d7069")
 let toPedal = CBUUID(string: "5f7a0002-8d4e-4b0f-9c57-73746f6d7069")
 let toPhone = CBUUID(string: "5f7a0003-8d4e-4b0f-9c57-73746f6d7069")
+
+let wanted = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : nil
 
 class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
   var central: CBCentralManager!
@@ -33,14 +37,31 @@ class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
   }
 
   func centralManagerDidUpdateState(_ manager: CBCentralManager) {
-    if manager.state == .poweredOn { manager.scanForPeripherals(withServices: [service]) }
+    switch manager.state {
+    case .poweredOn:
+      manager.scanForPeripherals(
+        withServices: [service], options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
+    case .poweredOff, .unauthorized, .unsupported: exit(2)
+    default: break
+    }
   }
 
   func centralManager(
     _ manager: CBCentralManager, didDiscover found: CBPeripheral,
-    advertisementData _: [String: Any],
-    rssi _: NSNumber
+    advertisementData told: [String: Any],
+    rssi strength: NSNumber
   ) {
+    let address = found.identifier.uuidString
+    guard let wanted else {
+      let tells = told[CBAdvertisementDataManufacturerDataKey] as? Data ?? Data()
+      let company = tells.starts(with: [0xff, 0xff])
+      let identity = company ? tells.dropFirst(2).map { String(format: "%02x", $0) }.joined() : ""
+      let name = told[CBAdvertisementDataLocalNameKey] as? String ?? ""
+      let line = "\(address)\t\(strength)\t\(identity)\t\(name)\n"
+      FileHandle.standardOutput.write(Data(line.utf8))
+      return
+    }
+    if address != wanted || pedal != nil { return }
     manager.stopScan()
     pedal = found
     found.delegate = self

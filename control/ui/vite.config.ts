@@ -4,5 +4,6 @@ import solid from "vite-plugin-solid";
 
 export default defineConfig({
   plugins: [solid(), viteSingleFile()],
-  server: { proxy: { "/stompi.": "http://127.0.0.1:8080" } }, // control/dev/main.dart
+  // control/dev/main.dart
+  server: { proxy: { "/stompi.": "http://127.0.0.1:8080", "/pedals": "http://127.0.0.1:8080" } },
 });
