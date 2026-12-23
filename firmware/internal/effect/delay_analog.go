@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	parameters := echoKnobs(340, 80, 68, cutKnobs(40, 1500,
+	parameters := echoKnobs(340, 82, 68, cutKnobs(40, 1500,
 		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 36, Default: 12},
 		sweepRate(0.1, 8, 0.6),
 		percentKnob("depth", "Depth", 0, 55),
@@ -86,7 +86,7 @@ func (a *analog) Process(samples, knobs []float32, context *Context) {
 	}
 	signal.Filter(wet, &a.warm)
 	for i, y := range wet {
-		samples[i] = a.mix(samples[i], 0.4*a.rasp.next(y, gain))
+		samples[i] = a.mix(samples[i], 0.38*a.rasp.next(y, gain))
 	}
 	a.update(len(samples))
 }

@@ -49,13 +49,13 @@ func (f *filterDelay) Process(samples, knobs []float32, context *Context) {
 	for i, in := range samples {
 		sweep := f.sweep.Next(knobs[7]) * signal.Sine(f.oscillator.next(knobs[8]))
 		quality := f.quality.Next(knobs[6])
-		loop := 0.707 + 0.06*(quality-0.7)
+		loop := 0.707 + 0.03*(quality-0.7)
 		if now := f.frequency.Next(aim) + sweep; i%8 == 0 {
 			tuned := min(max(signal.Exp2(now), 60), 12000)
 			f.filter.Tune(tuned, loop)
 			f.out.Tune(tuned, quality/loop)
 			level = float32(math.Sqrt(float64(loop*loop-0.24))) / (loop * loop)
-			loud = 0.5 * sqrt(sqrt(quality)) // the peak stands out more than it gets narrow
+			loud = 0.44 * sqrt(sqrt(quality)) // the peak stands out more than it gets narrow
 		}
 		output := f.head.read(f.line)
 		var kinds [3]float32
