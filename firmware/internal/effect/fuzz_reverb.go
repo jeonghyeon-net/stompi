@@ -5,10 +5,10 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	registerSpace("fuzz-reverb", "Fuzz Reverb", "Your clean guitar in front of a burning wall of sound", -2, newFuzzReverb,
 		Parameter{Name: "fuzz", Title: "Fuzz", Unit: "dB", Max: 40, Default: 34},
-		Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 500, Max: 9000, Default: 3500, Log: true},
+		Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 500, Max: 9000, Default: 4000, Log: true},
 		percentKnob("scoop", "Scoop", 0, 45),
 		secondsKnob("decay", "Decay", 0.3, 14, 7),
-		percentKnob("damping", "Damping", 0, 20),
+		percentKnob("damping", "Damping", 0, 35),
 		percentKnob("modulation", "Modulation", 0, 40),
 		preDelayKnob(0), lowKnob(70), highKnob(12000, 9000), mixKnob(58))
 }
@@ -47,7 +47,7 @@ func newFuzzReverb() space {
 
 // color is the weight of the wall.
 func (f *fuzzReverb) color() [2]signal.Curve {
-	return [2]signal.Curve{signal.LowShelf.At(200, 0.7, 9), {1}}
+	return [2]signal.Curve{signal.LowShelf.At(200, 0.7, 8), {1}}
 }
 
 func (f *fuzzReverb) play(left, right, knobs []float32, _ *Context) {
