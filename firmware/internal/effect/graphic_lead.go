@@ -36,7 +36,7 @@ var graphicLeadAmplifier = amplifierCircuit{
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.Bell, 650, 0.7071, 10+0.08*(knobs[2]-45))
 		amplifier.front[1].aim(signal.HighPass, 55, 0.7071, 0)
-		amplifier.front[2].aim(signal.LowPass, 3800, 0.7071, 0)
+		amplifier.front[2].aim(signal.LowPass, 3400, 0.7071, 0)
 		amplifier.equalizer(knobs[1], knobs[2], knobs[3])
 		for i, frequency := range graphicLeadBands {
 			amplifier.back[10+i].aim(signal.Bell, frequency, 0.9, knobs[5+i])
