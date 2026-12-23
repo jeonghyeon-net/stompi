@@ -21,7 +21,7 @@ func init() {
 			cents("right", "Right sharp", 24),
 			late("late", "Left delay", 30),
 			late("later", "Right delay", 60),
-			percentKnob("mix", "Mix", 0, 45),
+			percentKnob("mix", "Mix", 0, 42),
 		}})
 }
 
@@ -67,9 +67,9 @@ func (p *player) next(sample, cents, late float32) float32 {
 		p.last, p.now, p.turn = blend(p.last, p.now, curve(p.turn)), 1+0.2*p.dice.next(), 0
 		p.tune = 1 + 0.4*p.dice.next()
 		p.force = 1 + 0.2*p.dice.next()
-		p.swell = 0.45
+		p.swell = 0.4
 	}
-	p.swell += (1 - p.swell) / (0.09 * Rate)
+	p.swell += (1 - p.swell) / (0.12 * Rate)
 	p.loud += 0.01 * (p.force*p.swell - p.loud)
 	p.line.Write(p.loud * p.head.next(&p.tape, ratio(p.cents.Next(cents*p.tune)/100)))
 	p.late.Value += 0.0003 * (late - p.late.Value)
@@ -94,7 +94,7 @@ func (d *detune) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		_, _, high := d.body.Process(bright)
 		_, band, _ = d.players[1].pickup.Process(high)
 		bright = 1.7*high + 2*band
-		left[i] = n*left[i] + 0.68*w*(dark+0.62*bright)
+		left[i] = n*left[i] + 0.68*w*(1.1*dark+0.55*bright)
 		right[i] = n*right[i] + 0.68*w*(1.15*bright+0.45*dark)
 	}
 }
