@@ -58,7 +58,7 @@ type section struct {
 	now, to [3]float32 // log2 Hz, log2 Q, dB
 	moving  bool
 	ready   bool
-	open    [2]float32 // how much it lets everything through, from 0 to 1, now and soon: it goes on listening
+	open    [2]float32 // how much it lets everything through, from 0 to 1, now and soon
 }
 
 // opened is a curve on its way to what lets everything through, with the same states.
@@ -69,17 +69,24 @@ func (s *section) opened(curve signal.Curve) signal.Curve {
 	return curve
 }
 
-// cut runs a low or a high cut over a block, which at the end of its knob is open.
+// cut runs a low or a high cut over a block. At the end of its knob it is open and
+// rests; from there it begins anew, as what it heard long ago would click.
 func (s *section) cut(samples []float32, shape signal.Shape, frequency float32, open bool) {
 	to := float32(0)
 	if open {
 		to = 1
 	}
-	if s.open[1] != to {
-		s.open[1], s.moving = to, s.ready
+	switch rests := s.ready && !s.moving && s.open[0] == 1; {
+	case !s.ready:
+		s.open = [2]float32{to, to}
+	case rests && open:
+		return
+	case rests:
+		s.Section = signal.Section{}
+		s.Set(s.opened(s.shape.At(signal.Exp2(s.now[0]), signal.Exp2(s.now[1]), s.now[2])))
 	}
-	if !s.ready {
-		s.open[0] = to
+	if s.open[1] != to {
+		s.open[1], s.moving = to, true
 	}
 	s.aim(shape, frequency, 0.70710678, 0)
 	filtered(samples, s)
