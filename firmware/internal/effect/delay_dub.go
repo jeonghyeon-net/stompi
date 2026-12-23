@@ -54,6 +54,7 @@ func newDubEcho() Block {
 		dub.spring[i] = signal.NewLine(frames)
 		dub.crawl += float32(frames)
 	}
+	dub.restraint.most = 1.5
 	dub.bright.Tune(1500, 0.7)
 	return dub
 }
@@ -79,7 +80,7 @@ func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
 	d.steep.Tune(filter, 1.3)
 	d.high.Tune(d.most.next(knobs[5]), 0.8)
 	driven := d.preamplifier.drive(samples, signal.Gain(knobs[8]))
-	loaded := signal.Gain(0.3*knobs[8] - 4)
+	loaded := signal.Gain(0.2*knobs[8] - 2.6)
 	splash := 0.0075 * knobs[6]
 	for i, in := range samples {
 		at := d.reel.next(d.time, 0.3)
@@ -96,7 +97,7 @@ func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
 		_, _, s = d.steep.Process(s)
 		s, _, _ = d.high.Process(s)
 		d.line.Write(0.5 * signal.Tanh(s/0.5))
-		samples[i] = d.mix(in, d.still.Process(1.45*output))
+		samples[i] = d.mix(in, d.still.Process(1.38*output))
 	}
 	d.update(len(samples))
 }

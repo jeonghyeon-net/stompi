@@ -10,41 +10,53 @@ func init() {
 	register(&Kind{Name: "stutter", Title: "Stutter", Group: "delay",
 		About: "Catches a moment and fires it like a machine gun",
 		New:   newStutter, Parameters: []Parameter{
-			{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 160, Log: true},
+			{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 110, Log: true},
 			sweepSync,
 			switchKnob("mode", "Mode", 0, "repeat", "reverse", "ratchet", "fall"),
-			switchKnob("repeats", "Repeats", 3, "1", "2", "3", "5", "7", "15"),
+			switchKnob("repeats", "Repeats", 3, "1", "2", "4", "8", "20", "50"),
 			percentKnob("gate", "Gate", 10, 75),
-			percentKnob("fade", "Fade", 0, 6),
+			percentKnob("fade", "Fade", 0, 3),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
 
-var repeats = [6]int{1, 2, 3, 5, 7, 15}
+var repeats = [6]int{1, 2, 4, 8, 20, 50}
 
 // stutter lets a slice of the sound through and then plays it again a number of
-// times in place of what comes in, over and over. The first note after a rest
-// starts a slice.
+// times in place of what comes in, over and over. Each stroke starts a slice of its own
+// at once, so that every note is heard before it is fired. In a rest nothing is fired.
 type stutter struct {
-	line   *signal.Delay
-	slice  int // frames that the line has of the slice
-	at     int // frames into the slice or into its repeat
-	round  int // 0 while the slice is taken
-	quiet  int // frames since the last sound came in
-	length int
-	long   int // from one start of a repeat to the next
-	open   int // how much of that is heard
-	speed  float32
-	swells bool // as a sound that is turned around does
-	level  float32
-	dry    signal.Smooth
-	wet    signal.Smooth
+	line     *signal.Delay
+	recent   *signal.Line // a stroke waits here until it is noticed
+	strokes  strokes
+	onsets   int
+	slice    int  // frames that the line has of the slice
+	at       int  // frames into the slice or into its repeat
+	round    int  // 0 while the slice is taken
+	late     bool // whether it is taken from what is recent
+	rests    bool
+	length   int
+	long     int // from one start of a repeat to the next
+	open     int // how much of that is heard
+	speed    float32
+	swells   bool // as a sound that is turned around does
+	level    float32
+	loud     float32 // the most of this slice
+	top      float32 // the most of late
+	last     float32
+	step     float32 // what a stroke cuts off dies away
+	since    int     // frames since then
+	dry, wet signal.Smooth
 }
 
-const edge = Rate / 400 // frames that a slice fades in and out over
+const (
+	edge   = Rate / 400      // frames that a slice fades in and out over
+	recent = 8 * Rate / 1000 // frames in which a stroke is noticed
+)
 
 func newStutter() Block {
-	return &stutter{line: newLine(1), round: 99, dry: signal.Smooth{Value: 0.5}, wet: signal.Smooth{Value: 0.5}}
+	return &stutter{line: newLine(1), recent: signal.NewLine(recent), strokes: newStrokes(), round: 99, since: edge,
+		dry: signal.Smooth{Value: 0.5}, wet: signal.Smooth{Value: 0.5}}
 }
 
 func (s *stutter) Process(samples, knobs []float32, context *Context) {
@@ -52,23 +64,39 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 	mix := knobs[6] / 100
 	dry, wet := s.levels(mix)
 	for i, in := range samples {
-		if s.quiet++; in > 0.003 || in < -0.003 {
-			if s.quiet > s.length*(last+1) {
-				s.at, s.round = s.length, 99
+		s.strokes.next(in)
+		struck := s.onsets != s.strokes.onsets
+		s.onsets = s.strokes.onsets
+		switch {
+		case struck && s.round == 0 && (s.rests || s.at < s.open-edge):
+			// it is heard already, so only the slice starts again
+			if s.rests = false; s.late {
+				s.at = min(s.at, edge)
+			} else {
+				s.at = min(s.at, recent)
 			}
-			s.quiet = 0
-		}
-		if s.at >= s.length {
-			if s.at, s.round = 0, s.round+1; s.round > last {
-				s.round = 0
-			}
+		case struck:
+			// nothing may come late beside the dry sound
+			s.at, s.round, s.rests, s.late = 0, 0, false, mix == 1
 			s.start(length, knobs)
 			dry, wet = s.levels(mix)
+		case s.at >= s.length:
+			s.rests = s.round == 0 && s.loud <= max(0.03*s.top, 0.001)
+			if s.round++; s.rests || s.round > last {
+				s.round = 0
+			}
+			s.at, s.late = 0, false
+			s.start(length, knobs)
+			dry, wet = s.levels(mix)
+		}
+		if old := s.recent.Process(in); s.late {
+			in = old
 		}
 		output := in
 		if s.round == 0 {
 			s.line.Write(in)
 			s.slice = s.at + 1
+			s.loud = max(s.loud, in, -in)
 		} else {
 			from := float32(s.at%s.long) * s.speed
 			if s.speed < 0 {
@@ -80,9 +108,19 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 		if s.swells {
 			output *= 1.6 * float32(n) / float32(s.open)
 		}
-		output *= s.level * curve(min(float32(max(min(n, s.open-n, s.length-s.at), 0))/edge, 1))
+		if !s.rests {
+			output *= s.level * curve(min(float32(max(min(n, s.open-n, s.length-s.at), 0))/edge, 1))
+		}
+		if struck {
+			s.step, s.since = s.last-output, 0
+		}
+		if s.since < edge {
+			output += s.step * curve(1-float32(s.since)/edge)
+			s.since++
+		}
+		s.last = output
 		s.at++
-		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*signal.Bound(output)
+		samples[i] = overlapping(s.dry.Next(dry)*in, s.wet.Next(wet)*output)
 	}
 }
 
@@ -101,10 +139,14 @@ func (s *stutter) start(length int, knobs []float32) {
 	if s.round == 0 || length < s.length {
 		s.length = length
 	}
+	if s.round == 0 {
+		s.top = max(s.top*signal.Exp2(-0.25*float32(s.length)/Rate), s.loud)
+		s.loud = 0
+	}
 	s.long, s.speed, s.swells = s.length, 1, false
 	s.level = float32(math.Pow(1-float64(knobs[5]/100), float64(s.round)))
 	if s.round > 0 {
-		s.level *= 1.5 // it is cut short
+		s.level *= 1.35 // it is cut short
 		switch choice(knobs[2], 4) {
 		case 1:
 			s.speed, s.swells = -1, true

@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(300, 72, 65,
+	parameters := echoKnobs(300, 83, 65,
 		Parameter{Name: "distance", Title: "Distance", Unit: "%", Min: 20, Max: 100, Default: 60},
 		percentKnob("wobble", "Wobble", 0, 75),
 		percentKnob("oil", "Oil", 0, 65),
@@ -52,7 +52,6 @@ func (o *oilCan) Process(samples, knobs []float32, context *Context) {
 	if o.asleep(samples, samples, knobs, context) {
 		return
 	}
-	o.time = min(o.time, Rate)
 	distance, oil := knobs[4]/100, knobs[6]/100
 	if o.wiper.Value == 0 {
 		o.wiper.Value = distance
@@ -78,7 +77,7 @@ func (o *oilCan) Process(samples, knobs []float32, context *Context) {
 		o.line.Write(0.7 * signal.Tanh(charge/0.7))
 		output, _, _ = o.dull.Process(output)
 		_, _, output = o.thin.Process(output)
-		samples[i] = o.mix(in, 1.05*output)
+		samples[i] = o.mix(in, 0.92*output)
 	}
 	o.update(len(samples))
 }

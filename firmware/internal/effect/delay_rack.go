@@ -15,12 +15,16 @@ func init() {
 		New:   func() Block { return wide(newRackDelay()) }, Parameters: parameters})
 }
 
+// rackLate is how far behind the two doubles of each side come, in frames.
+var rackLate = [2][2]float32{{0.05 * Rate, 0.13 * Rate}, {0.08 * Rate, 0.17 * Rate}}
+
 // rackDelay is an early digital delay of a studio. Its time is swept by a triangle, or
 // by how hard one plays, which bends each repeat a little further out of tune. The
 // square and the random wave move its clock: what was written at one speed and is
-// read at another is out of tune by a step, until all of it has been read. The sides
-// go against each other, the right one up to 50 ms behind, and each jack plays some of the
-// other side: together they shimmer as a chorus. Its converters are all glass.
+// read at another is out of tune by a step, until all of it has been read. Spread doubles
+// each repeat: over the one that is in time comes a second, behind it and bent the other
+// way, from the other side and at another distance in each jack. Together they shimmer
+// as a chorus. Its converters are all glass.
 type rackDelay struct {
 	echo
 	cuts       [2]cuts
@@ -35,8 +39,7 @@ type rackDelay struct {
 	speed      float32       // of the clock now, from -1 to 1
 	bend       [2]float32    // frames
 	air        [2]signal.Section
-	over       signal.Smooth // from each side to the other
-	behind     signal.Smooth // of the right side
+	over       signal.Smooth // how loud the doubles are
 }
 
 func newRackDelay() *rackDelay {
@@ -89,7 +92,7 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 		at := r.reel.next(r.time, 0.2)
 		r.speed += 0.004 * (to - r.speed)
 		r.clock.Write(r.speed)
-		for side, part := range [2]float32{1, 1 - 2*spread} {
+		for side, part := range [2]float32{1, -1} {
 			bend := &r.bend[side]
 			if wave == 1 || wave == 2 {
 				step := 0.5 * semitone * deep * part
@@ -100,19 +103,19 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 				*bend += min(max(0.0012*(depth*(1+to*part)-*bend), -most), most)
 			}
 		}
-		a, b := ago(r.lines[0], at+r.bend[0]), ago(r.lines[1], at+r.bend[1])
-		late := ago(r.lines[1], at+r.bend[1]+0.05*Rate*follow(&r.behind, spread)) // but not in the loop, which keeps time
+		a, b := ago(r.lines[0], at+r.bend[0]), ago(r.lines[1], at+r.bend[0])
+		over := r.over.Next(spread)
+		own, double := 0.7-0.45*over, 1.05*over
+		wetLeft[i] = own*a + double*(ago(r.lines[1], at+r.bend[1]+rackLate[0][0])+ago(r.lines[0], at+r.bend[1]+rackLate[0][1]))
+		wetRight[i] = own*b + double*(ago(r.lines[0], at+r.bend[1]+rackLate[1][0])+ago(r.lines[1], at+r.bend[1]+rackLate[1][1]))
 		back := r.back()
 		r.lines[0].Write(signal.Bound(r.cuts[0].cut(left[i] + back*a)))
 		r.lines[1].Write(signal.Bound(r.cuts[1].cut(right[i] + back*b)))
-		wetLeft[i], wetRight[i] = a, late
 	}
 	signal.Filter(wetLeft[:len(left)], &r.air[0])
 	signal.Filter(wetRight[:len(left)], &r.air[1])
 	for i := range left {
-		over := r.over.Next(spread)
-		own, other := 0.95-0.2*over, 0.65*over
-		left[i], right[i] = r.mixStereo(left[i], right[i], own*wetLeft[i]+other*wetRight[i], own*wetRight[i]-other*wetLeft[i]) // turned over, so that the jacks stay apart
+		left[i], right[i] = r.mixStereo(left[i], right[i], wetLeft[i], wetRight[i])
 	}
 	r.update(len(left))
 }

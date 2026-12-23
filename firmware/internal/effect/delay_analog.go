@@ -7,10 +7,10 @@ import (
 )
 
 func init() {
-	parameters := echoKnobs(380, 66, 66, cutKnobs(40, 1500,
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 36, Default: 8},
+	parameters := echoKnobs(340, 80, 68, cutKnobs(40, 1500,
+		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 36, Default: 12},
 		sweepRate(0.1, 8, 0.6),
-		percentKnob("depth", "Depth", 0, 45),
+		percentKnob("depth", "Depth", 0, 55),
 	)...)
 	parameters[2].Max = 120 // past 100 it sings on its own
 	parameters[5].Min, parameters[5].Max = 500, 8000
@@ -34,6 +34,7 @@ type analog struct {
 	oscillator   oscillator
 	depth, bend  signal.Smooth
 	preamplifier preamplifier
+	rasp         rasp
 	still        signal.OffsetBlocker
 }
 
@@ -42,9 +43,10 @@ const quietest = 0.01
 
 func newAnalog() Block {
 	analog := &analog{line: newLine(1), oscillator: newOscillator(0.8), preamplifier: newPreamplifier(0)}
+	analog.restraint.most = 0.6
 	analog.press.Times(0.004, 0.06)
 	analog.let.Times(0.004, 0.06)
-	analog.warm.Set(signal.LowShelf.At(320, 0.7, 6))
+	analog.warm.Set(signal.LowShelf.At(320, 0.7, 9))
 	return analog
 }
 
@@ -57,7 +59,8 @@ func (a *analog) Process(samples, knobs []float32, context *Context) {
 	a.tune(knobs[4], min(knobs[5]*clock, 12000))
 	top := 1.3 * a.most.frequency
 	a.steep[1].Tune(top, 0.6)
-	driven, depth := a.preamplifier.drive(samples, signal.Gain(knobs[6])), knobs[8]*knobs[8]/10000
+	gain, depth := signal.Gain(knobs[6]), knobs[8]*knobs[8]/10000
+	driven := a.preamplifier.drive(samples, gain)
 	bend := depth * min(0.15*a.reel.at, 0.016*Rate/max(knobs[7], 0.7))
 	wet := a.warmed[:len(samples)]
 	for i := range samples {
@@ -83,7 +86,7 @@ func (a *analog) Process(samples, knobs []float32, context *Context) {
 	}
 	signal.Filter(wet, &a.warm)
 	for i, y := range wet {
-		samples[i] = a.mix(samples[i], 0.68*y)
+		samples[i] = a.mix(samples[i], 0.4*a.rasp.next(y, gain))
 	}
 	a.update(len(samples))
 }

@@ -7,7 +7,7 @@ func init() {
 		About: "Waits while you play, then floods the gap with repeats",
 		New:   newDucking, Parameters: echoKnobs(310, 80, 60, cutKnobs(80, 7000,
 			percentKnob("duck", "Duck", 0, 90),
-			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -48, Max: -12, Default: -38},
+			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -20, Max: -3, Default: -10},
 			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 50, Max: 6000, Default: 150, Log: true},
 		)...)})
 }
@@ -24,9 +24,6 @@ type ducking struct {
 	down  float32 // from 0 to 1
 	duck  signal.Smooth
 }
-
-// duckingLevel makes up for the repeats, which are as loud as the guitar in a gap.
-const duckingLevel = 0.95
 
 func newDucking() Block {
 	ducking := &ducking{lines: [2]*signal.Delay{newLine(1), newLine(1)}, top: -20}
@@ -47,34 +44,37 @@ func (d *ducking) play(sides [][]float32, knobs []float32, context *Context) {
 	if d.asleep(left, right, knobs, context) {
 		return
 	}
-	// the repeats are down while someone plays, so the dry sound has to stay as loud
-	d.wetTo, d.dryTo = balance(knobs[3])
 	for s := range sides {
 		d.head[s].aim(d.time)
 		d.cuts[s].tune(knobs[4], knobs[5])
 	}
-	depth := knobs[6] / 100
+	depth := sqrt(knobs[6] / 100)
 	fall := float32(len(left)) / Rate / 4 // 1.5 dB a second
 	d.top -= fall
 	attack, release := float32(1.0/(0.005*Rate)), 1000/(knobs[8]*Rate)
 	for i := range left {
 		level := signal.Log2(d.level.Next(max(left[i], -left[i], right[i], -right[i])) + 1e-6)
 		d.top = max(d.top, level)
-		// all the way down 18 dB above the threshold and within some decibels of the loudest, more for a
-		// deeper duck
-		over := min(max(min((6.02*level-knobs[7])/18, (6.02*(level-d.top)+6+5*depth)/4), 0), 1)
+		// the threshold counts from the loudest of late, so that a soft guitar ducks as
+		// much; noise does not
+		over := min(max(min(6.02*(level-d.top)-knobs[7], 6.02*level+60)/9, 0), 1)
 		if over > d.down {
 			d.down += attack * (over - d.down)
 		} else {
 			d.down += release * (over - d.down)
 		}
-		duck, back := 1-d.duck.Next(depth)*d.down, d.back()
-		dry, wet := d.dry.Next(d.dryTo), 1.3*d.wet.Next(d.wetTo)
+		deep, back := d.duck.Next(depth), d.back()
+		duck := (1 + 0.55*deep) * (1 - deep*d.down)
+		var wet [2]float32
 		for s, samples := range sides {
 			y := d.head[s].read(d.lines[s])
 			d.lines[s].Write(signal.Bound(d.cuts[s].cut(samples[i] + back*y)))
-			d.loud = max(d.loud, y, -y)
-			samples[i] = duckingLevel * (dry*samples[i] + wet*overlapping(duck*y))
+			wet[s] = duck * y
+		}
+		if len(sides) == 1 {
+			left[i] = d.mix(left[i], wet[0])
+		} else {
+			left[i], right[i] = d.mixStereo(left[i], right[i], wet[0], wet[1])
 		}
 	}
 	d.update(len(left))

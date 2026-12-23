@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "delay", Title: "Digital Delay", Group: "delay",
 		About:      "Pristine repeats, each as bright and as full as you played",
 		New:        newDelay,
-		Parameters: echoKnobs(450, 50, 52, cutKnobs(20, 20000)...)})
+		Parameters: echoKnobs(450, 50, 58, cutKnobs(20, 20000)...)})
 }
 
 // delay repeats the sound as it was. A new time comes in by a crossfade, so

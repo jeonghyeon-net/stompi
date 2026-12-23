@@ -84,6 +84,7 @@ func init() {
 	setup("analog", "rate", map[string]float32{"depth": 100})
 	setup("dream", "rate", map[string]float32{"depth": 60})
 	setup("dual", "cross", map[string]float32{"feedback": 60})
+	setup("stutter", "repeats", map[string]float32{"time": 40}) // the test sound is short
 	setup("low-fidelity-delay", "bits", map[string]float32{"rate": 24000})
 }
 
@@ -165,8 +166,8 @@ func TestDelayFeedbackStaysBounded(t *testing.T) {
 	}
 }
 
-// A mix may change how loud a guitar is by 2 dB at most, and below 100 % of feedback
-// the repeats fade, with any number of heads.
+// Up to a mix of 60 % the dry sound stays, so a guitar may get louder by 3 dB, but hardly
+// softer. Below 100 % of feedback the repeats fade, with any number of heads.
 func TestDelaysKeepTheLoudness(t *testing.T) {
 	in := guitar(6, 110, 82.4, 146.8, 196, 123.5, 98)
 	for i := range in {
@@ -185,7 +186,7 @@ func TestDelaysKeepTheLoudness(t *testing.T) {
 				continue // its repeats stay down while someone plays
 			}
 			out := playWith(kind, kind.New(), in, 120, map[string]float32{"mix": mix})
-			if decibels := 10 * math.Log10(power(out)/power(in)); math.Abs(decibels) > map[bool]float64{true: 4, false: 2}[name == "analog"] { // dark repeats weigh less
+			if decibels := 10 * math.Log10(power(out)/power(in)); decibels < -2 || decibels > 3 {
 				t.Errorf("%s with a mix of %.0f %% changes the loudness by %+.1f dB", name, mix, decibels)
 			}
 		}
@@ -206,13 +207,65 @@ func TestDelaysKeepTheLoudness(t *testing.T) {
 	}
 }
 
+// A new time may cut into a long stretch of the reverse delay, but not make it click.
+func TestReverseChangesItsTime(t *testing.T) {
+	in, kind := sine(165, 0.25, 9*Rate), Find("reverse")
+	for _, sync := range []string{"1/8", "1/16"} {
+		out := play(kind.New(), kind, in, func(frame int, knobs []float32) {
+			if knobs[knobIndex(kind, "sync")] = noteIndex("1/1"); frame > 5*Rate {
+				knobs[knobIndex(kind, "sync")] = noteIndex(sync)
+			}
+		})
+		if rough := roughness(out[4*Rate:]); rough > 0.002 {
+			t.Errorf("from 1/1 to %s it makes a roughness of %.4f", sync, rough)
+		}
+	}
+}
+
+// Every one of many quick notes is heard in the stutter, at once and as loud as it was.
+func TestStutterHearsEveryNote(t *testing.T) {
+	const length = Rate / 4
+	in := make([]float32, 0, 32*length)
+	for i := range 32 {
+		in = append(in, strum(0.25, 196*math.Exp2(float64(i*5%12)/12))[:length]...)
+	}
+	for _, gain := range []float32{0.35, 1} {
+		quiet := slices.Clone(in)
+		for i := range quiet {
+			quiet[i] *= gain
+		}
+		out := playWith(Find("stutter"), newStutter(), quiet, 120, nil)
+		for i := range 32 {
+			at := float64(i) / 4
+			start, whole := energy(out, at, at+0.06)/energy(quiet, at, at+0.06), energy(out, at, at+0.25)/energy(quiet, at, at+0.25)
+			if start < 0.5 || whole < 0.25 || whole > 4 {
+				t.Errorf("note %d starts %.1f dB louder and is %.1f dB louder", i, 10*math.Log10(start), 10*math.Log10(whole))
+			}
+		}
+	}
+}
+
+// The repeats of the ducking delay are as far down for a soft guitar as for a loud one.
+func TestDuckingFollowsTheGuitar(t *testing.T) {
+	for _, gain := range []float64{0.35, 1, 2.8} {
+		in := sine(220, 0.15*gain, Rate)
+		level := func(duck float32) float64 {
+			out := playWith(Find("ducking"), newDucking(), in, 120, map[string]float32{"mix": 100, "duck": duck})
+			return energy(out, 0.5, 1)
+		}
+		if down := 10 * math.Log10(level(90)/level(0)); down > -15 {
+			t.Errorf("with a gain of %v the repeats are %.1f dB louder while someone plays", gain, down)
+		}
+	}
+}
+
 // Past 100 % the analog delay and the tape sing on, by themselves, for as long
-// as they are fed, at a level that an amp can take.
+// as they are fed, about as loud as the guitar was.
 func TestDelaysSing(t *testing.T) {
 	in := append(guitar(1, 110), make([]float32, 4*Rate)...)
 	for _, name := range []string{"analog", "tape"} {
 		out := playWith(Find(name), Find(name).New(), in, 120, map[string]float32{"feedback": 120, "mix": 100})
-		if p := peak(out[4*Rate:]); p < 0.1 || p > 1 {
+		if p := peak(out[4*Rate:]); p < 0.06 || p > 0.5 {
 			t.Errorf("%s sings at %.2f", name, p)
 		}
 	}
@@ -239,7 +292,7 @@ func TestDelayPatterns(t *testing.T) {
 		left, right []int
 	}{
 		{"ping-pong", map[string]float32{"time": 200, "width": 100, "feedback": 70}, []int{200, 600}, []int{400, 800}},
-		{"ping-pong", map[string]float32{"time": 200, "width": 0, "feedback": 70}, []int{200, 600}, []int{200, 600}},
+		{"ping-pong", map[string]float32{"time": 200, "width": 0, "feedback": 70}, []int{200, 400, 600}, []int{200, 400, 600}},
 	} {
 		test.set["mix"] = 100
 		if i := knobIndex(Find(test.name), "high"); i >= 0 {

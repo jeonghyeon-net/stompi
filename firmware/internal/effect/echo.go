@@ -56,6 +56,8 @@ type echo struct {
 	feedback, wet, dry signal.Smooth
 	silent             int     // frames since the last sound came in
 	loud               float32 // the most that was heard of the repeats
+	came, repeated     float32 // power of the guitar and of the repeats in this block
+	restraint          restraint
 	started            bool
 }
 
@@ -76,9 +78,12 @@ func (e *echo) asleep(left, right, knobs []float32, context *Context) bool {
 		// down to a loss of 60 dB in 10 s, and more for what a loop adds
 		e.gain = min(e.gain, 1.2+late*(0.75*signal.Exp2(-9.966*e.time/(10*Rate))-1.2))
 	}
-	e.dryTo, e.wetTo = equal(knobs[3] / 100)
+	e.wetTo, e.dryTo = balance(knobs[3])
 	if !e.started {
-		e.started = true
+		e.started, e.restraint.press = true, 1
+		if e.restraint.most == 0 {
+			e.restraint.most = 2
+		}
 		e.feedback.Value, e.wet.Value, e.dry.Value = e.gain, e.wetTo, e.dryTo
 	}
 	return false
@@ -127,37 +132,76 @@ func (a *preamplifier) drive(samples []float32, gain float32) []float32 {
 	return driven
 }
 
+// rasp bends what comes out of a driven delay, where no filter dulls it again.
+type rasp struct{ drive signal.Smooth }
+
+func (r *rasp) next(sample, gain float32) float32 {
+	drive := r.drive.Next(0.6 * sqrt(gain))
+	return signal.Tanh(drive*sample) / sqrt(max(drive, 0.1))
+}
+
 // back returns the gain of the feedback, a frame on.
 func (e *echo) back() float32 { return e.feedback.Next(e.gain) }
 
 // mix returns a frame of the sound with its repeats.
 func (e *echo) mix(in, output float32) float32 {
 	e.loud = max(e.loud, output, -output)
-	return e.dry.Next(e.dryTo)*in + e.wet.Next(e.wetTo)*overlapping(output)
+	e.came += in * in
+	e.repeated += output * output
+	return overlapping(e.dry.Next(e.dryTo)*in, e.wet.Next(e.wetTo*e.restraint.press)*output)
 }
 
 // mixStereo is mix for both sides.
 func (e *echo) mixStereo(left, right, wetLeft, wetRight float32) (float32, float32) {
 	e.loud = max(e.loud, wetLeft, -wetLeft, wetRight, -wetRight)
-	dry, wet := e.dry.Next(e.dryTo), e.wet.Next(e.wetTo)
-	return dry*left + wet*overlapping(wetLeft), dry*right + wet*overlapping(wetRight)
+	e.came += 0.5 * (left*left + right*right)
+	e.repeated += 0.5 * (wetLeft*wetLeft + wetRight*wetRight)
+	dry, wet := e.dry.Next(e.dryTo), e.wet.Next(e.wetTo*e.restraint.press)
+	return overlapping(dry*left, wet*wetLeft), overlapping(dry*right, wet*wetRight)
 }
 
-// overlapping leaves repeats alone up to 4 dB below full scale and bends what is louder, where many
-// fall on one another.
-func overlapping(sample float32) float32 {
-	const free, room = 0.6, 0.2
-	if sample > free {
-		return free + room*signal.Tanh((sample-free)/room)
+// overlapping adds repeats to the dry sound. It bends what is louder than 4 dB below
+// full scale, so that the sum stays 1 dB below it, or below a dry sound that is louder
+// than that on its own.
+func overlapping(dry, wet float32) float32 {
+	scale := max(1, dry, -dry)
+	free, room := 0.6*scale, 0.28*scale
+	sum := dry + wet
+	if sum > free {
+		return free + room*signal.Tanh((sum-free)/room)
 	}
-	if sample < -free {
-		return room*signal.Tanh((sample+free)/room) - free
+	if sum < -free {
+		return room*signal.Tanh((sum+free)/room) - free
 	}
-	return sample
+	return sum
 }
 
 // update ends a block of frames. After 10 s no head finds anything but silence.
-func (e *echo) update(frames int) { e.rest.update(e.loud, frames, 10*Rate) }
+func (e *echo) update(frames int) {
+	e.restraint.follow(e.came, e.wetTo*e.wetTo*e.repeated, e.in > 0.002, frames)
+	e.came, e.repeated = 0, 0
+	e.rest.update(e.loud, frames, 10*Rate)
+}
+
+// restraint keeps repeats that pile up from getting much louder than the guitar was of late.
+type restraint struct {
+	most         float32 // their power, as a multiple of that of the guitar
+	came, stayed float32
+	press        float32 // the gain that the repeats need
+}
+
+func (r *restraint) follow(came, stayed float32, playing bool, frames int) {
+	part := float32(frames) / (0.3 * Rate)
+	r.stayed += part * (stayed - r.stayed)
+	if came > r.came {
+		r.came += part * (came - r.came)
+	} else if playing {
+		r.came += part / 60 * (came - r.came)
+	}
+	if r.press = 1; r.stayed > r.most*r.came {
+		r.press = sqrt(r.most * r.came / r.stayed)
+	}
+}
 
 // tuned follows the knob of a frequency, a block of frames at a time, evenly in
 // octaves.

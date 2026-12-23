@@ -65,7 +65,7 @@ func (f *lowFidelity) Process(samples, knobs []float32, context *Context) {
 		}
 		soft, _, _ = f.soft[1].Process(f.held)
 		f.line.Write(signal.Bound(soft))
-		samples[i] = f.mix(in, 1.7*f.still.Process(output*(1-min(1.8*max(sway, 0), 1))))
+		samples[i] = f.mix(in, 1.7*f.still.Process(output*(1-min(1.5*max(sway, 0), 0.7))))
 	}
 	f.update(len(samples))
 }

@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(480, 68, 64, cutKnobs(100, 5000,
+	parameters := echoKnobs(480, 78, 65, cutKnobs(100, 5000,
 		switchKnob("heads", "Heads", 0, "one", "halves", "gallop", "thirds", "quarters"),
 		percentKnob("wow", "Wow", 0, 50),
 		percentKnob("flutter", "Flutter", 0, 22),
@@ -44,6 +44,7 @@ type tape struct {
 	drift, drops       drift
 	wow, flutter, worn signal.Smooth
 	preamplifier       preamplifier
+	rasp               rasp
 	dull               [2]signal.OnePole
 	age                tuned
 	bump               signal.Section
@@ -53,6 +54,7 @@ type tape struct {
 
 func newTape() Block {
 	tape := &tape{line: newLine(1), drift: drift{seed: 1}, drops: drift{seed: 7}, preamplifier: newPreamplifier(0.2)}
+	tape.restraint.most = 0.38 // as loud for a soft guitar as for a loud one
 	tape.bump.Set(signal.Bell.At(130, 0.8, 5))
 	return tape
 }
@@ -68,7 +70,8 @@ func (t *tape) Process(samples, knobs []float32, context *Context) {
 	for i := range t.dull {
 		t.dull[i].Tune(frequency)
 	}
-	driven := t.preamplifier.drive(samples, signal.Gain(knobs[10]))
+	gain := signal.Gain(knobs[10])
+	driven := t.preamplifier.drive(samples, gain)
 	out := t.out[:len(samples)]
 	for i := range samples {
 		wowed, fluttered := follow(&t.wow, wow), follow(&t.flutter, flutter)
@@ -98,7 +101,7 @@ func (t *tape) Process(samples, knobs []float32, context *Context) {
 	}
 	signal.Filter(out, &t.bump)
 	for i, y := range out {
-		samples[i] = t.mix(samples[i], 0.75*t.still.Process(y))
+		samples[i] = t.mix(samples[i], 0.54*t.rasp.next(t.still.Process(y), gain))
 	}
 	t.update(len(samples))
 }

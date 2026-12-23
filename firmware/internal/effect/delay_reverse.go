@@ -49,6 +49,10 @@ func (r *reverse) Process(samples, knobs []float32, context *Context) {
 		if r.left == 0 {
 			r.left = int(r.time)
 			fade := max(int(r.time*knobs[6]/100), min(Rate/200, r.left/2))
+			// the other head has to be silent when its turn comes again
+			if last := &r.heads[r.turn]; last.length-last.at > r.left {
+				last.length, last.fade = last.at+r.left, r.left
+			}
 			r.turn = 1 - r.turn
 			r.heads[r.turn] = back{length: r.left + fade, fade: fade}
 		}
