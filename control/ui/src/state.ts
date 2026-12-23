@@ -24,7 +24,7 @@ export const debug = createClient(Debug, transport);
 
 export const [unknown, setUnknown] = createSignal(false);
 export const [catalog, setCatalog] = createSignal<Catalog>();
-type Toast = { text: string; undo?: () => void };
+type Toast = { text: string; run?: () => void; label: string };
 export const [toast, setToast] = createSignal<Toast>();
 
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -155,15 +155,24 @@ export const wifiState = watch((signal) => wifi.watch({}, { signal }));
 export const tunerState = watch((signal) => tuner.watch({}, { signal }));
 export const updateState = watch((signal) => update.watch({}, { signal }));
 
-let shown = 0;
-export function say(text: string, undo?: () => void) {
-  setToast({ text, undo });
-  const mine = ++shown;
-  setTimeout(() => mine === shown && setToast(), undo ? 7000 : 4000);
+const undo = "Undo";
+let leaving: ReturnType<typeof setTimeout>;
+/** Leaves the message that shows for as long as if it were new. */
+export function linger() {
+  clearTimeout(leaving);
+  leaving = setTimeout(() => setToast(), toast()?.run ? 7000 : 4000);
+}
+/** Says something, with a button for what can be done about it. */
+export function say(text: string, run?: () => void, label = undo) {
+  setToast({ text, run, label });
+  linger();
 }
 
+const undoes = (toast?: Toast) => !!toast?.run && toast.label === undo;
 /** What could be undone belongs to a board that is about to go. */
-export const settle = () => setToast((last) => (last?.undo ? undefined : last));
+export const settle = () => setToast((last) => (undoes(last) ? undefined : last));
+/** Something opens where messages lie: only what can be undone stays. */
+export const hush = () => setToast((last) => (undoes(last) ? last : undefined));
 
 /** What went wrong, for somebody who plays the guitar. */
 export function reason(problem: unknown) {

@@ -2,10 +2,10 @@ import { createEffect, createRoot, createSignal, For, on, onCleanup, onMount, Sh
 import { Strip } from "./gear";
 import { Icon } from "./icons";
 import { setTab } from "./layers";
-import { face, faces } from "./look";
+import { called, face, faces } from "./look";
 import { type Action, Away, askOf, Missing, name, PedalSheet, Search } from "./parts";
 import { createSorting, news } from "./sorting";
-import { act, library, presetName, rig, rigState, say, settle, throttle } from "./state";
+import { act, library, linger, presetName, rig, rigState, say, settle, throttle, toast } from "./state";
 import { drop, kept, put } from "./store";
 import { chain, limit } from "./turn";
 import "./presets.css";
@@ -118,19 +118,42 @@ export function step(by: 1 | -1, live: boolean) {
   const to = near(by);
   if (to === undefined || to === playing()) return;
   if (rigState()?.changed && !live) return load(to);
-  settle();
   if (playing() < 0 && chain.length) {
-    const lost = chain.map(kept);
-    say("New board was not saved.", () => rebuild(lost));
-  }
+    offerBack(returning ?? chain.map((block) => ({ ...kept(block), title: called(block) })));
+  } else if (lostBoard && lostBoard === toast()) linger();
+  else settle();
   setWanted(to);
   jump(to);
 }
 
-async function rebuild(blocks: ReturnType<typeof kept>[]) {
+type Lost = ReturnType<typeof kept> & { title: string };
+let lostBoard: ReturnType<typeof toast>; // the message that brings one back
+let returning: Lost[] | undefined; // on their way back
+function offerBack(blocks: Lost[]) {
+  say("New board was not saved.", () => rebuild(blocks));
+  lostBoard = toast();
+}
+createRoot(() =>
+  // what is changed now is another board, which the one before must not take away
+  createEffect(
+    () => rigState()?.changed && current() >= 0 && wanted() === undefined && toast() === lostBoard && settle(),
+  ),
+);
+
+/** Brings a board back that was never saved, unless another one is wanted meanwhile. */
+async function rebuild(blocks: Lost[]) {
   while (wanted() !== undefined) await news(rigState);
-  if (!(await clear())) return;
-  for (const [place, block] of blocks.entries()) if (!(await put(block, place))) return;
+  if (!(await clear())) return offerBack(blocks);
+  returning = blocks;
+  const missing: string[] = [];
+  let place = 0;
+  for (const block of blocks) {
+    if (playing() >= 0) break;
+    if (await put(block, place)) place++;
+    else missing.push(block.title);
+  }
+  returning = undefined;
+  if (missing.length && playing() < 0) say(`${missing.join(", ")} did not come back.`);
 }
 
 /** Loads a preset and keeps it at the next free place too, to make another of it. */

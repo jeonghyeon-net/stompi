@@ -139,6 +139,7 @@
 }
 
 .says {
+  margin-top: 16px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -203,9 +204,43 @@
   font-size: var(--strong);
 }
 
-.silence[aria-pressed="true"] {
-  background: var(--text);
-  color: var(--background);
+.silence[aria-pressed="true"] .icon {
+  color: var(--accent);
+}
+
+/* On a tablet it is read from as far as a phone is from near. */
+@media (width >= 700px) {
+  .meter {
+    max-width: 620px;
+  }
+
+  .says {
+    margin-top: 28px;
+  }
+
+  .says b {
+    font-size: var(--display);
+  }
+
+  .says p {
+    font-size: var(--title);
+  }
+
+  .note {
+    max-width: 620px;
+  }
+
+  .note b {
+    font-size: min(32vh, 50vw);
+  }
+
+  .arrow {
+    width: 72px;
+  }
+
+  .settings {
+    max-width: 620px;
+  }
 }
 
 /* The word is enough. */

@@ -14,6 +14,12 @@ export const news = (state: () => unknown) =>
     }).finally(forget),
   );
 
+/** Waits for the news that something is so, for some seconds at most. */
+export async function until(state: () => unknown, so: () => unknown) {
+  const end = performance.now() + 5000;
+  while (!so() && performance.now() < end) await news(state);
+}
+
 /** Lets a finger that holds an item move it among the others, which make room for it. */
 export function createSorting(list: {
   items: () => number[];

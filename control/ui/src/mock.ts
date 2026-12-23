@@ -277,12 +277,15 @@ export const transport = createRouterTransport(
       },
       watchLibrary: () => stream(() => ({ presets, files, gear, free: 31_200_000_000n, total: 31_900_000_000n })),
       kinds: async () => ({ kinds }),
-      add: (request) =>
-        edit(() =>
+      add: (request) => {
+        if (states.has("picky") && request.kind === "chorus")
+          throw new ConnectError("no room for a chorus", Code.FailedPrecondition);
+        return edit(() =>
           request.replace
             ? rig.chain.splice(find(request.replace), 1, block(request.kind, {}, true, request.file))
             : rig.chain.splice(request.place, 0, block(request.kind, {}, true, request.file)),
-        ),
+        );
+      },
       remove: (request) => edit(() => rig.chain.splice(find(request.id), 1)),
       move: (request) => edit(() => rig.chain.splice(request.place, 0, ...rig.chain.splice(find(request.id), 1))),
       switch: (request) =>

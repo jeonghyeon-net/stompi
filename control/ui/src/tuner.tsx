@@ -3,7 +3,7 @@ import { Stepper } from "./controls";
 import { Icon } from "./icons";
 import { farewell, layer, setTuning, stayAwake } from "./layers";
 import { away } from "./parts";
-import { ahead, setToast, tuner, tunerState } from "./state";
+import { ahead, hush, tuner, tunerState } from "./state";
 import "./tuner.css";
 
 const notes = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
@@ -34,7 +34,7 @@ export function Tuner() {
   );
   farewell(() => whole);
   stayAwake();
-  setToast(); // it would lie on what the tuner says
+  hush(); // it would lie on what the tuner says
   const heard = () => (tunerState()?.note ?? -1) >= 0;
   const cents = () => (heard() ? Math.max(-50, Math.min(50, tunerState()?.cents ?? 0)) : 0);
   // a little further out than in, so that it does not flicker at the edge
@@ -55,15 +55,6 @@ export function Tuner() {
         </button>
       </header>
       <Meter cents={cents()} />
-      <div class="note">
-        <Arrow />
-        <b>
-          {heard() ? name()[0] : "–"}
-          <sup>{heard() ? name().slice(1) : ""}</sup>
-          <sub>{heard() ? Math.floor((tunerState()?.note ?? 0) / 12) - 1 : ""}</sub>
-        </b>
-        <Arrow />
-      </div>
       <div class="says" role="status">
         <b>
           {
@@ -83,6 +74,15 @@ export function Tuner() {
               ? "One at a time, and let it ring"
               : away().text}
         </p>
+      </div>
+      <div class="note">
+        <Arrow />
+        <b>
+          {heard() ? name()[0] : "–"}
+          <sup>{heard() ? name().slice(1) : ""}</sup>
+          <sub>{heard() ? Math.floor((tunerState()?.note ?? 0) / 12) - 1 : ""}</sub>
+        </b>
+        <Arrow />
       </div>
       <div class="settings" inert={!tunerState()}>
         <Stepper

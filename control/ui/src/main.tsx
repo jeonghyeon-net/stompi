@@ -28,16 +28,16 @@ function Toast() {
   return (
     <div class="toast" ref={whole}>
       {now?.text}
-      <Show when={now?.undo}>
-        {(undo) => (
+      <Show when={now?.run}>
+        {(run) => (
           <button
             type="button"
             onClick={() => {
               setToast();
-              undo()();
+              run()();
             }}
           >
-            Undo
+            {now?.label}
           </button>
         )}
       </Show>
@@ -151,6 +151,8 @@ const App = () => (
       <Show when={toast()} keyed>
         <Toast />
       </Show>
+      {/* with a neighbor, a new message takes the place of the last one, and never of one that is leaving */}
+      <i hidden />
     </div>
   </>
 );
