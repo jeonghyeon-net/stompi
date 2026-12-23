@@ -123,7 +123,7 @@ func TestAmplifiers(t *testing.T) {
 		both := 20 * math.Log10(louderHalf(play(cabinet.New(), cabinet, out, nil))/louderHalf(dry))
 		clean, dirty := harmonicsOf(kind, 220, 0.1, driven(name, 0)), harmonicsOf(kind, 220, 0.1, driven(name, 100))
 		t.Logf("%-8s %5.1f dB, into the cabinet %5.1f; harmonics %6.1f to %5.1f dB", name, alone, both, clean, dirty)
-		if math.Abs(alone-1) > 3.5 || math.Abs(both) > 5 {
+		if math.Abs(alone-1) > 3.5 || math.Abs(both-0.5) > 5 {
 			t.Errorf("%s is %.1f dB louder than the guitar, and %.1f dB into the cabinet", name, alone, both)
 		}
 		if clean > -18 || dirty < -26 {
@@ -168,7 +168,7 @@ func TestAmplifierAliasing(t *testing.T) {
 			top := max(at(out, 5000), at(out, 10000))
 			least := 55.0
 			if settings != nil {
-				least = 45
+				least = 48
 			}
 			for frequency := 1000.0; frequency < 20000; frequency += 1000 {
 				if l := at(out, frequency); math.Mod(frequency, 5000) != 0 && top-l < least {

@@ -17,13 +17,13 @@ func init() {
 // cold that it cuts half of every wave off, and small capacitors keep the lows out.
 var hardRockAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
-		{gain: 4, low: 40, high: 16000, up: 1, down: 1.5, cathode: 0.7, below: 200},
-		{gain: 5, low: 60, high: 10000, up: 2, down: 0.25},
-		{gain: 5, low: 40, high: 14000, up: 1, down: 1.3},
+		{gain: 4, low: 40, high: 8000, up: 1, down: 1.5, cathode: 0.7, below: 200},
+		{gain: 5, low: 60, high: 7000, up: 2, down: 0.25},
+		{gain: 5, low: 40, high: 9000, up: 1, down: 1.3},
 	},
 	stack: &stackParts{220e3, 1e6, 22e3, 33e3, 470e-12, 22e-9, 22e-9}, after: 3,
-	sag: 0.008, recover: 0.08, low: 50, high: 2600, resonance: 105, voice: [3]float32{-10, -10, -6.5}, middle: 640, trim: -23.1,
-	face: [4]amplifierBell{{150, 0.8, 6}, {410, 1.1, -9}, {1800, 1.2, 10}, {3400, 0.9, 10}},
+	sag: 0.008, recover: 0.08, low: 50, high: 2600, resonance: 105, voice: [3]float32{-10, -10, -5}, middle: 630, trim: -23.0,
+	face: [4]amplifierBell{{150, 0.8, 6}, {410, 1.1, -9}, {1800, 1.3, 10}, {3400, 0.9, 10}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.LowShelf, 200, 0.7071, 0.2*(knobs[1]-50))
 		amplifier.front[1].aim(signal.Bell, 650, 0.7071, 0.08*(knobs[2]-65))
@@ -31,6 +31,6 @@ var hardRockAmplifier = amplifierCircuit{
 		amplifier.equalizer(knobs[1], knobs[2], knobs[3])
 		amplifier.presence(0.3*(knobs[4]-45) + 0.1*(knobs[3]-55))
 		return amplifierSettings{gain: taper(knobs[0], -26, 20), bright: taper(knobs[0], -14, 22), corner: 700, drive: amplifier.master(knobs[5], -16, 20),
-			sag: 0.2, depth: 0.2 + 2*knobs[5]/100, level: knobs[6] + levelled(knobs[0], 1.6, 1.2) + levelled(knobs[5], 11.3, -1.0)}
+			sag: 0.2, depth: 0.2 + 2*knobs[5]/100, level: knobs[6] + levelled(knobs[0], 1.8, 1.2) + levelled(knobs[5], 11.6, -1.1)}
 	},
 }

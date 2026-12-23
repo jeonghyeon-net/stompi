@@ -351,7 +351,7 @@ func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 }
 
 // sagging is how much a supply gives in at a knob from 0 to 100.
-func sagging(value float32) float32 { return value * (0.05 + 0.0008*value) }
+func sagging(value float32) float32 { return value * (0.1 + 0.0003*value) }
 
 // taper turns a knob from 0 to 100 into a gain between two levels in dB.
 func taper(value, least, most float32) float32 { return signal.Gain(between(value, least, most)) }

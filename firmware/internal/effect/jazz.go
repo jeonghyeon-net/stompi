@@ -20,14 +20,14 @@ var jazzAmplifier = amplifierCircuit{
 		{gain: 1, low: 10, high: 12000, up: 1.2, down: 1.2},
 		{gain: 3, low: 15, high: 12000, up: 0.4, down: 0.8},
 	},
-	sag: 0.01, recover: 0.1, low: 50, high: 4950, resonance: 85, voice: [3]float32{-5.5, 10, 0}, middle: 250, clean: true, trim: -12.5,
-	face: [4]amplifierBell{{160, 0.8, 7.5}, {240, 0.6, 9}, {600, 0.8, 1.5}, {3900, 1.5, 2}},
+	sag: 0.01, recover: 0.1, low: 50, high: 4900, resonance: 85, voice: [3]float32{-7.5, 10, -1}, middle: 250, clean: true, trim: -13.0,
+	face: [4]amplifierBell{{140, 1.5, 6.5}, {230, 1.0, 9.5}, {600, 1.0, 0}, {3800, 1.5, 2}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.Bell, 500, 0.7071, 0.05*(knobs[3]-55))
 		amplifier.equalizer(knobs[2], knobs[3], min(knobs[4]+60*knobs[1], 110))
 		amplifier.back[8].aim(signal.HighShelf, 900, 0.7071, 0.17*(knobs[4]-45)+5*knobs[1])
 		amplifier.presence(10*knobs[1] - 9 + 0.2*(knobs[4]-45))
 		return amplifierSettings{gain: taper(knobs[0], -17, 27), corner: 1500, drive: 2.4, sag: 0.38,
-			depth: 0.8, level: knobs[5] + 2.2*knobs[1] + levelled(knobs[0], 16.0, -3.7)}
+			depth: 0.8, level: knobs[5] + 2.2*knobs[1] + levelled(knobs[0], 16.0, -3.8)}
 	},
 }

@@ -29,6 +29,6 @@ var flipTopAmplifier = amplifierCircuit{
 		amplifier.back[0].aim(signal.LowShelf, 100, 0.5, 2+0.5*bass)
 		amplifier.back[1].aim(signal.HighShelf, 1500, 0.5, 0.5*treble)
 		amplifier.back[2].aim(signal.Bell, 320, 0.6, 10)
-		return amplifierSettings{gain: taper(knobs[0], -17, 16), drive: 1.6, bias: 0.3, sag: sagging(knobs[3]), depth: 0.8, level: knobs[4] + 0.03*(knobs[3]-50) + levelled(knobs[0], 13.2, -6.2)}
+		return amplifierSettings{gain: taper(knobs[0], -17, 16), drive: 1.6, bias: 0.3, sag: 1.5 * sagging(knobs[3]), depth: 0.8, level: knobs[4] + 0.03*(knobs[3]-50) + levelled(knobs[0], 13.2, -6.2)}
 	},
 }
