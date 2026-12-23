@@ -33,7 +33,7 @@ func newTube() Block {
 }
 
 func (t *tube) Process(samples, knobs []float32, _ *Context) {
-	t.body.aim(signal.Bell, 210, 0.7, 2+0.14*knobs[2])
+	t.body.aim(signal.Bell, 270, 0.7, 2+0.14*knobs[2])
 	t.top.aim(signal.LowPass, turned(knobs[2], 9000, 3900), 0.7071, 0)
 	t.tone.aim(signal.HighShelf, 1200, 0.5, 0.3*(knobs[3]-50))
 	t.part(samples, knobs)

@@ -31,7 +31,6 @@ type recorderDrive struct {
 func newRecorderDrive() Block {
 	recorder := &recorderDrive{coupling: pole(60, 1), between: pole(90, 4), crisp: pole(3000, 4), dull: pole(6000, 4), hiss: pole(2000, 1), strike: newStrike(0.2)}
 	recorder.pick.Times(0.004, 0.4)
-
 	return recorder
 }
 

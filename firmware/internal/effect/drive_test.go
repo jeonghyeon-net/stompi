@@ -223,9 +223,10 @@ func TestFace(t *testing.T) {
 func pickedString(frequency, seconds float64, bright bool) []float32 {
 	samples := make([]float32, int(seconds*Rate))
 	for n := 1.0; n*frequency < 7000 && n < 40; n++ {
-		level := math.Sin(math.Pi*0.28*n) / math.Pow(n, 1.3) / (1 + math.Pow(n*frequency/1800, 2))
+		dull := n * frequency / 1800
+		level := math.Sin(math.Pi*0.28*n) / math.Pow(n, 1.3) / (1 + dull*dull)
 		if bright {
-			level = 3 * math.Sin(math.Pi*0.13*n) * math.Abs(math.Sin(math.Pi*0.12*n)) / n / (1 + math.Pow(n*frequency/2500, 2))
+			level = 3 * math.Sin(math.Pi*0.13*n) * math.Abs(math.Sin(math.Pi*0.12*n)) / n / (1 + dull*dull/2)
 		}
 		for i := range samples {
 			t := float64(i) / Rate

@@ -27,7 +27,6 @@ type warmDrive struct {
 func newWarmDrive() Block {
 	warm := &warmDrive{coupling: pole(70, 1), between: pole(60, 4), dull: pole(2200, 4), strike: newStrike(0.05)}
 	warm.load.Times(0.004, 0.15)
-
 	return warm
 }
 

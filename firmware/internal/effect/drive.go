@@ -276,14 +276,13 @@ func (s *strike) next(sample float32) float32 {
 type lowest struct {
 	first, second, third signal.StateVariable
 	played, swing, speed float32 // the power of all, of what they leave, and of its slope
-	at, hertz            float32 // where they stand, also in log2
+	hertz, at            float32 // where they stand, and that as log2
 	before, after        touch
 	frame                int
 }
 
 func newLowest() lowest {
 	lowest := lowest{at: signal.Log2(500), before: newTouch(0.003, 0.05), after: newTouch(0.003, 0.05)}
-
 	lowest.tune()
 	return lowest
 }
