@@ -43,8 +43,8 @@ func (p *pulseFuzz) Process(samples, knobs []float32, _ *Context) {
 			p.closed += (1 - p.closed) / (0.25 * Rate)
 		}
 		// a part of the loudness, and a little more that a dying note does not reach
-		point := p.pinch.Next(knobs[1]/100) * (0.15 + 0.85*p.closed)
-		samples[i] = p.gain.Next(gain) * (value - point*(0.9*p.loud.next(value)+0.004))
+		point := p.pinch.Next(knobs[1] / 100)
+		samples[i] = p.gain.Next(gain) * (value - point*(0.9*(0.15+0.85*p.closed)*p.loud.next(value)+0.004))
 	}
 	values := p.up(samples)
 	p.first.Process(values)

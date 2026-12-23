@@ -7,7 +7,7 @@ func init() {
 		About: "A small wooden amp: chimes when you pick softly, barks when you dig in",
 		New:   newBlues,
 		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 70), percentKnob("touch", "Touch", 0, 80),
-			Parameter{Name: "body", Title: "Body", Unit: "dB", Min: -12, Max: 12, Default: 5}, percentKnob("tone", "Tone", 0, 70))})
+			Parameter{Name: "body", Title: "Body", Unit: "dB", Min: -12, Max: 12, Default: 5}, percentKnob("tone", "Tone", 0, 75))})
 }
 
 // blues is a small amp about to break up, in two uneven stages of little
@@ -32,8 +32,8 @@ func (b *blues) Process(samples, knobs []float32, _ *Context) {
 	b.body.aim(signal.LowShelf, 300, 0.7071, knobs[2])
 	b.tone.aim(signal.HighShelf, 1600, 0.6, (knobs[3]-50)*0.36)
 	b.box.aim(signal.Bell, 300, 1.2, 14)
-	b.scoop.aim(signal.Bell, 850, 0.7, -13)
-	b.top.aim(signal.LowPass, 7000, 0.7071, 0)
+	b.scoop.aim(signal.Bell, 800, 0.6, -14)
+	b.top.aim(signal.LowPass, 8500, 0.7071, 0)
 	b.part(samples, knobs)
 	gain := turned(knobs[0], 1.2, 50)
 	for i, v := range samples {

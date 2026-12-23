@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "fuzz", Title: "Sustain Fuzz", Group: "drive",
 		About:      "An endless wall of lows and sizzle with a canyon between them",
 		New:        newFuzz,
-		Parameters: driveParameters(percentKnob("fuzz", "Sustain", 0, 70), percentKnob("tone", "Tone", 0, 50), percentKnob("middles", "Middles", 0, 10))})
+		Parameters: driveParameters(percentKnob("fuzz", "Sustain", 0, 60), percentKnob("tone", "Tone", 0, 50), percentKnob("middles", "Middles", 0, 10))})
 }
 
 // fuzz is the wall of sound of four transistors, after the model in Yeh's
