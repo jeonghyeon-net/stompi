@@ -613,6 +613,26 @@
   }
 }
 
+/* Beside the presets on a tablet that stands */
+@container board (width < 560px) {
+  .board > .dock:not(.live) {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+  }
+
+  .dock:not(.live) > * {
+    grid-column: span 2;
+  }
+
+  .dock:not(.live) > .level {
+    grid-column: span 6;
+  }
+
+  .dock:not(.live) > :is(.tempo, .steps) {
+    grid-column: span 4;
+  }
+}
+
 /* One line for all of it */
 @container board (width >= 940px) {
   .board > .dock:not(.live) {

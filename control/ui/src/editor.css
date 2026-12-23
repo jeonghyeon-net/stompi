@@ -300,3 +300,19 @@
     display: none;
   }
 }
+
+/* The name over what can be done with it */
+@container board (width < 560px) {
+  .panel .named {
+    flex-wrap: wrap;
+  }
+
+  .panel .named > .name {
+    flex: 1 0 calc(100% - 160px);
+  }
+
+  .panel .named > .pill:not(.stomp) {
+    flex: 1 0 auto;
+    order: 1;
+  }
+}
