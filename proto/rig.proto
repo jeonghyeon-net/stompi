@@ -141,6 +141,8 @@ message Source {
   string license = 9;
   string image = 10; // its address, for the phone
   string url = 11; // of the tone's page
+  string content = 12; // the fingerprint of what is in it, which a new version changes
+  uint32 time = 13; // when it came to the pedal, in seconds since 1970
 }
 
 message FetchRequest {

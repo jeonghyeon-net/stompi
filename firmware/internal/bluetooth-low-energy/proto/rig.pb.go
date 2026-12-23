@@ -738,8 +738,10 @@ type Source struct {
 	Size          string                 `protobuf:"bytes,7,opt,name=size,proto3" json:"size,omitempty"` // of the model, such as standard
 	Architecture  string                 `protobuf:"bytes,8,opt,name=architecture,proto3" json:"architecture,omitempty"`
 	License       string                 `protobuf:"bytes,9,opt,name=license,proto3" json:"license,omitempty"`
-	Image         string                 `protobuf:"bytes,10,opt,name=image,proto3" json:"image,omitempty"` // its address, for the phone
-	Url           string                 `protobuf:"bytes,11,opt,name=url,proto3" json:"url,omitempty"`     // of the tone's page
+	Image         string                 `protobuf:"bytes,10,opt,name=image,proto3" json:"image,omitempty"`     // its address, for the phone
+	Url           string                 `protobuf:"bytes,11,opt,name=url,proto3" json:"url,omitempty"`         // of the tone's page
+	Content       string                 `protobuf:"bytes,12,opt,name=content,proto3" json:"content,omitempty"` // the fingerprint of what is in it, which a new version changes
+	Time          uint32                 `protobuf:"varint,13,opt,name=time,proto3" json:"time,omitempty"`      // when it came to the pedal, in seconds since 1970
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -849,6 +851,20 @@ func (x *Source) GetUrl() string {
 		return x.Url
 	}
 	return ""
+}
+
+func (x *Source) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *Source) GetTime() uint32 {
+	if x != nil {
+		return x.Time
+	}
+	return 0
 }
 
 type FetchRequest struct {
@@ -1926,7 +1942,7 @@ const file_rig_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\rR\x04size\x12&\n" +
 	"\x06source\x18\x04 \x01(\v2\x0e.stompi.SourceR\x06source\x12\x18\n" +
-	"\apresets\x18\x05 \x03(\rR\apresets\"\x84\x02\n" +
+	"\apresets\x18\x05 \x03(\rR\apresets\"\xb2\x02\n" +
 	"\x06Source\x12\x12\n" +
 	"\x04tone\x18\x01 \x01(\rR\x04tone\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\rR\x05model\x12\x14\n" +
@@ -1939,7 +1955,9 @@ const file_rig_proto_rawDesc = "" +
 	"\alicense\x18\t \x01(\tR\alicense\x12\x14\n" +
 	"\x05image\x18\n" +
 	" \x01(\tR\x05image\x12\x10\n" +
-	"\x03url\x18\v \x01(\tR\x03url\"l\n" +
+	"\x03url\x18\v \x01(\tR\x03url\x12\x18\n" +
+	"\acontent\x18\f \x01(\tR\acontent\x12\x12\n" +
+	"\x04time\x18\r \x01(\rR\x04time\"l\n" +
 	"\fFetchRequest\x12 \n" +
 	"\x04file\x18\x01 \x01(\v2\f.stompi.FileR\x04file\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x14\n" +

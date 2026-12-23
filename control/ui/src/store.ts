@@ -26,7 +26,7 @@ import {
   until,
   wifiState,
 } from "./state";
-import { type Creator, getModel, type Model, renew, sleep, type Tone, token } from "./tone3000";
+import { type Creator, forgetDownloads, getModel, type Model, renew, sleep, type Tone, token } from "./tone3000";
 import { chain, darkly, kept, light, type Settled, strays, turn, visit } from "./turn";
 
 /** What TONE3000 has: how people call it, where the pedal keeps it, and how its files end. */
@@ -304,21 +304,30 @@ export const saved = (id: number) =>
 export const unplayable = (tone: Tone) =>
   `StomPi cannot play ${formats[tone.format]?.title ?? tone.format} files: their format is not open.`;
 
-const clean = (text: string) =>
+/** A name without the signs that a card does not take. */
+export const clean = (text: string) =>
   text
     .replace(/[\\/:*?"<>|\p{Cc}]/gu, " ")
     .replace(/\s+/g, " ")
     .replace(/^[. ]+|[. ]+$/g, "");
 
+/** The start of a name, without half a sign at its end. */
+const short = (text: string) => clean(text.slice(0, 60).replace(/[\uD800-\uDBFF]$/, ""));
+/** The names that were given, before the library tells of them, and to which model. */
+const given = new Map<string, number>();
+
 function fileName(tone: Tone, model: Model) {
-  const title = clean(tone.title).slice(0, 60);
+  const title = short(clean(tone.title));
   const whole = clean(model.name);
-  const part = whole.slice(0, 60);
-  const name = part.toLowerCase().startsWith(title.toLowerCase()) ? part : `${title} - ${part}`;
+  const part = short(whole);
+  const both = part.toLowerCase().startsWith(title.toLowerCase()) ? [part] : [title, part];
+  const name = both.filter(Boolean).join(" - ") || "Tone";
   const end = formats[tone.format].end ?? new URL(model.model_url).pathname.match(/\.\w+$/)?.[0] ?? "";
   // of a tone with hundreds of models, many start with the same words
-  const taken =
-    whole !== part || library()?.files.some((file) => file.name.toLowerCase() === (name + end).toLowerCase());
+  const key = (name + end).toLowerCase();
+  const other = library()?.files.find((file) => file.name.toLowerCase() === key);
+  const taken = whole !== part || !part || (other ? other.source?.model : (given.get(key) ?? model.id)) !== model.id;
+  if (!taken) given.set(key, model.id);
   return bare(name) + (taken ? ` ${model.id}` : "") + end;
 }
 
@@ -373,7 +382,9 @@ export async function download(tone: Tone, model: Model, wanted?: () => boolean)
       architecture: model.architecture_version ?? (tone.format in { nam: 0, ir: 0 } ? "" : tone.format),
       license: tone.license,
       image: tone.images?.[0] ?? "",
-      url: tone.url,
+      url: tone.url.replace(/\?.*/, ""), // which lets everybody see a private one
+      content: model.content_hash ?? "",
+      time: time(),
     },
   };
   let done = false;
@@ -382,6 +393,7 @@ export async function download(tone: Tone, model: Model, wanted?: () => boolean)
   }, unreached);
   if (done) await until(library, () => saved(model.id));
   setArriving(arriving().filter((id) => id !== model.id));
+  if (done) forgetDownloads();
   if (done && tone.is_favorite) prefer(`${folder}/${tone.id}`);
   return done;
 }
@@ -397,13 +409,21 @@ export async function use(tone: Tone, model: Model) {
 }
 
 /** Gets a file that the pedal has once more, such as after its creator changed it. */
-export const again = (file: File) =>
-  act(async () => {
-    if (!file.source) return;
-    const model = await getModel(file.source.model);
-    await obtain(file, model.model_url);
-    say(`“${file.name}” is up to date.`);
+export async function again(file: File) {
+  const { source } = file;
+  if (!source || arriving().includes(source.model)) return;
+  if (!wifiState()?.name && !(await new Promise<boolean>((done) => setJoining({ done })))) return;
+  setArriving([...arriving(), source.model]);
+  await act(async () => {
+    const model = await getModel(source.model);
+    const now = { ...source, content: model.content_hash ?? "", time: time() };
+    if (await obtain({ ...file, source: now }, model.model_url)) say(`“${bare(file.name)}” is up to date.`);
   }, unreached);
+  setArriving(arriving().filter((id) => id !== source.model));
+}
+/** Whether its creator changed a model since the pedal got it. */
+export const outdated = (file: File | undefined, model: Model) =>
+  !!file?.source?.content && !!model.content_hash && file.source.content !== model.content_hash;
 
 type Playable = Parameters<typeof player>[0] & { name: string };
 

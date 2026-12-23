@@ -13,12 +13,14 @@ import { reason } from "./problems";
 import { showNamed } from "./search";
 import { act, say } from "./state";
 import {
+  again,
   arriving,
   back,
   download,
   formats,
   glimpses,
   open,
+  outdated,
   saved,
   sort,
   trail,
@@ -94,7 +96,10 @@ export function Card(properties: { tone: Tone; open: () => void; note?: string; 
     <button type="button" class="card" aria-current={properties.current} onClick={properties.open}>
       <span class="shot">
         <Photo photo={tone().images?.[0]} {...stand(tone())} />
-        <i class="badge">{gears[tone().gear] ?? tone().gear}</i>
+        <i class="badge">
+          {gears[tone().gear] ?? tone().gear}
+          <Show when={tone().is_public === false}> · Private</Show>
+        </i>
       </span>
       <span class="text">
         <b class="short">{bound(tone().title)}</b>
@@ -249,7 +254,10 @@ function Whole(properties: { tone: Tone; again: () => void }) {
   const description = () =>
     tone()
       .description?.trim()
-      .replace(/([*_=#~-])\1+|^\s*[#>*•-]\s*/gm, "") // the signs of a text that was written for another page
+      // without the signs of a text that was written for another page
+      .replace(/([*_=#~-])\1+/g, "")
+      .replace(/^[ \t]*[#>*•-][ \t]+/gm, "")
+      .replace(/(?<![\p{L}\p{N}])([*_])(\S(?:[^\n]*?\S)?)\1(?![\p{L}\p{N}])/gu, "$2")
       .replace(/\s*\n\s*\n\s*/g, "\n\n")
       .trim();
   const long = () => (description()?.length ?? 0) > 280;
@@ -312,6 +320,10 @@ function Whole(properties: { tone: Tone; again: () => void }) {
         <Fact title="License">
           <Link to={terms(tone().license)}>{licenses[tone().license] ?? tone().license}</Link>
         </Fact>
+        <Fact title="Kind of file">{formats[tone().format]?.title ?? tone().format}</Fact>
+        <Show when={tone().is_public === false}>
+          <Fact title="Who sees it">Only its creator, and who has its link</Fact>
+        </Show>
         <Fact title="Published">{day(tone().published_at)}</Fact>
         <Fact title="Changed">{day(tone().updated_at)}</Fact>
         <For each={facts()}>
@@ -451,16 +463,27 @@ function Models(properties: { tone: Tone; found: (all: Model[]) => void; again: 
 
 function One(properties: { tone: Tone; model: Model; about?: string }) {
   const model = () => properties.model;
-  const kept = () => !!saved(model().id);
+  const file = () => saved(model().id);
+  const changed = () => outdated(file(), model());
+  const kept = () => !!file() && !changed();
+  const get = () => {
+    const known = file();
+    return known && changed() && !waiting() ? again(known) : use(properties.tone, model());
+  };
   return (
     <Row
       title={without(properties.tone.title, model().name)}
-      lines={[properties.about ?? false]}
-      open={formats[properties.tone.format]?.folder ? () => use(properties.tone, model()) : undefined}
+      lines={[properties.about ?? false, changed() && "There is a new version"]}
+      open={formats[properties.tone.format]?.folder ? get : undefined}
       end={
         <Show when={!arriving().includes(model().id)} fallback={<Use busy />}>
           <Show when={!waiting()} fallback={<Use />}>
-            <span class="get" classList={{ kept: kept() }} role="note" aria-label={kept() ? "On the pedal" : "Save"}>
+            <span
+              class="get"
+              classList={{ kept: kept() }}
+              role="note"
+              aria-label={kept() ? "On the pedal" : changed() ? "Get the new version" : "Save"}
+            >
               <Icon name={kept() ? "check" : "download"} />
             </span>
           </Show>

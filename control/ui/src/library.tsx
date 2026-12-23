@@ -1,11 +1,12 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { Star } from "./favorites";
+import { favorites, Star } from "./favorites";
 import { chosen } from "./filters";
 import type { File } from "./gen/rig_pb";
 import { sideways, tab } from "./layers";
 import { pictured } from "./look";
 import { captured } from "./names";
-import { amount, Files, manage, things, type } from "./pack";
+import { Order } from "./order";
+import { amount, Files, list, manage, things, type } from "./pack";
 import { type Pack, packs, player } from "./packs";
 import { Away, ask, Chip, Chosen, Missing, Photo, Row, Search } from "./parts";
 import { change, filter } from "./search";
@@ -13,6 +14,13 @@ import { library } from "./state";
 import { formatOf, formats, play, waiting } from "./store";
 
 const folders: Record<string, string> = { "": "All", models: "Models", impulses: "Impulse responses" };
+const sorts = { "": "By name", newest: "Newest", used: "Most used", largest: "Largest" };
+const total = (pack: Pack, of: (file: File) => number) => pack.files.reduce((sum, file) => sum + of(file), 0);
+const ranks: Record<string, (pack: Pack) => number> = {
+  newest: ({ files }) => Math.max(...files.map((file) => file.source?.time ?? 0)),
+  used: ({ files }) => new Set(files.flatMap((file) => file.presets)).size,
+  largest: (pack) => total(pack, (file) => file.size),
+};
 
 /** Whether a tone is of the gear that is looked for. A file of one's own only has a group. */
 const wanted = ({ source, group }: Pack) =>
@@ -30,25 +38,29 @@ const fits = (file: File) => {
     (!sizes.length || sizes.includes(file.source?.size ?? ""))
   );
 };
-const list = (words: string[]) => [words.slice(0, -1).join(", "), words.at(-1)].filter(Boolean).join(" and ");
 
 /** The tones on the pedal: what is looked for is the same as on TONE3000. */
 export function Saved() {
   const [part, setPart] = createSignal("");
+  const [sort, setSort] = createSignal("");
+  const [starred, setStarred] = createSignal(false);
   /** The format that is looked for tells it too. */
   const folder = () => (filter().format ? (formats[filter().format].folder ?? "") : part());
   const [opened, setOpened] = createSignal<string>();
   const shown = () => {
     const text = filter().query.toLowerCase().trim();
     if (!library()) return [];
-    return packs().filter(
+    const rank = ranks[sort()] ?? (() => 0);
+    const found = packs().filter(
       (pack) =>
+        (!starred() || favorites().includes(pack.key)) &&
         (!folder() || pack.folder === folder()) &&
         wanted(pack) &&
         pack.files.some(fits) &&
         (`${pack.title} ${pack.source?.creator}`.toLowerCase().includes(text) ||
           pack.files.some((file) => file.name.toLowerCase().includes(text))),
     );
+    return found.sort((one, other) => rank(other) - rank(one));
   };
   /** Its sheet waits for the pedal too, and closes only with the tone. */
   const pack = () => packs().find((pack) => pack.key === opened());
@@ -80,12 +92,20 @@ export function Saved() {
             </Chip>
           )}
         </For>
+        <Chip on={starred()} choose={() => setStarred(!starred())}>
+          Favorites
+        </Chip>
       </div>
       <Chosen of={chosen().filter(({ by }) => known.includes(by) && !(by === "format" && folder() === "impulses"))} />
       <Show when={elsewhere().length}>
         <p class="dim">
           {list(elsewhere())} {elsewhere().length > 1 ? "narrow" : "narrows"} only what you see under Explore.
         </p>
+      </Show>
+      <Show when={packs().length > 1}>
+        <div class="sorted">
+          <Order of={sorts} now={sort()} set={setSort} />
+        </div>
       </Show>
       <div class="long rows">
         <For

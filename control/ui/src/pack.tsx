@@ -7,8 +7,9 @@ import { Narrow } from "./narrow";
 import { bare, own, type Pack, parted } from "./packs";
 import { type Action, ask, name, PedalSheet, Row } from "./parts";
 import { act, library, partWith, presetName, rig, rigState, until } from "./state";
-import { again, formats, lead, open, place, sort } from "./store";
+import { again, clean, formats, lead, open, place, sort } from "./store";
 
+export const list = (words: string[]) => [words.slice(0, -1).join(", "), words.at(-1)].filter(Boolean).join(" and ");
 export const amount = (bytes: number) =>
   bytes < 1e6
     ? `${Math.ceil(bytes / 1e3)} kB`
@@ -45,21 +46,33 @@ function remove(title: string, files: File[]) {
     });
   if (!users.length) return go();
   const label = files.length > 1 ? `Delete all ${files.length}` : "Delete";
-  ask(`Delete “${title}”?`, [{ label, danger: true, run: go }], `${users.join(", ")} will play without it.`);
+  ask(`Delete “${title}”?`, [{ label, danger: true, run: go }], `${list(users)} will play without it.`);
 }
 
 /** What can be done with a file. One of TONE3000 keeps the name that it has there. */
 function actions(file: File): Action[] {
   const title = bare(file.name);
   const rename = async (text: string) => {
-    const done = await doing(() => act(() => rig.renameFile({ file, name: text + file.name.slice(title.length) })));
+    const next = clean(text) + file.name.slice(title.length);
+    const done = await doing(() => act(() => rig.renameFile({ file, name: next })));
     if (done) forgetSteps(); // which know the board by the old name
     return !!done;
+  };
+  const wrong = (text: string) => {
+    const next = (clean(text) + file.name.slice(title.length)).toLowerCase();
+    const taken = library()?.files.some(
+      (other) => other.folder === file.folder && other.name !== file.name && other.name.toLowerCase() === next,
+    );
+    return taken
+      ? "Another file has that name."
+      : text && !clean(text)
+        ? "A name needs letters or numbers."
+        : undefined;
   };
   return [
     file.source
       ? { label: "Get it again", icon: "download", run: () => again(file) }
-      : { label: "Rename", icon: "edit", run: () => name("Rename", title, "Rename", rename) },
+      : { label: "Rename", icon: "edit", run: () => name("Rename", title, "Rename", rename, { wrong }) },
     { label: "Delete", icon: "trash", danger: true, run: () => remove(title, [file]) },
   ];
 }
