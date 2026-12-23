@@ -360,6 +360,9 @@ async function obtain(file: MessageInitShape<typeof FileSchema>, url: string, wa
 }
 
 const unreached = "The pedal could not get this tone. Check its Wi-Fi and try again.";
+/** What tells two versions of a model apart: its end is enough, as the pedal sends it with every file. */
+const fingerprint = (model: Model) => model.content_hash?.slice(-16) ?? "";
+
 /** Has the pedal get a model from TONE3000, and tells whether it did. */
 export async function download(tone: Tone, model: Model, wanted?: () => boolean) {
   const folder = formats[tone.format]?.folder;
@@ -383,7 +386,7 @@ export async function download(tone: Tone, model: Model, wanted?: () => boolean)
       license: tone.license,
       image: tone.images?.[0] ?? "",
       url: tone.url.replace(/\?.*/, ""), // which lets everybody see a private one
-      content: model.content_hash ?? "",
+      content: fingerprint(model),
       time: time(),
     },
   };
@@ -416,14 +419,14 @@ export async function again(file: File) {
   setArriving([...arriving(), source.model]);
   await act(async () => {
     const model = await getModel(source.model);
-    const now = { ...source, content: model.content_hash ?? "", time: time() };
+    const now = { ...source, content: fingerprint(model), time: time() };
     if (await obtain({ ...file, source: now }, model.model_url)) say(`“${bare(file.name)}” is up to date.`);
   }, unreached);
   setArriving(arriving().filter((id) => id !== source.model));
 }
 /** Whether its creator changed a model since the pedal got it. */
 export const outdated = (file: File | undefined, model: Model) =>
-  !!file?.source?.content && !!model.content_hash && file.source.content !== model.content_hash;
+  !!file?.source?.content && !!model.content_hash && !model.content_hash.endsWith(file.source.content);
 
 type Playable = Parameters<typeof player>[0] & { name: string };
 

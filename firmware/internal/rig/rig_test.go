@@ -363,7 +363,8 @@ func TestFiles(t *testing.T) {
 func TestBrokenOff(t *testing.T) {
 	rig, _, _ := open(t, t.TempDir())
 	var broken atomic.Bool
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	var rest atomic.Int64 // in the middle
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Length", strconv.Itoa(len(impulse)))
 		if broken.Load() {
 			_, _ = io.WriteString(writer, impulse[:20])
@@ -371,8 +372,11 @@ func TestBrokenOff(t *testing.T) {
 		}
 		_, _ = io.WriteString(writer, impulse[:20])
 		_ = http.NewResponseController(writer).Flush()
-		time.Sleep(20 * time.Millisecond)
-		_, _ = io.WriteString(writer, impulse[20:])
+		select {
+		case <-time.After(time.Duration(rest.Load())):
+			_, _ = io.WriteString(writer, impulse[20:])
+		case <-request.Context().Done():
+		}
 	}))
 	defer server.Close()
 	fetch := func() error {
@@ -384,6 +388,14 @@ func TestBrokenOff(t *testing.T) {
 		t.Error(err)
 	}
 	broken.Store(false)
+	defer func(before time.Duration) { standstill = before }(standstill)
+	standstill = 300 * time.Millisecond
+	rest.Store(int64(time.Minute))
+	if err := fetch(); err == nil || !strings.Contains(err.Error(), "broke off") {
+		t.Error(err)
+	}
+	standstill = time.Minute
+	rest.Store(int64(20 * time.Millisecond))
 	var all sync.WaitGroup
 	for range 5 {
 		all.Go(func() {
@@ -499,7 +511,7 @@ func TestGently(t *testing.T) {
 	rig.state.Change(func(state *proto.RigState) { state.Full = 1 })
 	start := time.Now()
 	const read = 128 << 10
-	if _, err := io.CopyN(io.Discard, gently{answer.Body, rig}, read); err != nil {
+	if _, err := io.CopyN(io.Discard, gently{answer.Body, rig, time.NewTimer(standstill)}, read); err != nil {
 		t.Fatal(err)
 	}
 	if took := time.Since(start); answer.ProtoMajor != 2 || took < 350*time.Millisecond || sent.Load() > 2*read {

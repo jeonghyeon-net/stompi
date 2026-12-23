@@ -29,20 +29,25 @@ import (
 const biggest = 64 << 20
 
 // web takes no more at a time than the rig has read, so that gently can slow it.
-var web = http.Client{Timeout: 5 * time.Minute, Transport: &http.Transport{
+var web = http.Client{Transport: &http.Transport{
 	ForceAttemptHTTP2: true, IdleConnTimeout: time.Minute, TLSHandshakeTimeout: 10 * time.Second,
 	HTTP2: &http.HTTP2Config{MaxReceiveBufferPerConnection: 64 << 10, MaxReceiveBufferPerStream: 64 << 10},
 }}
+
+// standstill is how long a download may stand still. A slow one may take its time.
+var standstill = 30 * time.Second
 
 // gently reads slower the fuller the pedal is, as the sound needs the memory
 // too: 330 KB a second at most when it is full.
 type gently struct {
 	io.Reader
-	rig *Rig
+	rig   *Rig
+	still *time.Timer
 }
 
 func (g gently) Read(data []byte) (int, error) {
 	n, err := g.Reader.Read(data)
+	g.still.Reset(standstill)
 	if err != nil && err != io.EOF {
 		log.Print("rig: ", err)
 		err = errors.New("the internet broke off in the middle: try again")
@@ -53,8 +58,8 @@ func (g gently) Read(data []byte) (int, error) {
 
 // Fetch takes a file from the internet, once a block can play it. The sound
 // plays on, and so may the app do other things meanwhile.
-func (r *Rig) Fetch(context context.Context, request *proto.FetchRequest) (*emptypb.Empty, error) {
-	if err := clock.Wait(context, request.Time); err != nil {
+func (r *Rig) Fetch(caller context.Context, request *proto.FetchRequest) (*emptypb.Empty, error) {
+	if err := clock.Wait(caller, request.Time); err != nil {
 		return service.Answer(err)
 	}
 	r.filing.RLock()
@@ -65,6 +70,10 @@ func (r *Rig) Fetch(context context.Context, request *proto.FetchRequest) (*empt
 	if err != nil {
 		return service.Answer(err)
 	}
+	context, end := context.WithCancel(caller)
+	defer end()
+	still := time.AfterFunc(standstill, end)
+	defer still.Stop()
 	get, err := http.NewRequestWithContext(context, http.MethodGet, request.Url, nil)
 	if err != nil {
 		return service.Answer(err)
@@ -81,7 +90,7 @@ func (r *Rig) Fetch(context context.Context, request *proto.FetchRequest) (*empt
 	}
 	var data []byte
 	part := fmt.Sprintf("%s.%x%s", name, rand.Uint32(), unfinished) // the same file may come twice at once
-	err = r.write(part, gently{answer.Body, r})
+	err = r.write(part, gently{answer.Body, r, still})
 	if err == nil {
 		data, err = read(r.card, part)
 	}

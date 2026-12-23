@@ -151,8 +151,14 @@
   color: var(--dim);
 }
 
+.card .short {
+  overflow-wrap: anywhere;
+}
+
+/* Broken anywhere, or a name of one long word would end without dots. */
 .card .who {
   --lines: 1;
+  word-break: break-all;
 }
 
 .counts .icon {
