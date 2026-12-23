@@ -9,10 +9,10 @@ import (
 func init() {
 	parameters := echoKnobs(560, 45, 63,
 		switchKnob("mode", "Mode", 0, "repeat", "swell"),
-		percentKnob("first", "Head 1", 0, 50),
+		percentKnob("first", "Head 1", 0, 40),
 		percentKnob("second", "Head 2", 0, 0),
-		percentKnob("third", "Head 3", 0, 55),
-		percentKnob("fourth", "Head 4", 0, 40),
+		percentKnob("third", "Head 3", 0, 44),
+		percentKnob("fourth", "Head 4", 0, 32),
 		Parameter{Name: "tone", Title: "Tone", Min: -100, Max: 100, Unit: "%"},
 	)
 	parameters[0].Min, parameters[0].Max, parameters[2].Title = 100, 1200, "Swell"
@@ -81,7 +81,7 @@ func (d *drumEcho) ProcessStereo(left, right, knobs []float32, context *Context)
 	driven := d.preamplifier.drive(both[:len(left)], 1.6)
 	var play [4]float32
 	for i := range play {
-		play[i] = 3.2 * float32(math.Pow(float64(knobs[5+i]/100), 1.4))
+		play[i] = 4.4 * float32(math.Pow(float64(knobs[5+i]/100), 1.4))
 	}
 	// more of one is less of the others once they are loud together
 	loud := 3 / sqrt(max(play[0]*play[0]+play[1]*play[1]+play[2]*play[2]+play[3]*play[3], 2))

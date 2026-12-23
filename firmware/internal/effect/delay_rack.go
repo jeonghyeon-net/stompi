@@ -7,7 +7,7 @@ func init() {
 		switchKnob("wave", "Wave", 0, "triangle", "square", "random", "touch"),
 		Parameter{Name: "rate", Title: "Rate", Unit: "Hz", Min: 0.1, Max: 10, Default: 0.7, Log: true}.with("wave", 0, 1, 2),
 		percentKnob("depth", "Depth", 0, 65),
-		percentKnob("spread", "Spread", 0, 60),
+		percentKnob("spread", "Spread", 0, 40),
 	)...)
 	parameters[0].Min = 5
 	register(&Kind{Name: "rack-delay", Title: "Rack Delay", Group: "delay",
@@ -19,7 +19,7 @@ func init() {
 // by how hard one plays, which bends each repeat a little further out of tune. The
 // square and the random wave move its clock: what was written at one speed and is
 // read at another is out of tune by a step, until all of it has been read. The sides
-// go against each other, the right one up to 60 ms behind, and each jack plays some of the
+// go against each other, the right one up to 100 ms behind, and each jack plays some of the
 // other side: together they shimmer as a chorus. Its converters are all glass.
 type rackDelay struct {
 	echo
@@ -100,7 +100,7 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 				*bend += min(max(0.0012*(depth*(1+to*part)-*bend), -most), most)
 			}
 		}
-		a, b := ago(r.lines[0], at+r.bend[0]), ago(r.lines[1], at+r.bend[1]+0.06*Rate*follow(&r.behind, spread))
+		a, b := ago(r.lines[0], at+r.bend[0]), ago(r.lines[1], at+r.bend[1]+0.1*Rate*follow(&r.behind, spread))
 		back := r.back()
 		r.lines[0].Write(signal.Bound(r.cuts[0].cut(left[i] + back*a)))
 		r.lines[1].Write(signal.Bound(r.cuts[1].cut(right[i] + back*b)))
@@ -110,7 +110,7 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 	signal.Filter(wetRight[:len(left)], &r.air[1])
 	for i := range left {
 		over := r.over.Next(spread)
-		own, other := 0.95-0.3*over, 0.75*over
+		own, other := 0.95-0.2*over, 0.5*over
 		left[i], right[i] = r.mixStereo(left[i], right[i], own*wetLeft[i]+other*wetRight[i], own*wetRight[i]+other*wetLeft[i])
 	}
 	r.update(len(left))

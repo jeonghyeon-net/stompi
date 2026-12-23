@@ -60,7 +60,7 @@ func (d *dream) ProcessStereo(left, right, knobs []float32, context *Context) {
 	}
 	d.cuts[0].tune(knobs[4], knobs[5])
 	d.cuts[1].tune(knobs[4], knobs[5])
-	most, depth := 0.86*knobs[6]/100, knobs[8]*knobs[8]/10000
+	most, depth := 0.88*knobs[6]/100, knobs[8]*knobs[8]/10000
 	sway := depth * min(0.2*d.time, 0.01*Rate/max(knobs[7], 0.5))
 	for i := range left {
 		at := d.reel.next(d.time, 0.2)

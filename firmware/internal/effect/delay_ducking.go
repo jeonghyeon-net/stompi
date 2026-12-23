@@ -7,8 +7,8 @@ func init() {
 		About: "Waits while you play, then floods the gap with repeats",
 		New:   newDucking, Parameters: echoKnobs(310, 80, 60, cutKnobs(80, 7000,
 			percentKnob("duck", "Duck", 0, 90),
-			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -48, Max: -12, Default: -36},
-			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 4000, Default: 150, Log: true},
+			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -48, Max: -12, Default: -38},
+			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 50, Max: 6000, Default: 150, Log: true},
 		)...)})
 }
 
