@@ -75,7 +75,7 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 	var loud [4]float32
 	for i := range sides[0] {
 		heard := center(sides, i)
-		moved, morph := t.next(heard, knobs[7:], rate), t.morph.Next(knobs[2]/100)
+		moved, morph := t.next(heard, knobs[7:], rate)+0.5*t.wave, t.morph.Next(knobs[2]/100)
 		// an envelope that goes back starts from the other vowel, and past an end it turns
 		at := morph + max(-t.amount.Value, 0)*(1-2*morph) + moved
 		at = min(max(at, -at), 2)
@@ -106,7 +106,7 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 			}
 		}
 		// the band is as loud at its middle as its quality is high
-		level := 0.67 / (2 + 0.4*quality) * makeup(in) * lifelike(audible(t.loud.next(heard)))
+		level := 0.395 / (2 + 0.4*quality) * undriven(in, t.loud.next(heard))
 		for s, samples := range sides {
 			samples[i] = blend(samples[i], level*sum[s], wet)
 		}

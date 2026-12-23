@@ -151,9 +151,14 @@ func (m *motion) lift() float32 {
 // audible returns how loud a level is, in octaves, down to what is hardly heard.
 func audible(level float32) float32 { return signal.Log2(level + 0.004) }
 
-// lifelike returns how much louder or softer a sound becomes that a drive has evened out, so
-// that some of what the hand did comes back: 1 at the level of usual playing.
-func lifelike(audible float32) float32 { return signal.Exp2(0.4 * (audible + 3.3)) }
+// undriven returns the gain that takes back how much louder a drive into a curve like tanh
+// makes a sound of a level, and most of how it evens it out: the harder the drive, the more
+// loud playing is held. A little of the drive stays, as filters let less through of what is driven.
+func undriven(drive, level float32) float32 {
+	const bend = 1.15 // the level at which the curve holds a sound back by 3 dB
+	hard, held := drive*level/bend, level/bend
+	return float32(math.Sqrt(float64((1+hard*hard)/(1+drive*held*held)))) * signal.Exp2(-0.9*signal.Log2(drive))
+}
 
 var filterTypes = []string{"low pass", "band pass", "high pass"}
 
@@ -175,10 +180,12 @@ type typed struct {
 	parts   [3]signal.Smooth
 	quality signal.Smooth
 	level   float32
+	loud    [3]float32 // each type
+	body    float32    // how much of the lows the band pass lets through
 }
 
 func newTyped(kind int, quality float32) (typed typed) {
-	typed.parts[kind].Value, typed.quality.Value = 1, quality
+	typed.parts[kind].Value, typed.quality.Value, typed.loud = 1, quality, [3]float32{1, 1.6, 1}
 	return typed
 }
 
@@ -200,7 +207,7 @@ func (f *typed) tune(frequency, quality float32, kind int) {
 
 func (f *typed) process(side int, sample float32) float32 {
 	low, band, high := f.sides[side].Process(sample)
-	return f.level * (f.parts[0].Value*low + 1.6*f.parts[1].Value*band + f.parts[2].Value*high)
+	return f.level * ((f.loud[0]*f.parts[0].Value+f.body*f.parts[1].Value)*low + f.loud[1]*f.parts[1].Value*band + f.loud[2]*f.parts[2].Value*high)
 }
 
 // mixDown brings a sound back from twice the rate, and blends it with the dry.

@@ -19,16 +19,16 @@ func init() {
 // it by up to four octaves.
 type ladderFilter struct {
 	motion
-	over                              [2]signal.Twice
-	doubled                           [2][2 * MaxFrames]float32
-	wets                              [MaxFrames]float32
-	sides                             [2]ladder
-	cutoff, feedback, drive, out, wet signal.Smooth
+	over                         [2]signal.Twice
+	doubled                      [2][2 * MaxFrames]float32
+	wets                         [MaxFrames]float32
+	sides                        [2]ladder
+	cutoff, feedback, drive, wet signal.Smooth
 }
 
 func newLadderFilter() *ladderFilter {
 	return &ladderFilter{motion: newMotion(), cutoff: signal.Smooth{Value: signal.Log2(250)},
-		feedback: signal.Smooth{Value: 3.3}, drive: signal.Smooth{Value: 12.6}, out: signal.Smooth{Value: makeup(12.6)}, wet: signal.Smooth{Value: 1}}
+		feedback: signal.Smooth{Value: 3.3}, drive: signal.Smooth{Value: 12.6}, wet: signal.Smooth{Value: 1}}
 }
 
 func (f *ladderFilter) Process(samples, knobs []float32, context *Context) {
@@ -41,7 +41,6 @@ func (f *ladderFilter) ProcessStereo(left, right, knobs []float32, context *Cont
 func (f *ladderFilter) play(sides [][]float32, knobs []float32, context *Context) {
 	rate := f.aim(knobs[4:], context)
 	cutoff, feedback, drive := signal.Log2(knobs[0]), 3.9*knobs[1]/100, signal.Gain(knobs[2])
-	level := makeup(drive)
 	for s, samples := range sides {
 		f.over[s].Up(f.doubled[s][:], samples)
 	}
@@ -49,7 +48,8 @@ func (f *ladderFilter) play(sides [][]float32, knobs []float32, context *Context
 		heard := center(sides, i)
 		at := f.cutoff.Next(cutoff) + 4*(f.next(heard, knobs[4:], rate)+f.lift())
 		tuned := tuneLadder(signal.Exp2(at), f.feedback.Next(feedback))
-		in, out := f.drive.Next(drive), 1.8*f.out.Next(level)*lifelike(audible(f.loud.next(heard)))
+		in := f.drive.Next(drive)
+		out := 1.05 * undriven(in, f.loud.next(heard))
 		for s := range sides {
 			pair := f.doubled[s][2*i : 2*i+2]
 			for j, v := range pair {

@@ -43,6 +43,7 @@ type body struct {
 	tones       []tone     // that ring on after it
 	sooner      float64    // how much sooner all of it dies with the ring knob down
 	rasp        float32    // how unevenly it moves, which adds the octave of all it plays
+	even        float32    // in dB, how much louder than low notes high ones would be
 	loud        float32    // in dB
 	recipe      *recipe
 	sound       func() []float32 // the response, worked out once
@@ -56,7 +57,7 @@ type tone struct{ frequency, dying, decibels float64 }
 
 var (
 	resonatorGuitar = body{
-		seed: 263, lowest: 70, low: 110, corner: 0.8, bells: [2]bell{{290, 1.2, 6}, {640, 0.9, 4}}, twang: bell{1650, 1.1, 17}, high: bell{5000, 0.7071, -6}, rasp: 1.2, loud: -6.3,
+		seed: 263, lowest: 70, low: 110, corner: 0.8, bells: [2]bell{{290, 1.2, 6}, {640, 0.9, 4}}, twang: bell{1650, 1.1, 17}, high: bell{5000, 0.7071, -6}, rasp: 1.2, even: 9, loud: -3.6,
 		dying: [6]float32{0.5, 1, 0.25, 0.15, 0.1, 0.07}, hard: 2.5, sooner: 40,
 		tones: []tone{{290, 0.5, -12}, {330, 0.45, -14}, {380, 0.45, -13}, {540, 0.35, -17}, {1320, 0.3, -13}, {1530, 0.3, -14}, {2000, 0.25, -13}},
 	}
@@ -169,6 +170,8 @@ type strungBody struct {
 	gone        float32 // how far a note is turned down since, in dB
 	amount, wet ease
 	level       ease
+	split       signal.OnePole
+	lows, highs float32 // the power of either half of the strings
 	woods       [2][MaxFrames]float32
 	gains, wets [MaxFrames]float32
 	sides       [2]struct {
@@ -183,6 +186,7 @@ type strungBody struct {
 
 func newBody(body *body) *strungBody {
 	strung := &strungBody{body: body, struck: newStruck()}
+	strung.split.Tune(350)
 	for i := range strung.sides {
 		strung.sides[i].bright.Tune(400)
 	}
@@ -223,6 +227,7 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 	}
 	s.convolve(woods[:len(sides)]...)
 	down, up := pace(5), pace(0.3)
+	steady := pace(20)
 	// about as loud with any size and body and with short notes
 	loud := signal.Gain(s.loud - 2*signal.Log2(size) + 0.09*(knobs[4]-40) + 0.08*(75-knobs[0]))
 	for i := range count {
@@ -234,7 +239,10 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 			pace = up
 		}
 		s.gone += pace * (gone - s.gone)
-		s.gains[i], s.wets[i] = fromDecibels(-s.gone), s.wet.next(knobs[5])
+		low, high := s.split.Process(heard)
+		s.lows += steady * (low*low - s.lows)
+		s.highs += steady * (high*high - s.highs)
+		s.gains[i], s.wets[i] = fromDecibels(-s.gone-s.even*s.highs/(s.lows+s.highs+1e-9)), s.wet.next(knobs[5])
 		amount := s.amount.next(knobs[0] / 100)
 		dry, wood := 1-amount*amount, 2.2*amount
 		level := s.level.next(loud) * s.gains[i] / float32(math.Sqrt(float64(dry*dry+wood*wood)))

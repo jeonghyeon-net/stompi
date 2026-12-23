@@ -153,12 +153,14 @@ func TestFiltersMoveWithEveryStroke(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		far  float64 // of the way, or octaves
+		back float64 // how much of that it has come back after 0.4 s
 		at   func(Block) float64
 	}{
-		{"talk-box", 0.9, func(block Block) float64 { return float64(block.(*talkBox).swing) }},
-		{"ladder", 0.9, func(block Block) float64 { return float64(block.(*ladderFilter).swing) }},
-		{"auto-wah", 1.5, func(block Block) float64 { return math.Log2(float64(block.(*autoWah).frequency)) }},
-		{"wave-synthesizer", 1.5, func(block Block) float64 { return math.Log2(float64(block.(*waveSynthesizer).frequency)) }},
+		{"talk-box", 0.9, 0.5, func(block Block) float64 { return float64(block.(*talkBox).swing) }},
+		{"ladder", 0.9, 0.5, func(block Block) float64 { return float64(block.(*ladderFilter).swing) }},
+		{"wah", 1.5, 0.35, func(block Block) float64 { return math.Log2(float64(block.(*wah).frequency)) }},
+		{"auto-wah", 1.5, 0.5, func(block Block) float64 { return math.Log2(float64(block.(*autoWah).frequency)) }},
+		{"wave-synthesizer", 1.5, 0.5, func(block Block) float64 { return math.Log2(float64(block.(*waveSynthesizer).frequency)) }},
 	} {
 		for _, decibels := range []float64{usual - 9, usual, usual + 9} {
 			kind := Find(test.name)
@@ -176,9 +178,56 @@ func TestFiltersMoveWithEveryStroke(t *testing.T) {
 				if most-least < test.far {
 					t.Errorf("%s: stroke %d at %.0f dB moves it by %.2f, not %v", test.name, n, decibels, most-least, test.far)
 				}
-				if later := now[Rate*2/5/Frames]; most-later < 0.5*(most-least) {
+				if later := now[Rate*2/5/Frames]; most-later < test.back*(most-least) {
 					t.Errorf("%s: 0.4 s after stroke %d at %.0f dB it is still %.2f from its rest, of %.2f", test.name, n, decibels, later-least, most-least)
 				}
+			}
+		}
+	}
+}
+
+// The other way round, the envelope filter rests where a guitar is still heard, however hard
+// it is played.
+func TestAutoWahSoundsAtRest(t *testing.T) {
+	const strokes, each, piece = 6, Rate, Rate / 10
+	in := make([]float32, 0, strokes*each)
+	for n := range strokes {
+		in = append(in, guitar(1, 110*math.Exp2(float64(n)/4))[:each]...)
+	}
+	usual := 0.04 / rootMeanSquare(in)
+	for kind, name := range filterTypes[:2] {
+		for _, decibels := range []float64{-9, 0, 9} {
+			played := make([]float32, len(in))
+			for i, v := range in {
+				played[i] = v * float32(usual*math.Pow(10, decibels/20))
+			}
+			out := run(t, "auto-wah", played, 120, map[string]float32{"direction": 1, "type": float32(kind)})
+			var levels []float64
+			for i := 0; i+piece <= len(in); i += piece {
+				levels = append(levels, 20*math.Log10(rootMeanSquare(out[i:i+piece])/rootMeanSquare(played[i:i+piece])))
+			}
+			slices.Sort(levels)
+			if middle, low := levels[len(levels)/2], levels[len(levels)/20]; middle < -8 || low < -20 {
+				t.Errorf("%s at %+.0f dB: %.1f dB in the middle, and a twentieth under %.1f dB", name, decibels, middle, low)
+			}
+		}
+	}
+}
+
+// The drive changes the color of a filter, not how loud it is.
+func TestDriveKeepsTheLevel(t *testing.T) {
+	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
+	quieter := float32(0.04 / rootMeanSquare(in))
+	for i := range in {
+		in[i] *= quieter
+	}
+	for _, name := range []string{"auto-wah", "talk-box", "ladder"} {
+		usual := rootMeanSquare(run(t, name, in, 120, nil))
+		for drive := range 5 {
+			most := Find(name).Parameters[slices.IndexFunc(Find(name).Parameters, func(p Parameter) bool { return p.Name == "drive" })].Max
+			value := most * float32(drive) / 4
+			if decibels := 20 * math.Log10(rootMeanSquare(run(t, name, in, 120, map[string]float32{"drive": value}))/usual); math.Abs(decibels) > 3.5 {
+				t.Errorf("%s with a drive of %.0f dB is %+.1f dB louder", name, value, decibels)
 			}
 		}
 	}

@@ -106,7 +106,7 @@ func wave(kind int, sample float32) float32 {
 	case 0:
 		return signal.Tanh(6 * sample)
 	case 1:
-		return signal.Tanh(10 * (sample - 0.45))
+		return signal.Tanh(12 * (sample - 0.65))
 	}
 	return signal.Sine(1.5 * sample)
 }

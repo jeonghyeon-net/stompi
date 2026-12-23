@@ -12,11 +12,11 @@ func init() {
 		New:   func() Block { return newWah() },
 		Parameters: []Parameter{
 			switchKnob("mode", "Mode", 0, "envelope", "oscillator", "pedal"),
-			Parameter{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 6}.with("mode", 0),
-			{Name: "low", Title: "Low", Unit: "Hz", Min: 80, Max: 1000, Default: 350, Log: true},
+			Parameter{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 9}.with("mode", 0),
+			{Name: "low", Title: "Low", Unit: "Hz", Min: 80, Max: 1000, Default: 300, Log: true},
 			{Name: "high", Title: "High", Unit: "Hz", Min: 500, Max: 5000, Default: 2400, Log: true},
-			{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 20, Default: 10, Log: true},
-			Parameter{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 400, Default: 70, Log: true}.with("mode", 0),
+			{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 20, Default: 12, Log: true},
+			Parameter{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 400, Default: 90, Log: true}.with("mode", 0),
 			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 30, Max: 2000, Default: 500, Log: true}.with("mode", 0),
 			sweepRate(0.05, 10, 1.5).with("mode", 1),
 			sweepSync.with("mode", 1),
@@ -36,8 +36,8 @@ func init() {
 // click.
 type wah struct {
 	follower
-	struck                         struck
-	foot                           signal.Envelope
+	foot                           gesture
+	hard, reach                    float32 // how hard the last stroke is, and how far down it takes the toe
 	oscillator                     oscillator
 	mode                           crossfade
 	low, high, quality, pedal, wet signal.Smooth
@@ -48,9 +48,9 @@ type wah struct {
 }
 
 func newWah() *wah {
-	wah := &wah{follower: newFollower(), struck: newStruck(), oscillator: newOscillator(1), mode: newCrossfade(0), low: signal.Smooth{Value: signal.Log2(350)},
-		high: signal.Smooth{Value: signal.Log2(2400)}, quality: signal.Smooth{Value: 10}, pedal: signal.Smooth{Value: 0.5},
-		wet: signal.Smooth{Value: 1}, sensitivity: signal.Smooth{Value: 1}}
+	wah := &wah{follower: newFollower(), foot: newGesture(), oscillator: newOscillator(1), mode: newCrossfade(0), low: signal.Smooth{Value: signal.Log2(300)},
+		high: signal.Smooth{Value: signal.Log2(2400)}, quality: signal.Smooth{Value: 12}, pedal: signal.Smooth{Value: 0.5},
+		wet: signal.Smooth{Value: 1}, sensitivity: signal.Smooth{Value: 0.15}}
 	for i := range wah.thin {
 		wah.thin[i].Tune(150)
 	}
@@ -67,17 +67,20 @@ func (w *wah) ProcessStereo(left, right, knobs []float32, context *Context) {
 func (w *wah) play(sides [][]float32, knobs []float32, context *Context) {
 	w.mode.set(knobs[0])
 	w.times(2, 200)
-	w.foot.Times(knobs[5]/2000, knobs[6]/1000)
-	toe := int(knobs[5] * Rate / 1000) // how long the foot goes down
+	w.foot.times(knobs[5], knobs[6])
 	frequency := sweepTarget(knobs[7], knobs[8], context)
-	sensitivity, low, high := signal.Gain(knobs[1]), signal.Log2(knobs[2]), signal.Log2(knobs[3])
+	low, high := signal.Log2(knobs[2]), signal.Log2(knobs[3])
 	for i := range sides[0] {
-		heard, press := center(sides, i), float32(0)
-		level := w.next(heard * w.sensitivity.Next(sensitivity))
-		if w.struck.next(heard) < toe {
-			press = opened(level)
+		heard := center(sides, i)
+		// over 60 dB up to full scale
+		level := min(max(1+audible(w.next(heard))/10+w.sensitivity.Next(knobs[1]/60), 0), 1)
+		press := w.foot.next(heard)
+		if w.foot.since == 0 {
+			w.hard = 0
 		}
-		press = w.foot.Next(press)
+		w.hard = max(w.hard, level)
+		w.reach += 0.01 * (w.hard - w.reach)
+		press *= w.reach
 		phase := w.oscillator.next(frequency)
 		pedal := w.pedal.Next(knobs[9] / 100)
 		var at [2]float32
@@ -98,7 +101,7 @@ func (w *wah) play(sides [][]float32, knobs []float32, context *Context) {
 		rise := w.frequency / 500
 		quality := max(peak/float32(math.Sqrt(float64(1+rise*rise))), 0.5)
 		// a high peak stands out, but does not get louder and louder
-		gain := 1.45 / float32(math.Sqrt(float64(peak)))
+		gain := 1.4 / float32(math.Sqrt(float64(peak)))
 		wet := w.wet.Next(knobs[10] / 100)
 		for s, samples := range sides {
 			w.filter[s].Tune(w.frequency, quality)

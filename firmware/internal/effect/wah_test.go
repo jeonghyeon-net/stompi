@@ -8,7 +8,7 @@ import (
 // TestWahPedal finds the peak of the filter with the pedal down and up.
 func TestWahPedal(t *testing.T) {
 	frequency := spread(600)
-	for _, test := range []struct{ pedal, want float32 }{{0, 350}, {50, 917}, {100, 2400}} {
+	for _, test := range []struct{ pedal, want float32 }{{0, 300}, {50, 849}, {100, 2400}} {
 		decibels := response(t, "wah", map[string]float32{"mode": 2, "pedal": test.pedal}, frequency)
 		best := 0
 		for i := range decibels {
