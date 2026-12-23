@@ -47,6 +47,7 @@ The Pisound has two knobs: **GAIN** sets how loud your guitar goes in, and **VOL
 - Up to 16 blocks in any order, and 128 presets.
 - 1.3 ms from the converter to the converter, 0.7 ms more for each further core that a big rig takes.
 - A tuner that finds any string by itself.
+- A looper for both hands on the guitar: it counts in or waits for your first note, closes the loop by itself after the bars you want, and plays on when you change the preset. Loops up to two minutes, with undo. A foot switch, a phone or the pedal's button works it.
 - Tap tempo: delays and modulation can follow it.
 
 ## How much it can take
@@ -83,9 +84,9 @@ No dropouts in any of these, not even with 12 A2 Full in the chain:
 
 ## Controls
 
-- **Button**: press it to switch the effects on or off. Hold it for a second to pair a phone or a Bluetooth MIDI controller.
+- **Button**: press it to switch the effects on or off. Hold it for a second to pair a phone or a Bluetooth MIDI controller. It can work the looper instead: see its settings in the app.
 - **StomPi Control** on your phone: build the chain, turn the knobs, keep presets, find tones on TONE3000, and tune.
-- **MIDI controllers**, by USB, by Bluetooth or in the Pisound's MIDI input, also several at once: their switches load presets, turn blocks on and off or choose the scenes of a preset, and an expression pedal moves the wah or the volume. The usual ones work without any set-up. Control Change 64 taps the tempo, and MIDI clock sets it.
+- **MIDI controllers**, by USB, by Bluetooth or in the Pisound's MIDI input, also several at once: their switches load presets, turn blocks on and off or choose the scenes of a preset, and an expression pedal moves the wah or the volume. The usual ones work without any set-up. Control Change 64 taps the tempo, and MIDI clock sets it. Control Change 110 works the looper with one switch: press for the next step, twice to stop, hold to undo.
 
 ## Found a problem?
 

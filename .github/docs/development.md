@@ -36,6 +36,8 @@ The sound goes through blocks of 32 frames at 48 kHz, 0.7 ms, and comes out two 
 
 A MIDI message goes from any input into one queue (`rig/queue.go`), and from there to a target: a block, a knob, a scene, a preset, or a switch by its number. What a switch does depends on the mode and on what the preset binds it to (`rig/bindings.go`), so presets know nothing of control change numbers. `rig/usual.go` lists what usual controllers send, and what the app has learned comes before that. A scene is only which blocks are on and what some knobs are at: choosing one makes no new chain. The app edits scenes. What a foot changes is heard, and gone with the next scene (`edited` in `rig/scenes.go` remembers what the app set). Saving keeps it in the scene that plays, and only there. The volume by foot belongs to no scene: `rig/volume.go`.
 
+There is one looper, `effect.Looper`, which belongs to the engine and not to a chain, so its loop goes on through all presets. It plays at the place of the first looper on the board, or else after the last block. A press has the time at which it came, and the engine turns that into a frame (`Engine.Press`): the looper always knows the last seconds of its input, so it can begin a recording or an overdub a little in the past. It writes an overdub to a copy of the loop, and undo goes back to the one before. `rig/looper.go` turns targets and the button into presses, and tells the app what the looper does.
+
 What keeps the sound even:
 
 - The audio loop and its helpers have cores of their own (`board.Reserve`). The garbage collector is off while somebody plays: `tidy` in `cmd/entrypoint/main.go` collects in the pauses, and what plays allocates nothing.
