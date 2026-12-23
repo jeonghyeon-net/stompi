@@ -7,7 +7,7 @@ func init() {
 		About: "Sets the level, or flips the phase",
 		New:   func() Block { return &level{} },
 		Parameters: []Parameter{
-			{Name: "level", Title: "Level", Unit: "dB", Min: -60, Max: 12, Default: 0},
+			{Name: "level", Title: "Level", Unit: "dB", Min: -60, Max: 12, Default: 0, OffLeast: true},
 			switchKnob("phase", "Phase", 0, "normal", "inverted"),
 		}})
 }

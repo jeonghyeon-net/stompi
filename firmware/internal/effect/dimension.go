@@ -9,7 +9,7 @@ func init() {
 		Parameters: []Parameter{
 			switchKnob("mode", "Mode", 1, "1", "2", "3", "4"),
 			toneKnob(12000),
-			thinKnob(60),
+			cleanKnob(60),
 			spreadKnob(60),
 			percentKnob("mix", "Mix", 0, 70),
 		}})
@@ -31,7 +31,7 @@ var stands = [4]float32{0, 1, 0.08, 0.54}
 // become sixteen and more: the matrix between them keeps the power. They stand close, or
 // they would lag behind the hand and ring on as a room does. Two stand on each side. The
 // farther they spread, the longer it takes them all to come, and the less each side has of
-// the other's. What is below the low cut stays as it is.
+// the other's. What is below the clean lows stays as it is.
 type dimension struct {
 	oscillator oscillator
 	knobs      eased

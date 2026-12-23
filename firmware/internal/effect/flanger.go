@@ -16,7 +16,7 @@ func init() {
 			percentKnob("depth", "Depth", 0, 80),
 			{Name: "delay", Title: "Delay", Unit: "ms", Min: 0.2, Max: 10, Default: 1.2, Log: true},
 			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 78},
-			thinKnob(80),
+			cleanKnob(80),
 			switchKnob("polarity", "Polarity", 0, "plus", "minus"),
 			spreadKnob(25),
 			{Name: "mix", Title: "Mix", Unit: "%", Max: 50, Default: 50}, // more has shallower notches again
@@ -27,7 +27,7 @@ func init() {
 // notches in a comb; a triangle sweeps the delay in octaves, so that the
 // notches move evenly, as in J. O. Smith, "Physical Audio Signal
 // Processing", Flanging. The copy is fed back through a DC blocker and a soft
-// clipper, which keeps the loop from running away. What is below the low cut
+// clipper, which keeps the loop from running away. What is below the clean lows
 // stays as it is, so that a bass keeps its bottom.
 type flanger struct {
 	oscillator oscillator

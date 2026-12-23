@@ -139,7 +139,7 @@ func TestMixLeavesNoGuitar(t *testing.T) {
 func TestOffIsOff(t *testing.T) {
 	for _, kind := range Kinds() {
 		for _, parameter := range kind.Parameters {
-			lowCut := parameter.Title == "Low cut" && parameter.Unit == "Hz"
+			lowCut := (parameter.Title == "Low cut" || parameter.Title == "Clean lows") && parameter.Unit == "Hz"
 			highCut := parameter.Title == "High cut" && parameter.Unit == "Hz" && parameter.Max >= 12000
 			if lowCut && !parameter.OffLeast || highCut != parameter.OffMost {
 				t.Errorf("%s: %s from %g to %g Hz: is it off at an end?", kind.Name, parameter.Title, parameter.Min, parameter.Max)

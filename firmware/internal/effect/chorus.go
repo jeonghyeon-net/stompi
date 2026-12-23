@@ -16,7 +16,7 @@ func init() {
 			percentKnob("depth", "Depth", 0, 60),
 			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 7, Log: true},
 			toneKnob(12000),
-			thinKnob(25),
+			cleanKnob(25),
 			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 50},
 			spreadKnob(50),
 			percentKnob("mix", "Mix", 0, 60),
@@ -27,7 +27,7 @@ func init() {
 // times that a slow oscillator sweeps against each other, so that one is sharp
 // while the other is flat: J. Dattorro, "Effect Design Part 2: Delay-Line
 // Modulation and Chorus", Journal of the Audio Engineering Society, 1997. What
-// is below the low cut stays as it is, so that the lows neither sway nor thin out.
+// is below the clean lows stays as it is, so that the lows neither sway nor thin out.
 type chorus struct {
 	oscillator oscillator
 	knobs      eased

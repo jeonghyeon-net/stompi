@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	level := func(name, title string, normal float32) Parameter {
-		return Parameter{Name: name, Title: title, Unit: "dB", Min: silent, Max: 12, Default: normal}
+		return Parameter{Name: name, Title: title, Unit: "dB", Min: silent, Max: 12, Default: normal, OffLeast: true}
 	}
 	register(&Kind{Name: "octaver", Title: "Octaver", Group: "pitch",
 		About: "A growling bass one and two octaves under single notes",

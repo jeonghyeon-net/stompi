@@ -118,8 +118,11 @@ func toneKnob(normal float32) Parameter {
 	return Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 200, Max: 16000, Default: normal, Log: true}
 }
 
-func thinKnob(normal float32) Parameter {
-	return lowCutKnob("cut", 20, 5000, normal)
+// cleanKnob is for the frequency below which the sound stays as it is.
+func cleanKnob(normal float32) Parameter {
+	knob := frequencyKnob("cut", "Clean lows", 20, 5000, normal)
+	knob.OffLeast = true
+	return knob
 }
 
 // tint keeps what is between a low cut and a tone knob.

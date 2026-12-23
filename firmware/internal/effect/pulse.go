@@ -32,22 +32,21 @@ func (s *pulse) play(left, right, knobs []float32, context *Context) {
 	s.phase = cycle(s.phase, sweepTarget(knobs[0], knobs[1], context)*float32(len(left))/Rate)
 	// how open and how loud it is
 	var beat float32
-	loud := true
+	loud, to := true, float32(1.7)
 	switch choice(knobs[3], 4) {
 	case 0:
-		beat, loud = 0.5+0.5*signal.Sine(s.phase), false
+		beat, loud, to = 0.5+0.5*signal.Sine(s.phase), false, 1.45
 	case 1:
 		if s.phase < 0.55 {
 			beat = 1
 		}
 	case 2:
-		beat = (1 - s.phase) * (1 - s.phase)
+		beat, to = (1-s.phase)*(1-s.phase), 3 // open for a moment only
 	default:
-		beat = s.phase * s.phase
+		beat, to = s.phase*s.phase, 3
 	}
-	beat = 1 - knobs[2]/100*(1-beat)
+	beat, to = 1-knobs[2]/100*(1-beat), blend(1.7, to, knobs[2]/100)
 	s.beat += 0.2 * (beat - s.beat)
-	to := float32(1.7)
 	if loud {
 		to *= beat * beat
 	}

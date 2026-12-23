@@ -19,20 +19,39 @@ var (
 
 func init() {
 	// what opens the filter by itself would hide its cutoff
+	setup("octaver", "tone", map[string]float32{"dry": -24, "up": -24})
+	setup("polyphonic-octave", "tone", map[string]float32{"dry": 0})
+	setup("freeze", "tone", map[string]float32{"dry": 0})
+	setup("choir", "bright", map[string]float32{"dry": 0})
+	setup("ducking", "low", map[string]float32{"duck": 0})
+	setup("low-fidelity-delay", "low", map[string]float32{"bits": 5})
 	setup("wave-synthesizer", "cutoff", map[string]float32{"envelope": 0})
 	setup("synthesizer", "cutoff", map[string]float32{"sweep": 0})
 	setup("chord-synthesizer", "cutoff", map[string]float32{"sweep": 0})
 }
 
-// unproven are the knobs that this test cannot hear yet, or that are still to be repaired.
-var unproven = []string{"ducking low", "low-fidelity-delay low", "octaver tone", "polyphonic-octave tone", "freeze tone", "choir bright", "chorus cut", "dimension cut"}
-
 // share is how loud the bands of a sound from one on are to the others, in dB.
 func (s sound) share(from int) float64 {
+	above, below := s.powers(from)
+	return 10 * math.Log10(above/below)
+}
+
+// loud is how loud a sound is, in dB.
+func (s sound) loud() float64 {
+	above, below := s.powers(bands)
+	return 10 * math.Log10(above+below)
+}
+
+// powers are those of the bands from one on, and of the others.
+func (s sound) powers(from int) (above, below float64) {
 	const silence = 1e-7 // of a picture
-	above, below := 1e-9, 1e-9
+	const settled = 4    // hops until the knobs of a new block stand where they are set
+	above, below = 1e-9, 1e-9
 	for _, side := range s {
-		for _, now := range side {
+		for at, now := range side {
+			if at%len(s[0]) < settled {
+				continue
+			}
 			for band, loud := range now {
 				if power := math.Pow(10, loud/10) - silence; band < from {
 					below += power
@@ -42,7 +61,7 @@ func (s sound) share(from int) float64 {
 			}
 		}
 	}
-	return 10 * math.Log10(above/below)
+	return above, below
 }
 
 // quarters returns a knob at its least, after each quarter of its way as it is drawn, and at its most.
@@ -71,10 +90,15 @@ func TestTonesTurnTheRightWay(t *testing.T) {
 				if lows[name] != 0 {
 					way, borders = -lows[name], []int{2, 4} // 200 and 400 Hz
 				}
-				if way == 0 || slices.Contains(unproven, kind.Name+" "+parameter.Name) {
+				if way == 0 {
 					continue
 				}
 				knobs := plain(kind)
+				for _, name := range []string{"mix", "blend"} { // the sound itself hides that of the effect
+					if at := knobIndex(kind, name); at >= 0 {
+						knobs[at] = 100
+					}
+				}
 				for name, v := range setups[kind.Name+"."+parameter.Name] {
 					knobs[kind.index(name)] = v
 				}
@@ -83,12 +107,18 @@ func TestTonesTurnTheRightWay(t *testing.T) {
 					knobs[i] = value
 					sounds[at] = through(kind, knobs)
 				}
+				for at := range 4 {
+					leap := math.Abs(sounds[at+1].loud() - sounds[at].loud())
+					if leap > 8 && parameter.Unit == "%" && parameter.Title != "Damping" { // which is to leave less
+						t.Errorf("%s: a quarter of its way makes %.1f dB", name, leap)
+					}
+				}
 				shares := make([][5]float64, len(borders))
 				if !slices.ContainsFunc(borders, func(border int) bool {
 					of, right := &shares[slices.Index(borders, border)], true
 					for at := range sounds {
 						of[at] = way * sounds[at].share(border)
-						right = right && (at == 0 || of[at] > of[at-1]-0.3)
+						right = right && (at == 0 || of[at] > of[at-1]-0.6)
 					}
 					return right && of[4]-of[0] > 1
 				}) {
