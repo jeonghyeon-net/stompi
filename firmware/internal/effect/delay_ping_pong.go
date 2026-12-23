@@ -43,11 +43,11 @@ func (b *pingPong) ProcessStereo(left, right, knobs []float32, context *Context)
 		tick, last := b.tick.read(b.line), b.tock.read(b.line)
 		tock := back * last
 		b.line.Write(signal.Bound(b.cut(0.5*(left[i]+right[i]) + back*tock)))
-		lowTick, _ := b.dull[0].Process(tick)
-		lowTock, _ := b.dull[1].Process(tock)
+		lowFirst, _ := b.dull[0].Process(tick)
+		lowSecond, _ := b.dull[1].Process(tock)
 		loud, near := 0.9+0.3*far, 1-far // each side alone has to be louder
-		wetLeft := loud * (tick + near*tock + far*(1.5*lowTock-lowTick))
-		wetRight := loud * (tock + near*tick + far*(1.1*lowTick-lowTock))
+		wetLeft := loud * (tick + near*tock + far*(1.5*lowSecond-lowFirst))
+		wetRight := loud * (tock + near*tick + far*(1.1*lowFirst-lowSecond))
 		left[i], right[i] = b.mixStereo(left[i], right[i], wetLeft, wetRight)
 	}
 	b.update(len(left))
