@@ -601,7 +601,7 @@ body:has(.toast) .hint {
   .board:not(:has(> .live)) > .blocks {
     --most: 44cqh;
     --air: 76px;
-    --room: clamp(min(var(--chain) + var(--air), var(--most)), 100cqh - 690px, var(--most));
+    --room: clamp(min(var(--space) + var(--air), var(--most)), 100cqh - 690px, var(--most));
     height: var(--room);
   }
 
@@ -611,7 +611,7 @@ body:has(.toast) .hint {
   }
 
   .board:not(:has(> .live)) > .blocks > .run {
-    --left: calc(var(--room) - var(--chain));
+    --left: calc(var(--room) - var(--space));
     margin-top: max(8px, min(var(--left) / 2, var(--left) - 38px));
   }
 

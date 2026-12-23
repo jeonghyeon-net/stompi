@@ -1,4 +1,13 @@
-import { createEffect, createSignal, type JSX, onCleanup, onMount, untrack } from "solid-js";
+import {
+  createComputed,
+  createEffect,
+  createMemo,
+  createSignal,
+  type JSX,
+  onCleanup,
+  onMount,
+  untrack,
+} from "solid-js";
 import { Icon } from "./icons";
 import { hush } from "./state";
 import { limit } from "./turn";
@@ -306,6 +315,7 @@ export function Sheet(properties: {
   clear?: string; // what has to stay in sight beside it
   end?: JSX.Element; // beside its title
   at?: DOMRect;
+  held?: () => boolean; // by the finger that opened it: nothing can be pressed yet
 }) {
   const [pulled, setPulled] = createSignal(0);
   let whole!: HTMLDivElement;
@@ -325,7 +335,7 @@ export function Sheet(properties: {
   const leave = () => properties.close();
   const about = properties.clear && document.querySelector(properties.clear)?.getBoundingClientRect();
   const left = !!about && about.left + about.width / 2 > innerWidth / 2;
-  const opened = performance.now();
+  let opened = performance.now();
   /** Not with what is left of the press that opened it, nor with the second of two clicks. */
   const once = (event: MouseEvent) => event.detail < 2 && event.timeStamp - opened > 40 && leave();
   hush(); // it would lie on the title
@@ -334,11 +344,16 @@ export function Sheet(properties: {
     if (pulled() > 90) leave();
     else setPulled(0);
   };
-  layer(
-    leave,
-    () => whole,
-    () => panel,
-  );
+  const held = createMemo(() => !!properties.held?.());
+  createComputed(() => {
+    if (held()) return;
+    opened = performance.now();
+    layer(
+      leave,
+      () => whole,
+      () => panel,
+    );
+  });
   farewell(() => whole);
   if (properties.at) {
     // what it stands beside is somewhere else then
@@ -352,7 +367,7 @@ export function Sheet(properties: {
   return (
     <div
       class="scrim"
-      classList={{ menu: !!properties.at, small: small(), side: wide() && !small(), left }}
+      classList={{ menu: !!properties.at, held: held(), small: small(), side: wide() && !small(), left }}
       ref={whole}
     >
       <button

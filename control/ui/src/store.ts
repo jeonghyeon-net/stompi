@@ -145,16 +145,21 @@ const noteFile = (id: number, was: string, now: string) =>
     () => act(() => rig.choose({ id: heir(id), file: now })),
   );
 
+/** Gives a block the settings that another one had. */
+export async function become(block: Block, { values, on }: Pick<Settled, "values" | "on">) {
+  values.forEach((to, index) => {
+    if (to !== value(block, index)) turn(block, index, to);
+  });
+  return block.on === on || act(() => rig.switch({ id: block.id, on }));
+}
+
 /** Puts a block on the board as it was: with its file, its settings, and on or off. It may be one that was there. */
 export async function put({ kind, file, values, on }: Settled, where: Where, before?: number) {
   const come = async () => {
     const twin = await bring(kind, where, file, undefined, "");
     if (!twin) return;
     if (before !== undefined) inherits(before, twin.id);
-    values.forEach((to, index) => {
-      if (to !== value(twin, index)) turn(twin, index, to);
-    });
-    if (!on) await act(() => rig.switch({ id: twin.id, on }));
+    await become(twin, { values, on });
     return twin;
   };
   return quietly(() => (on ? come() : darkly(come)));

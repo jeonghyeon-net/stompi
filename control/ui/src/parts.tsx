@@ -8,16 +8,15 @@ import {
   Index,
   type JSX,
   on,
-  onMount,
   Show,
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Gear } from "./gear";
 import { undoable } from "./history";
 import { Icon } from "./icons";
-import { bound, Sheet, stand } from "./layers";
+import { bound, Sheet } from "./layers";
 import { choose, createPedals, type Pedal, type Pedals } from "./pedals";
-import { holding } from "./sorting";
+import { type Held, holding } from "./sorting";
 import { act, rigState, takeBack, unknown } from "./state";
 
 /** A line of a list. What is in it opens something, and what stands after that does more. */
@@ -27,14 +26,14 @@ export const Row = (properties: {
   lines?: (JSX.Element | false)[];
   end?: JSX.Element;
   open?: () => void;
-  menu?: (at: DOMRect) => void; // for one who holds it, or the other button of a mouse
+  menu?: Held; // for one who holds it, or the other button of a mouse
   label?: boolean; // of a field inside
   current?: boolean;
   sought?: boolean;
   danger?: boolean;
   children?: JSX.Element;
 }) => {
-  const { held, ...hand } = holding((at) => properties.menu?.(at));
+  const { held, ...hand } = holding((at, still) => properties.menu?.(at, still));
   return (
     <div class="row" classList={{ now: properties.current, sought: properties.sought }}>
       <Dynamic
@@ -65,18 +64,24 @@ export type Action = {
   icon?: string;
 };
 type Question = { title: string; text?: string; actions: Action[]; name?: string; of?: () => unknown } & Asking;
-/** Whether it is about nothing in the pedal, and where the menu of something stands, if it is one. */
-type Asking = { here?: boolean; at?: DOMRect };
+/**
+ * Whether it is about nothing in the pedal, where the menu of something stands, if it is one, and whether a finger
+ * still holds that: it can be chosen from once the finger is up.
+ */
+type Asking = { here?: boolean; at?: DOMRect; held?: () => boolean };
 const [question, setQuestion] = createSignal<Question>();
 export const forget = () => void setQuestion();
 
-/** Asks what to do. */
-export const ask = (title: string, actions: Action[], text?: string, asking: Asking = {}) =>
-  void setQuestion({ title, text, actions, ...asking });
+/** Asks what to do, and returns whether that is still asked and how to end it. */
+export const ask = (title: string, actions: Action[], text?: string, asking: Asking & Pick<Question, "of"> = {}) => {
+  const mine = setQuestion({ title, text, actions, ...asking });
+  const open = () => question() === mine;
+  return { open, close: () => open() && forget() };
+};
 
 /** Asks the same, until what it is about changes. */
 export const askOf = (of: () => unknown, title: string, actions: Action[], text?: string, asking: Asking = {}) =>
-  void setQuestion({ title, text, actions, of, ...asking });
+  ask(title, actions, text, { of, ...asking });
 
 /** Asks for a name, in a sheet that stays until the pedal has it. */
 export const name = (title: string, value: string, label: string, run: (name: string) => Promise<boolean>) =>
@@ -84,7 +89,7 @@ export const name = (title: string, value: string, label: string, run: (name: st
 
 const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 /** What can be done, one below the other. The arrows of a keyboard go from one to the next. */
-const Actions = (properties: { of: Action[]; choose?: (action: Action) => void }) => (
+const Actions = (properties: { of: Action[]; choose: (action: Action) => void }) => (
   // biome-ignore lint/a11y/noStaticElementInteractions: the buttons in it are what is pressed
   <div
     class="box"
@@ -103,28 +108,12 @@ const Actions = (properties: { of: Action[]; choose?: (action: Action) => void }
           picture={action.icon && <Icon name={action.icon} />}
           title={action.label}
           danger={action.danger}
-          open={() => properties.choose?.(action)}
+          open={() => properties.choose(action)}
         />
       )}
     </For>
   </div>
 );
-
-/** The menu of something that a finger still holds: it looks like the one that comes when the finger lets go. */
-export function Menu(properties: { title: string; actions: Action[]; at: DOMRect }) {
-  let panel!: HTMLDivElement;
-  onMount(() => stand(panel, () => properties.at));
-  return (
-    <div class="scrim menu small held" inert>
-      <div class="sheet" ref={panel}>
-        <div class="top">
-          <h2>{bound(properties.title)}</h2>
-        </div>
-        <Actions of={properties.actions} />
-      </div>
-    </div>
-  );
-}
 
 export function Questions() {
   const [text, setText] = createSignal("");
@@ -151,7 +140,7 @@ export function Questions() {
         );
         const typed = asked.name !== undefined;
         return (
-          <PedalSheet title={asked.title} close={forget} here={asked.here} at={asked.at}>
+          <PedalSheet title={asked.title} close={forget} here={asked.here} at={asked.at} held={asked.held}>
             <Show when={asked.text}>
               <p class="dim">{asked.text}</p>
             </Show>
@@ -383,6 +372,7 @@ export function PedalSheet(properties: ComponentProps<typeof Sheet> & { here?: b
       clear={properties.clear}
       end={properties.end}
       at={properties.at}
+      held={properties.held}
     >
       <Show when={met()}>
         <div class="inside" hidden={!there()}>

@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createRoot, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Strip } from "./gear";
-import { forgetSteps } from "./history";
+import { forgetSteps, quietly } from "./history";
 import { Icon } from "./icons";
 import { broad, byFinger, farewell, mouse, point, setTab, wide } from "./layers";
 import { called, face, faces } from "./look";
@@ -22,7 +22,7 @@ import {
   throttle,
   toast,
 } from "./state";
-import { drop, kept, put } from "./store";
+import { become, drop, kept, put } from "./store";
 import { chain, limit } from "./turn";
 import "./presets.css";
 
@@ -71,24 +71,20 @@ export async function saveNow() {
   if (await keep(place, presetName(place))) say(`“${presetName(place)}” is saved.`);
 }
 
-let own: number | undefined; // the place that the board was saved to: it is still the same board
 createRoot(() =>
-  createEffect(
-    on(
-      () => rigState()?.preset,
-      (now, before) => {
-        if (now === undefined || before === undefined || now === before) return now ?? before;
-        if (now !== own) forgetSteps();
-        own = undefined;
-        return now;
-      },
-    ),
-  ),
+  createEffect<{ preset: number; ids: number[] } | undefined>((before) => {
+    const state = rigState();
+    if (!state) return before;
+    const now = { preset: state.preset, ids: state.chain.map(({ id }) => id) };
+    // the same blocks at another place are the same board: it was saved there, or the presets were sorted
+    const same = !before || now.preset === before.preset || now.ids.some((id) => before.ids.includes(id));
+    if (!same) forgetSteps();
+    return now;
+  }),
 );
 
 async function keep(place: number, text: string) {
   await partNow(); // it may be the place of the one that goes
-  if (place !== rigState()?.preset) own = place;
   const kept = await act(() => rig.save({ place, name: text }));
   if (kept) leave();
   return kept;
@@ -159,13 +155,15 @@ const jump = throttle((place) =>
   }),
 );
 
-/** While the feet play, changes that were not saved go without a question. A board without a preset can come back. */
+/** While the feet play, changes that were not saved go without a question, and can come back. */
 export function step(by: 1 | -1, live: boolean) {
   const to = near(by);
   if (to === undefined || to === playing()) return;
   if (rigState()?.changed && !live) return load(to);
-  if (playing() < 0 && chain.length) {
-    offerBack(returning ?? chain.map((block) => ({ ...kept(block), title: called(block) })));
+  if (wanted() === undefined && chain.length && (playing() < 0 || rigState()?.changed)) {
+    offerBack(
+      returning ?? { place: playing(), blocks: chain.map((block) => ({ ...kept(block), title: called(block) })) },
+    );
   } else if (lostBoard && lostBoard === toast()) linger();
   else settle();
   forgetSteps();
@@ -173,11 +171,12 @@ export function step(by: 1 | -1, live: boolean) {
   jump(to);
 }
 
-type Lost = ReturnType<typeof kept> & { title: string };
+type Lost = { place: number; blocks: (ReturnType<typeof kept> & { title: string })[] };
 let lostBoard: ReturnType<typeof toast>; // the message that brings one back
-let returning: Lost[] | undefined; // on their way back
-function offerBack(blocks: Lost[]) {
-  say("New board was not saved.", () => rebuild(blocks));
+let returning: Lost | undefined; // on their way back
+function offerBack(lost: Lost) {
+  const text = lost.place < 0 ? "New board was not saved." : `Changes to “${presetName(lost.place)}” were not saved.`;
+  say(text, () => quietly(() => rebuild(lost)));
   lostBoard = toast();
 }
 createRoot(() =>
@@ -187,20 +186,29 @@ createRoot(() =>
   ),
 );
 
-/** Brings a board back that was never saved, unless another one is wanted meanwhile. */
-async function rebuild(blocks: Lost[]) {
+/** Brings a board back that was not saved, unless another one is wanted meanwhile. */
+async function rebuild(lost: Lost) {
   while (wanted() !== undefined) await news(rigState);
-  if (!(await clear())) return offerBack(blocks);
-  returning = blocks;
+  if (lost.place < 0 ? !(await clear()) : !(await again(lost.place))) return offerBack(lost);
+  returning = lost;
   const missing: string[] = [];
   let place = 0;
-  for (const block of blocks) {
-    if (playing() >= 0) break;
-    if (await put(block, { place })) place++;
+  for (const block of lost.blocks) {
+    if (playing() !== lost.place) break;
+    // what is still as it was stays, and only its knobs are set
+    const same = chain.findIndex(({ kind, file }, at) => at >= place && kind === block.kind && file === block.file);
+    for (const { id } of same < 0 ? [] : chain.slice(place, same)) await drop(id);
+    if (same < 0 ? await put(block, { place }) : await become(chain[place], block)) place++;
     else missing.push(block.title);
   }
+  if (playing() === lost.place) for (const { id } of chain.slice(place)) await drop(id);
   returning = undefined;
-  if (missing.length && playing() < 0) say(`${missing.join(", ")} did not come back.`);
+  if (missing.length && playing() === lost.place) say(`${missing.join(", ")} did not come back.`);
+}
+async function again(place: number) {
+  if (!(await act(() => rig.load({ place })))) return false;
+  await until(rigState, () => rigState()?.preset === place && !rigState()?.changed);
+  return true;
 }
 
 /** Loads a preset and keeps it at the next free place too, to make another of it. */
@@ -227,11 +235,11 @@ async function move(from: number, to: number) {
   if (await act(() => rig.movePreset({ from, to }))) await news(library);
 }
 
-function menu(place: number, box?: DOMRect) {
+function menu(place: number, at?: DOMRect, held?: () => boolean) {
   const title = presetName(place);
   const same = () => names()[place];
-  const at = places().indexOf(place);
-  const [before, after] = [places()[at - 1], places()[at + 1]];
+  const mine = places().indexOf(place);
+  const [before, after] = [places()[mine - 1], places()[mine + 1]];
   const over = () => {
     const text = "The board takes its place, and it cannot be brought back.";
     askOf(same, `Replace “${title}”?`, [{ label: "Replace", danger: true, run: () => keep(place, title) }], text);
@@ -253,7 +261,7 @@ function menu(place: number, box?: DOMRect) {
       run: () => remove(place),
     },
   ];
-  askOf(same, title, actions, undefined, { at: box });
+  return askOf(same, title, actions, undefined, { at, held });
 }
 
 /** Saves the board: over the preset it came from, or at another place. */

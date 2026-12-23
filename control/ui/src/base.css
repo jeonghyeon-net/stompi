@@ -1106,7 +1106,8 @@ body:has(.scrim.small:not(.leaving)) .toast:has(button) {
   padding-block: 4px;
 }
 
-.menu:is(.leaving, .held) > .sheet,
+/* A menu is there at once. */
+.menu > .sheet,
 .small.leaving > .sheet {
   animation: none;
 }

@@ -20,6 +20,9 @@ export async function until(state: () => unknown, so: () => unknown) {
   while (!so() && performance.now() < end) await news(state);
 }
 
+/** Shows what can be done with something, and returns how to end that. The finger that asked may still hold it. */
+export type Held = (box: DOMRect, held?: () => boolean) => { close: () => void } | undefined;
+
 /** Lets a finger that holds an item move it among the others, which make room for it. */
 export function createSorting(list: {
   items: () => number[];
@@ -29,8 +32,7 @@ export function createSorting(list: {
   fixed?: () => boolean; // nothing can be moved now
   page?: () => HTMLElement; // that scrolls
   away?: { over: (finger: Spot) => boolean; drop: (item: number) => unknown }; // where an item goes for good
-  held?: (item: number, box: DOMRect) => void; // before it moves
-  menu?: (item: number, box: DOMRect) => void; // the other button of a mouse, or held without held
+  menu: (item: number, ...asked: Parameters<Held>) => ReturnType<Held>; // held, or the other button of a mouse
 }) {
   const [lifted, setLifted] = createSignal<Lifted>();
   const [moved, setMoved] = createSignal(false); // since it was lifted
@@ -51,7 +53,7 @@ export function createSorting(list: {
   let still = true; // the last touch neither moved nor held
   let down = ""; // what kind of finger holds an item
   let last = "";
-  let box = new DOMRect(); // of what was lifted
+  let menu: ReturnType<Held>;
   onCleanup(() => clearTimeout(timer));
 
   const follow = () => {
@@ -90,7 +92,6 @@ export function createSorting(list: {
     const from = list.items().indexOf(now.item);
     if (from !== now.to) await list.drop(from, now.to);
     setLifted();
-    if (!moved() && !list.held) list.menu?.(now.item, box);
   };
   /** Lifts an item that is held, or that a mouse has begun to move. */
   const lift = (
@@ -104,11 +105,10 @@ export function createSorting(list: {
     still = false;
     element.setPointerCapture(pointerId);
     knock(20);
-    box = element.getBoundingClientRect();
     setMoved(moves);
     setOut(false);
     setLifted({ item, to: list.items().indexOf(item), x, y, loose: true });
-    list.held?.(item, box);
+    if (!moves) menu = list.menu(item, element.getBoundingClientRect(), () => !!lifted()?.loose);
     requestAnimationFrame(scroll);
   };
   return {
@@ -144,7 +144,7 @@ export function createSorting(list: {
           still = false;
           down = "";
           knock(20);
-          list.menu?.(item, currentTarget.getBoundingClientRect());
+          list.menu(item, currentTarget.getBoundingClientRect());
         }, 280);
       },
       onPointerMove: (event: Touch) => {
@@ -153,6 +153,7 @@ export function createSorting(list: {
         // a mouse has nothing to scroll by that way
         if (!lifted() && down === "mouse" && !list.fixed?.()) lift(item, event, true);
         if (lifted()) {
+          if (!moved()) menu?.close();
           setMoved(true);
           return follow();
         }
@@ -165,6 +166,7 @@ export function createSorting(list: {
         clearTimeout(timer);
         down = "";
         still = true;
+        if (!moved()) menu?.close();
         setMoved(true);
         if (lifted()?.loose) setLifted();
       },
@@ -174,19 +176,30 @@ export function createSorting(list: {
         clearTimeout(timer);
         down = "";
         const { currentTarget, clientX: x, clientY: y } = event;
-        list.menu?.(item, x || y ? new DOMRect(x, y) : currentTarget.getBoundingClientRect());
+        list.menu(item, x || y ? new DOMRect(x, y) : currentTarget.getBoundingClientRect());
       },
     }),
   };
 }
 
 /** Shows what can be done with something that a finger holds, or that the other button of a mouse presses. */
-export function holding(show: (box: DOMRect) => void) {
+export function holding(show: Held) {
+  const [down, setDown] = createSignal(false);
+  let menu: ReturnType<Held>;
   let timer = 0;
   let held = false; // so the click that follows is none
   let last = "";
   let start = { x: 0, y: 0 };
-  const stop = () => clearTimeout(timer);
+  const stop = () => {
+    clearTimeout(timer);
+    setDown(false);
+  };
+  /** The finger scrolls the page: it holds nothing. */
+  const leave = () => {
+    clearTimeout(timer);
+    if (down()) menu?.close();
+    setDown(false);
+  };
   return {
     held: () => held,
     onPointerDown: ({ currentTarget, pointerType, button, clientX: x, clientY: y }: Touch) => {
@@ -198,12 +211,13 @@ export function holding(show: (box: DOMRect) => void) {
       timer = setTimeout(() => {
         held = true;
         knock(20);
-        show(currentTarget.getBoundingClientRect());
+        setDown(true);
+        menu = show(currentTarget.getBoundingClientRect(), down);
       }, 280);
     },
-    onPointerMove: ({ clientX, clientY }: Touch) => Math.hypot(clientX - start.x, clientY - start.y) > 9 && stop(),
+    onPointerMove: ({ clientX, clientY }: Touch) => Math.hypot(clientX - start.x, clientY - start.y) > 9 && leave(),
     onPointerUp: stop,
-    onPointerCancel: stop,
+    onPointerCancel: leave,
     onContextMenu: (event: MouseEvent & { currentTarget: HTMLElement }) => {
       event.preventDefault();
       stop();

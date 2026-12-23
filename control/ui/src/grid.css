@@ -78,12 +78,18 @@
 }
 
 /* The one that is set below the board */
-.tile[aria-current="true"] .hold::before {
+.tile[aria-current="true"] .hold::before,
+.tile.asked .hold::before {
   content: "";
   position: absolute;
   inset: -6px;
   border: 1.5px solid var(--accent);
   border-radius: var(--radius);
+}
+
+/* The one that a menu is about */
+.tile.asked .hold::before {
+  border-color: var(--text);
 }
 
 .hold > .short,
