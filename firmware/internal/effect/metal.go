@@ -54,5 +54,5 @@ func (m *metal) Process(samples, knobs []float32, _ *Context) {
 	m.last.Process(values)
 	m.down(samples, values)
 	filtered(samples, &m.thump, &m.notch, &m.bite, &m.low, &m.middle, &m.top, &m.air)
-	m.join(samples, knobs, -24.4)
+	m.join(samples, knobs, -24.4-0.12*(knobs[2]-3)-0.12*(knobs[3]+9)-0.12*(knobs[5]-4))
 }

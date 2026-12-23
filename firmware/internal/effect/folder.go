@@ -33,6 +33,7 @@ type folder struct {
 func newFolder() Block {
 	folder := &folder{hush: newHush(), note: newTouch(0.003, 0.1)}
 	folder.loud.Times(0.001, 5)
+	folder.loud.Level = 0.05 // as if a note had been played
 	return folder
 }
 
@@ -44,7 +45,11 @@ func (f *folder) Process(samples, knobs []float32, _ *Context) {
 	f.part(samples, knobs)
 	gain := turned(knobs[0], 3, 24)
 	for i, v := range samples {
-		loud, note := f.loud.Next(v), f.note.next(v)
+		note := f.note.next(v)
+		if note > 0.0015 { // silence is no note that dies
+			f.loud.Next(v)
+		}
+		loud := f.loud.Level
 		samples[i] = v * f.gain.Next(gain) * 0.35 / (loud + 0.03) * float32(math.Sqrt(float64((note+0.001)/(loud+0.001))))
 	}
 	filtered(samples, &f.pure)

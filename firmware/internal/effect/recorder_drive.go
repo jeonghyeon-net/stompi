@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "recorder-drive", Title: "Recorder Drive", Group: "drive",
@@ -44,16 +48,14 @@ func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
 	r.hush.hear(samples)
 	r.part(samples, knobs)
 	r.coupling.HighPass(samples)
-	// which does most in its last bit
-	left := 1 - knobs[1]/100
-	automatic := 0.96 * (1 - left*left)
+	automatic := 0.93 * float32(math.Sqrt(float64(knobs[1]/100)))
 	record := turned(knobs[0], 1.2, 280)
 	for i, v := range samples {
 		amount := r.automatic.Next(automatic)
 		_, highs := r.hiss.Process(v)
 		pick := r.pick.Next(v + 3*highs)
 		gain := r.gain.Next(record)
-		samples[i] = v * gain * (1 - amount + amount*0.022/(pick+0.006))
+		samples[i] = v * gain * signal.Exp2(amount*(signal.Log2(0.022/(pick+0.006))))
 		r.ducks[i] = signal.Exp2(-1.75*amount*r.strike.next(v)) * (1 + 170/gain + 0.002*gain)
 	}
 	values := r.up(samples)
@@ -72,5 +74,5 @@ func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
 	}
 	filtered(samples, &r.low, &r.bump, &r.box, &r.smooth)
 	filtered(samples, &r.high)
-	r.join(samples, knobs, -31.4+7.5*(automatic-0.8)-0.028*(knobs[2]-17))
+	r.join(samples, knobs, -29.9+9.5*(automatic-0.8)-0.028*(knobs[2]-17))
 }

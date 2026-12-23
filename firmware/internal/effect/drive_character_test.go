@@ -3,6 +3,8 @@ package effect
 import (
 	"math"
 	"testing"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -307,5 +309,114 @@ func TestAutomaticLevelKeepsTheStrum(t *testing.T) {
 	}
 	if under > 12.5 || still-risen < 6 {
 		t.Errorf("the strum is %.1f dB under the guitar, and falls by %.1f dB, without it by %.1f", under, risen, still)
+	}
+}
+
+// No knob drives the output into full scale, with a guitar as loud as a real one or 3 dB hotter:
+// neither one of them at either of its ends, nor all of the tone together.
+func TestDrivesStayBelowFullScale(t *testing.T) {
+	in := make([]float32, 0, 4*Rate)
+	for _, strings := range [][]float64{{82, 123, 165, 206, 247, 330}, {82}, {110, 165, 220, 277, 330}, {330}} {
+		chord := make([]float32, Rate)
+		for _, frequency := range strings {
+			for i, v := range pickedString(frequency, 1, len(in) >= 2*Rate) {
+				chord[i] += v
+			}
+		}
+		loud := float32(0.07 / loudHalf(chord))
+		for _, v := range chord {
+			in = append(in, loud*v)
+		}
+	}
+	tones := map[string]bool{"bass": true, "body": true, "low": true, "middle": true, "middles": true, "treble": true, "high": true, "presence": true, "tone": true}
+	for _, name := range drives {
+		kind := Find(name)
+		up := map[string]float32{}
+		tries := []map[string]float32{up}
+		for _, parameter := range kind.Parameters {
+			if parameter.Name == "level" {
+				continue // which is there to go beyond
+			}
+			tries = append(tries, map[string]float32{parameter.Name: parameter.Min}, map[string]float32{parameter.Name: parameter.Max})
+			if tones[parameter.Name] {
+				up[parameter.Name] = parameter.Max
+			}
+		}
+		for _, values := range tries {
+			if most := 20 * math.Log10(peak(play(kind.New(), kind, in, with(kind, values)))); most > -1 {
+				t.Errorf("%s with %v reaches %.1f dB", name, values, most)
+			} else if *table && most > -4 {
+				t.Logf("%s with %v reaches %.1f dB", name, values, most)
+			}
+		}
+	}
+}
+
+// The switches of the growl change its sound and not how loud it is.
+func TestGrowlIsEven(t *testing.T) {
+	kind, in := Find("growl"), make([]float32, 2*Rate)
+	for _, frequency := range []float64{82, 123, 165, 206, 247, 330} {
+		for i, v := range pickedString(frequency, 2, true) {
+			in[i] += v
+		}
+	}
+	loud := float32(0.057 / loudHalf(in))
+	for i := range in {
+		in[i] *= loud
+	}
+	level := func(values map[string]float32) float64 {
+		return 20 * math.Log10(loudHalf(play(kind.New(), kind, in, with(kind, values)))/loudHalf(in))
+	}
+	least, most := math.Inf(1), math.Inf(-1)
+	for grunt := range 3 {
+		for attack := range 3 {
+			now := level(map[string]float32{"grunt": float32(grunt), "attack": float32(attack)})
+			if *table {
+				t.Logf("grunt %v and attack %v: %.1f dB", grunt, attack, now)
+			}
+			least, most = min(least, now), max(most, now)
+		}
+	}
+	bass := level(map[string]float32{"bass": 100}) - level(nil)
+	if *table {
+		t.Logf("from %.1f to %.1f dB, and the bass lifts it by %.1f", least, most, bass)
+	}
+	if least < -2 || most > least+6 || bass > 6 {
+		t.Errorf("from %.1f to %.1f dB, and the bass lifts it by %.1f", least, most, bass)
+	}
+}
+
+// A chord is pinched as clearly as a note: its edges grow against the rest after the pick.
+func TestPulseFuzzPinchesChords(t *testing.T) {
+	kind := Find("pulse-fuzz")
+	for _, strings := range [][]float64{{110}, {110, 165}, {82, 123, 165, 206, 247, 330}} {
+		in := make([]float32, Rate)
+		for _, frequency := range strings {
+			for i, v := range pickedString(frequency, 1, true) {
+				in[i] += v
+			}
+		}
+		loud := float32(0.057 / loudHalf(in))
+		for i := range in {
+			in[i] *= loud
+		}
+		edges := func(pinch float32, from float64) float64 {
+			out := play(kind.New(), kind, in, with(kind, map[string]float32{"pinch": pinch}))
+			part := out[int(from*Rate):int((from+0.1)*Rate)]
+			high := append([]float32(nil), part...)
+			var above, further, below section
+			above.aim(signal.HighPass, 1000, 0.7071, 0)
+			further.aim(signal.HighPass, 1000, 0.7071, 0)
+			below.aim(signal.LowPass, 4000, 0.7071, 0)
+			filtered(high, &above, &further, &below)
+			return 20 * math.Log10(rootMeanSquare(high)/rootMeanSquare(part))
+		}
+		grown := edges(70, 0.6) - edges(0, 0.6) - edges(70, 0.01) + edges(0, 0.01)
+		if *table {
+			t.Logf("%v: the pinch lifts the edges by %.1f dB", strings, grown)
+		}
+		if grown < 3 {
+			t.Errorf("%v: the pinch lifts the edges by only %.1f dB", strings, grown)
+		}
 	}
 }

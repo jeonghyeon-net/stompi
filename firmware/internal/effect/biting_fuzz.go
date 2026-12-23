@@ -16,6 +16,7 @@ func init() {
 // the loudness, so that a soft note is not chopped.
 type bitingFuzz struct {
 	drive
+	hush                    hush
 	coupling, between, dull signal.OnePole
 	snarl, body, tone       section
 	gain                    signal.Smooth
@@ -24,13 +25,14 @@ type bitingFuzz struct {
 }
 
 func newBitingFuzz() Block {
-	return &bitingFuzz{coupling: pole(115, 1), between: pole(250, 4), dull: pole(4500, 4), loud: newTouch(0.003, 0.15)}
+	return &bitingFuzz{hush: newHush(), coupling: pole(115, 1), between: pole(250, 4), dull: pole(4500, 4), loud: newTouch(0.003, 0.15)}
 }
 
 func (b *bitingFuzz) Process(samples, knobs []float32, _ *Context) {
 	b.snarl.aim(signal.Bell, 1700, 1.6, between(knobs[2], -8, 26))
 	b.body.aim(signal.Bell, 170, 0.7, 4)
 	b.tone.aim(signal.LowPass, turned(knobs[3], 900, 10000), 0.7071, 0)
+	b.hush.hear(samples)
 	b.part(samples, knobs)
 	b.coupling.HighPass(samples)
 	loud := float32(0)
@@ -47,6 +49,7 @@ func (b *bitingFuzz) Process(samples, knobs []float32, _ *Context) {
 	}
 	b.last.process(values, -0.05*knobs[1]*min(0.3+loud/0.03, 1))
 	b.down(samples, values)
+	b.hush.fade(samples)
 	filtered(samples, &b.snarl, &b.body, &b.tone)
 	b.join(samples, knobs, -24-0.05*(knobs[2]-38)-0.04*(knobs[0]-62))
 }

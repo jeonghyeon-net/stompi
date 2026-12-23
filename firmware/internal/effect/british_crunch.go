@@ -50,5 +50,5 @@ func (b *britishCrunch) Process(samples, knobs []float32, _ *Context) {
 	b.tone.run(values, [3]float32{knobs[3] / 100, knobs[2] / 100, signal.Exp2(5 * (knobs[1]/100 - 1))})
 	b.down(samples, values)
 	filtered(samples, &b.push, &b.bass, &b.presence, &b.top, &b.speaker, &b.paper)
-	b.join(samples, knobs, -21.7)
+	b.join(samples, knobs, -21.7-0.06*(knobs[1]-60)-0.03*(knobs[2]-80)-0.03*(knobs[3]-50)-0.03*(knobs[4]-50))
 }

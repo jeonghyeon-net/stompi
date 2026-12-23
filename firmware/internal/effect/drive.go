@@ -140,8 +140,9 @@ func newHush() hush { return hush{loud: newTouch(0.002, 0.1)} }
 // hear takes the guitar before the drive.
 func (h *hush) hear(samples []float32) {
 	for i, v := range samples {
-		loud := h.loud.next(v)
-		h.gains[i] = loud * loud / (loud*loud + 0.0008*0.0008)
+		loud := h.loud.next(v) / 0.0011
+		loud *= loud * loud
+		h.gains[i] = loud / (loud + 1)
 	}
 }
 
