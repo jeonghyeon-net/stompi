@@ -120,7 +120,8 @@ export function Scenes(properties: { plain?: boolean }) {
   const show = () => {
     const one = row?.querySelector<HTMLElement>("[aria-pressed=true]");
     if (!one) return;
-    const [least, most] = [one.offsetLeft + one.offsetWidth + 24 - row.clientWidth, one.offsetLeft - 24];
+    const left = one.offsetLeft - row.offsetLeft;
+    const [least, most] = [left + one.offsetWidth + 24 - row.clientWidth, left - 24];
     row.scrollLeft = limit(row.scrollLeft, least, most);
   };
   createEffect(on([playing, scenes], () => queueMicrotask(show)));
