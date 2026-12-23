@@ -7,7 +7,7 @@ func init() {
 		About: "Thick, grainy class A, from full to jangling",
 		New:   func() Block { return newAmplifier(&pentodeAmplifier) },
 		Parameters: []Parameter{
-			percentKnob("gain", "Gain", 0, 55),
+			percentKnob("gain", "Gain", 0, 66),
 			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 700, Default: 40, Log: true},
 			percentKnob("cut", "High cut", 0, 40), percentKnob("master", "Master", 0, 65), levelParameter,
 		}})
@@ -20,12 +20,13 @@ var pentodeAmplifier = amplifierCircuit{
 		{gain: 3, low: 15, high: 9000, up: 0.7, down: 0.9, cathode: 0.1, below: 40, charge: 2},
 		{gain: 2, low: 20, high: 12000, up: 1.2, down: 1.2},
 	},
-	sag: 0.012, recover: 0.15, low: 25, high: 9100, resonance: 100, voice: [3]float32{-1.6, -5.9, 12.1}, middle: 890, trim: -15.3,
+	sag: 0.012, recover: 0.15, low: 200, high: 6650, resonance: 100, voice: [3]float32{-2, -13, 10}, middle: 868, trim: -6.2,
+	face: [4]speakerBell{{132, 2.3, -6.5}, {544, 0.4, -4}, {1696, 2.1, 6}, {3898, 1.1, 11.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, knobs[1], 0.5, 0)
 		amplifier.equalizer(50, 50, 50)
-		amplifier.presence(8 - 0.25*knobs[2])
-		return amplifierSettings{gain: taper(knobs[0], -18, 24), corner: 1000, drive: taper(knobs[3], -16, 16),
+		amplifier.presence(8 - 0.3*knobs[2])
+		return amplifierSettings{gain: taper(knobs[0], -18, 24), corner: 1000, drive: amplifier.master(knobs[3], -16, 18),
 			bias: 0.35, sag: 1.2, depth: 1, level: knobs[4] + levelled(knobs[0], 11, -3.1) + levelled(knobs[3], 9, -3.2)}
 	},
 }

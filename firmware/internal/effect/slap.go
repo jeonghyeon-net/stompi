@@ -7,8 +7,8 @@ func init() {
 		About: "Hollow middles, and lows and snap squeezed apart",
 		New:   newSlap,
 		Parameters: []Parameter{
-			percentKnob("gain", "Gain", 0, 30), percentKnob("shape", "Shape", 0, 80),
-			percentKnob("low-compression", "Low compression", 0, 50), percentKnob("high-compression", "High compression", 0, 40),
+			percentKnob("gain", "Gain", 0, 30), percentKnob("shape", "Shape", 0, 85),
+			percentKnob("low-compression", "Low compression", 0, 65), percentKnob("high-compression", "High compression", 0, 65),
 			percentKnob("bass", "Bass", 0, 50), percentKnob("middle", "Middle", 0, 50), percentKnob("treble", "Treble", 0, 50), levelParameter,
 		}})
 }
@@ -29,14 +29,15 @@ var slapAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 5, high: 22000, up: 1, down: 1.5},
 	},
-	sag: 0.005, recover: 0.05, low: 25, high: 18000, resonance: 50, trim: -14.6,
+	sag: 0.005, recover: 0.05, low: 39, high: 13550, resonance: 50, trim: -18.3,
+	face: [4]speakerBell{{95, 1.0, 10}, {254, 2.0, -4}, {740, 1.1, -6}, {2937, 0.4, 7}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
-		// the shape in full: 8 dB up at 50 Hz and 4 kHz, and as much down at 400 Hz
+		// the shape in full: 12 dB up at 50 Hz and 4 kHz, and 18 down at 400 Hz
 		shape := knobs[1] / 100
-		amplifier.front[0].aim(signal.LowShelf, 80, 0.7071, 8*shape)
+		amplifier.front[0].aim(signal.LowShelf, 80, 0.7071, 12*shape)
 		amplifier.back[0].aim(signal.LowShelf, 150, 0.7071, 0.3*(knobs[4]-50))
-		amplifier.back[1].aim(signal.Bell, 400, 0.5, -11*shape+0.3*(knobs[5]-50))
-		amplifier.back[2].aim(signal.Bell, 4000, 0.5, 8*shape+0.24*(knobs[6]-50))
+		amplifier.back[1].aim(signal.Bell, 400, 0.5, -18*shape+0.3*(knobs[5]-50))
+		amplifier.back[2].aim(signal.Bell, 4000, 0.5, 13*shape+0.24*(knobs[6]-50))
 		return amplifierSettings{gain: taper(knobs[0], -4, 30), drive: 1.5, bias: 0.1, sag: 0.1, depth: 0.3, level: knobs[7] + levelled(knobs[0], 14.8, -7.4)}
 	},
 }

@@ -17,9 +17,10 @@ type amplifierCircuit struct {
 	sag, recover float32
 	low, high    float32
 	resonance    float32
-	voice        [3]float32 // what it makes of the lows, the middles and the highs, in dB
-	middle       float32    // Hz of the middles
-	trim         float32    // in dB, to be as loud as the guitar
+	voice        [3]float32     // what it makes of the lows, the middles and the highs, in dB
+	middle       float32        // Hz of the middles
+	face         [4]speakerBell // what no knob takes from it
+	trim         float32        // in dB, to be as loud as the guitar
 	set          func(amplifier *amplifier, knobs []float32) amplifierSettings
 }
 
@@ -39,7 +40,8 @@ type amplifierSettings struct {
 	corner       float32 // Hz
 	drive        float32 // of the power amp
 	bias         float32 // how far off its middle it rests
-	sag          float32
+	sag          float32 // below 0 it gives more to a loud note instead
+	gap          float32 // how much its tubes leave out as they take turns
 	depth        float32 // of the resonance
 	level        float32 // dB
 }
@@ -51,7 +53,8 @@ type amplifier struct {
 	*amplifierCircuit
 	ready        bool
 	knobs        [12]float32
-	front, back  [4]section // before the tubes and after the power amp, for those that aim them
+	front        [4]section  // before the tubes, for those that aim them
+	back         [10]section // after the power amp: the equalizer, the presence, the face and the master
 	treble       signal.OnePole
 	gain, bright signal.Smooth
 	over         signal.Quad
@@ -76,6 +79,11 @@ func newAmplifier(circuit *amplifierCircuit) *amplifier {
 	amplifier.transformer.Tune(circuit.low)
 	amplifier.width.Tune(circuit.high, math.Sqrt2/2)
 	amplifier.load.Tune(circuit.resonance, 1.2)
+	for i, bell := range circuit.face {
+		if bell.gain != 0 {
+			amplifier.back[4+i].aim(signal.Bell, float32(bell.frequency), float32(bell.quality), float32(bell.gain))
+		}
+	}
 	return amplifier
 }
 
@@ -91,14 +99,22 @@ func onePole(frequency float32) float32 {
 func (a *amplifier) equalizer(bass, middle, treble float32) {
 	a.pots = [3]float32{treble / 100, middle / 100, signal.Exp2(5 * (bass/100 - 1))}
 	a.eased = 0.03 * (150 - bass - middle - treble)
-	a.back[0].aim(signal.LowShelf, 200, 0.7071, a.voice[0]+0.17*(bass-50))
-	a.back[1].aim(signal.Bell, a.middle, 0.7, a.voice[1]+0.11*(middle-50))
-	a.back[2].aim(signal.HighShelf, 2200, 0.7071, a.voice[2]+0.09*(treble-50))
+	a.back[0].aim(signal.LowShelf, 200, 0.7071, a.voice[0]+0.2*(bass-50))
+	a.back[1].aim(signal.Bell, a.middle, 0.7, a.voice[1]+0.2*(middle-50))
+	a.back[2].aim(signal.HighShelf, 2200, 0.7071, a.voice[2]+0.16*(treble-50))
 }
 
 // presence leaves the highs of the power amp less in its hands.
 func (a *amplifier) presence(decibels float32) {
-	a.back[3].aim(signal.HighShelf, 3500, 0.7071, decibels)
+	a.back[3].aim(signal.HighShelf, 2600, 0.7071, decibels)
+}
+
+// master is how hard the power amp works. Turned down it is thin and fizzes; turned up
+// it moves the speaker, whose lows swell, and rounds off the edge.
+func (a *amplifier) master(value, least, most float32) float32 {
+	a.back[8].aim(signal.LowShelf, 180, 0.7071, 0.14*(value-50))
+	a.back[9].aim(signal.HighShelf, 1800, 0.7071, 0.12*(50-value))
+	return taper(value, least, most)
 }
 
 func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
@@ -118,9 +134,10 @@ func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 		a.ready = true
 		a.gain.Value, a.bright.Value, a.depth.Value, a.level.Value = settings.gain, settings.bright, settings.depth, level
 		a.power.drive.Value, a.power.bias.Value, a.power.sag.Value = settings.drive, settings.bias, settings.sag
+		a.power.gap.Value = settings.gap
 		a.power.settle()
 	}
-	runSections(&a.front, samples)
+	runSections(a.front[:], samples)
 	a.treble.Tune(settings.corner)
 	buffer := a.buffer[:4*len(samples)]
 	for i, v := range samples {
@@ -142,12 +159,12 @@ func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 		_, band, _ := a.load.Process(y)
 		samples[i] = (y + a.depth.Next(settings.depth)*band) * a.level.Next(level)
 	}
-	runSections(&a.back, samples)
+	runSections(a.back[:], samples)
 }
 
 // runSections runs a block through those that are aimed.
-func runSections(all *[4]section, samples []float32) {
-	var ready [4]*section
+func runSections(all []section, samples []float32) {
+	var ready [10]*section
 	count := 0
 	for i := range all {
 		if all[i].ready {
@@ -212,6 +229,7 @@ func tubeCurve(sample, before, rootBefore, up, down float32) (mean, root float32
 type powerAmplifier struct {
 	rise, fall         float32
 	drive, bias, sag   signal.Smooth
+	gap                signal.Smooth
 	used               float32
 	before, rootBefore float32
 }
@@ -227,9 +245,11 @@ func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 		drive, bias := w.drive.Next(settings.drive), w.bias.Next(settings.bias)
 		supply := 1 / (1 + w.sag.Next(settings.sag)*w.used)
 		rest := bias / float32(math.Sqrt(float64(1+bias*bias)))
+		gap := w.gap.Next(settings.gap)
 		var sum float32
 		for j := i; j < i+4; j++ {
-			x := drive*buffer[j] + bias
+			x := drive * buffer[j]
+			x += bias - 0.9*x*gap/(x*x+gap+1e-9)
 			y, root := tubeCurve(x, before, rootBefore, 1, 1)
 			before, rootBefore = x, root
 			y -= rest

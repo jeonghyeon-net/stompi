@@ -7,8 +7,8 @@ func init() {
 		About: "Tight and heavy, with depth and presence",
 		New:   func() Block { return newAmplifier(&modernAmplifier) },
 		Parameters: []Parameter{
-			percentKnob("gain", "Gain", 0, 50),
-			{Name: "tight", Title: "Tight", Unit: "Hz", Min: 30, Max: 1500, Default: 150, Log: true},
+			percentKnob("gain", "Gain", 0, 62),
+			{Name: "tight", Title: "Tight", Unit: "Hz", Min: 30, Max: 1500, Default: 220, Log: true},
 			percentKnob("bass", "Bass", 0, 55), percentKnob("middle", "Middle", 0, 25), percentKnob("treble", "Treble", 0, 65),
 			percentKnob("presence", "Presence", 0, 55), percentKnob("depth", "Depth", 0, 60),
 			percentKnob("master", "Master", 0, 35), levelParameter,
@@ -25,13 +25,14 @@ var modernAmplifier = amplifierCircuit{
 		{gain: 4, low: 30, high: 14000, up: 1.2, down: 1.2},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 47e3, 500e-12, 20e-9, 20e-9}, after: 3,
-	sag: 0.005, recover: 0.05, low: 20, high: 2600, resonance: 85, voice: [3]float32{0, -5, 5}, middle: 330, trim: -23,
+	sag: 0.005, recover: 0.05, low: 200, high: 1550, resonance: 85, voice: [3]float32{1.5, -7, 2}, middle: 300, trim: -14.7,
+	face: [4]speakerBell{{90, 2.5, 10}, {424, 1.4, -6.5}, {1374, 2.5, 1.5}, {3865, 1.1, 11}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, knobs[1], 0.7071, 0)
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
-		amplifier.presence(0.14 * knobs[5])
+		amplifier.presence(0.3 * (knobs[5] - 50))
 		gain := taper(knobs[0], -18, 30)
-		return amplifierSettings{gain: gain, bright: 0.4 * gain, corner: 1000, drive: taper(knobs[7], -16, 14),
+		return amplifierSettings{gain: gain, bright: 0.4 * gain, corner: 1000, drive: amplifier.master(knobs[7], -16, 18),
 			sag: 0.1, depth: 4 * knobs[6] / 100, level: knobs[8] + levelled(knobs[0], 6.5, -1) + levelled(knobs[7], 7.7, -2.2)}
 	},
 }

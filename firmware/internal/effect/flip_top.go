@@ -7,8 +7,8 @@ func init() {
 		About: "Round, warm bass of the old studios, soft on top",
 		New:   func() Block { return newAmplifier(&flipTopAmplifier) },
 		Parameters: []Parameter{
-			percentKnob("gain", "Volume", 0, 50), percentKnob("bass", "Bass", 0, 50), percentKnob("treble", "Treble", 0, 45),
-			percentKnob("sag", "Sag", 0, 30), levelParameter,
+			percentKnob("gain", "Volume", 0, 58), percentKnob("bass", "Bass", 0, 50), percentKnob("treble", "Treble", 0, 45),
+			percentKnob("sag", "Sag", 0, 50), levelParameter,
 		}})
 }
 
@@ -20,7 +20,8 @@ var flipTopAmplifier = amplifierCircuit{
 		{gain: 2, low: 6, high: 12000, up: 1, down: 1.7, cathode: 0.3, below: 40},
 		{gain: 2, low: 8, high: 9000, up: 1, down: 1.5, cathode: 0.3, below: 40, charge: 1},
 	},
-	sag: 0.03, recover: 0.25, low: 15, high: 2100, resonance: 45, trim: -20.5,
+	sag: 0.03, recover: 0.25, low: 12, high: 1500, resonance: 45, trim: -18.8,
+	face: [4]speakerBell{{93, 1.0, 16}, {291, 1.6, -13}, {951, 2.5, -1.5}, {3360, 0.5, -10.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		bass, treble := 0.3*(knobs[1]-50), 0.3*(knobs[2]-50)
 		amplifier.front[0].aim(signal.LowShelf, 160, 0.5, 0.5*bass)
@@ -28,6 +29,6 @@ var flipTopAmplifier = amplifierCircuit{
 		amplifier.back[0].aim(signal.LowShelf, 100, 0.5, 2+0.5*bass)
 		amplifier.back[1].aim(signal.HighShelf, 1500, 0.5, 0.5*treble)
 		amplifier.back[2].aim(signal.Bell, 320, 0.6, 10)
-		return amplifierSettings{gain: taper(knobs[0], -13, 20), drive: 1.6, bias: 0.3, sag: 0.045 * knobs[3], depth: 0.8, level: knobs[4] + levelled(knobs[0], 11, -3)}
+		return amplifierSettings{gain: taper(knobs[0], -13, 20), drive: 1.6, bias: 0.3, sag: 0.14 * knobs[3], depth: 0.8, level: knobs[4] + levelled(knobs[0], 11, -3)}
 	},
 }

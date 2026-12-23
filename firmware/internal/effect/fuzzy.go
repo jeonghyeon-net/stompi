@@ -7,7 +7,7 @@ func init() {
 		About: "Thick and furry, with a cut for the lows",
 		New:   func() Block { return newAmplifier(&fuzzyAmplifier) },
 		Parameters: []Parameter{
-			percentKnob("gain", "Gain", 0, 60),
+			percentKnob("gain", "Gain", 0, 76),
 			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 700, Default: 50, Log: true},
 			percentKnob("bass", "Bass", 0, 55), percentKnob("treble", "Treble", 0, 50),
 			percentKnob("drive", "Power drive", 0, 65), levelParameter,
@@ -22,13 +22,14 @@ var fuzzyAmplifier = amplifierCircuit{
 		{gain: 5, low: 20, high: 6000, up: 0.6, down: 1.5, cathode: 0.1, below: 60, charge: 6},
 		{gain: 2, low: 30, high: 8000, up: 1, down: 1},
 	},
-	sag: 0.012, recover: 0.15, low: 90, high: 3700, resonance: 95, voice: [3]float32{-10.6, -5.1, 3}, middle: 700, trim: -13.9,
+	sag: 0.012, recover: 0.15, low: 200, high: 2000, resonance: 95, voice: [3]float32{-3, -9, -1}, middle: 963, trim: -19.2,
+	face: [4]speakerBell{{213, 2.5, 6.5}, {419, 0.9, 11}, {1800, 0.9, 7}, {3774, 1.1, 12}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, knobs[1], 0.5, 0)
 		amplifier.front[1].aim(signal.LowShelf, 150, 0.7071, 0.08*(knobs[2]-50))
 		amplifier.equalizer(knobs[2], 50, knobs[3])
-		amplifier.presence(0.08 * (knobs[3] - 50))
-		return amplifierSettings{gain: taper(knobs[0], -26, 24), corner: 1000, drive: taper(knobs[4], -14, 18),
+		amplifier.presence(0.2 * (knobs[3] - 50))
+		return amplifierSettings{gain: taper(knobs[0], -26, 24), corner: 1000, drive: amplifier.master(knobs[4], -14, 18),
 			bias: 0.2, sag: 0.8, depth: 1, level: knobs[5] + levelled(knobs[0], 10.2, -1.9) + levelled(knobs[4], 6.8, -1.4)}
 	},
 }
