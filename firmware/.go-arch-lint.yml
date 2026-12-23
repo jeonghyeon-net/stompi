@@ -54,7 +54,7 @@ deps:
     canUse: [go-raspi5, connect, protobuf]
   tuner:
     mayDependOn: [service, proto]
-    canUse: [protobuf]
+    canUse: [go-raspi5, protobuf]
   sound:
     mayDependOn: [effect, latency, pisound, service, proto]
     canUse: [go-raspi5, protobuf]

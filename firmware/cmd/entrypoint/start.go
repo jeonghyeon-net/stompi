@@ -32,6 +32,7 @@ func start(sound *sound.Sound, rig *rig.Rig, debug *debug.Debug, bluetooth *blue
 	}
 	log.Printf("identity: %s, %s", identity.Get().Id, identity.Get().Name)
 	sound.Start(database)
+	tuner.Start(database)
 	wifi, update := wifi.New(database), update.New(version, card.Boot, database)
 	if err := rig.Start(database, card.Files()); err != nil {
 		log.Print("rig: ", err) // the pedal still plays, and can be mended

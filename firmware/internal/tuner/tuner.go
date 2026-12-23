@@ -10,8 +10,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jeonghyeon-net/go-raspi5/kv"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/service"
+	protobuf "google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
@@ -24,6 +26,7 @@ const inputSize = 1 << 14 // 341 ms
 type Tuner struct {
 	mute  func(bool)
 	state *service.State[*proto.TunerState]
+	later service.Later
 
 	mu       sync.Mutex // guards watchers, foot and the turning on and off
 	watchers int
@@ -51,6 +54,22 @@ func New(mute func(bool)) *Tuner {
 		wake:  make(chan struct{}, 1),
 	}
 }
+
+// Start has the reference and the mute as they were set last.
+func (t *Tuner) Start(database *kv.DB) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.later.Database = database
+	settings := &proto.TunerSettings{}
+	if data, err := database.Get("tuner"); err == nil && protobuf.Unmarshal(data, settings) == nil && inRange(settings.Reference) {
+		t.state.Change(func(state *proto.TunerState) {
+			state.Settings.Reference, state.Settings.Mute = settings.Reference, settings.Mute
+		})
+	}
+}
+
+// inRange lets the reference go a semitone down or up, as old instruments have it.
+func inRange(reference float32) bool { return reference >= 415 && reference <= 466 }
 
 // Listen takes a block of the input. It is called in the audio loop, so it
 // neither waits nor allocates.
@@ -83,8 +102,8 @@ func (t *Tuner) Set(_ context.Context, settings *proto.TunerSettings) (*emptypb.
 	if reference == 0 {
 		reference = 440
 	}
-	if !(reference >= 435 && reference <= 445) {
-		return service.Answer(errors.New("the reference is from 435 to 445 Hz"))
+	if !inRange(reference) {
+		return service.Answer(errors.New("the reference is from 415 to 466 Hz"))
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -92,7 +111,11 @@ func (t *Tuner) Set(_ context.Context, settings *proto.TunerSettings) (*emptypb.
 		state.Settings.Reference, state.Settings.Mute = reference, settings.GetMute()
 	})
 	t.mute(t.foot || t.on.Load() && settings.GetMute())
-	return service.Answer(nil)
+	data, err := protobuf.Marshal(&proto.TunerSettings{Reference: reference, Mute: settings.GetMute()})
+	if err == nil && t.later.Database != nil {
+		t.later.Put("tuner", data)
+	}
+	return service.Answer(err)
 }
 
 // Hold starts the tuner by foot, whether or not a phone shows it, and ends that. Meanwhile

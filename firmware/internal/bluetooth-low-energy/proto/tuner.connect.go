@@ -52,7 +52,7 @@ type TunerClient interface {
 	// The note now, about 20 times a second. The tuner runs while a phone
 	// watches it, and stops when the last one goes.
 	Watch(context.Context, *emptypb.Empty) (TunerWatchClientStream, error)
-	// Sets the reference and the mute; on is the pedal's to say.
+	// Sets the reference and the mute, and remembers them; on is the pedal's to say.
 	Set(context.Context, *TunerSettings) (*emptypb.Empty, error)
 }
 
@@ -87,7 +87,7 @@ type TunerHandler interface {
 	// The note now, about 20 times a second. The tuner runs while a phone
 	// watches it, and stops when the last one goes.
 	Watch(context.Context, *emptypb.Empty, TunerWatchServerStream) error
-	// Sets the reference and the mute; on is the pedal's to say.
+	// Sets the reference and the mute, and remembers them; on is the pedal's to say.
 	Set(context.Context, *TunerSettings) (*emptypb.Empty, error)
 }
 

@@ -25,7 +25,7 @@ const (
 type TunerSettings struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	On            bool                   `protobuf:"varint,1,opt,name=on,proto3" json:"on,omitempty"`                // while a phone watches the tuner
-	Reference     float32                `protobuf:"fixed32,2,opt,name=reference,proto3" json:"reference,omitempty"` // the frequency of A4, 435 to 445 Hz
+	Reference     float32                `protobuf:"fixed32,2,opt,name=reference,proto3" json:"reference,omitempty"` // the frequency of A4, 415 to 466 Hz
 	Mute          bool                   `protobuf:"varint,3,opt,name=mute,proto3" json:"mute,omitempty"`            // silences the output while the tuner is on
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

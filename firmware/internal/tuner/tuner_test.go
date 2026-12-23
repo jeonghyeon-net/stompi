@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jeonghyeon-net/go-raspi5/kv"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 )
 
@@ -389,7 +392,7 @@ func watch(tuner *Tuner, seen func(*proto.TunerState)) (stop func()) {
 func TestSet(t *testing.T) {
 	muted := []bool{}
 	tuner := New(func(on bool) { muted = append(muted, on) })
-	for _, reference := range []float32{434.9, 445.1, float32(math.NaN())} {
+	for _, reference := range []float32{414.9, 466.1, float32(math.NaN())} {
 		if _, err := tuner.Set(context.Background(), &proto.TunerSettings{Reference: reference}); err == nil {
 			t.Errorf("reference %v taken", reference)
 		}
@@ -410,6 +413,27 @@ func TestSet(t *testing.T) {
 	}
 	if want := []bool{false, true, false, true, false}; !slices.Equal(muted, want) {
 		t.Errorf("muted %v, want %v", muted, want)
+	}
+}
+
+// The reference and the mute are there again after the power was off.
+func TestStart(t *testing.T) {
+	files := [2]*os.File{}
+	for i := range files {
+		files[i], _ = os.Create(filepath.Join(t.TempDir(), "database"))
+	}
+	database, err := kv.Open(files[0], files[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	tuner := New(func(bool) {})
+	tuner.Start(database)
+	set(t, tuner, &proto.TunerSettings{Reference: 432, Mute: true})
+	tuner.later.Write()
+	next := New(func(bool) {})
+	next.Start(database)
+	if settings := next.state.Get().Settings; settings.Reference != 432 || !settings.Mute || settings.On {
+		t.Errorf("settings %v", settings)
 	}
 }
 

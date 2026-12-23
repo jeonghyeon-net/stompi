@@ -9,13 +9,13 @@ service Tuner {
   // The note now, about 20 times a second. The tuner runs while a phone
   // watches it, and stops when the last one goes.
   rpc Watch(google.protobuf.Empty) returns (stream TunerState);
-  // Sets the reference and the mute; on is the pedal's to say.
+  // Sets the reference and the mute, and remembers them; on is the pedal's to say.
   rpc Set(TunerSettings) returns (google.protobuf.Empty);
 }
 
 message TunerSettings {
   bool on = 1; // while a phone watches the tuner
-  float reference = 2; // the frequency of A4, 435 to 445 Hz
+  float reference = 2; // the frequency of A4, 415 to 466 Hz
   bool mute = 3; // silences the output while the tuner is on
 }
 

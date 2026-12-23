@@ -11,8 +11,8 @@ const close = 2; // cents that count as in tune
 const reference = {
   title: "The pitch of A",
   unit: "Hz for A",
-  min: 435,
-  max: 445,
+  min: 415,
+  max: 466,
   defaultValue: 440,
   log: false,
   choices: [],

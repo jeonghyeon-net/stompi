@@ -26,7 +26,7 @@ export type TunerSettings = Message<"stompi.TunerSettings"> & {
   on: boolean;
 
   /**
-   * the frequency of A4, 435 to 445 Hz
+   * the frequency of A4, 415 to 466 Hz
    *
    * @generated from field: float reference = 2;
    */
@@ -101,7 +101,7 @@ export const Tuner: GenService<{
     output: typeof TunerStateSchema;
   },
   /**
-   * Sets the reference and the mute; on is the pedal's to say.
+   * Sets the reference and the mute, and remembers them; on is the pedal's to say.
    *
    * @generated from rpc stompi.Tuner.Set
    */
