@@ -1,7 +1,8 @@
 import { createEffect, createRoot, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { everySwitch, footed, mostScenes, restore, said, scenes, severalScenes, slotName, stage, tread } from "./feet";
+import { createRank, Fitted } from "./fitted";
 import { Target_Action } from "./gen/controllers_pb";
-import { doing, note, over } from "./history";
+import { doing, lastStep, note, over } from "./history";
 import { Icon } from "./icons";
 import { lying, sideways } from "./layers";
 import { type Action, askOf, Chip, name } from "./parts";
@@ -94,7 +95,10 @@ async function remove(place: number) {
   const step = doing(async () => (await go()) && { back: still(after, back), again: still(before, go) });
   if (!(await step.done)) return;
   const played = bound.length ? ` ${bound.map(({ slot }) => slotName(slot)).join(", ")} played it.` : "";
-  told(`“${title}” is deleted.${played}`, step, () => [rigState()?.preset, ...scenes()].join());
+  // a switch that was changed since keeps what it does then
+  told(`“${title}” is deleted.${played}`, step, () =>
+    [rigState()?.preset, ...scenes(), bound.length && lastStep()?.time].join(),
+  );
 }
 
 const menu =
@@ -127,6 +131,7 @@ export function Scenes(properties: { plain?: boolean }) {
   createEffect(on([playing, scenes], () => queueMicrotask(show)));
   /** On the stage all of them are in sight: in one row, or in two where the screen stands. */
   const across = () => (lying() || scenes().length <= 4 ? scenes().length : Math.ceil(scenes().length / 2));
+  const rank = createRank(0.8);
   const One = (one: { title: string; place: number }) => {
     const { held, ...hand } = holding((at, still) => menu(one.place)(at, still));
     return (
@@ -139,7 +144,9 @@ export function Scenes(properties: { plain?: boolean }) {
           if ((properties.plain || !held()) && one.place !== playing()) choose(one.place);
         }}
       >
-        <span class="short">{one.title}</span>
+        <Show when={properties.plain} fallback={<span class="short">{one.title}</span>}>
+          <Fitted text={one.title} rank={rank} sizes={[38, 34, 30, 27, 24, 21, 19, 17, 15, 14, 13, 12, 11]} />
+        </Show>
       </button>
     );
   };

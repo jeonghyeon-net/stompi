@@ -527,8 +527,6 @@
   .dock.live {
     grid-area: tools;
     width: 100%;
-    max-width: 1400px;
-    margin-inline: auto;
     padding-inline: 24px;
     gap: 10px;
   }

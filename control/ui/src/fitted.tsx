@@ -2,15 +2,15 @@ import { createEffect, on, onCleanup, onMount, Show } from "solid-js";
 import { bound } from "./layers";
 
 type Part = { best: number; set: (size: number) => void };
-/** Names of equal rank, which have one size: only one that is much longer than the others is smaller. */
-export function createRank() {
+/** Names of equal rank, which have one size: only one that would be less than a share of the others is smaller. */
+export function createRank(share = 0.55) {
   const parts = new Set<Part>();
   let late = false;
   const level = () => {
     late = false;
     const all = [...parts].filter(({ best }) => best).sort((one, other) => one.best - other.best);
     const usual = all[all.length >> 1]?.best ?? 0;
-    const common = all.find(({ best }) => best >= usual * 0.55)?.best ?? 0;
+    const common = all.find(({ best }) => best >= usual * share)?.best ?? 0;
     for (const { best, set } of all) set(Math.min(best, common));
   };
   const soon = () => {
