@@ -119,7 +119,7 @@ func TestAmplifiers(t *testing.T) {
 		both := 20 * math.Log10(rootMeanSquare(play(cabinet.New(), cabinet, out, nil))/rootMeanSquare(in))
 		clean, dirty := harmonicsOf(kind, 220, 0.1, driven(name, 0)), harmonicsOf(kind, 220, 0.1, driven(name, 100))
 		t.Logf("%-8s %5.1f dB, into the cabinet %5.1f; harmonics %6.1f to %5.1f dB", name, alone, both, clean, dirty)
-		if math.Abs(alone) > 4.5 || math.Abs(both) > 4 {
+		if math.Abs(alone) > 4.5 || math.Abs(both) > 3.5 {
 			t.Errorf("%s is %.1f dB louder than the guitar, and %.1f dB into the cabinet", name, alone, both)
 		}
 		if clean > -28 || dirty < -20 {

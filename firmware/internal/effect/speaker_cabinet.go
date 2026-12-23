@@ -127,7 +127,7 @@ func (d *speakerDesign) blend(from int) {
 type speakerCone struct {
 	twice                       signal.Twice
 	wide                        [2 * MaxFrames]float32
-	push, levels                [MaxFrames]float32
+	push, levels, wanted, parts [MaxFrames]float32
 	low1, low2, body, air, rest signal.OnePole
 	heard, moved, before, after signal.Envelope
 	drive                       signal.Smooth
@@ -141,35 +141,36 @@ func (c *speakerCone) run(samples []float32, percent float32) {
 		c.low1, c.low2, c.body, c.air, c.rest, c.ready = pole(250, 1), pole(250, 1), pole(900, 1), pole(3000, 1), pole(30, 1), true
 		c.heard.Times(0.02, 1.5)
 		c.moved.Times(0.02, 1.5)
-		c.before.Times(0.3, 0.3)
-		c.after.Times(0.3, 0.3)
+		c.before.Times(0.1, 0.1)
+		c.after.Times(0.1, 0.1)
 		c.drive.Value, c.paper = drive, signal.SoftClip{Up: 1, Down: 0.6}
 	}
 	for i, v := range samples {
 		part := c.drive.Next(drive)
+		c.parts[i] = min(20*part, 1)
 		low, _ := c.low1.Process(v)
 		low, _ = c.low2.Process(low)
 		out := part * signal.Exp2(2*part) * low / squareRoot(c.moved.Next(low*low)+1e-8)
 		held := 1 / signal.Root(out)
-		c.levels[i] = squareRoot(c.heard.Next(v*v)+1e-8) * signal.Exp2(4.2-8*signal.Exp2(0.6*signal.Log2(part+1e-6)))
+		level, room := squareRoot(c.heard.Next(v*v)+1e-8), signal.Exp2(4.2-8*signal.Exp2(0.6*signal.Log2(part+1e-6)))
+		c.levels[i] = level * squareRoot(1+room*room)
 		c.push[i] = 0.8 * part * out * held
 		_, bark := c.body.Process(v)
 		bark, _ = c.air.Process(bark)
-		c.before.Next(v * v)
-		samples[i] = held * (v + 2*part*bark) / c.levels[i]
+		c.wanted[i] = c.before.Next(v*v) + 1e-8
+		samples[i] = held * (v + 2*part*bark) / (level * room)
 	}
 	c.twice.Up(c.wide[:], samples)
 	for i := range samples {
-		part := min(20*c.drive.Value, 1)
 		for j, v := range c.wide[2*i : 2*i+2] {
-			c.wide[2*i+j] = v + part*(c.paper.Process(v+c.push[i])-v)
+			c.wide[2*i+j] = v + c.parts[i]*(c.paper.Process(v+c.push[i])-v)
 		}
 	}
 	c.twice.Down(samples, c.wide[:])
 	for i, v := range samples {
 		_, v = c.rest.Process(v)
 		v *= c.levels[i]
-		samples[i] = v * squareRoot((c.before.Level+1e-8)/(c.after.Next(v*v)+1e-8))
+		samples[i] = v * squareRoot(c.wanted[i]/(c.after.Next(v*v)+1e-8))
 	}
 }
 
@@ -231,8 +232,8 @@ func (s *speakerCabinet) Process(samples, knobs []float32, _ *Context) {
 		setting.balance, setting.late = knobs[15]/100, knobs[14]*Rate/1000
 		far += setting.balance * (signal.Log2(knobs[12]) - far)
 	}
-	// the further the microphones, the more they hear of the room
-	room, level := min(knobs[6]/100*(0.8+0.2*far/3.3), 1), signal.Gain(knobs[9])
+	// the further the microphones, the more they hear of the room, and the quieter it is
+	room, level := min(knobs[6]/100*(0.8+0.2*far/3.3), 1), signal.Gain(knobs[9]+0.8-0.5*far)
 	if !s.ready {
 		s.design.speakerSetting = setting
 		for !s.design.work(s.response.Next()) {

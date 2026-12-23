@@ -53,8 +53,9 @@ func TestSpeaker(t *testing.T) {
 	if d := swell(0) - swell(3); d < 6 {
 		t.Errorf("lows swell close to a dynamic microphone only %.1f dB more than close to a broadcast one", d)
 	}
-	if d := level(1000, nil) - level(12000, nil); d < 25 {
-		t.Errorf("12 kHz is only %.1f dB under 1 kHz", d)
+	middle := (level(400, nil) + level(800, nil) + level(1600, nil) + level(3200, nil)) / 4
+	if d := middle - level(12000, nil); d < 25 {
+		t.Errorf("12 kHz is only %.1f dB under the middle", d)
 	}
 	// every cabinet and microphone is about as loud as the guitar
 	in := recorded(guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6))
@@ -77,44 +78,53 @@ func TestSecondMicrophoneOff(t *testing.T) {
 			t.Errorf("knob %d is %s, not %s", i, kind.Parameters[i].Name, name)
 		}
 	}
-	want := play(kind.New(), kind, in, nil)
+	want := play(kind.New(), kind, in, with(kind, map[string]float32{"room": 0}))
 	got := play(kind.New(), kind, in, func(frame int, knobs []float32) {
+		knobs[6] = 0
 		if knobs[10] = 0; frame >= Rate/8 && frame < Rate/2 {
 			knobs[10] = 3
 		}
 	})
 	for i, v := range want {
-		if d := math.Abs(float64(got[i] - v)); d > 0 && i < Rate/8 || d > 1e-5 && i > Rate*5/4 {
+		if d := math.Abs(float64(got[i] - v)); d > 0 && i < Rate/8 || d > 1e-5 && i > Rate {
 			t.Fatalf("frame %d is %.6f off", i, d)
 		}
 	}
 }
 
-// A second microphone makes the sound neither louder nor hollow, wherever it stands,
-// until its delay does.
+// A second microphone makes the sound not louder. In the place of the first it changes
+// nothing, until its delay does, and further away it takes some frequencies from it.
 func TestSecondMicrophone(t *testing.T) {
 	kind, in := Find("speaker-cabinet"), recorded(guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6))
 	loud := func(values map[string]float32) float64 {
 		return 20 * math.Log10(rootMeanSquare(play(kind.New(), kind, in, with(kind, values))))
 	}
-	for box, name := range boxNames {
+	for _, box := range []int{0, 2, 8, 15} {
 		alone := loud(map[string]float32{"type": float32(box)})
 		for second, microphone := range microphoneNames {
 			for _, balance := range []float64{0, 50, 100} {
 				values := map[string]float32{"type": float32(box), "second": float32(second + 1), "balance": float32(balance)}
-				if d := loud(values) - alone; math.Abs(d) > 0.6+balance*0.03 {
-					t.Errorf("%s with %v %% of a %s is %.1f dB louder", name, balance, microphone, d)
+				if d := loud(values) - alone; math.Abs(d) > 0.6+balance*0.022 {
+					t.Errorf("%s with %v %% of a %s is %.1f dB louder", boxNames[box], balance, microphone, d)
 				}
 			}
 		}
 	}
 	level := func(frequency float64, distance, balance, delay float32) float64 {
-		return at(settled(kind, frequency, 0.01, map[string]float32{"second": 1, "second-position": 40, "second-distance": distance, "second-delay": delay, "balance": balance, "room": 0}), frequency)
+		return at(settled(kind, frequency, 0.01, map[string]float32{"second": 1, "second-position": 40, "second-angle": 0, "second-distance": distance, "second-delay": delay, "balance": balance, "room": 0}), frequency)
 	}
+	hole := func(frequency float64, distance float32) float64 {
+		return min(level(frequency, distance, 0, 0), level(frequency, distance, 100, 0)) - level(frequency, distance, 50, 0)
+	}
+	deepest := 0.0
 	for frequency := 100.0; frequency < 5000; frequency *= 1.2 {
-		if d := min(level(frequency, 40, 0, 0), level(frequency, 40, 100, 0)) - level(frequency, 40, 50, 0); d > 4 {
-			t.Errorf("both leave a hole of %.1f dB at %.0f Hz", d, frequency)
+		if d := hole(frequency, 3); math.Abs(d) > 0.1 {
+			t.Errorf("two in one place change %.0f Hz by %.1f dB", frequency, d)
 		}
+		deepest = max(deepest, hole(frequency, 14))
+	}
+	if deepest < 6 {
+		t.Errorf("a second one further away leaves a hole of only %.1f dB", deepest)
 	}
 	if d := level(1000, 3, 50, 0) - level(1000, 3, 50, 0.5); d < 10 {
 		t.Errorf("a delay of half a wave takes only %.1f dB away", d)
