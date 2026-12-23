@@ -63,7 +63,10 @@ export type Action = {
   danger?: boolean;
   icon?: string;
 };
-type Question = { title: string; text?: string; actions: Action[]; name?: string; of?: () => unknown } & Asking;
+type Question = { title: string; text?: string; actions: Action[]; name?: string; of?: () => unknown } & Asking &
+  Typing;
+/** What is wrong with a name, while it is typed. */
+type Typing = { wrong?: (name: string) => string | undefined };
 /**
  * Whether it is about nothing in the pedal, where the menu of something stands, if it is one, and whether a finger
  * still holds that: it can be chosen from once the finger is up.
@@ -84,36 +87,45 @@ export const askOf = (of: () => unknown, title: string, actions: Action[], text?
   ask(title, actions, text, { of, ...asking });
 
 /** Asks for a name, in a sheet that stays until the pedal has it. */
-export const name = (title: string, value: string, label: string, run: (name: string) => Promise<boolean>) =>
-  void setQuestion({ title, name: value, actions: [{ label, run }] });
+export const name = (
+  title: string,
+  value: string,
+  label: string,
+  run: (name: string) => Promise<boolean>,
+  typing: Typing = {},
+) => void setQuestion({ title, name: value, actions: [{ label, run }], ...typing });
 
 const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 /** What can be done, one below the other. The arrows of a keyboard go from one to the next. */
-const Actions = (properties: { of: Action[]; choose: (action: Action) => void }) => (
-  // biome-ignore lint/a11y/noStaticElementInteractions: the buttons in it are what is pressed
-  <div
-    class="box"
-    onKeyDown={(event) => {
-      const by = steps[event.key];
-      if (!by) return;
-      event.preventDefault();
-      const all = [...event.currentTarget.querySelectorAll("button")];
-      const now = all.indexOf(document.activeElement as HTMLButtonElement);
-      all.at((now + by) % all.length)?.focus();
-    }}
-  >
-    <For each={properties.of}>
-      {(action) => (
-        <Row
-          picture={action.icon && <Icon name={action.icon} />}
-          title={action.label}
-          danger={action.danger}
-          open={() => properties.choose(action)}
-        />
-      )}
-    </For>
-  </div>
-);
+const Actions = (properties: { of: Action[]; choose: (action: Action) => void }) => {
+  /** One that has no picture among others that do keeps the place for it. */
+  const pictured = () => properties.of.some(({ icon }) => icon);
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the buttons in it are what is pressed
+    <div
+      class="box"
+      onKeyDown={(event) => {
+        const by = steps[event.key];
+        if (!by) return;
+        event.preventDefault();
+        const all = [...event.currentTarget.querySelectorAll("button")];
+        const now = all.indexOf(document.activeElement as HTMLButtonElement);
+        all.at((now + by) % all.length)?.focus();
+      }}
+    >
+      <For each={properties.of}>
+        {(action) => (
+          <Row
+            picture={action.icon ? <Icon name={action.icon} /> : pictured() && <i class="icon" />}
+            title={action.label}
+            danger={action.danger}
+            open={() => properties.choose(action)}
+          />
+        )}
+      </For>
+    </div>
+  );
+};
 
 export function Questions() {
   const [text, setText] = createSignal("");
@@ -139,6 +151,7 @@ export function Questions() {
           ),
         );
         const typed = asked.name !== undefined;
+        const wrong = () => asked.wrong?.(text().trim());
         return (
           <PedalSheet title={asked.title} close={forget} here={asked.here} at={asked.at} held={asked.held}>
             <Show when={asked.text}>
@@ -164,12 +177,17 @@ export function Questions() {
                     ref={(input) => setTimeout(() => input.select())}
                     onInput={(event) => setText(event.currentTarget.value)}
                   />
+                  <Show when={asked.wrong}>
+                    <p class="wrong" role="status">
+                      {wrong()}
+                    </p>
+                  </Show>
                 </Show>
                 <button
                   type="submit"
                   class="wide strong"
                   classList={{ danger: asked.actions[0].danger }}
-                  disabled={busy() || (typed && !text().trim())}
+                  disabled={busy() || (typed && !text().trim()) || !!wrong()}
                 >
                   {asked.actions[0].label}
                 </button>
@@ -344,7 +362,16 @@ export function Around(properties: { pedals?: Pedals; all?: boolean; forget?: (p
     const several = now && (properties.all || now.choose || now.pedals.filter((pedal) => pedal.here).length > 1);
     return several ? now.pedals.filter((pedal) => pedal.here || pedal.known) : [];
   };
+  const free = (pedal: Pedal) => pedal.here && !pedal.taken;
+  /** One that cannot be chosen now, and was: it says what would help. */
+  const [refused, setRefused] = createSignal("");
   const state = (pedal: Pedal) => {
+    if (pedal.id === refused() && !free(pedal))
+      return (
+        <span class="helps" role="status">
+          {pedal.taken ? "Close StomPi on the other device first." : "Turn it on, near this device."}
+        </span>
+      );
     if (!pedal.here) return "Off, or far away";
     if (pedal.taken) return "In use by another device";
     if (pedal.id === properties.pedals?.connected)
@@ -358,10 +385,13 @@ export function Around(properties: { pedals?: Pedals; all?: boolean; forget?: (p
         <Index each={list()}>
           {(pedal) => (
             <Row
-              title={pedal().name || "StomPi"}
+              title={<span classList={{ dim: !free(pedal()) }}>{pedal().name || "StomPi"}</span>}
               lines={[state(pedal())]}
               current={pedal().id === properties.pedals?.connected}
-              open={pedal().here && !pedal().taken ? () => act(() => choose(pedal())) : undefined}
+              open={() => {
+                setRefused(free(pedal()) ? "" : pedal().id);
+                if (free(pedal())) act(() => choose(pedal()));
+              }}
             >
               <Show when={properties.forget && pedal().known && pedal().id !== properties.pedals?.connected}>
                 <button

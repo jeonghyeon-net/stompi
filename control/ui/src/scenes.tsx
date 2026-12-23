@@ -3,7 +3,7 @@ import { footed, mostScenes, said, scenes, severalScenes, slotName, stage, switc
 import { Target_Action } from "./gen/controllers_pb";
 import { doing, note } from "./history";
 import { Icon } from "./icons";
-import { sideways } from "./layers";
+import { lying, sideways } from "./layers";
 import { type Action, askOf, Chip, name } from "./parts";
 import { type Held, holding } from "./sorting";
 import { act, controllers, linger, rigState, say, toast } from "./state";
@@ -112,6 +112,8 @@ export function Scenes(properties: { plain?: boolean }) {
     row.scrollLeft = limit(row.scrollLeft, least, most);
   };
   createEffect(on([playing, scenes], () => queueMicrotask(show)));
+  /** On the stage all of them are in sight: in one row, or in two where the screen stands. */
+  const across = () => (lying() || scenes().length <= 4 ? scenes().length : Math.ceil(scenes().length / 2));
   const One = (one: { title: string; place: number }) => {
     const { held, ...hand } = holding((at, still) => menu(one.place)(at, still));
     return (
@@ -129,7 +131,13 @@ export function Scenes(properties: { plain?: boolean }) {
     );
   };
   return (
-    <div class="scenes" role="toolbar" aria-label="Scenes">
+    <div
+      class="scenes"
+      classList={{ stage: properties.plain }}
+      style={{ "--across": across() }}
+      role="toolbar"
+      aria-label="Scenes"
+    >
       <Show when={severalScenes()}>
         <div
           class="names"

@@ -194,7 +194,7 @@ function Arrivals() {
             <div class="position">
               <Icon name="treadle" />
               <span>
-                <b>{slotName(slot)}</b> moves {inShort(doing(slot).what)}
+                <b>{slotName(slot)}</b> moves {inShort(slot, doing(slot).what)}
               </span>
               <b>{at()}%</b>
               <i>
@@ -323,18 +323,22 @@ export function Controllers() {
           <h3>All controllers</h3>
           <div class="box">
             <Entry
-              icon="switch"
+              icon="adjust"
               title="What each switch does"
               line="And the expression pedals"
               open={() => setListing(true)}
             />
-            <Row title="Switches" lines={["As many as the controller has"]}>
+            <Row picture={<Icon name="switch" />} title="Switches" lines={["As many as the controller has"]}>
               <Step by={-1} />
               <b class="count">{count()}</b>
               <Step by={1} />
             </Row>
             <Show when={count() > 5}>
-              <Row title="Switch 1 is in the lower row" lines={["For the picture of the switches"]}>
+              <Row
+                picture={<Icon name="controller" />}
+                title="Switch 1 is in the lower row"
+                lines={["For the picture of the switches"]}
+              >
                 <Switch
                   title="Switch 1 is in the lower row"
                   on={below()}
@@ -346,6 +350,7 @@ export function Controllers() {
               </Row>
             </Show>
             <Row
+              picture={<Icon name="timer" />}
               title="Long presses"
               lines={[
                 <span class="whole">

@@ -28,6 +28,8 @@ const matches = (query: string) => {
 /** Room for the board and more beside it, and for the presets beside both: the same numbers as in the styles. */
 export const wide = matches("(width >= 700px)");
 export const broad = matches("(width >= 1200px)");
+/** Whether the switches of a controller stand in its own rows: else there are two in each. */
+export const lying = matches("(width >= 700px) and (orientation: landscape)");
 /** Whether a mouse is what points. */
 export const mouse = matches("(hover: hover) and (pointer: fine)");
 

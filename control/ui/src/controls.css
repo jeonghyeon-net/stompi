@@ -204,7 +204,7 @@
   transition: background var(--quick);
 }
 
-.knob svg {
+.knob > svg {
   width: min(var(--knob, 60px), 100%);
   height: var(--knob, 60px);
   overflow: visible;
@@ -403,11 +403,8 @@
   visibility: hidden;
 }
 
-@media (hover: hover) {
-  .knob:is(:hover, :focus-visible) > .beyond {
-    visibility: visible;
-  }
-
+/* On a small phone they would lie on the name. */
+@media (hover: hover) and (width >= 360px) {
   .knob:is(:hover, :focus-visible) > .beyond {
     display: grid;
   }

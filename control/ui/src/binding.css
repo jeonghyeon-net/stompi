@@ -14,6 +14,27 @@
   height: 48px;
 }
 
+/* As wide as the gear above and below it, so that all words begin at one edge */
+.gears .open > .icon:first-child {
+  margin-inline: 12px;
+}
+
+.both {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.both > .wide {
+  padding-inline: 8px;
+}
+
+.home {
+  align-self: start;
+  padding-left: 12px;
+}
+
 .targets {
   display: grid;
   gap: 8px;

@@ -9,6 +9,7 @@
   gap: 6px;
   max-width: 100%;
   padding: 0 var(--edge);
+  color: var(--text);
 }
 
 .scenes .names {
@@ -24,6 +25,95 @@
 .scenes .chip .short {
   --lines: 1;
   overflow-wrap: anywhere;
+}
+
+/* While the feet play they are as large as the other buttons, and each has its place. */
+.scenes.stage {
+  width: 100%;
+  display: block;
+}
+
+.stage .names {
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stage .chip {
+  max-width: none;
+  min-height: 52px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius);
+  font-size: var(--strong);
+  line-height: 1.15;
+}
+
+.stage .chip .short {
+  --lines: 2;
+  overflow-wrap: break-word;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+}
+
+.board > .hint:has(> .stage) {
+  height: auto;
+  padding-bottom: 8px;
+}
+
+@media (width < 700px) and (height < 640px) {
+  .stage .chip {
+    min-height: 44px;
+  }
+}
+
+/* More than three beside each other on a phone */
+@media (width < 700px) {
+  .stage .chip:first-child:nth-last-child(n + 4),
+  .stage .chip:first-child:nth-last-child(n + 4) ~ .chip {
+    padding: 0 4px;
+    font-size: var(--body);
+  }
+}
+
+@media (width >= 700px) {
+  .board:has(> .dock.live):has(.stage) {
+    grid-template:
+      "name" auto
+      "chain" minmax(0, 1fr)
+      "scenes" auto
+      "tools" auto / 1fr;
+  }
+
+  .board:has(> .dock.live):has(.stage) > .blocks {
+    margin-bottom: 8px;
+  }
+
+  .board > .hint:has(> .stage) {
+    grid-area: scenes;
+    width: 100%;
+    max-width: 1400px;
+    margin-inline: auto;
+    padding-bottom: 10px;
+  }
+
+  .scenes.stage {
+    padding-inline: 24px;
+  }
+
+  .stage .names {
+    container-type: inline-size;
+  }
+
+  .stage .names {
+    gap: 10px;
+  }
+
+  .stage .chip {
+    min-height: clamp(52px, 10cqh, 120px);
+    padding: 4px 12px;
+    font-size: clamp(17px, min(4cqh, 14cqw / var(--across)), 38px);
+  }
 }
 
 .loading .scenes {
@@ -123,8 +213,13 @@
   }
 }
 
-@media (700px <= width < 1000px) {
+@media (width >= 700px) {
   body:has(.toast) .way {
+    visibility: hidden;
+  }
+
+  /* Beside a panel there is no room for both. */
+  body:has(.scrim.side:not(.left, .leaving)):has(.toast:not(.hushed)) .hint:has(> .scenes) {
     visibility: hidden;
   }
 }

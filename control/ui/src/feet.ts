@@ -85,14 +85,15 @@ export function told(one: Aim): { title: string; line: string; icon: string; blo
   return { title, line, icon };
 }
 
+/** What a target is called: the block first, as on the gear. A wah under an expression pedal is just that. */
+export function brief(one: Aim, pedal: boolean) {
+  const { title, block } = told(one);
+  if (one.action !== Action.KNOB || !block) return title;
+  return pedal && knobOf(one)?.treadle ? called(block) : `${called(block)}: ${title}`;
+}
 /** What a switch or a pedal does, in one line. */
-export const inShort = (what?: Deed) =>
-  what?.targets
-    .map((one) => {
-      const { title, line } = told(one);
-      return one.action === Action.KNOB && line ? `${title} of ${line}` : title;
-    })
-    .join(", ") || "Nothing";
+export const inShort = ({ pedal }: Slot, what?: Deed) =>
+  [...new Set(what?.targets.map((one) => brief(one, pedal)))].join(", ") || "Nothing";
 
 // always the same ones, so that no button is made anew under a finger
 const slots = (pedal: boolean, length: number): Slot[] => Array.from({ length }, (_, number) => ({ pedal, number }));
@@ -126,21 +127,21 @@ export const said = (slot: Slot): Said => ahead()[keyOf(slot)] ?? reported(slot)
  * The blocks that people step on, by their switches. One that has a switch of its own leaves its place, and one whose
  * switch does something else goes to the first that is free. As in rig/bindings.go.
  */
-const stepped = createRoot(() =>
-  createMemo(() => {
-    const taken = everySwitch.map((slot) => said(slot).here ?? said(slot).everywhere);
-    const own = taken
-      .slice(0, count())
-      .flatMap((what) => (what?.targets.length === 1 && what.targets[0].action === Action.BLOCK ? what.targets : []))
-      .map(({ block }) => block);
-    const blocks = chain
-      .filter(({ kind: name }) => !fixed.includes(group(kind(name)?.group ?? "")))
-      .map(({ id }) => (own.includes(id) ? undefined : id));
-    const placed = everySwitch.map((_, place) => (taken[place] ? undefined : blocks[place]));
-    const moved = blocks.filter((id) => id !== undefined && !placed.includes(id));
-    return placed.map((id, place) => id ?? (taken[place] ? undefined : moved.shift()));
-  }),
-);
+function seat(taken: (Deed | undefined)[]) {
+  const own = taken
+    .slice(0, count())
+    .flatMap((what) => (what?.targets.length === 1 && what.targets[0].action === Action.BLOCK ? what.targets : []))
+    .map(({ block }) => block);
+  const blocks = chain
+    .filter(({ kind: name }) => !fixed.includes(group(kind(name)?.group ?? "")))
+    .map(({ id }) => (own.includes(id) ? undefined : id));
+  const placed = everySwitch.map((_, place) => (taken[place] ? undefined : blocks[place]));
+  const moved = blocks.filter((id) => id !== undefined && !placed.includes(id));
+  return placed.map((id, place) => id ?? (taken[place] ? undefined : moved.shift()));
+}
+/** What the player gave the switches to do. */
+const given = () => everySwitch.map((slot) => said(slot).here ?? said(slot).everywhere);
+const stepped = createRoot(() => createMemo(() => seat(given())));
 /** What one does without being told: a block that people step on, the wah or the volume. As in rig/bindings.go. */
 function usual({ pedal, number }: Slot): Deed | undefined {
   if (!pedal) {
@@ -251,30 +252,35 @@ export const switches = () => everySwitch.slice(0, count());
 export const pedals = () =>
   everyPedal.filter((slot) => slot.number < 2 || !!said(slot).here || !!said(slot).everywhere || !!taught(slot));
 
-/** Where the blocks are that have a switch without being told. */
-const seats = () =>
-  new Map(
-    switches().flatMap((slot) => {
-      const { what, where } = doing(slot);
-      return where === "usual" && what ? [[what.targets[0].block, slot] as const] : [];
-    }),
-  );
-/** Does something to a switch, and says which blocks have another one since: "Spring is on switch 3 now". */
-export function reseat(go: () => unknown) {
-  const before = seats();
-  go();
-  const all = switches().filter((slot) => doing(slot).where === "usual");
-  const after = seats();
-  return [...before].flatMap(([block, was]) => {
-    const now = after.get(block);
-    const told = switches().some(
-      (slot) => !all.includes(slot) && doing(slot).what?.targets.some((one) => one.block === block),
-    );
-    if (now === was || told) return [];
-    const title = called(blockOf({ action: Action.BLOCK, block }));
-    return title ? [now ? `${title} is on ${slotName(now).toLowerCase()} now.` : `${title} has no switch now.`] : [];
-  });
+/** The switch that turns each block on and off, and whether it does so without being told. */
+function homes(all = given()) {
+  const [seats, found] = [seat(all), new Map<number, { slot: Slot; usual: boolean }>()];
+  for (const slot of switches()) {
+    const what = all[slot.number];
+    const own = what?.targets.flatMap(({ action, block }) => (action === Action.BLOCK ? [block] : []));
+    for (const block of own ?? [seats[slot.number]])
+      if (block !== undefined && !found.has(block)) found.set(block, { slot, usual: !what });
+  }
+  return found;
 }
+/** The blocks that have another switch since, or none. Where the player put one, nobody has to be told. */
+const moves = (before: ReturnType<typeof homes>, after: ReturnType<typeof homes>) =>
+  [...before].flatMap(([block, { slot: was }]) => {
+    const now = after.get(block);
+    const title = called(blockOf({ action: Action.BLOCK, block }));
+    return !title || (now && (!now.usual || now.slot === was)) ? [] : [{ title, slot: now?.slot }];
+  });
+/** Does something to a switch, and says which blocks have another one since: "Spring is on switch 3 now." */
+export function reseat(go: () => unknown) {
+  const before = homes();
+  go();
+  return moves(before, homes()).map(({ title, slot }) =>
+    slot ? `${title} is on ${slotName(slot).toLowerCase()} now.` : `${title} has no switch now.`,
+  );
+}
+/** Whether the block of a switch would have none any more, if that did something else. */
+export const bereft = ({ number }: Slot, what: Deed) =>
+  moves(homes(), homes(given().with(number, what))).some(({ slot }) => !slot);
 
 /** A block, or a knob of it, that somebody wants under the foot. */
 export type Thing = { block: Block; knob?: number };

@@ -4,8 +4,10 @@ import {
   type Aim,
   actions,
   aim,
+  bereft,
   binding,
   blockOf,
+  brief,
   change,
   type Deed,
   deed,
@@ -56,7 +58,7 @@ const Ring = (properties: { slot: Slot }) => (
 /** What a switch or a pedal does now, and whether the player said so. */
 const about = (slot: Slot) => {
   const { what, where } = doing(slot);
-  const [title, does] = [what?.name, inShort(what)];
+  const [title, does] = [what?.name, inShort(slot, what)];
   const source = { here: "", everywhere: "In every preset", usual: what ? "The usual" : "" }[where];
   return {
     title: title || does,
@@ -64,14 +66,21 @@ const about = (slot: Slot) => {
   };
 };
 
-const Slots = (properties: { of: Slot[]; open: (slot: Slot) => void; has?: (slot: Slot) => boolean }) => (
+const Slots = (properties: {
+  of: Slot[];
+  open: (slot: Slot) => void;
+  has?: (slot: Slot) => boolean;
+  after?: (slot: Slot) => string | false; // what follows if it is chosen
+}) => (
   <div class="box slots">
     <For each={properties.of}>
       {(slot) => (
         <Row
           picture={<Ring slot={slot} />}
           title={about(slot).title}
-          lines={[[slot.pedal && slotName(slot), about(slot).line].filter(Boolean).join(" · ")]}
+          lines={[
+            [slot.pedal && slotName(slot), about(slot).line, properties.after?.(slot)].filter(Boolean).join(" · "),
+          ]}
           current={properties.has?.(slot)}
           end={
             <>
@@ -120,7 +129,7 @@ const scale = (one: Aim) => (one.action === Target_Action.VOLUME ? 100 : 1);
 /** One switch or pedal: what it does, and how. */
 function Binding(properties: { slot: Slot }) {
   const { slot } = properties;
-  const [adding, setAdding] = createSignal(false);
+  const [adding, setAdding] = createSignal<"too" | "instead">();
   const now = () => doing(slot);
   const what = () => now().what ?? deed([]);
   const set = (next: Partial<Deed>, turned = "") => {
@@ -178,7 +187,7 @@ function Binding(properties: { slot: Slot }) {
     const ends = () => !!ranged(one());
     const live = () => {
       const [block, range] = [blockOf(one()), knobOf(one())];
-      return block && range && `${called(block)}, now ${spell(range, value(block, one().knob))}`;
+      return block && range && `Now ${spell(range, value(block, one().knob))}`;
     };
     return (
       <div class="target">
@@ -188,14 +197,14 @@ function Binding(properties: { slot: Slot }) {
               {(block) => <Look block={block() as Block} />}
             </Show>
           }
-          title={told(one()).title}
+          title={brief(one(), slot.pedal)}
           lines={[live() || told(one()).line]}
         >
           <Show when={now().where !== "usual"}>
             <button
               type="button"
               class="tool"
-              aria-label={`Without ${told(one()).title}`}
+              aria-label={`Without ${brief(one(), slot.pedal)}`}
               onClick={() => arrange({ targets: what().targets.toSpliced(index, 1) })}
             >
               <Icon name="close" />
@@ -252,24 +261,32 @@ function Binding(properties: { slot: Slot }) {
         <Show when={slot.pedal && stage()?.waits && moves(Target_Action.VOLUME)}>
           <p class="last">Move the expression pedal to the toe once. Then it is the volume.</p>
         </Show>
-        <div class="targets">
+        <div class="targets gears">
           {/* by their number, so that a knob stays under the hand */}
           <For each={what().targets.map((one) => `${one.action} ${one.block} ${one.knob} ${one.number}`)}>
             {(_, index) => <Target index={index()} />}
           </For>
         </div>
         <Show when={what().targets.length < mostTargets}>
-          <button
-            type="button"
-            class="wide"
-            classList={{ strong: now().where === "usual" }}
-            onClick={() => setAdding(true)}
+          <Show
+            when={what().targets.length}
+            fallback={
+              <button type="button" class="wide strong" onClick={() => setAdding("instead")}>
+                Choose what it does
+              </button>
+            }
           >
-            <Show when={now().where !== "usual"}>
-              <Icon name="plus" />
-            </Show>
-            {now().where === "usual" ? "Choose what it does" : "Add something"}
-          </button>
+            <div class="both">
+              <Show when={what().targets.length === 1}>
+                <button type="button" class="wide" onClick={() => setAdding("instead")}>
+                  Something else
+                </button>
+              </Show>
+              <button type="button" class="wide" onClick={() => setAdding("too")}>
+                Add something
+              </button>
+            </div>
+          </Show>
         </Show>
         <Show when={what().targets.length}>
           <Show when={slot.pedal} fallback={<Pressed />}>
@@ -299,11 +316,11 @@ function Binding(properties: { slot: Slot }) {
       <Show when={adding()}>
         <Choosing
           slot={slot}
-          close={() => setAdding(false)}
+          close={() => setAdding()}
           choose={(one) => {
-            setAdding(false);
-            // what it did by itself was no choice of the player
-            arrange(now().where === "usual" ? deed([one]) : { targets: [...what().targets, one] });
+            const all = adding() === "too" ? what().targets : [];
+            setAdding();
+            if (!all.some((other) => alike(one, other))) arrange(all.length ? { targets: [...all, one] } : deed([one]));
           }}
         />
       </Show>
@@ -338,6 +355,9 @@ function Binding(properties: { slot: Slot }) {
     );
   }
 }
+
+const alike = (one: Aim, other: Aim) =>
+  one.action === other.action && one.block === other.block && one.knob === other.knob && one.number === other.number;
 
 const End = (properties: { hold: Hold }) => (
   <Show when={properties.hold.range.choices.length} fallback={<Knob hold={properties.hold} />}>
@@ -397,13 +417,13 @@ function Choosing(properties: { slot: Slot; close: () => void; choose: (one: Aim
         fallback={
           <>
             <Show when={slot.pedal}>
-              <div class="box">
+              <div class="box gears">
                 <Do action={Target_Action.VOLUME} />
               </div>
             </Show>
             <Show when={chain.length}>
               <h3>On the board</h3>
-              <div class="box">
+              <div class="box gears">
                 <For each={chain.filter((block) => !silent(block))}>
                   {(block) => (
                     <Row
@@ -426,7 +446,7 @@ function Choosing(properties: { slot: Slot; close: () => void; choose: (one: Aim
             <Show when={!slot.pedal}>
               <Show when={severalScenes()}>
                 <h3>Scenes</h3>
-                <div class="box">
+                <div class="box gears">
                   <For each={scenes()}>
                     {(title, number) => (
                       <Row
@@ -443,12 +463,12 @@ function Choosing(properties: { slot: Slot; close: () => void; choose: (one: Aim
               </Show>
               <Show when={chain.some((block) => block.kind === looper)}>
                 <h3>Looper</h3>
-                <div class="box">
+                <div class="box gears">
                   <For each={loops}>{(action) => <Do action={action} />}</For>
                 </div>
               </Show>
               <h3>Everything else</h3>
-              <div class="box">
+              <div class="box gears">
                 <For each={common}>{(action) => <Do action={action} />}</For>
               </div>
             </Show>
@@ -456,18 +476,23 @@ function Choosing(properties: { slot: Slot; close: () => void; choose: (one: Aim
         }
       >
         {(block) => (
-          <div class="box">
-            <Row picture={<Icon name="back" />} title="The whole board" open={() => setInside()} />
-            <For each={turnable(block())}>
-              {({ range, knob }) => (
-                <Row
-                  title={range.title}
-                  end={<span class="dim end">{spell(range, value(block(), knob))}</span>}
-                  open={() => properties.choose(first({ block: block(), knob }, slot))}
-                />
-              )}
-            </For>
-          </div>
+          <>
+            <button type="button" class="pill home" onClick={() => setInside()}>
+              <Icon name="back" />
+              The whole board
+            </button>
+            <div class="box">
+              <For each={turnable(block())}>
+                {({ range, knob }) => (
+                  <Row
+                    title={range.title}
+                    end={<span class="dim end">{spell(range, value(block(), knob))}</span>}
+                    open={() => properties.choose(first({ block: block(), knob }, slot))}
+                  />
+                )}
+              </For>
+            </div>
+          </>
         )}
       </Show>
     </PedalSheet>
@@ -478,10 +503,12 @@ function Choosing(properties: { slot: Slot; close: () => void; choose: (one: Aim
 function Putting(properties: { block: Block; knob?: number }) {
   const { knob } = properties;
   const block = () => properties.block;
-  const title = () => (knob === undefined ? called(block()) : (kind(block().kind)?.params[knob]?.title ?? ""));
+  const title = () =>
+    brief(aim(knob === undefined ? Target_Action.BLOCK : Target_Action.KNOB, { block: block().id, knob }), true);
   const put = (slot: Slot, more: boolean) => {
     const { what } = doing(slot);
     const one = first({ block: block(), knob }, slot);
+    const volume = !more && what?.targets.some(({ action }) => action === Target_Action.VOLUME);
     setPutting();
     const moved = reseat(() => have(slot, more && what ? { ...what, targets: [...what.targets, one] } : deed([one])));
     if (knob !== undefined) setBinding(slot);
@@ -489,6 +516,7 @@ function Putting(properties: { block: Block; knob?: number }) {
       moved.unshift(
         `${title()} is on ${slotName(slot).toLowerCase()}${stage()?.mode === Mode.STOMP ? "" : " in Stomps"}.`,
       );
+    if (volume) moved.push(`${slotName(slot)} is not the volume any more.`);
     if (moved.length) tell(moved.join(" "), lastStep());
   };
   const has = (slot: Slot) =>
@@ -504,16 +532,24 @@ function Putting(properties: { block: Block; knob?: number }) {
       setPutting();
       return setBinding(slot);
     }
-    if (where === "usual" || !what) return put(slot, false);
+    // the volume and the blocks on the switches are nothing that the player chose, a wah was put on the board
+    const mine = where !== "usual" || what?.targets.some(({ action }) => action === Target_Action.KNOB);
+    if (!what || !mine) return put(slot, false);
     if (what.targets.length >= mostTargets) return say(`${slotName(slot)} does as much as it can.`);
     ask(`${slotName(slot)} does something already`, [
       { label: "Add to it", icon: "plus", run: () => put(slot, true) },
-      { label: `Instead of ${inShort(what)}`, icon: "swap", run: () => put(slot, false) },
+      { label: `Instead of ${inShort(slot, what)}`, icon: "swap", run: () => put(slot, false) },
     ]);
   };
+  /** Says before that what a switch does by itself would lose it. */
+  const after = (slot: Slot) =>
+    !has(slot) &&
+    doing(slot).where === "usual" &&
+    bereft(slot, deed([first({ block: block(), knob }, slot)])) &&
+    "Then it has no switch";
   return (
     <PedalSheet
-      title={knob === undefined ? `A switch for ${title()}` : `What moves ${title()} of ${called(block())}?`}
+      title={knob === undefined ? `A switch for ${title()}` : `${title()} by foot`}
       close={() => setPutting()}
       side
       full
@@ -523,7 +559,7 @@ function Putting(properties: { block: Block; knob?: number }) {
         <Slots of={pedals()} open={choose} has={has} />
         <h3>Switches, between two values</h3>
       </Show>
-      <Slots of={switches()} open={choose} has={has} />
+      <Slots of={switches()} open={choose} has={has} after={after} />
     </PedalSheet>
   );
 }

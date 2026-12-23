@@ -73,7 +73,7 @@ function fit(page: HTMLElement) {
     fits("--knob")(scrolling);
   }
   // no higher than wide, so that it stays right under its value
-  const widths = [...page.querySelectorAll(".knob svg")].map((knob) => knob.clientWidth || Number.POSITIVE_INFINITY);
+  const widths = [...page.querySelectorAll(".knob > svg")].map((knob) => knob.clientWidth || Number.POSITIVE_INFINITY);
   const knob = Number.parseFloat(page.style.getPropertyValue("--knob"));
   page.style.setProperty("--knob", `${Math.min(knob, ...widths)}px`);
   // the scene of a cabinet takes what is left, and not the grounds

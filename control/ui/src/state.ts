@@ -174,14 +174,16 @@ export function linger() {
   clearTimeout(leaving);
   leaving = setTimeout(() => setToast(), toast()?.run ? 7000 : 4000);
 }
+/** The start of a long name is enough in a message, which has only a line of its own. */
+const cut = (text: string) => text.replace(/“([^”]{30})[^”]{3,}”/g, (_, start: string) => `“${start.trim()}…”`);
 /** Says something, with a button for what can be done about it. */
 export function say(text: string, run?: () => void, label = undo, of?: () => unknown) {
-  setToast({ text, run, label, of });
+  setToast({ text: cut(text), run, label, of });
   linger();
 }
 /** Says what was done to the board, with a button to take it back. */
 export function told(text: string, step?: Step) {
-  setToast({ text, run: step && (() => stepBack(step)), label: undo, step });
+  setToast({ text: cut(text), run: step && (() => stepBack(step)), label: undo, step });
   linger();
 }
 createRoot(() =>

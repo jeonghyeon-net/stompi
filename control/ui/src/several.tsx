@@ -13,12 +13,9 @@ const most = 29; // bytes that the radio of the pedal can send of a name
 export const title = () => identityState()?.name || "StomPi";
 
 const rename = () =>
-  name("Name the pedal", identityState()?.name ?? "", "Keep", async (text) => {
-    if (new TextEncoder().encode(text).length > most) {
-      say("This name is too long for the pedal.");
-      return false;
-    }
-    return act(() => identity.rename({ name: text }));
+  name("Name the pedal", identityState()?.name ?? "", "Keep", (text) => act(() => identity.rename({ name: text })), {
+    wrong: (text) =>
+      new TextEncoder().encode(text).length > most ? "This name is too long for the pedal." : undefined,
   });
 
 /** The name of the pedal, with the way to another one. */

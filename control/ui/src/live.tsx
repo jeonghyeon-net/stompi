@@ -18,7 +18,7 @@ import { Mode, Target_Action } from "./gen/controllers_pb";
 import type { Block } from "./gen/rig_pb";
 import { Heading } from "./heading";
 import { Icon } from "./icons";
-import { layer, setLive, setTuning, stayAwake } from "./layers";
+import { layer, lying, setLive, setTuning, stayAwake } from "./layers";
 import { called, Look } from "./look";
 import { Away } from "./parts";
 import { leap, near, playing, save, step } from "./presets";
@@ -64,7 +64,7 @@ const face = (slot: Slot) => {
 };
 
 /** One switch of the controller. A finger does with it what the foot does. */
-function Pad(properties: { slot: Slot; rank: ReturnType<typeof createRank> }) {
+function Pad(properties: { slot: Slot; place: string; rank: ReturnType<typeof createRank> }) {
   const { slot } = properties;
   const now = () => face(slot);
   const place = () => (stage()?.bank ?? 0) * count() + slot.number;
@@ -100,6 +100,7 @@ function Pad(properties: { slot: Slot; rank: ReturnType<typeof createRank> }) {
       aria-label={now().name || free()?.title || `Switch ${slot.number + 1}: nothing`}
       aria-pressed={stomp() ? now().on : chosen()}
       disabled={!now().name && !free()}
+      style={{ "grid-area": properties.place }}
       onPointerDown={(event) => {
         if (event.button) return;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -174,10 +175,15 @@ export function Floor() {
 
 function Playing() {
   /** In one row as far as that goes, and in two columns where the screen stands. */
-  const across = () => (count() <= 5 ? count() : count() <= 8 ? Math.ceil(count() / 2) : 5);
-  const order = () => {
-    const all = switches();
-    return fromBelow() && count() > 5 ? [...all.slice(across()), ...all.slice(0, across())] : all;
+  const across = () => {
+    if (!lying()) return count() < 4 ? 1 : 2;
+    return count() <= 5 ? count() : count() <= 8 ? Math.ceil(count() / 2) : 5;
+  };
+  /** The row and the column of a switch. Whether the first is above or below, only the last row can have a gap. */
+  const place = ({ number }: Slot) => {
+    const row = Math.floor(number / across());
+    const last = Math.ceil(count() / across()) - 1;
+    return `${(fromBelow() && count() > 5 ? last - row : row) + 1} / ${(number % across()) + 1}`;
   };
   const rank = createRank();
   /** Nobody saved anything yet. */
@@ -201,12 +207,8 @@ function Playing() {
           )}
         </For>
       </div>
-      <div
-        class="pads"
-        style={{ "--across": across(), "--count": count() }}
-        classList={{ few: count() < 4, many: count() > 6 }}
-      >
-        <For each={order()}>{(slot) => <Pad slot={slot} rank={rank} />}</For>
+      <div class="pads" style={{ "--across": across() }} classList={{ many: count() > 6 }}>
+        <For each={switches()}>{(slot) => <Pad slot={slot} place={place(slot)} rank={rank} />}</For>
       </div>
       <div class="banks">
         <Show
