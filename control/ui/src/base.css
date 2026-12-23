@@ -465,7 +465,9 @@ nav .dot {
 }
 
 .scrolling {
+  --gap: 6px;
   flex-wrap: nowrap;
+  column-gap: var(--gap);
   margin: 0 calc(-1 * var(--edge));
   padding: 0 var(--edge);
 }
@@ -485,6 +487,41 @@ nav .dot {
 
 .sideways::-webkit-scrollbar {
   display: none;
+}
+
+/* Chromium forgets the mask of a row once a sheet over it was closed: over chips lies the color of the ground. */
+.scrolling.sideways {
+  mask-image: none;
+}
+
+.scrolling::before,
+.scrolling::after {
+  content: "";
+  position: sticky;
+  z-index: 1;
+  flex: none;
+  width: 32px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scrolling::before {
+  left: 0;
+  margin-right: calc(-32px - var(--gap));
+  translate: calc(-1 * var(--edge));
+  background: linear-gradient(90deg, var(--ground), transparent);
+}
+
+.scrolling::after {
+  right: 0;
+  margin-left: calc(-32px - var(--gap));
+  translate: var(--edge);
+  background: linear-gradient(-90deg, var(--ground), transparent);
+}
+
+.scrolling.before::before,
+.scrolling.after::after {
+  opacity: 1;
 }
 
 .sideways.before {

@@ -293,6 +293,7 @@
 /* Somebody */
 
 .about {
+  overflow-wrap: anywhere;
   display: grid;
   gap: 10px;
   justify-items: center;
@@ -522,7 +523,7 @@
 
   /* All of them in sight */
   .feeds {
-    gap: 0 4px;
+    --gap: 4px;
     justify-content: safe space-between;
   }
 
