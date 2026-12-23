@@ -117,6 +117,13 @@ body:has(.heading):where(:not(:has(.tuner))) .toast {
   }
 }
 
+/* Nor is there where a panel lies beside it. */
+@media (700px <= width < 1100px) {
+  body:has(.heading):has(.scrim.side:not(.leaving)):has(.toast) .plays {
+    visibility: hidden;
+  }
+}
+
 /* A phone that lies has room for one of them. */
 @media (height < 560px) {
   body:has(.heading):has(.toast) .plays {
@@ -127,8 +134,13 @@ body:has(.heading):where(:not(:has(.tuner))) .toast {
 @media (width < 700px) and (height < 640px) {
   .heading {
     --line: 32px;
-    height: calc(70px + var(--top));
+    height: calc(78px + var(--top));
     padding-top: calc(4px + var(--top));
+  }
+
+  /* Clear of the letters of a long name that reach below their line */
+  body:has(.heading):where(:not(:has(.tuner))) .toast {
+    min-height: 32px;
   }
 }
 

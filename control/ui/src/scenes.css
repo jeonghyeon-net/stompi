@@ -13,12 +13,22 @@
 }
 
 .scenes .names {
+  --fade: 24px;
   display: flex;
   gap: 6px;
 }
 
+.names.before {
+  --before: var(--fade);
+}
+
+.names.after {
+  --after: var(--fade);
+}
+
+/* None is wider than what shows of the row between its two ends that fade, beside the two buttons after it. */
 .scenes .chip {
-  max-width: 17rem;
+  max-width: min(17rem, 100vw - 2 * (var(--edge) + var(--touch) + 6px + 24px));
   pointer-events: auto;
 }
 

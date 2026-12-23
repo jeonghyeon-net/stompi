@@ -1059,9 +1059,15 @@ body:has(.whole-chain) .toast:not(.hushed) {
     max-height: calc(100% - var(--top) - 48px);
   }
 
-  /* Clear of the button that closes it */
+  /* Clear of the button that closes it, and in one line */
   body:has(.tuner) .toast {
-    right: 60px;
+    right: 52px;
+    left: 8px;
+    min-height: 40px;
+    padding-block: 1px;
+    padding-left: 14px;
+    font-size: var(--small);
+    line-height: 1.15;
   }
 
   /* On the page of a block it has a line of its own, above those of the scenes and the chain. */

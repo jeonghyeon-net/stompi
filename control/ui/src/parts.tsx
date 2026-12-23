@@ -335,17 +335,18 @@ export function Away(properties: { plain?: boolean }) {
   const said = () => {
     const now = pedals();
     const answers = now?.pedals.filter(({ id }) => id === (now.connected ?? now.wanted)) ?? [];
-    const [used, more] = now?.pedals.filter((pedal) => pedal.taken) ?? [];
-    if (unknown() && used && !more && (!answers.length || answers.includes(used)))
+    const one = answers[0] ?? (now?.pedals.length === 1 ? now.pedals[0] : undefined);
+    if (unknown() && one?.taken)
       return {
-        title: away(used.name).title,
+        title: away(one.name).title,
         text: "Close StomPi on the other device, then hold the pedal’s button until its light blinks.",
       };
-    if (unknown() || !now) return away(answers[0]?.name);
+    if (unknown() || !now) return away(one?.name);
     if (!now.bluetooth) return { title: "Bluetooth is off", text: "Turn it on, and let the app use it." };
     if (!now.choose) return away();
     if (now.pedals.some((pedal) => pedal.here && !pedal.taken))
       return { title: "Which pedal?", text: "Tap the one to play with." };
+    const [used, more] = now.pedals.filter((pedal) => pedal.taken);
     return {
       title: used && !more ? `“${used.name}” is in use` : "The pedal is in use",
       text: now.pedals.some((pedal) => pedal.taken && pedal.known)
