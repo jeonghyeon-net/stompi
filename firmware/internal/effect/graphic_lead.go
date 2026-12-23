@@ -31,7 +31,7 @@ func (g *graphicLead) Process(samples, knobs []float32, context *Context) {
 	for i, frequency := range graphicLeadBands {
 		shape, quality := signal.Bell, float32(0.9)
 		if i == len(g.bands)-1 {
-			shape, frequency, quality = signal.HighShelf, 4500, 0.7071
+			shape, frequency, quality = signal.HighShelf, 3200, 0.7071
 		}
 		g.bands[i].aim(shape, frequency, quality, knobs[5+i])
 	}
