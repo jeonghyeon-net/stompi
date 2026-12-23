@@ -28,9 +28,9 @@ var harps = [6][4]float32{{0, 0.08, -0.08, 0}, {-12, 0, 12, 24}, {-5, 7, 12, 19}
 
 // comb plays the guitar into four tuned strings, which hum a chord: comb filters whose
 // feedback goes through a low pass. Every stroke also plucks them, one after the other
-// from the lowest, with a wave of noise, after K. Karplus and A. Strong (1983). Hollow
-// turns the feedback over, which leaves the odd harmonics only, as in a pipe closed at
-// one end.
+// from the lowest and all alike, with a tooth of a saw and some noise, after K. Karplus and
+// A. Strong (1983). Hollow turns the feedback over, which leaves the odd harmonics only, as
+// in a pipe closed at one end.
 // The chord stands on a note of choice or on the one played, and then the pipes
 // of the last note ring on while others take the next.
 type comb struct {
