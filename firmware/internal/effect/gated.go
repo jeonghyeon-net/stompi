@@ -3,10 +3,10 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", -0.5, newGated,
+	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", -1.4, newGated,
 		Parameter{Name: "hold", Title: "Gate", Unit: "ms", Min: 60, Max: 1000, Default: 420, Log: true},
 		Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 25, Max: 1500, Default: 25, Log: true},
-		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -42, Max: -14, Default: -38},
+		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -40, Max: -12, Default: -36},
 		Parameter{Name: "shape", Title: "Fall to rise", Unit: "%", Min: -100, Max: 100},
 		percentKnob("damping", "Damping", 0, 15),
 		preDelayKnob(0), lowKnob(80), highKnob(12000, 12000), mixKnob(68))
@@ -17,8 +17,7 @@ func init() {
 type gated struct {
 	first   *diffuser
 	tank    *tank
-	strokes strokes
-	onsets  int
+	sparks  sparks
 	player  player
 	struck  float32 // seconds since the last stroke
 	most    float32 // the loudest of it, as a gain
@@ -30,7 +29,7 @@ type gated struct {
 }
 
 func newGated() space {
-	return &gated{first: newDiffuser(9), tank: newTank(11, 43), struck: 1, open: 1e6, part: 1, strokes: newStrokes(), player: newPlayer()}
+	return &gated{first: newDiffuser(9), tank: newTank(11, 43), struck: 1, open: 1e6, part: 1, sparks: newSparks(), player: newPlayer()}
 }
 
 // color is that of the big drums it was made for.
@@ -41,13 +40,10 @@ func (g *gated) color() [2]signal.Curve {
 func (g *gated) play(left, right, knobs []float32, _ *Context) {
 	seconds := float32(len(left)) / Rate
 	hold := knobs[0] / 1000
-	for i, v := range left {
-		g.strokes.next(0.5 * (v + right[i]))
-	}
-	loud := g.player.next(left, right)
+	loud, spark := g.player.next(left, right), g.sparks.next(left, right)
 	g.open += seconds
-	if g.struck += seconds; g.strokes.onsets != g.onsets {
-		g.onsets, g.struck, g.most = g.strokes.onsets, 0, 0
+	if g.struck += seconds; spark && g.struck > 0.1 {
+		g.struck, g.most = 0, 0
 	}
 	// a string is at its loudest a while after it is heard to be struck
 	if over := loud - knobs[2]; g.struck < 0.04 && over > 0 {
@@ -56,7 +52,7 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 		}
 		g.most = max(g.most, g.player.peak)
 		// a stroke that only just opens it does so for a shorter time
-		g.part = min(0.35+over/20, 1)
+		g.part = min(0.3+over/24, 1)
 	}
 	soft := smoothing(damping(knobs[4]))
 	for side, samples := range [2][]float32{left, right} {

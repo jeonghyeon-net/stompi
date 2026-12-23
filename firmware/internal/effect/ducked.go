@@ -16,21 +16,17 @@ func init() {
 // ducked pumps: each stroke throws the tail down at once, and it comes back in a
 // swell while the note rings on.
 type ducked struct {
-	first   *diffuser
-	tank    *tank
-	strokes strokes
-	sparks  sparks
-	onsets  int
-	player  player
-	last    float32 // seconds since the last onset, and since the last stroke
-	since   float32
-	before  float32 // how loud it was just now, in dB
-	cut     float32 // of what the knob says, and more while it stays down
-	level   float32
+	first  *diffuser
+	tank   *tank
+	sparks sparks
+	player player
+	since  float32 // seconds since the last stroke
+	cut    float32 // of what the knob says, and more while it stays down
+	level  float32
 }
 
 func newDucked() space {
-	return &ducked{first: newDiffuser(41), tank: newTank(35, 140), strokes: newStrokes(), sparks: newSparks(), player: newPlayer(), level: 1}
+	return &ducked{first: newDiffuser(41), tank: newTank(35, 140), sparks: newSparks(), player: newPlayer(), level: 1}
 }
 
 // color leaves room for the guitar in the middle.
@@ -40,24 +36,12 @@ func (d *ducked) color() [2]signal.Curve {
 
 func (d *ducked) play(left, right, knobs []float32, _ *Context) {
 	seconds := float32(len(left)) / Rate
-	for i, v := range left {
-		d.strokes.next(0.5 * (v + right[i]))
-	}
 	loud, spark := d.player.next(left, right), d.sparks.next(left, right)
 	d.first.play(left, right, 0.7, knobs[3])
 	d.tank.play(left, right, tuning{size: 1, decay: knobs[3], bass: 1.1, damp: damping(knobs[4]), depth: moving(knobs[5]), rate: 0.8, blur: 0.6})
-	// a distortion crackles as if it were struck all the time, but a stroke is
-	// louder than what was before it, or at least its highs are
 	if d.since += seconds; spark && d.since > 0.1 && loud > -45 {
 		d.since = 0
 	}
-	if d.last += seconds; d.strokes.onsets != d.onsets {
-		if d.last > 0.3 || loud > d.before+2.5 {
-			d.since = 0
-		}
-		d.onsets, d.last = d.strokes.onsets, 0
-	}
-	d.before += min(seconds/0.06, 1) * (loud - d.before)
 	// how far each note is above the threshold throws it down, a stroke by as much more
 	over := (loud - knobs[1]) / 12
 	if d.since < 0.03 {
@@ -110,20 +94,20 @@ type sparks struct {
 }
 
 func newSparks() (sparks sparks) {
-	for side := range sparks.filters {
-		sparks.filters[side].Tune(5000, 0.707)
-	}
+	sparks.filters[0].Tune(4000, 0.54)
+	sparks.filters[1].Tune(4000, 1.31)
+	sparks.usual = -60
 	return sparks
 }
 
 func (s *sparks) next(left, right []float32) bool {
 	var power float32
 	for i, v := range left {
-		_, _, a := s.filters[0].Process(v)
-		_, _, b := s.filters[1].Process(right[i])
-		power += a*a + b*b
+		_, _, high := s.filters[0].Process(0.5 * (v + right[i]))
+		_, _, high = s.filters[1].Process(high)
+		power += high * high
 	}
-	power /= 2 * float32(len(left))
+	power /= float32(len(left))
 	seconds, speed := float32(len(left))/Rate, float32(0.003)
 	if power < s.power {
 		speed = 0.02
@@ -132,5 +116,5 @@ func (s *sparks) next(left, right []float32) bool {
 	level := 3.0103 * signal.Log2(s.power+1e-9)
 	rise := level - s.usual
 	s.usual += min(seconds/0.06, 1) * rise
-	return rise > 4.4
+	return rise > 5
 }

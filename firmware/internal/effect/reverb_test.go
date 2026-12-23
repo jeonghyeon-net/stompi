@@ -505,7 +505,7 @@ func TestGatedHearsSlowStrokes(t *testing.T) {
 			in = append(in, slowStroke(0.05, 0.03, gain)...)
 		}
 		left, _ := tailOf("gated-reverb", in, nil)
-		for stroke := 0.25; stroke < 3; stroke++ {
+		for stroke := 1.25; stroke < 3; stroke++ { // the first tells how loud the player is
 			wall := 10 * math.Log10(energy(left, stroke+0.1, stroke+0.3)/energy(in, stroke+0.1, stroke+0.3))
 			after := 10 * math.Log10(energy(left, stroke+0.6, stroke+0.8)/energy(in, stroke+0.6, stroke+0.8)+1e-12)
 			t.Logf("%.3g times as loud: the wall is %+.1f dB from the guitar, then %+.1f dB", gain, wall, after)
