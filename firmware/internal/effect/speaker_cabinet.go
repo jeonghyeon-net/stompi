@@ -73,7 +73,7 @@ func (d *speakerDesign) work(taps []float32) bool {
 	case step < blending:
 		d.blend((step - 2*hearing) * blended)
 	default:
-		d.minimum.Response(taps, &d.spectrum, 1.08/d.loud.size())
+		d.minimum.Response(taps, &d.spectrum, 1.14/d.loud.size())
 		d.step = 0
 	}
 	return d.step == 0
@@ -162,7 +162,7 @@ func (c *speakerCone) run(samples []float32, percent float32) {
 		_, bark := c.body.Process(v)
 		bark, _ = c.air.Process(bark)
 		c.wanted[i] = c.before.Next(v*v) + 1e-8
-		samples[i] = held * (v + 2*part*bark) / (level * c.room)
+		samples[i] = held * (v + part*(2+3*part)*bark) / (level * c.room)
 	}
 	c.twice.Up(c.wide[:], samples)
 	for i := range samples {
