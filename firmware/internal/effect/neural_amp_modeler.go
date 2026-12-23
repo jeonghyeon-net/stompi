@@ -47,7 +47,7 @@ var busiest = 0.75
 // The input is calibrated when the model gets as many dBu as it did when it was
 // captured, or as from a usual audio interface when its file does not say. For both the
 // pedal has to know what full scale is, in dBu: the 2.5 V from peak to peak at which the
-// Pisound clips, with the gain of its input all the way down, are 1. A size that comes
+// Pisound clips, with the gain of its input all the way down, are 1.15. A size that comes
 // in starts at rest, so the sound dips for 10 ms out and 10 ms in on the way, rather
 // than click.
 type neuralAmpModeler struct {
@@ -88,7 +88,7 @@ func (a *neuralAmpModeler) Load(_ string, data []byte) error {
 }
 
 // The dBu of full scale of the pedal and of a usual audio interface.
-const pisound, usual = 1, 12
+const pisound, usual = 1.15, 12
 
 // captured is the dBu of full scale at the input when the model was made.
 func (a *neuralAmpModeler) captured() float32 {

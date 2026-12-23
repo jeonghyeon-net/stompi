@@ -178,7 +178,7 @@ func TestNeuralAmpModelerLevel(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := playWith(kind, load(t, "neural-amp-modeler", data), in, 120, map[string]float32{"normalize": 0})
-		want := playWith(kind, load(t, "neural-amp-modeler", data), in, 120, map[string]float32{"normalize": 0, "calibrate": 1, "input": 1 - level})
+		want := playWith(kind, load(t, "neural-amp-modeler", data), in, 120, map[string]float32{"normalize": 0, "calibrate": 1, "input": 1.15 - level})
 		for i := range got {
 			if math.Abs(float64(got[i]-want[i])) > 1e-4 {
 				t.Fatalf("%s: frame %d is %g, not %g", file, i, got[i], want[i])
