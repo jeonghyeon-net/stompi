@@ -57,7 +57,7 @@ body:has(.sheet .turned) .toast.hushed {
 }
 
 /* The end of a page comes free of it. */
-body:has(.toast.hushed) .page:not(.pedal, .editor) > main {
+body:has(.toast.hushed) .page:not(.editor) > main {
   padding-bottom: calc(80px + var(--bottom));
 }
 

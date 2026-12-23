@@ -32,7 +32,7 @@
     width: 100%;
     max-width: 1080px;
     margin: auto;
-    padding-bottom: 24px;
+    padding-bottom: calc(80px + var(--bottom)); /* always with a place for what is said, so that it never moves */
   }
 
   .pedal > main > * {
