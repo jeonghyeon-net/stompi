@@ -24,6 +24,7 @@ import { Files } from "./pack";
 import { bare } from "./packs";
 import { Away, ask, forget } from "./parts";
 import { Bypassed } from "./pedal";
+import { holding } from "./sorting";
 import { act, kind, library, rig, rigState, soundState } from "./state";
 import { coming, duplicate, remove, setPicking } from "./store";
 import { chain, flip, type Hold, knob, limit, stepping, syncing, value } from "./turn";
@@ -253,26 +254,25 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
         <footer>
           <div class="neighbors" ref={strip} style={{ "--cable": `${line().cable}px`, "--high": `${line().high}px` }}>
             <For each={chain}>
-              {(block, place) => (
-                <button
-                  type="button"
-                  class="outlined"
-                  aria-label={called(block)}
-                  aria-current={block.id === properties.block.id}
-                  style={{
-                    "--down": `${line().pieces[place()]?.down ?? 0}px`,
-                    "--tall": `${line().pieces[place()]?.high ?? 0}px`,
-                  }}
-                  onClick={() => properties.choose(block.id)}
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    const at = event.currentTarget.getBoundingClientRect();
-                    ask(called(block), blockMenu(block), undefined, { at });
-                  }}
-                >
-                  <Look block={block} />
-                </button>
-              )}
+              {(block, place) => {
+                const { held, ...hand } = holding((at) => ask(called(block), blockMenu(block), undefined, { at }));
+                return (
+                  <button
+                    type="button"
+                    class="outlined"
+                    aria-label={called(block)}
+                    aria-current={block.id === properties.block.id}
+                    style={{
+                      "--down": `${line().pieces[place()]?.down ?? 0}px`,
+                      "--tall": `${line().pieces[place()]?.high ?? 0}px`,
+                    }}
+                    {...hand}
+                    onClick={() => held() || properties.choose(block.id)}
+                  >
+                    <Look block={block} />
+                  </button>
+                );
+              }}
             </For>
           </div>
         </footer>

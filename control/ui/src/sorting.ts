@@ -162,3 +162,35 @@ export function createSorting(list: {
     }),
   };
 }
+
+/** Shows what can be done with something that a finger holds, or that the other button of a mouse presses. */
+export function holding(show: (box: DOMRect) => void) {
+  let timer = 0;
+  let held = false; // so the click that follows is none
+  let last = "";
+  let start = { x: 0, y: 0 };
+  const stop = () => clearTimeout(timer);
+  return {
+    held: () => held,
+    onPointerDown: ({ currentTarget, pointerType, button, clientX: x, clientY: y }: Touch) => {
+      stop();
+      last = pointerType;
+      held = false;
+      start = { x, y };
+      if (button > 0) return;
+      timer = setTimeout(() => {
+        held = true;
+        knock(20);
+        show(currentTarget.getBoundingClientRect());
+      }, 280);
+    },
+    onPointerMove: ({ clientX, clientY }: Touch) => Math.hypot(clientX - start.x, clientY - start.y) > 9 && stop(),
+    onPointerUp: stop,
+    onPointerCancel: stop,
+    onContextMenu: (event: MouseEvent & { currentTarget: HTMLElement }) => {
+      event.preventDefault();
+      stop();
+      if (!held && last !== "touch") show(event.currentTarget.getBoundingClientRect());
+    },
+  };
+}
