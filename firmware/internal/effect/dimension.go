@@ -23,13 +23,15 @@ var dimensions = [4][5]float32{
 
 // dimension widens the sound without a sweep that one can hear: a triangle holds each voice
 // sharp and then flat by as much, and at any time as many are sharp as flat, so that the
-// sound beats as many players do, but never bends. The farther they
-// spread, the longer it takes them all to come, and the more each side has of the other's. What is below the low cut stays as it is.
+// sound beats as many players do, but never bends. The farther they spread,
+// the longer it takes them all to come, and the more each side has of the other's. What is
+// below the low cut stays as it is.
 type dimension struct {
 	oscillator   oscillator
 	knobs        eased
 	mode         eased
 	delay, swing creep
+	spread       creep // from 1 to 2
 	mix          [2]mixer
 	sides        [2]struct {
 		line  *signal.Delay
@@ -56,15 +58,17 @@ func (d *dimension) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		smoothed, mode := d.knobs.span(knobs), d.mode.span(dimensions[choice(knobs[0], 4)][:])
 		phase := d.oscillator.span(mode[0], count)
 		delay, swing := d.delay.span(mode[1]*Rate/1000), d.swing.span(mode[2]*Rate/1000)
+		spread := d.spread.span(1+knobs[3]/100) - 1
 		dry, wet := equal(smoothed[4] / 100)
 		for s := range d.sides {
 			side := &d.sides[s]
-			delay := delay * (1 + float32(s)*smoothed[3]/250)
+			delay := delay * (1 + 0.4*float32(s)*spread)
 			for i := range side.at {
-				turn := swing * [4]float32{1, -1, 0.6, -0.6}[i] * signal.Triangle(phase+float32(s)*smoothed[3]/200+0.27*float32(i/2))
-				side.at[i].to(delay*(1+[4]float32{0, 0.3, 0.75, 1.1}[i]*(0.3+smoothed[3]/57))+turn, count)
+				turn := swing * [4]float32{1, -1, 0.6, -0.6}[i] * signal.Triangle(phase+0.5*float32(s)*spread+0.27*float32(i/2))
+				side.at[i].to(delay*(1+[4]float32{0, 0.3, 0.75, 1.1}[i]*(0.3+1.75*spread))+turn, count)
 			}
-			d.mix[s].to(mode[4]*dry, mode[4]*wet, count)
+			level := mode[4] * (1.04 - 0.1*spread)
+			d.mix[s].to(level*dry, level*wet, count)
 			side.more.to(mode[3], count)
 			side.split.Tune(smoothed[2])
 			side.low.Tune(smoothed[1])
