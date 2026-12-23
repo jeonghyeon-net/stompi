@@ -23,7 +23,7 @@ type swelling struct {
 	falling     bool
 	part, level float32
 	ready       bool
-	push        float32 // in dB
+	push        float32
 	opens       [MaxFrames]float32
 	split       [2]signal.OnePole
 	depth       ease
@@ -38,7 +38,8 @@ func (s *swelling) gains(gains, left, right, knobs []float32) {
 	rise := 1000 / (knobs[0] * Rate)
 	jump := 17 - 0.12*knobs[1]
 	bend := signal.Exp2(knobs[2] / 40)
-	release, follow, fall, slow := pace(40), pace(25), pace(2), pace(60)
+	release, follow, fall, slow := pace(40), pace(25), pace(1), pace(60)
+	var push float32
 	for i := range gains {
 		now := ride(&s.peak, louder(left[i], right[i]), release)
 		s.slow += follow * (now - s.slow)
@@ -56,9 +57,12 @@ func (s *swelling) gains(gains, left, right, knobs []float32) {
 			s.part = min(s.part+rise, 1)
 			s.level += fall * (signal.Exp2(s.bend.next(bend)*signal.Log2(s.part)) - s.level)
 		}
-		s.push += slow * (min(max(0.8*(-16-now), 0), 14)*awake(now) - s.push)
+		if i%slab == 0 {
+			push = fromDecibels(min(max(0.8*(-18-now), 0), 14) * awake(now))
+		}
+		s.push = min(s.push+slow*(push-s.push), max(0.18/s.peak, 1)) // the next pick is not lifted
 		depth := s.depth.next(knobs[3] / 100)
-		gains[i] = 1 - depth*(1-s.level*fromDecibels(s.push))
+		gains[i] = 1 - depth*(1-s.level*s.push)
 		s.opens[i] = 1 - depth*(1-s.level*s.level)
 	}
 }

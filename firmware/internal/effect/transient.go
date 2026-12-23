@@ -10,7 +10,7 @@ func init() {
 			{Name: "attack", Title: "Attack", Unit: "%", Min: -100, Max: 100, Default: 100},
 			{Name: "length", Title: "Attack length", Unit: "ms", Min: 5, Max: 200, Default: 25, Log: true},
 			{Name: "sustain", Title: "Sustain", Unit: "%", Min: -100, Max: 100, Default: -75},
-			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12, Default: 3},
+			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12, Default: 2},
 		}})
 }
 
@@ -20,7 +20,7 @@ func init() {
 type transient struct {
 	peak       float32
 	late, long float32 // levels in dB
-	gain       float32 // in dB
+	ring, gain float32 // in dB
 	ready      bool
 	level      ease
 }
@@ -29,7 +29,7 @@ func (t *transient) gains(gains, left, right, knobs []float32) {
 	if !t.ready {
 		t.late, t.long, t.ready = -120, -120, true
 	}
-	release, late, long, smooth := pace(30), pace(knobs[1]), pace(4000), pace(1)
+	release, late, long, even, smooth := pace(60), pace(knobs[1]), pace(4000), pace(25), pace(2)
 	level := signal.Gain(knobs[3])
 	top := 4 - knobs[3] // the roof takes the rest
 	mostPick, mostRing := leeway(knobs[0]), leeway(knobs[2])
@@ -38,8 +38,8 @@ func (t *transient) gains(gains, left, right, knobs []float32) {
 		t.late = min(now, max(t.late, -80)+late*(now-t.late))
 		t.long = max(now, t.long+long*(now-t.long))
 		pick := min(1.5*(now-t.late), mostPick)
-		ring := min(1.5*(t.long-now), mostRing)
-		decibels := knobs[0]/100*pick + knobs[2]/100*ring
+		t.ring += even * (min(1.5*(t.long-now), mostRing) - t.ring)
+		decibels := knobs[0]/100*pick + knobs[2]/100*t.ring
 		if decibels > 0 {
 			decibels = min(decibels, 20) * awake(now)
 		}

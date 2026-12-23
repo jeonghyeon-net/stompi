@@ -19,9 +19,9 @@ func init() {
 		Parameters: []Parameter{
 			{Name: "low", Title: "Low crossover", Unit: "Hz", Min: 60, Max: 600, Default: 200, Log: true},
 			{Name: "high", Title: "High crossover", Unit: "Hz", Min: 600, Max: 10000, Default: 2200, Log: true},
-			threshold("threshold1", "Low threshold", -45), gain("gain1", "Low gain", 19),
-			threshold("threshold2", "Middle threshold", -45), gain("gain2", "Middle gain", 10),
-			threshold("threshold3", "High threshold", -55), gain("gain3", "High gain", 20),
+			threshold("threshold1", "Low threshold", -45), gain("gain1", "Low gain", 20),
+			threshold("threshold2", "Middle threshold", -45), gain("gain2", "Middle gain", 11),
+			threshold("threshold3", "High threshold", -55), gain("gain3", "High gain", 21),
 			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 6, Log: true},
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.5, Max: 500, Default: 8, Log: true},
 			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 5000, Default: 150, Log: true},
@@ -71,12 +71,12 @@ func (m *multiBand) process(sides [2][]float32, count int, knobs []float32) {
 			pace := float32(int(1) << b)
 			over := decibels(louder(parts[0][b], parts[1][b])) - m.thresholds[b].next(knobs[2+2*b])
 			cut := m.cuts[b].next(overshoot(over, slope, 6), min(attack*pace, 1), min(release*pace, 1))
-			g := blend(1, fromDecibels(m.gains[b].next(knobs[3+2*b])-cut), wet)
+			g := fromDecibels(m.gains[b].next(knobs[3+2*b]) - cut)
 			out[0] += g * parts[0][b]
 			out[1] += g * parts[1][b]
 		}
 		for s := range count {
-			sides[s][i] = out[s]
+			sides[s][i] = blend(parts[s][0]+parts[s][1]+parts[s][2], roof(out[s]), wet)
 		}
 	}
 }

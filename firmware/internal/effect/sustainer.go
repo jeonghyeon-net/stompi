@@ -8,7 +8,7 @@ func init() {
 		New:   func() Block { return linked(&sustainer{}) },
 		Parameters: []Parameter{
 			percentKnob("sustain", "Sustain", 0, 80),
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 500, Default: 15, Log: true},
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 10, Max: 600, Default: 15, Log: true},
 			{Name: "release", Title: "Recovery", Unit: "ms", Min: 30, Max: 5000, Default: 200, Log: true},
 			{Name: "tone", Title: "Tone", Unit: "dB", Min: -6, Max: 6, Default: 1.5},
 			blendParameter,

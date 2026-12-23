@@ -19,11 +19,11 @@ func TestCompressorCurve(t *testing.T) {
 			t.Errorf("a sine peaking at %v dB comes out at %.2f dB, not %.2f", decibels, got, want)
 		}
 	}
-	// the knee rounds the corner: at the threshold, it takes off an eighth
-	// of the knee times 1 - 1/ratio
+	// the knee begins at the threshold and rounds the corner: half way through, it
+	// takes off an eighth of the knee times 1 - 1/ratio
 	values["knee"] = 12
-	out := settled(kind, 1000, 0.1, values)
-	if got, want := 20*math.Log10(peak(out)), -20-12.0/8*(1-1.0/4); math.Abs(got-want) > 0.3 {
+	out := settled(kind, 1000, math.Pow(10, -14.0/20), values)
+	if got, want := 20*math.Log10(peak(out)), -14-12.0/8*(1-1.0/4); math.Abs(got-want) > 0.3 {
 		t.Errorf("in the knee: %.2f dB, not %.2f", got, want)
 	}
 }

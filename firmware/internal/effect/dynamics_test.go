@@ -10,10 +10,10 @@ import (
 func init() {
 	deep := map[string]float32{"threshold": -50, "ratio": 20, "release": 60, "makeup": 24}
 	setup("compressor", "attack", deep)
-	setup("compressor", "low-cut", map[string]float32{"threshold": -50, "ratio": 20, "release": 60, "makeup": 24})
+	setup("compressor", "low-cut", map[string]float32{"threshold": -50, "ratio": 20, "release": 60})
 	setup("compressor", "release", map[string]float32{"threshold": -50, "ratio": 20, "makeup": 24})
 	setup("compressor", "mix", map[string]float32{"threshold": -40})
-	setup("compressor", "knee", map[string]float32{"threshold": -25, "ratio": 20, "release": 60})
+	setup("compressor", "knee", map[string]float32{"ratio": 20, "release": 60})
 	setup("transistor-compressor", "attack", map[string]float32{"input": 40, "release": 60, "ratio": 2, "grit": 0})
 	setup("transistor-compressor", "ratio", map[string]float32{"input": 15, "grit": 100})
 	setup("optical-compressor", "mix", map[string]float32{"reduction": 100})
@@ -56,16 +56,13 @@ func init() {
 	neutral["hum"], neutral["stereo"] = true, true
 	// a gate at rest lets every note through, and a tilt at 0 leans nowhere
 	neutral["noise-gate"], neutral["tilt"] = true, true
-	for _, name := range levellers { // TestLevellers hears them
-		neutral[name] = true
-	}
+	neutral["optical-compressor"] = true // TestLevellers hears it
 }
 
-// levellers are the kinds that change how loud the sound is, and little else.
-var levellers = []string{"compressor", "optical-compressor", "transistor-compressor", "multi-band-compressor", "limiter", "sustainer", "transient"}
+// levellers are the kinds that change how loud the sound is over time.
+var levellers = []string{"compressor", "optical-compressor", "transistor-compressor", "multi-band-compressor", "limiter", "sustainer", "transient", "upward-compressor", "swell"}
 
-// The levellers are heard, and no two sound alike, though none may be far from
-// the guitar.
+// The levellers are heard, and no two sound alike, however loud they are.
 func TestLevellers(t *testing.T) {
 	names, sounds := []string{"nothing"}, []sound{hear(append(slices.Clone(testSound), testSound...))}
 	for _, name := range levellers {
@@ -73,7 +70,11 @@ func TestLevellers(t *testing.T) {
 	}
 	for i := range sounds {
 		for j := range i {
-			if d := sounds[i].alike(sounds[j]); d < 1 {
+			d := sounds[i].alike(sounds[j])
+			if *table {
+				t.Logf("%.1f dB between %s and %s", d, names[i], names[j])
+			}
+			if d < 2.5 {
 				t.Errorf("%s sounds like %s: %.1f dB apart", names[i], names[j], d)
 			}
 		}

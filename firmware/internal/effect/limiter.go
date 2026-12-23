@@ -9,7 +9,7 @@ func init() {
 		Parameters: []Parameter{
 			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 28},
 			{Name: "ceiling", Title: "Ceiling", Unit: "dB", Min: -30, Max: 0, Default: -19},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 1000, Default: 15, Log: true},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 1000, Default: 25, Log: true},
 		}})
 }
 
@@ -38,12 +38,16 @@ type limiter struct {
 }
 
 func (l *limiter) gains(gains, left, right, knobs []float32) {
+	var drive float32
 	ceiling := signal.Gain(knobs[1])
 	release, hold := pace(knobs[2]), pace(100)
 	for i := range gains {
 		loud := louder(left[i], right[i])
-		playing := awake(ride(&l.peak, loud, hold))
-		most := fromDecibels(l.drive.next(knobs[0]) * playing * playing)
+		if l.peak = max(loud, l.peak-hold*l.peak); i%slab == 0 {
+			playing := awake(decibels(l.peak))
+			drive = fromDecibels(knobs[0] * playing * playing)
+		}
+		most := l.drive.next(drive)
 		need := min(most, l.ceiling.next(ceiling)/max(loud, 1e-6))
 		// drop what a lower gain that lasts longer makes needless
 		for l.count > 0 && l.least[(l.from+l.count-1)%ahead].gain >= need {

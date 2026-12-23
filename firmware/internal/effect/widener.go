@@ -60,7 +60,7 @@ func (w *widener) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		width := w.width.next(width)
 		_, _, side = w.cut.Process(side + width*late)
 		// as loud as it came in
-		g := 1 / (1 + 0.25*width*width)
+		g := 1 / (1 + 0.3*width*width)
 		left[i], right[i] = g*(middle+side), g*(middle-side)
 	}
 }
