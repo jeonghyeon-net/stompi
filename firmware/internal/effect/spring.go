@@ -15,7 +15,7 @@ func init() {
 		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 36, Default: 8},
 		lowKnob(180),
 		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 500, Max: 5000, Default: 5000, Log: true},
-		mixKnob(60))
+		mixKnob(63))
 }
 
 // A spring is played as the sum of its modes, as in modal synthesis. A row of

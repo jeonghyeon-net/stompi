@@ -9,7 +9,7 @@ func init() {
 		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -42, Max: -14, Default: -38},
 		Parameter{Name: "shape", Title: "Fall to rise", Unit: "%", Min: -100, Max: 100},
 		percentKnob("damping", "Damping", 0, 15),
-		preDelayKnob(0), lowKnob(80), highKnob(12000, 12000), mixKnob(64))
+		preDelayKnob(0), lowKnob(80), highKnob(12000, 12000), mixKnob(68))
 }
 
 // gated is the burst of the eighties: every attack opens a dense, bright wall
