@@ -190,7 +190,8 @@ func oneSwitch(t *testing.T, controller *controller, mode int, kinds []string) {
 		t.Errorf("the loop plays at %.2f", g.loud[0])
 	}
 	press(0)
-	g.play(2, 0.1)
+	// another note, as the same one may be silent together with the loop
+	g.pass(2, func(frame int) float64 { return 0.1 * math.Sin(float64(frame)*0.07) })
 	g.is("press", proto.LooperState_OVERDUBBING)
 	press(0)
 	if g.play(1, 0); g.is("press", proto.LooperState_PLAYING).Layers != 1 || g.loud[0] < 0.12 {
