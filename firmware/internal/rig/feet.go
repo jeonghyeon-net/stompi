@@ -273,16 +273,21 @@ func (r *Rig) setVolume(volume float32, takes time.Duration) {
 // hold has the knobs stay where the feet are when a scene or a chain comes that has them
 // somewhere else. Afresh the volume is full, unless a pedal has it.
 func (r *Rig) hold(afresh bool) {
-	pedal := false
-	for number := range pedals {
-		pedal = pedal || r.treadles[number].known.Load() && slices.ContainsFunc(r.courses.Load().pedals[number].moves,
-			func(move move) bool { return move.target.Action == proto.Target_VOLUME })
-		r.drive(number)
+	moved, volume := false, false
+	for number, course := range r.courses.Load().pedals {
+		if r.treadles[number].known.Load() && len(course.moves) > 0 {
+			moved = true
+			volume = volume || slices.ContainsFunc(course.moves, func(move move) bool { return move.target.Action == proto.Target_VOLUME })
+			r.drive(number)
+		}
 	}
-	if afresh && !pedal {
+	if afresh && !volume && float32frombits(&r.volume) != 1 {
+		moved = true
 		r.setVolume(1, turning)
 	}
-	r.show()
+	if moved {
+		r.show()
+	}
 }
 
 // show tells the app soon where the knobs are that the feet moved. Not at every step, as

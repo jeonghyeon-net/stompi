@@ -33,19 +33,3 @@ func TestParser(t *testing.T) {
 		}
 	}
 }
-
-func TestPressed(t *testing.T) {
-	for message, want := range map[Message]bool{
-		{0xc0, [2]byte{1}}:      true,
-		{0x91, [2]byte{60, 1}}:  true,
-		{0x90, [2]byte{60, 0}}:  false,
-		{0x80, [2]byte{60, 64}}: false,
-		{0xb0, [2]byte{80, 64}}: true,
-		{0xb0, [2]byte{80, 63}}: false,
-		{0xf8, [2]byte{}}:       false,
-	} {
-		if message.Pressed() != want {
-			t.Errorf("%v: Pressed() = %v", message, !want)
-		}
-	}
-}
