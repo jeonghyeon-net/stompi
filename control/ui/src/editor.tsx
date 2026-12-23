@@ -60,12 +60,21 @@ function fit(page: HTMLElement) {
   if (page.closest(".stand")) return fitScene(page);
   const { fitting, scrolling } = sizes[roomy() ? "panel" : "page"];
   page.style.removeProperty("--pad");
-  if (!fitting.some(fits("--knob"))) fits("--knob")(scrolling);
+  const fitted = () => fitting.some(fits("--knob"));
+  /** Grounds that are a little lower */
+  const low = () => {
+    page.style.setProperty("--pad", "5px");
+    return fitted();
+  };
+  if (!fitted() && !(roomy() && low())) {
+    page.style.removeProperty("--pad");
+    fits("--knob")(scrolling);
+  }
   // no higher than wide, so that it stays right under its value
   const widths = [...page.querySelectorAll(".knob svg")].map((knob) => knob.clientWidth || Number.POSITIVE_INFINITY);
   const knob = Number.parseFloat(page.style.getPropertyValue("--knob"));
   page.style.setProperty("--knob", `${Math.min(knob, ...widths)}px`);
-  if (roomy()) [22, 16, 10].some(fits("--pad"));
+  if (roomy() && page.style.getPropertyValue("--pad") !== "5px") [22, 16, 10].some(fits("--pad"));
   hint(page);
 }
 function fitScene(page: HTMLElement) {
@@ -471,11 +480,19 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   /** Whether what it has besides knobs stands beside them. */
   const split = () => roomy() && machine && (curve || works().length > 1) && room().width > 700;
   /** The part that is left for knobs. In a low window those of a cabinet stand in one line. */
-  const part = () => (loop || (cabinet && room().height < 330) ? 0.62 : 0.5);
+  const part = () => {
+    if (cabinet && room().height < 330) return room().height < 300 && works().length > 6 ? 0.73 : 0.62;
+    return loop ? 0.62 : 0.5;
+  };
   const across = () => (split() ? (room().width - 16) * part() : room().width) + 8;
   /** What stands in the first lines: the tone, and what is chosen from a few words. */
   const firsts = (names: string[]) =>
-    roomy() ? lines(names.filter(words).length + +!!kind.files, Math.floor(across() / 225)) : [];
+    roomy()
+      ? lines(
+          names.filter(words).length + +!!kind.files,
+          Math.floor(across() / (loop && room().height < 300 ? 150 : 225)),
+        )
+      : [];
   /** How many knobs a line has room for: where the page does not scroll, as many as make them largest. */
   const most = () => {
     if (!roomy()) return cabinet && innerWidth >= 360 ? 4 : 3;

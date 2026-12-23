@@ -307,7 +307,7 @@
 }
 
 .panel .filled {
-  grid-template-rows: minmax(180px, 1fr);
+  grid-template-rows: minmax(150px, 1fr);
 }
 
 .panel .filled > .machine > * {

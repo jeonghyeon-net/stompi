@@ -384,7 +384,7 @@
 .panel .scene {
   position: relative;
   height: auto;
-  min-height: 180px;
+  min-height: 150px;
   margin: 0;
   padding: 0;
   border-radius: var(--radius);

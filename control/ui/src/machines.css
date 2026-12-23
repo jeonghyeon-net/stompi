@@ -261,7 +261,7 @@
 
 /* As high as the room that a wide screen leaves */
 .panel .field {
-  min-height: 180px;
+  min-height: 150px;
 }
 
 .panel .faders {

@@ -471,7 +471,16 @@ export function Shelf(properties: { block: Block; kind: Kind }) {
   onMount(() => {
     const watch = new ResizeObserver(() => requestAnimationFrame(wrap));
     watch.observe(stands);
-    onCleanup(() => watch.disconnect());
+    let wide = 0;
+    const strip = new ResizeObserver(() => {
+      if (wide !== row.clientWidth) center("instant");
+      wide = row.clientWidth;
+    });
+    strip.observe(row);
+    onCleanup(() => {
+      watch.disconnect();
+      strip.disconnect();
+    });
     sideways(row);
   });
   /** Those of the second begin with none. */
@@ -481,14 +490,11 @@ export function Shelf(properties: { block: Block; kind: Kind }) {
   ];
   createEffect(on(other, () => requestAnimationFrame(wrap), { defer: true }));
   let row!: HTMLDivElement;
-  createEffect(
-    on(now, (_, before) => {
-      const mine = row.querySelector<HTMLElement>("[aria-checked=true]");
-      if (!mine) return;
-      const left = mine.offsetLeft + (mine.offsetWidth - row.clientWidth) / 2;
-      row.scrollTo({ left, behavior: before === undefined ? "instant" : "smooth" });
-    }),
-  );
+  const center = (behavior: ScrollBehavior) => {
+    const mine = row.querySelector<HTMLElement>("[aria-checked=true]");
+    if (mine) row.scrollTo({ left: mine.offsetLeft + (mine.offsetWidth - row.clientWidth) / 2, behavior });
+  };
+  createEffect(on(now, (_, before) => center(before === undefined ? "instant" : "smooth")));
   return (
     <>
       <div class="cabinets" role="radiogroup" aria-label="Cabinet" ref={row}>
