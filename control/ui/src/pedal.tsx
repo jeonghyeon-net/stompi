@@ -13,6 +13,7 @@ import {
   ahead,
   debug,
   identityState,
+  reason,
   rigState,
   say,
   sound,
@@ -257,7 +258,8 @@ function Networks(properties: { done?: (joined: boolean) => void }) {
   const [networks, setNetworks] = createSignal<string[]>([]);
   const [network, setNetwork] = createSignal("");
   const [password, setPassword] = createSignal("");
-  const [refused, setRefused] = createSignal(false);
+  const [refused, setRefused] = createSignal("");
+  const [hidden, setHidden] = createSignal(false);
   const scan = async () => {
     setBusy("scan");
     await act(
@@ -270,18 +272,71 @@ function Networks(properties: { done?: (joined: boolean) => void }) {
   const join = async (event: SubmitEvent) => {
     event.preventDefault();
     setBusy("join");
-    setRefused(false);
+    setRefused("");
     try {
       await wifi.join({ name: network(), password: password() });
       say(`The pedal is in “${network()}”.`);
       setNetwork("");
       setPassword("");
-    } catch {
-      setRefused(true);
+      setHidden(false);
+    } catch (error) {
+      setRefused(reason(error));
     }
     setBusy("");
   };
-  const known = () => [...new Set([wifiState()?.name ?? "", ...networks()])].filter(Boolean);
+  const choose = (name: string, unseen = false) => {
+    setRefused("");
+    setPassword("");
+    setNetwork(name);
+    setHidden(unseen);
+  };
+  const forget = () => {
+    choose("");
+    act(() => wifi.forget({}));
+  };
+  /** Asks for the password, and without a name for that too. */
+  const Ask = (asked: { name?: string }) => (
+    <form class="ask join" onSubmit={join}>
+      <Show
+        when={asked.name}
+        fallback={
+          <input
+            placeholder="Name of the network"
+            aria-label="Name of the network"
+            autocapitalize="off"
+            value={network()}
+            ref={(input) => setTimeout(() => input.focus())}
+            onInput={(event) => setNetwork(event.currentTarget.value)}
+          />
+        }
+      >
+        <h3>{asked.name}</h3>
+      </Show>
+      <input
+        type="password"
+        placeholder="Password"
+        aria-label={`Password of ${asked.name ?? "the network"}`}
+        enterkeyhint="go"
+        value={password()}
+        ref={(input) => asked.name && setTimeout(() => input.focus())}
+        onInput={(event) => setPassword(event.currentTarget.value)}
+      />
+      <Show when={refused()}>
+        <p class="danger" role="alert">
+          {refused()}
+        </p>
+      </Show>
+      <button type="submit" class="wide strong" disabled={!!busy() || !network()}>
+        {busy() === "join" ? "Joining…" : "Join"}
+      </button>
+      <Show when={asked.name && asked.name === wifiState()?.known}>
+        <button type="button" class="wide danger" disabled={!!busy()} onClick={forget}>
+          Forget this network
+        </button>
+      </Show>
+    </form>
+  );
+  const known = () => [...new Set([wifiState()?.name ?? "", wifiState()?.known ?? "", ...networks()])].filter(Boolean);
   return (
     <PedalSheet title={properties.done ? "The pedal needs Wi-Fi" : "Wi-Fi"} close={() => setJoining()} side>
       <p class="dim">
@@ -296,7 +351,7 @@ function Networks(properties: { done?: (joined: boolean) => void }) {
         <For each={known()}>
           {(name) => (
             <Show
-              when={network() === name}
+              when={!hidden() && network() === name}
               fallback={
                 <Row
                   picture={<Icon name="wifi" />}
@@ -304,36 +359,28 @@ function Networks(properties: { done?: (joined: boolean) => void }) {
                   lines={[wifiState()?.name === name && <span class="joined">Connected</span>]}
                   end={<Icon name="next" />}
                   open={() => {
-                    setRefused(false);
-                    setPassword("");
-                    setNetwork(name);
+                    choose(name);
                   }}
                 />
               }
             >
-              <form class="ask join" onSubmit={join}>
-                <h3>{name}</h3>
-                <input
-                  type="password"
-                  placeholder="Password"
-                  aria-label={`Password of ${name}`}
-                  enterkeyhint="go"
-                  value={password()}
-                  ref={(input) => setTimeout(() => input.focus())}
-                  onInput={(event) => setPassword(event.currentTarget.value)}
-                />
-                <Show when={refused()}>
-                  <p class="danger" role="alert">
-                    Could not join “{name}”. Check the password.
-                  </p>
-                </Show>
-                <button type="submit" class="wide strong" disabled={!!busy()}>
-                  {busy() === "join" ? "Joining…" : "Join"}
-                </button>
-              </form>
+              <Ask name={name} />
             </Show>
           )}
         </For>
+        <Show
+          when={hidden()}
+          fallback={
+            <Row
+              picture={<Icon name="plus" />}
+              title="Another network"
+              lines={["One that hides its name"]}
+              open={() => choose("", true)}
+            />
+          }
+        >
+          <Ask />
+        </Show>
       </div>
       <button type="button" class="wide" disabled={!!busy()} onClick={scan}>
         {busy() === "scan" ? "Looking for networks…" : "Look again"}

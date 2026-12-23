@@ -12,10 +12,13 @@ service Wifi {
   rpc Scan(google.protobuf.Empty) returns (ScanResponse);
   // Answers once the pedal is in the network, and remembers it.
   rpc Join(JoinRequest) returns (google.protobuf.Empty);
+  // Leaves the network that the pedal knows, and does not join it again.
+  rpc Forget(google.protobuf.Empty) returns (google.protobuf.Empty);
 }
 
 message WifiState {
   string name = 1; // empty without a network
+  string known = 2; // the network that it goes to whenever it is near
 }
 
 message ScanResponse {

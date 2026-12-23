@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file wifi.proto.
  */
 export const file_wifi: GenFile = /*@__PURE__*/
-  fileDesc("Cgp3aWZpLnByb3RvEgZzdG9tcGkiGQoJV2lmaVN0YXRlEgwKBG5hbWUYASABKAkiHQoMU2NhblJlc3BvbnNlEg0KBW5hbWVzGAEgAygJIi0KC0pvaW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSEAoIcGFzc3dvcmQYAiABKAkypwEKBFdpZmkSNAoFV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaES5zdG9tcGkuV2lmaVN0YXRlMAESNAoEU2NhbhIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoULnN0b21waS5TY2FuUmVzcG9uc2USMwoESm9pbhITLnN0b21waS5Kb2luUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUKeAQoKY29tLnN0b21waUIJV2lmaVByb3RvUAFaTWdpdGh1Yi5jb20vamVvbmdoeWVvbi1uZXQvc3RvbXBpL2Zpcm13YXJlL2ludGVybmFsL2JsdWV0b290aC1sb3ctZW5lcmd5L3Byb3RvogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
+  fileDesc("Cgp3aWZpLnByb3RvEgZzdG9tcGkiKAoJV2lmaVN0YXRlEgwKBG5hbWUYASABKAkSDQoFa25vd24YAiABKAkiHQoMU2NhblJlc3BvbnNlEg0KBW5hbWVzGAEgAygJIi0KC0pvaW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSEAoIcGFzc3dvcmQYAiABKAky4QEKBFdpZmkSNAoFV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaES5zdG9tcGkuV2lmaVN0YXRlMAESNAoEU2NhbhIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoULnN0b21waS5TY2FuUmVzcG9uc2USMwoESm9pbhITLnN0b21waS5Kb2luUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI4CgZGb3JnZXQSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdHlCngEKCmNvbS5zdG9tcGlCCVdpZmlQcm90b1ABWk1naXRodWIuY29tL2plb25naHllb24tbmV0L3N0b21waS9maXJtd2FyZS9pbnRlcm5hbC9ibHVldG9vdGgtbG93LWVuZXJneS9wcm90b6ICA1NYWKoCBlN0b21wacoCBlN0b21waeICElN0b21waVxHUEJNZXRhZGF0YeoCBlN0b21waWIGcHJvdG8z", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.WifiState
@@ -24,6 +24,13 @@ export type WifiState = Message<"stompi.WifiState"> & {
    * @generated from field: string name = 1;
    */
   name: string;
+
+  /**
+   * the network that it goes to whenever it is near
+   *
+   * @generated from field: string known = 2;
+   */
+  known: string;
 };
 
 /**
@@ -106,6 +113,16 @@ export const Wifi: GenService<{
   join: {
     methodKind: "unary";
     input: typeof JoinRequestSchema;
+    output: typeof EmptySchema;
+  },
+  /**
+   * Leaves the network that the pedal knows, and does not join it again.
+   *
+   * @generated from rpc stompi.Wifi.Forget
+   */
+  forget: {
+    methodKind: "unary";
+    input: typeof EmptySchema;
     output: typeof EmptySchema;
   },
 }> = /*@__PURE__*/

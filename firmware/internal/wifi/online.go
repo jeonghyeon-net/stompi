@@ -3,41 +3,66 @@
 package wifi
 
 import (
-	"context"
+	"io/fs"
 	"log"
 	"time"
 
 	"github.com/jeonghyeon-net/go-raspi5/network"
-	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
-	protobuf "google.golang.org/protobuf/proto"
+	"github.com/jeonghyeon-net/go-raspi5/wifi"
 )
+
+// Open starts the chip with its firmware from the card.
+func (w *Wifi) Open(card fs.FS) error {
+	var files [3][]byte
+	for i, name := range []string{"cyfmac43455-sdio-standard.bin", "brcmfmac43455-sdio.txt", "cyfmac43455-sdio.clm_blob"} {
+		var err error
+		if files[i], err = fs.ReadFile(card, "wifi/"+name); err != nil {
+			return err
+		}
+	}
+	device, err := wifi.Open(wifi.Config{Firmware: files[0], NVRAM: files[1], CLM: files[2]})
+	if err != nil {
+		return err
+	}
+	var radio radio = device
+	w.radio.Store(&radio)
+	return nil
+}
+
+// heard is a device of which the pedal hears too whether it is in a network.
+type heard struct {
+	*wifi.Device
+	links chan bool
+}
+
+func (h heard) Link() <-chan bool { return h.links }
 
 // Online starts the network and keeps the pedal in the Wi-Fi it knows. The router
 // calls the pedal hostname.
 func (w *Wifi) Online(hostname string) (*network.Interface, error) {
-	link, err := network.Start(w.radio, network.Config{Hostname: hostname})
+	device := (*w.radio.Load()).(*wifi.Device)
+	links := make(chan bool)
+	link, err := network.Start(heard{device, links}, network.Config{Hostname: hostname})
 	if err != nil {
 		return nil, err
 	}
 	go func() {
-		for ; ; time.Sleep(time.Minute) {
+		for up := range device.Link() {
+			w.link(up)
+			links <- up
+		}
+		close(links)
+	}()
+	go func() {
+		for {
 			if err := w.rejoin(); err != nil {
-				log.Print(err)
+				log.Print("wifi: ", err)
+			}
+			select {
+			case <-w.again:
+			case <-time.After(time.Minute):
 			}
 		}
 	}()
 	return link, nil
-}
-
-func (w *Wifi) rejoin() error {
-	data, err := w.database.Get("wifi")
-	if err != nil || w.state.Get().Name != "" {
-		return nil // none known, or in it
-	}
-	var joinRequest proto.JoinRequest
-	if err := protobuf.Unmarshal(data, &joinRequest); err != nil {
-		return err
-	}
-	_, err = w.Join(context.Background(), &joinRequest)
-	return err
 }

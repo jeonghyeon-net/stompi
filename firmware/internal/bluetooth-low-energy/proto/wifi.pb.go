@@ -24,7 +24,8 @@ const (
 
 type WifiState struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"` // empty without a network
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`   // empty without a network
+	Known         string                 `protobuf:"bytes,2,opt,name=known,proto3" json:"known,omitempty"` // the network that it goes to whenever it is near
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -62,6 +63,13 @@ func (*WifiState) Descriptor() ([]byte, []int) {
 func (x *WifiState) GetName() string {
 	if x != nil {
 		return x.Name
+	}
+	return ""
+}
+
+func (x *WifiState) GetKnown() string {
+	if x != nil {
+		return x.Known
 	}
 	return ""
 }
@@ -167,18 +175,20 @@ var File_wifi_proto protoreflect.FileDescriptor
 const file_wifi_proto_rawDesc = "" +
 	"\n" +
 	"\n" +
-	"wifi.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\x1f\n" +
+	"wifi.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"5\n" +
 	"\tWifiState\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"$\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05known\x18\x02 \x01(\tR\x05known\"$\n" +
 	"\fScanResponse\x12\x14\n" +
 	"\x05names\x18\x01 \x03(\tR\x05names\"=\n" +
 	"\vJoinRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
-	"\bpassword\x18\x02 \x01(\tR\bpassword2\xa7\x01\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword2\xe1\x01\n" +
 	"\x04Wifi\x124\n" +
 	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x11.stompi.WifiState0\x01\x124\n" +
 	"\x04Scan\x12\x16.google.protobuf.Empty\x1a\x14.stompi.ScanResponse\x123\n" +
-	"\x04Join\x12\x13.stompi.JoinRequest\x1a\x16.google.protobuf.EmptyB\x9e\x01\n" +
+	"\x04Join\x12\x13.stompi.JoinRequest\x1a\x16.google.protobuf.Empty\x128\n" +
+	"\x06Forget\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.EmptyB\x9e\x01\n" +
 	"\n" +
 	"com.stompiB\tWifiProtoP\x01ZMgithub.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto\xa2\x02\x03SXX\xaa\x02\x06Stompi\xca\x02\x06Stompi\xe2\x02\x12Stompi\\GPBMetadata\xea\x02\x06Stompib\x06proto3"
 
@@ -205,11 +215,13 @@ var file_wifi_proto_depIdxs = []int32{
 	3, // 0: stompi.Wifi.Watch:input_type -> google.protobuf.Empty
 	3, // 1: stompi.Wifi.Scan:input_type -> google.protobuf.Empty
 	2, // 2: stompi.Wifi.Join:input_type -> stompi.JoinRequest
-	0, // 3: stompi.Wifi.Watch:output_type -> stompi.WifiState
-	1, // 4: stompi.Wifi.Scan:output_type -> stompi.ScanResponse
-	3, // 5: stompi.Wifi.Join:output_type -> google.protobuf.Empty
-	3, // [3:6] is the sub-list for method output_type
-	0, // [0:3] is the sub-list for method input_type
+	3, // 3: stompi.Wifi.Forget:input_type -> google.protobuf.Empty
+	0, // 4: stompi.Wifi.Watch:output_type -> stompi.WifiState
+	1, // 5: stompi.Wifi.Scan:output_type -> stompi.ScanResponse
+	3, // 6: stompi.Wifi.Join:output_type -> google.protobuf.Empty
+	3, // 7: stompi.Wifi.Forget:output_type -> google.protobuf.Empty
+	4, // [4:8] is the sub-list for method output_type
+	0, // [0:4] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name

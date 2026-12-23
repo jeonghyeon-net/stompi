@@ -490,15 +490,19 @@ export const transport = createRouterTransport(
       },
     });
     router.service(Wifi, {
-      watch: () => stream(() => ({ name: network })),
+      watch: () => stream(() => ({ name: network, known: network })),
       scan: async () => {
         await sleep(500);
         return { names: mode("empty") ? [] : [network, "Home", "Studio 5G", "Next door"].filter(Boolean) };
       },
       join: async (request) => {
         await sleep(1000);
-        if (request.password === "wrong") throw new ConnectError("wrong password", Code.FailedPrecondition);
+        if (request.password === "wrong") throw new ConnectError("the password is wrong", Code.FailedPrecondition);
         network = request.name;
+        return wake();
+      },
+      forget: () => {
+        network = "";
         return wake();
       },
     });

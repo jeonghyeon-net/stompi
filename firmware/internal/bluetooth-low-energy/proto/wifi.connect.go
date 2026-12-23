@@ -30,6 +30,8 @@ const (
 	WifiScanProcedure = "/stompi.Wifi/Scan"
 	// WifiJoinProcedure is the procedure name of the Wifi's Join RPC.
 	WifiJoinProcedure = "/stompi.Wifi/Join"
+	// WifiForgetProcedure is the procedure name of the Wifi's Forget RPC.
+	WifiForgetProcedure = "/stompi.Wifi/Forget"
 )
 
 var (
@@ -54,6 +56,13 @@ var (
 			Procedure:  WifiJoinProcedure,
 		}
 	})
+	wifiForgetSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     File_wifi_proto.Services().ByName("Wifi").Methods().ByName("Forget"),
+			Procedure:  WifiForgetProcedure,
+		}
+	})
 )
 
 // WifiClient is a client for the stompi.Wifi service.
@@ -64,6 +73,8 @@ type WifiClient interface {
 	Scan(context.Context, *emptypb.Empty) (*ScanResponse, error)
 	// Answers once the pedal is in the network, and remembers it.
 	Join(context.Context, *JoinRequest) (*emptypb.Empty, error)
+	// Leaves the network that the pedal knows, and does not join it again.
+	Forget(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 }
 
 // NewWifiClient constructs a client for the stompi.Wifi service. Multiple service clients may share
@@ -100,6 +111,8 @@ type WifiHandler interface {
 	Scan(context.Context, *emptypb.Empty) (*ScanResponse, error)
 	// Answers once the pedal is in the network, and remembers it.
 	Join(context.Context, *JoinRequest) (*emptypb.Empty, error)
+	// Leaves the network that the pedal knows, and does not join it again.
+	Forget(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 }
 
 // RegisterWifiHandler registers svc as the stompi.Wifi implementation on server.
@@ -109,6 +122,7 @@ func RegisterWifiHandler(server *connect.Server, svc WifiHandler) {
 		connect.Method{Spec: wifiWatchSpec(), Handler: adapter.watch},
 		connect.Method{Spec: wifiScanSpec(), Handler: adapter.scan},
 		connect.Method{Spec: wifiJoinSpec(), Handler: adapter.join},
+		connect.Method{Spec: wifiForgetSpec(), Handler: adapter.forget},
 	)
 }
 
@@ -142,6 +156,10 @@ func (UnimplementedWifiHandler) Join(context.Context, *JoinRequest) (*emptypb.Em
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Wifi.Join is not implemented")
 }
 
+func (UnimplementedWifiHandler) Forget(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Wifi.Forget is not implemented")
+}
+
 type wifiClient struct {
 	client *connect.Client
 }
@@ -165,6 +183,14 @@ func (c *wifiClient) Scan(ctx context.Context, req *emptypb.Empty) (*ScanRespons
 func (c *wifiClient) Join(ctx context.Context, req *JoinRequest) (*emptypb.Empty, error) {
 	var res emptypb.Empty
 	if err := c.client.CallUnary(ctx, wifiJoinSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wifiClient) Forget(ctx context.Context, req *emptypb.Empty) (*emptypb.Empty, error) {
+	var res emptypb.Empty
+	if err := c.client.CallUnary(ctx, wifiForgetSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -198,6 +224,18 @@ func (h wifiHandler) join(ctx context.Context, _ connect.Spec, stream connect.Se
 		return err
 	}
 	res, err := h.svc.Join(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wifiHandler) forget(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Forget(ctx, &req)
 	if err != nil {
 		return err
 	}
