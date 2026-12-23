@@ -5,9 +5,9 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "slicer", Title: "Slicer", Group: "modulation",
 		About: "Chops the sound into a rhythm",
-		New:   func() Block { return wide(&slicer{oscillator: newOscillator(8)}) },
+		New:   func() Block { return wide(&slicer{oscillator: newOscillator(7)}) },
 		Parameters: []Parameter{
-			{Name: "rate", Title: "Steps", Unit: "Hz", Min: 1, Max: 25, Default: 8, Log: true},
+			{Name: "rate", Title: "Steps", Unit: "Hz", Min: 1, Max: 25, Default: 7, Log: true},
 			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 0},
 			switchKnob("pattern", "Pattern", 2, "every", "eighths", "gallop", "off beat", "3-3-2", "stutter", "broken", "half"),
 			{Name: "length", Title: "Length", Unit: "%", Min: 10, Max: 100, Default: 55},

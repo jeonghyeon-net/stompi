@@ -17,7 +17,7 @@ func init() {
 			percentKnob("depth", "Depth", 0, 100),
 			percentKnob("resonance", "Resonance", 0, 60),
 			{Name: "width", Title: "Width", Unit: "octaves", Min: 1, Max: 9, Default: 5, Log: true},
-			spreadKnob(30),
+			spreadKnob(10),
 		}})
 }
 
@@ -30,7 +30,6 @@ func init() {
 type barber struct {
 	oscillator oscillator
 	knobs      eased
-	distance   distance
 	sides      [2]struct {
 		chain     [8]signal.Allpass
 		gains     [8]slide
@@ -85,7 +84,6 @@ func (b *barber) ProcessStereo(left, right, knobs []float32, context *Context) {
 			}
 			side.gains = gains
 		}
-		b.distance.process(left[:count], right[:count], beyond(smoothed[6]/100, 0.3))
 		left, right = left[count:], right[count:]
 	}
 }

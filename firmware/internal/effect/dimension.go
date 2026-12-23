@@ -7,18 +7,18 @@ func init() {
 		About: "Width without any wobble",
 		New:   func() Block { return wide(newDimension()) },
 		Parameters: []Parameter{
-			switchKnob("mode", "Mode", 2, "1", "2", "3", "4"),
+			switchKnob("mode", "Mode", 1, "1", "2", "3", "4"),
 			toneKnob(12000),
-			lowCutKnob(120),
-			spreadKnob(100),
-			percentKnob("mix", "Mix", 0, 75),
+			lowCutKnob(60),
+			spreadKnob(40),
+			percentKnob("mix", "Mix", 0, 80),
 		}})
 }
 
 // dimensions are what the four buttons do: the rate, the delay and its swing
-// in ms, and how loud the second voice is.
-var dimensions = [4][4]float32{
-	{0.25, 0.8, 0.12, 0}, {0.4, 1.7, 0.2, 0.5}, {0.35, 3.6, 0.35, 0.9}, {0.5, 13, 1.6, 1},
+// in ms, how loud the second voice is, and the level of all.
+var dimensions = [4][5]float32{
+	{0.25, 1.2, 0.15, -1, 0.7}, {0.4, 2.4, 0.3, 1, 0.82}, {0.35, 5, 0.4, 1, 0.75}, {0.5, 13, 1.6, 1, 0.8},
 }
 
 // dimension widens the sound without a sweep that one can hear: a triangle
@@ -36,6 +36,7 @@ type dimension struct {
 		at    [2]slide
 		split signal.OnePole
 		low   signal.OnePole
+		air   signal.OnePole
 		more  slide // of the second voice
 	}
 }
@@ -44,6 +45,7 @@ func newDimension() *dimension {
 	dimension := &dimension{oscillator: newOscillator(0.35)}
 	for s := range dimension.sides {
 		dimension.sides[s].line = signal.NewDelay(Rate / 18)
+		dimension.sides[s].air.Tune(2500)
 	}
 	return dimension
 }
@@ -61,12 +63,12 @@ func (d *dimension) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			turn := swing * signal.Triangle(phase+float32(s)*smoothed[3]/200)
 			side.at[0].to(delay+turn, count)
 			side.at[1].to(1.6*delay-turn, count)
-			d.mix[s].to(dry, wet, count)
+			d.mix[s].to(mode[4]*dry, mode[4]*wet, count)
 			side.more.to(mode[3], count)
 			side.split.Tune(smoothed[2])
 			side.low.Tune(smoothed[1])
 		}
-		samples, output, cross := left[:count], right[:count], 0.008*smoothed[3]
+		samples, output, cross := left[:count], right[:count], 0.007*smoothed[3]
 		for i := range samples {
 			var low, high, wet [2]float32
 			for s, v := range [2]float32{samples[i], output[i]} {
@@ -74,6 +76,8 @@ func (d *dimension) ProcessStereo(left, right, knobs []float32, _ *Context) {
 				low[s], high[s] = side.split.Process(v)
 				side.line.Write(high[s])
 				wet[s], _ = side.low.Process(side.line.Read(side.at[0].next()) + side.more.next()*side.line.Read(side.at[1].next()))
+				_, air := side.air.Process(wet[s])
+				wet[s] += 1.6 * air
 			}
 			samples[i] = low[0] + d.mix[0].next(high[0], wet[0]-cross*wet[1])
 			output[i] = low[1] + d.mix[1].next(high[1], wet[1]-cross*wet[0])

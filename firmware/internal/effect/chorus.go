@@ -12,10 +12,10 @@ func init() {
 			percentKnob("depth", "Depth", 0, 60),
 			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 3, Log: true},
 			toneKnob(12000),
-			lowCutKnob(50),
+			lowCutKnob(40),
 			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 45},
 			spreadKnob(50),
-			percentKnob("mix", "Mix", 0, 60),
+			percentKnob("mix", "Mix", 0, 65),
 		}})
 }
 
@@ -27,7 +27,6 @@ func init() {
 type chorus struct {
 	oscillator oscillator
 	knobs      eased
-	distance   distance
 	delay      creep // in frames
 	sides      [2]struct {
 		line     *signal.Delay
@@ -67,7 +66,7 @@ func (c *chorus) ProcessStereo(left, right, knobs []float32, context *Context) {
 			side.at[0].to(delay+turn, count)
 			// the farther they spread, the more the second voice goes its own way
 			second := swing * signal.Sine(phase+float32(s)*smoothed[7]/200+smoothed[7]/200)
-			side.at[1].to(delay*(1+smoothed[7]/110)+second, count)
+			side.at[1].to(delay*(1+smoothed[7]/80)+second, count)
 			side.split.Tune(smoothed[5])
 			side.low.Tune(smoothed[4])
 			side.feedback.to(smoothed[6]/140, count) // the voices add up to twice the sound
@@ -77,10 +76,9 @@ func (c *chorus) ProcessStereo(left, right, knobs []float32, context *Context) {
 				y, _ := side.low.Process(side.line.Read(side.at[0].next()) + 0.6*side.line.Read(side.at[1].next()))
 				side.line.Write(high + side.feedback.next()*signal.Tanh(side.block.Process(y)))
 				_, sparkle := side.bright.Process(y)
-				samples[i] = low + side.mix.next(high, 0.9*(y+sparkle))
+				samples[i] = low + side.mix.next(high, 0.9*(y+1.3*sparkle))
 			}
 		}
-		c.distance.process(left[:count], right[:count], 1.5*beyond(smoothed[7]/100, 0.5))
 		left, right = left[count:], right[count:]
 	}
 }

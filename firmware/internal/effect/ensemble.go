@@ -13,8 +13,8 @@ func init() {
 			{Name: "fast", Title: "Shimmer rate", Unit: "Hz", Min: 2, Max: 18, Default: 6.5, Log: true},
 			percentKnob("shimmer", "Shimmer", 0, 65),
 			toneKnob(9000),
-			spreadKnob(80),
-			percentKnob("mix", "Mix", 0, 90),
+			spreadKnob(100),
+			percentKnob("mix", "Mix", 0, 95),
 		}})
 }
 
@@ -26,12 +26,12 @@ type ensemble struct {
 	fast       signal.Oscillator
 	knobs      eased
 	bow        [2]signal.Envelope // quick and slow
-	distance   distance
 	sides      [2]struct {
 		line  *signal.Delay
 		at    [3]slide
 		split signal.OnePole
 		low   signal.OnePole
+		silk  signal.OnePole
 		mix   mixer
 	}
 }
@@ -40,7 +40,8 @@ func newEnsemble() *ensemble {
 	ensemble := &ensemble{oscillator: newOscillator(0.6)}
 	for s := range ensemble.sides {
 		ensemble.sides[s].line = signal.NewDelay(Rate / 40)
-		ensemble.sides[s].split.Tune(150)
+		ensemble.sides[s].split.Tune(220)
+		ensemble.sides[s].silk.Tune(2500)
 	}
 	ensemble.bow[0].Times(0.001, 0.06)
 	ensemble.bow[1].Times(0.25, 0.8)
@@ -54,13 +55,13 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 		phase, smoothed := e.oscillator.span(frequency, count), e.knobs.span(knobs)
 		fast := e.fast.Next(smoothed[3] * float32(count))
 		shimmer, spread := smoothed[4]/100, smoothed[6]/100
-		slowly, quickly := 0.003*Rate*smoothed[2]/100, 0.0005*Rate*(shimmer+1.5*beyond(shimmer, 0.3))
+		slowly, quickly := 0.003*Rate*smoothed[2]/100, 0.0005*Rate*(1.2*shimmer+1.8*beyond(shimmer, 0.65))
 		dry, wet := equal(smoothed[7] / 100)
 		var bowed [span]float32
 		for i, v := range left[:count] {
 			loud := max(v, -v, right[i], -right[i])
 			quick, slow := e.bow[0].Next(loud), e.bow[1].Next(loud)
-			bowed[i] = min(2*(slow+1e-5)/(quick+1e-5), 3)
+			bowed[i] = min(2.8*(slow+1e-5)/(quick+1e-5), 4)
 		}
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &e.sides[s]
@@ -77,11 +78,12 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 				low, high := split.Process(value)
 				line.Write(high)
 				output, _ := tone.Process(0.65 * (line.Read(at[0].next()) + line.Read(at[1].next()) + line.Read(at[2].next())))
-				samples[i] = 0.5*low*bowed[i] + mix.next(high, output*bowed[i])
+				_, silk := side.silk.Process(output)
+				output += silk
+				samples[i] = 0.35*low*bowed[i] + mix.next(high, output*bowed[i])
 			}
 			side.at, side.split, side.low, side.mix = at, split, tone, mix
 		}
-		e.distance.process(left[:count], right[:count], 1.5*beyond(spread, 0.8))
 		left, right = left[count:], right[count:]
 	}
 }

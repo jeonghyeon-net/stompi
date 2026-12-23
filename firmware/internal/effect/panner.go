@@ -22,7 +22,7 @@ func init() {
 
 // panner moves the sound from side to side at an even power. Orbit takes it
 // around the listener instead: behind, it is quieter and darker. Shade is
-// what the head does: the far ear hears the sound darker and later.
+// what the head does: the far ear still hears the sound, but darker and later.
 type panner struct {
 	oscillator oscillator
 	knobs      eased
@@ -82,8 +82,8 @@ func (a *panner) ProcessStereo(left, right, knobs []float32, context *Context) {
 			}
 			shade := smoothed[5] / 100 * (1 - near)
 			side.at.to(1+30*shade, count)
-			side.level.to(1.12*float32(math.Sqrt(float64(max(2*near, 0))))*(1+0.5*orbit)*(1-0.85*far), count)
-			side.tone.to(signal.AllpassGain(18000*signal.Exp2(-5*shade-4*far)), count)
+			side.level.to(1.12*float32(math.Sqrt(float64(max(2*near, 0.5*shade))))*(1+0.5*orbit)*(1-0.85*far), count)
+			side.tone.to(signal.AllpassGain(18000*signal.Exp2(-6.5*shade-4*far)), count)
 			for i, v := range samples {
 				side.line.Write(v)
 				v = side.line.Read(side.at.next())

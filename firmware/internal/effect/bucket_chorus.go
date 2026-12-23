@@ -12,8 +12,8 @@ func init() {
 			percentKnob("depth", "Depth", 0, 70),
 			switchKnob("mode", "Mode", 0, "chorus", "vibrato"),
 			{Name: "drive", Title: "Preamp", Unit: "dB", Max: 30, Default: 18},
-			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 800, Max: 12000, Default: 2000, Log: true},
-			spreadKnob(40).with("mode", 0),
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 800, Max: 12000, Default: 1300, Log: true},
+			spreadKnob(15).with("mode", 0),
 		}})
 }
 
@@ -27,7 +27,6 @@ func init() {
 type bucketChorus struct {
 	oscillator oscillator
 	knobs      eased
-	distance   distance
 	swing      creep
 	sides      [2]struct {
 		line    *signal.Delay
@@ -62,7 +61,7 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 		phase, smoothed := c.oscillator.span(frequency, count), c.knobs.span(knobs)
 		// at most a semitone each way, however fast
 		depth := knobs[2] / 100
-		swing := c.swing.span(1 + depth*(0.3+0.7*depth)*min(0.0049, 0.0085/c.oscillator.frequency.Value)*Rate)
+		swing := c.swing.span(1 + depth*(0.3+0.7*depth)*min(0.0052, 0.014/c.oscillator.frequency.Value)*Rate)
 		wave := signal.Triangle(phase)
 		wave *= 1.2 - 0.2*wave*wave // a little round at the top
 		delay := bucketDelay + swing*wave
@@ -75,7 +74,7 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 			side.in.Tune(tone, 0.6)
 			side.out.Tune(1.3*tone, 0.8)
 			side.preamp.to(drive, makeup(drive), count)
-			voice := 1 + spread*(0.4-2.4*float32(s))
+			voice := 0.9 + spread*(0.7-2.5*float32(s))
 			side.mix.to(0.8*(1-smoothed[3])*(1+0.2*spread*float32(s)), (0.95+0.05*smoothed[3])*voice, count)
 			side.lows.to(1-smoothed[3], count)
 			side.dark.Tune(min(1.7*smoothed[5], 20000))
@@ -95,10 +94,9 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 				low, _, _ = side.out.Process(side.line.Read(side.at.next()))
 				lows, _ := side.cut.Process(low)
 				v, _ = side.dark.Process(v)
-				samples[i] = side.mix.next(v, low-side.lows.next()*lows)
+				samples[i] = 1.15 * side.mix.next(v, low-side.lows.next()*lows)
 			}
 		}
-		c.distance.process(left[:count], right[:count], 1.5*beyond(smoothed[6]/100, 0.4)*(1-smoothed[3]))
 		left, right = left[count:], right[count:]
 	}
 }

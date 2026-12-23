@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "warble", Title: "Worn Tape", Group: "modulation",
@@ -9,10 +13,10 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.1, 4, 0.6),
 			sweepSync,
-			percentKnob("wow", "Wow", 0, 60),
+			percentKnob("wow", "Wow", 0, 70),
 			percentKnob("flutter", "Flutter", 0, 45),
 			percentKnob("drops", "Dropouts", 0, 60),
-			percentKnob("age", "Age", 0, 65),
+			percentKnob("age", "Age", 0, 70),
 			spreadKnob(0),
 		}})
 }
@@ -52,9 +56,10 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 		phase, smoothed := w.oscillator.span(frequency, count), w.knobs.span(knobs)
 		first, second := w.flutter[0].Next(6.3*float32(count)), w.flutter[1].Next(9.7*float32(count))
 		// at most a semitone, whatever the rate
-		wow := (smoothed[2]/100 + beyond(smoothed[2]/100, 0.3)) * min(0.008, 0.005/w.oscillator.frequency.Value) * Rate
-		flutter := smoothed[3] / 100 * 0.0004 * Rate
+		wow := (smoothed[2]/100 + beyond(smoothed[2]/100, 0.3)) * min(0.012, 0.009/w.oscillator.frequency.Value) * Rate
+		flutter := smoothed[3] / 100 * 0.0009 * Rate
 		age := smoothed[5] / 100
+		slack := Rate * float32(math.Sqrt(float64(0.6/w.oscillator.frequency.Value))) // a slow tape drops out for longer
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &w.sides[s]
 			turn := float32(s) * smoothed[6] / 200
@@ -66,19 +71,19 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 			}
 			side.at.to(2+wow*(1+signal.Sine(phase+turn))+
 				flutter*(3+signal.Sine(first+turn)+0.6*signal.Sine(second-turn)+12*wander), count)
-			side.skew.to((smoothed[6]/100)*(16+10*wander), count)
+			side.skew.to((smoothed[6]/100)*(30+15*wander), count)
 			if side.wait -= count; side.wait <= 0 {
 				// a while of sound, then a shorter one of less
 				v := 0.5 + 0.5*w.dice.next()
 				if side.drop == 0 {
-					side.drop, side.wait = 0.7+0.3*v, int((0.05+0.2*v)*Rate)
+					side.drop, side.wait = 0.7+0.3*v, int((0.05+0.2*v)*slack)
 				} else {
-					side.drop, side.wait = 0, int((0.05+0.35*v)*Rate)
+					side.drop, side.wait = 0, int((0.05+0.35*v)*slack)
 				}
 			}
 			side.dip += 0.025 * (side.drop*smoothed[4]/100 - side.dip)
 			side.level.to((1+0.7*age+0.003*smoothed[4])*(1-dip)*(1-0.003*smoothed[3]*(1+signal.Sine(first+turn+0.25))), count)
-			side.tint.tune(20*signal.Exp2(3*age), 18000*signal.Exp2(-3.5*age-4*dip-0.01*smoothed[2]*(1+signal.Sine(phase+turn+0.25))))
+			side.tint.tune(20*signal.Exp2(3.8*age), 18000*signal.Exp2(-3.9*age-4*dip-0.01*smoothed[2]*(1+signal.Sine(phase+turn+0.25))))
 			for i, v := range samples {
 				side.line.Write(v)
 				at, skew := side.at.next(), side.skew.next()

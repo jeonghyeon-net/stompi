@@ -30,7 +30,6 @@ func init() {
 type jet struct {
 	oscillator oscillator
 	knobs      eased
-	distance   distance
 	sides      [2]struct {
 		line  *signal.Delay
 		split signal.OnePole
@@ -79,7 +78,6 @@ func (j *jet) ProcessStereo(left, right, knobs []float32, context *Context) {
 				samples[i] = low + side.mix.next(a, b)
 			}
 		}
-		j.distance.process(left[:count], right[:count], 1.5*beyond(spread, 0.15))
 		left, right = left[count:], right[count:]
 	}
 }

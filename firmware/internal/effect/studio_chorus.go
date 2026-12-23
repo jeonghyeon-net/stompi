@@ -12,8 +12,8 @@ func init() {
 			percentKnob("depth", "Depth", 0, 70),
 			percentKnob("center", "Center", 0, 60),
 			percentKnob("sides", "Sides", 0, 90),
-			percentKnob("gloss", "Gloss", 0, 85),
-			percentKnob("dry", "Dry", 0, 40),
+			percentKnob("gloss", "Gloss", 0, 75),
+			percentKnob("dry", "Dry", 0, 25),
 		}})
 }
 
@@ -43,7 +43,7 @@ func newStudioChorus() *studioChorus {
 	}
 	for v := range chorus.voices {
 		chorus.voices[v].slow.Phase = float32(v) / 3
-		chorus.voices[v].low.Tune(2500)
+		chorus.voices[v].low.Tune(3000)
 	}
 	return chorus
 }
@@ -59,22 +59,22 @@ func (c *studioChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 		phase, smoothed := c.oscillator.span(frequency, count), c.knobs.span(knobs)
 		rate := c.oscillator.frequency.Value
 		// at most some 60 cents each way, however fast
-		swing := smoothed[2] / 100 * min(0.005, 0.0055/rate) * Rate
+		swing := smoothed[2] / 100 * min(0.0065, 0.009/rate) * Rate
 		for v := range c.voices {
 			voice := &c.voices[v]
 			own := voice.slow.Next(studioRates[v] * rate * float32(count))
 			voice.at.to(studioTimes[v]*Rate/1000+swing*(0.6*signal.Sine(own)+0.4*signal.Sine(phase+float32(v)/3)), count)
 			level := smoothed[4] / 100
 			if v == 1 {
-				level = 2.4 * smoothed[3] / 100
+				level = 4 * smoothed[3] / 100
 			}
 			// far to one side it is upside down on the other, and quiet where both are heard as one
 			for s := range voice.gain {
 				voice.gain[s].to(level*(0.3+(float32(s)-0.5)*1.4*float32(v-1)), count)
 			}
 		}
-		c.dry.to(smoothed[6]/100, count)
-		c.gloss.to(2.4*smoothed[5]/100, count)
+		c.dry.to(1.4*smoothed[6]/100, count)
+		c.gloss.to(3.5*smoothed[5]/100, count)
 		output := right[:count]
 		for i, a := range left[:count] {
 			b := output[i]
@@ -104,7 +104,7 @@ func (c *studioChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 				a += voice.gain[0].next() * y
 				b += voice.gain[1].next() * y
 			}
-			left[i], output[i] = a, b
+			left[i], output[i] = 0.75*a, 0.75*b
 		}
 		left, right = left[count:], right[count:]
 	}

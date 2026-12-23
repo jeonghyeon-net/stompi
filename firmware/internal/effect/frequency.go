@@ -13,8 +13,8 @@ func init() {
 		Parameters: []Parameter{
 			{Name: "shift", Title: "Shift", Unit: "Hz", Min: 0.1, Max: 1500, Default: 90, Log: true},
 			switchKnob("direction", "Direction", 0, "up", "down", "apart"),
-			percentKnob("feedback", "Feedback", 0, 65),
-			{Name: "time", Title: "Time", Unit: "ms", Min: 1, Max: 500, Default: 170, Log: true},
+			percentKnob("feedback", "Feedback", 0, 60),
+			{Name: "time", Title: "Time", Unit: "ms", Min: 1, Max: 1000, Default: 260, Log: true},
 			sweepSync,
 			toneKnob(8000),
 			percentKnob("mix", "Mix", 0, 50),
@@ -51,7 +51,7 @@ const latest = Rate / 200
 func newFrequency() *frequency {
 	frequency := &frequency{}
 	for s := range frequency.sides {
-		frequency.sides[s].line = signal.NewDelay(Rate/2 + 4)
+		frequency.sides[s].line = signal.NewDelay(2*Rate + 4)
 		frequency.sides[s].late = signal.NewDelay(latest + 4)
 		frequency.sides[s].middle.Tune(500)
 	}
@@ -61,7 +61,7 @@ func newFrequency() *frequency {
 func (f *frequency) ProcessStereo(left, right, knobs []float32, context *Context) {
 	time := knobs[3] / 1000
 	if s := Seconds(knobs[4], context); s > 0 {
-		for time = s; time > 0.5; time /= 2 {
+		for time = s; time > 2; time /= 2 {
 		}
 	}
 	ways := [3][2][2]float32{{{1, 1}, {1, 1}}, {{-1, -1}, {-1, -1}}, {{-1, 1}, {1, -1}}}[choice(knobs[1], 3)]

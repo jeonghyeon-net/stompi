@@ -19,7 +19,7 @@ func init() {
 			lowCutKnob(80),
 			switchKnob("polarity", "Polarity", 0, "plus", "minus"),
 			spreadKnob(25),
-			percentKnob("mix", "Mix", 0, 50),
+			{Name: "mix", Title: "Mix", Unit: "%", Max: 50, Default: 50}, // more has shallower notches again
 		}})
 }
 
@@ -32,7 +32,6 @@ func init() {
 type flanger struct {
 	oscillator oscillator
 	knobs      eased
-	distance   distance
 	octave     creep // of the delay in frames
 	sides      [2]struct {
 		line     *signal.Delay
@@ -86,7 +85,6 @@ func (f *flanger) ProcessStereo(left, right, knobs []float32, context *Context) 
 			}
 			side.at, side.split, side.block, side.feedback, side.mix = at, split, block, back, mix
 		}
-		f.distance.process(left[:count], right[:count], beyond(spread, 0.25))
 		left, right = left[count:], right[count:]
 	}
 }

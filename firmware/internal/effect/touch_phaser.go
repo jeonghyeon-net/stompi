@@ -10,7 +10,7 @@ func init() {
 			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -15, Max: 15},
 			{Name: "sweep", Title: "Sweep", Unit: "octaves", Min: -5, Max: 5, Default: 4.5},
 			frequencyKnob("frequency", "Frequency", 80, 3000, 320),
-			timeKnob("attack", "Attack", 1, 500, 12),
+			timeKnob("attack", "Attack", 1, 700, 12),
 			timeKnob("release", "Release", 30, 3000, 220),
 			switchKnob("stages", "Stages", 1, "4", "6", "8"),
 			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 85},

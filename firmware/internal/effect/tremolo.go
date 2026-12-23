@@ -78,7 +78,7 @@ func (t *tremolo) ProcessStereo(left, right, knobs []float32, context *Context) 
 				edge := &side.edge[j]
 				edge[0] += 0.2 * (level - edge[0])
 				edge[1] += 0.2 * (edge[0] - edge[1])
-				side.halves.gain[j].to((1+0.0045*smoothed[2])*swell(edge[1], smoothed[2]/100), count)
+				side.halves.gain[j].to((1+0.0055*smoothed[2])*swell(edge[1], smoothed[2]/100), count)
 			}
 			side.halves.process(samples, 800)
 		}
@@ -113,7 +113,6 @@ func swell(level, depth float32) float32 { return 1 - depth*(1-level)*0.5 }
 type harmonic struct {
 	oscillator oscillator
 	knobs      eased
-	distance   distance
 	sides      [2]halves
 }
 
@@ -129,11 +128,10 @@ func (h *harmonic) ProcessStereo(left, right, knobs []float32, context *Context)
 				// far apart, the highs lag behind the lows as well
 				wave := squash(signal.Sine(bent(phase+float32(s)*smoothed[6]/200+float32(j)*smoothed[6]/400, smoothed[4]/100)))
 				wave *= 1 - 2*float32(j)
-				halves.gain[j].to((1+0.004*smoothed[2])*swell(wave, smoothed[2]/100)*min(1, 1+(2*float32(j)-1)*balance), count)
+				halves.gain[j].to((1+0.005*smoothed[2])*swell(wave, smoothed[2]/100)*min(1, 1+(2*float32(j)-1)*balance), count)
 			}
 			halves.process(samples, smoothed[3])
 		}
-		h.distance.process(left[:count], right[:count], beyond(smoothed[6]/100, 0.25))
 		left, right = left[count:], right[count:]
 	}
 }

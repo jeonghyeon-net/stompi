@@ -29,7 +29,6 @@ var photocells = [...]float32{0.1, 0.0068, 3.2, 0.32}
 type vibe struct {
 	oscillator oscillator
 	knobs      eased
-	distance   distance
 	sides      [2]struct {
 		lamp   lamp
 		gains  [len(photocells)]slide
@@ -61,7 +60,6 @@ func (v *vibe) ProcessStereo(left, right, knobs []float32, context *Context) {
 				samples[i] = side.mix.next(dry, y)
 			}
 		}
-		v.distance.process(left[:count], right[:count], beyond(spread, 0.2))
 		left, right = left[count:], right[count:]
 	}
 }

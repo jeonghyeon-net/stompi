@@ -10,11 +10,11 @@ func init() {
 			sweepRate(0.1, 12, 5.5),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 70),
-			percentKnob("throb", "Throb", 0, 65),
+			percentKnob("throb", "Throb", 0, 75),
 			toneKnob(9000),
 			spreadKnob(0),
 			percentKnob("mix", "Mix", 0, 100),
-			{Name: "wait", Title: "Wait", Unit: "ms", Max: 1500},
+			{Name: "wait", Title: "Wait", Unit: "ms", Max: 800},
 			percentKnob("human", "Human", 0, 0),
 		}})
 }
@@ -79,11 +79,11 @@ func (v *vibrato) ProcessStereo(left, right, knobs []float32, context *Context) 
 			side.at.to(1+swing*(1+signal.Sine(at)), count)
 			apart := smoothed[5] / 100
 			side.other.to(1+swing*(1-signal.Sine(at)), count)
-			side.second.to(0.45*apart, count)
+			side.second.to(0.5*apart, count)
 			// the pitch is a quarter of a turn from the delay
 			flat := 0.5 + 0.5*signal.Sine(at+0.25)
-			side.tone.to(signal.AllpassGain(smoothed[4]*signal.Exp2(-3.5*throb*flat)), count)
-			side.level.to(1+throb*(0.5-0.9*flat), count)
+			side.tone.to(signal.AllpassGain(smoothed[4]*signal.Exp2(-4.5*throb*flat)), count)
+			side.level.to(1+throb*(0.7-1.2*flat), count)
 			side.mix.to(1-smoothed[6]/100, smoothed[6]/100, count)
 			for i, dry := range samples {
 				side.line.Write(dry)
