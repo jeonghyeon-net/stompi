@@ -9,7 +9,7 @@
 }
 
 /* As large as the chain may become */
-.full {
+.extent {
   position: absolute;
   inset: 0;
   visibility: hidden;

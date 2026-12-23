@@ -142,7 +142,7 @@ const meet = (one: Place, other?: Place) =>
  * Keeps a panel beside a place on the screen: under it, over it, or next to it. It never covers the way around, and
  * nothing that has to stay in sight if there is another place.
  */
-export function stand(panel: HTMLElement, at: () => DOMRect | undefined, clear?: () => DOMRect | undefined) {
+export function stand(panel: HTMLElement, at: () => DOMRect | undefined, clear: () => DOMRect[] = () => []) {
   const put = () => {
     const [box, width, height] = [at(), panel.offsetWidth, panel.offsetHeight];
     const [right, bottom] = [innerWidth - width - margin, innerHeight - height - margin];
@@ -154,16 +154,17 @@ export function stand(panel: HTMLElement, at: () => DOMRect | undefined, clear?:
     const go = () => {
       if (!box) return place((first + right) / 2, bottom / 2);
       if (!box.width) return place(box.left, box.top); // a mouse
-      const kept = clear?.();
+      const kept = clear();
       const middle = box.left + (box.width - width) / 2;
       const all = [
         place(middle, box.bottom + 8),
         place(middle, box.top - 8 - height),
         place(box.right + 8, box.top),
         place(box.left - 8 - width, box.top),
-        ...(kept ? [place(middle, kept.bottom + 8), place(kept.right + 8, box.bottom + 8)] : []),
+        ...kept.flatMap((one) => [place(middle, one.bottom + 8), place(one.right + 8, box.bottom + 8)]),
       ].filter((one) => !meet(one, box));
-      return all.find((one) => !meet(one, kept)) ?? all[0] ?? place(middle, box.bottom + 8);
+      const free = (of: Place[]) => all.find((one) => !of.some((other) => meet(one, other)));
+      return free(kept) ?? free(kept.slice(0, 1)) ?? all[0] ?? place(middle, box.bottom + 8);
     };
     const { left, top } = go();
     panel.style.left = `${left}px`;
@@ -315,8 +316,11 @@ export function Sheet(properties: {
     if (properties.at || !from?.element.isConnected) return properties.at ?? from?.box;
     return from.element.getBoundingClientRect();
   };
-  /** The block that is set below the board */
-  const chosen = () => document.querySelector(".tile[aria-current=true] .hold")?.getBoundingClientRect();
+  /** The block that is set below the board, and the list that it was opened from */
+  const kept = () =>
+    [document.querySelector(".tile[aria-current=true] .hold"), from?.element.closest(".listing")].flatMap(
+      (element) => element?.getBoundingClientRect() ?? [],
+    );
   const small = () => !!properties.at || (wide() && !properties.full && !properties.side);
   const leave = () => properties.close();
   const about = properties.clear && document.querySelector(properties.clear)?.getBoundingClientRect();
@@ -342,7 +346,7 @@ export function Sheet(properties: {
     onCleanup(() => removeEventListener("resize", leave));
   }
   createEffect(() => {
-    if (small()) stand(panel, place, properties.at ? undefined : chosen);
+    if (small()) stand(panel, place, properties.at ? undefined : kept);
     else panel.style.left = panel.style.top = "";
   });
   return (

@@ -605,7 +605,7 @@ body:has(.toast) .hint {
     height: var(--room);
   }
 
-  .board:not(:has(> .live)) > .blocks > .full {
+  .board:not(:has(> .live)) > .blocks > .extent {
     inset: 0 0 auto;
     height: var(--most);
   }

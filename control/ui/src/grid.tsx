@@ -225,7 +225,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
         style={{ "--chain": `${tall()}px`, "--lamp": `${lamp * layout().letters}px` }}
         ref={area}
       >
-        <i class="full" ref={whole} />
+        <i class="extent" ref={whole} />
         <span class="sample" ref={sample} aria-hidden="true">
           A
         </span>
