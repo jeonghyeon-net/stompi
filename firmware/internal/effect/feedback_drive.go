@@ -45,7 +45,7 @@ func newFeedbackDrive() Block {
 
 func (f *feedbackDrive) Process(samples, knobs []float32, _ *Context) {
 	f.bite.aim(signal.Bell, 2000, 0.8, 6)
-	f.body.aim(signal.LowShelf, 200, 0.7071, 4)
+	f.body.aim(signal.Bell, 130, 0.5, 5)
 	f.tone.aim(signal.LowPass, turned(knobs[4], 1200, 9000), 0.7071, 0)
 	f.part(samples, knobs)
 	f.coupling.HighPass(samples)
@@ -77,7 +77,7 @@ func (f *feedbackDrive) Process(samples, knobs []float32, _ *Context) {
 	f.bend.process(values, 0.8)
 	f.down(samples, values)
 	filtered(samples, &f.bite, &f.body, &f.tone)
-	f.join(samples, knobs, -21.2)
+	f.join(samples, knobs, -22.3)
 }
 
 // follow hears a pick, and whether the strings ring on.
