@@ -193,9 +193,20 @@ function remove(place: number) {
   });
 }
 
-function menu(place: number, at?: DOMRect) {
+async function move(from: number, to: number) {
+  await partNow();
+  if (await act(() => rig.movePreset({ from, to }))) await news(library);
+}
+
+function menu(place: number, box?: DOMRect) {
   const title = presetName(place);
   const same = () => names()[place];
+  const at = places().indexOf(place);
+  const [before, after] = [places()[at - 1], places()[at + 1]];
+  const over = () => {
+    const text = "The board takes its place, and it cannot be brought back.";
+    askOf(same, `Replace “${title}”?`, [{ label: "Replace", danger: true, run: () => keep(place, title) }], text);
+  };
   const actions: Action[] = [
     {
       label: "Rename",
@@ -203,6 +214,9 @@ function menu(place: number, at?: DOMRect) {
       run: () => name("Rename", title, "Rename", (text) => act(() => rig.renamePreset({ place, name: text }))),
     },
     { label: "Duplicate", icon: "copy", run: () => copy(place) },
+    ...(chain.length && place !== current() ? [{ label: "Save the board here", icon: "download", run: over }] : []),
+    ...(before === undefined ? [] : [{ label: "Move up", icon: "up", run: () => move(place, before) }]),
+    ...(after === undefined ? [] : [{ label: "Move down", icon: "list", run: () => move(place, after) }]),
     {
       label: "Delete",
       icon: "trash",
@@ -210,7 +224,7 @@ function menu(place: number, at?: DOMRect) {
       run: () => remove(place),
     },
   ];
-  askOf(same, title, actions, undefined, { at });
+  askOf(same, title, actions, undefined, { at: box });
 }
 
 /** Saves the board: over the preset it came from, or at another place. */
@@ -301,8 +315,7 @@ export function Presets() {
     },
     drop: async (from, to) => {
       const all = shown();
-      await partNow();
-      if (await act(() => rig.movePreset({ from: all[from], to: all[to] }))) await news(library);
+      await move(all[from], all[to]);
     },
     page: () => page,
     menu,

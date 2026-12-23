@@ -30,7 +30,11 @@ Link? link;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  // a phone stands upright, a tablet lies as its owner likes
+  final display = WidgetsBinding.instance.platformDispatcher.views.first.display;
+  if ((display.size / display.devicePixelRatio).shortestSide < 600) {
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  }
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
     SystemUiOverlayStyle.light.copyWith(systemNavigationBarColor: const Color(0x00000000)),
