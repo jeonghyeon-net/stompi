@@ -29,6 +29,7 @@ const (
 	Mode_PRESET Mode = 0 // load the presets of a bank
 	Mode_STOMP  Mode = 1 // what the preset binds them to
 	Mode_SCENE  Mode = 2 // choose the scenes of the preset
+	Mode_LOOPER Mode = 3 // work the looper
 )
 
 // Enum value maps for Mode.
@@ -37,11 +38,13 @@ var (
 		0: "PRESET",
 		1: "STOMP",
 		2: "SCENE",
+		3: "LOOPER",
 	}
 	Mode_value = map[string]int32{
 		"PRESET": 0,
 		"STOMP":  1,
 		"SCENE":  2,
+		"LOOPER": 3,
 	}
 )
 
@@ -86,7 +89,7 @@ const (
 	Target_TAP             Target_Action = 8  // the tempo
 	Target_TUNER           Target_Action = 9  // number: 0 for the other way, 1 for on, 2 for off
 	Target_BYPASS          Target_Action = 10 // the same
-	Target_LOOP_RECORD     Target_Action = 11 // the first looper of the chain: records, then plays and layers in turn
+	Target_LOOP_RECORD     Target_Action = 11 // the looper: records, then plays and layers in turn
 	Target_LOOP_PLAY       Target_Action = 12 // plays or stops
 	Target_LOOP_CLEAR      Target_Action = 13
 	Target_PREVIOUS        Target_Action = 14 // bank, preset or scene, as the mode says
@@ -100,7 +103,11 @@ const (
 	Target_NEXT_MODE       Target_Action = 22
 	Target_SWITCH          Target_Action = 23 // a switch by number, which does what the mode says
 	Target_EXPRESSION      Target_Action = 24 // an expression pedal by number, which does what it is bound to
-	Target_LOOP_UNDO       Target_Action = 25 // takes the last overdub off, and brings it back
+	Target_LOOP_UNDO       Target_Action = 25 // takes the last overdub off, and brings it back; number: 1 only the first, 2 only the second
+	Target_LOOP            Target_Action = 26 // one switch for everything: goes on, pressed twice stops, held undoes, or clears what is stopped
+	Target_LOOP_ONCE       Target_Action = 27 // plays from the start to the end
+	Target_LOOP_HALF       Target_Action = 28 // speed
+	Target_LOOP_REVERSE    Target_Action = 29
 )
 
 // Enum value maps for Target_Action.
@@ -132,6 +139,10 @@ var (
 		23: "SWITCH",
 		24: "EXPRESSION",
 		25: "LOOP_UNDO",
+		26: "LOOP",
+		27: "LOOP_ONCE",
+		28: "LOOP_HALF",
+		29: "LOOP_REVERSE",
 	}
 	Target_Action_value = map[string]int32{
 		"NOTHING":         0,
@@ -160,6 +171,10 @@ var (
 		"SWITCH":          23,
 		"EXPRESSION":      24,
 		"LOOP_UNDO":       25,
+		"LOOP":            26,
+		"LOOP_ONCE":       27,
+		"LOOP_HALF":       28,
+		"LOOP_REVERSE":    29,
 	}
 )
 
@@ -1688,14 +1703,14 @@ var File_controllers_proto protoreflect.FileDescriptor
 
 const file_controllers_proto_rawDesc = "" +
 	"\n" +
-	"\x11controllers.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\xa4\x04\n" +
+	"\x11controllers.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\xde\x04\n" +
 	"\x06Target\x12-\n" +
 	"\x06action\x18\x01 \x01(\x0e2\x15.stompi.Target.ActionR\x06action\x12\x14\n" +
 	"\x05block\x18\x02 \x01(\rR\x05block\x12\x12\n" +
 	"\x04knob\x18\x03 \x01(\rR\x04knob\x12\x12\n" +
 	"\x04from\x18\x04 \x01(\x02R\x04from\x12\x0e\n" +
 	"\x02to\x18\x05 \x01(\x02R\x02to\x12\x16\n" +
-	"\x06number\x18\x06 \x01(\rR\x06number\"\x84\x03\n" +
+	"\x06number\x18\x06 \x01(\rR\x06number\"\xbe\x03\n" +
 	"\x06Action\x12\v\n" +
 	"\aNOTHING\x10\x00\x12\t\n" +
 	"\x05BLOCK\x10\x01\x12\b\n" +
@@ -1729,7 +1744,11 @@ const file_controllers_proto_rawDesc = "" +
 	"\x06SWITCH\x10\x17\x12\x0e\n" +
 	"\n" +
 	"EXPRESSION\x10\x18\x12\r\n" +
-	"\tLOOP_UNDO\x10\x19\"\xbd\x01\n" +
+	"\tLOOP_UNDO\x10\x19\x12\b\n" +
+	"\x04LOOP\x10\x1a\x12\r\n" +
+	"\tLOOP_ONCE\x10\x1b\x12\r\n" +
+	"\tLOOP_HALF\x10\x1c\x12\x10\n" +
+	"\fLOOP_REVERSE\x10\x1d\"\xbd\x01\n" +
 	"\aBinding\x12\"\n" +
 	"\x04slot\x18\x01 \x01(\v2\x0e.stompi.TargetR\x04slot\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12(\n" +
@@ -1843,12 +1862,14 @@ const file_controllers_proto_rawDesc = "" +
 	"\x05Scene\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03off\x18\x02 \x03(\rR\x03off\x12\x16\n" +
-	"\x06values\x18\x03 \x03(\x02R\x06values*(\n" +
+	"\x06values\x18\x03 \x03(\x02R\x06values*4\n" +
 	"\x04Mode\x12\n" +
 	"\n" +
 	"\x06PRESET\x10\x00\x12\t\n" +
 	"\x05STOMP\x10\x01\x12\t\n" +
-	"\x05SCENE\x10\x022\xb7\x03\n" +
+	"\x05SCENE\x10\x02\x12\n" +
+	"\n" +
+	"\x06LOOPER\x10\x032\xb7\x03\n" +
 	"\vControllers\x12,\n" +
 	"\x02Do\x12\x0e.stompi.Target\x1a\x16.google.protobuf.Empty\x12=\n" +
 	"\tSetScenes\x12\x18.stompi.SetScenesRequest\x1a\x16.google.protobuf.Empty\x123\n" +

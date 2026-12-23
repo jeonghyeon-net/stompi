@@ -84,6 +84,11 @@ func NewSlot(id uint32, kind *Kind, block Block, on bool, values []float32) *Slo
 // from it how long the block takes.
 func (s *Slot) Warm() {
 	context := &Context{Tempo: 120}
+	if _, ok := s.Block.(*Looper); ok {
+		s.cost = looperCost()
+		s.quick = s.cost
+		return
+	}
 	s.cost = time.Second
 	for range 5 {
 		runtime.Gosched()
@@ -145,6 +150,7 @@ func (c *Chain) join() {
 // where they stay.
 type Chain struct {
 	Slots  []*Slot
+	loops  bool          // the looper of the pedal is in one of them
 	memory [][][]float32 // that the blocks of each slot go through all the time
 }
 

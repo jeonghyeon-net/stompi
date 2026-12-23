@@ -456,16 +456,6 @@ func TestSceneSwitch(t *testing.T) {
 	}
 }
 
-func TestLooperByFoot(t *testing.T) {
-	rig, _, _ := board(t, "level", "looper")
-	for i, step := range []struct{ number, want byte }{
-		{112, loopOverdub}, {112, loopPlay}, {112, loopOverdub}, {111, loopStop}, {111, loopPlay}, {113, loopClear}, {112, loopRecord}, {111, loopPlay}, {111, loopStop}} {
-		if rig.obey(message(controlChange, step.number, 127)); rig.chain.Slot(2).Get(0) != float32(step.want) {
-			t.Errorf("%d: %d leads to %v", i, step.number, rig.chain.Slot(2).Get(0))
-		}
-	}
-}
-
 func volume(rig *Rig) float32 { return float32frombits(&rig.volume) }
 
 // An expression pedal moves what it is bound to, along its curve, and holds it when a

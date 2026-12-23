@@ -166,6 +166,11 @@ func (r *Rig) does(number int) deed {
 	case r.mode == proto.Mode_PRESET && number < r.count() && place < places && r.presets[place] != nil:
 		return only(&proto.Target{Action: proto.Target_LOAD_PRESET, Number: uint32(place)})
 	}
+	if r.mode == proto.Mode_LOOPER {
+		if target := r.worksLooper(number); target != nil {
+			return only(target)
+		}
+	}
 	return deed{}
 }
 
@@ -209,6 +214,10 @@ var names = map[proto.Target_Action]string{
 	proto.Target_LOOP_PLAY:       "Play",
 	proto.Target_LOOP_CLEAR:      "Clear",
 	proto.Target_LOOP_UNDO:       "Undo",
+	proto.Target_LOOP:            "Looper",
+	proto.Target_LOOP_ONCE:       "Once",
+	proto.Target_LOOP_HALF:       "Half speed",
+	proto.Target_LOOP_REVERSE:    "Reverse",
 	proto.Target_PREVIOUS:        "Previous",
 	proto.Target_NEXT:            "Next",
 	proto.Target_PREVIOUS_SCENE:  "Previous scene",
@@ -240,7 +249,7 @@ func (r *Rig) called(target *proto.Target) string {
 			return r.presets[number].GetName()
 		}
 	case proto.Target_SET_MODE:
-		return []string{"Presets", "Stomps", "Scenes"}[number]
+		return []string{"Presets", "Stomps", "Scenes", "Looper"}[number]
 	case proto.Target_SHOW_BANK:
 		return fmt.Sprintf("Bank %d", number+1)
 	}
@@ -317,7 +326,7 @@ func (r *Rig) checkTarget(target *proto.Target) error {
 		return errors.New("no such preset")
 	case action == proto.Target_SET_MODE && int(target.Number) >= len(proto.Mode_name):
 		return errors.New("no such mode")
-	case action <= proto.Target_NOTHING || action == proto.Target_EXPRESSION || action > proto.Target_LOOP_UNDO:
+	case action <= proto.Target_NOTHING || action == proto.Target_EXPRESSION || action > proto.Target_LOOP_REVERSE:
 		return errors.New("nothing that a foot can do")
 	}
 	return nil

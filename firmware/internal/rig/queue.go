@@ -15,6 +15,7 @@ type arrival struct {
 	left    bool // the controller is gone
 	missed  bool // and has been for a while
 	long    int  // the foot is still on the switch of this press
+	lifts   bool // the controller tells when the foot goes
 }
 
 // queue holds the messages while the rig is busy, for example with loading a preset. Who

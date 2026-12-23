@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
@@ -31,6 +32,16 @@ func waves(rate, channels, frames int, seed uint32) []byte {
 // On a pedal of 1 GB nothing that somebody may do takes all the memory: the most
 // that the program has had is less, with the garbage that waits for the limit.
 func TestMemory(t *testing.T) {
+	const alone = "STOMPI_ALONE" // in a process that has nothing of the other tests
+	if os.Getenv(alone) == "" {
+		command := exec.Command(os.Args[0], "-test.run=^TestMemory$", "-test.v")
+		command.Env = append(os.Environ(), alone+"=1")
+		output, err := command.CombinedOutput()
+		if t.Logf("%s", output); err != nil {
+			t.Error(err)
+		}
+		return
+	}
 	const pedal = 990 << 20
 	defer debug.SetMemoryLimit(debug.SetMemoryLimit(pedal / 4 * 3))
 	defer debug.SetGCPercent(debug.SetGCPercent(-1))

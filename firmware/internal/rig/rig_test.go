@@ -561,7 +561,7 @@ func TestChangeCard(t *testing.T) {
 func TestOldPreset(t *testing.T) {
 	rig := New(effect.NewEngine(), &pedal{})
 	block := &proto.Block{Id: 1, Kind: "neural-amp-modeler", Values: []float32{3}}
-	if _, err := rig.slot(block); err != nil {
+	if _, err := rig.slot(block, false); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(effect.Find("neural-amp-modeler").Parameters); len(block.Values) != n || block.Values[0] != 3 {

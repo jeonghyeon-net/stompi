@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"path"
 	"runtime"
 	"slices"
@@ -93,6 +94,16 @@ func (r *Rig) Set(_ context.Context, request *proto.SetRequest) (*emptypb.Empty,
 	if slot == nil || int(request.Param) >= len(slot.Kind.Parameters) {
 		return service.Answer(errors.New("no such knob"))
 	}
+	if looper, ok := slot.Block.(*effect.Looper); ok && request.Param == loopSwitch {
+		press := effect.LooperPress(slot.Kind.Parameters[loopSwitch].Fit(request.Value))
+		if r.isLooper(slot) {
+			r.pressLooper(press, time.Now())
+		} else {
+			looper.Press(press, math.MaxInt)
+			r.watchLoopers()
+		}
+		return service.Answer(nil)
+	}
 	before := slot.Get(int(request.Param))
 	slot.Set(int(request.Param), request.Value)
 	full := r.chain.Full() // which the size of a model changes
@@ -106,13 +117,12 @@ func (r *Rig) Set(_ context.Context, request *proto.SetRequest) (*emptypb.Empty,
 	at := find(now.Chain, request.Id)
 	idle := r.chain.Idle(at) // which a switch changes
 	change := r.state.Quietly
-	live := slot.Kind.Parameters[request.Param].Live
-	if marked || live || !now.Changed || now.Full != full || !slices.Equal(idle, now.Chain[at].Idle) {
+	if marked || !now.Changed || now.Full != full || !slices.Equal(idle, now.Chain[at].Idle) {
 		change = r.tell
 	}
 	change(func(state *proto.RigState) {
 		state.Chain[at].Values[request.Param], state.Chain[at].Idle = slot.Get(int(request.Param)), idle
-		state.Changed, state.Full = state.Changed || !live, full
+		state.Changed, state.Full = true, full
 	})
 	return service.Answer(nil)
 }
@@ -206,14 +216,19 @@ func (r *Rig) play(chain *effect.Chain, dip bool, change func(*proto.RigState)) 
 // first when the block has its file, before it takes the memory to play that.
 func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain, rest func(*effect.Chain) error) (*effect.Chain, error) {
 	chain := &effect.Chain{}
+	// the first looper is that of the pedal, unless another one is already
+	pedal := slices.ContainsFunc(blocks, func(block *proto.Block) bool {
+		slot := shared.Slot(block.Id)
+		return slot != nil && r.isLooper(slot)
+	})
 	for _, block := range blocks {
 		slot, known := shared.Slot(block.Id), true
 		if slot == nil {
 			var err error
-			if slot, err = r.slot(block); err != nil {
+			if slot, err = r.slot(block, !pedal); err != nil {
 				return nil, err
 			}
-			known = false
+			known, pedal = false, pedal || r.isLooper(slot)
 		}
 		chain.Slots = append(chain.Slots, slot)
 		if !known {
@@ -224,7 +239,7 @@ func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain, rest func(*effe
 	}
 	for _, slot := range chain.Twins() {
 		if slot.Twin == nil {
-			slot.Pair(r.block(slot.Kind, blocks[slices.Index(chain.Slots, slot)]))
+			slot.Twin = r.block(slot.Kind, blocks[slices.Index(chain.Slots, slot)])
 			if err := rest(chain); err != nil {
 				return nil, err
 			}
@@ -247,8 +262,9 @@ func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain, rest func(*effe
 	return chain, nil
 }
 
-// slot makes the block of a description, with the file it plays.
-func (r *Rig) slot(block *proto.Block) (*effect.Slot, error) {
+// slot makes the block of a description, with the file it plays. A looper may be that of the
+// pedal.
+func (r *Rig) slot(block *proto.Block, pedal bool) (*effect.Slot, error) {
 	kind := effect.Find(block.Kind)
 	if kind == nil {
 		return nil, fmt.Errorf("no kind %q", block.Kind)
@@ -256,7 +272,11 @@ func (r *Rig) slot(block *proto.Block) (*effect.Slot, error) {
 	for i := len(block.Values); i < len(kind.Parameters); i++ { // the kind may have got more since it was saved
 		block.Values = append(block.Values, kind.Parameters[i].Default)
 	}
-	return effect.NewSlot(block.Id, kind, r.block(kind, block), block.On, block.Values), nil
+	made := effect.Block(r.engine.Looper)
+	if kind.Name != r.engine.Knobs.Kind.Name || !pedal {
+		made = r.block(kind, block)
+	}
+	return effect.NewSlot(block.Id, kind, made, block.On, block.Values), nil
 }
 
 // block makes a block of a kind, with the files of a description. One whose file is

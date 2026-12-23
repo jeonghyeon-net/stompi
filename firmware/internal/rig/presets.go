@@ -71,28 +71,11 @@ func (r *Rig) begin(next *prepared, place int, changed bool) {
 		r.bank = place / r.count()
 		r.later.Put("preset", []byte{byte(place)})
 	}
-	r.takeLoop(next)
 	r.play(next.chain, true, func(state *proto.RigState) {
 		state.Chain, state.Tempo, state.Preset, state.Changed = next.blocks, tempo, int32(place), changed
 	})
 	r.hold()
 	r.lookAheadSoon()
-}
-
-// takeLoop has the loop go on in the looper of the next chain, or wait for one that has it.
-func (r *Rig) takeLoop(next *prepared) {
-	slot, _ := r.looper()
-	if slot == nil {
-		if slot = r.looped; slot == nil {
-			return
-		}
-		slot.Set(0, loopStop)
-	}
-	r.looped = slot
-	if at := slices.IndexFunc(next.blocks, func(block *proto.Block) bool { return block.Kind == slot.Kind.Name }); at >= 0 {
-		next.chain.Slots[at].TakeLoop(slot)
-		next.blocks[at].Values[0], next.blocks[at].Loop = slot.Get(0), loopOf(slot)
-	}
 }
 
 // unsaved is the board that a preset was loaded over last, while it was not saved.

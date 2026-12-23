@@ -8,7 +8,6 @@ import (
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
-	protobuf "google.golang.org/protobuf/proto"
 )
 
 // press is a foot on a switch.
@@ -53,8 +52,12 @@ func (r *Rig) step(arrival arrival, target *proto.Target, down, holds bool) erro
 	case down:
 		r.arrive(target, from)
 		r.pressed = append(r.pressed, now)
-		if r.controls.Hold && now.number >= 0 && !now.momentary {
+		worked := slices.IndexFunc(now.targets, ofLooper) >= 0
+		if r.controls.Hold && now.number >= 0 && !now.momentary && (!worked || r.mode == proto.Mode_LOOPER && now.number == r.count()-1 && now.number > 0) {
 			return r.wait(now)
+		}
+		if arrival.lifts && slices.ContainsFunc(now.targets, isOneSwitch) {
+			r.holdLooper(&r.pressed[len(r.pressed)-1])
 		}
 		err := r.act(now.deed, true)
 		r.pressed[len(r.pressed)-1].chosen = r.chosen
@@ -96,6 +99,8 @@ func (r *Rig) letGo(held press) error {
 	return r.act(held.deed, false)
 }
 
+func isOneSwitch(target *proto.Target) bool { return target.Action == proto.Target_LOOP }
+
 func (r *Rig) eachHeld(change func(*press)) {
 	for i := range r.pressed {
 		change(&r.pressed[i])
@@ -131,13 +136,17 @@ func (r *Rig) wait(now press) error {
 	r.presses++
 	now.id = r.presses
 	r.waiting = &now
-	time.AfterFunc(aLongPress, func() { r.queue.put(arrival{long: now.id}) })
+	r.after(aLongPress, func() { r.queue.put(arrival{long: now.id}) })
 	return nil
 }
 
 func (r *Rig) pressLong(id int) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.pushed.id == id || slices.ContainsFunc(r.pressed, func(held press) bool { return held.id == id && slices.ContainsFunc(held.targets, isOneSwitch) }) {
+		r.pressLooper(effect.PressHold, time.Now())
+		return nil
+	}
 	press := r.waiting
 	if press == nil || press.id != id {
 		return nil
@@ -246,6 +255,12 @@ func (r *Rig) turn(target *proto.Target, on, down bool) error {
 		r.pedal.Bypass(asked(number, on))
 		return nil
 	}
+	if ofLooper(target) {
+		if down {
+			r.loop(target)
+		}
+		return nil
+	}
 	if !down {
 		return nil // the others know nothing to go back to
 	}
@@ -255,17 +270,19 @@ func (r *Rig) turn(target *proto.Target, on, down bool) error {
 	case proto.Target_SET_MODE:
 		return r.setMode(number)
 	case proto.Target_NEXT_MODE:
-		return r.setMode((int(r.mode) + 1) % len(proto.Mode_name))
+		next := (int(r.mode) + 1) % len(proto.Mode_name)
+		if proto.Mode(next) == proto.Mode_LOOPER && !r.loops() {
+			next = 0
+		}
+		return r.setMode(next)
 	case proto.Target_SHOW_BANK:
 		return r.showBank(number)
 	case proto.Target_TAP:
 		r.tap(r.moment)
-	case proto.Target_LOOP_RECORD, proto.Target_LOOP_PLAY, proto.Target_LOOP_CLEAR, proto.Target_LOOP_UNDO:
-		return r.loop(target.Action)
 	case proto.Target_PREVIOUS, proto.Target_NEXT:
-		actions := [...]proto.Target_Action{proto.Target_PREVIOUS_BANK, proto.Target_PREVIOUS_PRESET, proto.Target_PREVIOUS_SCENE}
+		actions := [...]proto.Target_Action{proto.Target_PREVIOUS_BANK, proto.Target_PREVIOUS_PRESET, proto.Target_PREVIOUS_SCENE, proto.Target_PREVIOUS_PRESET}
 		if target.Action == proto.Target_NEXT {
-			actions = [...]proto.Target_Action{proto.Target_NEXT_BANK, proto.Target_NEXT_PRESET, proto.Target_NEXT_SCENE}
+			actions = [...]proto.Target_Action{proto.Target_NEXT_BANK, proto.Target_NEXT_PRESET, proto.Target_NEXT_SCENE, proto.Target_NEXT_PRESET}
 		}
 		return r.turn(&proto.Target{Action: actions[r.mode]}, on, down)
 	case proto.Target_PREVIOUS_SCENE:
@@ -343,113 +360,10 @@ func (r *Rig) showBankBeside(by int) error {
 	}
 }
 
-// The choices of the switch of a looper.
-const (
-	loopStop = iota
-	loopRecord
-	loopPlay
-	loopOverdub
-	loopClear
-	loopUndo
-	loopRedo
-)
-
-// plays reports whether the switch of a looper lets a loop be heard.
-func plays(loop int) bool { return loop != loopStop && loop != loopRecord && loop != loopClear }
-
-// looper finds the first looper of the chain, and what it does.
-func (r *Rig) looper() (slot *effect.Slot, does int) {
-	for _, slot := range r.chain.Slots {
-		if slot.Kind.Name == "looper" {
-			return slot, int(slot.Get(0))
-		}
-	}
-	return nil, loopStop
-}
-
-// watchLoops tells the app soon what is on the tapes of the loopers, and again until they
-// stay as they are. A tape that is full plays, and an empty one stops, whatever the switch says.
-func (r *Rig) watchLoops() {
-	if slot, _ := r.looper(); slot == nil || r.looping {
-		return
-	}
-	r.looping = true
-	time.AfterFunc(100*time.Millisecond, func() {
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		r.looping = false
-		changed, records := false, false
-		for i, slot := range r.chain.Slots {
-			loop, ok := slot.Loop()
-			if !ok {
-				continue
-			}
-			if now := int(slot.Get(0)); loop.Switch == now && !loop.Recording {
-				switch {
-				case loop.Seconds == 0 && plays(now):
-					slot.Set(0, loopStop)
-				case now == loopRecord:
-					slot.Set(0, loopPlay)
-				}
-				changed = changed || int(slot.Get(0)) != now
-			}
-			records = records || loop.Recording || loop.Switch != int(slot.Get(0))
-			changed = changed || !protobuf.Equal(loopOf(slot), r.state.Get().Chain[i].Loop)
-		}
-		if changed {
-			r.sync(func(*proto.RigState) {})
-		} else if records {
-			r.watchLoops()
-		}
-	})
-}
-
-func loopOf(slot *effect.Slot) *proto.Loop {
-	loop, ok := slot.Loop()
-	if !ok {
-		return nil
-	}
-	return &proto.Loop{Seconds: loop.Seconds, Layered: loop.Layered, Undone: loop.Undone}
-}
-
-func (r *Rig) loop(action proto.Target_Action) error {
-	slot, now := r.looper()
-	if slot == nil {
-		return errors.New("there is no looper on the board")
-	}
-	next := loopPlay
-	switch action {
-	case proto.Target_LOOP_CLEAR:
-		next = loopClear
-	case proto.Target_LOOP_RECORD:
-		switch now {
-		case loopClear:
-			next = loopRecord
-		case loopStop, loopPlay, loopUndo, loopRedo:
-			next = loopOverdub // which records when there is no loop yet
-		}
-	case proto.Target_LOOP_UNDO:
-		loop, _ := slot.Loop()
-		if !loop.Layered || !plays(now) {
-			return nil
-		}
-		if next = loopUndo; loop.Undone {
-			next = loopRedo
-		}
-	default:
-		if plays(now) {
-			next = loopStop
-		}
-	}
-	slot.Set(0, float32(next))
-	return nil
-}
-
 // lit reports whether a target is on, which is the light of its switch. It is seen from
 // how things are, so that it is right whoever changed them.
 func (r *Rig) lit(state *proto.RigState, target *proto.Target) bool {
 	number := int32(target.Number)
-	_, loop := r.looper()
 	switch target.Action {
 	case proto.Target_BLOCK, proto.Target_KNOB:
 		slot := r.slotOf(target)
@@ -474,12 +388,8 @@ func (r *Rig) lit(state *proto.RigState, target *proto.Target) bool {
 		return r.tuning
 	case proto.Target_BYPASS:
 		return r.pedal.Bypassed()
-	case proto.Target_LOOP_RECORD:
-		return loop == loopRecord || loop == loopOverdub
-	case proto.Target_LOOP_PLAY:
-		return plays(loop)
 	}
-	return false
+	return r.litLoop(target)
 }
 
 func nearer(value float32, target *proto.Target) bool {

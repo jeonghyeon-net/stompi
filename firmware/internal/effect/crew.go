@@ -408,6 +408,9 @@ func (s *Slot) fetch(memory [][]float32) bool {
 
 // hush plays a block of silence that nobody hears.
 func (s *Slot) hush(frames int, stereo bool, context *Context) {
+	if _, ok := s.Block.(*Looper); ok {
+		return // it would hear that, and it fetches little
+	}
 	var left, right [MaxFrames]float32
 	for i := range s.values {
 		s.values[i] = s.Get(i)

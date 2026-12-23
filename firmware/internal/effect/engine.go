@@ -2,6 +2,7 @@ package effect
 
 import (
 	"math"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -26,6 +27,15 @@ type Engine struct {
 	gains  [2]atomic.Uint32 // of the input and the output, float32 bits
 	foot   atomic.Uint64    // the volume from 0 to 1, float32 bits, and above them the frames to it
 
+	// Looper is that of the pedal. It plays in its slot of the chain, or else behind the chain,
+	// where nothing that changes in the chain touches it.
+	Looper *Looper
+	Knobs  *Slot // of the looper behind the chain
+	Clock  func() time.Time
+	born   time.Time
+	zero   atomic.Int64 // when the first frame was, in nanoseconds since then
+	frame  int
+
 	crew             crew
 	level            float32 // of the chain, which dips while it is changed
 	wet, volume      float32 // follow the bypass and the mute
@@ -44,7 +54,8 @@ type change struct {
 }
 
 func NewEngine() *Engine {
-	engine := &Engine{level: 1, wet: 1, volume: 1, treadle: 1, gain: [2]signal.Smooth{{Value: 1}, {Value: 1}}}
+	looper := NewLooper()
+	engine := &Engine{Looper: looper, Knobs: NewSlot(0, Find("looper"), looper, true, nil), Clock: time.Now, born: time.Now(), level: 1, wet: 1, volume: 1, treadle: 1, gain: [2]signal.Smooth{{Value: 1}, {Value: 1}}}
 	engine.SetTempo(120)
 	engine.SetGains(0, 0)
 	engine.SetVolume(1, 0)
@@ -56,10 +67,17 @@ func NewEngine() *Engine {
 // slots that the chains share carry on.
 func (e *Engine) Use(chain *Chain, dip bool) {
 	chain.remember()
+	chain.loops = slices.ContainsFunc(chain.Slots, func(slot *Slot) bool { return slot.Block == Block(e.Looper) })
 	e.next.Store(&change{chain, dip})
 }
 
 func (e *Engine) Bypass(on bool) { e.bypass.Store(on) }
+
+// Press has the looper of the pedal do something as if at a time, a moment ago.
+func (e *Engine) Press(press LooperPress, at time.Time) {
+	since := int64(at.Sub(e.born)) - e.zero.Load()
+	e.Looper.Press(press, max(int(since*Rate/int64(time.Second)), 1))
+}
 
 // Mute silences the output, for the tuner.
 func (e *Engine) Mute(on bool) { e.mute.Store(on) }
@@ -96,7 +114,14 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	for i := range left {
 		left[i] = float32(frames[2*i]) * (1.0 / (1 << 31))
 	}
+	if e.frame == 0 {
+		e.frame = Rate // there was a time before
+	}
+	e.zero.Store(int64(e.Clock().Sub(e.born)) - int64(e.frame)*int64(time.Second)/Rate)
+	e.context.Frame, e.context.Late = e.frame, roundTrip+max(e.crew.stages-1, 0)*Frames
+	e.frame += count
 	listen(left)
+	e.Looper.hear(left, e.context.Frame)
 	var peak float32
 	for i, v := range left {
 		peak = max(peak, v, -v)
@@ -141,34 +166,45 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	stereo := e.crew.chain != nil && e.crew.process(left, right, &e.context)
 	if !stereo {
 		copy(right, left)
-	} else if e.mono.Load() {
+	}
+	wet := float32(1)
+	if e.bypass.Load() {
+		wet = 0
+	}
+	fault := false
+	for i := range left {
+		e.level = towards(e.level, target, step)
+		e.wet = towards(e.wet, wet, step)
+		chain, effects := curve(e.level), curve(e.wet)
+		for _, side := range [2][]float32{left, right} {
+			if v := side[i]; v != v || v > 1e4 || v < -1e4 {
+				side[i], fault = 0, true
+			}
+			side[i] = dry[i] + effects*(chain*side[i]-dry[i])
+		}
+	}
+	if e.crew.chain == nil || !e.crew.chain.loops {
+		e.Knobs.process(left, right, true, &e.context)
+	}
+	e.Looper.addClick(left, right)
+	if e.mono.Load() {
 		for i := range left {
 			left[i] = 0.5 * (left[i] + right[i])
 		}
 		copy(right, left)
 	}
-	wet, volume := float32(1), float32(1)
-	if e.bypass.Load() {
-		wet = 0
-	}
+	volume := float32(1)
 	if e.mute.Load() {
 		volume = 0
 	}
 	foot := e.foot.Load()
 	e.treadle = e.walk.next(e.treadle, math.Float32frombits(uint32(foot)), uint32(foot>>32), count)
 	out *= e.treadle
-	fault := false
 	for i := range left {
-		e.level = towards(e.level, target, step)
-		e.wet = towards(e.wet, wet, step)
 		e.volume = towards(e.volume, volume, step)
-		chain, effects := curve(e.level), curve(e.wet)
 		master := curve(e.volume) * e.gain[1].Next(out)
 		for side, output := range [2]float32{left[i], right[i]} {
-			if output != output || output > 1e4 || output < -1e4 {
-				output, fault = 0, true
-			}
-			output = master * (dry[i] + effects*(chain*output-dry[i]))
+			output *= master
 			peak = max(peak, output, -output)
 			frames[2*i+side] = int32(limit(output) * (1 << 31))
 		}
@@ -212,6 +248,10 @@ func (e *Engine) Late() uint64 { return e.late.Load() }
 func (e *Engine) Crew() (alone uint64, held float32, fetches uint64) {
 	return e.crew.alone.Load(), float32(e.crew.held.Swap(0)) * Rate / Frames / 1e9, e.crew.fetches.Load()
 }
+
+// roundTrip is how many frames a sound takes out of the pedal and back in, by the data
+// sheets of the converters: 2.2 ms, of which two blocks are 1.3.
+const roundTrip = 105
 
 // played is the level of a guitar that is played, however softly: -50 dBFS.
 const played = 0.003

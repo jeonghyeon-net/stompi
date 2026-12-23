@@ -34,6 +34,7 @@ enum Mode {
   PRESET = 0; // load the presets of a bank
   STOMP = 1; // what the preset binds them to
   SCENE = 2; // choose the scenes of the preset
+  LOOPER = 3; // work the looper
 }
 
 // Something that a foot can do. Places and numbers count from 0.
@@ -50,7 +51,7 @@ message Target {
     TAP = 8; // the tempo
     TUNER = 9; // number: 0 for the other way, 1 for on, 2 for off
     BYPASS = 10; // the same
-    LOOP_RECORD = 11; // the first looper of the chain: records, then plays and layers in turn
+    LOOP_RECORD = 11; // the looper: records, then plays and layers in turn
     LOOP_PLAY = 12; // plays or stops
     LOOP_CLEAR = 13;
     PREVIOUS = 14; // bank, preset or scene, as the mode says
@@ -64,7 +65,11 @@ message Target {
     NEXT_MODE = 22;
     SWITCH = 23; // a switch by number, which does what the mode says
     EXPRESSION = 24; // an expression pedal by number, which does what it is bound to
-    LOOP_UNDO = 25; // takes the last overdub off, and brings it back
+    LOOP_UNDO = 25; // takes the last overdub off, and brings it back; number: 1 only the first, 2 only the second
+    LOOP = 26; // one switch for everything: goes on, pressed twice stops, held undoes, or clears what is stopped
+    LOOP_ONCE = 27; // plays from the start to the end
+    LOOP_HALF = 28; // speed
+    LOOP_REVERSE = 29;
   }
   Action action = 1;
   uint32 block = 2; // its id

@@ -23,6 +23,7 @@ const (
 // use only what is atomic.
 type feet struct {
 	queue    *queue
+	after    func(time.Duration, func())
 	learner  atomic.Pointer[learner]
 	courses  atomic.Pointer[courses]
 	treadles [pedals]treadle
@@ -51,7 +52,7 @@ type feet struct {
 }
 
 func newFeet() feet {
-	return feet{queue: newQueue(), controls: &proto.Controls{}, lessons: &lessons{}, heard: map[trigger]*sound{}}
+	return feet{queue: newQueue(), after: func(wait time.Duration, do func()) { time.AfterFunc(wait, do) }, controls: &proto.Controls{}, lessons: &lessons{}, heard: map[trigger]*sound{}}
 }
 
 // treadle is where an expression pedal is.
@@ -133,6 +134,7 @@ type sound struct {
 	source string
 	at     time.Time
 	value  uint32
+	lifts  bool   // it told when the foot went
 	strong uint32 // the last value that a switch may send
 	moves  bool   // it has values as only an expression pedal sends
 	bypass uint32 // how to undo that it switched the bypass, 1 for on and 2 for off
@@ -166,6 +168,10 @@ func (r *Rig) follow(arrival arrival) error {
 	before := *last
 	inside := func(value uint32) bool { return value > 0 && value < 127 }
 	last.moves = last.moves || trigger.sort == proto.Trigger_CONTROL_CHANGE && inside(before.value) && inside(trigger.value) && before.value != trigger.value
+	if trigger.value == 0 && before.value > 0 && before.value != none && arrival.at.Sub(before.at) < aLoopPress {
+		last.lifts = true // one that only turns waits for the next press
+	}
+	arrival.lifts = last.lifts
 	last.at, last.value = arrival.at, trigger.value
 	if trigger.value >= 64 {
 		last.strong = trigger.value
@@ -233,6 +239,7 @@ func (r *Rig) followLearned(arrival arrival, trigger trigger, all []learned) err
 			if trigger.sort == proto.Trigger_NOTE {
 				down = value > 0 // however softly it is hit
 			}
+			arrival.lifts = true
 			return r.step(arrival, control.Target, down, true)
 		case proto.Control_TURNS:
 			return r.step(arrival, control.Target, true, false)
@@ -370,9 +377,12 @@ func (r *Rig) sync(change func(*proto.RigState)) {
 	r.tell(func(state *proto.RigState) {
 		for i, slot := range r.chain.Slots {
 			block := state.Chain[i]
-			block.On, block.Idle, block.Loop = slot.On(), r.chain.Idle(i), loopOf(slot)
+			block.On, block.Idle = slot.On(), r.chain.Idle(i)
 			for knob := range slot.Kind.Parameters {
 				block.Values[knob] = slot.Get(knob)
+			}
+			if loop, does := loopOf(slot); loop != nil {
+				block.Loop, block.Values[loopSwitch] = loop, does
 			}
 		}
 		change(state)
@@ -383,7 +393,6 @@ func (r *Rig) sync(change func(*proto.RigState)) {
 func (r *Rig) tell(change func(*proto.RigState)) {
 	r.direct()
 	r.freeVolume()
-	r.watchLoops()
 	r.state.Change(func(state *proto.RigState) {
 		change(state)
 		state.Stage, state.Bindings, state.Controls = r.stage(state), &proto.Bindings{Bindings: r.bindings, Blocks: r.seated()}, r.settings()

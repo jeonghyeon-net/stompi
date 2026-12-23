@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package stompi;
+
+import "google/protobuf/empty.proto";
+
+// The looper of the pedal. There is one, for all presets: it plays at the place of the first
+// looper on the board, or else behind the last block. What a foot can do with it is a Target.
+service Looper {
+  // What it does now, and again after every change. In between the position goes on by itself.
+  rpc Watch(google.protobuf.Empty) returns (stream LooperState);
+  rpc Configure(LooperSettings) returns (google.protobuf.Empty);
+}
+
+message LooperState {
+  enum Mode {
+    EMPTY = 0;
+    COUNTING = 1; // in, before it records
+    ARMED = 2; // it records as soon as somebody plays
+    RECORDING = 3;
+    PLAYING = 4;
+    OVERDUBBING = 5;
+    STOPPED = 6; // with a loop
+  }
+  Mode mode = 1;
+  float position = 2; // seconds from the start of the loop, or below 0 in the count-in
+  float length = 3; // seconds, or 0 while nobody knows
+  float beat = 4; // seconds of the loop, or 0 for one that knows no beats
+  float speed = 5; // of the position: 0.5 for half, below 0 for backwards
+  uint32 layers = 6; // overdubs that can be undone
+  uint32 undone = 7; // that can come back
+  bool cleared = 8; // the loop can come back
+  bool stopping = 9; // slowly, or at its end
+  bool waits = 10; // to overdub, for the start of the loop or for the guitar
+  bool once = 11;
+  float guitar = 12; // how loud it is while the looper is armed, in dBFS
+  LooperSettings settings = 13;
+}
+
+// How a player likes to start and stop loops.
+message LooperSettings {
+  enum Start {
+    AT_ONCE = 0;
+    COUNTED = 1; // after a count-in
+    PLAYED = 2; // with the first note
+  }
+  enum Click {
+    SILENT = 0;
+    COUNT = 1; // only the count-in
+    RECORD = 2; // and the recording
+    ALWAYS = 3;
+  }
+  enum Stop {
+    NOW = 0;
+    END = 1; // of the loop
+    FADE = 2;
+  }
+  Start start = 1;
+  uint32 count = 2; // bars of the count-in, or 0 for two beats
+  uint32 bars = 3; // after which a recording ends by itself, or 0 for as long as it takes
+  uint32 beats = 4; // in a bar, 2 to 7
+  bool overdubs = 5; // after the recording, instead of only playing
+  Start overdub = 6; // when an overdub begins: COUNTED for the next start of the loop
+  Click click = 7;
+  float click_level = 8; // dB, -40 to 0
+  float threshold = 9; // of the guitar for PLAYED, dBFS, -50 to -20
+  Stop stop = 10;
+  float fade = 11; // seconds, 0.5 to 10
+  bool button = 12; // the button of the pedal works the looper, and pairs after five seconds
+
+  // These are knobs of the looper on the board, if it has one.
+  float level = 13; // dB, -40 to 6
+  float feedback = 14; // how much of the loop stays under an overdub, 0 to 100 %
+  bool half = 15; // speed
+  bool reverse = 16;
+  uint32 quantize = 17; // the end of a recording: 0 where the foot was, 1 to the beat, 2 to the bar
+}

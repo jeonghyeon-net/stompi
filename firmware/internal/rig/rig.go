@@ -53,10 +53,9 @@ type Rig struct {
 	unsaved unsaved               // the board of before
 	taps    []time.Time
 	beat    beat
-	looping bool         // somebody looks at the tapes soon
-	looped  *effect.Slot // the looper that was on the board last, with its loop
 	scenes
 	feet
+	looping
 }
 
 // Pedal is what the feet reach besides the chain.
@@ -78,8 +77,10 @@ func New(engine *effect.Engine, pedal Pedal) *Rig {
 		ahead:   map[int]*prepared{},
 		scenes:  newScenes(),
 		feet:    newFeet(),
+		looping: newLooping(),
 	}
 	rig.setVolume(1, 0)
+	rig.configureLooper()
 	rig.tell(func(*proto.RigState) {})
 	go rig.obeyAll()
 	return rig
@@ -95,6 +96,8 @@ func (r *Rig) Start(database *kv.DB, card Card) error {
 		return err
 	}
 	r.readControls()
+	r.readLooper()
+	r.configureLooper()
 	var err error
 	// a preset that was deleted leaves the chain empty
 	if data, _ := database.Get("preset"); len(data) == 1 && data[0] < places && r.presets[data[0]] != nil {

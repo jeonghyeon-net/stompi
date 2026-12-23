@@ -192,6 +192,8 @@ func (c *Chain) Idle(at int) (idle []uint32) {
 type Context struct {
 	Tempo float32 // beats a minute
 	Off   bool    // the block is off and only rings on: what makes room for the player stays as it is
+	Frame int     // the first one of this block of sound since the start, or 0 where nobody counts
+	Late  int     // frames from the sound of a block to what the player answers to it
 	New   bool    // the block is about to come in: what it hears began before, so it is no stroke
 }
 

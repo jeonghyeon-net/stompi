@@ -91,6 +91,18 @@ func (r *Rig) followUsual(arrival arrival, trigger trigger, before sound, last *
 		return nil
 	}
 	switch action := usual[number]; {
+	case number == 110:
+		one := &proto.Target{Action: proto.Target_LOOP}
+		if value > 0 { // the foot was gone, though many controllers do not tell
+			if err := r.step(arrival, one, false, true); err != nil {
+				return err
+			}
+		}
+		return r.step(arrival, one, value > 0, true)
+	case number == 114 || number == 115:
+		if value > 0 {
+			return do(proto.Target_LOOP_UNDO, number-113)
+		}
 	case action != proto.Target_NOTHING:
 		if value > 0 {
 			return do(action, 0)
@@ -109,7 +121,7 @@ func (r *Rig) followUsual(arrival arrival, trigger trigger, before sound, last *
 		return do(proto.Target_SHOW_BANK, value-1)
 	case number == 107 && value > 0:
 		return do(proto.Target_CHOOSE_SCENE, value%127-min(value%127, 1)) // 127 is the first
-	case number >= 102 && number <= 118: // slots of a looper, which ours has not
+	case number >= 102 && number <= 118: // more loops, of which ours has one
 	case number >= 17 && number <= 19:
 		return r.turnTo(arrival, number-17, value >= 64)
 	case number == 2 && value == 5, number == 24 && (value == 127 || value == 0 && before.value != 127):

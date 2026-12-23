@@ -10,7 +10,7 @@ func init() { neutral["looper"] = true } // it waits for a foot
 
 // press holds the switch of a looper for some seconds.
 type press struct {
-	loop    int
+	loop    LooperPress
 	seconds float64
 }
 
@@ -18,12 +18,14 @@ type press struct {
 // and returns what comes out, without what goes in.
 func loopWith(in []float32, set map[string]float32, steps ...press) []float32 {
 	kind := Find("looper")
-	block, knobs, context := newLooper(), kind.Defaults(), Context{Tempo: 120}
+	block, knobs, context := Find("looper").New().(*Looper), kind.Defaults(), Context{Tempo: 120}
 	for name, v := range set {
 		knobs[knobIndex(kind, name)] = v
 	}
-	for i := range block.(*looper).tape {
-		block.(*looper).tape[i], block.(*looper).other[i] = float32(math.NaN()), float32(math.NaN())
+	for _, side := range block.tape.sides {
+		for i := range side {
+			side[i] = float32(math.NaN())
+		}
 	}
 	block.Process(make([]float32, Frames), knobs, &context)
 	out := slices.Clone(in)
@@ -49,7 +51,7 @@ func only(samples []float32, from, to float64) []float32 {
 
 func TestLooperRepeats(t *testing.T) {
 	in := only(guitar(4, 110, 146.8, 196), 0, 1.024)
-	out := loopWith(in, nil, press{loopRecord, 1.024}, press{loopPlay, 2.9})
+	out := loopWith(in, nil, press{PressRecord, 1.024}, press{PressPlay, 2.9})
 	length := int(1.024*Rate) / Frames * Frames
 	for i := 2 * fade; i < length-fade; i += 7 {
 		for _, round := range []int{1, 2} {
@@ -64,9 +66,9 @@ func TestLooperRepeats(t *testing.T) {
 // any switch is turned at any time.
 func TestLooperDoesNotClick(t *testing.T) {
 	in := sine(220, 0.3, 15*Rate)
-	steps := []press{{loopRecord, 0.777}, {loopPlay, 1}, {loopOverdub, 1.1}, {loopPlay, 0.4}, {loopStop, 0.3}, {loopPlay, 0.31},
-		{loopRecord, 0.5}, {loopOverdub, 0.9}, {loopRecord, 0.45}, {loopStop, 0.2}, {loopOverdub, 0.8}, {loopClear, 0.2}, {loopOverdub, 0.4}, {loopPlay, 1},
-		{loopUndo, 0.3}, {loopRedo, 0.31}, {loopUndo, 0.005}, {loopRedo, 0.3}, {loopUndo, 0.3}, {loopOverdub, 0.7}, {loopUndo, 0.4}, {loopStop, 0.1}}
+	steps := []press{{PressStop, 0.1}, {PressRecord, 0.777}, {PressPlay, 1}, {PressOverdub, 1.1}, {PressPlay, 0.4}, {PressStop, 0.3}, {PressPlay, 0.31},
+		{PressRecord, 0.5}, {PressOverdub, 0.9}, {PressRecord, 0.45}, {PressStop, 0.2}, {PressOverdub, 0.8}, {PressClear, 0.2}, {PressOverdub, 0.4}, {PressPlay, 1},
+		{PressUndo, 0.3}, {PressRedo, 0.31}, {PressUndo, 0.005}, {PressRedo, 0.3}, {PressUndo, 0.3}, {PressOverdub, 0.7}, {PressUndo, 0.4}, {PressStop, 0.1}}
 	for _, set := range []map[string]float32{
 		{}, {"speed": 1}, {"direction": 1}, {"speed": 1, "direction": 1}, {"quantize": 1}, {"feedback": 50},
 	} {
@@ -79,14 +81,14 @@ func TestLooperDoesNotClick(t *testing.T) {
 
 func TestLooperTurnsSpeedSmoothly(t *testing.T) {
 	kind := Find("looper")
-	block, knobs, context := newLooper(), kind.Defaults(), Context{Tempo: 120}
+	block, knobs, context := Find("looper").New().(*Looper), kind.Defaults(), Context{Tempo: 120}
 	in := only(sine(220, 0.3, 6*Rate), 0, 1)
 	out := slices.Clone(in)
 	for n := 0; n+Frames <= len(out); n += Frames {
-		if knobs[0] = loopRecord; n == 0 {
-			knobs[0] = loopStop
+		if knobs[0] = float32(PressRecord); n == 0 {
+			knobs[0] = float32(PressStop)
 		} else if n > Rate {
-			knobs[0] = loopPlay
+			knobs[0] = float32(PressPlay)
 			knobs[3], knobs[4] = float32(n/(Rate/3)%2), float32(n/(Rate/2)%2)
 		}
 		block.Process(out[n:n+Frames], knobs, &context)
@@ -105,7 +107,7 @@ func TestLooperSpeedAndDirection(t *testing.T) {
 		frequency, at    float64
 	}{{0, 0, 880, 1.25}, {1, 0, 440, 1.5}, {0, 1, 880, 1.75}, {1, 1, 440, 2.5}} {
 		set := map[string]float32{"speed": test.speed, "direction": test.direction}
-		steps := []press{{loopRecord, 1}, {loopPlay, 3}}
+		steps := []press{{PressRecord, 1}, {PressPlay, 3}}
 		if frequency := loudestTone(loopWith(in, set, steps...)[Rate*3/2:]); math.Abs(frequency-test.frequency) > 6 {
 			t.Errorf("%v: 880 Hz plays at %.0f Hz, want %.0f", set, frequency, test.frequency)
 		}
@@ -130,7 +132,7 @@ func TestLooperOverdub(t *testing.T) {
 		if set["speed"] == 1 {
 			round = 2
 		}
-		out := loopWith(click(0.25, 1.4), set, press{loopRecord, 1}, press{loopOverdub, round}, press{loopPlay, 2 * round})
+		out := loopWith(click(0.25, 1.4), set, press{PressRecord, 1}, press{PressOverdub, round}, press{PressPlay, 2 * round})
 		again := int((1.4 + round) * Rate)
 		if p := peak(out[again : again+Rate/100]); math.Abs(p-0.3) > 0.03 {
 			t.Errorf("%v: the overdub comes back at %.2f, want 0.3", set, p)
@@ -139,7 +141,7 @@ func TestLooperOverdub(t *testing.T) {
 		if f, ok := set["feedback"]; ok {
 			want *= float64(f) / 100
 		}
-		out = loopWith(click(0.25), set, press{loopRecord, 1}, press{loopOverdub, round}, press{loopPlay, round})
+		out = loopWith(click(0.25), set, press{PressRecord, 1}, press{PressOverdub, round}, press{PressPlay, round})
 		if p := peak(out[int((1+round)*Rate):]); math.Abs(p-want) > 0.03 {
 			t.Errorf("%v: the loop stays at %.2f, want %.2f", set, p, want)
 		}
@@ -150,7 +152,7 @@ func TestLooperQuantize(t *testing.T) {
 	click := make([]float32, 8*Rate)
 	copy(click[Rate/4:], sine(500, 0.3, Rate/100))
 	for _, test := range []struct{ quantize, held, again float64 }{{1, 1.1, 1.25}, {1, 0.9, 1.25}, {2, 1.4, 2.25}, {2, 2.6, 4.25}} {
-		out := loopWith(click, map[string]float32{"quantize": float32(test.quantize)}, press{loopRecord, test.held}, press{loopPlay, 5})
+		out := loopWith(click, map[string]float32{"quantize": float32(test.quantize)}, press{PressRecord, test.held}, press{PressPlay, 5})
 		first := int(test.again * Rate)
 		if p := peak(out[first-10 : first+Rate/100]); p < 0.25 || peak(out[:first-10]) > 0.01 {
 			t.Errorf("held for %.1f s, the loop does not come round at %v s", test.held, test.again)
@@ -160,7 +162,7 @@ func TestLooperQuantize(t *testing.T) {
 
 func TestLooperStopsAndClears(t *testing.T) {
 	in := only(guitar(6, 110, 146.8, 196), 0, 1)
-	out := loopWith(in, nil, press{loopRecord, 1}, press{loopPlay, 0.7}, press{loopStop, 0.5}, press{loopPlay, 0.5}, press{loopClear, 0.5}, press{loopPlay, 0.5})
+	out := loopWith(in, nil, press{PressRecord, 1}, press{PressPlay, 0.7}, press{PressStop, 0.5}, press{PressPlay, 0.5}, press{PressClear, 0.5}, press{PressPlay, 0.5})
 	if p := peak(out[Rate*18/10 : Rate*22/10]); p != 0 {
 		t.Errorf("stopped, it still plays at %v", p)
 	}
@@ -176,7 +178,7 @@ func TestLooperStopsAndClears(t *testing.T) {
 	// a minute fits, and what is longer plays from there on
 	long := make([]float32, 61*Rate)
 	copy(long[Rate/10:], sine(500, 0.3, Rate/100))
-	out = loopWith(long, nil, press{loopRecord, 61})
+	out = loopWith(long, nil, press{PressRecord, 61})
 	if p := peak(out[60*Rate:]); p < 0.25 {
 		t.Errorf("a full loop does not play: %v", p)
 	}
@@ -211,8 +213,8 @@ func TestLooperUndo(t *testing.T) {
 	}
 	for _, set := range []map[string]float32{{}, {"direction": 1}} {
 		in := add(ring(0.1, first), ring(1.1, second), ring(12.1, third))
-		out := loopWith(in, set, press{loopRecord, 1}, press{loopOverdub, 3}, press{loopUndo, 2}, press{loopRedo, 2}, press{loopStop, 1},
-			press{loopUndo, 1}, press{loopPlay, 1}, press{loopRedo, 1}, press{loopOverdub, 3}, press{loopUndo, 2}, press{loopRedo, 2})
+		out := loopWith(in, set, press{PressRecord, 1}, press{PressOverdub, 3}, press{PressUndo, 2}, press{PressRedo, 2}, press{PressStop, 1},
+			press{PressUndo, 1}, press{PressPlay, 1}, press{PressRedo, 1}, press{PressOverdub, 3}, press{PressUndo, 2}, press{PressRedo, 2})
 		has(out, 2.5, "overdubbed", first, second)
 		has(out, 4.5, "undone", first)
 		has(out, 6.5, "back again", first, second)
@@ -224,7 +226,7 @@ func TestLooperUndo(t *testing.T) {
 	}
 	// pressed at once, over a loop that is too long to be on the other tape yet
 	in := add(ring(0.1, first), ring(30.3, second))
-	out := loopWith(in, nil, press{loopRecord, 30}, press{loopOverdub, 0.4}, press{loopUndo, 9})
+	out := loopWith(in, nil, press{PressRecord, 30}, press{PressOverdub, 0.4}, press{PressUndo, 9})
 	has(out, 30.1, "undone at once", first)
 	if level := toneIn(out[32*Rate:39*Rate], second); level > 0.001 {
 		t.Errorf("of the undone overdub %.4f is left", level)
@@ -233,7 +235,7 @@ func TestLooperUndo(t *testing.T) {
 
 // Its knobs are heard, as those of the other kinds are, once a loop plays.
 func TestLooperKnobsAreHeard(t *testing.T) {
-	steps := []press{{loopRecord, 1}, {loopOverdub, 2}, {loopPlay, 2}}
+	steps := []press{{PressRecord, 1}, {PressOverdub, 2}, {PressPlay, 2}}
 	kind := Find("looper")
 	for _, parameter := range kind.Parameters[1:] {
 		at := func(value float32) picture {
@@ -262,8 +264,8 @@ func TestLooperKnobsAreHeard(t *testing.T) {
 func TestLooperPlaysOnlyWhatWasRecorded(t *testing.T) {
 	in := sine(300, 0.2, 30*Rate)
 	for _, set := range []map[string]float32{{}, {"direction": 1}, {"speed": 1}, {"quantize": 2}} {
-		out := loopWith(in, set, press{loopRecord, 1}, press{loopOverdub, 0.3}, press{loopUndo, 1}, press{loopRedo, 1}, press{loopRecord, 2.5},
-			press{loopPlay, 3}, press{loopRecord, 0.2}, press{loopOverdub, 2}, press{loopUndo, 2}, press{loopClear, 1}, press{loopOverdub, 1}, press{loopPlay, 2})
+		out := loopWith(in, set, press{PressRecord, 1}, press{PressOverdub, 0.3}, press{PressUndo, 1}, press{PressRedo, 1}, press{PressRecord, 2.5},
+			press{PressPlay, 3}, press{PressRecord, 0.2}, press{PressOverdub, 2}, press{PressUndo, 2}, press{PressClear, 1}, press{PressOverdub, 1}, press{PressPlay, 2})
 		for i, v := range out {
 			if v != v {
 				t.Fatalf("%v: something else after %.2f s", set, float64(i)/Rate)
