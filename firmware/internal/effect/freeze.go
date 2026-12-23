@@ -20,7 +20,7 @@ func init() {
 			percentKnob("motion", "Motion", 0, 25).with("hold", 0, 1),
 			Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 300, Max: 5000, Default: 2500, Log: true}.with("hold", 0, 1),
 			percentKnob("pad", "Pad", 0, 77).with("hold", 0, 1),
-			percentKnob("dry", "Dry", 0, 70),
+			percentKnob("dry", "Dry", 0, 70).with("hold", 0, 1),
 		}})
 }
 
