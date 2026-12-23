@@ -73,7 +73,7 @@ func (d *speakerDesign) work(taps []float32) bool {
 	case step < blending:
 		d.blend((step - 2*hearing) * blended)
 	default:
-		d.minimum.Response(taps, &d.spectrum, 1.14/d.loud.size())
+		d.minimum.Response(taps, &d.spectrum, 1.12/d.loud.size())
 		d.step = 0
 	}
 	return d.step == 0
