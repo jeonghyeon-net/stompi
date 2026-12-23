@@ -187,8 +187,9 @@ async function call<Answer>(path: string, method = "GET", body?: unknown, last =
   }
   if (answer.status === 429) throw new Problem("TONE3000 needs a rest. Wait a minute, and try again.");
   if (answer.status >= 500) throw new Problem(resting);
-  if (answer.status === 404) throw new Problem("This tone is no longer on TONE3000.");
-  if (answer.status === 403) throw new Problem("This is private on TONE3000.");
+  const one = /^\/(tones|models)\/\d/.test(path);
+  if (one && answer.status === 404) throw new Problem("This tone is no longer on TONE3000.");
+  if (one && answer.status === 403) throw new Problem("This tone is private on TONE3000.");
   if (answer.status === 422) throw new Problem("There is nothing to hear in the recording. Choose another one.");
   if (!answer.ok) throw new Problem("TONE3000 could not do that. Try again later.");
   if (answer.status === 204) return undefined as Answer;

@@ -1,12 +1,13 @@
 import { createSignal, For, Show } from "solid-js";
 import { SignIn } from "./account";
+import { chosen } from "./filters";
 import type { File as Saved } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { Sheet } from "./layers";
 import { pictured } from "./look";
 import { Files } from "./pack";
 import { lookUp, own as named, type Pack, player } from "./packs";
-import { Photo, Row } from "./parts";
+import { Chosen, Photo, Row } from "./parts";
 import { Problem, reason } from "./problems";
 import { filter } from "./search";
 import { library, say } from "./state";
@@ -64,11 +65,15 @@ export function Match(properties: { close: () => void }) {
     try {
       const vector = await embed(await recording(file), clean && (await recording(clean)));
       setFound((await similar({ embedding: vector }, 25, filter())).data);
-      const saved = (library()?.files ?? []).filter((file) => file.source?.architecture === "2");
+      const { gears } = filter();
+      const wanted = ({ source }: Saved) => !gears.length || gears.includes(source?.gear ?? "");
+      const saved = (library()?.files ?? []).filter((file) => file.source?.architecture === "2" && wanted(file));
       const near = [];
       // one after the other, and not all of a big library: TONE3000 answers only so many in a minute
+      let misses = 0;
       for (const file of saved.slice(0, 50)) {
-        const other = (await embedding(file.source?.model ?? 0).catch(() => undefined))?.embedding ?? [];
+        const other = (await embedding(file.source?.model ?? 0).catch(() => void misses++))?.embedding ?? [];
+        if (misses > 2) break;
         const share = other.reduce((sum, value, index) => sum + value * vector[index], 0);
         near.push({ file, share, pack: lookUp(file.folder, file.name)?.pack });
       }
@@ -108,6 +113,7 @@ export function Match(properties: { close: () => void }) {
         <Pick title="Recording" file={sound()} set={setSound} />
         <Pick title="The same, without effects (optional)" file={direct()} set={setDirect} />
       </div>
+      <Chosen of={chosen().filter(({ by }) => ["gears", "makes", "tags", "verified"].includes(by))} />
       <Show when={signedIn()} fallback={<SignIn title="Sign in to find tones" />}>
         <button type="button" class="wide strong" disabled={!sound() || busy()} onClick={look}>
           {busy() ? "Listening…" : "Find tones"}
