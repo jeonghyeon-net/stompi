@@ -78,7 +78,7 @@ func (p *pickup) Process(samples, knobs []float32, _ *Context) {
 // the capacity of its own and of the cable, in millionths of a farad, and the tone knob
 // from 0 to 1.
 func circuit(henries, megohms, tone, cable float32) [3]float32 {
-	const wire, dark = 0.008, 0.033 // megohms of the wire, and the capacitor of the tone
+	const wire, dark = 0.008, 0.04 // megohms of the wire, and the capacitor of the tone
 	own := 0.00012 + 0.00016*cable
 	capacity, across, knob := own, 1/megohms, 0.5*tone*tone*tone*tone*tone
 	for range 3 { // what the tone knob and its capacitor are at the resonance
