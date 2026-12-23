@@ -63,8 +63,7 @@
   width: 100%;
 }
 
-.curve text,
-.cabinet text {
+.curve text {
   fill: var(--dim);
   font-size: var(--tiny);
   font-weight: 500;
@@ -151,180 +150,6 @@
   font-size: var(--small);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-.cabinet {
-  background: #0d0f11;
-  touch-action: auto;
-}
-
-.cabinet svg {
-  display: block;
-  width: 100%;
-}
-
-.reach {
-  position: absolute;
-  top: 0;
-  right: 0;
-  touch-action: none;
-}
-
-.cabinet path {
-  fill: none;
-  stroke: rgb(255 255 255 / 0.55);
-  stroke-dasharray: 1 3;
-}
-
-.cabinet path.near {
-  stroke-dasharray: none;
-}
-
-.cabinet text.near {
-  fill: var(--text);
-}
-
-.cabinet circle {
-  fill: var(--dim);
-}
-
-.cabinet .ground {
-  fill: #0d0f11;
-}
-
-.cabinet .here {
-  fill: currentColor;
-  fill-opacity: 0.3;
-  stroke: currentColor;
-  stroke-width: 2;
-}
-
-.cabinet .faint .here {
-  fill-opacity: 0;
-}
-
-.cabinet .number {
-  fill: var(--text);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.cabinet .away {
-  stroke: currentColor;
-  stroke-dasharray: none;
-  opacity: 0.5;
-}
-
-/* In the free ground under the scale */
-.readings {
-  position: absolute;
-  right: 6px;
-  bottom: 4px;
-  display: grid;
-  grid-template-columns: 5fr 3fr;
-  container-type: inline-size;
-  align-items: center;
-}
-
-.readings.below {
-  position: static;
-  grid-template-columns: 1fr 1fr;
-  padding: 4px 8px 12px;
-}
-
-.readings button {
-  min-height: var(--touch);
-  align-content: center;
-  padding: 0 4px;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.readings button + button {
-  border-left: 1px solid var(--line);
-}
-
-.readings small {
-  display: block;
-  color: var(--dim);
-}
-
-/* The longest of them on one line, also with large text */
-.readings b {
-  font-size: min(1em, 8cqw - 1px);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.another {
-  background: var(--surface);
-  color: var(--soft);
-}
-
-.couple {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.couple .bar {
-  order: 1;
-  flex: 1;
-  min-width: 0;
-}
-
-.couple .tool {
-  order: 3;
-  margin-right: -6px;
-  color: var(--dim);
-}
-
-.which {
-  flex: none;
-  width: var(--touch);
-  height: var(--touch);
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  font-size: var(--strong);
-  font-weight: 600;
-}
-
-.which[aria-pressed="true"] {
-  background: currentColor;
-}
-
-.which[aria-pressed="true"] span {
-  color: var(--background);
-}
-
-.microphones {
-  display: flex;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.microphones button {
-  flex: 1 0 min-content;
-  min-width: 56px;
-  min-height: 88px;
-  text-transform: capitalize;
-  padding: 4px 3px 8px;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  place-items: center;
-  border-radius: var(--radius);
-  color: var(--dim);
-  font-size: var(--tiny);
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.microphones img {
-  width: 56px;
-  height: 56px;
-  object-fit: contain;
 }
 
 /* The looper */
@@ -417,38 +242,9 @@
   }
 }
 
-/* On a small phone the microphones come right under the speaker, all of them in sight. */
-@media (height < 640px) {
-  .machine:has(> .another) > .cabinet {
-    order: -2;
-  }
-
-  .machine:has(> .another) > .microphones {
-    order: -1;
-  }
-}
-
-@media (width >= 700px) {
-  .microphones img {
-    width: 100%;
-    height: 80px;
-  }
-}
-
 @media (width < 360px) {
   .faders :is(b, small) {
     letter-spacing: -0.05em;
-  }
-
-  .microphones button {
-    min-width: 0;
-    padding-inline: 1px;
-    font-size: 10px;
-    letter-spacing: -0.045em;
-  }
-
-  .microphones img {
-    width: 48px;
   }
 
   .looper .loop {
@@ -468,14 +264,6 @@
   min-height: 180px;
 }
 
-.panel .cabinet {
-  min-height: 160px;
-}
-
-.panel .field > svg {
-  position: absolute;
-}
-
 .panel .faders {
   grid-template-rows: auto minmax(0, 1fr);
 }
@@ -487,19 +275,6 @@
 
 .panel .faders > div > i {
   height: 100%;
-}
-
-.panel .microphones {
-  min-height: 84px;
-}
-
-.panel .microphones button {
-  min-width: 0;
-  min-height: 0;
-}
-
-.panel .microphones img {
-  height: 48px;
 }
 
 .panel .looper {

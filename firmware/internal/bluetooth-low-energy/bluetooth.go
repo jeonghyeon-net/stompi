@@ -11,12 +11,14 @@ import (
 
 	"github.com/jeonghyeon-net/go-raspi5/bluetooth"
 	"github.com/jeonghyeon-net/go-raspi5/kv"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/identity"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/midi"
 )
 
 type Bluetooth struct {
 	adapter  *bluetooth.Adapter
 	database *kv.DB
+	identity *identity.Identity
 	trusted  sync.Map // the secrets of phones that were looked up in the database
 	// set by Pair, for a minute or until one is learned
 	newPhone, newController atomic.Bool
@@ -26,9 +28,11 @@ func New() *Bluetooth { return &Bluetooth{} }
 
 // Start answers the phones with handler and passes what the controller sends to
 // receive. The database holds the phones and the controller it knows.
-func (b *Bluetooth) Start(database *kv.DB, handler http.Handler, receive func(midi.Message)) error {
-	b.database = database
-	adapter, err := bluetooth.Open(bluetooth.Config{Name: "stompi"})
+func (b *Bluetooth) Start(database *kv.DB, identity *identity.Identity, handler http.Handler, receive func(midi.Message)) error {
+	b.database, b.identity = database, identity
+	// A phone that was connected remembers this name, which cannot change while the
+	// pedal runs. The one that the user gave is only in what the pedal advertises.
+	adapter, err := bluetooth.Open(bluetooth.Config{Name: "StomPi"})
 	if err != nil {
 		return err
 	}

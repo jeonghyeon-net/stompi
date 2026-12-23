@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { Scene, Shelf, second } from "./cabinet";
 import { Bar, Choice, isRow, Knob } from "./controls";
 import { gears } from "./filters";
 import { fitting, light } from "./gear";
@@ -7,7 +8,7 @@ import type { Block, Kind } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { bound, PageOver, wide as roomy } from "./layers";
 import { called, face, Look, plays, silent } from "./look";
-import { Curve, Faders, Loop, Microphone, Tone } from "./machines";
+import { Curve, Faders, Loop, Tone } from "./machines";
 import { blockMenu, moreMenu } from "./menu";
 import {
   bands,
@@ -23,7 +24,7 @@ import {
 } from "./names";
 import { Files } from "./pack";
 import { bare } from "./packs";
-import { Away, ask, forget, Undo } from "./parts";
+import { type Action, Away, ask, forget, Undo } from "./parts";
 import { Bypassed } from "./pedal";
 import { holding } from "./sorting";
 import { kind, rigState, soundState } from "./state";
@@ -36,6 +37,9 @@ const sizes = {
   page: { fitting: [96, 80, 72, 60, 56, 52], scrolling: 72 },
   panel: { fitting: [168, 154, 140, 126, 112, 98, 84, 76, 68, 60, 52, 44, 40], scrolling: 52 },
 };
+/** On a phone the scene of a cabinet gives way to what sets it: how high it is, for each size of the knobs. */
+const scenes = { most: 400, least: 190, knobs: [56, 48], scrolling: "clamp(196px, 38vh, 260px)" };
+const housed = (block: Block) => block.kind === speakerCabinet;
 
 const about = (block: Block) => kind(block.kind);
 /** What a block is, or the tone that it plays. */
@@ -53,6 +57,7 @@ function fit(page: HTMLElement) {
     page.style.setProperty(name, `${size}px`);
     return page.scrollHeight <= page.clientHeight && !(roomy() && all && all.scrollHeight > free + 1);
   };
+  if (page.closest(".stand")) return fitScene(page);
   const { fitting, scrolling } = sizes[roomy() ? "panel" : "page"];
   page.style.removeProperty("--pad");
   if (!fitting.some(fits("--knob"))) fits("--knob")(scrolling);
@@ -62,6 +67,22 @@ function fit(page: HTMLElement) {
   page.style.setProperty("--knob", `${Math.min(knob, ...widths)}px`);
   if (roomy()) [22, 16, 10].some(fits("--pad"));
   hint(page);
+}
+function fitScene(page: HTMLElement) {
+  const { most, least, knobs, scrolling } = scenes;
+  const fits = (size: number, scene: string) => {
+    page.style.setProperty("--knob", `${size}px`);
+    page.style.setProperty("--scene", scene);
+    return page.scrollHeight <= page.clientHeight;
+  };
+  const whole = knobs.some((size) => {
+    // what is missing at the most is what the scene gives away
+    if (fits(size, `${most}px`)) return true;
+    const left = most - (page.scrollHeight - page.clientHeight);
+    return left >= least && fits(size, `${left}px`);
+  });
+  if (!whole) fits(knobs[0], scrolling);
+  page.classList.toggle("whole", whole);
 }
 const widest = 1400; // points of the controls
 /** Shows whether there is more below. */
@@ -77,6 +98,8 @@ function lines(count: number, most: number) {
 /** The name of a block, and what can be done with it. Where there is room, words say what the signs mean. */
 function Named(properties: { block: Block; removed?: () => void }) {
   const quiet = () => silent(properties.block);
+  /** Its name replaces nothing: an empty one has a larger button below, a cabinet all the others, a panel words. */
+  const fixed = () => quiet() || roomy() || housed(properties.block);
   const more = () => ask(called(properties.block), moreMenu(properties.block), told(properties.block));
   const Do = (properties: { icon: string; title: string; run: () => void }) => (
     <button
@@ -103,17 +126,16 @@ function Named(properties: { block: Block; removed?: () => void }) {
         <i class="lamp" classList={{ out: !properties.block.on }} />
         {properties.block.on ? "On" : "Off"}
       </button>
-      {/* An empty one has a larger button below, and a panel has one with words */}
       <Dynamic
-        component={quiet() || roomy() ? "div" : "button"}
-        type={quiet() || roomy() ? undefined : "button"}
+        component={fixed() ? "div" : "button"}
+        type={fixed() ? undefined : "button"}
         class="name"
         classList={{ silent: quiet() }}
-        aria-label={quiet() || roomy() ? undefined : `Replace ${called(properties.block)}`}
-        onClick={() => quiet() || roomy() || setPicking({ replace: properties.block })}
+        aria-label={fixed() ? undefined : `Replace ${called(properties.block)}`}
+        onClick={() => fixed() || setPicking({ replace: properties.block })}
       >
         <Title text={called(properties.block)} />
-        <Show when={!roomy()}>
+        <Show when={!fixed()}>
           <Icon name="swap" />
         </Show>
       </Dynamic>
@@ -218,9 +240,15 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
     ),
   );
   const line = createMemo(() => fitting(chain.map(face), 42, 46, 48));
+  /** The cabinets themselves are on the page. */
+  const other: Action = {
+    label: "Replace with other gear",
+    icon: "swap",
+    run: () => setPicking({ replace: properties.block }),
+  };
   return (
     <PageOver
-      class={`editor ${properties.block.on ? "" : "off"}`}
+      class={`editor ${properties.block.on ? "" : "off"} ${housed(properties.block) ? "stand" : ""}`}
       style={{ "--light": light(properties.block.kind) }}
       title={called(properties.block)}
       back={() => properties.close()}
@@ -236,6 +264,7 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
               ask(
                 called(properties.block),
                 [
+                  ...(housed(properties.block) ? [other] : []),
                   { label: "Duplicate", icon: "copy", run: () => duplicate(properties.block) },
                   ...moreMenu(properties.block),
                 ],
@@ -277,7 +306,17 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
     >
       <Show when={rigState()} fallback={<Away />}>
         <div class="portrait" classList={{ coming: loading(properties.block) }}>
-          <Look block={properties.block} />
+          <Show
+            when={housed(properties.block) && about(properties.block)}
+            fallback={<Look block={properties.block} />}
+            keyed
+          >
+            {(kind) => (
+              <Show when={properties.block.id} keyed>
+                <Scene block={properties.block} kind={kind} />
+              </Show>
+            )}
+          </Show>
           <Named block={properties.block} removed={properties.close} />
           <Show when={soundState()?.bypass}>
             <Bypassed />
@@ -313,8 +352,6 @@ function Title(properties: { text: string }) {
   );
 }
 
-const domed = [4, 5, 14, 15, 16, 17]; // the cabinets whose speakers have a dome: those for a bass
-
 /** Everything of a block that changes its sound now. */
 function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const { kind } = properties;
@@ -336,19 +373,15 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const faders = kind.params.filter(({ name }) => /^band\d$/.test(name));
   const Sliders = () => <Faders holds={faders.map(({ name }) => hold(name))} />;
   const loop = kind.name === looper && has(parameters.loop, parameters.speed);
-  const placed = [parameters.speakers, parameters.microphone, parameters.position, parameters.distance];
-  const pair = has(parameters.second, parameters.balance, ofSecond(parameters.position), ofSecond(parameters.distance));
-  const [second, setSecond] = createSignal(false);
-  /** Whether what is set now belongs to the second microphone. */
-  const other = () => pair && second() && value(properties.block, index(parameters.second)) > 0;
-  const microphone = kind.name === speakerCabinet && has(...placed);
+  const cabinet = kind.name === speakerCabinet;
+  const { speakers, microphone, position, distance } = parameters;
+  const placed = [speakers, microphone, position, distance, parameters.second, ofSecond(position), ofSecond(distance)];
+  const other = () =>
+    cabinet && second() && has(parameters.second) && value(properties.block, index(parameters.second)) > 0.5;
   const apart = [
     ...faders.map(({ name }) => name),
     ...(loop ? [parameters.loop] : []),
-    ...(microphone ? placed : []),
-    ...(microphone && pair
-      ? [parameters.second, parameters.balance, ofSecond(parameters.position), ofSecond(parameters.distance)]
-      : []),
+    ...(cabinet ? placed : []),
     ...(curve ? bands.flatMap((band) => [band.frequency, band.gain, band.width]) : []),
   ];
   // what chooses the others comes before them
@@ -369,8 +402,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     { equals: (before, after) => before.join() === after.join() },
   );
   const words = (name: string) => isRow(kind.params[index(name)]);
-  const wide = (name: string) =>
-    name === foot[kind.name] || (name === ofSecond(parameters.delay) && !roomy()) || words(name);
+  const wide = (name: string) => name === foot[kind.name] || words(name);
   let all!: HTMLDivElement;
   /**
    * The controls, in groups. A row may change everything below it when only rows that stay are above it. When another
@@ -384,6 +416,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     const above = here.slice(0, here.indexOf(last) + 1);
     if (
       !last ||
+      cabinet ||
       (roomy() && !here.includes(last)) ||
       (above.length && above.every((name, place) => wide(name) && next[place] === name))
     )
@@ -397,7 +430,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     return rest.length ? [...filled, rest] : filled;
   }, []);
 
-  const machine = microphone || loop || curve || faders.length > 0;
+  const machine = cabinet || loop || curve || faders.length > 0;
   const [room, setRoom] = createSignal({ width: 0, height: 0 });
   onMount(() => {
     const page = all.parentElement as HTMLElement;
@@ -434,11 +467,11 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     roomy() ? lines(names.filter(words).length + +!!kind.files, Math.floor(across() / 225)) : [];
   /** How many knobs a line has room for: where the page does not scroll, as many as make them largest. */
   const most = () => {
-    if (!roomy()) return 3;
+    if (!roomy()) return cabinet && innerWidth >= 360 ? 4 : 3;
     const count = Math.max(...groups().map((names) => names.filter((name) => !wide(name)).length), curve ? 3 : 0);
     const taken = groups().reduce(
       (sum, names) => sum + 76 * firsts(names).length,
-      split() ? (microphone ? 76 : 0) : microphone ? 312 : machine ? 200 : 0,
+      cabinet ? (split() ? 80 : 290) : machine && !split() ? 200 : 0,
     );
     const size = (line: number) =>
       Math.min(across() / line - 24, (room().height - taken) / Math.ceil(count / line) - 76, 220);
@@ -498,7 +531,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   return (
     <div
       class="controls"
-      classList={{ split: split(), filled: machine && !split(), cabinets: microphone }}
+      classList={{ split: split(), filled: machine && !split(), housed: cabinet }}
       style={{ "--columns": columns(), "--half": columns() / 2, "--full": full(), "--beside": `${across() - 8}px` }}
       ref={all}
     >
@@ -508,14 +541,11 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
         </div>
       </Show>
       <div class="machine">
-        <Show when={microphone}>
-          <Microphone
-            hold={hold}
-            pair={pair}
-            second={other()}
-            choose={setSecond}
-            dome={domed.includes(Math.round(value(properties.block, index(parameters.speakers))))}
-          />
+        <Show when={cabinet}>
+          <Shelf block={properties.block} kind={kind} />
+          <Show when={roomy()}>
+            <Scene block={properties.block} kind={kind} />
+          </Show>
         </Show>
         <Show when={loop}>
           <Loop hold={hold(parameters.loop)} block={id} slow={value(properties.block, index(parameters.speed)) > 0.5} />

@@ -5,6 +5,7 @@ import {
   createMemo,
   createSignal,
   For,
+  Index,
   type JSX,
   on,
   onMount,
@@ -15,7 +16,8 @@ import { Gear } from "./gear";
 import { undoable } from "./history";
 import { Icon } from "./icons";
 import { bound, Sheet, stand } from "./layers";
-import { rigState, takeBack, unknown } from "./state";
+import { choose, createPedals, type Pedal, type Pedals } from "./pedals";
+import { act, rigState, takeBack, unknown } from "./state";
 
 /** A line of a list. What is in it opens something, and what stands after that does more. */
 export const Row = (properties: {
@@ -258,9 +260,9 @@ export function Search(properties: {
   );
 }
 
-export const Missing = (properties: { icon: string; title?: string; text?: string; children?: JSX.Element }) => (
+export const Missing = (properties: { icon?: string; title?: string; text?: string; children?: JSX.Element }) => (
   <div class="missing">
-    <Icon name={properties.icon} />
+    <Show when={properties.icon}>{(name) => <Icon name={name()} />}</Show>
     <Show when={properties.title}>
       <h2>{properties.title}</h2>
     </Show>
@@ -294,12 +296,61 @@ export const Failed = (properties: { text: string; again: () => void }) => (
   </Missing>
 );
 
-/** What to do when there is no pedal: the same words on every page. */
+/** What to do when there is no pedal. */
 export const away = () =>
   unknown()
     ? { title: "This device is new to the pedal", text: "Hold the pedal’s button until its light blinks." }
     : { title: "Looking for the pedal…", text: "Turn StomPi on, and keep this device near it." };
-export const Away = () => <Missing icon="pedal" {...away()} />;
+/** The same, with the pedals to choose from: on every page. */
+export function Away(properties: { plain?: boolean }) {
+  const pedals = createPedals();
+  const said = () => {
+    const now = pedals();
+    if (unknown() || !now) return away();
+    if (!now.bluetooth) return { title: "Bluetooth is off", text: "Turn it on, and let the app use it." };
+    if (!now.choose) return away();
+    return now.pedals.some((pedal) => pedal.here && !pedal.taken)
+      ? { title: "Which pedal?", text: "Tap the one to play with." }
+      : { title: "The pedal is in use", text: "It is free as soon as the other device closes StomPi." };
+  };
+  return (
+    <Missing icon={properties.plain ? undefined : "pedal"} {...said()}>
+      <Around pedals={pedals()} />
+    </Missing>
+  );
+}
+
+/** The pedals to choose from, if there is more than one or it is in use. */
+export function Around(properties: { pedals?: Pedals }) {
+  const list = () => {
+    const now = properties.pedals;
+    const several = now && (now.choose || now.pedals.filter((pedal) => pedal.here).length > 1);
+    return several ? now.pedals.filter((pedal) => pedal.here || pedal.known) : [];
+  };
+  const state = (pedal: Pedal) => {
+    if (!pedal.here) return "Off, or far away";
+    if (pedal.taken) return "In use by another device";
+    if (pedal.id === properties.pedals?.connected) return !pedal.known && "New to this device";
+    if (pedal.id === properties.pedals?.wanted) return "Connecting…";
+    return !pedal.known && "New to this device";
+  };
+  return (
+    <Show when={list().length}>
+      <div class="box around">
+        <Index each={list()}>
+          {(pedal) => (
+            <Row
+              title={pedal().name || "StomPi"}
+              lines={[state(pedal())]}
+              current={pedal().id === properties.pedals?.connected}
+              open={pedal().here && !pedal().taken ? () => act(() => choose(pedal().id)) : undefined}
+            />
+          )}
+        </Index>
+      </div>
+    </Show>
+  );
+}
 
 /** A sheet about the pedal. While that is away it waits, and what is in it stays as it is. */
 export function PedalSheet(properties: ComponentProps<typeof Sheet> & { here?: boolean }) {

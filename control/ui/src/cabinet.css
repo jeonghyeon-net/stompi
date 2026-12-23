@@ -1,0 +1,395 @@
+/* A cabinet: the scene from edge to edge, up to the top, and what sets it below. It stays while the rest scrolls. */
+
+.editor.stand main {
+  padding-top: 0;
+}
+
+.stand .portrait {
+  display: contents;
+}
+
+.stand .controls {
+  flex: none;
+}
+
+/* The scene is where the name of other pages goes. */
+.stand.opened > header {
+  z-index: 3; /* over the scene */
+}
+
+.stand.opened > header.under {
+  background: none;
+}
+
+.stand .title {
+  visibility: hidden;
+}
+
+.scene {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  height: calc(var(--scene, 300px) + var(--top));
+  padding-top: var(--top);
+  margin: 0 calc(-1 * var(--edge));
+  overflow: hidden;
+  background: var(--background);
+  touch-action: pan-y;
+}
+
+/* Nothing scrolls: the finger may begin anywhere. */
+.whole .scene {
+  touch-action: none;
+}
+
+.view {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 520px;
+  height: 480px;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.off .scene .view {
+  filter: grayscale(0.8) brightness(0.5);
+}
+
+.view > * {
+  position: absolute;
+}
+
+.view > :is(img, svg, .dark) {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The less of the room is heard, the less of it is seen. */
+.dark {
+  background: radial-gradient(250px 215px at 50% 180px, transparent 36%, #08090a);
+}
+
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 72px;
+  background: linear-gradient(transparent, rgb(11 12 14 / 0.6) 55%, var(--background));
+  pointer-events: none;
+}
+
+.ground {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1;
+  opacity: 0.2;
+  transition: opacity var(--quick);
+}
+
+.held .ground {
+  opacity: 0.4;
+}
+
+.beam {
+  fill: currentColor;
+  opacity: 0.5;
+}
+
+.beam.faint {
+  opacity: 0.22;
+}
+
+.shade {
+  width: 0;
+  height: 0;
+}
+
+.shade::before {
+  content: "";
+  position: absolute;
+  left: -46px;
+  top: -40px;
+  width: 92px;
+  height: 104px;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.8), transparent);
+}
+
+.view > .microphone {
+  width: 0;
+  height: 0;
+}
+
+/* The head of the microphone is at the middle of what turns. */
+.microphone > i {
+  position: absolute;
+  left: -66px;
+  top: -52px;
+  width: 270px;
+  height: 230px;
+  background-size: 900% 100%;
+}
+
+.microphone > .icon {
+  position: absolute;
+  left: -24px;
+  top: -8px;
+  width: 48px;
+  height: 48px;
+}
+
+.marks {
+  z-index: 200;
+}
+
+.grab {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* To be seen on bright mesh too */
+.grab .rim {
+  stroke: rgb(0 0 0 / 0.6);
+  stroke-width: 5;
+}
+
+.grab circle {
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+
+.held .grab circle {
+  opacity: 1;
+}
+
+.grip {
+  position: absolute;
+  border-radius: 28px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.number {
+  position: absolute;
+  translate: -50% -50%;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: var(--background);
+  font-size: var(--body);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.number.taken {
+  background: currentColor;
+}
+
+.number.taken span {
+  color: var(--background);
+}
+
+.another {
+  position: absolute;
+  z-index: 1;
+  translate: -50% -22px;
+  width: 92px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: var(--tiny);
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 8px #000;
+}
+
+.another i {
+  width: var(--touch);
+  height: var(--touch);
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--second);
+  border-radius: 50%;
+  background: rgb(11 12 14 / 0.6);
+  color: var(--second);
+}
+
+/* Over the finger, which hides the rest */
+.held .another {
+  opacity: 0;
+}
+
+.told {
+  position: absolute;
+  z-index: 5;
+  translate: -50% -50%;
+  padding: 4px 12px;
+  border-radius: var(--round);
+  background: rgb(11 12 14 / 0.86);
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.reading {
+  position: absolute;
+  z-index: 4;
+  left: 4px;
+  bottom: 0;
+  min-width: 96px;
+  min-height: var(--touch);
+  padding: 2px 12px;
+  line-height: 1.2;
+  text-align: left;
+  text-shadow: 0 1px 4px #000;
+}
+
+.reading.end {
+  left: auto;
+  right: 4px;
+  text-align: right;
+}
+
+.reading small {
+  display: block;
+  color: var(--soft);
+}
+
+.reading b {
+  font-size: var(--strong);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What can stand there */
+
+.cabinets,
+.microphones {
+  position: relative;
+  display: flex;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.cabinets button,
+.microphones button {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  gap: 2px;
+  min-height: 72px;
+  padding: 4px 2px 5px;
+  border-radius: var(--radius);
+  color: var(--dim);
+  font-size: var(--tiny);
+  font-weight: 600;
+  line-height: 1.2;
+  text-transform: capitalize;
+}
+
+.cabinets {
+  margin-inline: calc(-1 * var(--edge));
+  padding-inline: var(--edge);
+  border-radius: 0;
+  background: none;
+  gap: 2px;
+}
+
+.cabinets button {
+  flex: none;
+  min-width: 80px;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+/* Those for a bass begin */
+.cabinets .apart {
+  position: relative;
+  margin-left: 17px;
+}
+
+.cabinets .apart::before {
+  content: "";
+  position: absolute;
+  inset: 8px auto 8px -10px;
+  border-left: 1px solid var(--track);
+}
+
+.cabinets img {
+  width: 58px;
+  height: 50px;
+  object-fit: contain;
+  scale: 1.16; /* it has a rim for its shadow */
+}
+
+.microphones button {
+  flex: 1 0 min-content;
+  min-width: var(--touch);
+  padding-inline: 5px;
+}
+
+/* In rows, each with its picture beside its name */
+.wrapped.microphones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(30%, 6.1em), 1fr));
+}
+
+.wrapped.microphones button {
+  grid-template: auto / auto auto;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  padding-inline: 2px;
+}
+
+.wrapped.microphones :is(img, .icon) {
+  width: 26px;
+  height: 40px;
+}
+
+.microphones.second {
+  --light: var(--second);
+}
+
+.microphones img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+@media (width < 360px) {
+  .microphones button {
+    padding-inline: 3px;
+  }
+}
+
+/* In the panel under the board the scene is a field like others. */
+.panel .scene {
+  position: relative;
+  height: auto;
+  min-height: 180px;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius);
+  touch-action: none;
+}
+
+.panel .cabinets {
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius);
+}

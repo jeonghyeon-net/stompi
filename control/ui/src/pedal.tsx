@@ -3,7 +3,7 @@ import { Bar } from "./controls";
 import type { DebugReport } from "./gen/debug_pb";
 import { Icon } from "./icons";
 import { joining, setJoining } from "./layers";
-import { ask, away, Link, Missing, PedalSheet, Row, Switch } from "./parts";
+import { Away, ask, Link, Missing, PedalSheet, Row, Switch } from "./parts";
 import { power } from "./power";
 import { act, ahead, debug, rigState, say, sound, soundState, update, updateState, wifi, wifiState } from "./state";
 import "./pedal.css";
@@ -94,14 +94,14 @@ export function Pedal() {
       </header>
       <main>
         <Device />
-        <div class="state">
-          <h2>{rigState() ? "StomPi" : away().title}</h2>
-          <Show when={rigState()} fallback={<p class="dim">{away().text}</p>}>
+        <Show when={rigState()} fallback={<Away plain />}>
+          <div class="state">
+            <h2>StomPi</h2>
             <p>
               <i class="dot ok" /> Connected
             </p>
-          </Show>
-        </div>
+          </div>
+        </Show>
         <Show when={rigState()}>
           <dl class="numbers vitals">
             <Vital title="Power" good="Fine up to 85%" value={`${Math.round(100 * power())}%`} bad={power() > 0.85} />

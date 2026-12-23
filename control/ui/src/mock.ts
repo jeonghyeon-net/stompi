@@ -1,13 +1,20 @@
 import { Code, ConnectError, createRouterTransport, type Interceptor } from "@connectrpc/connect";
 import { Debug } from "./gen/debug_pb";
+import { Identity } from "./gen/identity_pb";
 import { Rig, type Source } from "./gen/rig_pb";
 import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
-import kinds from "./mock-kinds.json";
+import all from "./mock-kinds.json";
+import { me } from "./mock-pedals";
 import photograph from "./mock-photograph.webp";
 import { mode, much, sleep, states } from "./mock-states";
+
+/** A pedal of before has one microphone. */
+const kinds = mode("before")
+  ? all.map((kind) => ({ ...kind, params: kind.params.filter(({ name }) => !/^(second|balance)/.test(name)) }))
+  : all;
 
 type Values = Record<string, number>;
 
@@ -364,6 +371,15 @@ export const transport = createRouterTransport(
             1,
           ),
         ),
+    });
+    router.service(Identity, {
+      watch: () => stream(() => ({ id: me.id, name: me.name })),
+      rename: (request) => {
+        if (new TextEncoder().encode(request.name.trim()).length > 29)
+          throw new ConnectError("the name is too long", Code.FailedPrecondition);
+        me.name = request.name.trim() || `StomPi ${me.id.slice(0, 4).toUpperCase()}`;
+        return wake();
+      },
     });
     router.service(Tuner, {
       watch: async function* () {

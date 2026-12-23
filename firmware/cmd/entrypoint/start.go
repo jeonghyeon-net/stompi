@@ -5,8 +5,10 @@ package main
 import (
 	"log"
 
+	"github.com/jeonghyeon-net/go-raspi5/board"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/debug"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/identity"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/rig"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/sound"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/storage"
@@ -22,6 +24,11 @@ func start(sound *sound.Sound, rig *rig.Rig, debug *debug.Debug, bluetooth *blue
 	if err != nil {
 		return err
 	}
+	identity, err := identity.New(database, serial())
+	if err != nil {
+		return err
+	}
+	log.Printf("identity: %s, %s", identity.Get().Id, identity.Get().Name)
 	sound.Start(database)
 	wifi, update := wifi.New(database), update.New(version, card.Boot, database)
 	if err := rig.Start(database, card.Files()); err != nil {
@@ -29,7 +36,7 @@ func start(sound *sound.Sound, rig *rig.Rig, debug *debug.Debug, bluetooth *blue
 	}
 	opened := make(chan error, 1)
 	go func() { opened <- wifi.Open(card.Boot) }()
-	if err := bluetooth.Start(database, services(sound, rig, wifi, update, debug, tuner), rig.Receive); err != nil {
+	if err := bluetooth.Start(database, identity, services(identity, sound, rig, wifi, update, debug, tuner), rig.Receive); err != nil {
 		return err
 	}
 	offline := <-opened
@@ -45,7 +52,7 @@ func start(sound *sound.Sound, rig *rig.Rig, debug *debug.Debug, bluetooth *blue
 	if offline != nil {
 		return offline
 	}
-	link, err := wifi.Online()
+	link, err := wifi.Online(identity.Hostname())
 	if err != nil {
 		return err
 	}
@@ -61,4 +68,16 @@ func spread(card *storage.Storage, tones *rig.Rig) error {
 	return tones.ChangeCard(func(use func(rig.Card)) error {
 		return card.Move(func(files storage.Files) { use(files) })
 	})
+}
+
+// serial is the number that the board got in the factory, or without one the
+// address of its network.
+func serial() (number uint64) {
+	const boardSerial, boardAddress = 0x10004, 0x10003 // questions to the firmware of the Pi
+	for _, question := range []uint32{boardSerial, boardAddress} {
+		if answer := board.Firmware(question, 0, 0); len(answer) == 2 && number == 0 {
+			number = uint64(answer[1])<<32 | uint64(answer[0])
+		}
+	}
+	return number
 }

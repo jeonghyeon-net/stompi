@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { mocked } from "./state";
+import { mocked } from "./pedals";
 
 export type Creator = {
   username: string;

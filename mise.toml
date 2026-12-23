@@ -37,7 +37,7 @@ run = [
   "swift format -i control/dev/bridge.swift",
   "buf format -w proto",
   "cd control/ui && biome format --write .",
-  "dart format control/lib control/dev",
+  "dart format control/lib control/dev control/test",
 ]
 
 [tasks.lint]
@@ -55,5 +55,5 @@ run = [
   "swift format lint --strict control/dev/bridge.swift",
   "buf format --exit-code -d proto && buf lint proto",
   "cd control/ui && biome ci && tsc --noEmit && depcruise src",
-  "cd control && dart format --set-exit-if-changed lib dev && flutter analyze",
+  "cd control && dart format --set-exit-if-changed lib dev test && flutter analyze",
 ]

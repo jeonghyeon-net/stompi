@@ -11,11 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
-import 'link.dart';
-
-const service = '5f7a0001-8d4e-4b0f-9c57-73746f6d7069';
-const toPedal = '5f7a0002-8d4e-4b0f-9c57-73746f6d7069';
-const toPhone = '5f7a0003-8d4e-4b0f-9c57-73746f6d7069';
+import 'pedals.dart';
 
 /// The files of the page, by the end of their names.
 final types = {
@@ -25,8 +21,6 @@ final types = {
   'webp': ContentType('image', 'webp'),
   'woff2': ContentType('font', 'woff2'),
 };
-
-Link? link;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,9 +35,11 @@ Future<void> main() async {
   );
   final files = (await AssetManifest.loadFromAssetBundle(rootBundle)).listAssets().toSet();
   final secrets = await SharedPreferences.getInstance();
+  final pedals = Pedals(Phone(), Kept(secrets))..run();
 
   Future<void> answer(HttpRequest request) async {
     try {
+      if (await pedals.answer(request)) return;
       if (request.method == 'GET') {
         final path = request.uri.path;
         final file = 'ui/dist${path == '/' ? '/index.html' : path}';
@@ -56,16 +52,8 @@ Future<void> main() async {
         } else {
           request.response.statusCode = HttpStatus.notFound;
         }
-      } else if (link case final link?) {
-        var secret = secrets.getString(link.id);
-        if (secret == null) {
-          final random = Random.secure();
-          secret = [for (var digit = 0; digit < 32; digit++) random.nextInt(16).toRadixString(16)].join();
-          await secrets.setString(link.id, secret);
-        }
-        return await link.forward(request, secret);
       } else {
-        request.response.statusCode = HttpStatus.serviceUnavailable;
+        request.response.statusCode = HttpStatus.notFound;
       }
       await request.response.close();
     } catch (_) {
@@ -82,9 +70,15 @@ Future<void> main() async {
   server.listen(answer);
   final port = server.port;
   AppLifecycleListener(
-    onHide: () => server.close(force: true),
-    onShow: () async => server = await HttpServer.bind(InternetAddress.loopbackIPv4, port)
-      ..listen(answer),
+    onHide: () {
+      pedals.show(false);
+      server.close(force: true);
+    },
+    onShow: () async {
+      pedals.show(true);
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, port)
+        ..listen(answer);
+    },
   );
 
   final view = WebViewController();
@@ -124,16 +118,6 @@ Future<void> main() async {
       child: Builder(builder: screen.build),
     ),
   );
-
-  while (true) {
-    try {
-      await connect();
-    } catch (problem) {
-      debugPrint('$problem');
-    }
-    link = null;
-    await Future.delayed(const Duration(seconds: 1));
-  }
 }
 
 const background = Color(0xff0b0c0e);
@@ -168,31 +152,96 @@ class Screen with WidgetsBindingObserver {
   Future<bool> didPopRoute() async => '${await _view.runJavaScriptReturningResult('back()')}' == 'true';
 }
 
-/// Finds a pedal and stays until the connection ends.
-Future<void> connect() async {
-  await UniversalBle.requestPermissions();
-  final found = UniversalBle.scanStream.first;
-  await UniversalBle.startScan(scanFilter: ScanFilter(withServices: [service]));
-  // Android ignores a scan that starts too soon after others.
-  final device = await found.timeout(const Duration(seconds: 10)).whenComplete(UniversalBle.stopScan);
-  final end = device.connectionStream.firstWhere((connected) => !connected);
-  await device.connect();
-  final incoming = StreamController<List<int>>();
-  try {
-    final size = await device.requestMtu(247) - 3;
-    await device.discoverServices();
-    final bytes = UniversalBle.characteristicValueStream(device.deviceId, toPhone).listen(incoming.add);
-    await UniversalBle.subscribeNotifications(device.deviceId, service, toPhone);
-    link = await Link.open(incoming.stream, (data) async {
-      for (var start = 0; start < data.length; start += size) {
-        final part = Uint8List.fromList(data.sublist(start, min(start + size, data.length)));
-        await UniversalBle.write(device.deviceId, service, toPedal, part, withoutResponse: true);
+/// What the app keeps, by the names of [Pedals].
+class Kept implements Memory {
+  Kept(this._preferences);
+
+  final SharedPreferences _preferences;
+
+  @override
+  String? read(String key) => _preferences.getString(key);
+
+  @override
+  Future<void> write(String key, String? value) =>
+      value == null ? _preferences.remove(key) : _preferences.setString(key, value);
+}
+
+/// The Bluetooth of the phone.
+class Phone implements Radio {
+  final List<DateTime> _scans = [];
+
+  @override
+  Stream<Sighting> scan() {
+    StreamSubscription<Object?>? found;
+    var over = false;
+    late final StreamController<Sighting> pedals;
+    Future<void> start() async {
+      await UniversalBle.requestPermissions();
+      // Android ignores a scan that comes too soon after four others.
+      if (_scans.length == 4) {
+        final wait = _scans.removeAt(0).add(const Duration(seconds: 31)).difference(DateTime.now());
+        if (wait > Duration.zero) await Future.delayed(wait);
       }
-    });
-    await end;
-    await bytes.cancel();
-  } finally {
-    await incoming.close();
-    await device.disconnect();
+      if (over) return;
+      _scans.add(DateTime.now());
+      found = UniversalBle.scanStream.listen((device) {
+        // the name of the plugin has only the letters of English
+        pedals.add(
+          Sighting.heard(device.deviceId, device.rawName ?? '', device.rssi ?? -100, [
+            for (final data in device.manufacturerDataList)
+              if (data.companyId == 0xffff) ...data.payload,
+          ]),
+        );
+      });
+      await UniversalBle.startScan(
+        scanFilter: ScanFilter(withServices: [service]),
+        platformConfig: PlatformConfig(android: AndroidOptions(scanMode: AndroidScanMode.lowLatency)),
+      );
+      if (over) await UniversalBle.stopScan();
+    }
+
+    pedals = StreamController(
+      onListen: () => start().catchError(pedals.addError),
+      onCancel: () async {
+        over = true;
+        await found?.cancel();
+        if (found != null) await UniversalBle.stopScan();
+      },
+    );
+    return pedals.stream;
+  }
+
+  @override
+  Connection connect(String address) {
+    final incoming = StreamController<List<int>>();
+    StreamSubscription<List<int>>? bytes;
+    var size = 20, over = false;
+    Future<void> start() async {
+      await UniversalBle.connect(address, timeout: const Duration(seconds: 10));
+      size = await UniversalBle.requestMtu(address, 247) - 3;
+      await UniversalBle.discoverServices(address);
+      if (over) return;
+      bytes = UniversalBle.characteristicValueStream(address, toPhone).listen(incoming.add);
+      await UniversalBle.subscribeNotifications(address, service, toPhone);
+    }
+
+    final end = UniversalBle.connectionStream(address).firstWhere((connected) => !connected);
+    return Connection(
+      ready: start(),
+      incoming: incoming.stream,
+      send: (data) async {
+        for (var start = 0; start < data.length; start += size) {
+          final part = Uint8List.fromList(data.sublist(start, min(start + size, data.length)));
+          await UniversalBle.write(address, service, toPedal, part, withoutResponse: true);
+        }
+      },
+      end: end,
+      close: () async {
+        over = true;
+        await bytes?.cancel();
+        incoming.close().ignore();
+        await UniversalBle.disconnect(address, timeout: const Duration(seconds: 5));
+      },
+    );
   }
 }

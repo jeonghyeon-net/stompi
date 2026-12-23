@@ -1,21 +1,22 @@
-import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
+import { create, fromJson, fromJsonString, toJson, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { createEffect, createRoot, createSignal, on, onCleanup, untrack } from "solid-js";
 import { Debug } from "./gen/debug_pb";
+import { Identity, IdentityStateSchema } from "./gen/identity_pb";
 import { type Block, type Catalog, CatalogSchema, LibrarySchema, type Param, Rig, type RigState } from "./gen/rig_pb";
 import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
 import { type Step, stepBack, waits } from "./history";
+import { call, discard, memorize, mocked, recall } from "./pedals";
 
-/** Whether a pedal and a TONE3000 of the app's own answer, and in which state: see mock.ts. */
-export const mocked = import.meta.env.DEV && new URLSearchParams(location.search).has("mock");
 const transport: Transport = mocked
   ? (await import("./mock")).transport
-  : createConnectTransport({ baseUrl: location.origin, useBinaryFormat: true });
+  : createConnectTransport({ baseUrl: location.origin, useBinaryFormat: true, fetch: call });
 
+export const identity = createClient(Identity, transport);
 export const rig = createClient(Rig, transport);
 export const tuner = createClient(Tuner, transport);
 export const sound = createClient(Sound, transport);
@@ -82,12 +83,11 @@ function watch<State>(open: (signal: AbortSignal) => AsyncIterable<State>, alway
 // The kinds change only with the pedal's program, and are long for Bluetooth.
 async function learn(version: string, signal: AbortSignal) {
   if (catalog() && version === learned) return;
-  const kept = localStorage.getItem(`kinds ${version}`);
-  if (kept) setCatalog(fromJsonString(CatalogSchema, kept));
+  const [known, kept] = JSON.parse(recall("kinds") ?? "[]");
+  if (known === version) setCatalog(fromJson(CatalogSchema, kept));
   else {
     const kinds = await rig.kinds({}, { signal });
-    for (const key of Object.keys(localStorage)) if (key.startsWith("kinds ")) localStorage.removeItem(key);
-    localStorage.setItem(`kinds ${version}`, toJsonString(CatalogSchema, kinds));
+    memorize("kinds", JSON.stringify([version, toJson(CatalogSchema, kinds)]));
     setCatalog(kinds);
   }
   learned = version;
@@ -114,9 +114,9 @@ async function* followRig(signal: AbortSignal): AsyncIterable<RigState> {
 }
 
 async function* followLibrary(signal: AbortSignal) {
-  const kept = localStorage.getItem("library");
+  const kept = recall("library");
   let all = kept ? fromJsonString(LibrarySchema, kept) : create(LibrarySchema);
-  const version = (kept && localStorage.getItem("library version")) || "";
+  const version = (kept && recall("library version")) || "";
   for await (const change of rig.followLibrary({ version }, { signal })) {
     const path = (file: { folder: string; name: string }) => `${file.folder}/${file.name}`;
     const files = new Map((change.whole ? [] : all.files).map((file) => [path(file), file]));
@@ -133,13 +133,9 @@ async function* followLibrary(signal: AbortSignal) {
       free: change.total ? change.free : all.free,
       total: change.total || all.total,
     });
-    localStorage.removeItem("library version"); // until both fit together
-    try {
-      localStorage.setItem("library", toJsonString(LibrarySchema, all));
-      localStorage.setItem("library version", change.version);
-    } catch {
-      // thousands of files are too many to keep: the pedal sends them again next time
-    }
+    discard("library version"); // until both fit together
+    // thousands of files are too many to keep: the pedal sends them again next time
+    if (memorize("library", toJsonString(LibrarySchema, all))) memorize("library version", change.version);
     yield all;
   }
 }
@@ -151,6 +147,13 @@ export const rigState = watch(async function* (signal) {
   }
 }, true);
 export const library = watch((signal) => either(followLibrary(signal), () => rig.watchLibrary({}, { signal })), true);
+/** Who the pedal is. One from before pedals had names does not tell. */
+export const identityState = watch((signal) =>
+  either(identity.watch({}, { signal }), async function* () {
+    yield create(IdentityStateSchema);
+    await new Promise((resolve) => signal.addEventListener("abort", resolve));
+  }),
+);
 export const soundState = watch((signal) => sound.watch({}, { signal }));
 export const wifiState = watch((signal) => wifi.watch({}, { signal }));
 export const tunerState = watch((signal) => tuner.watch({}, { signal }));

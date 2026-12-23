@@ -61,10 +61,6 @@
   color: var(--dim);
 }
 
-.name.silent .icon {
-  visibility: hidden;
-}
-
 .named .headline {
   --lines: 3; /* with large text */
 }
@@ -302,20 +298,6 @@
   order: -1;
 }
 
-/* The microphones and what a second one has stand side by side. */
-.panel .filled.cabinets {
-  min-height: 0;
-  grid-template-rows: 220px auto;
-}
-
-.panel .filled.cabinets > .machine > .microphones {
-  grid-area: 2 / 1 / auto / span var(--half);
-}
-
-.panel .filled.cabinets > .machine > :is(.another, .couple) {
-  grid-area: 2 / calc(var(--half) + 1) / auto / -1;
-}
-
 .panel .split {
   grid-template: minmax(auto, 1fr) / minmax(0, 1fr) var(--beside);
   gap: 8px 16px;
@@ -342,33 +324,41 @@
   display: none;
 }
 
-/* The speaker and the microphones at the left, the knobs and what a second one has at the right */
-.panel .split.cabinets {
-  grid-template-rows: minmax(auto, 560px) auto auto; /* what spans a fraction would not count */
+/* What a cabinet is and what hears it in one line, and below them the scene with its knobs */
+.panel .housed {
+  grid-template-rows: auto minmax(180px, 1fr);
 }
 
-.panel .split.cabinets > .knobs {
-  grid-row: 1 / span 2;
-}
-
-.split.cabinets > .machine {
+.panel .housed > .machine {
   display: contents;
 }
 
-.panel .split.cabinets > .machine > * {
-  grid-column: 1;
+.panel .housed > .machine > .cabinets {
+  grid-area: 1 / 1 / auto / span var(--half);
 }
 
-.panel .split.cabinets > .machine > .microphones {
-  grid-row: span 2;
+.panel .housed > .machine > .microphones {
+  grid-area: 1 / calc(var(--half) + 1) / auto / -1;
 }
 
-.panel .split.cabinets > .machine > :is(.another, .couple) {
-  grid-area: 3 / 2;
+.panel .housed > .machine > .scene {
+  grid-area: 2 / 1 / auto / -1;
 }
 
-.panel .cabinets :is(.another, .couple) {
-  align-self: center;
+.panel .split.housed > .machine > .cabinets {
+  grid-area: 1 / 1;
+}
+
+.panel .split.housed > .machine > .microphones {
+  grid-area: 1 / 2;
+}
+
+.panel .split.housed > .machine > .scene {
+  grid-area: 2 / 1;
+}
+
+.panel .split.housed > .knobs {
+  grid-area: 2 / 2;
 }
 
 .panel .tone {
