@@ -61,9 +61,11 @@ func (f *fuzzReverb) play(left, right, knobs []float32, _ *Context) {
 	down := fuzzLoad / (f.hand + 0.0001)
 	ramp(left, right, f.down, down)
 	f.down = down
+	// a dull tail stays dull however it burns
+	tone := min(knobs[1]*signal.Exp2(0.9-0.026*knobs[4]), 12000)
 	for side, samples := range [2][]float32{left, right} {
 		f.thin[side].HighPass(samples)
-		f.tone[side].Tune(knobs[1], 0.6)
+		f.tone[side].Tune(tone, 0.6)
 		scoop := f.part
 		for i, v := range f.fuzz[side].drive(samples, gain) {
 			v, _, _ = f.tone[side].Process(v)

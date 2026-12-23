@@ -9,7 +9,7 @@ import (
 func init() {
 	registerSpace("choir-reverb", "Choir Reverb", "A cathedral that sings your chords back", -0.2, newChoirReverb,
 		percentKnob("vowel", "Ooh to aah", 0, 60),
-		percentKnob("movement", "Movement", 0, 60),
+		percentKnob("movement", "Movement", 0, 50),
 		Parameter{Name: "size", Title: "Voice", Unit: "%", Min: 55, Max: 180, Default: 100, Log: true},
 		percentKnob("vibrato", "Vibrato", 0, 40),
 		secondsKnob("decay", "Decay", 0.8, 12, 5),
@@ -79,7 +79,7 @@ func (c *choirReverb) play(left, right, knobs []float32, _ *Context) {
 	}
 	c.tank.write(left, right)
 	vibrato := 0.044 * (0.03 + knobs[3]/100) // of the pitch
-	c.sway = cycle(c.sway, (0.25+0.004*knobs[1])*float32(count)/Rate)
+	c.sway = cycle(c.sway, (0.2+0.00012*knobs[1]*knobs[1])*float32(count)/Rate)
 	size := signal.Log2(knobs[2] / 100)
 	for side, samples := range [2][]float32{left, right} {
 		clear(samples)
