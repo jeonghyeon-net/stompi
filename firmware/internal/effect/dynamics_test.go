@@ -454,13 +454,21 @@ func TestUpwardBlooms(t *testing.T) {
 	}
 }
 
-// The gate as it comes shuts out what a high-gain drive makes of the hiss at rest.
+// The gate as it comes shuts out what a high-gain drive makes of the hiss at rest, and
+// opens at once for a softer note.
 func TestGateBehindDrive(t *testing.T) {
 	kind := Find("noise-gate")
-	in := append(decibelSine(-20, 1), decibelSine(-50.5, 1)...)
+	in := slices.Concat(decibelSine(-24, 1), decibelSine(-44, 1), decibelSine(-30, 1))
 	out := play(kind.New(), kind, in, nil)
-	if got := 20 * math.Log10(rootMeanSquare(out[Rate*13/10:Rate*14/10])/rootMeanSquare(in[Rate*13/10:Rate*14/10])); got > -25 {
+	gain := func(from, to float64) float64 {
+		a, b := int(from*Rate), int(to*Rate)
+		return 20 * math.Log10(rootMeanSquare(out[a:b])/rootMeanSquare(in[a:b]))
+	}
+	if got := gain(1.3, 1.4); got > -25 {
 		t.Errorf("0.3 s after the note the hiss is at %.1f dB of itself", got)
+	}
+	if got := gain(2.02, 2.1); got < -1 {
+		t.Errorf("the next note is at %.1f dB of itself", got)
 	}
 }
 

@@ -3,7 +3,7 @@ package effect
 func init() {
 	register(&Kind{Name: "noise-gate", Title: "Noise Gate", Group: "dynamics",
 		About: "Silence between the notes",
-		New:   func() Block { return linked(&noiseGate{}) },
+		New:   func() Block { return linked(&noiseGate{player: player{alert: 5}}) },
 		Parameters: []Parameter{
 			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -70, Max: -20, Default: -45},
 			{Name: "hysteresis", Title: "Hysteresis", Unit: "dB", Min: 0, Max: 24, Default: 4},
@@ -17,14 +17,16 @@ func init() {
 // noiseGate silences the sound between notes. It opens when the level of the
 // last 5 ms rises above the threshold, or at once when a pick goes far above
 // it, and closes once it has stayed below the threshold less the hysteresis for
-// the hold, which keeps it from chattering on a note that dies. Its gain moves
-// in dB, as a sound fades.
+// the hold, which keeps it from chattering on a note that dies. When the strings are
+// damped it shuts out up to 10 dB more, as the hiss of a drive is louder than the end of
+// a clean note. Its gain moves in dB, as a sound fades.
 type noiseGate struct {
-	power float32 // the mean of the square, over about 5 ms
-	open  bool
-	held  int // frames below the threshold
-	gain  float32
-	level float32 // gain in dB
+	power  float32 // the mean of the square, over about 5 ms
+	open   bool
+	held   int // frames below the threshold
+	gain   float32
+	level  float32 // gain in dB
+	player player
 }
 
 func (g *noiseGate) gains(out, left, right, knobs []float32) {
@@ -39,6 +41,11 @@ func (g *noiseGate) gains(out, left, right, knobs []float32) {
 	for i := range out {
 		v := louder(left[i], right[i])
 		g.power += detect * (v*v - g.power)
+		g.player.next(left[i], right[i])
+		open, shut := open, shut
+		if g.player.resting {
+			open, shut = 10*open, 10*shut
+		}
 		switch {
 		case g.power > open || v*v > pick*open:
 			g.open, g.held = true, 0

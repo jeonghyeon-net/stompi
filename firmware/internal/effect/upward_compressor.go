@@ -57,7 +57,7 @@ func (u *upward) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		lift, squeeze := u.lift.next(1.4*knobs[0]/100), u.squeeze.next(1.35*knobs[1]/100)
 		playing, wet := min(max((ride(&u.whole, louder(left[i], right[i]), slow)+58)/12, 0), 1), u.wet.next(knobs[6]/100)*u.player.next(left[i], right[i])
 		_, pressed := u.pump.next(left[i], right[i], 1, bloom)
-		duck := u.make.next(0.33*held) - u.duck.next(held)*pressed
+		duck := u.make.next(0.33*held) - u.duck.next(held)*pressed*(0.35+0.65*min(max(u.pump.slow+0.7, 0), 1)) // less in a fast line
 		var out [2]float32
 		for b := range u.peaks {
 			level := ride(&u.peaks[b], louder(parts[0][b], parts[1][b]), releases[b])

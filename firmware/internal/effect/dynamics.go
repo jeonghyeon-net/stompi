@@ -98,6 +98,7 @@ type player struct {
 	playing, floor float32 // dB
 	resting        bool
 	open, share    float32
+	alert          float32 // by how many dB less it may fall to be at rest
 }
 
 // glance is how many frames pass between two looks at the level.
@@ -124,7 +125,7 @@ func (p *player) look(left, right float32) {
 		}
 	} else {
 		p.playing = max(level, p.playing-30.0*glance/Rate)
-		p.resting, p.floor = level < p.playing-18, level
+		p.resting, p.floor = level < p.playing-18+p.alert, level
 	}
 	open, pace := min(max((level+80)/16, 0), 1), float32(slow)
 	if p.resting {
@@ -228,7 +229,7 @@ func (p *pump) next(left, right, attack, release float32) (open, pressed float32
 	if p.strikes.next(left, right, 9) {
 		p.struck, p.held = 1, 1
 		if p.hurry < Rate/5 { // else it is another string of the same strum
-			p.calm = max(1-float32(p.hurry)/(0.1*Rate), -1.2)
+			p.calm = max(1-float32(p.hurry)/(0.07*Rate), -1.5)
 			p.hurry = Rate * 3 / 10
 		}
 	}
