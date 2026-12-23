@@ -79,10 +79,9 @@ func (s *strokes) listen() {
 	s.powers[s.at%len(s.powers)] = s.sums
 	s.sums = [9]float32{}
 	var powers [9]float32
-	for i := range s.powers {
-		for k, power := range s.powers[i] {
-			powers[k] += power
-		}
+	last := &s.powers
+	for k := range powers {
+		powers[k] = last[0][k] + last[1][k] + last[2][k] + last[3][k] + last[4][k]
 	}
 	s.whole = max(0.995*s.whole, powers[8])
 	s.gap++
@@ -112,20 +111,19 @@ func (s *strokes) listen() {
 
 // hears takes the powers of a millisecond over a floor, and reports what they do.
 func (e *ear) hears(powers *[9]float32, floor float32) (rises, falls bool) {
-	var means [2]float32
+	all, highest := float32(0), float32(0)
 	for k, power := range powers[:8] {
 		level := signal.Log2(power + floor + 8e-6)
-		means[0] += level / 8
+		all += level / 8
 		if k > 4 {
-			means[1] += level / 3
+			highest += level / 3
 		}
 	}
-	least, most := means, means[0]
+	least, most, lowest := all, all, highest
 	for i := range e.means {
-		least[0], least[1] = min(least[0], e.means[i][0]), min(least[1], e.means[i][1])
-		most = max(most, e.means[i][0])
+		least, most, lowest = min(least, e.means[i][0]), max(most, e.means[i][0]), min(lowest, e.means[i][1])
 	}
 	e.at++
-	e.means[e.at%len(e.means)] = means
-	return means[0]-least[0] > strokeRises[0] || means[1]-least[1] > strokeRises[1], most-means[0] > strokeFall
+	e.means[e.at%len(e.means)] = [2]float32{all, highest}
+	return all-least > strokeRises[0] || highest-lowest > strokeRises[1], most-all > strokeFall
 }

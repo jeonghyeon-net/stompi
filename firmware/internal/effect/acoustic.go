@@ -145,11 +145,7 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 			side.dull[i].aim(signal.LowPass, 9000, quality, 0)
 		}
 		filtered(high, &side.dull[0], &side.dull[1])
-		side.shine(high, a.levels[:count])
-		side.glass.HighPass(high)
-		for i := range mixed {
-			mixed[i] += a.enhanced[i] * high[i]
-		}
+		side.shine(mixed, high, a.levels[:count], a.enhanced[:count])
 		filtered(mixed, &side.low, &side.air, &side.chest, &side.scoop, &side.top)
 		for i := range samples {
 			samples[i] = blend(samples[i], soft(mixed[i]), a.wets[i])
@@ -157,10 +153,10 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 	}
 }
 
-// shine is the highs of a string and as many an octave up. A wave that turns twice as
+// shine adds the highs of a string and as many an octave up. A wave that turns twice as
 // fast, instead of a bent one, has no differences between the strings of a chord, which
 // would crackle. The louder they are against the whole sound, the more they are held back.
-func (s *acousticSide) shine(samples, levels []float32) {
+func (s *acousticSide) shine(mixed, samples, levels, enhanced []float32) {
 	steady, power := pace(6), s.power
 	for i, sample := range samples {
 		_, high := s.bright.Process(sample)
@@ -168,7 +164,8 @@ func (s *acousticSide) shine(samples, levels []float32) {
 		size, level := cosine*cosine+sine*sine, levels[i]
 		power += steady * (size - power)
 		whole := float32(math.Sqrt(float64(0.5*(size+power) + 1e-12)))
-		samples[i] = (0.5*cosine*whole + 0.3*(cosine*cosine-sine*sine)) * level / (whole * (level + 3*whole))
+		_, glass := s.glass.Process((0.5*cosine*whole + 0.3*(cosine*cosine-sine*sine)) * level / (whole * (level + 3*whole)))
+		mixed[i] += enhanced[i] * glass
 	}
 	s.power = power
 }
