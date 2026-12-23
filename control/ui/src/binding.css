@@ -9,9 +9,9 @@
   margin: 0 -3px;
 }
 
-.sheet .row .gear {
-  width: 48px;
-  height: 48px;
+:is(.gears, .target) .gear {
+  --gear-width: 48px;
+  --gear-height: 48px;
 }
 
 /* As wide as the gear above and below it, so that all words begin at one edge */

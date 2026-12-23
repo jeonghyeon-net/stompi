@@ -67,14 +67,14 @@
   padding: 6px 0 6px 8px;
 }
 
-.kinds .long > .row {
+.kinds .row {
   min-height: 76px;
 }
 
 .kinds .gear,
 .kinds .photo {
-  width: 54px;
-  height: 58px;
+  --gear-width: 54px;
+  --gear-height: 58px;
 }
 
 .kinds b {
@@ -97,6 +97,15 @@
   background: var(--panel);
   color: var(--dim);
   font-size: var(--small);
+}
+
+/* A heading leaves together with its last row, so that it never stands over nothing. */
+.kinds section {
+  padding-bottom: 64px;
+}
+
+.kinds section > .row:last-child {
+  margin-bottom: -64px;
 }
 
 /* As far from the edge as the stars below it */
@@ -124,7 +133,7 @@
     padding: 0 6px 0 10px;
   }
 
-  .kinds .long > .row {
+  .kinds .row {
     min-height: 84px;
   }
 
@@ -139,7 +148,7 @@
 
   .kinds .gear,
   .kinds .photo {
-    width: 44px;
-    height: 50px;
+    --gear-width: 44px;
+    --gear-height: 50px;
   }
 }

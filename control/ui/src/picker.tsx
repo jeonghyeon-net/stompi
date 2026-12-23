@@ -286,13 +286,13 @@ export function Picker(properties: {
             <div class="long" ref={list}>
               <For each={parts()} fallback={<Things of={shown()} />}>
                 {({ title, of }) => (
-                  <>
+                  <section>
                     <h3>{title}</h3>
                     <Show when={title === yours}>
                       <More />
                     </Show>
                     <Things of={of} />
-                  </>
+                  </section>
                 )}
               </For>
               <Show when={!shown().length}>

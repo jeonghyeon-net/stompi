@@ -1,5 +1,7 @@
 /* What is in it is as large as fits, and stands on the ground of it. */
 .gear {
+  --gear-width: 100cqw;
+  --gear-height: 100cqh;
   container-type: size;
   display: grid;
   grid-template: 100% / 100%;
@@ -8,7 +10,7 @@
 
 .front {
   position: relative;
-  width: min(100cqw, calc(100cqh * var(--ratio)));
+  width: min(var(--gear-width), calc(var(--gear-height) * var(--ratio)));
   aspect-ratio: var(--ratio);
   pointer-events: none;
 }
@@ -166,6 +168,10 @@
 .hung .gear {
   width: calc(var(--tall) * var(--part) * var(--ratio));
   height: calc(var(--tall) * var(--part));
+}
+
+.hung .front {
+  width: 100%;
 }
 
 /* At the end of the cable */

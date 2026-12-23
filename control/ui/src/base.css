@@ -642,11 +642,14 @@ nav .dot {
   color: var(--accent);
 }
 
+/* Its size is told, not measured: a row that comes into sight has not measured anything yet. */
 .row .photo,
 .row .gear {
+  --gear-width: 60px;
+  --gear-height: 60px;
   flex: none;
-  width: 60px;
-  height: 60px;
+  width: var(--gear-width);
+  height: var(--gear-height);
   place-items: center;
 }
 
