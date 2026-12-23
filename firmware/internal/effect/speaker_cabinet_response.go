@@ -60,7 +60,7 @@ type microphoneResponse struct {
 	power    float32 // of a guitar, after it
 }
 
-// wave is a sound that comes from one place, as it is at one frequency after another.
+// ripple is a sound that comes from one place, as it is at one frequency after another.
 type ripple struct{ now, step complex64 }
 
 // newRipple makes a wave that comes after so many seconds and loses some of
@@ -84,14 +84,14 @@ func (r *microphoneResponse) radiate(point int) {
 	radius, capsule := boxes[r.box].radius, &capsules[r.capsule]
 	tilt, around := math.Sincos(float64(r.angle) * math.Pi / 180)
 	turned, straight := float32(tilt), float32(around)
-	cap := 0.22 * radius
+	dome := 0.22 * radius
 	ring := (float32(point/corners) + 0.5) / rings * radius
 	sine, cosine := math.Sincos((float64(point%corners) + 0.5) / corners * math.Pi)
-	out, depth := max(ring-cap, 0), -0.45*radius
+	out, depth := max(ring-dome, 0), -0.45*radius
 	if out > 0 {
-		depth *= 1 - out/(radius-cap)
+		depth *= 1 - out/(radius-dome)
 	} else {
-		depth += 0.18 * radius * (1 - ring*ring/(cap*cap))
+		depth += 0.18 * radius * (1 - ring*ring/(dome*dome))
 	}
 	// turning takes the front of the microphone towards the rim
 	x := ring*float32(cosine) - radius*signal.Exp2(0.75*signal.Log2(r.position+1e-6)) - 3*turned
@@ -100,9 +100,9 @@ func (r *microphoneResponse) radiate(point int) {
 	front := (x*turned - z*straight) / way
 	level := ring / (radius * rings * corners / 2) / way
 	slope := level * (1 - capsule.round) * front
-	aside, dull, rim := capsule.beam*(1-front), radius/13, 2*(radius-cap)-out
-	first := newRipple(1, way/speed+out/120000, 1.1*dull*out/(radius-cap)+aside, coneWidth)
-	second := newRipple(-0.8, way/speed+rim/60000, 0.66*dull*rim/(radius-cap)+aside, coneWidth)
+	aside, dull, rim := capsule.beam*(1-front), radius/13, 2*(radius-dome)-out
+	first := newRipple(1, way/speed+out/120000, 1.1*dull*out/(radius-dome)+aside, coneWidth)
+	second := newRipple(-0.8, way/speed+rim/60000, 0.66*dull*rim/(radius-dome)+aside, coneWidth)
 	level = level*capsule.round + slope
 	slope *= speed / (2 * math.Pi * coneWidth) / way
 	for bin := range coneBins {
@@ -186,7 +186,7 @@ func (r *microphoneResponse) loud(bin int) float32 {
 
 func powerOf(v complex64) float32 { return real(v)*real(v) + imag(v)*imag(v) }
 
-// places are where the bins are in a table.
+// places are where the bins are in a graph.
 var places = func() (all [signal.Bins]float32) {
 	for bin := range all {
 		all[bin] = 12 * signal.Log2(max(float32(bin), 0.5)*binWidth/40)
@@ -194,7 +194,7 @@ var places = func() (all [signal.Bins]float32) {
 	return all
 }()
 
-// at is how loud a table is at a bin. Below its first entry it falls by 24 dB an octave.
+// at is how loud a graph is at a bin. Below its first entry it falls by 24 dB an octave.
 func (t *graph) at(bin int) float32 {
 	place := places[bin]
 	if place < 0 {
