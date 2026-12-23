@@ -92,14 +92,20 @@ export function createSorting(list: {
     setLifted();
     if (!moved() && !list.held) list.menu?.(now.item, box);
   };
-  /** Lifts an item, or shows what can be done with it where it stands. */
-  const lift = (item: number, { currentTarget: element, pointerId }: Pick<Touch, "currentTarget" | "pointerId">) => {
+  /** Lifts an item that is held, or that a mouse has begun to move. */
+  const lift = (
+    item: number,
+    { currentTarget: element, pointerId }: Pick<Touch, "currentTarget" | "pointerId">,
+    moves = false,
+  ) => {
+    clearTimeout(timer);
+    if (lifted()) return;
     const { left: x, top: y } = start;
     still = false;
     element.setPointerCapture(pointerId);
     knock(20);
     box = element.getBoundingClientRect();
-    setMoved(false);
+    setMoved(moves);
     setOut(false);
     setLifted({ item, to: list.items().indexOf(item), x, y, loose: true });
     list.held?.(item, box);
@@ -145,7 +151,7 @@ export function createSorting(list: {
         finger = { x: event.clientX, y: event.clientY };
         if (!down || Math.hypot(finger.x - start.x, finger.y - start.y) < (moved() && lifted() ? 0 : 9)) return;
         // a mouse has nothing to scroll by that way
-        if (!lifted() && down === "mouse" && !list.fixed?.()) lift(item, event);
+        if (!lifted() && down === "mouse" && !list.fixed?.()) lift(item, event, true);
         if (lifted()) {
           setMoved(true);
           return follow();

@@ -8,6 +8,9 @@ export const neuralAmpModeler = "neural-amp-modeler";
 export const response = "impulse-response";
 export const responseReverb = "impulse-response-reverb";
 
+/** The names that two lines on the board have no room for. */
+export const brief: Record<string, string> = { "Impulse Response Reverb": "Response Reverb" };
+
 /** What a foot would move, by kind. */
 export const foot: Record<string, string> = { wah: "pedal", bend: "position" };
 

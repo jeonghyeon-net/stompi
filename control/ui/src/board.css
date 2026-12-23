@@ -588,15 +588,31 @@ body:has(.toast) .hint {
     min-width: 92px;
   }
 
-  /* As high for every chain, so that nothing below it moves */
-  .board:not(:has(> header.live)) > .blocks {
-    height: 43cqh;
-  }
-
   .blocks {
     grid-area: chain;
     margin: 0;
     padding-bottom: 32px;
+  }
+
+  /*
+   * As high as its rows need, with as much room above as below. What it leaves goes to the panel, until that has all it can
+   * use. The size of the gear is for the most that the chain can have, so that it stays the same.
+   */
+  .board:not(:has(> .live)) > .blocks {
+    --most: 44cqh;
+    --air: 76px;
+    --room: clamp(min(var(--chain) + var(--air), var(--most)), 100cqh - 690px, var(--most));
+    height: var(--room);
+  }
+
+  .board:not(:has(> .live)) > .blocks > .full {
+    inset: 0 0 auto;
+    height: var(--most);
+  }
+
+  .board:not(:has(> .live)) > .blocks > .run {
+    --left: calc(var(--room) - var(--chain));
+    margin-top: max(8px, min(var(--left) / 2, var(--left) - 38px));
   }
 
   .hint {
@@ -650,9 +666,10 @@ body:has(.toast) .hint {
   }
 }
 
-@container board (orientation: portrait) or (height < 760px) {
-  .board:not(:has(> header.live)) > .blocks {
-    height: 40cqh;
+@container board (orientation: portrait) or (height < 660px) {
+  .board:not(:has(> .live)) > .blocks {
+    --most: 40cqh;
+    --air: 48px;
   }
 }
 
