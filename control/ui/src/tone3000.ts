@@ -82,10 +82,16 @@ const web: typeof fetch = async (...request) => {
     setSilence(answer.status >= 500 ? resting : "");
     return answer;
   } catch {
-    setSilence("No internet. Tones on the pedal still work.");
+    // its firewall answers in a way that a page may not read
+    setSilence(navigator.onLine ? resting : "No internet. Tones on the pedal still work.");
     throw new Error(silence());
   }
 };
+/** What is in an answer, unless the page of a hotel network answers in its place. */
+const read = (answer: Response) =>
+  answer.json().catch(() => {
+    throw new Error(resting);
+  });
 /** Tries whether TONE3000 is there again. */
 export const reach = () => call("/tones/trending").catch(() => undefined);
 addEventListener("online", () => silence() && reach());
@@ -101,7 +107,7 @@ const keep = (next?: Session) => {
 export const signedIn = () => !!session();
 export const signOut = () => keep();
 
-const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+export const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const form = (path: string, values: Record<string, string>) =>
   web(`${api}/oauth/${path}`, { method: "POST", body: new URLSearchParams({ client_id: client, ...values }) });
 const accept = (session: { access_token: string; refresh_token: string; expires_in: number }) =>
@@ -130,19 +136,25 @@ export async function signIn(show: (code: Code) => void, signal: AbortSignal) {
 }
 
 let renewing: Promise<void> | undefined;
+/** Gets another key. The account ends only when TONE3000 says so, not when it is out of reach. */
+export function renew() {
+  renewing ??= (async () => {
+    const answer = await form("token", { grant_type: "refresh_token", refresh_token: session()?.refresh ?? "" });
+    if (answer.ok) accept(await read(answer));
+    else if (answer.status === 400 || answer.status === 401) keep();
+    else throw new Error(resting);
+  })().finally(() => {
+    renewing = undefined;
+  });
+  return renewing;
+}
 /** The key to TONE3000 for the next minutes. */
 export async function token() {
   const last = session();
-  if (last && last.until < Date.now() + 5 * 60_000) {
-    renewing ??= (async () => {
-      const answer = await form("token", { grant_type: "refresh_token", refresh_token: last.refresh });
-      if (answer.ok) accept(await answer.json());
-      else if (answer.status < 500 && answer.status !== 429) keep();
-    })().finally(() => {
-      renewing = undefined;
+  if (last && last.until < Date.now() + 5 * 60_000)
+    await renew().catch((problem) => {
+      if (last.until < Date.now()) throw problem;
     });
-    await renewing;
-  }
   const now = session();
   if (!now) throw new Error("Sign in to TONE3000 first.");
   return now.access;
@@ -165,10 +177,7 @@ async function call<Answer>(path: string, method = "GET", body?: unknown): Promi
     throw new Error(problem?.message ?? problem?.error ?? `TONE3000 answers ${answer.status}.`);
   }
   if (answer.status === 204) return undefined as Answer;
-  // the page of a hotel network answers too
-  return answer.json().catch(() => {
-    throw new Error(resting);
-  });
+  return read(answer);
 }
 
 // The same question within five minutes gets the same answer, for the limits of the API.

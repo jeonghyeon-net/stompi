@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/clock"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
@@ -70,7 +71,7 @@ func (r *Rig) Fetch(context context.Context, request *proto.FetchRequest) (*empt
 	}
 	defer answer.Body.Close()
 	if answer.StatusCode != http.StatusOK {
-		return service.Answer(errors.New(answer.Status))
+		return nil, refusal(answer)
 	}
 	var data []byte
 	err = r.write(name+unfinished, gently{answer.Body, r})
@@ -95,6 +96,25 @@ func (r *Rig) Fetch(context context.Context, request *proto.FetchRequest) (*empt
 	defer r.mu.Unlock()
 	r.replace(request.File, &proto.File{Folder: request.File.Folder, Name: request.File.Name, Size: uint32(len(data)), Source: request.File.Source})
 	return service.Answer(nil)
+}
+
+// refusal says why a file did not come. The app knows what to do when the token is not
+// taken, and when too many requests came from this network: it asks again.
+func refusal(answer *http.Response) error {
+	text, _ := io.ReadAll(io.LimitReader(answer.Body, 200))
+	firewall := answer.Header.Get("X-Vercel-Mitigated") // which forbids more requests for a while
+	log.Printf("rig: %s answers %d, firewall %q: %q", answer.Request.URL.Host, answer.StatusCode, firewall, text)
+	switch {
+	case answer.StatusCode == http.StatusUnauthorized:
+		return connect.NewError(connect.CodePermissionDenied, "sign in to TONE3000 again")
+	case answer.StatusCode == http.StatusTooManyRequests || firewall != "":
+		return connect.NewError(connect.CodeResourceExhausted, "too many requests to TONE3000: try again in a few minutes")
+	case answer.StatusCode == http.StatusForbidden:
+		return connect.NewError(connect.CodeFailedPrecondition, "this one is not for the pedal, as its creator may keep it private: choose another one")
+	case answer.StatusCode == http.StatusNotFound || answer.StatusCode == http.StatusGone:
+		return connect.NewError(connect.CodeFailedPrecondition, "this one is no longer on TONE3000: choose another one")
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, "TONE3000 does not answer now: try again in a few minutes")
 }
 
 // unfinished ends the name of a file that is still being written.

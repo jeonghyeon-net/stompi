@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/jeonghyeon-net/go-raspi5/kv"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
@@ -313,6 +314,37 @@ func TestFiles(t *testing.T) {
 	ok(rig.Recover(context, nil))
 	if chain := rig.state.Get().Chain; chain[0].Kind != "level" || chain[1].File != "b.wav" {
 		t.Errorf("the board that was not saved is %v", chain)
+	}
+}
+
+// No status of the web comes to the player. The app asks again by itself for what only
+// needs another token or some time, which the firewall of TONE3000 says with a 403 too.
+func TestRefusals(t *testing.T) {
+	rig, _, _ := open(t, t.TempDir())
+	for _, test := range []struct {
+		status   int
+		firewall string
+		code     connect.Code
+	}{
+		{status: 401, code: connect.CodePermissionDenied},
+		{status: 403, code: connect.CodeFailedPrecondition},
+		{status: 403, firewall: "deny", code: connect.CodeResourceExhausted},
+		{status: 404, code: connect.CodeFailedPrecondition},
+		{status: 410, code: connect.CodeFailedPrecondition},
+		{status: 429, code: connect.CodeResourceExhausted},
+		{status: 503, code: connect.CodeFailedPrecondition},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			if test.firewall != "" {
+				writer.Header().Set("X-Vercel-Mitigated", test.firewall)
+			}
+			http.Error(writer, "Forbidden", test.status)
+		}))
+		_, err := rig.Fetch(context.Background(), &proto.FetchRequest{File: &proto.File{Folder: "models", Name: "a.nam"}, Url: server.URL})
+		server.Close()
+		if err == nil || connect.CodeOf(err) != test.code || strings.Contains(err.Error(), "Forbidden") {
+			t.Errorf("%d %s: %v", test.status, test.firewall, err)
+		}
 	}
 }
 

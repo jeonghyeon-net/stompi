@@ -356,7 +356,7 @@ function Models(properties: { tone: Tone; found: (all: Model[]) => void; again: 
     for (const [index, model] of wanted.entries()) {
       if (index && !getting()) return;
       setGetting({ at: index + 1, of: wanted.length });
-      if (!(await download(tone(), model, false))) break;
+      if (!(await download(tone(), model, false, () => !!getting()))) break;
     }
     setGetting();
   };

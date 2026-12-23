@@ -1,8 +1,10 @@
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { createEffect, createRoot, createSignal, on, untrack } from "solid-js";
 import { boxPlace } from "./boxes";
 import { prefer } from "./favorites";
 import { treadle, trod } from "./feet";
-import type { Block, File } from "./gen/rig_pb";
+import type { Block, File, FileSchema } from "./gen/rig_pb";
 import { doing, heir, inherits, quietly, type Step, settled, waits } from "./history";
 import { setJoining, setTab } from "./layers";
 import { called, plays } from "./look";
@@ -10,7 +12,7 @@ import { flow } from "./names";
 import { bare, parted, player, shelf } from "./packs";
 import { until } from "./sorting";
 import { act, group, kind, library, parting, partNow, rig, rigState, say, time, toast, told, wifiState } from "./state";
-import { type Creator, getModel, type Model, type Tone, token } from "./tone3000";
+import { type Creator, getModel, type Model, renew, sleep, type Tone, token } from "./tone3000";
 import { chain, darkly, turn, value } from "./turn";
 
 /** What TONE3000 has: how people call it, where the pedal keeps it, and how its files end. */
@@ -362,8 +364,36 @@ function fileName(tone: Tone, model: Model) {
 /** Says that a tone is there, and leads to where it can be played. */
 export const offer = (text: string, tone: string) => say(text, () => lead(tone), "Add it");
 
+const patience = 3 * 60_000;
+/**
+ * Has the pedal get a file from TONE3000, and tells whether it did. A token that is not taken is renewed once. The
+ * firewall there lets only so many come from one network at a time: the pedal asks again as long as that is wanted.
+ */
+async function obtain(file: MessageInitShape<typeof FileSchema>, url: string, wanted = () => true) {
+  const end = Date.now() + patience;
+  for (let renewed = false, waits = false; wanted(); ) {
+    try {
+      await rig.fetch({ file, url, token: await token(), time: time() });
+      return true;
+    } catch (problem) {
+      const { code, rawMessage } = ConnectError.from(problem);
+      if (code === Code.PermissionDenied && !renewed) {
+        renewed = true;
+        await renew();
+      } else if (code === Code.ResourceExhausted && Date.now() < end) {
+        if (!waits) say("TONE3000 is busy. The pedal tries again by itself.");
+        waits = true;
+        for (let second = 0; second < 15 && wanted(); second++) await sleep(1000);
+      } else if (code === Code.PermissionDenied || code === Code.ResourceExhausted)
+        throw new ConnectError(rawMessage, Code.FailedPrecondition); // in words for the player
+      else throw problem;
+    }
+  }
+  return false;
+}
+
 /** Has the pedal get a model from TONE3000, and plays it if the place that waited for it still does. */
-export async function download(tone: Tone, model: Model, now = true) {
+export async function download(tone: Tone, model: Model, now = true, wanted?: () => boolean) {
   const folder = formats[tone.format]?.folder;
   if (!folder) return say(unplayable(tone));
   const where = waiting();
@@ -388,7 +418,10 @@ export async function download(tone: Tone, model: Model, now = true) {
       url: tone.url,
     },
   };
-  const done = await act(async () => rig.fetch({ file, url: model.model_url, token: await token(), time: time() }));
+  let done = false;
+  await act(async () => {
+    done = await obtain(file, model.model_url, wanted);
+  });
   setArriving(arriving().filter((id) => id !== model.id));
   if (done && tone.is_favorite) prefer(`${folder}/${tone.id}`);
   if (!done || !now) return done;
@@ -402,7 +435,7 @@ export const again = (file: File) =>
   act(async () => {
     if (!file.source) return;
     const model = await getModel(file.source.model);
-    await rig.fetch({ file, url: model.model_url, token: await token(), time: time() });
+    await obtain(file, model.model_url);
     say(`“${file.name}” is up to date.`);
   });
 
