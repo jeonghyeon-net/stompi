@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "polyphonic-octave", Title: "Octave Organ", Group: "pitch",
 		About: "Octaves of whole chords, like an organ",
 		New:   newPolyphonicOctave, Parameters: []Parameter{
-			percentKnob("dry", "Dry", 0, 20),
+			percentKnob("dry", "Dry", 0, 25),
 			percentKnob("sub-octave", "One down", 0, 60),
 			percentKnob("up", "One up", 0, 48),
 			percentKnob("up2", "Two up", 0, 45),
@@ -60,6 +60,6 @@ func (o *polyphonicOctave) Process(samples, knobs []float32, _ *Context) {
 		o.swell += 0.02 * (swell*swell - o.swell)
 		output, _, _ = o.tone[0].Process(o.swell * output)
 		output, _, _ = o.tone[1].Process(output)
-		samples[i] = o.dry.Next(knobs[0]/80)*in + output
+		samples[i] = o.dry.Next(knobs[0]/100)*in + output
 	}
 }

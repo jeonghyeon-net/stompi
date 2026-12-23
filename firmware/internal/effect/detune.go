@@ -83,6 +83,8 @@ func (p *player) next(sample, cents, late float32) float32 {
 func (d *detune) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	wet, dry := even(knobs[4])
 	dry = float32(math.Sqrt(float64(dry)))
+	even := 1 - 0.15*wet // three are louder than one
+	wet, dry = even*wet, even*dry
 	for i := range left {
 		w, n := d.wet.Next(wet), d.dry.Next(dry)
 		dark := d.players[0].next(left[i], -knobs[0], knobs[2]*Rate/1000)
