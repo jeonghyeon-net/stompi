@@ -4,11 +4,11 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "ducking", Title: "Ducking Delay", Group: "delay",
-		About: "Repeats that step back while you play",
-		New:   newDucking, Parameters: echoKnobs(380, 45, 32, cutKnobs(80, 7000,
-			percentKnob("duck", "Duck", 0, 80),
-			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -54, Max: -12, Default: -32},
-			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 250, Log: true},
+		About: "Waits while you play, then floods the gap with repeats",
+		New:   newDucking, Parameters: echoKnobs(310, 75, 55, cutKnobs(80, 7000,
+			percentKnob("duck", "Duck", 0, 90),
+			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -54, Max: -12, Default: -22},
+			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 180, Log: true},
 		)...)})
 }
 
@@ -60,7 +60,7 @@ func (d *ducking) play(sides [][]float32, knobs []float32, context *Context) {
 			d.down += release * (over - d.down)
 		}
 		duck, back := 1-d.duck.Next(depth)*d.down, d.back()
-		dry, wet := d.dry.Next(d.dryTo), d.wet.Next(d.wetTo)
+		dry, wet := d.dry.Next(d.dryTo), 1.1*d.wet.Next(d.wetTo)
 		for s, samples := range sides {
 			y := d.head[s].read(d.lines[s])
 			d.lines[s].Write(signal.Bound(d.cuts[s].cut(samples[i] + back*y)))

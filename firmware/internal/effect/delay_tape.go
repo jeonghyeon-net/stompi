@@ -3,16 +3,16 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(380, 40, 32, cutKnobs(80, 7000,
+	parameters := echoKnobs(480, 66, 56, cutKnobs(100, 5000,
 		switchKnob("heads", "Heads", 0, "one", "halves", "gallop", "thirds", "quarters"),
-		percentKnob("wow", "Wow", 0, 22),
-		percentKnob("flutter", "Flutter", 0, 20),
-		percentKnob("age", "Age", 0, 30),
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Min: -6, Max: 24, Default: 4},
+		percentKnob("wow", "Wow", 0, 45),
+		percentKnob("flutter", "Flutter", 0, 40),
+		percentKnob("age", "Age", 0, 40),
+		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Min: -6, Max: 36, Default: 18},
 	)...)
 	parameters[2].Max = 120 // past 100 it sings on its own
 	register(&Kind{Name: "tape", Title: "Tape Echo", Group: "delay",
-		About: "Up to four heads, wow, flutter and worn tape",
+		About: "Fat, saturated repeats that waver on worn tape",
 		New:   newTape, Parameters: parameters})
 }
 
@@ -28,6 +28,9 @@ var (
 		{0.5, 0, 0.5, 0, 0.5, 0.5},
 	}
 )
+
+// tapeFull is the level at which the tape is full: each pass squeezes a repeat more.
+const tapeFull = 0.35
 
 // tape is a loop of tape past up to four heads. Its speed wanders and
 // flutters, and the tape saturates; an old one is dull and drops out.
@@ -50,7 +53,7 @@ type tape struct {
 
 func newTape() Block {
 	tape := &tape{line: newLine(1), drift: drift{seed: 1}, drops: drift{seed: 7}, preamplifier: newPreamplifier(0.2)}
-	tape.bump.Set(signal.Bell.At(95, 0.9, 2.5))
+	tape.bump.Set(signal.Bell.At(130, 0.8, 5))
 	return tape
 }
 
@@ -61,7 +64,7 @@ func (t *tape) Process(samples, knobs []float32, context *Context) {
 	t.tune(knobs[4], knobs[5])
 	heads := &playing[choice(knobs[6], len(playing))]
 	wow, flutter, age := knobs[7]/100, knobs[8]/100, knobs[9]/100
-	frequency := t.age.next(14000 * signal.Exp2(-3.3*age))
+	frequency := t.age.next(14000 * signal.Exp2(-4*age))
 	for i := range t.dull {
 		t.dull[i].Tune(frequency)
 	}
@@ -74,7 +77,7 @@ func (t *tape) Process(samples, knobs []float32, context *Context) {
 		// must not outrun
 		bend := min(0.12*at, 0.024*Rate) * wowed * wowed * (1 + 0.6*signal.Sine(t.slow.Next(0.55)) + 0.4*t.drift.next())
 		shake := fluttered * fluttered * (1 + signal.Sine(t.fast.Next(6.7)))
-		bend += min(0.02*at, 0.0009*Rate) * shake
+		bend += min(0.02*at, 0.0014*Rate) * shake
 		var output, loop float32
 		for h := range t.heads {
 			if g := t.heads[h].Next(heads[h]); g > 1e-4 {
@@ -84,9 +87,9 @@ func (t *tape) Process(samples, knobs []float32, context *Context) {
 			}
 		}
 		drop := t.drops.next()
-		output *= (1 - 0.6*t.worn.Next(age)*max(drop-0.1, 0)) * (1 - 0.35*shake)
+		output *= (1 - 0.95*t.worn.Next(age)*max(drop-0.1, 0)) * (1 - 0.35*shake)
 
-		s := 0.6 * signal.Tanh(t.cut(driven[i]+t.back()*loop)/0.6)
+		s := tapeFull * signal.Tanh(t.cut(driven[i]+t.back()*loop)/tapeFull)
 		for i := range t.dull {
 			s, _ = t.dull[i].Process(s)
 		}
@@ -95,7 +98,7 @@ func (t *tape) Process(samples, knobs []float32, context *Context) {
 	}
 	signal.Filter(out, &t.bump)
 	for i, y := range out {
-		samples[i] = t.mix(samples[i], t.still.Process(y))
+		samples[i] = t.mix(samples[i], 0.75*t.still.Process(y))
 	}
 	t.update(len(samples))
 }

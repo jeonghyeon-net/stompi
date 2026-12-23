@@ -3,16 +3,16 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(330, 55, 32,
+	parameters := echoKnobs(300, 70, 58,
 		Parameter{Name: "distance", Title: "Distance", Unit: "%", Min: 20, Max: 100, Default: 60},
-		percentKnob("wobble", "Wobble", 0, 45),
-		percentKnob("oil", "Oil", 0, 45),
-		Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 500, Max: 6000, Default: 2000, Log: true},
+		percentKnob("wobble", "Wobble", 0, 75),
+		percentKnob("oil", "Oil", 0, 65),
+		Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 350, Max: 6000, Default: 1000, Log: true},
 	)
 	parameters[0].Min, parameters[0].Max = 100, 1000
 	parameters[0].Title = "Turn"
 	register(&Kind{Name: "oil-can", Title: "Oil Can Echo", Group: "delay",
-		About: "Murky, wobbling echoes from a disc in oil",
+		About: "Murky, seasick echoes that warble on a disc in oil",
 		New:   newOilCan, Parameters: parameters})
 }
 
@@ -39,7 +39,7 @@ type oilCan struct {
 
 func newOilCan() Block {
 	can := &oilCan{line: newLine(1), belt: drift{seed: 11}, preamplifier: newPreamplifier(0.15)}
-	can.thin.Tune(130, 0.7)
+	can.thin.Tune(180, 0.7)
 	for i, milliseconds := range [3]float32{4.3, 7.1, 11.9} {
 		frames := int(milliseconds * Rate / 1000)
 		can.leak[i] = signal.NewLine(frames)
@@ -57,7 +57,7 @@ func (o *oilCan) Process(samples, knobs []float32, context *Context) {
 	if o.wiper.Value == 0 {
 		o.wiper.Value = distance
 	}
-	o.dull.Tune(o.tone.next(knobs[7]), 0.6)
+	o.dull.Tune(o.tone.next(knobs[7]), 1.6)
 	o.charge.Tune(9000 * signal.Exp2(-2.6*oil))
 	driven := o.preamplifier.drive(samples, 2)
 	bend := 0.0062 * knobs[5] * knobs[5] / 10000 // of a turn, at most a semitone and a half
@@ -78,7 +78,7 @@ func (o *oilCan) Process(samples, knobs []float32, context *Context) {
 		o.line.Write(0.7 * signal.Tanh(charge/0.7))
 		output, _, _ = o.dull.Process(output)
 		_, _, output = o.thin.Process(output)
-		samples[i] = o.mix(in, 1.25*output)
+		samples[i] = o.mix(in, 1.05*output)
 	}
 	o.update(len(samples))
 }

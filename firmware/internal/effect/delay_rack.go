@@ -3,15 +3,15 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(420, 35, 32, cutKnobs(120, 12000,
+	parameters := echoKnobs(290, 55, 54, cutKnobs(250, 16000,
 		switchKnob("wave", "Wave", 0, "triangle", "square", "random", "touch"),
-		Parameter{Name: "rate", Title: "Rate", Unit: "Hz", Min: 0.1, Max: 10, Default: 0.8, Log: true}.with("wave", 0, 1, 2),
-		percentKnob("depth", "Depth", 0, 45),
+		Parameter{Name: "rate", Title: "Rate", Unit: "Hz", Min: 0.1, Max: 10, Default: 0.7, Log: true}.with("wave", 0, 1, 2),
+		percentKnob("depth", "Depth", 0, 65),
 		percentKnob("spread", "Spread", 0, 100),
 	)...)
 	parameters[0].Min = 5
 	register(&Kind{Name: "rack-delay", Title: "Rack Delay", Group: "delay",
-		About: "Crisp, wide repeats that sway, from a studio rack",
+		About: "Glassy repeats that shimmer as a chorus, from a studio rack",
 		New:   func() Block { return wide(newRackDelay()) }, Parameters: parameters})
 }
 
@@ -19,7 +19,8 @@ func init() {
 // by how hard one plays, which bends each repeat a little further out of tune. The
 // square and the random wave move its clock: what was written at one speed and is
 // read at another is out of tune by a step, until all of it has been read. The sides
-// go against each other.
+// go against each other, and each jack plays some of the other side: together they
+// shimmer. Its converters are all glass.
 type rackDelay struct {
 	echo
 	cuts       [2]cuts
@@ -34,13 +35,14 @@ type rackDelay struct {
 	speed      float32       // of the clock now, from -1 to 1
 	bend       [2]float32    // frames
 	air        [2]signal.Section
+	over       signal.Smooth // from each side to the other
 }
 
 func newRackDelay() *rackDelay {
-	rack := &rackDelay{lines: [2]*signal.Delay{newLine(1), newLine(1)}, clock: newLine(1), oscillator: newOscillator(0.8), chance: drift{seed: 21}}
+	rack := &rackDelay{lines: [2]*signal.Delay{newLine(1), newLine(1)}, clock: newLine(1), oscillator: newOscillator(0.7), chance: drift{seed: 21}}
 	rack.touch.Times(0.005, 0.15)
 	for i := range rack.air {
-		rack.air[i].Set(signal.HighShelf.At(2500, 0.7, 4))
+		rack.air[i].Set(signal.HighShelf.At(2200, 0.7, 8))
 	}
 	return rack
 }
@@ -106,7 +108,9 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 	signal.Filter(wetLeft[:len(left)], &r.air[0])
 	signal.Filter(wetRight[:len(left)], &r.air[1])
 	for i := range left {
-		left[i], right[i] = r.mixStereo(left[i], right[i], 0.95*wetLeft[i], 0.95*wetRight[i])
+		over := r.over.Next(spread)
+		own, other := 0.95-0.25*over, 0.6*over
+		left[i], right[i] = r.mixStereo(left[i], right[i], own*wetLeft[i]+other*wetRight[i], own*wetRight[i]+other*wetLeft[i])
 	}
 	r.update(len(left))
 }

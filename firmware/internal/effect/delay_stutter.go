@@ -8,15 +8,15 @@ import (
 
 func init() {
 	register(&Kind{Name: "stutter", Title: "Stutter", Group: "delay",
-		About: "Catches a moment and repeats it in time",
+		About: "Catches a moment and fires it like a machine gun",
 		New:   newStutter, Parameters: []Parameter{
-			{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 150, Log: true},
+			{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 110, Log: true},
 			sweepSync,
 			switchKnob("mode", "Mode", 0, "repeat", "reverse", "ratchet", "fall"),
-			switchKnob("repeats", "Repeats", 2, "1", "2", "3", "5", "7", "15"),
-			percentKnob("gate", "Gate", 10, 90),
-			percentKnob("fade", "Fade", 0, 15),
-			percentKnob("mix", "Mix", 0, 50),
+			switchKnob("repeats", "Repeats", 3, "1", "2", "3", "5", "7", "15"),
+			percentKnob("gate", "Gate", 10, 75),
+			percentKnob("fade", "Fade", 0, 6),
+			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
 
@@ -78,7 +78,7 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 		n := s.at % s.long
 		output *= s.level * curve(min(float32(max(min(n, s.open-n, s.length-s.at), 0))/edge, 1))
 		s.at++
-		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*output
+		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*signal.Bound(output)
 	}
 }
 
@@ -100,6 +100,7 @@ func (s *stutter) start(length int, knobs []float32) {
 	s.long, s.speed = s.length, 1
 	s.level = float32(math.Pow(1-float64(knobs[5]/100), float64(s.round)))
 	if s.round > 0 {
+		s.level *= 1.5 // it is cut short
 		switch choice(knobs[2], 4) {
 		case 1:
 			s.speed = -1

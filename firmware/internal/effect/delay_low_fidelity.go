@@ -8,11 +8,11 @@ import (
 
 func init() {
 	register(&Kind{Name: "low-fidelity-delay", Title: "Low-Fidelity Delay", Group: "delay",
-		About: "Crushed, wobbling repeats of an old sampler",
-		New:   newLowFidelity, Parameters: echoKnobs(320, 40, 32, cutKnobs(120, 8000,
-			Parameter{Name: "bits", Title: "Bits", Min: 1, Max: 5, Default: 4},
-			Parameter{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 1000, Max: 24000, Default: 8000, Log: true},
-			percentKnob("wow", "Wow", 0, 30),
+		About: "Crunching, wobbling repeats out of a broken toy sampler",
+		New:   newLowFidelity, Parameters: echoKnobs(360, 55, 54, cutKnobs(350, 9000,
+			Parameter{Name: "bits", Title: "Bits", Min: 1, Max: 5, Default: 2},
+			Parameter{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 1000, Max: 24000, Default: 5000, Log: true},
+			percentKnob("wow", "Wow", 0, 50),
 		)...)})
 }
 
@@ -65,7 +65,7 @@ func (f *lowFidelity) Process(samples, knobs []float32, context *Context) {
 		}
 		soft, _, _ = f.soft[1].Process(f.held)
 		f.line.Write(signal.Bound(soft))
-		samples[i] = f.mix(in, f.still.Process(output*(1-min(1.8*max(sway, 0), 1))))
+		samples[i] = f.mix(in, 1.7*f.still.Process(output*(1-min(1.8*max(sway, 0), 1))))
 	}
 	f.update(len(samples))
 }

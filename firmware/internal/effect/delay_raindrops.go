@@ -7,12 +7,12 @@ import (
 )
 
 func init() {
-	parameters := echoKnobs(150, 35, 35,
-		percentKnob("density", "Density", 5, 65),
+	parameters := echoKnobs(140, 45, 58,
+		percentKnob("density", "Density", 5, 75),
 		switchKnob("pitch", "Pitch", 1, "as played", "octaves", "octaves and fifths", "low and high"),
 		Parameter{Name: "size", Title: "Drop size", Unit: "ms", Min: 30, Max: 600, Default: 160, Log: true},
 		percentKnob("scatter", "Scatter", 0, 40),
-		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 600, Max: 12000, Default: 7000, Log: true},
+		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 600, Max: 12000, Default: 9000, Log: true},
 	)
 	parameters[0].Title, parameters[0].Min, parameters[0].Max = "Step", 50, 1000
 	register(&Kind{Name: "raindrops", Title: "Raindrop Delay", Group: "delay",
@@ -78,7 +78,7 @@ func (r *raindrops) ProcessStereo(left, right, knobs []float32, context *Context
 	density := knobs[4] / 100
 	// how many drops sound at once
 	many := min(density*knobs[6]*Rate/1000/r.time, float32(len(r.drops)))
-	loud := 3.6 * signal.Exp2(-0.35*signal.Log2(max(many, 0.15)))
+	loud := 4.6 * signal.Exp2(-0.35*signal.Log2(max(many, 0.15)))
 	for i := range left {
 		if r.wait--; r.wait <= 0 {
 			r.wait += r.time

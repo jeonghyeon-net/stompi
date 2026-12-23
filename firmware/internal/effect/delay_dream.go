@@ -4,11 +4,11 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "dream", Title: "Dream Delay", Group: "delay",
-		About: "Repeats that blur into a soft cloud",
-		New:   func() Block { return wide(newDream()) }, Parameters: echoKnobs(520, 45, 32, cutKnobs(150, 4500,
-			percentKnob("diffusion", "Diffusion", 0, 60),
+		About: "Repeats without edges that swim and blur into a cloud",
+		New:   func() Block { return wide(newDream()) }, Parameters: echoKnobs(620, 70, 60, cutKnobs(150, 3500,
+			percentKnob("diffusion", "Diffusion", 0, 85),
 			sweepRate(0.05, 6, 0.4),
-			percentKnob("depth", "Depth", 0, 35),
+			percentKnob("depth", "Depth", 0, 60),
 		)...)})
 }
 

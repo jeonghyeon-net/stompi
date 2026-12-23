@@ -6,11 +6,11 @@ func init() {
 	register(&Kind{Name: "tape-loop", Title: "Tape Loop", Group: "delay",
 		About: "Two recorders and a long tape: what you play comes back in layers",
 		New:   func() Block { return wide(newTapeLoop()) }, Parameters: []Parameter{
-			secondsKnob("time", "Length", 0.5, longestTape, 3.6),
+			secondsKnob("time", "Length", 0.5, longestTape, 2.8),
 			switchKnob("bars", "Bars", 0, "free", "half", "one", "two"),
 			percentKnob("feedback", "Layers", 0, 75),
-			percentKnob("mix", "Mix", 0, 42),
-			percentKnob("wear", "Wear", 0, 35),
+			percentKnob("mix", "Mix", 0, 50),
+			percentKnob("wear", "Wear", 0, 45),
 			percentKnob("width", "Width", 0, 60),
 			switchKnob("record", "Record", 0, "on", "hold").live(),
 		}})

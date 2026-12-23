@@ -4,9 +4,9 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "reverse", Title: "Reverse Delay", Group: "delay",
-		About:      "Phrases that come back backwards",
+		About:      "Phrases that rush back at you backwards",
 		New:        newReverse,
-		Parameters: echoKnobs(600, 25, 40, cutKnobs(80, 7000, percentKnob("swell", "Swell", 0, 30))...)})
+		Parameters: echoKnobs(750, 30, 68, cutKnobs(60, 9000, percentKnob("swell", "Swell", 0, 25))...)})
 }
 
 // reverse plays each stretch of the sound backwards once it is over. Two heads

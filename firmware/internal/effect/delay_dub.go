@@ -3,17 +3,17 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(375, 68, 35,
-		Parameter{Name: "filter", Title: "Filter", Unit: "Hz", Min: 70, Max: 3000, Default: 320, Log: true},
-		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 700, Max: 9000, Default: 3000, Log: true},
-		percentKnob("splash", "Splash", 0, 55),
-		Parameter{Name: "throw", Title: "Throw", Unit: "ms", Min: 30, Max: 1000, Default: 140, Log: true},
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 30, Default: 10},
+	parameters := echoKnobs(375, 88, 58,
+		Parameter{Name: "filter", Title: "Filter", Unit: "Hz", Min: 70, Max: 5000, Default: 450, Log: true},
+		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 700, Max: 9000, Default: 4000, Log: true},
+		percentKnob("splash", "Splash", 0, 70),
+		Parameter{Name: "throw", Title: "Throw", Unit: "ms", Min: 30, Max: 1000, Default: 220, Log: true},
+		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 36, Default: 14},
 	)
 	parameters[0].Min = 80
 	parameters[2].Max = 120 // past 100 it sings on its own
 	register(&Kind{Name: "dub-echo", Title: "Dub Echo", Group: "delay",
-		About: "Catches each stroke and throws it into thin, splashing echoes",
+		About: "Throws each stroke into a long train of ever thinner, splashing echoes",
 		New:   newDubEcho, Parameters: parameters})
 }
 

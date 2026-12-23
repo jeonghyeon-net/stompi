@@ -7,21 +7,21 @@ import (
 )
 
 func init() {
-	parameters := echoKnobs(330, 40, 32, cutKnobs(80, 3500,
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 30, Default: 6},
-		sweepRate(0.1, 8, 0.8),
-		percentKnob("depth", "Depth", 0, 30),
+	parameters := echoKnobs(380, 62, 56, cutKnobs(40, 1500,
+		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 36, Default: 8},
+		sweepRate(0.1, 8, 0.6),
+		percentKnob("depth", "Depth", 0, 45),
 	)...)
 	parameters[2].Max = 120 // past 100 it sings on its own
-	parameters[5].Min, parameters[5].Max = 800, 8000
+	parameters[5].Min, parameters[5].Max = 500, 8000
 	register(&Kind{Name: "analog", Title: "Analog Delay", Group: "delay",
-		About: "Dark, warm repeats that melt together",
+		About: "Dark, thick repeats that sink into a warm haze",
 		New:   newAnalog, Parameters: parameters})
 }
 
 // analog is a bucket brigade: a compander squeezes the sound into a chain of
 // capacitors and lets it out again. The longer the time, the slower its clock,
-// and the darker the filters that keep the clock out.
+// and the darker the filters that keep the clock out, while the lows pile up.
 type analog struct {
 	echo
 	cuts
@@ -29,6 +29,8 @@ type analog struct {
 	reel         reel
 	steep        [2]signal.StateVariable
 	press, let   signal.Envelope
+	warm         signal.Section
+	warmed       [MaxFrames]float32
 	oscillator   oscillator
 	depth, bend  signal.Smooth
 	preamplifier preamplifier
@@ -42,6 +44,7 @@ func newAnalog() Block {
 	analog := &analog{line: newLine(1), oscillator: newOscillator(0.8), preamplifier: newPreamplifier(0)}
 	analog.press.Times(0.004, 0.06)
 	analog.let.Times(0.004, 0.06)
+	analog.warm.Set(signal.LowShelf.At(320, 0.7, 6))
 	return analog
 }
 
@@ -56,7 +59,8 @@ func (a *analog) Process(samples, knobs []float32, context *Context) {
 	a.steep[1].Tune(top, 0.6)
 	driven, depth := a.preamplifier.drive(samples, signal.Gain(knobs[6])), knobs[8]*knobs[8]/10000
 	bend := depth * min(0.15*a.reel.at, 0.008*Rate/max(knobs[7], 0.7))
-	for i, in := range samples {
+	wet := a.warmed[:len(samples)]
+	for i := range samples {
 		at := a.reel.next(a.time, 0.2)
 		wave := signal.Sine(a.oscillator.next(knobs[7]))
 		if i%16 == 0 {
@@ -75,7 +79,11 @@ func (a *analog) Process(samples, knobs []float32, context *Context) {
 		s = 1.4 * signal.Tanh(s/(1.4*(a.press.Level+quietest)))
 		a.press.Next(s)
 		a.line.Write(s)
-		samples[i] = a.mix(in, output)
+		wet[i] = output
+	}
+	signal.Filter(wet, &a.warm)
+	for i, y := range wet {
+		samples[i] = a.mix(samples[i], 0.75*y)
 	}
 	a.update(len(samples))
 }

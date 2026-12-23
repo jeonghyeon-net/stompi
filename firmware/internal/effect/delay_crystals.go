@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(420, 40, 30, cutKnobs(150, 4000,
+	parameters := echoKnobs(420, 60, 52, cutKnobs(150, 6000,
 		switchKnob("pitch", "Pitch", 0, "octave up", "fifth up", "octave and fifth", "octave down", "up and down"),
 		switchKnob("direction", "Direction", 0, "reverse", "forward"),
 		Parameter{Name: "grain", Title: "Grain", Unit: "ms", Min: 40, Max: 600, Default: 240, Log: true},

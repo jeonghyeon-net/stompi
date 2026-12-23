@@ -8,11 +8,11 @@ import (
 
 func init() {
 	register(&Kind{Name: "multi-tap", Title: "Multi-Tap Delay", Group: "delay",
-		About: "A rhythm of taps instead of one repeat",
+		About: "A drummer's rhythm of high and low taps instead of one repeat",
 		New:   func() Block { return wide(newMultiTap()) },
-		Parameters: echoKnobs(1000, 25, 30, cutKnobs(80, 8000,
-			switchKnob("pattern", "Pattern", 1, "even", "clave", "gallop", "triplets", "bounce", "rush"),
-			Parameter{Name: "shape", Title: "Shape", Unit: "%", Min: -100, Max: 100, Default: 30},
+		Parameters: echoKnobs(1100, 45, 56, cutKnobs(60, 10000,
+			switchKnob("pattern", "Pattern", 4, "even", "clave", "gallop", "triplets", "bounce", "rush"),
+			Parameter{Name: "shape", Title: "Shape", Unit: "%", Min: -100, Max: 100, Default: 25},
 		)...)})
 }
 
@@ -29,9 +29,10 @@ var patterns = [6][tapped]float32{
 }
 
 // pans are where the taps stand, from 0 on the left to 1 on the right.
-var pans = [tapped]float32{0.1, 0.9, 0.3, 0.7, 0, 1}
+var pans = [tapped]float32{0.25, 0.75, 0.35, 0.65, 0.25, 0.75}
 
-// multiTap plays a rhythm of six taps across the sides. The last one feeds the
+// multiTap plays a rhythm of six taps across the sides, low and high in turns as from two
+// drums. The last one feeds the
 // next round. Its shape is from fading in to fading out.
 type multiTap struct {
 	echo
@@ -40,10 +41,16 @@ type multiTap struct {
 	taps   [tapped]head
 	levels [tapped]signal.Smooth
 	last   head
+	drums  [2][2]signal.OnePole // of the low taps and the high ones, by side
 }
 
 func newMultiTap() *multiTap {
-	return &multiTap{line: newLine(1)}
+	taps := &multiTap{line: newLine(1)}
+	for side := range 2 {
+		taps.drums[0][side].Tune(500)
+		taps.drums[1][side].Tune(1300)
+	}
+	return taps
 }
 
 func (m *multiTap) ProcessStereo(left, right, knobs []float32, context *Context) {
@@ -65,14 +72,20 @@ func (m *multiTap) ProcessStereo(left, right, knobs []float32, context *Context)
 	loud := 1.5 / float32(math.Sqrt(float64(power)))
 	m.last.aim(m.time)
 	for i := range left {
-		var wetLeft, wetRight float32
+		var drums [2][2]float32
 		for j := range m.taps {
 			v := m.levels[j].Next(loud*levels[j]) * m.taps[j].read(m.line)
-			wetRight += pans[j] * v
-			wetLeft += (1 - pans[j]) * v
+			drums[j&1][0] += (1 - pans[j]) * v
+			drums[j&1][1] += pans[j] * v
+		}
+		var wet [2]float32
+		for side := range wet {
+			low, _ := m.drums[0][side].Process(drums[0][side])
+			_, high := m.drums[1][side].Process(drums[1][side])
+			wet[side] = 1.3*low + 0.15*drums[0][side] + 1.7*high + 0.15*drums[1][side]
 		}
 		m.line.Write(signal.Bound(m.cut(0.5*(left[i]+right[i]) + m.back()*m.last.read(m.line))))
-		left[i], right[i] = m.mixStereo(left[i], right[i], wetLeft, wetRight)
+		left[i], right[i] = m.mixStereo(left[i], right[i], wet[0], wet[1])
 	}
 	m.update(len(left))
 }

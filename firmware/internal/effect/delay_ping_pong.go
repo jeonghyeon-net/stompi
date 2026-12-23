@@ -4,24 +4,30 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "ping-pong", Title: "Ping-Pong Delay", Group: "delay",
-		About:      "Repeats that jump from side to side",
+		About:      "Repeats that bounce near and far, from side to side",
 		New:        func() Block { return wide(newPingPong()) },
-		Parameters: echoKnobs(300, 50, 30, cutKnobs(100, 6000, percentKnob("width", "Width", 0, 100))...)})
+		Parameters: echoKnobs(230, 72, 56, cutKnobs(120, 9000, percentKnob("width", "Width", 0, 100))...)})
 }
 
 // pingPong repeats on the left and then on the right. Width is how far the
 // right falls behind the left: from together, in the middle, by way of a
-// gallop, to an even bounce.
+// gallop, to an even bounce. What is on the other side is far away: softer and dull,
+// so that one ear alone hears it bounce too.
 type pingPong struct {
 	echo
 	cuts
 	line              *signal.Delay
 	left, right, last head
 	far               signal.Smooth
+	distant           [2]signal.StateVariable
 }
 
 func newPingPong() *pingPong {
-	return &pingPong{line: newLine(2)}
+	bounce := &pingPong{line: newLine(2)}
+	for i := range bounce.distant {
+		bounce.distant[i].Tune(900, 0.8)
+	}
+	return bounce
 }
 
 func (b *pingPong) ProcessStereo(left, right, knobs []float32, context *Context) {
@@ -35,9 +41,12 @@ func (b *pingPong) ProcessStereo(left, right, knobs []float32, context *Context)
 	b.last.aim(b.time * 2)
 	for i := range left {
 		back, far := b.back(), b.far.Next(width)
-		loud := 1 + 0.41*far // each side alone has to be louder
+		loud := 1 + 0.2*far // each side alone has to be louder
 		wetLeft := loud * b.left.read(b.line)
 		wetRight := loud * b.right.read(b.line) * (1 + far*(back-1))
+		distantLeft, _, _ := b.distant[0].Process(wetLeft)
+		distantRight, _, _ := b.distant[1].Process(wetRight)
+		wetLeft, wetRight = wetLeft+0.55*far*distantRight, wetRight+0.55*far*distantLeft
 		b.line.Write(signal.Bound(b.cut(0.5*(left[i]+right[i]) + back*back*b.last.read(b.line))))
 		left[i], right[i] = b.mixStereo(left[i], right[i], wetLeft, wetRight)
 	}

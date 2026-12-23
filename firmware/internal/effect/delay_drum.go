@@ -7,17 +7,17 @@ import (
 )
 
 func init() {
-	parameters := echoKnobs(300, 58, 32,
+	parameters := echoKnobs(440, 60, 56,
 		switchKnob("mode", "Mode", 0, "repeat", "swell"),
-		percentKnob("first", "Head 1", 0, 55),
-		percentKnob("second", "Head 2", 0, 35),
-		percentKnob("third", "Head 3", 0, 65),
-		percentKnob("fourth", "Head 4", 0, 85),
+		percentKnob("first", "Head 1", 0, 75),
+		percentKnob("second", "Head 2", 0, 0),
+		percentKnob("third", "Head 3", 0, 80),
+		percentKnob("fourth", "Head 4", 0, 60),
 		Parameter{Name: "tone", Title: "Tone", Min: -100, Max: 100, Unit: "%"},
 	)
 	parameters[0].Min, parameters[0].Max, parameters[2].Title = 100, 1200, "Swell"
 	register(&Kind{Name: "drum-echo", Title: "Drum Echo", Group: "delay",
-		About: "Four heads around a magnetic drum, from a gallop to a swell",
+		About: "Hollow echoes that gallop past four heads on a magnetic drum",
 		New:   func() Block { return wide(newDrumEcho()) }, Parameters: parameters})
 }
 
@@ -66,7 +66,7 @@ func (d *drumEcho) ProcessStereo(left, right, knobs []float32, context *Context)
 	if d.asleep(left, right, knobs, context) {
 		return
 	}
-	d.loop.tune(140, 5500)
+	d.loop.tune(260, 5000)
 	var both [MaxFrames]float32
 	for i := range left {
 		both[i] = 0.5 * (left[i] + right[i])

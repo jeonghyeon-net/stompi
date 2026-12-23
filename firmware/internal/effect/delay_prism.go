@@ -9,11 +9,11 @@ import (
 func init() {
 	register(&Kind{Name: "prism-delay", Title: "Prism Delay", Group: "delay",
 		About: "Lows and highs come back one after another, like a waterfall",
-		New:   func() Block { return wide(newPrism()) }, Parameters: echoKnobs(700, 30, 38,
+		New:   func() Block { return wide(newPrism()) }, Parameters: echoKnobs(900, 45, 62,
 			switchKnob("order", "Order", 0, "lows first", "highs first", "middle first", "shuffled"),
-			percentKnob("spread", "Spread", 0, 85),
-			Parameter{Name: "focus", Title: "Focus", Min: 0.7, Max: 12, Default: 3, Log: true},
-			percentKnob("width", "Width", 0, 80),
+			percentKnob("spread", "Spread", 0, 95),
+			Parameter{Name: "focus", Title: "Focus", Min: 0.7, Max: 12, Default: 5, Log: true},
+			percentKnob("width", "Width", 0, 40),
 		)})
 }
 
