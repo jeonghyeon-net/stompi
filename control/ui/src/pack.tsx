@@ -1,4 +1,5 @@
 import { For, Show } from "solid-js";
+import { favorites, prefer } from "./favorites";
 import { gears } from "./filters";
 import type { File } from "./gen/rig_pb";
 import { doing, forgetSteps } from "./history";
@@ -54,8 +55,13 @@ function actions(file: File): Action[] {
   const title = bare(file.name);
   const rename = async (text: string) => {
     const next = clean(text) + file.name.slice(title.length);
+    const [old, now] = [parted(file), parted({ ...file, name: next })];
     const done = await doing(() => act(() => rig.renameFile({ file, name: next })));
     if (done) forgetSteps(); // which know the board by the old name
+    if (done && favorites().includes(old)) {
+      prefer(old, false);
+      prefer(now);
+    }
     return !!done;
   };
   const wrong = (text: string) => {

@@ -252,7 +252,7 @@ async function together(
 /** Searches all architectures, unless one is asked for: TONE3000 takes none to mean A2. */
 export function search(wanted: Search, page: number): Promise<Page<Tone>> {
   if (wanted.format && wanted.format !== "nam") return found({ ...wanted, architecture: "" }, page);
-  if (wanted.architecture) return found(wanted, page);
+  if (wanted.architecture) return found({ ...wanted, format: "nam" }, page); // nothing else has one
   return together(
     ["2", "1", "custom"],
     page,

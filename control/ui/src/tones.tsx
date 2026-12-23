@@ -274,7 +274,7 @@ const Creators = (properties: { named: string }) => (
       {(who: Creator) => (
         <Who
           who={who}
-          line={`${who.tones_count} tones · ${short(who.downloads_count)} downloads`}
+          line={`${who.tones_count} ${who.tones_count === 1 ? "tone" : "tones"} · ${short(who.downloads_count)} downloads`}
           first
           current={wide() && trail()[0] === who}
         />
