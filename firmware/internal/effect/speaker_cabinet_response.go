@@ -6,9 +6,10 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
-// A cabinet and its microphones are measured and modelled in one: how loud each
-// box plays each frequency close to the cone, and what a place in front of the
-// cone makes of that. The fine structure of the boxes is that of impulse responses
+// A cabinet is how loud its box plays each frequency close to the cone, and what a
+// place in front of the cone makes of that. The broad curves of the boxes and of the
+// microphones are drawn, not measured, and lie further apart than those of many real
+// ones. The fine structure of the boxes is that of impulse responses
 // by jesterdyne, tc630, tosha73 and Sadiquecat (freesound.org, CC BY 4.0 and CC0),
 // Jester Dyne Productions (CC0) and Adventure Kid (adventurekid.se, CC BY 4.0). The place is
 // calculated, and the calculation was fitted to those by jesterdyne at the centre and
