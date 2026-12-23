@@ -12,24 +12,31 @@ func init() {
 
 // bitingFuzz is three germanium transistors in a row, the last two in a loop: more
 // gain than any fuzz before it, uneven at every step, and so a snarl in the
-// middles that a pair of transistors does not have.
+// middles that a pair of transistors does not have. The bias of the last gives way with
+// the loudness, so that a soft note is not chopped.
 type bitingFuzz struct {
 	drive
 	coupling, between, dull signal.OnePole
-	snarl, tone             section
+	snarl, body, tone       section
 	gain                    signal.Smooth
+	loud                    touch
 	first, last             uneven
 }
 
 func newBitingFuzz() Block {
-	return &bitingFuzz{coupling: pole(120, 1), between: pole(300, 4), dull: pole(4500, 4)}
+	return &bitingFuzz{coupling: pole(115, 1), between: pole(250, 4), dull: pole(4500, 4), loud: newTouch(0.003, 0.15)}
 }
 
 func (b *bitingFuzz) Process(samples, knobs []float32, _ *Context) {
 	b.snarl.aim(signal.Bell, 1700, 1.6, between(knobs[2], -8, 26))
+	b.body.aim(signal.Bell, 170, 0.7, 4)
 	b.tone.aim(signal.LowPass, turned(knobs[3], 900, 10000), 0.7071, 0)
 	b.part(samples, knobs)
 	b.coupling.HighPass(samples)
+	loud := float32(0)
+	for _, v := range samples {
+		loud = b.loud.next(v)
+	}
 	b.gain.Scale(samples, turned(knobs[0], 17, 90))
 	values := b.up(samples)
 	b.first.process(values, 0.7)
@@ -38,8 +45,8 @@ func (b *bitingFuzz) Process(samples, knobs []float32, _ *Context) {
 	for i := range values {
 		values[i] *= 9
 	}
-	b.last.process(values, -0.05*knobs[1])
+	b.last.process(values, -0.05*knobs[1]*min(0.3+loud/0.03, 1))
 	b.down(samples, values)
-	filtered(samples, &b.snarl, &b.tone)
-	b.join(samples, knobs, -24.2-0.05*(knobs[2]-38)-0.04*(knobs[0]-62))
+	filtered(samples, &b.snarl, &b.body, &b.tone)
+	b.join(samples, knobs, -23.5-0.05*(knobs[2]-38)-0.04*(knobs[0]-62))
 }

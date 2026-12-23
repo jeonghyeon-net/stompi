@@ -4,23 +4,23 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "rodent", Title: "Hard Distortion", Group: "drive",
-		About:      "Hard, thick and growling, darker as the filter turns",
+		About:      "A thick chest and a torn rasp over it, and no middles between them",
 		New:        newRodent,
-		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 55), percentKnob("filter", "Filter", 0, 55), percentKnob("slew", "Slew", 0, 45))})
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 70), percentKnob("filter", "Filter", 0, 45), percentKnob("slew", "Slew", 0, 25))})
 }
 
 // rodent is an old op-amp with far too much gain and diodes to ground, after
 // Yeh's thesis: two legs, from 60 Hz and from 1.5 kHz, feed the gain, and the
 // amplifier's band narrows as the gain rises. It is slow, too: it cannot move
 // faster than its slew rate, which turns fast waves into triangles, the more so
-// the higher the slew knob. The filter closes from bright to dark.
+// the higher the slew knob. Around it are a chest and a rasp, with a hole between them. The filter closes from bright to dark.
 type rodent struct {
 	drive
-	leg1, leg2, width, dull signal.OnePole
-	growl, filter           section
-	gain, slew              signal.Smooth
-	at                      float32
-	clip                    signal.Clip
+	leg1, leg2, width, dull     signal.OnePole
+	growl, hollow, rasp, filter section
+	gain, slew                  signal.Smooth
+	at                          float32
+	clip                        signal.Clip
 }
 
 func newRodent() Block {
@@ -28,7 +28,9 @@ func newRodent() Block {
 }
 
 func (r *rodent) Process(samples, knobs []float32, _ *Context) {
-	r.growl.aim(signal.Bell, 1000, 0.9, 9)
+	r.growl.aim(signal.Bell, 230, 0.7, 8)
+	r.hollow.aim(signal.Bell, 800, 0.9, -14)
+	r.rasp.aim(signal.Bell, 2300, 1, 10)
 	r.filter.aim(signal.LowPass, turned(knobs[1], 14000, 475), 0.6, 0)
 	// the resistance of the gain knob, from 100 Ω to 100 kΩ, over the legs'
 	ohms := turned(knobs[0], 1000, 100e3)
@@ -50,6 +52,6 @@ func (r *rodent) Process(samples, knobs []float32, _ *Context) {
 		values[i] = r.at
 	}
 	r.down(samples, values)
-	filtered(samples, &r.growl, &r.filter)
-	r.join(samples, knobs, -23.8)
+	filtered(samples, &r.growl, &r.hollow, &r.rasp, &r.filter)
+	r.join(samples, knobs, -24.6)
 }

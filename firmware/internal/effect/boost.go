@@ -7,19 +7,20 @@ func init() {
 		About: "Louder and fatter, flat or with a big push in the middles or the top",
 		New:   func() Block { return &boost{} },
 		Parameters: []Parameter{
-			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 24, Default: 6},
+			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 24, Default: 3},
 			switchKnob("voicing", "Voicing", 2, "flat", "treble", "middle"),
 			{Name: "tight", Title: "Low cut", Unit: "Hz", Min: 40, Max: 1000, Default: 40, Log: true},
 		}})
 }
 
-// boosts are the choices of voicing, as the gains in dB of a high shelf from
-// 1.5 kHz, of a wide bell at 420 Hz, of a low shelf to 130 Hz and of all, so that each is about as loud;
-// they glide from one to another.
-var boosts = [3][4]float32{{0, 0, 0, 0}, {18, 0, 0, -6}, {-8, 14, 5.5, -8.5}}
+// boosts are the choices of voicing: the gains in dB of a high shelf from 1.5 kHz, of a
+// wide bell at 420 Hz, of a low shelf to 130 Hz and of all, so that each is as loud as
+// the guitar at 0 dB, how much closer to its bend each is played, and how far off the
+// middle of it; they glide from one to another.
+var boosts = [3][6]float32{{0, 0, 0, 0, 12, 0.65}, {18, 0, 0, -3.5, 6.5, 0.3}, {-6, 14, 5.5, -8.2, 4.8, 0.3}}
 
-// boost makes the sound louder, to push what follows: clean at first, and warm where
-// it comes near full scale, which it bends to on one side first.
+// boost makes the sound louder, to push what follows: every dB of gain is one, until it
+// comes near full scale, which it bends to on one side first.
 type boost struct {
 	clipping
 	shelf, bell, fat, cut section
@@ -34,9 +35,10 @@ func (b *boost) Process(samples, knobs []float32, _ *Context) {
 	b.fat.aim(signal.LowShelf, 130, 0.7071, voice[2])
 	b.cut.aim(signal.HighPass, knobs[2], 0.7071, 0)
 	filtered(samples, &b.shelf, &b.bell, &b.fat, &b.cut)
-	b.gain.Scale(samples, signal.Gain(knobs[0]+voice[3]+4.8))
-	weights := b.up(samples)
-	b.bend.process(weights, 0.3)
-	b.down(samples, weights)
-	b.out(samples, -7)
+	push, bias := voice[4], voice[5]
+	b.gain.Scale(samples, signal.Gain(knobs[0]+voice[3]+push))
+	values := b.up(samples)
+	b.bend.process(values, bias)
+	b.down(samples, values)
+	b.out(samples, 9.03*signal.Log2(1+bias*bias)-push) // what the bend takes from a soft note
 }

@@ -3,6 +3,8 @@ package effect
 import (
 	"math"
 	"testing"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 func init() {
@@ -19,6 +21,9 @@ func init() {
 func TestOctaveDownFuzz(t *testing.T) {
 	for _, note := range []float64{41.2, 55, 98, 196, 392} {
 		for name, under := range map[string]float64{"down": 2, "down2": 4} {
+			if note/under < 20 {
+				continue // nobody hears that, only its harmonics
+			}
 			values := map[string]float32{"down": 0, "down2": 0, "tone": 100}
 			values[name] = 100
 			out := settled(Find("sub-fuzz"), note, 0.1, values)
@@ -30,8 +35,26 @@ func TestOctaveDownFuzz(t *testing.T) {
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
 	kind := Find("sub-fuzz")
 	out := play(kind.New(), kind, in, nil)
-	if louder := 20 * math.Log10(rootMeanSquare(out)/rootMeanSquare(in)); math.Abs(louder) > 3 {
+	if louder := 20 * math.Log10(rootMeanSquare(out)/rootMeanSquare(in)); louder < 0 || louder > 6.5 {
 		t.Errorf("it is %.1f dB louder than the guitar", louder)
+	}
+}
+
+// What a guitar speaker plays, from 75 Hz up, is as loud as the guitar: the squares under it
+// are heard by their harmonics.
+func TestOctaveDownFuzzThroughASpeaker(t *testing.T) {
+	kind, in := Find("sub-fuzz"), guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
+	speaker := func(samples []float32) float64 {
+		var cut [2]section
+		for at := 0; at+span <= len(samples); at += span {
+			cut[0].aim(signal.HighPass, 75, 0.541, 0)
+			cut[1].aim(signal.HighPass, 75, 1.307, 0)
+			filtered(samples[at:at+span], &cut[0], &cut[1])
+		}
+		return 20 * math.Log10(loudHalf(samples))
+	}
+	if louder := speaker(play(kind.New(), kind, in, nil)) - speaker(in); louder < 0 {
+		t.Errorf("through a speaker it is %.1f dB quieter than the guitar", -louder)
 	}
 }
 

@@ -33,7 +33,8 @@ type feedbackDrive struct {
 	cosine, sine  float32 // what the guitar has of it
 	gain, sing    signal.Smooth
 	bend          uneven
-	bite, tone    section
+	bite, body    section
+	tone          section
 }
 
 func newFeedbackDrive() Block {
@@ -44,6 +45,7 @@ func newFeedbackDrive() Block {
 
 func (f *feedbackDrive) Process(samples, knobs []float32, _ *Context) {
 	f.bite.aim(signal.Bell, 2000, 0.8, 6)
+	f.body.aim(signal.LowShelf, 200, 0.7071, 3)
 	f.tone.aim(signal.LowPass, turned(knobs[4], 1200, 9000), 0.7071, 0)
 	f.part(samples, knobs)
 	f.coupling.HighPass(samples)
@@ -74,8 +76,8 @@ func (f *feedbackDrive) Process(samples, knobs []float32, _ *Context) {
 	values := f.up(samples)
 	f.bend.process(values, 0.8)
 	f.down(samples, values)
-	filtered(samples, &f.bite, &f.tone)
-	f.join(samples, knobs, -22.2)
+	filtered(samples, &f.bite, &f.body, &f.tone)
+	f.join(samples, knobs, -21.2)
 }
 
 // follow hears a pick, and whether the strings ring on.

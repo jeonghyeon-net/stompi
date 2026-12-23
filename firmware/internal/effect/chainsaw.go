@@ -45,5 +45,5 @@ func (c *chainsaw) Process(samples, knobs []float32, _ *Context) {
 	c.last.Process(values)
 	c.down(samples, values)
 	filtered(samples, &c.low, &c.high, &c.higher, &c.fizz)
-	c.join(samples, knobs, -32.6)
+	c.join(samples, knobs, -30.8)
 }

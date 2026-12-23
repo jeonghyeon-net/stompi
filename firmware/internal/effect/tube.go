@@ -24,12 +24,16 @@ type tube struct {
 	gain, sag       signal.Smooth
 	strike          strike
 	charge          float32
+	load            signal.Envelope
 	supply          [MaxFrames]float32
 	first, last     uneven
 }
 
 func newTube() Block {
-	return &tube{between: pole(40, 4), miller: pole(9000, 4), strike: newStrike(0.13)}
+	tube := &tube{between: pole(40, 4), miller: pole(9000, 4), strike: newStrike(0.13)}
+	tube.load.Times(0.002, 0.3)
+	tube.strike.level.Times(0.002, 0.12)
+	return tube
 }
 
 func (t *tube) Process(samples, knobs []float32, _ *Context) {
@@ -41,7 +45,7 @@ func (t *tube) Process(samples, knobs []float32, _ *Context) {
 	for i, value := range samples {
 		g, sag := t.gain.Next(gain), t.sag.Next(knobs[2]/100)
 		strike := t.strike.next(value)
-		supply := signal.Exp2(-sag*strike) / (1 + 0.8*sag*signal.Bent(0.5*g*t.strike.level.Level))
+		supply := signal.Exp2(-1.3*sag*strike) / (1 + 0.8*sag*signal.Bent(0.5*g*t.load.Next(value)))
 		t.supply[i] = supply
 		value = g*value*supply - t.charge - 0.3*sag*strike
 		// 10 ms to charge, 100 ms to leak away

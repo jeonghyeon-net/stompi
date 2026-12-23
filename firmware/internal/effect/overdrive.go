@@ -22,13 +22,13 @@ func init() {
 // a low pass and a shelf follows.
 type overdrive struct {
 	drive
-	coupling    signal.OnePole
-	hump        signal.OnePole // the 4.7 kΩ and 47 nF to ground
-	cap         signal.OnePole // the 51 pF across the drive
-	bend        signal.Bend
-	gain        signal.Smooth
-	tone, shelf section
-	bent        [4 * MaxFrames]float32
+	coupling          signal.OnePole
+	hump              signal.OnePole // the 4.7 kΩ and 47 nF to ground
+	cap               signal.OnePole // the 51 pF across the drive
+	bend              signal.Bend
+	gain              signal.Smooth
+	nose, tone, shelf section
+	bent              [4 * MaxFrames]float32
 }
 
 func newOverdrive() Block { return &overdrive{coupling: pole(40, 1), hump: pole(720, 4)} }
@@ -39,6 +39,7 @@ const diode = 0.5
 
 func (o *overdrive) Process(samples, knobs []float32, _ *Context) {
 	gain := turned(knobs[0], 5, 200)
+	o.nose.aim(signal.Bell, 800, 1.4, 6)
 	o.tone.aim(signal.LowPass, turned(knobs[1], 500, 8000), 0.5, 0)
 	o.shelf.aim(signal.HighShelf, 2500, 0.7071, max(0, 0.12*(knobs[1]-50)))
 	// the cap's corner falls as the drive rises, from 61 kHz to 5.7 kHz
@@ -56,9 +57,9 @@ func (o *overdrive) Process(samples, knobs []float32, _ *Context) {
 	}
 	o.bend.Process(bent)
 	for i := range values {
-		values[i] = 0.4*values[i] + diode*bent[i]
+		values[i] = 0.2*values[i] + diode*bent[i]
 	}
 	o.down(samples, values)
-	filtered(samples, &o.tone, &o.shelf)
-	o.join(samples, knobs, -12.8)
+	filtered(samples, &o.nose, &o.tone, &o.shelf)
+	o.join(samples, knobs, -14.4)
 }

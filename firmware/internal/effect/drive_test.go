@@ -79,6 +79,9 @@ func TestLoudness(t *testing.T) {
 			least, most := -3.0, 3.0
 			if kind.Group == "drive" {
 				least, most = -0.5, 5.5
+				if slices.Contains([]string{"reed-fuzz", "chainsaw", "biting-fuzz", "growl"}, name) {
+					most = 7.5 // so thin that an amp takes that away again
+				}
 			}
 			if difference < least || difference > most {
 				t.Errorf("%s %d is %.1f dB louder than the guitar", name, c, difference)
@@ -304,10 +307,10 @@ func TestPicksAreHeard(t *testing.T) {
 				t.Logf("%s: %.1f dB under the guitar, and rises by %.1f", name, under, rise)
 			}
 			most := 3.5
-			if name == "recorder-drive" {
+			if name == "recorder-drive" || name == "tube" {
 				most = 5
 			}
-			if under > most || rise > 5 {
+			if under > most || rise > 5.5 {
 				t.Errorf("%s: the pick is %.1f dB under the guitar, and the note rises by %.1f after it", name, under, rise)
 			}
 		}

@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "recorder-drive", Title: "Recorder Drive", Group: "drive",
 		About: "Straight into a pocket tape recorder: a small box that pumps and crunches",
 		New:   newRecorderDrive,
-		Parameters: driveParameters(percentKnob("record", "Record level", 0, 60), percentKnob("automatic", "Automatic level", 0, 90),
+		Parameters: driveParameters(percentKnob("record", "Record level", 0, 60), percentKnob("automatic", "Automatic level", 0, 75),
 			percentKnob("age", "Age", 0, 45), percentKnob("tone", "Tone", 0, 50))})
 }
 
@@ -42,14 +42,17 @@ func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
 	r.high.aim(signal.LowPass, turned(knobs[3], 700, 10000), 0.9, 0)
 	r.part(samples, knobs)
 	r.coupling.HighPass(samples)
+	// which does most in its last bit
+	left := 1 - knobs[1]/100
+	automatic := 0.96 * (1 - left*left)
 	record := turned(knobs[0], 1.2, 280)
 	for i, v := range samples {
-		amount := r.automatic.Next(knobs[1] / 100)
+		amount := r.automatic.Next(automatic)
 		_, highs := r.hiss.Process(v)
 		pick := r.pick.Next(v + 3*highs)
 		gain := r.gain.Next(record)
 		samples[i] = v * gain * (1 - amount + amount*0.022/(pick+0.006))
-		r.ducks[i] = signal.Exp2(-1.8*amount*r.strike.next(v)) * (1 + 170/gain + 0.002*gain)
+		r.ducks[i] = signal.Exp2(-1.75*amount*r.strike.next(v)) * (1 + 170/gain + 0.002*gain)
 	}
 	values := r.up(samples)
 	r.first.process(values, 0.8)
@@ -66,5 +69,5 @@ func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
 	}
 	filtered(samples, &r.low, &r.bump, &r.box, &r.smooth)
 	filtered(samples, &r.high)
-	r.join(samples, knobs, -31.4+0.075*(knobs[1]-80)-0.028*(knobs[2]-17))
+	r.join(samples, knobs, -31.4+7.5*(automatic-0.8)-0.028*(knobs[2]-17))
 }

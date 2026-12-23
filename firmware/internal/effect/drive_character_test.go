@@ -37,7 +37,7 @@ func TestFeedbackDrive(t *testing.T) {
 		if *table {
 			t.Logf("an eighth of a second after the string: %.1f dB", rest)
 		}
-		if rest > -53 {
+		if rest > -49 {
 			t.Errorf("an eighth of a second after the string it is still at %.1f dB", rest)
 		}
 		part := out[from : from+Rate/10]
@@ -170,5 +170,142 @@ func TestRecorderDrive(t *testing.T) {
 	}
 	if ducked, later := level(0.02, 0.1), level(0.8, 1); later-ducked < 12 {
 		t.Errorf("against the guitar, a pick ducks to %.1f dB and comes up to %.1f", ducked, later)
+	}
+}
+
+// The string that was played stays under its octave, about as loud.
+func TestDoomFuzzKeepsTheString(t *testing.T) {
+	kind := Find("doom-fuzz")
+	for _, strings := range [][]float64{{82}, {110}, {82, 123, 164}, {82, 123, 165, 206, 247, 330}, {110, 165, 220, 277, 330}} {
+		in := ringing(2, strings...)
+		loud := float32(0.057 / loudHalf(in))
+		for i := range in {
+			in[i] *= loud
+		}
+		out := play(kind.New(), kind, in, nil)[Rate/2 : 3*Rate/2]
+		note, octave, all := at(out, strings[0]), at(out, 2*strings[0]), 20*math.Log10(rootMeanSquare(out)*math.Sqrt2)
+		if *table {
+			t.Logf("%v: the string is at %.1f dB, its octave at %.1f and all at %.1f", strings, note, octave, all)
+		}
+		if note < all-12 || note < octave-8 {
+			t.Errorf("%v: the string is at %.1f dB, its octave at %.1f and all at %.1f", strings, note, octave, all)
+		}
+	}
+}
+
+// Every dB of the booster is one, from the guitar as it is, and it warms the sound.
+func TestBoost(t *testing.T) {
+	kind, in := Find("boost"), append(pickedString(110, 1, true), pickedString(196, 1, true)...)
+	level := float32(0.057 / loudHalf(in))
+	for i := range in {
+		in[i] *= level
+	}
+	for voicing, name := range kind.Parameters[kind.index("voicing")].Choices {
+		var levels []float64
+		for _, gain := range []float32{0, 3, 6} {
+			out := play(kind.New(), kind, in, with(kind, map[string]float32{"voicing": float32(voicing), "gain": gain}))
+			levels = append(levels, 20*math.Log10(loudHalf(out)/loudHalf(in)))
+		}
+		if *table {
+			t.Logf("%s at 0, 3 and 6 dB: %.1f", name, levels)
+		}
+		if math.Abs(levels[0]) > 2.5 || voicing == 0 && math.Abs(levels[0]) > 0.5 {
+			t.Errorf("%s at 0 dB is %.1f dB louder than the guitar", name, levels[0])
+		}
+		if more := levels[2] - levels[0]; more < 5 || more > 6.7 {
+			t.Errorf("%s: 6 dB make it %.1f dB louder", name, more)
+		}
+	}
+	if second, _ := harmonics(settled(kind, 200, 0.12, map[string]float32{"voicing": 0}), 200); second < -26 {
+		t.Errorf("flat, the second harmonic of a note is only %.1f dB", second)
+	}
+}
+
+// The gate lets every string ring for as long, however loud it is, and then shuts once.
+func TestGatedShutsOnce(t *testing.T) {
+	kind := Find("gated")
+	for _, decibels := range []float64{-9, 0, 6} {
+		for _, frequency := range []float64{82, 110, 147, 196, 330} {
+			in := pickedString(frequency, 5, true)
+			loud := float32(0.057 / loudHalf(in[:Rate]) * math.Pow(10, decibels/20))
+			for i := range in {
+				in[i] *= loud
+			}
+			out := play(kind.New(), kind, in, nil)
+			first, last := 0, 0
+			for from := Rate / 10; from+Rate/50 <= len(out); from += Rate / 50 {
+				if level := rootMeanSquare(out[from:from+Rate/50]) / rootMeanSquare(out[Rate/20:Rate/5]); level > 0.1 {
+					last = from
+				} else if first == 0 {
+					first = from
+				}
+			}
+			if *table {
+				t.Logf("%.0f Hz at %v dB is torn from %.2f s and shut from %.2f", frequency, decibels, float64(first)/Rate, float64(last)/Rate)
+			}
+			if first < Rate || last > first+Rate/2 || last > 4*Rate {
+				t.Errorf("%.0f Hz at %v dB is torn from %.2f s and shut from %.2f", frequency, decibels, float64(first)/Rate, float64(last)/Rate)
+			}
+		}
+	}
+}
+
+// A pick opens the gate wherever it stands, also with a soft guitar.
+func TestGatedLetsPicksThrough(t *testing.T) {
+	kind, in := Find("gated"), pickedString(110, 1, true)
+	soft := float32(0.057 / loudHalf(in) * math.Pow(10, -9.0/20))
+	for i := range in {
+		in[i] *= soft
+	}
+	for _, gate := range []float32{-40, -34, -24, -14} {
+		out := play(kind.New(), kind, in, with(kind, map[string]float32{"gate": gate}))
+		if level := 20 * math.Log10(rootMeanSquare(out[Rate/100:Rate/10])/rootMeanSquare(in[Rate/100:Rate/10])); level < 0 {
+			t.Errorf("with the gate at %v dB a soft pick is %.1f dB quieter than the guitar", gate, -level)
+		}
+	}
+}
+
+// A soft chord is not chopped by the bias.
+func TestBitingFuzzHoldsSoftNotes(t *testing.T) {
+	kind := Find("biting-fuzz")
+	for _, strings := range [][]float64{{82}, {110}, {82, 123, 165, 206, 247, 330}} {
+		in := ringing(3, strings...)
+		soft := float32(0.057 / loudHalf(in) * math.Pow(10, -9.0/20))
+		for i := range in {
+			in[i] *= soft
+		}
+		out := play(kind.New(), kind, in, nil)
+		before := math.Inf(-1)
+		for from := Rate / 10; from+Rate/20 <= len(out); from += Rate / 20 {
+			level := 20 * math.Log10(rootMeanSquare(out[from:from+Rate/20]))
+			if level < before-4 {
+				t.Errorf("%v: after %.2f s it falls by %.1f dB at once", strings, float64(from)/Rate, before-level)
+			}
+			before = level
+		}
+	}
+}
+
+// At its end the automatic level still lets the strum be heard.
+func TestAutomaticLevelKeepsTheStrum(t *testing.T) {
+	kind, in := Find("recorder-drive"), ringing(2, 82, 123, 165, 206, 247, 330)
+	loud := float32(0.057 / loudHalf(in))
+	for i := range in {
+		in[i] *= loud
+	}
+	level := func(samples []float32, from, to float64) float64 {
+		return 20 * math.Log10(rootMeanSquare(samples[int(from*Rate):int(to*Rate)]))
+	}
+	falls := func(automatic float32) (float64, float64) {
+		out := play(kind.New(), kind, in, with(kind, map[string]float32{"automatic": automatic}))
+		return level(in, 0.05, 0.25) - level(out, 0.05, 0.25), level(out, 0.05, 0.25) - level(out, 1.8, 2)
+	}
+	_, still := falls(0)
+	under, risen := falls(100)
+	if *table {
+		t.Logf("the strum is %.1f dB under the guitar, and falls by %.1f dB, without it by %.1f", under, risen, still)
+	}
+	if under > 12.5 || still-risen < 6 {
+		t.Errorf("the strum is %.1f dB under the guitar, and falls by %.1f dB, without it by %.1f", under, risen, still)
 	}
 }

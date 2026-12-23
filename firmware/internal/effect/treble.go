@@ -30,5 +30,5 @@ func (t *treble) Process(samples, knobs []float32, _ *Context) {
 	bias := 0.02 * knobs[2]
 	t.bend.process(values, bias)
 	t.down(samples, values)
-	t.out(samples, knobs[3]+voice[3]-7+0.08*(55-knobs[0])+5*signal.Log2(1+bias*bias))
+	t.out(samples, knobs[3]+voice[3]-6+0.08*(55-knobs[0])+5*signal.Log2(1+bias*bias))
 }

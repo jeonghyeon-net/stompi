@@ -14,13 +14,16 @@ func init() {
 }
 
 // growl is a chain of logic gates misused as amplifiers, which bend softly to
-// one side and harder to the other. Grunt is how much of the lows gets to them,
+// one side and harder to the other, and snarl high over a hollow. The lows go round
+// them, clean and tight. Grunt is how much of the lows gets to them,
 // and attack how much of the highs.
 type growl struct {
 	drive
 	grunt, attack, hollow, voice, edge, weight, dull, bass, middle, treble section
+	below, under, thin                                                     section
 	between, round                                                         signal.OnePole
 	gain                                                                   signal.Smooth
+	lows                                                                   [MaxFrames]float32
 	first, last                                                            uneven
 }
 
@@ -33,13 +36,19 @@ func (g *growl) Process(samples, knobs []float32, _ *Context) {
 	g.weight.aim(signal.LowShelf, 150, 0.6, 4+0.4*grunt)
 	g.attack.aim(signal.HighShelf, 1500, 0.6, 0.3*attack)
 	g.edge.aim(signal.HighShelf, 2500, 0.6, 0.8*attack)
-	g.hollow.aim(signal.Bell, 350, 0.7, -11)
-	g.voice.aim(signal.Bell, 1500, 1.1, 14)
-	g.dull.aim(signal.LowPass, 5000, 0.7071, 0)
-	g.bass.aim(signal.LowShelf, 100, 0.7071, 0.3*(knobs[3]-50))
+	g.below.aim(signal.LowPass, 150, 0.7071, 0)
+	g.under.aim(signal.LowPass, 150, 0.7071, 0)
+	g.thin.aim(signal.HighPass, 120, 0.7071, 0)
+	g.hollow.aim(signal.Bell, 500, 0.7, -16)
+	g.voice.aim(signal.Bell, 2300, 1.4, 16)
+	g.dull.aim(signal.LowPass, 4000, 0.7071, 0)
+	g.bass.aim(signal.LowShelf, 180, 0.7071, 0.36*(knobs[3]-50))
 	g.middle.aim(signal.Bell, 800, 0.7, 0.24*(knobs[4]-50))
 	g.treble.aim(signal.HighShelf, 3000, 0.7071, 0.3*(knobs[5]-50))
 	g.part(samples, knobs)
+	lows := g.lows[:len(samples)]
+	copy(lows, samples)
+	filtered(lows, &g.below, &g.under)
 	filtered(samples, &g.grunt, &g.attack)
 	g.gain.Scale(samples, turned(knobs[0], 2, 60))
 	values := g.up(samples)
@@ -51,7 +60,10 @@ func (g *growl) Process(samples, knobs []float32, _ *Context) {
 	}
 	g.last.process(values, -0.2)
 	g.down(samples, values)
-	filtered(samples, &g.hollow, &g.voice, &g.edge, &g.weight, &g.dull)
-	g.join(samples, knobs, -19.7-1.7*knobs[1]-0.9*knobs[2]+0.05*(60-knobs[0]))
+	filtered(samples, &g.thin, &g.hollow, &g.voice, &g.edge, &g.weight, &g.dull)
+	for i, low := range lows {
+		samples[i] += 12 * low
+	}
+	g.join(samples, knobs, -17-1.7*knobs[1]-0.9*knobs[2]+0.05*(60-knobs[0]))
 	filtered(samples, &g.bass, &g.middle, &g.treble)
 }

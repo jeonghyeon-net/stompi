@@ -15,7 +15,8 @@ func init() {
 }
 
 // subFuzz clips a note to a square, lets it count two flip-flops, which play
-// one and two octaves down, as loud as it was played. A chord would only confuse
+// one and two octaves down, as loud as it was played, with their harmonics lifted, as a
+// guitar speaker plays little else of them. A chord would only confuse
 // them, so there two oscillators play that under its lowest string.
 type subFuzz struct {
 	drive
@@ -34,7 +35,7 @@ type subFuzz struct {
 	gain, under, deepest signal.Smooth
 	bend                 signal.Bend
 	levels, subs         [MaxFrames]float32
-	tone                 section
+	tone, edge, growl    section
 }
 
 func newSubFuzz() Block {
@@ -79,7 +80,7 @@ func (s *subFuzz) Process(samples, knobs []float32, _ *Context) {
 		s.ringing += 0.002 * (target - s.ringing)
 		s.one.next(half, 0, level)
 		s.two.next(s.one.flip, 0, level)
-		level /= float32(math.Sqrt(float64(1 + 6*level*level)))
+		level /= float32(math.Sqrt(float64(1 + 16*level*level)))
 		s.levels[i] = level
 		under, deepest := s.under.Next(knobs[1]/100), s.deepest.Next(knobs[2]/100)
 		samples[i] = s.gain.Next(gain) * in
@@ -90,9 +91,12 @@ func (s *subFuzz) Process(samples, knobs []float32, _ *Context) {
 	values := s.up(samples)
 	s.bend.Process(values)
 	s.down(samples, values)
+	s.edge.aim(signal.LowShelf, 80, 0.6, -10)
+	s.growl.aim(signal.Bell, 220, 0.5, 14)
+	filtered(s.subs[:len(samples)], &s.edge, &s.growl)
 	for i, value := range samples {
-		samples[i] = 0.9*s.levels[i]*value + s.subs[i]
+		samples[i] = 2 * signal.Bent(0.45*s.levels[i]*value+0.6*s.subs[i])
 	}
 	filtered(samples, &s.tone)
-	s.join(samples, knobs, -6.7-0.05*(knobs[1]-50)-0.06*(knobs[2]-30))
+	s.join(samples, knobs, -7.7-0.05*(knobs[1]-50)-0.06*(knobs[2]-30))
 }

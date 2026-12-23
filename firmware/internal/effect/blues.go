@@ -41,7 +41,7 @@ func (b *blues) Process(samples, knobs []float32, _ *Context) {
 		soft := 0.0036 / (e*e + 0.0036)
 		_, chime := b.chime.Process(v)
 		pushed := 1 + touch*(10*(1-soft)-0.9)
-		samples[i] = (v + 4*touch*soft*chime) * b.gain.Next(gain) * pushed
+		samples[i] = (v + 22*touch*soft*chime) * b.gain.Next(gain) * pushed
 		b.lift[i] = 1 - 0.9*touch*soft
 	}
 	values := b.up(samples)
