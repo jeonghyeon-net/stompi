@@ -9,12 +9,12 @@ func init() {
 		Parameters: append([]Parameter{
 			switchKnob("from", "From", 4, "A", "E", "I", "O", "U"),
 			switchKnob("to", "To", 1, "A", "E", "I", "O", "U"),
-			percentKnob("morph", "Morph", 0, 15),
+			percentKnob("morph", "Morph", 0, 0),
 			{Name: "size", Title: "Voice", Unit: "%", Min: 60, Max: 170, Default: 100, Log: true},
-			{Name: "focus", Title: "Focus", Min: 2, Max: 20, Default: 10, Log: true},
-			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 40, Default: 12},
+			{Name: "focus", Title: "Focus", Min: 2, Max: 20, Default: 13, Log: true},
+			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 40, Default: 24},
 			percentKnob("mix", "Mix", 0, 100),
-		}, motionKnobs(85, 250, 0, 2)...)})
+		}, motionKnobs(100, 350, 0, 2)...)})
 }
 
 // vowels are the first resonances of the mouth for each vowel, in Hz, for a
@@ -23,7 +23,7 @@ func init() {
 var vowels = [5][4]float32{{730, 1090, 2440, 3400}, {530, 1840, 2480, 3500}, {270, 2290, 3010, 3600}, {570, 840, 2410, 3300}, {300, 870, 2240, 3200}}
 
 // formantLevels lift the upper resonances, where a guitar has less.
-var formantLevels = [4]float32{1, 2, 2, 1.5}
+var formantLevels = [4]float32{1, 2.6, 1.6, 1}
 
 // talkBox sends a driven guitar through a mouth that moves from one vowel to
 // another: as far as the morph knob says, with the playing, or with a slow
@@ -43,7 +43,7 @@ func (*talkBox) works(knob int, _ bool, knobs func(int) float32) bool {
 }
 
 func newTalkBox() *talkBox {
-	talkBox := &talkBox{motion: newMotion(), quality: signal.Smooth{Value: 10}, in: signal.Smooth{Value: 4}, out: signal.Smooth{Value: makeup(4)}, wet: signal.Smooth{Value: 1}}
+	talkBox := &talkBox{motion: newMotion(), quality: signal.Smooth{Value: 13}, in: signal.Smooth{Value: 16}, out: signal.Smooth{Value: makeup(16)}, wet: signal.Smooth{Value: 1}}
 	for i := range talkBox.from {
 		talkBox.from[i].Value, talkBox.to[i].Value = signal.Log2(vowels[4][i]), signal.Log2(vowels[1][i])
 	}
@@ -70,8 +70,11 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 		from[i], to[i] = signal.Log2(vowels[choice(knobs[0], 5)][i]), signal.Log2(vowels[choice(knobs[1], 5)][i])
 	}
 	for i := range sides[0] {
-		at := t.morph.Next(knobs[2]/100) + t.next(center(sides, i), knobs[7:], rate)
-		at = min(max(at, 0), 1)
+		moved, morph := t.next(center(sides, i), knobs[7:], rate), t.morph.Next(knobs[2]/100)
+		// an envelope that goes back starts from the other vowel, and past an end it turns
+		at := morph + max(-t.amount.Value, 0)*(1-2*morph) + moved
+		at = min(max(at, -at), 2)
+		at = min(at, 2-at)
 		voice, quality := t.size.Next(size), t.quality.Next(knobs[4])
 		in, wet := t.in.Next(drive), t.wet.Next(knobs[6]/100)
 		var driven [2]float32
@@ -95,7 +98,7 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 			}
 		}
 		// the band is as loud at its middle as its quality is high
-		level := 0.42 / (2 + 0.4*quality) * t.out.Next(loud)
+		level := 0.75 / (2 + 0.4*quality) * t.out.Next(loud)
 		for s, samples := range sides {
 			samples[i] = blend(samples[i], level*sum[s], wet)
 		}

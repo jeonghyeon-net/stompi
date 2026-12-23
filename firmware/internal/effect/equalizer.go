@@ -11,6 +11,9 @@ import (
 // weight of the lowest strings to the air above the highest.
 var centres = [...]float32{80, 160, 320, 640, 1250, 2500, 5000, 10000}
 
+// smile is how the sliders stand at first: big lows, big highs and hollow between.
+var smile = [len(centres)]float32{8, 5, -4, -11, -9, 2, 9, 12}
+
 func init() {
 	parameters := make([]Parameter, 0, len(centres)+1)
 	for i, frequency := range centres {
@@ -18,16 +21,16 @@ func init() {
 		if frequency >= 1000 {
 			title = fmt.Sprint(frequency/1000, "k")
 		}
-		parameters = append(parameters, Parameter{Name: "band" + strconv.Itoa(i+1), Title: title, Unit: "dB", Min: -15, Max: 15})
+		parameters = append(parameters, Parameter{Name: "band" + strconv.Itoa(i+1), Title: title, Unit: "dB", Min: -16, Max: 16, Default: smile[i]})
 	}
-	parameters = append(parameters, Parameter{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12})
+	parameters = append(parameters, Parameter{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12, Default: -1})
 	register(&Kind{Name: "graphic-equalizer", Title: "Graphic Equalizer", Group: "equalizer",
 		About:      "Eight sliders from the lowest string to the air",
 		Parameters: parameters, New: func() Block { return &graphic{level: signal.Smooth{Value: 1}} }})
 }
 
-// graphic is bells an octave wide, of constant Q, above a shelf that takes all
-// the lows.
+// graphic is bells an octave wide, of constant Q, between two shelves that take all
+// the lows and all the air.
 type graphic struct {
 	bands [len(centres)]section
 	level signal.Smooth
@@ -35,9 +38,11 @@ type graphic struct {
 
 func (g *graphic) Process(samples, knobs []float32, _ *Context) {
 	g.bands[0].aim(signal.LowShelf, 1.4*centres[0], 0.7071, knobs[0])
-	for i := 1; i < len(g.bands); i++ {
+	last := len(centres) - 1
+	for i := 1; i < last; i++ {
 		g.bands[i].aim(signal.Bell, centres[i], 1.4, knobs[i])
 	}
+	g.bands[last].aim(signal.HighShelf, 0.6*centres[last], 0.7071, knobs[last])
 	bands := &g.bands
 	filtered(samples, &bands[0], &bands[1], &bands[2], &bands[3], &bands[4], &bands[5], &bands[6], &bands[7])
 	g.level.Scale(samples, signal.Gain(knobs[len(centres)]))

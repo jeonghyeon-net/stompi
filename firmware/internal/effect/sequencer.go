@@ -16,7 +16,7 @@ func init() {
 			frequencyKnob("high", "High", 500, 8000, 3500),
 			resonanceKnob("resonance", "Resonance", 16, 6),
 			percentKnob("smooth", "Smooth", 0, 10),
-			percentKnob("gate", "Gate", 0, 0),
+			percentKnob("gate", "Gate", 0, 40),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }

@@ -7,11 +7,11 @@ func init() {
 		About: "The fat, resonant low pass of analog synthesizers",
 		New:   func() Block { return newLadderFilter() },
 		Parameters: append([]Parameter{
-			frequencyKnob("cutoff", "Cutoff", 60, 8000, 600),
-			percentKnob("resonance", "Resonance", 0, 60),
-			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 12},
+			frequencyKnob("cutoff", "Cutoff", 60, 8000, 250),
+			percentKnob("resonance", "Resonance", 0, 85),
+			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 22},
 			percentKnob("mix", "Mix", 0, 100),
-		}, motionKnobs(45, 300, 40, 0.5)...)})
+		}, motionKnobs(40, 300, 75, 0.45)...)})
 }
 
 // ladderFilter is the round, thick low pass of old synthesizers, 24 dB an
@@ -27,8 +27,8 @@ type ladderFilter struct {
 }
 
 func newLadderFilter() *ladderFilter {
-	return &ladderFilter{motion: newMotion(), cutoff: signal.Smooth{Value: signal.Log2(600)},
-		feedback: signal.Smooth{Value: 2.3}, drive: signal.Smooth{Value: 4}, out: signal.Smooth{Value: makeup(4)}, wet: signal.Smooth{Value: 1}}
+	return &ladderFilter{motion: newMotion(), cutoff: signal.Smooth{Value: signal.Log2(250)},
+		feedback: signal.Smooth{Value: 3.3}, drive: signal.Smooth{Value: 4}, out: signal.Smooth{Value: makeup(4)}, wet: signal.Smooth{Value: 1}}
 }
 
 func (f *ladderFilter) Process(samples, knobs []float32, context *Context) {
@@ -48,7 +48,7 @@ func (f *ladderFilter) play(sides [][]float32, knobs []float32, context *Context
 	for i := range sides[0] {
 		at := f.cutoff.Next(cutoff) + 4*f.next(center(sides, i), knobs[4:], rate)
 		tuned := tuneLadder(signal.Exp2(at), f.feedback.Next(feedback))
-		in, out := f.drive.Next(drive), 1.35*f.out.Next(level)
+		in, out := f.drive.Next(drive), 1.5*f.out.Next(level)
 		for s := range sides {
 			pair := f.doubled[s][2*i : 2*i+2]
 			for j, v := range pair {

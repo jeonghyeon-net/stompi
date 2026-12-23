@@ -6,28 +6,28 @@ func init() {
 	frequency := func(name, title string, low, high, value float32) Parameter {
 		return Parameter{Name: name, Title: title, Unit: "Hz", Min: low, Max: high, Default: value, Log: true}
 	}
-	decibels := func(name, title string) Parameter {
-		return Parameter{Name: name, Title: title, Unit: "dB", Min: -15, Max: 15}
+	decibels := func(name, title string, value float32) Parameter {
+		return Parameter{Name: name, Title: title, Unit: "dB", Min: -18, Max: 18, Default: value}
 	}
-	quality := func(name, title string) Parameter {
-		return Parameter{Name: name, Title: title, Min: 0.3, Max: 8, Default: 1, Log: true}
+	quality := func(name, title string, value float32) Parameter {
+		return Parameter{Name: name, Title: title, Min: 0.25, Max: 10, Default: value, Log: true}
 	}
 	register(&Kind{Name: "parametric-equalizer", Title: "Parametric Equalizer", Group: "equalizer",
 		About: "Cuts, shelves and two peaks to place anywhere",
 		New:   func() Block { return &parametric{level: signal.Smooth{Value: 1}} },
 		Parameters: []Parameter{
-			frequency("cut1", "Low cut", 20, 1000, 20),
-			frequency("frequency1", "Low shelf", 40, 800, 120), decibels("gain1", "Low shelf gain"),
-			frequency("frequency2", "Peak 1", 60, 8000, 500), decibels("gain2", "Peak 1 gain"), quality("quality2", "Peak 1 quality"),
-			frequency("frequency3", "Peak 2", 200, 16000, 2000), decibels("gain3", "Peak 2 gain"), quality("quality3", "Peak 2 quality"),
-			frequency("frequency4", "High shelf", 1000, 16000, 5000), decibels("gain4", "High shelf gain"),
-			frequency("cut2", "High cut", 1000, 20000, 20000),
-			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12},
+			frequency("cut1", "Low cut", 40, 1000, 90),
+			frequency("frequency1", "Low shelf", 60, 1000, 200), decibels("gain1", "Low shelf gain", -7),
+			frequency("frequency2", "Peak 1", 60, 8000, 850), decibels("gain2", "Peak 1 gain", 12), quality("quality2", "Peak 1 quality", 0.9),
+			frequency("frequency3", "Peak 2", 300, 10000, 2200), decibels("gain3", "Peak 2 gain", 8), quality("quality3", "Peak 2 quality", 1.4),
+			frequency("frequency4", "High shelf", 800, 12000, 4000), decibels("gain4", "High shelf gain", -9),
+			frequency("cut2", "High cut", 500, 16000, 7000),
+			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12, Default: -2},
 		}})
 }
 
 // parametric is a low cut, a low shelf, two bells, a high shelf and a high
-// cut, in that order.
+// cut, in that order. At first it pushes the middle, as a solo needs it.
 type parametric struct {
 	bands [6]section
 	level signal.Smooth

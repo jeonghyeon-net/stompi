@@ -570,7 +570,7 @@ func TestGritKeepsTheLevel(t *testing.T) {
 func TestTilt(t *testing.T) {
 	kind := Find("tilt")
 	for _, test := range []struct{ frequency, want float64 }{{30, -9.7}, {700, 0}, {15000, 9.7}} {
-		got := equalizerGain(kind, test.frequency, map[string]float32{"tilt": 10, "pivot": 700})
+		got := equalizerGain(kind, test.frequency, map[string]float32{"tilt": 10, "pivot": 700, "level": 0})
 		if math.Abs(got-test.want) > 0.7 {
 			t.Errorf("%v Hz: %.2f dB, not %v", test.frequency, got, test.want)
 		}

@@ -7,15 +7,15 @@ func init() {
 		About: "A filter that opens as you pick",
 		New:   func() Block { return newAutoWah() },
 		Parameters: []Parameter{
-			switchKnob("type", "Type", 0, filterTypes...),
+			switchKnob("type", "Type", 1, filterTypes...),
 			switchKnob("direction", "Direction", 0, "up", "down"),
-			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 9},
-			frequencyKnob("frequency", "Frequency", 60, 1000, 160),
-			{Name: "range", Title: "Range", Unit: "octaves", Min: 0.5, Max: 6, Default: 4.5},
-			resonanceKnob("peak", "Peak", 16, 7),
+			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 7},
+			frequencyKnob("frequency", "Frequency", 60, 1000, 200),
+			{Name: "range", Title: "Range", Unit: "octaves", Min: 0.5, Max: 6, Default: 4},
+			resonanceKnob("peak", "Peak", 20, 6),
 			timeKnob("attack", "Attack", 1, 200, 3),
-			timeKnob("decay", "Decay", 20, 1500, 120),
-			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 12},
+			timeKnob("decay", "Decay", 20, 1500, 160),
+			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 15},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -35,7 +35,7 @@ type autoWah struct {
 }
 
 func newAutoWah() *autoWah {
-	return &autoWah{follower: newFollower(), filter: newTyped(0, 7), sensitivity: signal.Smooth{Value: 8.5},
+	return &autoWah{follower: newFollower(), filter: newTyped(1, 6), sensitivity: signal.Smooth{Value: 8.5},
 		base: signal.Smooth{Value: signal.Log2(160)}, span: signal.Smooth{Value: 4.5}, in: signal.Smooth{Value: 4}, wet: signal.Smooth{Value: 1}}
 }
 

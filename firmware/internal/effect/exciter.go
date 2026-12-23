@@ -11,10 +11,10 @@ func init() {
 		About: "New sparkle on top and weight below",
 		New:   func() Block { return &exciter{} },
 		Parameters: []Parameter{
-			percentKnob("highs", "Sparkle", 0, 60),
+			percentKnob("highs", "Sparkle", 0, 70),
 			{Name: "frequency", Title: "Sparkle from", Unit: "Hz", Min: 700, Max: 7000, Default: 2000, Log: true},
-			percentKnob("lows", "Weight", 0, 20),
-			{Name: "bass", Title: "Weight up to", Unit: "Hz", Min: 60, Max: 500, Default: 110, Log: true},
+			percentKnob("lows", "Weight", 0, 45),
+			{Name: "bass", Title: "Weight up to", Unit: "Hz", Min: 50, Max: 600, Default: 140, Log: true},
 			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12, Default: -2},
 		}})
 }
@@ -37,7 +37,8 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 	first := e.from.aim(knobs[1])
 	e.to.aim(knobs[3])
 	release, slow, smooth := pace(20), pace(60), pace(0.7)
-	highs, lows, level := 3*knobs[0]/100, 2*knobs[2]/100, signal.Gain(knobs[4])
+	highs, lows := 9*knobs[0]/100, 4*knobs[2]/100
+	level := signal.Gain(knobs[4]-0.07*knobs[2])
 	for i, dry := range samples {
 		if e.from.next() || first {
 			e.high.Tune(e.from.frequency(), math.Sqrt2/2)

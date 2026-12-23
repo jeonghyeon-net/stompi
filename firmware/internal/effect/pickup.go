@@ -14,7 +14,7 @@ func init() {
 			switchKnob("from", "Your pickup", 0, "single coil", "humbucker"),
 			switchKnob("to", "Becomes", 5, names...),
 			percentKnob("tone", "Tone", 0, 100),
-			{Name: "cable", Title: "Cable", Unit: "m", Min: 1, Max: 20, Default: 5, Log: true},
+			{Name: "cable", Title: "Cable", Unit: "m", Min: 1, Max: 40, Default: 4, Log: true},
 			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12},
 		}})
 }
@@ -33,16 +33,16 @@ type coil struct {
 
 var (
 	pickups = [...]coil{
-		{"bridge single coil", 2.8, 0.11, -6, 1600, 2, 1, 2.6},
-		{"two in between", 1.8, 0.11, -3, 750, -10, 1, 3.7},
-		{"neck single coil", 2.4, 0.11, 3, 1300, -4, 0, -1.5},
-		{"fat single coil", 6, 0.18, -1, 1200, 5, 0, -0.2},
-		{"bridge humbucker", 5.5, 0.2, 0, 700, 5, -5, -1.8},
-		{"neck humbucker", 4.5, 0.2, 6, 1200, -5, -5, -3.6},
-		{"out of phase", 1.3, 0.11, -15, 1800, 3, 0, 5},
-		{"active", 1.2, 0.05, -1, 3000, 3, 0, 0.8},
+		{"bridge single coil", 2.8, 0.2, -12, 2200, 7, 4, 2},
+		{"two in between", 1.8, 0.11, -3, 700, -20, 3, 4},
+		{"neck single coil", 2.4, 0.11, 6, 1500, -7, 1, -3},
+		{"fat single coil", 9, 0.3, -3, 1300, 8, 0, -1},
+		{"bridge humbucker", 7, 0.2, -2, 650, 11, -9, -5},
+		{"neck humbucker", 5, 0.2, 10, 1100, -10, -8, -6},
+		{"out of phase", 1.3, 0.11, -20, 1100, 5, 3, 4},
+		{"active", 1.2, 0.05, 5, 2000, 11, 3, -4},
 	}
-	ownPickups = [...]coil{{henries: 2.5, megohms: 0.11}, {henries: 4.5, megohms: 0.2, high: -3, level: 0.2}}
+	ownPickups = [...]coil{{henries: 2.5, megohms: 0.11}, {henries: 5.5, megohms: 0.2, low: 5, bell: -4, high: -10, level: 1}}
 )
 
 // pickup takes the resonance of one pickup away and puts that of another there.
@@ -66,8 +66,8 @@ func (p *pickup) Process(samples, knobs []float32, _ *Context) {
 		p.set = *parts
 	}
 	signal.Filter(samples, &p.resonance)
-	p.low.aim(signal.LowShelf, 350, 0.6, to.low)
-	p.middle.aim(signal.Bell, to.middle, 0.7, to.bell)
+	p.low.aim(signal.LowShelf, 350, 0.6, to.low-from.low)
+	p.middle.aim(signal.Bell, to.middle, 0.7, to.bell-from.bell)
 	p.high.aim(signal.HighShelf, 2500, 0.6, to.high-from.high)
 	filtered(samples, &p.low, &p.middle, &p.high)
 	p.level.Scale(samples, signal.Gain(knobs[4]+to.level+from.level-4*(1-parts[4])*(1-parts[4])))
@@ -78,8 +78,8 @@ func (p *pickup) Process(samples, knobs []float32, _ *Context) {
 // from 0 to 1.
 func circuit(henries, megohms, tone, cable float32) [3]float32 {
 	const wire, dark = 0.008, 0.022 // megohms of the wire, and the capacitor of the tone
-	own := 0.00012 + 0.0001*cable
-	capacity, across, knob := own, 1/megohms, 0.5*tone*tone
+	own := 0.00012 + 0.00016*cable
+	capacity, across, knob := own, 1/megohms, 0.5*tone*tone*tone
 	for range 3 { // what the tone knob and its capacitor are at the resonance
 		turn := 1e6 / (henries * capacity) // squared
 		part := 1 / (1 + turn*knob*knob*dark*dark)

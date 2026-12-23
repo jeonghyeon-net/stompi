@@ -14,11 +14,11 @@ func init() {
 			switchKnob("mode", "Mode", 0, "envelope", "oscillator", "pedal"),
 			Parameter{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 6}.with("mode", 0),
 			{Name: "low", Title: "Low", Unit: "Hz", Min: 80, Max: 1000, Default: 350, Log: true},
-			{Name: "high", Title: "High", Unit: "Hz", Min: 500, Max: 5000, Default: 2200, Log: true},
-			{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 15, Default: 7, Log: true},
-			Parameter{Name: "attack", Title: "Attack", Unit: "ms", Min: 1, Max: 50, Default: 5, Log: true}.with("mode", 0),
-			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 1000, Default: 150, Log: true}.with("mode", 0),
-			sweepRate(0.05, 10, 1).with("mode", 1),
+			{Name: "high", Title: "High", Unit: "Hz", Min: 500, Max: 5000, Default: 2400, Log: true},
+			{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 20, Default: 10, Log: true},
+			Parameter{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 400, Default: 70, Log: true}.with("mode", 0),
+			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 30, Max: 2000, Default: 500, Log: true}.with("mode", 0),
+			sweepRate(0.05, 10, 1.5).with("mode", 1),
 			sweepSync.with("mode", 1),
 			percentKnob("pedal", "Pedal", 0, 50).with("mode", 2).treadle(),
 			percentKnob("mix", "Mix", 0, 100),
@@ -26,8 +26,8 @@ func init() {
 }
 
 // wah sweeps the filter of the old pedals with a coil between the low and the
-// high frequency: with the level of the playing (an envelope filter), with a slow
-// oscillator, or held where the pedal knob puts it. Theirs is a low pass with a
+// high frequency: once with every stroke, as a foot rocks to the picking and the further
+// the harder it is, with a slow oscillator, or held where the pedal knob puts it. Theirs is a low pass with a
 // peak of some 20 dB, wider the higher it is, that keeps a share of the highs. A
 // small capacitor before it thins the lows, here a little less than there. The
 // filter is the state variable filter of V. Zavalishin, "The Art of VA Filter
@@ -36,6 +36,8 @@ func init() {
 // click.
 type wah struct {
 	follower
+	struck                         struck
+	foot                           signal.Envelope
 	oscillator                     oscillator
 	mode                           crossfade
 	low, high, quality, pedal, wet signal.Smooth
@@ -46,7 +48,7 @@ type wah struct {
 }
 
 func newWah() *wah {
-	wah := &wah{follower: newFollower(), oscillator: newOscillator(1), mode: newCrossfade(0), low: signal.Smooth{Value: signal.Log2(350)},
+	wah := &wah{follower: newFollower(), struck: newStruck(), oscillator: newOscillator(1), mode: newCrossfade(0), low: signal.Smooth{Value: signal.Log2(350)},
 		high: signal.Smooth{Value: signal.Log2(2200)}, quality: signal.Smooth{Value: 7}, pedal: signal.Smooth{Value: 0.5},
 		wet: signal.Smooth{Value: 1}, sensitivity: signal.Smooth{Value: 1}}
 	for i := range wah.thin {
@@ -64,18 +66,25 @@ func (w *wah) ProcessStereo(left, right, knobs []float32, context *Context) {
 
 func (w *wah) play(sides [][]float32, knobs []float32, context *Context) {
 	w.mode.set(knobs[0])
-	w.times(knobs[5], knobs[6])
+	w.times(2, 200)
+	w.foot.Times(knobs[5]/2000, knobs[6]/1000)
+	toe := int(knobs[5] * Rate / 1000) // how long the foot goes down
 	frequency := sweepTarget(knobs[7], knobs[8], context)
 	sensitivity, low, high := signal.Gain(knobs[1]), signal.Log2(knobs[2]), signal.Log2(knobs[3])
 	for i := range sides[0] {
-		level := w.next(center(sides, i) * w.sensitivity.Next(sensitivity))
+		heard, press := center(sides, i), float32(0)
+		level := w.next(heard * w.sensitivity.Next(sensitivity))
+		if w.struck.next(heard) < toe {
+			press = opened(level)
+		}
+		press = w.foot.Next(press)
 		phase := w.oscillator.next(frequency)
 		pedal := w.pedal.Next(knobs[9] / 100)
 		var at [2]float32
 		for j, mode := range [...]int{w.mode.from, w.mode.to} {
 			switch mode {
 			case 0:
-				at[j] = opened(level)
+				at[j] = press
 			case 1:
 				at[j] = 0.5 + 0.5*signal.Sine(phase)
 			default:
@@ -89,7 +98,7 @@ func (w *wah) play(sides [][]float32, knobs []float32, context *Context) {
 		rise := w.frequency / 500
 		quality := max(peak/float32(math.Sqrt(float64(1+rise*rise))), 0.5)
 		// a high peak stands out, but does not get louder and louder
-		gain := 1.75 / float32(math.Sqrt(float64(peak)))
+		gain := 1.45 / float32(math.Sqrt(float64(peak)))
 		wet := w.wet.Next(knobs[10] / 100)
 		for s, samples := range sides {
 			w.filter[s].Tune(w.frequency, quality)

@@ -82,7 +82,7 @@ func TestPickupResonance(t *testing.T) {
 		return peakAt(frequency, best)
 	}
 	for _, test := range []struct{ got, least, most float64 }{
-		{peak(2.5, 0.11, 1, 5), 3300, 4300}, {peak(4.5, 0.2, 1, 5), 2400, 3200}, {peak(4.5, 0.2, 1, 20), 1200, 1700}, {peak(4.5, 0.2, 0, 5), 300, 600},
+		{peak(2.5, 0.11, 1, 3), 3300, 4300}, {peak(4.5, 0.2, 1, 3), 2400, 3200}, {peak(4.5, 0.2, 1, 12), 1200, 1700}, {peak(4.5, 0.2, 0, 3), 300, 600},
 	} {
 		if test.got < test.least || test.got > test.most {
 			t.Errorf("a resonance at %.0f Hz is not between %.0f and %.0f", test.got, test.least, test.most)
