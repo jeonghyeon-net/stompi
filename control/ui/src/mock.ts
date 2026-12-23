@@ -415,7 +415,11 @@ export const transport = createRouterTransport(
         }),
       fetch: async (request) => {
         await sleep(1500);
-        if (states.has("forbidden")) throw new ConnectError("403 Forbidden", Code.FailedPrecondition);
+        if (states.has("forbidden"))
+          throw new ConnectError(
+            "this one is not for the pedal, as its creator may keep it private: choose another one",
+            Code.FailedPrecondition,
+          );
         if (states.has("clock"))
           throw new ConnectError(
             `Get "${request.url}": tls: failed to verify certificate: x509: certificate has expired or is not yet valid`,
