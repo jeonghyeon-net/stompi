@@ -18,9 +18,10 @@
 }
 
 .preset-name small {
-  --lines: 1;
+  --lines: 2;
   color: var(--soft);
   font-size: var(--body);
+  line-height: 1.05;
 }
 
 .preset-name .late {
@@ -41,6 +42,7 @@
 }
 
 .preset-name :is(.long, .longer, .longest) + small {
+  --lines: 1;
   font-size: var(--small);
 }
 
