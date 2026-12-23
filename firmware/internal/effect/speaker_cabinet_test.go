@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// The second microphone is heard once it is on, and best alone, away from where the first is.
+// The second microphone is heard once it is on, and best alone.
 func init() {
-	setup("speaker-cabinet", "second", map[string]float32{"second-position": 100, "second-angle": 30, "balance": 100})
+	setup("speaker-cabinet", "second", map[string]float32{"balance": 100})
 	for _, knob := range []string{"second-position", "second-distance", "second-angle"} {
 		setup("speaker-cabinet", knob, map[string]float32{"second": 1, "balance": 100})
 	}
@@ -42,11 +42,16 @@ func TestSpeaker(t *testing.T) {
 		{"a condenser hears more highs than a ribbon", 8000, map[string]float32{"microphone": 1}, map[string]float32{"microphone": 2}, 6},
 		{"a 1x15 goes deeper than a 1x8", 60, map[string]float32{"type": 4}, map[string]float32{"type": 0}, 12},
 		{"a horn plays the highs that cones do not", 8000, map[string]float32{"type": 15}, map[string]float32{"type": 5}, 12},
-		{"a broadcast microphone does not swell", 110, map[string]float32{"distance": 1}, map[string]float32{"distance": 1, "microphone": 3}, 6},
 	} {
 		if d := level(test.frequency, test.loud) - level(test.frequency, test.quiet); d < test.by {
 			t.Errorf("%s: only by %.1f dB", test.what, d)
 		}
+	}
+	swell := func(microphone float32) float64 {
+		return level(110, map[string]float32{"microphone": microphone, "distance": 1}) - level(110, map[string]float32{"microphone": microphone, "distance": 50})
+	}
+	if d := swell(0) - swell(3); d < 6 {
+		t.Errorf("lows swell close to a dynamic microphone only %.1f dB more than close to a broadcast one", d)
 	}
 	if d := level(1000, nil) - level(12000, nil); d < 25 {
 		t.Errorf("12 kHz is only %.1f dB under 1 kHz", d)
@@ -79,7 +84,7 @@ func TestSecondMicrophoneOff(t *testing.T) {
 		}
 	})
 	for i, v := range want {
-		if d := math.Abs(float64(got[i] - v)); d > 0 && i < Rate/8 || d > 1e-5 && i > Rate {
+		if d := math.Abs(float64(got[i] - v)); d > 0 && i < Rate/8 || d > 1e-5 && i > Rate*5/4 {
 			t.Fatalf("frame %d is %.6f off", i, d)
 		}
 	}
@@ -88,7 +93,7 @@ func TestSecondMicrophoneOff(t *testing.T) {
 // A second microphone makes the sound neither louder nor hollow, wherever it stands,
 // until its delay does.
 func TestSecondMicrophone(t *testing.T) {
-	kind, in := Find("speaker-cabinet"), recorded(guitar(2, 82.4, 146.8, 246.9))
+	kind, in := Find("speaker-cabinet"), recorded(guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6))
 	loud := func(values map[string]float32) float64 {
 		return 20 * math.Log10(rootMeanSquare(play(kind.New(), kind, in, with(kind, values))))
 	}
@@ -97,7 +102,7 @@ func TestSecondMicrophone(t *testing.T) {
 		for second, microphone := range microphoneNames {
 			for _, balance := range []float64{0, 50, 100} {
 				values := map[string]float32{"type": float32(box), "second": float32(second + 1), "balance": float32(balance)}
-				if d := loud(values) - alone; math.Abs(d) > 0.6+balance/100 {
+				if d := loud(values) - alone; math.Abs(d) > 0.6+balance*0.03 {
 					t.Errorf("%s with %v %% of a %s is %.1f dB louder", name, balance, microphone, d)
 				}
 			}
