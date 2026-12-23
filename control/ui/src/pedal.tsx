@@ -444,7 +444,6 @@ function Log(properties: { report?: DebugReport; read: () => void }) {
   return (
     <PedalSheet title="Log" close={() => setSheet()} side full={text().split("\n").length > 20}>
       <Show when={properties.report} fallback={<p class="waiting">Reading the log…</p>}>
-        <pre class="log">{text() || "Nothing happened yet."}</pre>
         <div class="pair">
           <button type="button" class="wide" onClick={properties.read}>
             Read again
@@ -453,6 +452,7 @@ function Log(properties: { report?: DebugReport; read: () => void }) {
             Copy
           </button>
         </div>
+        <pre class="log">{text() || "Nothing happened yet."}</pre>
       </Show>
     </PedalSheet>
   );
