@@ -61,3 +61,24 @@ func TestBlendOfOldPresets(t *testing.T) {
 		t.Errorf("saved as %v", saved)
 	}
 }
+
+// The models of old presets are calibrated, but not those where somebody has turned that off since.
+func TestCalibrationOfOldPresets(t *testing.T) {
+	at := calibration("neural-amp-modeler")
+	for before, want := range []float32{1, 1, 0} {
+		values := effect.Find("neural-amp-modeler").Defaults()
+		values[at] = 0
+		preset := &proto.Preset{Edition: uint32(before), Chain: []*proto.Block{
+			{Id: 1, Kind: "neural-amp-modeler", Values: values},
+			{Id: 2, Kind: "neural-amp-modeler", Values: values[:3:3]}, // from before it had the knob
+			{Id: 3, Kind: "overdrive", Values: []float32{50, 60, 1, 30, 25}},
+		}}
+		renew(preset)
+		if got := preset.Chain[0].Values[at]; got != want || len(preset.Chain[1].Values) != 3 || preset.Edition != edition {
+			t.Errorf("of edition %d the calibration is %v, not %v", before, got, want)
+		}
+		if blend := preset.Chain[2].Values[4]; blend != map[bool]float32{true: 75, false: 25}[before == 0] {
+			t.Errorf("of edition %d the blend is %v", before, blend)
+		}
+	}
+}

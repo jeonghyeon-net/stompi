@@ -27,7 +27,7 @@ func init() {
 			{Name: "gate", Title: "Gate", Unit: "dB", Min: -70, Max: 0, Default: -70},
 			{Name: "tight", Title: "Tight", Unit: "Hz", Min: 20, Max: 800, Default: 20, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
-			switchKnob("calibrate", "Input calibration", 0, "on", "off"), // on is 0, which older presets have
+			switchKnob("calibrate", "Input calibration", 1, "off", "on"),
 			{Name: "full-scale", Title: "Calibration level", Unit: "dBu", Min: -40, Max: 24, Default: pisound},
 			tone("drive", "Captured gain"),
 			tone("tone", "Captured tone"),
@@ -54,7 +54,7 @@ type neuralAmpModeler struct {
 	model *neural_amp_modeler.Model
 	late  int        // how many frames the model delays the sound
 	sign  float32    // whether it turns the sound upside down
-	gain  [2]float32 // in dB, how much louder than a guitar it plays it, calibrated or not
+	gain  [2]float32 // in dB, how much louder than a guitar it plays it, as it comes in and calibrated
 	size  int
 	fade  float32 // of the output, which dips while the size changes and rises after Load
 
@@ -78,8 +78,8 @@ func (a *neuralAmpModeler) Load(_ string, data []byte) error {
 	}
 	a.late, a.sign = model.Delay()
 	a.model, a.dry = model, signal.NewDelay(a.late+MaxFrames)
-	a.gain = [2]float32{hears(model, pisound-a.captured()), hears(model, 0)}
-	if !(a.gain[1] <= 60) { // it may be no number
+	a.gain = [2]float32{hears(model, 0), hears(model, pisound-a.captured())}
+	if !(a.gain[0] <= 60) { // it may be no number
 		a.model = nil
 		return errors.New("the model is broken: it is far too loud")
 	}
@@ -156,7 +156,7 @@ func (a *neuralAmpModeler) works(knob int, _ bool, knobs func(int) float32) bool
 	case 3:
 		return a.model.Sizes() > 1
 	case 12: // full scale, for what is calibrated
-		return choice(knobs(11), 2) == 0 || output && choice(knobs(2), 3) == 2
+		return choice(knobs(11), 2) == 1 || output && choice(knobs(2), 3) == 2
 	case 13, 14:
 		return a.model.Knobs() > knob-13
 	}
@@ -207,7 +207,7 @@ func (a *neuralAmpModeler) play(samples, right, knobs []float32) {
 	gains := a.gains[:len(samples)]
 	a.gate.gains(gains, samples, samples, []float32{threshold, 4, 0.3, 20, 60, -60})
 	decibels, calibrate := knobs[0], choice(knobs[11], 2)
-	if calibrate == 0 {
+	if calibrate == 1 {
 		decibels += knobs[12] - a.captured()
 	}
 	input := signal.Gain(decibels)

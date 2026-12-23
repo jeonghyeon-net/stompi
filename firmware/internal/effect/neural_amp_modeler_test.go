@@ -89,7 +89,7 @@ func TestNeuralAmpModelerKnobs(t *testing.T) {
 		return withLevel(t, `"output_level_dbu": 12.3, `)
 	}, map[string]map[string]float32{
 		"full-scale": {"normalize": 0},
-		"normalize":  {"calibrate": 1}, // calibrated, this model happens to be as loud as a guitar
+		"normalize":  {"calibrate": 0}, // calibrated, this model happens to be as loud as a guitar
 	}, "size")
 }
 
@@ -178,7 +178,7 @@ func TestNeuralAmpModelerLevel(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := playWith(kind, load(t, "neural-amp-modeler", data), in, 120, map[string]float32{"normalize": 0})
-		want := playWith(kind, load(t, "neural-amp-modeler", data), in, 120, map[string]float32{"normalize": 0, "calibrate": 1, "input": 1.15 - level})
+		want := playWith(kind, load(t, "neural-amp-modeler", data), in, 120, map[string]float32{"normalize": 0, "calibrate": 0, "input": 1.15 - level})
 		for i := range got {
 			if math.Abs(float64(got[i]-want[i])) > 1e-4 {
 				t.Fatalf("%s: frame %d is %g, not %g", file, i, got[i], want[i])

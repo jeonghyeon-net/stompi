@@ -254,7 +254,7 @@ const works: Record<string, (name: string, knobs: Knobs) => boolean> = {
   // one size, no knobs of its own, and it tells how loud it is
   "neural-amp-modeler": (name, knobs) =>
     !/^(size|drive|tone|full-scale)$/.test(name) ||
-    (name === "full-scale" && (knobs("calibrate") === 0 || knobs("normalize") === 2)),
+    (name === "full-scale" && (knobs("calibrate") > 0 || knobs("normalize") === 2)),
   "impulse-response-reverb": (name) => name !== "width" || mode("stereo"),
 };
 /** The knobs that change nothing, as the pedal tells them. */
