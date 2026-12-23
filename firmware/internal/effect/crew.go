@@ -191,7 +191,7 @@ func (c *Chain) remember() {
 // all its memory is far away.
 func (c *Chain) heavy() bool {
 	for i, slot := range c.Slots {
-		if slot.home == 0 && slot.on.Load() && len(c.memory[i]) > 0 {
+		if slot.home == 0 && !slot.rests() && len(c.memory[i]) > 0 {
 			return true
 		}
 	}
@@ -358,7 +358,7 @@ func (c *crew) stage(stage int) {
 	cargo := c.at(stage)
 	c.chain.process(c.from[stage], c.from[stage+1], cargo.left[:c.frames], cargo.right[:c.frames], c.context, c.blocks%timed == 0)
 	for _, slot := range c.chain.Slots[c.from[stage]:c.from[stage+1]] {
-		if !slot.gone.Load() {
+		if !slot.rests() {
 			slot.home = stage + 1
 		}
 	}
@@ -367,7 +367,7 @@ func (c *crew) stage(stage int) {
 // next returns a slot of a stage that its core does not have in its cache, or -1.
 func (c *crew) next(stage int) int {
 	for i := c.from[stage]; i < c.from[stage+1]; i++ {
-		if slot := c.chain.Slots[i]; slot.home != stage+1 && (slot.on.Load() || !slot.gone.Load()) {
+		if slot := c.chain.Slots[i]; slot.home != stage+1 && !slot.rests() {
 			return i
 		}
 	}

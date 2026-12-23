@@ -19,8 +19,14 @@ const fade = Rate / 100
 // MaxFrames is the most frames that Process takes at a time.
 const MaxFrames = 256
 
+// listening is how long a block that joins a chain hears the sound before it comes in, in
+// frames: more than its lines are long, or the first of the sound would leave them as a click.
+const listening = Rate / 10
+
 // Slot is a block in a chain, with its knobs and its switch. The app turns
 // them while the sound plays: Set and Switch may be called from any goroutine.
+// A block that is off goes on listening, so that it comes on as if it had been on all
+// the time. A chain is planned with all its blocks on, so that is no more than it may take.
 type Slot struct {
 	ID    uint32
 	Kind  *Kind
@@ -40,7 +46,9 @@ type Slot struct {
 	gone       atomic.Bool
 	tail       remains
 	cut        atomic.Bool
-	apart      int // frames until the sides are the same again for the twin
+	listens    bool // while it is off
+	early      int  // frames until a block that is new has heard enough
+	apart      int  // frames until the sides are the same again for the twin
 
 	cost  time.Duration // that a block for one side takes while it is on
 	quick time.Duration // the same, before it joined a chain
@@ -64,6 +72,7 @@ func NewSlot(id uint32, kind *Kind, block Block, on bool, values []float32) *Slo
 	}
 	slot.on.Store(on)
 	slot.gone.Store(!on)
+	slot.listens = !kind.ringsOn() && !slices.ContainsFunc(kind.Parameters, func(parameter Parameter) bool { return parameter.Live })
 	slot.size = weigh(reflect.ValueOf(&slot.Block).Elem(), map[unsafe.Pointer]bool{})
 	return slot
 }
@@ -114,6 +123,19 @@ func (s *Slot) Cut() {
 
 // Gone reports whether nothing of the block sounds any more.
 func (s *Slot) Gone() bool { return s.gone.Load() }
+
+// rests reports whether the block has nothing to do. Delays and reverbs begin with
+// silence, and a looper keeps what it has until a foot is on it again.
+func (s *Slot) rests() bool { return !s.on.Load() && s.gone.Load() && !s.listens }
+
+// join has the blocks that are new to a chain hear the sound before they come in.
+func (c *Chain) join() {
+	for _, slot := range c.Slots {
+		if slot.home == 0 && slot.listens {
+			slot.early = listening
+		}
+	}
+}
 
 // Chain is the blocks that the sound goes through, in order. A chain is not
 // changed once it plays: a changed one takes its place, with the same slots
@@ -179,7 +201,7 @@ func (c *Chain) process(from, to int, left, right []float32, context *Context, t
 			stereo = true
 		}
 		slot.process(left, right, stereo, context)
-		if timed && !slot.gone.Load() {
+		if timed && !slot.rests() {
 			took := time.Since(start)
 			if slot.apart > 0 {
 				took /= 2
@@ -199,10 +221,13 @@ func (s *Slot) process(left, right []float32, stereo bool, context *Context) {
 	if s.on.Load() {
 		target = 1
 	}
-	if s.level == 0 && target == 0 && !s.tail.rings {
-		s.gone.Store(true)
+	if s.level == 0 && !s.tail.rings {
 		s.playing = false
-		return
+		if s.early > 0 || target == 0 {
+			s.gone.Store(target == 0)
+			s.listen(left, right, stereo, context)
+			return
+		}
 	}
 	s.gone.Store(false)
 	if target == 1 || !s.Kind.ringsOn() { // echoes that ring on stay as they were
@@ -227,6 +252,17 @@ func (s *Slot) process(left, right []float32, stereo bool, context *Context) {
 		right[i] = dryR[i] + g*(right[i]-dryR[i])
 	}
 	s.tail.level = 1
+}
+
+// listen has the block hear the sound, which stays as it is.
+func (s *Slot) listen(left, right []float32, stereo bool, context *Context) {
+	if !s.listens {
+		return
+	}
+	s.early = max(s.early-len(left), 0)
+	s.turn(len(left))
+	left, right = s.dry[0][:copy(s.dry[0][:], left)], s.dry[1][:copy(s.dry[1][:], right)]
+	s.play(left, right, stereo, context)
 }
 
 // turn brings the values to where the knobs are, or on their way there.

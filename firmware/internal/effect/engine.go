@@ -117,6 +117,7 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 			e.crew.take(next.chain, plan)
 			e.crew.cold = true
 		case changed && !next.dip && plan.stages == 1 && e.crew.stages <= 1 && !next.chain.heavy():
+			next.chain.join()
 			e.crew.take(next.chain, plan)
 		default:
 			target = 0

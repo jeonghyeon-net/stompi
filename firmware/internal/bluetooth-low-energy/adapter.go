@@ -8,15 +8,15 @@ import (
 	"github.com/jeonghyeon-net/go-raspi5/bluetooth"
 )
 
-// air is the radio of the pedal.
-type air struct{ adapter *bluetooth.Adapter }
+// chip is the radio of the pedal.
+type chip struct{ adapter *bluetooth.Adapter }
 
-func (a air) scan(context context.Context, seen func(bluetooth.ScanResult)) error {
-	return a.adapter.Scan(context, seen)
+func (c chip) scan(context context.Context, seen func(bluetooth.ScanResult)) error {
+	return c.adapter.Scan(context, seen)
 }
 
-func (a air) connect(context context.Context, to bluetooth.Address, receive func([]byte)) (link, error) {
-	device, err := a.adapter.Connect(context, to)
+func (c chip) connect(context context.Context, to bluetooth.Address, receive func([]byte)) (link, error) {
+	device, err := c.adapter.Connect(context, to)
 	if err != nil {
 		return nil, err
 	}
