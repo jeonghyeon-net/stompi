@@ -46,6 +46,10 @@ func (b *splitDrive) Process(samples, knobs []float32, _ *Context) {
 	b.last.process(values, -0.3)
 	b.down(samples, values)
 	filtered(samples, &b.scoop, &b.speaker)
-	b.join(samples, knobs, -21.3-0.1*(knobs[2]-4))
+	b.out(samples, -21.3-0.1*(knobs[2]-4))
+	for i, v := range samples {
+		samples[i] = b.drive.low[i] + v
+	}
 	filtered(samples, &b.low, &b.high)
+	b.mix(samples, knobs)
 }

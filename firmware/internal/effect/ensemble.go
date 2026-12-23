@@ -91,7 +91,7 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 				output, _ := tone.Process(0.65 * (line.Read(at[0].next()) + line.Read(at[1].next()) + line.Read(at[2].next())))
 				_, silk := side.silk.Process(output)
 				output += silk
-				samples[i] = 0.35*low*bowed[i] + mix.next(high, output*bowed[i])
+				samples[i] = mix.next(value, (0.35*low+output)*bowed[i])
 			}
 			side.at, side.split, side.low, side.mix = at, split, tone, mix
 		}

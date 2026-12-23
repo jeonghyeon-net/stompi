@@ -20,16 +20,6 @@ func (k *Kind) mixes() int {
 	return slices.IndexFunc(k.Parameters, func(parameter Parameter) bool { return parameter.Title == "Blend" || parameter.Title == "Mix" })
 }
 
-// tinted are the kinds that do something to the guitar even without their effect.
-var tinted = map[string]string{
-	"split":         "its bass and treble are for both",
-	"crusher":       "its level is",
-	"jet":           "the guitar comes from a tape too",
-	"ensemble":      "so do the lowest notes",
-	"touch-phaser":  "it turns a part of the guitar over",
-	"random-phaser": "the feedback makes it louder",
-}
-
 // swinging is the test sound without what does not swing, which some kinds take away.
 func swinging() []float32 {
 	samples, blocker := slices.Clone(testSound), signal.OffsetBlocker{}
@@ -56,7 +46,7 @@ func TestMixGoesToTheEffect(t *testing.T) {
 				knobs[at] = kind.Parameters[at].Max * float32(i) / 2
 				far[i] = heard(&Chain{Slots: []*Slot{NewSlot(1, kind, kind.New(), true, knobs)}}, samples).apart(guitar)
 			}
-			if most := map[bool]float64{true: 2, false: 0.5}[tinted[kind.Name] != ""]; far[0] > most {
+			if far[0] > 0.5 {
 				t.Errorf("turned down it is still %.1f dB from the guitar", far[0])
 			}
 			if far[1] < 0.2*far[2] || far[1] > far[2] {
@@ -66,20 +56,58 @@ func TestMixGoesToTheEffect(t *testing.T) {
 	}
 }
 
-// Turned up, nothing of the guitar goes beside a drive: all of it follows the level.
+// Turned up, nothing of the guitar goes beside a drive, and turned down nothing of the
+// drive; the level turns both.
 func TestBlendLeavesNoGuitar(t *testing.T) {
+	for blend, most := range map[float32]float64{0: 1, 50: 0.5, 100: 0} {
+		for _, level := range []float32{-24, 0, 12} {
+			var out []float32
+			drive := drive{}
+			for block := range slices.Chunk(sine(330, 0.1, Rate), Frames) {
+				knobs := []float32{level, 30, blend}
+				drive.part(block, knobs)
+				clear(block)
+				drive.join(block, knobs, 0)
+				out = append(out, block...)
+			}
+			left := rootMeanSquare(out[Rate/2:]) / (0.1 * math.Sqrt2 / 2) / float64(signal.Gain(level))
+			if math.Abs(left-most) > 0.01 {
+				t.Errorf("at %g %% and %g dB there is %.2f of the guitar, not %.2f", blend, level, left, most)
+			}
+		}
+	}
+}
+
+// A level turns all of the sound by the decibels it shows, but for what the roof takes that
+// keeps the loudest from clipping.
+func TestLevelIsInDecibels(t *testing.T) {
+	samples := swinging()
+	for i := range samples {
+		samples[i] *= 0.1
+	}
 	for _, kind := range Kinds() {
-		if knobIndex(kind, "blend") < 0 || kind.Group != "drive" {
+		at := slices.IndexFunc(kind.Parameters, func(parameter Parameter) bool {
+			return (parameter.Title == "Level" || parameter.Title == "Output") && parameter.Unit == "dB"
+		})
+		if at < 0 || kind.Files != "" || kind.Name == "looper" { // which plays nothing yet
 			continue
 		}
-		loud := settled(kind, 330, 0.1, map[string]float32{"blend": 100, "lows": 30})
-		quiet := settled(kind, 330, 0.1, map[string]float32{"blend": 100, "lows": 30, "level": -24})
-		for i, v := range quiet {
-			loud[i] -= v * signal.Gain(24)
-		}
-		if left := rootMeanSquare(loud) / rootMeanSquare(quiet); left > 0.05 {
-			t.Errorf("%s: %.2f of what it plays quietly goes past it", kind.Name, left)
-		}
+		t.Run(kind.Name, func(t *testing.T) {
+			t.Parallel()
+			loud := func(level float32) float64 {
+				out := play(kind.New(), kind, samples, func(_ int, knobs []float32) { knobs[at] = level })
+				return 20 * math.Log10(rootMeanSquare(out[len(out)/2:]))
+			}
+			least, whole := kind.Parameters[at].Min+1, kind.Parameters[at].Max-kind.Parameters[at].Min-1 // the very least may be silence
+			quietest := loud(least)
+			for i := range 4 {
+				turned := whole * float32(i+1) / 4
+				roof := [4]float64{0.5, 0.5, 1.1, 3.5}[i]
+				if got := loud(least+turned) - quietest; got > float64(turned)+0.5 || got < float64(turned)-roof {
+					t.Errorf("%g dB more are %.1f dB", turned, got)
+				}
+			}
+		})
 	}
 }
 

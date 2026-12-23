@@ -58,13 +58,15 @@ func (j *jet) ProcessStereo(left, right, knobs []float32, context *Context) {
 		swing := min(0.0035*Rate, 0.008*Rate/j.oscillator.frequency.Value) * smoothed[2] / 100
 		mix := smoothed[7] / 100 * (1 - 2*smoothed[4])
 		spread := smoothed[6] / 100
+		// turned down it leaves the guitar alone: the tapes stand still, and the first is bright
+		moving := min(smoothed[7]/25, 1)
 		level := 1 / float32(math.Sqrt(float64(1+mix*mix)))
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &j.sides[s]
 			wave := signal.Sine(phase + 0.5*float32(s)*spread)
 			// they pass each other slowly, and rest apart: together they would cancel for good
 			rest := 0.00175 * Rate * (smoothed[3]/100 + 0.5*max(1-swing/(0.0019*Rate), 0))
-			apart := swing*wave*max(wave, -wave) + rest + (0.5-float32(s))*0.002*Rate*spread*spread
+			apart := moving * (swing*wave*max(wave, -wave) + rest + (0.5-float32(s))*0.002*Rate*spread*spread)
 			// a round corner, where one takes over from the other
 			first := 0.5 * (apart + float32(math.Sqrt(float64(apart*apart+4))))
 			side.at[0].to(1+first, count)
@@ -75,9 +77,10 @@ func (j *jet) ProcessStereo(left, right, knobs []float32, context *Context) {
 			for i, v := range samples {
 				low, high := side.split.Process(v)
 				side.line.Write(high)
-				a, _ := side.low[0].Process(side.line.Read(side.at[0].next()))
+				tape := side.line.Read(side.at[0].next())
+				a, _ := side.low[0].Process(tape)
 				b, _ := side.low[1].Process(side.line.Read(side.at[1].next()))
-				samples[i] = low + side.mix.next(a, b)
+				samples[i] = low + side.mix.next(blend(tape, a, moving), b)
 			}
 		}
 		left, right = left[count:], right[count:]

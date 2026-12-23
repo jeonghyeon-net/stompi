@@ -44,7 +44,7 @@ func newCrusher() Block {
 func (c *crusher) Process(samples, knobs []float32, _ *Context) {
 	c.filter.aim(signal.LowPass, knobs[3], 0.9, 0)
 	steps := signal.Exp2(knobs[0] - 1)
-	level := signal.Gain(knobs[5] + 1.6)
+	level, trim := signal.Gain(knobs[5]), signal.Gain(1.6)
 	crushed := c.crushed[:len(samples)]
 	for i, v := range samples {
 		size, now := c.size.Next(v), c.now.Next(v)
@@ -65,6 +65,6 @@ func (c *crusher) Process(samples, knobs []float32, _ *Context) {
 	}
 	filtered(crushed, &c.filter)
 	for i, v := range samples {
-		samples[i] = blend(v, crushed[i], c.mix.Next(knobs[4]/100)) * c.level.Next(level)
+		samples[i] = blend(v, trim*crushed[i], c.mix.Next(knobs[4]/100)) * c.level.Next(level)
 	}
 }

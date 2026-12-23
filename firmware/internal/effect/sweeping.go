@@ -24,6 +24,7 @@ func (n *sweeping) aim(octave, feedback, mix float32, count int) {
 	if feedback < 0 { // the peaks lie where a guitar is loudest
 		level *= 1 - 0.3*feedback*feedback*feedback*feedback
 	}
+	level = blend(1, level, min(2*mix, 1)) // the guitar itself without a mix
 	n.mix.to(level*(1-mix), level*mix, count)
 }
 

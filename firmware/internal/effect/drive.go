@@ -31,6 +31,7 @@ type drive struct {
 	low, high [lag + MaxFrames]float32
 	last      int // frames in the block before
 	clean     signal.Smooth
+	louder    signal.Smooth // than at a level of 0 dB
 }
 
 // part leaves what to drive in the samples, and keeps the rest.
@@ -50,10 +51,20 @@ func (d *drive) part(samples, knobs []float32) {
 // join puts the clean sound back beside the driven, which trim, in dB, brings
 // to the level of a guitar.
 func (d *drive) join(samples, knobs []float32, trim float32) {
-	knobs = knobs[len(knobs)-3:]
-	d.out(samples, knobs[0]+trim)
+	d.out(samples, trim)
 	for i, v := range samples {
-		samples[i] = d.low[i] + blend(v, d.high[i], d.clean.Next(1-knobs[2]/100))
+		samples[i] = d.low[i] + v
+	}
+	d.mix(samples, knobs)
+}
+
+// mix blends the driven sound with the clean one, and sets the level of both.
+func (d *drive) mix(samples, knobs []float32) {
+	knobs = knobs[len(knobs)-3:]
+	louder := signal.Gain(knobs[0]) - 1
+	for i, v := range samples {
+		clean := d.clean.Next(1 - knobs[2]/100)
+		samples[i] = blend(v, d.low[i]+d.high[i], clean) * (1 + d.louder.Next(louder))
 	}
 }
 

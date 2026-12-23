@@ -63,7 +63,8 @@ func (t *touchPhaser) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		octave := signal.Log2(smoothed[2]) + smoothed[1]*hard*(0.2+0.8*t.swept)
 		// notches far above the notes, or a high feedback, make them louder
 		feedback := smoothed[6] * smoothed[6] / 10000
-		t.level.to((1.15-0.3*feedback*feedback)/(1+0.3*max(signal.Log2(smoothed[2]/800), 0)), count)
+		level := (1.15 - 0.3*feedback*feedback) / (1 + 0.3*max(signal.Log2(smoothed[2]/800), 0))
+		t.level.to(blend(1, level, smoothed[7]/50), count)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			t.sides[s].aim(octave, smoothed[6]/100, smoothed[7]/100, count)
 			t.sides[s].stages.set(4 + 2*knobs[5])
