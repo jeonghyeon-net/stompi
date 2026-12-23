@@ -26,19 +26,20 @@ type pulseFuzz struct {
 	closed             float32 // how far a note is pinched already, from 0 to 1
 	points             [MaxFrames]float32
 	gain, pinch, tone  signal.Smooth
+	thin               signal.Smooth // how much of the lows goes to the highs, as in a narrow pulse
 	first              signal.Bend
 	last               signal.Clip
 }
 
 func newPulseFuzz() Block {
-	pulse := &pulseFuzz{rumble: pole(15, 1), dull: pole(1200, 1), tilt: pole(500, 1), loud: newTouch(0.002, 0.03)}
+	pulse := &pulseFuzz{rumble: pole(15, 1), dull: pole(1200, 1), tilt: pole(500, 1), loud: newTouch(0.006, 0.03)}
 	pulse.quick.Times(0.001, 0.02)
 	return pulse
 }
 
 func (p *pulseFuzz) Process(samples, knobs []float32, _ *Context) {
 	for i, value := range samples {
-		p.points[i] = 0.9 * (0.15 + 0.85*p.pinched(value))
+		p.points[i] = 0.15 + 0.85*p.pinched(value)
 	}
 	p.part(samples, knobs)
 	p.rumble.HighPass(samples)
@@ -57,11 +58,11 @@ func (p *pulseFuzz) Process(samples, knobs []float32, _ *Context) {
 	p.last.Process(values)
 	p.down(samples, values)
 	for i, value := range samples {
-		tone := p.tone.Next(knobs[2] / 100)
+		tone, thin := p.tone.Next(knobs[2]/100), p.thin.Next(0.35*(knobs[1]/100-0.7))
 		low, high := p.tilt.Process(value)
-		samples[i] = 1.5*(1-tone)*low + 2.2*tone*high
+		samples[i] = 1.5*(1-tone)*(1-thin)*low + 2.2*tone*(1+thin)*high
 	}
-	p.join(samples, knobs, -19.2)
+	p.join(samples, knobs, -19.4+0.03*(knobs[1]-70))
 }
 
 // pinched returns how far a note is pinched. It hears the whole guitar, and opens for a pick
