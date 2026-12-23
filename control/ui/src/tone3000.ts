@@ -332,14 +332,18 @@ export async function models(tone: Tone) {
   return (await Promise.all(kinds.map(all))).flat();
 }
 
+/** How often what somebody likes and downloaded became another list. */
+export const [turns, setTurns] = createSignal(0);
 /** The list of what was downloaded is another one now. */
 export const forgetDownloads = () => {
   for (const url of answers.keys()) if (url.startsWith("/tones/downloaded")) answers.delete(url);
+  setTurns(turns() + 1);
 };
 
 export async function favorite(tone: Tone, on: boolean) {
   await call(`/tones/${tone.id}/favorite`, on ? "PUT" : "DELETE");
   answers.clear();
+  setTurns(turns() + 1);
 }
 
 /** The tones that sound most like a model, or like a vector from embed. */

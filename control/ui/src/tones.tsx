@@ -14,7 +14,7 @@ import { change, feed, feeds, filter, setFeed, unseen } from "./search";
 import { wifiState } from "./state";
 import { editing, open, setPicking, setStore, setTrail, store, trail, waiting } from "./store";
 import { Bone, Card, Detail } from "./tone";
-import { type Creator, creators, latest, mine, search, signedIn, type Tone, trending } from "./tone3000";
+import { type Creator, creators, latest, mine, search, signedIn, type Tone, trending, turns } from "./tone3000";
 import { chain } from "./turn";
 import "./tones.css";
 
@@ -217,7 +217,7 @@ function Browse() {
             </div>
           </Show>
           <Pages
-            key={JSON.stringify([feed(), filter(), signedIn()])}
+            key={JSON.stringify([feed(), filter(), signedIn(), feed() in own && turns()])}
             still={!store()}
             load={load}
             class="grid spot"
@@ -246,6 +246,8 @@ function Browse() {
 }
 
 const icons: Record<string, string> = { favorited: "heart", downloaded: "download", created: "person" };
+/** The lists that somebody changes in the app. */
+const own = { favorited: true, downloaded: true };
 const nothingIn: Record<string, string> = {
   search: "Nothing found. Try other words or fewer filters.",
   latest: "There is nothing new now.",
