@@ -10,7 +10,7 @@ import (
 // in front of the cone makes of that. Each box began as a measured impulse response: by
 // jesterdyne, tc630, tosha73 or Sadiquecat (freesound.org, CC BY 4.0 and CC0), Jester
 // Dyne Productions (CC0) or Adventure Kid (adventurekid.se, CC BY 4.0). A program then
-// moved them apart by about 2.5 dB, and only within what most of 234 other real ones do.
+// moved them apart by 1 to 4 dB, and only within what most of 234 other real ones do.
 // What the rim of a cone takes away was measured by jesterdyne between 1 and 5 kHz, and
 // is made 2.4 times as strong; the rest of it, and the microphones, are drawn.
 
@@ -85,7 +85,8 @@ func newRipple(level, seconds, loss float32, bin int) ripple {
 // hear finds, over a quarter of the bins, what comes from the cone, from the next
 // speaker, from the floor, from the edge of the box and out of an open back. The highs
 // come from the middle of the cone, the more so the bigger it is, and far away its place
-// matters less. Close by the lows swell, unless the microphone hears from all around.
+// matters less. Close by the lows swell, by a third more dB than they should, unless the
+// microphone hears from all around.
 func (r *microphoneResponse) hear(quarter int) {
 	box, capsule := &boxes[r.box], &capsules[r.capsule]
 	from := quarter * (signal.Bins - 1) / 4
