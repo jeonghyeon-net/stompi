@@ -24,12 +24,15 @@ type Engine struct {
 	late   atomic.Uint64
 	mono   atomic.Bool
 	gains  [2]atomic.Uint32 // of the input and the output, float32 bits
+	foot   atomic.Uint64    // the volume from 0 to 1, float32 bits, and above them the frames to it
 
 	crew             crew
 	level            float32 // of the chain, which dips while it is changed
 	wet, volume      float32 // follow the bypass and the mute
 	left, right, dry [MaxFrames]float32
 	gain             [2]signal.Smooth
+	treadle          float32 // the volume by foot
+	walk             walk
 	context          Context
 	mean, most       float32
 	loudest          float32
@@ -41,9 +44,10 @@ type change struct {
 }
 
 func NewEngine() *Engine {
-	engine := &Engine{level: 1, wet: 1, volume: 1, gain: [2]signal.Smooth{{Value: 1}, {Value: 1}}}
+	engine := &Engine{level: 1, wet: 1, volume: 1, treadle: 1, gain: [2]signal.Smooth{{Value: 1}, {Value: 1}}}
 	engine.SetTempo(120)
 	engine.SetGains(0, 0)
+	engine.SetVolume(1, 0)
 	return engine
 }
 
@@ -53,13 +57,6 @@ func NewEngine() *Engine {
 func (e *Engine) Use(chain *Chain, dip bool) {
 	chain.remember()
 	e.next.Store(&change{chain, dip})
-}
-
-// Quiet reports whether every block switched off in the chain to play has
-// faded out.
-func (e *Engine) Quiet() bool {
-	change := e.next.Load()
-	return change == nil || change.chain.quiet()
 }
 
 func (e *Engine) Bypass(on bool) { e.bypass.Store(on) }
@@ -77,6 +74,11 @@ func (e *Engine) SetMono(on bool) { e.mono.Store(on) }
 func (e *Engine) SetGains(in, out float32) {
 	e.gains[0].Store(math.Float32bits(signal.Gain(in)))
 	e.gains[1].Store(math.Float32bits(signal.Gain(out)))
+}
+
+// SetVolume turns the sound down with a pedal, from 1 to 0, in a time.
+func (e *Engine) SetVolume(volume float32, takes time.Duration) {
+	e.foot.Store(uint64(takes*Rate/time.Second)<<32 | uint64(math.Float32bits(volume)))
 }
 
 // Faults counts the blocks in which the chain made a number that is not one.
@@ -148,6 +150,9 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 	if e.mute.Load() {
 		volume = 0
 	}
+	foot := e.foot.Load()
+	e.treadle = e.walk.next(e.treadle, math.Float32frombits(uint32(foot)), uint32(foot>>32), count)
+	out *= e.treadle
 	fault := false
 	for i := range left {
 		e.level = towards(e.level, target, step)

@@ -15,15 +15,15 @@ func init() {
 		Parameters: []Parameter{
 			mixKnob(25),
 			preDelayKnob(0),
-			{Name: "size", Title: "Size", Unit: "%", Min: 50, Max: 200, Default: 100, Log: true},
-			{Name: "decay", Title: "Decay", Unit: "%", Min: 10, Max: 150, Default: 100, Log: true},
-			{Name: "attack", Title: "Attack", Unit: "ms", Max: 500},
+			Parameter{Name: "size", Title: "Size", Unit: "%", Min: 50, Max: 200, Default: 100, Log: true}.heavy(),
+			Parameter{Name: "decay", Title: "Decay", Unit: "%", Min: 10, Max: 150, Default: 100, Log: true}.heavy(),
+			Parameter{Name: "attack", Title: "Attack", Unit: "ms", Max: 500}.heavy(),
 			lowKnob(100),
 			highKnob(16000),
 			{Name: "width", Title: "Width", Unit: "%", Max: 200, Default: 100},
 			percentKnob("duck", "Duck", 0, 0),
 			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12},
-			switchKnob("direction", "Direction", 0, "forwards", "backwards"),
+			switchKnob("direction", "Direction", 0, "forwards", "backwards").heavy(),
 		}})
 }
 

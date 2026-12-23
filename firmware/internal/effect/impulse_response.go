@@ -21,9 +21,9 @@ func init() {
 			{Name: "resonance", Title: "Resonance", Unit: "dB", Min: -12, Max: 12},
 			{Name: "presence", Title: "Presence", Unit: "dB", Min: -12, Max: 12},
 			percentKnob("distance", "Distance", 0, 0),
-			{Name: "delay", Title: "Delay", Unit: "ms", Max: 100},
-			{Name: "length", Title: "Length", Unit: "%", Min: 1, Max: 100, Default: 100, Log: true},
-			switchKnob("phase", "Phase", 0, "as recorded", "minimum"),
+			Parameter{Name: "delay", Title: "Delay", Unit: "ms", Max: 100}.heavy(),
+			Parameter{Name: "length", Title: "Length", Unit: "%", Min: 1, Max: 100, Default: 100, Log: true}.heavy(),
+			switchKnob("phase", "Phase", 0, "as recorded", "minimum").heavy(),
 			switchKnob("polarity", "Polarity", 0, "normal", "inverted"),
 		}})
 }

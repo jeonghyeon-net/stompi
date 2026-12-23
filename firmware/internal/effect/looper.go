@@ -11,7 +11,7 @@ func init() {
 	register(&Kind{Name: "looper", Title: "Looper", Group: "utility",
 		About: "Records, plays and layers up to a minute",
 		New:   newLooper, Parameters: []Parameter{
-			switchKnob("loop", "Loop", 0, "stop", "record", "play", "overdub", "clear"),
+			switchKnob("loop", "Loop", 0, "stop", "record", "play", "overdub", "clear").live(),
 			{Name: "level", Title: "Level", Unit: "dB", Min: -40, Max: 6},
 			percentKnob("feedback", "Overdub feedback", 0, 100),
 			switchKnob("speed", "Speed", 0, "normal", "half"),

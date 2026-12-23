@@ -31,6 +31,9 @@ type Parameter struct {
 	Default  float32
 	Choices  []string // a switch: Min 0, Max len(Choices)-1
 	Log      bool     // a knob for Hz or ms, which turns in ratios
+	Live     bool     // played while the music goes on, such as the switch of a looper: no scene changes it
+	Treadle  bool     // what a foot moves on the device that the block is like
+	Heavy    bool     // the block gets more or less to do or to prepare: not in a moment, and the same in all scenes
 	needs    need
 }
 
@@ -44,6 +47,21 @@ type need struct {
 // with has a knob need some choices of a switch.
 func (p Parameter) with(knob string, choices ...int) Parameter {
 	p.needs = need{knob, choices}
+	return p
+}
+
+func (p Parameter) live() Parameter {
+	p.Live = true
+	return p
+}
+
+func (p Parameter) treadle() Parameter {
+	p.Treadle = true
+	return p
+}
+
+func (p Parameter) heavy() Parameter {
+	p.Heavy = true
 	return p
 }
 

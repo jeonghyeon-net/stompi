@@ -136,3 +136,16 @@ func sweep(kind *Kind, load func() Block, knobs []float32, knob int, stereo bool
 	}
 	return most, idle
 }
+
+// The knobs that make a block prepare something say so, as a foot may not turn them.
+func TestHeavy(t *testing.T) {
+	for name, want := range map[string][]int{
+		"impulse-response": impulseResponseRecipe.knobs, "impulse-response-reverb": impulseResponseReverbRecipe.knobs, "neural-amp-modeler": {3},
+	} {
+		for i, parameter := range Find(name).Parameters {
+			if parameter.Heavy != slices.Contains(want, i) {
+				t.Errorf("%s of %s: heavy is %v", parameter.Name, name, parameter.Heavy)
+			}
+		}
+	}
+}

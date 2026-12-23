@@ -12,7 +12,7 @@ func init() {
 			percentKnob("mix", "Mix", 0, 42),
 			percentKnob("wear", "Wear", 0, 35),
 			percentKnob("width", "Width", 0, 60),
-			switchKnob("record", "Record", 0, "on", "hold"),
+			switchKnob("record", "Record", 0, "on", "hold").live(),
 		}})
 }
 

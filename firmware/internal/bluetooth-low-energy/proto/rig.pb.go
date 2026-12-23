@@ -22,15 +22,69 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// The scenes that a change is for.
+type Reach int32
+
+const (
+	Reach_AUTO   Reach = 0 // a switch: the one that plays; a knob: that too if it has a value for each, else all
+	Reach_ACTIVE Reach = 1 // the one that plays, and the others stay as they are
+	Reach_ALL    Reach = 2 // all of them, which are the same from then on
+)
+
+// Enum value maps for Reach.
+var (
+	Reach_name = map[int32]string{
+		0: "AUTO",
+		1: "ACTIVE",
+		2: "ALL",
+	}
+	Reach_value = map[string]int32{
+		"AUTO":   0,
+		"ACTIVE": 1,
+		"ALL":    2,
+	}
+)
+
+func (x Reach) Enum() *Reach {
+	p := new(Reach)
+	*p = x
+	return p
+}
+
+func (x Reach) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Reach) Descriptor() protoreflect.EnumDescriptor {
+	return file_rig_proto_enumTypes[0].Descriptor()
+}
+
+func (Reach) Type() protoreflect.EnumType {
+	return &file_rig_proto_enumTypes[0]
+}
+
+func (x Reach) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Reach.Descriptor instead.
+func (Reach) EnumDescriptor() ([]byte, []int) {
+	return file_rig_proto_rawDescGZIP(), []int{0}
+}
+
 type RigState struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Chain         []*Block               `protobuf:"bytes,1,rep,name=chain,proto3" json:"chain,omitempty"`
-	Preset        int32                  `protobuf:"varint,2,opt,name=preset,proto3" json:"preset,omitempty"`   // the place of the preset loaded, -1 for none
-	Changed       bool                   `protobuf:"varint,3,opt,name=changed,proto3" json:"changed,omitempty"` // since it was loaded or saved
-	Tempo         float32                `protobuf:"fixed32,4,opt,name=tempo,proto3" json:"tempo,omitempty"`    // beats a minute
-	Catalog       string                 `protobuf:"bytes,5,opt,name=catalog,proto3" json:"catalog,omitempty"`  // changes with the kinds, so that the app may keep them
-	Full          float32                `protobuf:"fixed32,6,opt,name=full,proto3" json:"full,omitempty"`      // how much of the pedal the chain takes with all its blocks on, from 0 to 1
-	Late          bool                   `protobuf:"varint,7,opt,name=late,proto3" json:"late,omitempty"`       // the pedal cannot keep up with the chain, and the sound breaks off
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Chain   []*Block               `protobuf:"bytes,1,rep,name=chain,proto3" json:"chain,omitempty"`
+	Preset  int32                  `protobuf:"varint,2,opt,name=preset,proto3" json:"preset,omitempty"`   // the place of the preset loaded, -1 for none
+	Changed bool                   `protobuf:"varint,3,opt,name=changed,proto3" json:"changed,omitempty"` // since it was loaded or saved
+	Tempo   float32                `protobuf:"fixed32,4,opt,name=tempo,proto3" json:"tempo,omitempty"`    // beats a minute
+	Catalog string                 `protobuf:"bytes,5,opt,name=catalog,proto3" json:"catalog,omitempty"`  // changes with the kinds, so that the app may keep them
+	Full    float32                `protobuf:"fixed32,6,opt,name=full,proto3" json:"full,omitempty"`      // how much of the pedal the chain takes with all its blocks on, from 0 to 1
+	Late    bool                   `protobuf:"varint,7,opt,name=late,proto3" json:"late,omitempty"`       // the pedal cannot keep up with the chain, and the sound breaks off
+	// In Follow these three are left out while they are as they were sent before.
+	Stage         *Stage    `protobuf:"bytes,8,opt,name=stage,proto3" json:"stage,omitempty"`
+	Bindings      *Bindings `protobuf:"bytes,9,opt,name=bindings,proto3" json:"bindings,omitempty"`  // of the preset
+	Controls      *Controls `protobuf:"bytes,10,opt,name=controls,proto3" json:"controls,omitempty"` // for all presets
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -112,6 +166,27 @@ func (x *RigState) GetLate() bool {
 		return x.Late
 	}
 	return false
+}
+
+func (x *RigState) GetStage() *Stage {
+	if x != nil {
+		return x.Stage
+	}
+	return nil
+}
+
+func (x *RigState) GetBindings() *Bindings {
+	if x != nil {
+		return x.Bindings
+	}
+	return nil
+}
+
+func (x *RigState) GetControls() *Controls {
+	if x != nil {
+		return x.Controls
+	}
+	return nil
 }
 
 type Block struct {
@@ -1026,6 +1101,9 @@ type Param struct {
 	DefaultValue  float32                `protobuf:"fixed32,6,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
 	Choices       []string               `protobuf:"bytes,7,rep,name=choices,proto3" json:"choices,omitempty"` // for a switch
 	Log           bool                   `protobuf:"varint,8,opt,name=log,proto3" json:"log,omitempty"`
+	Live          bool                   `protobuf:"varint,9,opt,name=live,proto3" json:"live,omitempty"`        // played by a foot, such as the switch of a looper: no scene has a value of it
+	Treadle       bool                   `protobuf:"varint,10,opt,name=treadle,proto3" json:"treadle,omitempty"` // what an expression pedal moves if nobody says otherwise
+	Heavy         bool                   `protobuf:"varint,11,opt,name=heavy,proto3" json:"heavy,omitempty"`     // makes the block prepare something: the same in all scenes, and not for feet
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1116,12 +1194,34 @@ func (x *Param) GetLog() bool {
 	return false
 }
 
+func (x *Param) GetLive() bool {
+	if x != nil {
+		return x.Live
+	}
+	return false
+}
+
+func (x *Param) GetTreadle() bool {
+	if x != nil {
+		return x.Treadle
+	}
+	return false
+}
+
+func (x *Param) GetHeavy() bool {
+	if x != nil {
+		return x.Heavy
+	}
+	return false
+}
+
 type AddRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	Place         uint32                 `protobuf:"varint,2,opt,name=place,proto3" json:"place,omitempty"`
 	File          string                 `protobuf:"bytes,3,opt,name=file,proto3" json:"file,omitempty"`        // that it plays
 	Replace       uint32                 `protobuf:"varint,4,opt,name=replace,proto3" json:"replace,omitempty"` // the block it takes the place of, instead of place
+	Id            uint32                 `protobuf:"varint,5,opt,name=id,proto3" json:"id,omitempty"`           // of a block that was removed, which gets its scenes and bindings back
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1180,6 +1280,13 @@ func (x *AddRequest) GetFile() string {
 func (x *AddRequest) GetReplace() uint32 {
 	if x != nil {
 		return x.Replace
+	}
+	return 0
+}
+
+func (x *AddRequest) GetId() uint32 {
+	if x != nil {
+		return x.Id
 	}
 	return 0
 }
@@ -1284,6 +1391,7 @@ type SwitchRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            uint32                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	On            bool                   `protobuf:"varint,2,opt,name=on,proto3" json:"on,omitempty"`
+	Reach         Reach                  `protobuf:"varint,3,opt,name=reach,proto3,enum=stompi.Reach" json:"reach,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1332,11 +1440,19 @@ func (x *SwitchRequest) GetOn() bool {
 	return false
 }
 
+func (x *SwitchRequest) GetReach() Reach {
+	if x != nil {
+		return x.Reach
+	}
+	return Reach_AUTO
+}
+
 type SetRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            uint32                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	Param         uint32                 `protobuf:"varint,2,opt,name=param,proto3" json:"param,omitempty"`
 	Value         float32                `protobuf:"fixed32,3,opt,name=value,proto3" json:"value,omitempty"`
+	Reach         Reach                  `protobuf:"varint,4,opt,name=reach,proto3,enum=stompi.Reach" json:"reach,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1390,6 +1506,13 @@ func (x *SetRequest) GetValue() float32 {
 		return x.Value
 	}
 	return 0
+}
+
+func (x *SetRequest) GetReach() Reach {
+	if x != nil {
+		return x.Reach
+	}
+	return Reach_AUTO
 }
 
 type ChooseRequest struct {
@@ -1642,6 +1765,9 @@ type Preset struct {
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Chain         []*Block               `protobuf:"bytes,2,rep,name=chain,proto3" json:"chain,omitempty"`
 	Tempo         float32                `protobuf:"fixed32,3,opt,name=tempo,proto3" json:"tempo,omitempty"`
+	Scenes        []*Scene               `protobuf:"bytes,4,rep,name=scenes,proto3" json:"scenes,omitempty"` // the chain is as in the first one
+	Knobs         []*Knob                `protobuf:"bytes,5,rep,name=knobs,proto3" json:"knobs,omitempty"`   // those that differ between the scenes
+	Bindings      []*Binding             `protobuf:"bytes,6,rep,name=bindings,proto3" json:"bindings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1697,11 +1823,32 @@ func (x *Preset) GetTempo() float32 {
 	return 0
 }
 
+func (x *Preset) GetScenes() []*Scene {
+	if x != nil {
+		return x.Scenes
+	}
+	return nil
+}
+
+func (x *Preset) GetKnobs() []*Knob {
+	if x != nil {
+		return x.Knobs
+	}
+	return nil
+}
+
+func (x *Preset) GetBindings() []*Binding {
+	if x != nil {
+		return x.Bindings
+	}
+	return nil
+}
+
 var File_rig_proto protoreflect.FileDescriptor
 
 const file_rig_proto_rawDesc = "" +
 	"\n" +
-	"\trig.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\xb9\x01\n" +
+	"\trig.proto\x12\x06stompi\x1a\x11controllers.proto\x1a\x1bgoogle/protobuf/empty.proto\"\xba\x02\n" +
 	"\bRigState\x12#\n" +
 	"\x05chain\x18\x01 \x03(\v2\r.stompi.BlockR\x05chain\x12\x16\n" +
 	"\x06preset\x18\x02 \x01(\x05R\x06preset\x12\x18\n" +
@@ -1709,7 +1856,11 @@ const file_rig_proto_rawDesc = "" +
 	"\x05tempo\x18\x04 \x01(\x02R\x05tempo\x12\x18\n" +
 	"\acatalog\x18\x05 \x01(\tR\acatalog\x12\x12\n" +
 	"\x04full\x18\x06 \x01(\x02R\x04full\x12\x12\n" +
-	"\x04late\x18\a \x01(\bR\x04late\"{\n" +
+	"\x04late\x18\a \x01(\bR\x04late\x12#\n" +
+	"\x05stage\x18\b \x01(\v2\r.stompi.StageR\x05stage\x12,\n" +
+	"\bbindings\x18\t \x01(\v2\x10.stompi.BindingsR\bbindings\x12,\n" +
+	"\bcontrols\x18\n" +
+	" \x01(\v2\x10.stompi.ControlsR\bcontrols\"{\n" +
 	"\x05Block\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x0e\n" +
@@ -1780,7 +1931,7 @@ const file_rig_proto_rawDesc = "" +
 	"\x05group\x18\x03 \x01(\tR\x05group\x12%\n" +
 	"\x06params\x18\x04 \x03(\v2\r.stompi.ParamR\x06params\x12\x14\n" +
 	"\x05files\x18\x05 \x01(\tR\x05files\x12\x14\n" +
-	"\x05about\x18\x06 \x01(\tR\x05about\"\xba\x01\n" +
+	"\x05about\x18\x06 \x01(\tR\x05about\"\xfe\x01\n" +
 	"\x05Param\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -1789,26 +1940,33 @@ const file_rig_proto_rawDesc = "" +
 	"\x03max\x18\x05 \x01(\x02R\x03max\x12#\n" +
 	"\rdefault_value\x18\x06 \x01(\x02R\fdefaultValue\x12\x18\n" +
 	"\achoices\x18\a \x03(\tR\achoices\x12\x10\n" +
-	"\x03log\x18\b \x01(\bR\x03log\"d\n" +
+	"\x03log\x18\b \x01(\bR\x03log\x12\x12\n" +
+	"\x04live\x18\t \x01(\bR\x04live\x12\x18\n" +
+	"\atreadle\x18\n" +
+	" \x01(\bR\atreadle\x12\x14\n" +
+	"\x05heavy\x18\v \x01(\bR\x05heavy\"t\n" +
 	"\n" +
 	"AddRequest\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05place\x18\x02 \x01(\rR\x05place\x12\x12\n" +
 	"\x04file\x18\x03 \x01(\tR\x04file\x12\x18\n" +
-	"\areplace\x18\x04 \x01(\rR\areplace\"\x1e\n" +
+	"\areplace\x18\x04 \x01(\rR\areplace\x12\x0e\n" +
+	"\x02id\x18\x05 \x01(\rR\x02id\"\x1e\n" +
 	"\fBlockRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\"3\n" +
 	"\vMoveRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x14\n" +
-	"\x05place\x18\x02 \x01(\rR\x05place\"/\n" +
+	"\x05place\x18\x02 \x01(\rR\x05place\"T\n" +
 	"\rSwitchRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x0e\n" +
-	"\x02on\x18\x02 \x01(\bR\x02on\"H\n" +
+	"\x02on\x18\x02 \x01(\bR\x02on\x12#\n" +
+	"\x05reach\x18\x03 \x01(\x0e2\r.stompi.ReachR\x05reach\"m\n" +
 	"\n" +
 	"SetRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x14\n" +
 	"\x05param\x18\x02 \x01(\rR\x05param\x12\x14\n" +
-	"\x05value\x18\x03 \x01(\x02R\x05value\"3\n" +
+	"\x05value\x18\x03 \x01(\x02R\x05value\x12#\n" +
+	"\x05reach\x18\x04 \x01(\x0e2\r.stompi.ReachR\x05reach\"3\n" +
 	"\rChooseRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\"%\n" +
@@ -1821,11 +1979,19 @@ const file_rig_proto_rawDesc = "" +
 	"\x04from\x18\x01 \x01(\rR\x04from\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\rR\x02to\"'\n" +
 	"\x0fSetTempoRequest\x12\x14\n" +
-	"\x05tempo\x18\x01 \x01(\x02R\x05tempo\"W\n" +
+	"\x05tempo\x18\x01 \x01(\x02R\x05tempo\"\xcf\x01\n" +
 	"\x06Preset\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
 	"\x05chain\x18\x02 \x03(\v2\r.stompi.BlockR\x05chain\x12\x14\n" +
-	"\x05tempo\x18\x03 \x01(\x02R\x05tempo2\xad\t\n" +
+	"\x05tempo\x18\x03 \x01(\x02R\x05tempo\x12%\n" +
+	"\x06scenes\x18\x04 \x03(\v2\r.stompi.SceneR\x06scenes\x12\"\n" +
+	"\x05knobs\x18\x05 \x03(\v2\f.stompi.KnobR\x05knobs\x12+\n" +
+	"\bbindings\x18\x06 \x03(\v2\x0f.stompi.BindingR\bbindings*&\n" +
+	"\x05Reach\x12\b\n" +
+	"\x04AUTO\x10\x00\x12\n" +
+	"\n" +
+	"\x06ACTIVE\x10\x01\x12\a\n" +
+	"\x03ALL\x10\x022\xad\t\n" +
 	"\x03Rig\x123\n" +
 	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x10.stompi.RigState0\x01\x129\n" +
 	"\fWatchLibrary\x12\x16.google.protobuf.Empty\x1a\x0f.stompi.Library0\x01\x124\n" +
@@ -1866,100 +2032,116 @@ func file_rig_proto_rawDescGZIP() []byte {
 	return file_rig_proto_rawDescData
 }
 
+var file_rig_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_rig_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_rig_proto_goTypes = []any{
-	(*RigState)(nil),             // 0: stompi.RigState
-	(*Block)(nil),                // 1: stompi.Block
-	(*Library)(nil),              // 2: stompi.Library
-	(*Gear)(nil),                 // 3: stompi.Gear
-	(*Look)(nil),                 // 4: stompi.Look
-	(*FollowLibraryRequest)(nil), // 5: stompi.FollowLibraryRequest
-	(*LibraryChange)(nil),        // 6: stompi.LibraryChange
-	(*PresetSummary)(nil),        // 7: stompi.PresetSummary
-	(*File)(nil),                 // 8: stompi.File
-	(*Source)(nil),               // 9: stompi.Source
-	(*FetchRequest)(nil),         // 10: stompi.FetchRequest
-	(*RenameFileRequest)(nil),    // 11: stompi.RenameFileRequest
-	(*Catalog)(nil),              // 12: stompi.Catalog
-	(*Kind)(nil),                 // 13: stompi.Kind
-	(*Param)(nil),                // 14: stompi.Param
-	(*AddRequest)(nil),           // 15: stompi.AddRequest
-	(*BlockRequest)(nil),         // 16: stompi.BlockRequest
-	(*MoveRequest)(nil),          // 17: stompi.MoveRequest
-	(*SwitchRequest)(nil),        // 18: stompi.SwitchRequest
-	(*SetRequest)(nil),           // 19: stompi.SetRequest
-	(*ChooseRequest)(nil),        // 20: stompi.ChooseRequest
-	(*PresetRequest)(nil),        // 21: stompi.PresetRequest
-	(*SaveRequest)(nil),          // 22: stompi.SaveRequest
-	(*MovePresetRequest)(nil),    // 23: stompi.MovePresetRequest
-	(*SetTempoRequest)(nil),      // 24: stompi.SetTempoRequest
-	(*Preset)(nil),               // 25: stompi.Preset
-	nil,                          // 26: stompi.LibraryChange.PresetsEntry
-	(*emptypb.Empty)(nil),        // 27: google.protobuf.Empty
+	(Reach)(0),                   // 0: stompi.Reach
+	(*RigState)(nil),             // 1: stompi.RigState
+	(*Block)(nil),                // 2: stompi.Block
+	(*Library)(nil),              // 3: stompi.Library
+	(*Gear)(nil),                 // 4: stompi.Gear
+	(*Look)(nil),                 // 5: stompi.Look
+	(*FollowLibraryRequest)(nil), // 6: stompi.FollowLibraryRequest
+	(*LibraryChange)(nil),        // 7: stompi.LibraryChange
+	(*PresetSummary)(nil),        // 8: stompi.PresetSummary
+	(*File)(nil),                 // 9: stompi.File
+	(*Source)(nil),               // 10: stompi.Source
+	(*FetchRequest)(nil),         // 11: stompi.FetchRequest
+	(*RenameFileRequest)(nil),    // 12: stompi.RenameFileRequest
+	(*Catalog)(nil),              // 13: stompi.Catalog
+	(*Kind)(nil),                 // 14: stompi.Kind
+	(*Param)(nil),                // 15: stompi.Param
+	(*AddRequest)(nil),           // 16: stompi.AddRequest
+	(*BlockRequest)(nil),         // 17: stompi.BlockRequest
+	(*MoveRequest)(nil),          // 18: stompi.MoveRequest
+	(*SwitchRequest)(nil),        // 19: stompi.SwitchRequest
+	(*SetRequest)(nil),           // 20: stompi.SetRequest
+	(*ChooseRequest)(nil),        // 21: stompi.ChooseRequest
+	(*PresetRequest)(nil),        // 22: stompi.PresetRequest
+	(*SaveRequest)(nil),          // 23: stompi.SaveRequest
+	(*MovePresetRequest)(nil),    // 24: stompi.MovePresetRequest
+	(*SetTempoRequest)(nil),      // 25: stompi.SetTempoRequest
+	(*Preset)(nil),               // 26: stompi.Preset
+	nil,                          // 27: stompi.LibraryChange.PresetsEntry
+	(*Stage)(nil),                // 28: stompi.Stage
+	(*Bindings)(nil),             // 29: stompi.Bindings
+	(*Controls)(nil),             // 30: stompi.Controls
+	(*Scene)(nil),                // 31: stompi.Scene
+	(*Knob)(nil),                 // 32: stompi.Knob
+	(*Binding)(nil),              // 33: stompi.Binding
+	(*emptypb.Empty)(nil),        // 34: google.protobuf.Empty
 }
 var file_rig_proto_depIdxs = []int32{
-	1,  // 0: stompi.RigState.chain:type_name -> stompi.Block
-	8,  // 1: stompi.Library.files:type_name -> stompi.File
-	3,  // 2: stompi.Library.gear:type_name -> stompi.Gear
-	4,  // 3: stompi.Gear.looks:type_name -> stompi.Look
-	26, // 4: stompi.LibraryChange.presets:type_name -> stompi.LibraryChange.PresetsEntry
-	8,  // 5: stompi.LibraryChange.files:type_name -> stompi.File
-	8,  // 6: stompi.LibraryChange.gone:type_name -> stompi.File
-	3,  // 7: stompi.PresetSummary.gear:type_name -> stompi.Gear
-	9,  // 8: stompi.File.source:type_name -> stompi.Source
-	8,  // 9: stompi.FetchRequest.file:type_name -> stompi.File
-	8,  // 10: stompi.RenameFileRequest.file:type_name -> stompi.File
-	13, // 11: stompi.Catalog.kinds:type_name -> stompi.Kind
-	14, // 12: stompi.Kind.params:type_name -> stompi.Param
-	1,  // 13: stompi.Preset.chain:type_name -> stompi.Block
-	7,  // 14: stompi.LibraryChange.PresetsEntry.value:type_name -> stompi.PresetSummary
-	27, // 15: stompi.Rig.Watch:input_type -> google.protobuf.Empty
-	27, // 16: stompi.Rig.WatchLibrary:input_type -> google.protobuf.Empty
-	27, // 17: stompi.Rig.Follow:input_type -> google.protobuf.Empty
-	5,  // 18: stompi.Rig.FollowLibrary:input_type -> stompi.FollowLibraryRequest
-	27, // 19: stompi.Rig.Kinds:input_type -> google.protobuf.Empty
-	15, // 20: stompi.Rig.Add:input_type -> stompi.AddRequest
-	16, // 21: stompi.Rig.Remove:input_type -> stompi.BlockRequest
-	17, // 22: stompi.Rig.Move:input_type -> stompi.MoveRequest
-	18, // 23: stompi.Rig.Switch:input_type -> stompi.SwitchRequest
-	19, // 24: stompi.Rig.Set:input_type -> stompi.SetRequest
-	20, // 25: stompi.Rig.Choose:input_type -> stompi.ChooseRequest
-	21, // 26: stompi.Rig.Load:input_type -> stompi.PresetRequest
-	22, // 27: stompi.Rig.Save:input_type -> stompi.SaveRequest
-	21, // 28: stompi.Rig.Delete:input_type -> stompi.PresetRequest
-	22, // 29: stompi.Rig.RenamePreset:input_type -> stompi.SaveRequest
-	23, // 30: stompi.Rig.MovePreset:input_type -> stompi.MovePresetRequest
-	27, // 31: stompi.Rig.Tap:input_type -> google.protobuf.Empty
-	24, // 32: stompi.Rig.SetTempo:input_type -> stompi.SetTempoRequest
-	10, // 33: stompi.Rig.Fetch:input_type -> stompi.FetchRequest
-	11, // 34: stompi.Rig.RenameFile:input_type -> stompi.RenameFileRequest
-	8,  // 35: stompi.Rig.DeleteFile:input_type -> stompi.File
-	0,  // 36: stompi.Rig.Watch:output_type -> stompi.RigState
-	2,  // 37: stompi.Rig.WatchLibrary:output_type -> stompi.Library
-	0,  // 38: stompi.Rig.Follow:output_type -> stompi.RigState
-	6,  // 39: stompi.Rig.FollowLibrary:output_type -> stompi.LibraryChange
-	12, // 40: stompi.Rig.Kinds:output_type -> stompi.Catalog
-	27, // 41: stompi.Rig.Add:output_type -> google.protobuf.Empty
-	27, // 42: stompi.Rig.Remove:output_type -> google.protobuf.Empty
-	27, // 43: stompi.Rig.Move:output_type -> google.protobuf.Empty
-	27, // 44: stompi.Rig.Switch:output_type -> google.protobuf.Empty
-	27, // 45: stompi.Rig.Set:output_type -> google.protobuf.Empty
-	27, // 46: stompi.Rig.Choose:output_type -> google.protobuf.Empty
-	27, // 47: stompi.Rig.Load:output_type -> google.protobuf.Empty
-	27, // 48: stompi.Rig.Save:output_type -> google.protobuf.Empty
-	27, // 49: stompi.Rig.Delete:output_type -> google.protobuf.Empty
-	27, // 50: stompi.Rig.RenamePreset:output_type -> google.protobuf.Empty
-	27, // 51: stompi.Rig.MovePreset:output_type -> google.protobuf.Empty
-	27, // 52: stompi.Rig.Tap:output_type -> google.protobuf.Empty
-	27, // 53: stompi.Rig.SetTempo:output_type -> google.protobuf.Empty
-	27, // 54: stompi.Rig.Fetch:output_type -> google.protobuf.Empty
-	27, // 55: stompi.Rig.RenameFile:output_type -> google.protobuf.Empty
-	27, // 56: stompi.Rig.DeleteFile:output_type -> google.protobuf.Empty
-	36, // [36:57] is the sub-list for method output_type
-	15, // [15:36] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	2,  // 0: stompi.RigState.chain:type_name -> stompi.Block
+	28, // 1: stompi.RigState.stage:type_name -> stompi.Stage
+	29, // 2: stompi.RigState.bindings:type_name -> stompi.Bindings
+	30, // 3: stompi.RigState.controls:type_name -> stompi.Controls
+	9,  // 4: stompi.Library.files:type_name -> stompi.File
+	4,  // 5: stompi.Library.gear:type_name -> stompi.Gear
+	5,  // 6: stompi.Gear.looks:type_name -> stompi.Look
+	27, // 7: stompi.LibraryChange.presets:type_name -> stompi.LibraryChange.PresetsEntry
+	9,  // 8: stompi.LibraryChange.files:type_name -> stompi.File
+	9,  // 9: stompi.LibraryChange.gone:type_name -> stompi.File
+	4,  // 10: stompi.PresetSummary.gear:type_name -> stompi.Gear
+	10, // 11: stompi.File.source:type_name -> stompi.Source
+	9,  // 12: stompi.FetchRequest.file:type_name -> stompi.File
+	9,  // 13: stompi.RenameFileRequest.file:type_name -> stompi.File
+	14, // 14: stompi.Catalog.kinds:type_name -> stompi.Kind
+	15, // 15: stompi.Kind.params:type_name -> stompi.Param
+	0,  // 16: stompi.SwitchRequest.reach:type_name -> stompi.Reach
+	0,  // 17: stompi.SetRequest.reach:type_name -> stompi.Reach
+	2,  // 18: stompi.Preset.chain:type_name -> stompi.Block
+	31, // 19: stompi.Preset.scenes:type_name -> stompi.Scene
+	32, // 20: stompi.Preset.knobs:type_name -> stompi.Knob
+	33, // 21: stompi.Preset.bindings:type_name -> stompi.Binding
+	8,  // 22: stompi.LibraryChange.PresetsEntry.value:type_name -> stompi.PresetSummary
+	34, // 23: stompi.Rig.Watch:input_type -> google.protobuf.Empty
+	34, // 24: stompi.Rig.WatchLibrary:input_type -> google.protobuf.Empty
+	34, // 25: stompi.Rig.Follow:input_type -> google.protobuf.Empty
+	6,  // 26: stompi.Rig.FollowLibrary:input_type -> stompi.FollowLibraryRequest
+	34, // 27: stompi.Rig.Kinds:input_type -> google.protobuf.Empty
+	16, // 28: stompi.Rig.Add:input_type -> stompi.AddRequest
+	17, // 29: stompi.Rig.Remove:input_type -> stompi.BlockRequest
+	18, // 30: stompi.Rig.Move:input_type -> stompi.MoveRequest
+	19, // 31: stompi.Rig.Switch:input_type -> stompi.SwitchRequest
+	20, // 32: stompi.Rig.Set:input_type -> stompi.SetRequest
+	21, // 33: stompi.Rig.Choose:input_type -> stompi.ChooseRequest
+	22, // 34: stompi.Rig.Load:input_type -> stompi.PresetRequest
+	23, // 35: stompi.Rig.Save:input_type -> stompi.SaveRequest
+	22, // 36: stompi.Rig.Delete:input_type -> stompi.PresetRequest
+	23, // 37: stompi.Rig.RenamePreset:input_type -> stompi.SaveRequest
+	24, // 38: stompi.Rig.MovePreset:input_type -> stompi.MovePresetRequest
+	34, // 39: stompi.Rig.Tap:input_type -> google.protobuf.Empty
+	25, // 40: stompi.Rig.SetTempo:input_type -> stompi.SetTempoRequest
+	11, // 41: stompi.Rig.Fetch:input_type -> stompi.FetchRequest
+	12, // 42: stompi.Rig.RenameFile:input_type -> stompi.RenameFileRequest
+	9,  // 43: stompi.Rig.DeleteFile:input_type -> stompi.File
+	1,  // 44: stompi.Rig.Watch:output_type -> stompi.RigState
+	3,  // 45: stompi.Rig.WatchLibrary:output_type -> stompi.Library
+	1,  // 46: stompi.Rig.Follow:output_type -> stompi.RigState
+	7,  // 47: stompi.Rig.FollowLibrary:output_type -> stompi.LibraryChange
+	13, // 48: stompi.Rig.Kinds:output_type -> stompi.Catalog
+	34, // 49: stompi.Rig.Add:output_type -> google.protobuf.Empty
+	34, // 50: stompi.Rig.Remove:output_type -> google.protobuf.Empty
+	34, // 51: stompi.Rig.Move:output_type -> google.protobuf.Empty
+	34, // 52: stompi.Rig.Switch:output_type -> google.protobuf.Empty
+	34, // 53: stompi.Rig.Set:output_type -> google.protobuf.Empty
+	34, // 54: stompi.Rig.Choose:output_type -> google.protobuf.Empty
+	34, // 55: stompi.Rig.Load:output_type -> google.protobuf.Empty
+	34, // 56: stompi.Rig.Save:output_type -> google.protobuf.Empty
+	34, // 57: stompi.Rig.Delete:output_type -> google.protobuf.Empty
+	34, // 58: stompi.Rig.RenamePreset:output_type -> google.protobuf.Empty
+	34, // 59: stompi.Rig.MovePreset:output_type -> google.protobuf.Empty
+	34, // 60: stompi.Rig.Tap:output_type -> google.protobuf.Empty
+	34, // 61: stompi.Rig.SetTempo:output_type -> google.protobuf.Empty
+	34, // 62: stompi.Rig.Fetch:output_type -> google.protobuf.Empty
+	34, // 63: stompi.Rig.RenameFile:output_type -> google.protobuf.Empty
+	34, // 64: stompi.Rig.DeleteFile:output_type -> google.protobuf.Empty
+	44, // [44:65] is the sub-list for method output_type
+	23, // [23:44] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_rig_proto_init() }
@@ -1967,18 +2149,20 @@ func file_rig_proto_init() {
 	if File_rig_proto != nil {
 		return
 	}
+	file_controllers_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rig_proto_rawDesc), len(file_rig_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_rig_proto_goTypes,
 		DependencyIndexes: file_rig_proto_depIdxs,
+		EnumInfos:         file_rig_proto_enumTypes,
 		MessageInfos:      file_rig_proto_msgTypes,
 	}.Build()
 	File_rig_proto = out.File

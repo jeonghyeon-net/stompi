@@ -11,7 +11,7 @@ func init() {
 		New:   newBend, Parameters: []Parameter{
 			semitones("heel", "Heel", -3),
 			semitones("toe", "Toe", 0),
-			percentKnob("position", "Position", 0, 0).with("auto", 0),
+			percentKnob("position", "Position", 0, 0).with("auto", 0).treadle(),
 			switchKnob("auto", "On each pick", 1, "stay", "heel to toe", "toe to heel", "there and back"),
 			Parameter{Name: "glide", Title: "Glide", Unit: "ms", Min: 20, Max: 1500, Default: 220, Log: true}.with("auto", 1, 2, 3),
 			percentKnob("mix", "Mix", 0, 100),

@@ -2,8 +2,10 @@
 // @generated from file rig.proto (package stompi, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Binding, Bindings, Controls, Knob, Scene, Stage } from "./controllers_pb";
+import { file_controllers } from "./controllers_pb";
 import type { EmptySchema } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_empty } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file rig.proto.
  */
 export const file_rig: GenFile = /*@__PURE__*/
-  fileDesc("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aWxlGAIgASgJIh4KDVByZXNldFJlcXVlc3QSDQoFcGxhY2UYASABKA0iKgoLU2F2ZVJlcXVlc3QSDQoFcGxhY2UYASABKA0SDAoEbmFtZRgCIAEoCSItChFNb3ZlUHJlc2V0UmVxdWVzdBIMCgRmcm9tGAEgASgNEgoKAnRvGAIgASgNIiAKD1NldFRlbXBvUmVxdWVzdBINCgV0ZW1wbxgBIAEoAiJDCgZQcmVzZXQSDAoEbmFtZRgBIAEoCRIcCgVjaGFpbhgCIAMoCzINLnN0b21waS5CbG9jaxINCgV0ZW1wbxgDIAEoAjKtCQoDUmlnEjMKBVdhdGNoEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhAuc3RvbXBpLlJpZ1N0YXRlMAESOQoMV2F0Y2hMaWJyYXJ5EhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Gg8uc3RvbXBpLkxpYnJhcnkwARI0CgZGb2xsb3cSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaEC5zdG9tcGkuUmlnU3RhdGUwARJGCg1Gb2xsb3dMaWJyYXJ5Ehwuc3RvbXBpLkZvbGxvd0xpYnJhcnlSZXF1ZXN0GhUuc3RvbXBpLkxpYnJhcnlDaGFuZ2UwARIwCgVLaW5kcxIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoPLnN0b21waS5DYXRhbG9nEjEKA0FkZBISLnN0b21waS5BZGRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjYKBlJlbW92ZRIULnN0b21waS5CbG9ja1JlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSMwoETW92ZRITLnN0b21waS5Nb3ZlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI3CgZTd2l0Y2gSFS5zdG9tcGkuU3dpdGNoUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIxCgNTZXQSEi5zdG9tcGkuU2V0UmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI3CgZDaG9vc2USFS5zdG9tcGkuQ2hvb3NlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI1CgRMb2FkEhUuc3RvbXBpLlByZXNldFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSMwoEU2F2ZRITLnN0b21waS5TYXZlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI3CgZEZWxldGUSFS5zdG9tcGkuUHJlc2V0UmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI7CgxSZW5hbWVQcmVzZXQSEy5zdG9tcGkuU2F2ZVJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSPwoKTW92ZVByZXNldBIZLnN0b21waS5Nb3ZlUHJlc2V0UmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI1CgNUYXASFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOwoIU2V0VGVtcG8SFy5zdG9tcGkuU2V0VGVtcG9SZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjUKBUZldGNoEhQuc3RvbXBpLkZldGNoUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI/CgpSZW5hbWVGaWxlEhkuc3RvbXBpLlJlbmFtZUZpbGVSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjIKCkRlbGV0ZUZpbGUSDC5zdG9tcGkuRmlsZRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUKdAQoKY29tLnN0b21waUIIUmlnUHJvdG9QAVpNZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvaW50ZXJuYWwvYmx1ZXRvb3RoLWxvdy1lbmVyZ3kvcHJvdG+iAgNTWFiqAgZTdG9tcGnKAgZTdG9tcGniAhJTdG9tcGlcR1BCTWV0YWRhdGHqAgZTdG9tcGliBnByb3RvMw", [file_google_protobuf_empty]);
+  fileDesc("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c3QSCgoCaWQYASABKA0SDQoFcGxhY2UYAiABKA0iRQoNU3dpdGNoUmVxdWVzdBIKCgJpZBgBIAEoDRIKCgJvbhgCIAEoCBIcCgVyZWFjaBgDIAEoDjINLnN0b21waS5SZWFjaCJUCgpTZXRSZXF1ZXN0EgoKAmlkGAEgASgNEg0KBXBhcmFtGAIgASgNEg0KBXZhbHVlGAMgASgCEhwKBXJlYWNoGAQgASgOMg0uc3RvbXBpLlJlYWNoIikKDUNob29zZVJlcXVlc3QSCgoCaWQYASABKA0SDAoEZmlsZRgCIAEoCSIeCg1QcmVzZXRSZXF1ZXN0Eg0KBXBsYWNlGAEgASgNIioKC1NhdmVSZXF1ZXN0Eg0KBXBsYWNlGAEgASgNEgwKBG5hbWUYAiABKAkiLQoRTW92ZVByZXNldFJlcXVlc3QSDAoEZnJvbRgBIAEoDRIKCgJ0bxgCIAEoDSIgCg9TZXRUZW1wb1JlcXVlc3QSDQoFdGVtcG8YASABKAIiogEKBlByZXNldBIMCgRuYW1lGAEgASgJEhwKBWNoYWluGAIgAygLMg0uc3RvbXBpLkJsb2NrEg0KBXRlbXBvGAMgASgCEh0KBnNjZW5lcxgEIAMoCzINLnN0b21waS5TY2VuZRIbCgVrbm9icxgFIAMoCzIMLnN0b21waS5Lbm9iEiEKCGJpbmRpbmdzGAYgAygLMg8uc3RvbXBpLkJpbmRpbmcqJgoFUmVhY2gSCAoEQVVUTxAAEgoKBkFDVElWRRABEgcKA0FMTBACMq0JCgNSaWcSMwoFV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaEC5zdG9tcGkuUmlnU3RhdGUwARI5CgxXYXRjaExpYnJhcnkSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaDy5zdG9tcGkuTGlicmFyeTABEjQKBkZvbGxvdxIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoQLnN0b21waS5SaWdTdGF0ZTABEkYKDUZvbGxvd0xpYnJhcnkSHC5zdG9tcGkuRm9sbG93TGlicmFyeVJlcXVlc3QaFS5zdG9tcGkuTGlicmFyeUNoYW5nZTABEjAKBUtpbmRzEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Gg8uc3RvbXBpLkNhdGFsb2cSMQoDQWRkEhIuc3RvbXBpLkFkZFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSNgoGUmVtb3ZlEhQuc3RvbXBpLkJsb2NrUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIzCgRNb3ZlEhMuc3RvbXBpLk1vdmVSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjcKBlN3aXRjaBIVLnN0b21waS5Td2l0Y2hSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjEKA1NldBISLnN0b21waS5TZXRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjcKBkNob29zZRIVLnN0b21waS5DaG9vc2VSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjUKBExvYWQSFS5zdG9tcGkuUHJlc2V0UmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIzCgRTYXZlEhMuc3RvbXBpLlNhdmVSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjcKBkRlbGV0ZRIVLnN0b21waS5QcmVzZXRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjsKDFJlbmFtZVByZXNldBITLnN0b21waS5TYXZlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI/CgpNb3ZlUHJlc2V0Ehkuc3RvbXBpLk1vdmVQcmVzZXRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjUKA1RhcBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI7CghTZXRUZW1wbxIXLnN0b21waS5TZXRUZW1wb1JlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSNQoFRmV0Y2gSFC5zdG9tcGkuRmV0Y2hSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Ej8KClJlbmFtZUZpbGUSGS5zdG9tcGkuUmVuYW1lRmlsZVJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSMgoKRGVsZXRlRmlsZRIMLnN0b21waS5GaWxlGhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Qp0BCgpjb20uc3RvbXBpQghSaWdQcm90b1ABWk1naXRodWIuY29tL2plb25naHllb24tbmV0L3N0b21waS9maXJtd2FyZS9pbnRlcm5hbC9ibHVldG9vdGgtbG93LWVuZXJneS9wcm90b6ICA1NYWKoCBlN0b21wacoCBlN0b21waeICElN0b21waVxHUEJNZXRhZGF0YeoCBlN0b21waWIGcHJvdG8z", [file_controllers, file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.RigState
@@ -64,6 +66,27 @@ export type RigState = Message<"stompi.RigState"> & {
    * @generated from field: bool late = 7;
    */
   late: boolean;
+
+  /**
+   * In Follow these three are left out while they are as they were sent before.
+   *
+   * @generated from field: stompi.Stage stage = 8;
+   */
+  stage?: Stage | undefined;
+
+  /**
+   * of the preset
+   *
+   * @generated from field: stompi.Bindings bindings = 9;
+   */
+  bindings?: Bindings | undefined;
+
+  /**
+   * for all presets
+   *
+   * @generated from field: stompi.Controls controls = 10;
+   */
+  controls?: Controls | undefined;
 };
 
 /**
@@ -604,6 +627,27 @@ export type Param = Message<"stompi.Param"> & {
    * @generated from field: bool log = 8;
    */
   log: boolean;
+
+  /**
+   * played by a foot, such as the switch of a looper: no scene has a value of it
+   *
+   * @generated from field: bool live = 9;
+   */
+  live: boolean;
+
+  /**
+   * what an expression pedal moves if nobody says otherwise
+   *
+   * @generated from field: bool treadle = 10;
+   */
+  treadle: boolean;
+
+  /**
+   * makes the block prepare something: the same in all scenes, and not for feet
+   *
+   * @generated from field: bool heavy = 11;
+   */
+  heavy: boolean;
 };
 
 /**
@@ -640,6 +684,13 @@ export type AddRequest = Message<"stompi.AddRequest"> & {
    * @generated from field: uint32 replace = 4;
    */
   replace: number;
+
+  /**
+   * of a block that was removed, which gets its scenes and bindings back
+   *
+   * @generated from field: uint32 id = 5;
+   */
+  id: number;
 };
 
 /**
@@ -701,6 +752,11 @@ export type SwitchRequest = Message<"stompi.SwitchRequest"> & {
    * @generated from field: bool on = 2;
    */
   on: boolean;
+
+  /**
+   * @generated from field: stompi.Reach reach = 3;
+   */
+  reach: Reach;
 };
 
 /**
@@ -728,6 +784,11 @@ export type SetRequest = Message<"stompi.SetRequest"> & {
    * @generated from field: float value = 3;
    */
   value: number;
+
+  /**
+   * @generated from field: stompi.Reach reach = 4;
+   */
+  reach: Reach;
 };
 
 /**
@@ -857,6 +918,25 @@ export type Preset = Message<"stompi.Preset"> & {
    * @generated from field: float tempo = 3;
    */
   tempo: number;
+
+  /**
+   * the chain is as in the first one
+   *
+   * @generated from field: repeated stompi.Scene scenes = 4;
+   */
+  scenes: Scene[];
+
+  /**
+   * those that differ between the scenes
+   *
+   * @generated from field: repeated stompi.Knob knobs = 5;
+   */
+  knobs: Knob[];
+
+  /**
+   * @generated from field: repeated stompi.Binding bindings = 6;
+   */
+  bindings: Binding[];
 };
 
 /**
@@ -865,6 +945,40 @@ export type Preset = Message<"stompi.Preset"> & {
  */
 export const PresetSchema: GenMessage<Preset> = /*@__PURE__*/
   messageDesc(file_rig, 25);
+
+/**
+ * The scenes that a change is for.
+ *
+ * @generated from enum stompi.Reach
+ */
+export enum Reach {
+  /**
+   * a switch: the one that plays; a knob: that too if it has a value for each, else all
+   *
+   * @generated from enum value: AUTO = 0;
+   */
+  AUTO = 0,
+
+  /**
+   * the one that plays, and the others stay as they are
+   *
+   * @generated from enum value: ACTIVE = 1;
+   */
+  ACTIVE = 1,
+
+  /**
+   * all of them, which are the same from then on
+   *
+   * @generated from enum value: ALL = 2;
+   */
+  ALL = 2,
+}
+
+/**
+ * Describes the enum stompi.Reach.
+ */
+export const ReachSchema: GenEnum<Reach> = /*@__PURE__*/
+  enumDesc(file_rig, 0);
 
 /**
  * The blocks that the sound goes through, the presets that keep them, and

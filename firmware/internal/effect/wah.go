@@ -20,7 +20,7 @@ func init() {
 			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 1000, Default: 150, Log: true}.with("mode", 0),
 			sweepRate(0.05, 10, 1).with("mode", 1),
 			sweepSync.with("mode", 1),
-			percentKnob("pedal", "Pedal", 0, 50).with("mode", 2),
+			percentKnob("pedal", "Pedal", 0, 50).with("mode", 2).treadle(),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }

@@ -367,7 +367,7 @@ func (c *crew) stage(stage int) {
 // next returns a slot of a stage that its core does not have in its cache, or -1.
 func (c *crew) next(stage int) int {
 	for i := c.from[stage]; i < c.from[stage+1]; i++ {
-		if slot := c.chain.Slots[i]; slot.home != stage+1 && slot.on.Load() {
+		if slot := c.chain.Slots[i]; slot.home != stage+1 && (slot.on.Load() || !slot.gone.Load()) {
 			return i
 		}
 	}

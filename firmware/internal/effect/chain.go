@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 	"unsafe"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // fade is how long a block takes to come in or go out, in frames: 10 ms,
@@ -28,11 +30,16 @@ type Slot struct {
 
 	on         atomic.Bool
 	parameters []atomic.Uint32 // float32 bits
+	times      []atomic.Uint32 // frames that a knob takes to get there
 	values     []float32       // for Process
+	walks      []walk
+	playing    bool // the values are those that sound
 	dry        [2][MaxFrames]float32
 	size       int     // of the block in memory, as it came
 	level      float32 // of the block against its input, going towards on
 	gone       atomic.Bool
+	tail       remains
+	cut        atomic.Bool
 	apart      int // frames until the sides are the same again for the twin
 
 	cost  time.Duration // that a block for one side takes while it is on
@@ -46,7 +53,8 @@ type Slot struct {
 // NewSlot makes a slot for a block, with values for its knobs.
 func NewSlot(id uint32, kind *Kind, block Block, on bool, values []float32) *Slot {
 	slot := &Slot{ID: id, Kind: kind, Block: block, parameters: make([]atomic.Uint32, len(kind.Parameters)),
-		values: make([]float32, len(kind.Parameters))}
+		times: make([]atomic.Uint32, len(kind.Parameters)), values: make([]float32, len(kind.Parameters)),
+		walks: make([]walk, len(kind.Parameters))}
 	for i := range kind.Parameters {
 		v := kind.Parameters[i].Default
 		if i < len(values) {
@@ -55,6 +63,7 @@ func NewSlot(id uint32, kind *Kind, block Block, on bool, values []float32) *Slo
 		slot.Set(i, v)
 	}
 	slot.on.Store(on)
+	slot.gone.Store(!on)
 	slot.size = weigh(reflect.ValueOf(&slot.Block).Elem(), map[unsafe.Pointer]bool{})
 	return slot
 }
@@ -74,11 +83,19 @@ func (s *Slot) Warm() {
 }
 
 // Set turns a knob, within its range.
-func (s *Slot) Set(index int, value float32) {
+func (s *Slot) Set(index int, value float32) { s.Move(index, value, 0) }
+
+// Move turns a knob slowly, as a foot on a pedal that sends few steps, or a
+// change of many knobs at once. A list has no way between its choices.
+func (s *Slot) Move(index int, value float32, takes time.Duration) {
 	if index < 0 || index >= len(s.parameters) || value != value {
 		return
 	}
 	parameter := s.Kind.Parameters[index]
+	if parameter.Choices != nil {
+		value, takes = float32(math.Round(float64(value))), 0
+	}
+	s.times[index].Store(uint32(takes * Rate / time.Second))
 	s.parameters[index].Store(math.Float32bits(min(max(value, parameter.Min), parameter.Max)))
 }
 
@@ -88,6 +105,15 @@ func (s *Slot) Get(index int) float32 { return math.Float32frombits(s.parameters
 func (s *Slot) Switch(on bool) { s.on.Store(on) }
 
 func (s *Slot) On() bool { return s.on.Load() }
+
+// Cut fades the block out with all that rings on in it, before it leaves the chain.
+func (s *Slot) Cut() {
+	s.cut.Store(true)
+	s.on.Store(false)
+}
+
+// Gone reports whether nothing of the block sounds any more.
+func (s *Slot) Gone() bool { return s.gone.Load() }
 
 // Chain is the blocks that the sound goes through, in order. A chain is not
 // changed once it plays: a changed one takes its place, with the same slots
@@ -173,20 +199,24 @@ func (s *Slot) process(left, right []float32, stereo bool, context *Context) {
 	if s.on.Load() {
 		target = 1
 	}
-	s.gone.Store(s.level == 0 && target == 0)
-	if s.level == 0 && target == 0 {
+	if s.level == 0 && target == 0 && !s.tail.rings {
+		s.gone.Store(true)
+		s.playing = false
 		return
 	}
-	for i := range s.values {
-		s.values[i] = s.Get(i)
-	}
-	if s.level == 1 && target == 1 {
+	s.gone.Store(false)
+	s.turn(len(left))
+	if s.level == 1 && target == 1 && s.tail.level == 1 {
 		s.play(left, right, stereo, context)
 		return
 	}
 	dryL, dryR := s.dry[0][:len(left)], s.dry[1][:len(left)]
 	copy(dryL, left)
 	copy(dryR, right)
+	if s.Kind.ringsOn() {
+		s.ring(left, right, target, stereo, context)
+		return
+	}
 	s.play(left, right, stereo, context)
 	for i := range left {
 		s.level = towards(s.level, target, 1.0/fade)
@@ -194,6 +224,43 @@ func (s *Slot) process(left, right []float32, stereo bool, context *Context) {
 		left[i] = dryL[i] + g*(left[i]-dryL[i])
 		right[i] = dryR[i] + g*(right[i]-dryR[i])
 	}
+	s.tail.level = 1
+}
+
+// turn brings the values to where the knobs are, or on their way there.
+func (s *Slot) turn(frames int) {
+	for i := range s.values {
+		to, takes := s.Get(i), s.times[i].Load()
+		switch {
+		case s.values[i] == to:
+		case takes == 0 || !s.playing:
+			s.values[i], s.walks[i].to = to, to
+		case s.Kind.Parameters[i].Log:
+			s.values[i] = signal.Exp2(s.walks[i].next(signal.Log2(s.values[i]), signal.Log2(to), takes, frames))
+			if s.walks[i].there {
+				s.values[i] = to
+			}
+		default:
+			s.values[i] = s.walks[i].next(s.values[i], to, takes, frames)
+		}
+	}
+	s.playing = true
+}
+
+// walk is the way of a number to another one, at the same speed all along.
+type walk struct {
+	to, step float32
+	there    bool
+}
+
+// next goes on for some frames. The whole way takes as many as takes says.
+func (w *walk) next(at, to float32, takes uint32, frames int) float32 {
+	if to != w.to {
+		w.to, w.step = to, max(to-at, at-to)/float32(max(takes, 1))
+	}
+	at = towards(at, to, w.step*float32(frames))
+	w.there = at == to
+	return at
 }
 
 func (s *Slot) play(left, right []float32, stereo bool, context *Context) {
@@ -229,16 +296,6 @@ func (s *Slot) play(left, right []float32, stereo bool, context *Context) {
 type sleeper interface {
 	sleeps() bool
 	wake(from Block)
-}
-
-// quiet reports whether every block switched off has faded out.
-func (c *Chain) quiet() bool {
-	for _, slot := range c.Slots {
-		if !slot.on.Load() && !slot.gone.Load() {
-			return false
-		}
-	}
-	return true
 }
 
 // curve bends a fade from 0 to 1 into an S, which starts and ends gently.

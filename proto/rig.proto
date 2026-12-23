@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package stompi;
 
+import "controllers.proto";
 import "google/protobuf/empty.proto";
 
 // The blocks that the sound goes through, the presets that keep them, and
@@ -62,6 +63,10 @@ message RigState {
   string catalog = 5; // changes with the kinds, so that the app may keep them
   float full = 6; // how much of the pedal the chain takes with all its blocks on, from 0 to 1
   bool late = 7; // the pedal cannot keep up with the chain, and the sound breaks off
+  // In Follow these three are left out while they are as they were sent before.
+  Stage stage = 8;
+  Bindings bindings = 9; // of the preset
+  Controls controls = 10; // for all presets
 }
 
 message Block {
@@ -168,6 +173,9 @@ message Param {
   float default_value = 6;
   repeated string choices = 7; // for a switch
   bool log = 8;
+  bool live = 9; // played by a foot, such as the switch of a looper: no scene has a value of it
+  bool treadle = 10; // what an expression pedal moves if nobody says otherwise
+  bool heavy = 11; // makes the block prepare something: the same in all scenes, and not for feet
 }
 
 message AddRequest {
@@ -175,6 +183,7 @@ message AddRequest {
   uint32 place = 2;
   string file = 3; // that it plays
   uint32 replace = 4; // the block it takes the place of, instead of place
+  uint32 id = 5; // of a block that was removed, which gets its scenes and bindings back
 }
 
 message BlockRequest {
@@ -189,12 +198,21 @@ message MoveRequest {
 message SwitchRequest {
   uint32 id = 1;
   bool on = 2;
+  Reach reach = 3;
+}
+
+// The scenes that a change is for.
+enum Reach {
+  AUTO = 0; // a switch: the one that plays; a knob: that too if it has a value for each, else all
+  ACTIVE = 1; // the one that plays, and the others stay as they are
+  ALL = 2; // all of them, which are the same from then on
 }
 
 message SetRequest {
   uint32 id = 1;
   uint32 param = 2;
   float value = 3;
+  Reach reach = 4;
 }
 
 message ChooseRequest {
@@ -225,4 +243,7 @@ message Preset {
   string name = 1;
   repeated Block chain = 2;
   float tempo = 3;
+  repeated Scene scenes = 4; // the chain is as in the first one
+  repeated Knob knobs = 5; // those that differ between the scenes
+  repeated Binding bindings = 6;
 }

@@ -19,7 +19,7 @@ func init() {
 			{Name: "input", Title: "Input", Unit: "dB", Min: -24, Max: 24},
 			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 24},
 			switchKnob("normalize", "Loudness", 1, "as captured", "normalized", "calibrated"),
-			switchKnob("size", "Model size", 0, "full", "smallest", "75%", "50%", "25%"),
+			switchKnob("size", "Model size", 0, "full", "smallest", "75%", "50%", "25%").heavy(),
 			tone("bass", "Bass"),
 			tone("middle", "Middle"),
 			tone("treble", "Treble"),
