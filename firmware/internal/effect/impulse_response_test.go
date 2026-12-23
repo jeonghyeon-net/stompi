@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -121,11 +122,7 @@ func resampled(samples []float64, step float64) []float64 {
 	for i, v := range samples {
 		output[i] = float32(v)
 	}
-	var out []float64
-	for _, v := range signal.Resample(output, step) {
-		out = append(out, float64(v))
-	}
-	return out
+	return wider(signal.Resample(output, step))
 }
 
 // Of four channels each side goes to both.
@@ -244,33 +241,56 @@ func TestCabinetConvolves(t *testing.T) {
 	}
 }
 
-// TestCabinetLoudness loads very different cabinets: each must play a
-// guitar within 1 dB of the others.
+// TestCabinetLoudness loads very different cabinets: each must play a guitar as
+// loud as it was, by ITU-R BS.1770, within 1.5 dB.
 func TestCabinetLoudness(t *testing.T) {
 	kind := Find("impulse-response")
-	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
-	var levels []float64
-	for _, impulse := range [][]float64{
-		cabinetResponse(48000, 1800, 0.1),       // dark
-		cabinetResponse(48000, 9000, 0.1),       // bright
-		cabinetResponse(48000, 4000, 0.02),      // short
-		cabinetResponse(48000, 3000, 0.4),       // long
-		cabinetResponse(48000, 6000, 0.4)[:200], // very short
-	} {
-		out := play(loaded(t, encode(impulse, 48000, 3, 32, 1, false)), kind, in, nil)
-		levels = append(levels, 20*math.Log10(rootMeanSquare(out)))
-	}
-	var mean float64
-	for _, l := range levels {
-		mean += l / float64(len(levels))
-	}
-	t.Logf("levels %.2f dB, the guitar %.2f dB", levels, 20*math.Log10(rootMeanSquare(in)))
-	for _, l := range levels {
-		if math.Abs(l-mean) > 1 {
-			t.Errorf("the cabinets come out at %.2f dB", levels)
-			break
+	// how loud a guitar is in each octave from 63 Hz on, in dB: the mean of one alone
+	// and through a clean, a crunching and a distorted amp
+	in, random := make([]float32, 2*Rate), rand.New(rand.NewPCG(5, 7))
+	for band, decibels := range []float64{-7.6, -4.3, -7, -11, -16.8, -14.6, -18, -29.7} {
+		const tones = 30
+		size := 0.3 * math.Pow(10, decibels/20) / math.Sqrt(tones)
+		for range tones {
+			step := 2 * math.Pi * 62.5 * math.Exp2(float64(band)+random.Float64()-0.5) / Rate
+			start := random.Float64() * 2 * math.Pi
+			for i := range in {
+				in[i] += float32(size * math.Sin(start+step*float64(i)))
+			}
 		}
 	}
+	loudness := func(samples []float32) float64 {
+		samples = slices.Clone(samples)
+		var head, low signal.Section
+		head.Set(signal.HighShelf.At(1682, 0.7072, 4))
+		low.Set(signal.HighPass.At(38, 0.5, 0))
+		signal.Filter(samples, &head, &low)
+		return 20 * math.Log10(rootMeanSquare(samples))
+	}
+	for name, box := range map[string]struct{ low, high, bump float32 }{
+		"dark": {70, 1800, 0}, "bright": {110, 9000, 0}, "thin": {250, 5000, 0}, "boomy": {60, 4000, 9}, "nasal": {90, 5000, -6},
+	} {
+		var filters [3]signal.Section
+		filters[0].Set(signal.HighPass.At(box.low, 0.7, 0))
+		filters[1].Set(signal.LowPass.At(box.high, 0.7, 0))
+		filters[2].Set(signal.Bell.At(120, 1, box.bump))
+		response := make([]float32, 4800)
+		response[10] = 1
+		signal.Filter(response, &filters[0], &filters[1], &filters[2])
+		out := play(loaded(t, encode(wider(response), 48000, 3, 32, 1, false)), kind, in, nil)
+		louder := loudness(out) - loudness(in)
+		t.Logf("%s: %+.2f dB", name, louder)
+		if math.Abs(louder) > 1.5 {
+			t.Errorf("a %s cabinet plays the guitar %+.2f dB louder", name, louder)
+		}
+	}
+}
+
+func wider(samples []float32) (all []float64) {
+	for _, v := range samples {
+		all = append(all, float64(v))
+	}
+	return all
 }
 
 func TestCabinetAllocations(t *testing.T) {

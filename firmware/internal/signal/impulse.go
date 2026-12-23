@@ -23,16 +23,20 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 	if len(channels) == 2 && slices.Equal(channels[0], channels[1]) {
 		channels = channels[:1]
 	}
-	var peak float32
-	for _, samples := range channels {
+	peaks := make([]float32, len(channels))
+	for c, samples := range channels {
 		for part := range gentle.Pieces(samples) {
 			for _, v := range part {
-				peak = max(peak, v, -v)
+				peaks[c] = max(peaks[c], v, -v)
 			}
 		}
 	}
+	peak := slices.Max(peaks)
 	if peak < 1e-20 {
-		return nil, errors.New("the impulse response is silent")
+		return nil, errors.New("this impulse response is silent")
+	}
+	if len(channels) == 2 && min(peaks[0], peaks[1]) < peak/1000 { // one side of a stereo file was left empty
+		channels = channels[slices.Index(peaks, peak):][:1]
 	}
 	for _, samples := range channels {
 		for part := range gentle.Pieces(samples) {
@@ -47,8 +51,9 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 		// from 4 frames at the rate before it rises above -60 dB, which keeps
 		// its attack and phase
 		start = min(start, slices.IndexFunc(samples, func(value float32) bool { return value > peak/1000 || value < -peak/1000 })&math.MaxInt)
-		// to the last 10 ms above -90 dB, about the noise of 16 bits
-		const noise = 3.2e-5
+		// to the last 10 ms above -100 dB, below the noise of 16 bits: the lows of a
+		// cabinet die away slowly
+		const noise = 1e-5
 		stretch := rate / 100
 		for at := (len(samples) - 1) / stretch * stretch; at > end; at -= stretch {
 			var power float64
@@ -61,11 +66,16 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 			}
 		}
 	}
-	start = max(0, start-(4*rate+Rate-1)/Rate)
 	end = max(end, start+rate/100)
+	lead := (4*rate + Rate - 1) / Rate
+	var before []float32 // silence, for what another rate makes of a sudden start
+	if rate != Rate {
+		before = make([]float32, max(lead-start, 0))
+	}
+	start = max(0, start-lead)
 	peak = 0
 	for c, samples := range channels {
-		samples = Resample(samples[start:min(end, len(samples))], float64(rate)/Rate)
+		samples = Resample(slices.Concat(before, samples[start:min(end, len(samples))]), float64(rate)/Rate)
 		for _, v := range samples {
 			peak = max(peak, v, -v)
 		}
@@ -82,12 +92,12 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 	return channels, nil
 }
 
-// loudness returns the gain of an impulse response on noise from 80 Hz to
-// 5 kHz falling by 1.5 dB an octave, about the spectrum of a guitar, so that
-// cabinets play a guitar about as loud as each other and as the guitar
-// alone. On all the energy, as on white noise, a dark cabinet would come out
-// louder than a bright one, and on pink noise quieter. Each side of four
-// channels gets two of them.
+// loudness returns the gain of an impulse response on noise from 75 Hz to
+// 12 kHz falling by 4.5 dB an octave, so that cabinets play a guitar about as
+// loud as each other and as the guitar alone. Of the slopes that is the one with
+// which 960 real cabinets came out most alike, by ITU-R BS.1770, on a guitar and
+// on a clean, a crunching and a distorted amp: within 0.7 to 1.5 dB, by the
+// standard deviation. Each side of four channels gets two of them.
 func loudness(channels [][]float32) float64 {
 	const size = 8192
 	transform, frame, spectrum := NewTransform(size), make([]float32, size), make([]float32, size)
@@ -98,9 +108,9 @@ func loudness(channels [][]float32) float64 {
 			copy(frame, samples)
 			transform.Forward(spectrum, frame)
 			var weight, sum float64
-			for k := 80 * size / Rate; k <= 5000*size/Rate; k++ {
+			for k := 75 * size / Rate; k <= 12000*size/Rate; k++ {
 				real, imaginary := place(k)
-				w := 1 / math.Sqrt(float64(k))
+				w := math.Pow(float64(k), -1.5)
 				sum += w * (float64(spectrum[real])*float64(spectrum[real]) + float64(spectrum[imaginary])*float64(spectrum[imaginary]))
 				weight += w
 			}
@@ -111,15 +121,15 @@ func loudness(channels [][]float32) float64 {
 }
 
 // Resample reads a sound at another speed: step samples for each that it
-// returns. It is a sinc in a Kaiser window (beta 9) with 32 zero crossings each
-// side, which passes up to 0.45 of the lower rate. It is for loading files, not
+// returns. It is a sinc in a Kaiser window (beta 9) with 80 zero crossings each
+// side, which passes up to 0.465 of the lower rate, 20.5 kHz of 44.1. It is for loading files, not
 // for the audio loop. https://ccrma.stanford.edu/~jos/resample/
 func Resample(samples []float32, step float64) []float32 {
 	if step == 1 || len(samples) == 0 {
 		return gentle.Clone(samples)
 	}
-	const zeros, beta = 32, 9.0
-	cut := 0.9 * min(1, 1/step) // of half the rate of the samples
+	const zeros, beta = 80, 9.0
+	cut := 0.965 * min(1, 1/step) // of half the rate of the samples
 	half := zeros / cut
 	taps := (2*int(math.Ceil(half)) + 3) &^ 3
 	// the phases that a simple ratio needs, or many to go between

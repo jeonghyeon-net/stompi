@@ -3,6 +3,7 @@ package signal
 import (
 	"encoding/binary"
 	"math"
+	"math/cmplx"
 	"testing"
 )
 
@@ -53,8 +54,58 @@ func TestReadImpulse(t *testing.T) {
 	if response[0] != 0 || response[3] != 0 || response[4] == 0 {
 		t.Errorf("starts with %v: want 4 silent frames before it", response[:6])
 	}
-	if seconds := float64(len(response)) / Rate; seconds < 0.8 || seconds > 0.9 { // e^-10.4 is -90 dB
+	if seconds := float64(len(response)) / Rate; seconds < 0.9 || seconds > 1 { // e^-11.5 is -100 dB
 		t.Errorf("%.2f s are left", seconds)
+	}
+}
+
+// A response that starts with its first frame, at any rate, keeps its lows and its
+// highs up to 20 kHz.
+func TestReadImpulseRates(t *testing.T) {
+	loud := func(response []float64, frequency, rate float64) float64 {
+		var sum complex128
+		for i, v := range response {
+			sum += complex(v, 0) * cmplx.Exp(complex(0, -2*math.Pi*frequency*float64(i)/rate))
+		}
+		return 20 * math.Log10(cmplx.Abs(sum))
+	}
+	for _, rate := range []float64{44100, 48000, 88200, 96000, 192000} {
+		samples := make([]float64, int(rate/10))
+		for i := range samples {
+			at := float64(i) / rate
+			samples[i] = math.Exp(-at*4000)*math.Cos(at*20000) - 0.2*math.Exp(-at*300)*math.Sin(at*700)
+		}
+		all, err := ReadImpulse(floatWAV(samples, int(rate)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var response []float64
+		for _, v := range all[0] {
+			response = append(response, float64(v))
+		}
+		level := loud(response, 1000, Rate) - loud(samples, 1000, rate)
+		for _, frequency := range []float64{30, 60, 100, 5000, 10000, 15000, 20000} {
+			limit := 0.5
+			if rate < Rate && frequency > 15000 {
+				limit = 1.5 // four frames before the start are not all that a filter so steep rings
+			}
+			if d := loud(response, frequency, Rate) - loud(samples, frequency, rate) - level; math.Abs(d) > limit {
+				t.Errorf("%v Hz from %v is %.2f dB off", frequency, rate, d)
+			}
+		}
+	}
+}
+
+// One side of a stereo file that holds nothing leaves a response for both.
+func TestReadImpulseSides(t *testing.T) {
+	sound := make([]byte, 8000)
+	for _, side := range []int{0, 2} {
+		clear(sound)
+		sound[400+side], sound[401+side] = 0, 64
+		file := wave("RIFF", "fmt ", 16, format(2, Rate, 16), "data", len(sound), string(sound))
+		if all, err := ReadImpulse(file); err != nil || len(all) != 1 || all[0][4] < 0.5 {
+			t.Errorf("sound at %d: %d channels, %v", side, len(all), err)
+		}
 	}
 }
 
@@ -129,6 +180,7 @@ func TestWAVHeaders(t *testing.T) {
 		"four channels":        {wave("RIFF", "fmt ", 16, format(4, 48000, 16), "data", 8, sound), 4, 1},
 		"eight channels":       {wave("RIFF", "fmt ", 16, format(8, 48000, 8), "data", 8, sound), 2, 1},
 		"20 bits in 24":        {wave("RIFF", "fmt ", 16, format(1, 48000, 20), "data", 6, sound[:6]), 1, 2},
+		"24 bits in 32":        {wave("RIFF", "fmt ", 16, format(1, 48000, 24)[:12]+"\x04\x00\x18\x00", "data", 8, sound), 1, 2},
 		"no format":            {wave("RIFF", "data", 8, sound), 0, 0},
 		"no channels":          {wave("RIFF", "fmt ", 16, format(0, 48000, 16), "data", 8, sound), 0, 0},
 		"no rate":              {wave("RIFF", "fmt ", 16, format(1, 0, 16), "data", 8, sound), 0, 0},
