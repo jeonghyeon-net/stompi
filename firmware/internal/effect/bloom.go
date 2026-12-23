@@ -22,7 +22,7 @@ type bloom struct {
 }
 
 func newBloom() space {
-	bloom := &bloom{echoes: newCrowd(24, 3), first: newDiffuser(41), tank: newTank(50, 160)}
+	bloom := &bloom{echoes: newCrowd(45, 3), first: newDiffuser(41), tank: newTank(50, 160)}
 	for part, frequency := range [2]float32{350, 1500} {
 		for side := range bloom.petals[part] {
 			bloom.petals[part][side].Tune(frequency)
@@ -42,7 +42,7 @@ func (b *bloom) play(left, right, knobs []float32, _ *Context) {
 			if int(3*at) != part {
 				return 0
 			}
-			return 0.6 * swell(at)
+			return 0.45 * swell(at)
 		})
 		for side, samples := range [2][]float32{left, right} {
 			for i, v := range samples {

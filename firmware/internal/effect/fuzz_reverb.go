@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("fuzz-reverb", "Fuzz Reverb", "Your clean guitar in front of a burning wall of sound", -2.5, newFuzzReverb,
+	registerSpace("fuzz-reverb", "Fuzz Reverb", "Your clean guitar in front of a burning wall of sound", -0.8, newFuzzReverb,
 		Parameter{Name: "fuzz", Title: "Fuzz", Unit: "dB", Max: 44, Default: 34},
 		Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 500, Max: 9000, Default: 1900, Log: true},
 		percentKnob("scoop", "Scoop", 0, 45),

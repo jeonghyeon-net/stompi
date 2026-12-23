@@ -11,7 +11,7 @@ func init() {
 		Parameter{Name: "clock", Title: "Clock", Unit: "Hz", Min: 2500, Max: 24000, Default: 6000, Log: true},
 		percentKnob("crush", "Crush", 0, 45),
 		secondsKnob("decay", "Decay", 0.3, 8, 2.5),
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 40, Default: 12},
+		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 50, Default: 14},
 		percentKnob("warble", "Warble", 0, 55),
 		lowKnob(300),
 		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 400, Max: 8000, Default: 2600, Log: true},

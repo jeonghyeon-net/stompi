@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("room", "Room", "Real walls around your amp", -7.5, newRoom,
+	registerSpace("room", "Room", "Real walls around your amp", -6.5, newRoom,
 		percentKnob("size", "Size", 0, 30),
-		secondsKnob("decay", "Decay", 0.1, 3, 0.4),
+		secondsKnob("decay", "Decay", 0.1, 3, 0.5),
 		percentKnob("walls", "Hard walls", 0, 40),
 		percentKnob("balance", "Early to late", 0, 40),
 		percentKnob("diffusion", "Diffusion", 0, 50),
-		preDelayKnob(0), lowKnob(90), highKnob(8000, 7000), mixKnob(65))
+		preDelayKnob(0), lowKnob(150), highKnob(8000, 4500), mixKnob(68))
 }
 
 // A room is heard by its walls: single reflections first, from another place
@@ -30,7 +30,7 @@ func newRoom() space {
 
 // color is what stands between wooden walls that are so near.
 func (r *room) color() [2]signal.Curve {
-	return [2]signal.Curve{signal.Bell.At(210, 2, 9), signal.Bell.At(480, 2.5, 9)}
+	return [2]signal.Curve{signal.Bell.At(250, 1.6, 7), signal.Bell.At(480, 2, 8)}
 }
 
 func (r *room) play(left, right, knobs []float32, _ *Context) {
@@ -40,7 +40,7 @@ func (r *room) play(left, right, knobs []float32, _ *Context) {
 	r.walls.turn((0.012 + 0.1*size) * Rate)
 	r.first.play(left, right, 0.0078*knobs[4], knobs[1])
 	r.walls.write(left, right, 0)
-	r.walls.play(early[0], early[1], func(at float32) float32 { return (0.35 + 0.65*hard) * (1.1 - 0.8*at) })
+	r.walls.play(early[0], early[1], func(at float32) float32 { return (0.2 + hard) * (1.1 - 0.8*at) })
 
 	damp := 250 * signal.Exp2(6*hard)
 	r.tank.play(left, right, tuning{size: 0.35 + 0.65*size, decay: knobs[1], bass: 1, damp: damp,

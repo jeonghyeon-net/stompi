@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	registerSpace("spring", "Spring", "The splash and drip of an amp's springs", -1.5, newSpring,
+	registerSpace("spring", "Spring", "The splash and drip of an amp's springs", -2.2, newSpring,
 		percentKnob("tension", "Tension", 0, 50),
 		secondsKnob("decay", "Decay", 0.4, 6, 3.5),
 		percentKnob("drip", "Drip", 0, 90),

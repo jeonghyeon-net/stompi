@@ -21,7 +21,7 @@ type reverseReverb struct {
 }
 
 func newReverseReverb() space {
-	return &reverseReverb{newDiffuser(13), newCrowd(24, 2), newDiffuser(53)}
+	return &reverseReverb{newDiffuser(13), newCrowd(24, 2), newDiffuser(37)}
 }
 
 func (s *reverseReverb) play(left, right, knobs []float32, context *Context) {

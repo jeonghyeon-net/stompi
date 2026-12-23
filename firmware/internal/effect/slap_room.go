@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("slap-room", "Slap Room", "A hard slap off the far wall that flutters between the tiles", -6.5, newSlapRoom,
-		Parameter{Name: "time", Title: "Back wall", Unit: "ms", Min: 40, Max: 320, Default: 150, Log: true},
+	registerSpace("slap-room", "Slap Room", "A hard slap off the far wall that flutters between the tiles", -10, newSlapRoom,
+		Parameter{Name: "time", Title: "Back wall", Unit: "ms", Min: 40, Max: 320, Default: 170, Log: true},
 		percentKnob("slap", "Slap", 0, 90),
 		percentKnob("again", "Second slap", 0, 40),
 		percentKnob("tiles", "Tiles", 0, 75),
 		secondsKnob("decay", "Decay", 0.1, 4, 0.4),
-		lowKnob(250), highKnob(12000, 7000), mixKnob(60))
+		lowKnob(250), highKnob(12000, 7000), mixKnob(65))
 }
 
 // slapRoom is a hallway or a tiled room with a loudspeaker at one end and a
@@ -43,7 +43,7 @@ func newSlapRoom() space {
 
 // color is the glare of the tiles.
 func (r *slapRoom) color() [2]signal.Curve {
-	return [2]signal.Curve{signal.LowShelf.At(500, 0.7, -8), signal.Bell.At(1900, 1, 8)}
+	return [2]signal.Curve{signal.LowShelf.At(350, 0.7, -5), signal.Bell.At(1400, 0.8, 5)}
 }
 
 func (r *slapRoom) play(left, right, knobs []float32, _ *Context) {

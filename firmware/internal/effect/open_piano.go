@@ -7,12 +7,12 @@ import (
 )
 
 func init() {
-	registerSpace("open-piano", "Open Piano", "The strings of a grand piano ring along, with the pedal down", -2.5, newOpenPiano,
+	registerSpace("open-piano", "Open Piano", "The strings of a grand piano ring along, with the pedal down", -3, newOpenPiano,
 		secondsKnob("decay", "Decay", 0.5, 14, 8),
 		percentKnob("bright", "Bright", 0, 60),
 		Parameter{Name: "detune", Title: "Detune", Unit: "cents", Max: 60, Default: 7},
 		percentKnob("board", "Soundboard", 0, 15),
-		preDelayKnob(0), lowKnob(100), highKnob(12000, 9000), mixKnob(65))
+		preDelayKnob(0), lowKnob(100), highKnob(12000, 9000), mixKnob(70))
 }
 
 const (

@@ -3,12 +3,12 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("plate", "Plate", "Bright, dense and smooth", -3.3, newPlate,
+	registerSpace("plate", "Plate", "Bright, dense and smooth", -6.5, newPlate,
 		secondsKnob("decay", "Decay", 0.3, 12, 3.5),
 		percentKnob("damping", "Damping", 0, 6),
 		percentKnob("diffusion", "Diffusion", 0, 90),
 		percentKnob("modulation", "Modulation", 0, 30),
-		preDelayKnob(0), lowKnob(250), highKnob(12000, 12000), mixKnob(58))
+		preDelayKnob(0), lowKnob(250), highKnob(12000, 12000), mixKnob(62))
 }
 
 // A plate is a sheet of steel: dense at once, bright, with no walls to be
@@ -57,7 +57,7 @@ func newPlate() space {
 
 // color is the sizzle of the steel, which swings little below.
 func (s *plate) color() [2]signal.Curve {
-	return [2]signal.Curve{signal.LowShelf.At(500, 0.7, -9), signal.HighShelf.At(2600, 0.7, 9)}
+	return [2]signal.Curve{signal.LowShelf.At(400, 0.7, -5), signal.HighShelf.At(2600, 0.7, 7)}
 }
 
 func (s *plate) play(left, right, knobs []float32, _ *Context) {

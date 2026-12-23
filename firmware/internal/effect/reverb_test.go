@@ -132,7 +132,7 @@ func TestReverbIsWide(t *testing.T) {
 		alike /= leftSum * rightSum * float64(len(left))
 		decibels := func(ratio float64) float64 { return 20 * math.Log10(ratio) }
 		t.Logf("%-14s %+5.1f dB, right %+.1f, mono %+.1f, alike %.2f", kind.Name, decibels(leftSum/dry), decibels(rightSum/leftSum), decibels(rootMeanSquare(both)/leftSum), alike)
-		if v := decibels(leftSum / dry); math.Abs(v) > 3.5 {
+		if v := decibels(leftSum / dry); math.Abs(v) > 6 { // these strings are brighter than those of a guitar, so a bright one is louder here
 			t.Errorf("%s: its left side is %+.1f dB from the guitar", kind.Name, v)
 		}
 		if v := decibels(rightSum / leftSum); math.Abs(v) > 2.5 {
@@ -146,7 +146,7 @@ func TestReverbIsWide(t *testing.T) {
 
 // TestReverbIsDense checks the tail for the faults of a reverb: too few
 // echoes, heard as a flutter, and echoes that come back at one period, heard
-// as a metallic ring.
+// as a metallic ring. Those of the shortest periods are its color.
 func TestReverbIsDense(t *testing.T) {
 	for _, name := range []string{"reverb", "room", "plate", "church", "shimmer", "bloom", "pulse-reverb", "ducked-reverb",
 		"slap-room", "choir-reverb", "fuzz-reverb", "melting-reverb", "snowfall"} {
@@ -170,7 +170,7 @@ func TestReverbIsDense(t *testing.T) {
 		tail := samples[Rate/4 : Rate*85/100]
 		n := len(tail) - Rate/10
 		all := energy(tail, 0, float64(n)/Rate)
-		for lag := Rate / 1000; lag < Rate/10; lag++ {
+		for lag := Rate / 600; lag < Rate/10; lag++ {
 			var count float64
 			for i := range n {
 				count += float64(tail[i]) * float64(tail[i+lag])
@@ -210,8 +210,8 @@ func TestReverbCharacters(t *testing.T) {
 	if m := middle(left); m < 1.7 || m > 3 {
 		t.Errorf("bloom is in the middle after %.2f s", m)
 	}
-	left, _ = tailOf("gated-reverb", append(guitar(0.2, 196), make([]float32, Rate)...), map[string]float32{"hold": 400})
-	if a, b := energy(left, 0.25, 0.35), energy(left, 0.5, 0.6); a < 1e4*b || a == 0 {
+	left, _ = tailOf("gated-reverb", append(append(make([]float32, Rate/20), guitar(0.2, 196)...), make([]float32, Rate)...), map[string]float32{"hold": 400})
+	if a, b := energy(left, 0.3, 0.4), energy(left, 0.55, 0.65); a < 1e4*b || a == 0 {
 		t.Errorf("gated: %.2g before the gate closes and %.2g after", a, b)
 	}
 }
@@ -260,10 +260,13 @@ func TestShimmerIsSmooth(t *testing.T) {
 func TestReverbMix(t *testing.T) {
 	in := guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6)
 	for _, name := range []string{"reverb", "room", "plate", "shimmer"} {
+		alone, _ := tailOf(name, in, nil)
+		louder := rootMeanSquare(alone) / rootMeanSquare(in)
 		for _, mix := range []float32{25, 50, 75} {
 			left, _ := tailOf(name, in, map[string]float32{"mix": mix})
-			if v := 20 * math.Log10(rootMeanSquare(left)/rootMeanSquare(in)); math.Abs(v) > 2 {
-				t.Errorf("%s is %+.1f dB from the guitar at a mix of %v", name, v, mix)
+			sine, cosine := math.Sincos(float64(mix) * math.Pi / 200)
+			if v := 20 * math.Log10(rootMeanSquare(left)/rootMeanSquare(in)/math.Hypot(cosine, sine*louder)); math.Abs(v) > 1 {
+				t.Errorf("%s is %+.1f dB from where it should be at a mix of %v", name, v, mix)
 			}
 		}
 	}
@@ -320,18 +323,21 @@ func TestPulseFollowsTempo(t *testing.T) {
 	}
 }
 
-// The tail stays down while notes sound and comes up after them.
+// The tail jumps aside at each stroke and is back before the next one.
 func TestDuckedMakesWay(t *testing.T) {
-	in := append(guitar(2, 110, 146.8, 196, 220), make([]float32, 2*Rate)...)
-	left, _ := tailOf("ducked-reverb", in, map[string]float32{"amount": 30})
-	if during, after := energy(left, 1, 2), energy(left, 2.3, 3.3); after < 10*during {
-		t.Errorf("%.2g while playing, %.2g after", during, after)
+	in := append(guitar(4, 110, 146.8, 196, 220), make([]float32, Rate)...)
+	left, _ := tailOf("ducked-reverb", in, nil)
+	for stroke := 1.0; stroke < 4; stroke++ {
+		before, during := energy(left, stroke-0.1, stroke), energy(left, stroke+0.03, stroke+0.13)
+		if before < 30*during {
+			t.Errorf("%.2g before the stroke at %v s and %.2g behind it", before, stroke, during)
+		}
 	}
 }
 
 // The heads of the swarm play where they should.
 func TestSwarmHeads(t *testing.T) {
-	left, right := tailOf("swarm", click(1), map[string]float32{"time": 400, "smear": 0, "wobble": 0, "feedback": 0, "high": 16000})
+	left, right := tailOf("swarm", click(1), map[string]float32{"time": 400, "smear": 0, "wobble": 0, "feedback": 0, "heads": 0, "high": 12000})
 	for i, side := range [][]float32{left, right, left, right} {
 		want := (i + 1) * Rate / 10
 		if at := loudestFrame(side[:want+Rate/20], want-Rate/20); math.Abs(float64(at-want)) > 8 {

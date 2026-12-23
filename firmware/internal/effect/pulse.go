@@ -46,12 +46,12 @@ func (s *pulse) play(left, right, knobs []float32, context *Context) {
 		beat = s.phase * s.phase
 	}
 	beat = 1 - knobs[2]/100*(1-beat)
-	s.beat += 0.35 * (beat - s.beat)
+	s.beat += 0.2 * (beat - s.beat)
 	to := float32(1.7)
 	if loud {
 		to *= beat * beat
 	}
-	to = s.level + 0.35*(to-s.level)
+	to = s.level + 0.2*(to-s.level)
 	ramp(left, right, s.level, to)
 	s.level = to
 	for side, samples := range [2][]float32{left, right} {

@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("swarm", "Swarm", "Tape heads that pile up into a haze", -1.7, newSwarm,
+	registerSpace("swarm", "Swarm", "Tape heads that pile up into a haze", -2.2, newSwarm,
 		Parameter{Name: "time", Title: "Time", Unit: "ms", Min: 80, Max: 1500, Default: 600, Log: true},
 		sweepSync,
 		switchKnob("heads", "Heads", 1, "even", "uneven", "near", "far"),
@@ -52,7 +52,7 @@ func (s *swarm) play(left, right, knobs []float32, context *Context) {
 	s.time += min(max(0.01*(seconds*Rate-s.time), -fastest), fastest)
 	s.sweep[0] = cycle(s.sweep[0], 0.6*float32(count)/Rate)
 	s.sweep[1] = cycle(s.sweep[1], 5.3*float32(count)/Rate)
-	deep := knobs[5] * knobs[5] / 10000 * 1.6 * Rate
+	deep := knobs[5] * knobs[5] / 10000 * 2.2 * Rate
 
 	var first, second, back, sharp [slab]float32
 	out := [2][]float32{first[:count], second[:count]}

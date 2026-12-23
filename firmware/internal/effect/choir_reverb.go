@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	registerSpace("choir-reverb", "Choir Reverb", "A cathedral that sings your chords back", -4, newChoirReverb,
+	registerSpace("choir-reverb", "Choir Reverb", "A cathedral that sings your chords back", -0.2, newChoirReverb,
 		percentKnob("vowel", "Ooh to aah", 0, 60),
 		percentKnob("movement", "Movement", 0, 60),
 		Parameter{Name: "size", Title: "Voice", Unit: "%", Min: 55, Max: 180, Default: 100, Log: true},
@@ -109,7 +109,7 @@ func (c *choirReverb) play(left, right, knobs []float32, _ *Context) {
 			a, b := choirVowels[from][f], choirVowels[from+1][f]
 			frequency := signal.Exp2(blend(signal.Log2(a.frequency), signal.Log2(b.frequency), part) + size)
 			quality := blend(a.quality, b.quality, part)
-			quality *= [5]float32{0.5, 1, 0.8, 0.8, 0.8}[f]
+			quality *= [5]float32{0.42, 0.8, 0.7, 0.7, 0.7}[f]
 			c.mouths[side][f].Tune(frequency, quality)
 			// the band of the filter is as high as its quality; a tail has less on top
 			level := signal.Gain(blend(a.decibels, b.decibels, part)) / quality * (1 + 0.009*knobs[1]*sway) // wide open is louder
@@ -131,7 +131,7 @@ func (c *choirReverb) play(left, right, knobs []float32, _ *Context) {
 				low, band, _ := c.mouths[side][f].Process(v)
 				sum += levels[f] * band
 				if f == 0 { // the chest sounds below the mouth
-					sum += low
+					sum += 0.4 * low
 				}
 			}
 			samples[i] = sum

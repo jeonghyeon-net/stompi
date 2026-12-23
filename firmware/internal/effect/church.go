@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("church", "Church", "Stone walls, far away and long", -9.5, newChurch,
+	registerSpace("church", "Church", "Stone walls, far away and long", -9, newChurch,
 		percentKnob("size", "Size", 0, 80),
 		secondsKnob("decay", "Decay", 0.5, 14, 9),
 		percentKnob("flutter", "Flutter", 0, 50),
@@ -13,8 +13,8 @@ func init() {
 }
 
 // A church is stone, tall and far away: the sound flutters between two walls,
-// from one side to the other, and the dark tail comes late, the later the
-// farther one sits.
+// from one side to the other, and the dark tail comes late, the later and darker
+// the farther one sits.
 type church struct {
 	first   *diffuser
 	arrival *crowd
@@ -22,6 +22,7 @@ type church struct {
 	walls   [2]*signal.Ring
 	at      [2]float32
 	dull    [2]float32
+	air     [2]float32
 }
 
 func newChurch() space {
@@ -31,12 +32,20 @@ func newChurch() space {
 
 // color is the boom of the vault.
 func (h *church) color() [2]signal.Curve {
-	return [2]signal.Curve{signal.LowShelf.At(200, 0.8, 7), signal.HighShelf.At(900, 0.7, -8)}
+	return [2]signal.Curve{signal.LowShelf.At(200, 0.8, 7), signal.HighShelf.At(900, 0.7, -5)}
 }
 
 func (h *church) play(left, right, knobs []float32, _ *Context) {
 	count := len(left)
 	size, distance := 0.3+0.007*knobs[0], knobs[3]/100
+	// the air on the way takes the highs
+	air := smoothing(8000 * signal.Exp2(-4.5*distance))
+	for side, samples := range [2][]float32{left, right} {
+		for i, v := range samples {
+			h.air[side] += air * (v - h.air[side])
+			samples[i] = h.air[side]
+		}
+	}
 	h.first.play(left, right, 0.6, knobs[1])
 	// each wall hears the other one
 	var first, second [slab]float32
