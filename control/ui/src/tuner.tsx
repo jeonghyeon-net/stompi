@@ -7,6 +7,7 @@ import { ahead, hush, tuner, tunerState } from "./state";
 import "./tuner.css";
 
 const notes = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const flats: Record<string, string> = { "C♯": "D♭", "D♯": "E♭", "F♯": "G♭", "G♯": "A♭", "A♯": "B♭" };
 const close = 2; // cents that count as in tune
 const reference = {
   title: "The pitch of A",
@@ -74,7 +75,7 @@ export function Tuner() {
         </b>
         <p>
           {heard()
-            ? `${cents() > 0 ? "+" : cents() < 0 ? "−" : ""}${Math.abs(cents()).toFixed(1)} cents · ${tunerState()?.frequency.toFixed(1)} Hz`
+            ? `${flats[name()] ? `${name()} = ${flats[name()]} · ` : ""}${cents() > 0 ? "+" : cents() < 0 ? "−" : ""}${Math.abs(cents()).toFixed(1)} cents · ${tunerState()?.frequency.toFixed(1)} Hz`
             : tunerState()
               ? "One at a time, and let it ring"
               : away().text}
