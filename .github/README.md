@@ -85,7 +85,7 @@ No dropouts in any of these, not even with 12 A2 Full in the chain:
 
 - **Button**: press it to switch the effects on or off. Hold it for a second to pair a phone or a Bluetooth MIDI controller.
 - **StomPi Control** on your phone: build the chain, turn the knobs, keep presets, find tones on TONE3000, and tune.
-- **MIDI**, from the Pisound's MIDI input or a Bluetooth controller: Program Change loads a preset, Control Change 64 taps the tempo, MIDI clock sets it, and other presses switch the effects on or off.
+- **MIDI controllers**, by USB, by Bluetooth or in the Pisound's MIDI input, also several at once: their switches load presets, turn blocks on and off or choose the scenes of a preset, and an expression pedal moves the wah or the volume. The usual ones work without any set-up. Control Change 64 taps the tempo, and MIDI clock sets it.
 
 ## Found a problem?
 

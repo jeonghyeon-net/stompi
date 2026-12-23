@@ -85,7 +85,7 @@ Pisound 上有两个旋钮：**GAIN** 调节吉他的输入大小，**VOLUME** �
 
 - **按钮**：按下即可开关效果。按住一秒可以配对手机或蓝牙 MIDI 控制器。
 - 手机上的 **StomPi Control**：搭建效果链、调节旋钮、保存预设、在 TONE3000 上寻找音色，以及调音。
-- 来自 Pisound MIDI 输入或蓝牙控制器的 **MIDI**：Program Change 载入预设，Control Change 64 拍击速度，MIDI 时钟设置速度，其他按键开关效果。
+- **MIDI 控制器**：通过 USB、蓝牙或 Pisound 的 MIDI 输入连接，也可以同时使用多个。踏钉可以载入预设、开关效果块或选择预设中的场景，表情踏板控制哇音或音量。常见的控制器无需设置即可使用。Control Change 64 拍击速度，MIDI 时钟设置速度。
 
 ## 发现问题？
 

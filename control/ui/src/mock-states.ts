@@ -11,6 +11,9 @@
  * picky: the pedal refuses a chorus.
  * several: more pedals than one. With offline none of them is connected, and one has to be chosen. mute: no Bluetooth.
  * used: another phone uses the pedal, with offline.
+ * stomp, scene: what the switches of the controller do. feet: eight scenes, ten switches and every kind of binding.
+ * barefoot: no controller is known, and none is nearby. treadle: a pedal moves while the app learns, not a switch.
+ * stand.press(2) and stand.release(2) are a foot on the third switch, and stand.tread(0.5) is one on the pedal.
  * stereo: two sides come to every block. behind: the state comes some time after the answer.
  */
 const now = new Set((new URLSearchParams(location.search).get("mock") ?? "").split(",").filter(Boolean));

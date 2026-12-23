@@ -1,4 +1,5 @@
 import { Code, ConnectError, createRouterTransport, type Interceptor } from "@connectrpc/connect";
+import { Controllers } from "./gen/controllers_pb";
 import { Debug } from "./gen/debug_pb";
 import { Identity } from "./gen/identity_pb";
 import { Rig, type Source } from "./gen/rig_pb";
@@ -6,6 +7,7 @@ import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
+import { standInFeet } from "./mock-feet";
 import all from "./mock-kinds.json";
 import { me } from "./mock-pedals";
 import photograph from "./mock-photograph.webp";
@@ -191,6 +193,29 @@ async function* stream<State>(get: () => State) {
     if (seen === version) await new Promise<void>((next) => waiting.push(next));
   }
 }
+const load = (place: number) =>
+  edit(() => {
+    rig.preset = place;
+    rig.changed = false;
+    rig.chain = board(place);
+    feet.unpack(place);
+  });
+const tap = () =>
+  edit(() => {
+    rig.tempo = 60 + Math.round(Math.random() * 100);
+  });
+let bypass = mode("bypass");
+const feet = standInFeet({
+  rig,
+  presets,
+  load,
+  tap,
+  wake,
+  bypass: (on?: boolean) => {
+    bypass = on ?? bypass;
+    return bypass;
+  },
+});
 type Knobs = (name: string) => number;
 type Rules = { files?: string; params: { name: string; needs?: { knob: string; choices: number[] } }[] };
 /** What works in more ways than the needs in mock-kinds.json say, as works() of the firmware does. */
@@ -223,6 +248,7 @@ const rigNow = () => ({
   ...rig,
   full: mode("late") ? 1 : Math.min(1, rig.chain.length * 0.02),
   late: mode("late"),
+  ...(mode("before") ? {} : feet.now()),
   chain: rig.chain.map((block) => ({ ...block, values: [...block.values], idle: rest(block) })),
 });
 const find = (blockId: number) => {
@@ -232,7 +258,6 @@ const find = (blockId: number) => {
 };
 let tuner = { on: false, reference: 440, mute: true };
 let watchers = 0;
-let bypass = mode("bypass");
 let settings = { input: 0, output: 0, mono: false };
 const longNetwork = "The guest network of the rehearsal room on the second floor";
 let network = mode("empty") || mode("alone") ? "" : mode("long") ? longNetwork : "Home";
@@ -273,10 +298,21 @@ export const transport = createRouterTransport(
       watch: () => stream(rigNow),
       follow: async function* () {
         let before = new Map<number, string>();
+        const sent: Record<string, string> = {};
+        // left out while it is as it was sent before
+        const news = <Part>(name: string, part: Part) => {
+          const text = JSON.stringify(part);
+          if (sent[name] === text) return undefined;
+          sent[name] = text;
+          return part;
+        };
         for await (const state of stream(rigNow)) {
           const now = new Map(state.chain.map((block) => [block.id, JSON.stringify(block)]));
           yield {
             ...state,
+            stage: news("stage", state.stage),
+            bindings: news("bindings", state.bindings),
+            controls: news("controls", state.controls),
             chain: state.chain.map((block) => (before.get(block.id) === now.get(block.id) ? { id: block.id } : block)),
           };
           before = now;
@@ -287,41 +323,41 @@ export const transport = createRouterTransport(
       add: (request) => {
         if (states.has("picky") && request.kind === "chorus")
           throw new ConnectError("no room for a chorus", Code.FailedPrecondition);
-        return edit(() =>
-          request.replace
-            ? rig.chain.splice(find(request.replace), 1, block(request.kind, {}, true, request.file))
-            : rig.chain.splice(request.place, 0, block(request.kind, {}, true, request.file)),
-        );
+        return edit(() => {
+          const added = block(request.kind, {}, true, request.file);
+          if (request.id && !rig.chain.some((block) => block.id === request.id)) feet.revive(added, request.id);
+          if (request.replace) rig.chain.splice(find(request.replace), 1, added);
+          else rig.chain.splice(request.place, 0, added);
+        });
       },
       remove: (request) => edit(() => rig.chain.splice(find(request.id), 1)),
       move: (request) => edit(() => rig.chain.splice(request.place, 0, ...rig.chain.splice(find(request.id), 1))),
       switch: (request) =>
         edit(() => {
           rig.chain[find(request.id)].on = request.on;
+          feet.keepSwitch(request.id, request.on, request.reach);
         }),
       set: (request) => {
         const block = rig.chain[find(request.id)];
         const before = `${rig.changed} ${rest(block)}`;
+        const old = block.values[request.param];
         block.values[request.param] = request.value;
         rig.changed = true;
+        if (feet.keepKnob(block, request.param, old, request.reach)) return wake();
         return before === `true ${rest(block)}` ? {} : wake();
       },
       choose: (request) =>
         edit(() => {
           rig.chain[find(request.id)].file = request.file;
         }),
-      load: (request) =>
-        edit(() => {
-          rig.preset = request.place;
-          rig.changed = false;
-          rig.chain = board(request.place);
-        }),
+      load: (request) => load(request.place),
       save: (request) =>
         edit(() => {
           presets[request.place] = request.name;
           gear[request.place] = pictured(rig.chain);
           rig.preset = request.place;
           rig.changed = false;
+          feet.pack();
         }),
       delete: (request) =>
         edit(() => {
@@ -344,10 +380,7 @@ export const transport = createRouterTransport(
         }
         return wake();
       },
-      tap: () =>
-        edit(() => {
-          rig.tempo = 60 + Math.round(Math.random() * 100);
-        }),
+      tap,
       setTempo: (request) =>
         edit(() => {
           rig.tempo = request.tempo;
@@ -381,6 +414,7 @@ export const transport = createRouterTransport(
         return wake();
       },
     });
+    if (!mode("before")) router.service(Controllers, feet.answers);
     router.service(Tuner, {
       watch: async function* () {
         tuner.on = ++watchers > 0;

@@ -9,7 +9,7 @@ proto/      what the phone and the pedal say to each other
 firmware/   the program on the pedal, in Go
   cmd/entrypoint/  starts the parts in internal and connects them
   internal/        a folder for each part:
-    rig/                    the chain of blocks, presets, tap tempo and files
+    rig/                    the chain of blocks, presets, scenes, MIDI, tap tempo and files
     tuner/                  finds the note that is played
     sound/                  the audio loop, and the bypass
     effect/                 the engine and every kind of block
@@ -18,6 +18,7 @@ firmware/   the program on the pedal, in Go
     pisound/                the converters, MIDI and button of the Pisound
     bluetooth-low-energy/   the phones, and MIDI controllers; proto/ is generated
     identity/               which one this pedal is among several, and its name
+    usb-controllers/        MIDI controllers in the USB ports
     storage/                the partitions of the SD card
     wifi/  update/  debug/  panel/
     midi/  service/  shared/  gentle/   for the parts above
@@ -32,6 +33,8 @@ The calls are [Connect](https://connectrpc.com) over HTTP/2 and TLS, and these o
 Several pedals can be in one room. Each has an identity, which follows from the serial number of its board: a card that is copied or moved does not take it along (`firmware/internal/identity`). A card from before pedals had one has to start once in its own pedal before it is copied: otherwise the copy keeps the key, the phones and the controller of the first. The pedal tells everyone around it its identity, its name, and for whom it is closed because a phone uses it. One phone at a time speaks with a pedal. One that has just connected has 8 seconds to show that the pedal knows it. One that the pedal knows keeps its turn for two minutes after its app left the screen, then gives way to another one that the pedal knows; a new phone gets the pedal from it only while pairing (`bluetooth-low-energy/turns.go`). Until one comes it stays connected, so the app goes on at once when it is back. The next phone shows who it is by the server name in its TLS handshake, a hash of its secret, before the pedal lets the other one go. `control/lib/pedals.dart` finds the pedals, takes the one used last, and lets the user choose; the page asks it at `/pedals`. What the page keeps of a pedal it keeps with `memorize` of `ui/src/pedals.ts`, apart from that of other pedals.
 
 The sound goes through blocks of 32 frames at 48 kHz, 0.7 ms, and comes out two blocks after it went in. A chain that is too much for one core is cut into stages for up to three, each a block later than the one before (`effect/crew.go`). Each kind of block is plain Go in `effect`, with no plugin layer between it and the audio loop: the chain is swapped whole when it changes, knobs are numbers that the blocks read and smooth, and changes fade over 10 ms so they do not click. The heavy loops of `neural-amp-modeler` and `signal` are in NEON assembly, each with a test against the same in Go. `go test ./internal/effect` puts every kind of block through the same checks, and `-args -render DIR` writes what each makes of a guitar as WAV files.
+
+A MIDI message goes from any input into one queue (`rig/queue.go`), and from there to a target: a block, a knob, a scene, a preset, or a switch by its number. What a switch does depends on the mode and on what the preset binds it to (`rig/bindings.go`), so presets know nothing of control change numbers. `rig/usual.go` lists what usual controllers send, and what the app has learned comes before that. A scene is only which blocks are on and what some knobs are at: choosing one makes no new chain. The app edits scenes. What a foot changes is heard, and gone with the next scene unless the preset is saved.
 
 What keeps the sound even:
 

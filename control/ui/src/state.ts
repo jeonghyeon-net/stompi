@@ -2,6 +2,7 @@ import { create, fromJson, fromJsonString, toJson, toJsonString } from "@bufbuil
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { createEffect, createRoot, createSignal, on, onCleanup, untrack } from "solid-js";
+import { Controllers } from "./gen/controllers_pb";
 import { Debug } from "./gen/debug_pb";
 import { Identity, IdentityStateSchema } from "./gen/identity_pb";
 import { type Block, type Catalog, CatalogSchema, LibrarySchema, type Param, Rig, type RigState } from "./gen/rig_pb";
@@ -18,6 +19,7 @@ const transport: Transport = mocked
 
 export const identity = createClient(Identity, transport);
 export const rig = createClient(Rig, transport);
+export const controllers = createClient(Controllers, transport);
 export const tuner = createClient(Tuner, transport);
 export const sound = createClient(Sound, transport);
 export const wifi = createClient(Wifi, transport);
@@ -106,9 +108,14 @@ async function* either<State>(changes: AsyncIterable<State>, everything: () => A
 
 async function* followRig(signal: AbortSignal): AsyncIterable<RigState> {
   let blocks = new Map<number, Block>();
+  let before: RigState | undefined;
   for await (const state of rig.follow({}, { signal })) {
     state.chain = state.chain.map((block) => (block.kind ? block : (blocks.get(block.id) ?? block)));
     blocks = new Map(state.chain.map((block) => [block.id, block]));
+    state.stage ??= before?.stage;
+    state.bindings ??= before?.bindings;
+    state.controls ??= before?.controls;
+    before = state;
     yield state;
   }
 }
