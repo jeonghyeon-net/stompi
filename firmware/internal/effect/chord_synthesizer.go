@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "chord-synthesizer", Title: "Chord Synthesizer", Group: "pitch",
@@ -22,13 +26,15 @@ func init() {
 
 // chordSynthesizer plays the notes of a chord as the first synthesizers with a voice
 // for each key did: a wave of an oscillator, a sub octave, a filter that every new
-// note opens and that falls shut again, and a chorus which makes them wide.
+// note opens and that falls shut again, and a chorus which makes them wide,
+// deeper and quicker the wider they are.
 type chordSynthesizer struct {
 	chord            chordVoices
 	wave             crossfade
 	sub, sweep, fall float32
 	cutoff           float32 // log2
 	resonance, open  float32
+	full             float32 // which makes up for the sub octave
 	level            float32 // which makes up for the resonance
 	filter           signal.StateVariable
 	strokes          strokes
@@ -37,15 +43,18 @@ type chordSynthesizer struct {
 	line             *signal.Delay
 	oscillator       signal.Oscillator
 	at               [4]slide
-	slow             signal.Oscillator
+	slow, quick      signal.Oscillator
 	low              signal.OnePole // stays in the middle: a copy so late would cancel it
+	air              signal.OnePole
 	dry, width       slide
+	whole            slide
 	knobs            eased
 }
 
 func newChordSynthesizer() *chordSynthesizer {
 	synthesizer := &chordSynthesizer{chord: newChordVoices(), strokes: newStrokes(), wave: newCrossfade(0), line: signal.NewDelay(Rate / 50)}
 	synthesizer.low.Tune(270)
+	synthesizer.air.Tune(1800)
 	return synthesizer
 }
 
@@ -57,10 +66,13 @@ func (v *chordVoice) play(wave int) float32 {
 	case 1:
 		return 1.4 * (y - part*above) // the overtones with odd numbers
 	case 2:
-		return 0.2*y + 1.1*above + 0.9*octave.times(octave).buzz(part*part*part*part)
+		return 0.95*above + 0.8*octave.times(octave).buzz(part*part*part*part)
 	}
 	return y
 }
+
+// depths is how much sub octave each wave has.
+var depths = [3]float32{1, 0.1, 1}
 
 func (c *chordSynthesizer) sing(chord *chordVoices) (left, right float32) {
 	c.open -= c.fall * c.open
@@ -68,6 +80,8 @@ func (c *chordSynthesizer) sing(chord *chordVoices) (left, right float32) {
 		c.filter.Tune(2*min(signal.Exp2(c.cutoff+5*c.sweep*c.open), 9000), c.resonance)
 	}
 	part := c.wave.next()
+	// a sub octave would fill the holes of a square
+	sub := c.sub * blend(depths[c.wave.from], depths[c.wave.to], part)
 	var sum float32
 	for _, k := range chord.playing[:chord.count] {
 		voice := &chord.voices[k]
@@ -78,10 +92,10 @@ func (c *chordSynthesizer) sing(chord *chordVoices) (left, right float32) {
 		if part < 1 {
 			y = blend(voice.play(c.wave.from), y, part)
 		}
-		sum += voice.gain * (y + c.sub*voice.under.buzz(0.6))
+		sum += voice.gain * (y + sub*voice.under.buzz(0.6))
 	}
-	low, _, _ := c.filter.Process(sum * chord.lift)
-	low = 0.4 * c.level * signal.Tanh(2*low)
+	low, _, _ := c.filter.Process(c.full * sum * chord.lift)
+	low = 0.33 * c.level * signal.Tanh(2*low)
 	return low, low
 }
 
@@ -93,17 +107,23 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 		count := min(len(left), span)
 		smoothed := c.knobs.span(knobs)
 		c.sub, c.cutoff = 4*raised(smoothed[1]/100), signal.Log2(smoothed[2])
+		c.full = 1.05 / float32(math.Sqrt(float64(1+0.08*c.sub*c.sub)))
 		resonance := smoothed[3] / 100
 		c.resonance, c.sweep, c.level = 0.6+7*raised(resonance), smoothed[4]/100, signal.Exp2(0.36-1.2*resonance)
-		phase := c.oscillator.Next(0.6 * float32(count))
+		width := smoothed[8] / 100
+		phase := c.oscillator.Next((0.3 + 0.6*width) * float32(count))
 		slow := c.slow.Next(0.37 * float32(count))
+		quick, deep := c.quick.Next(5.6*float32(count)), 0.0006*Rate*width*width
 		for s := range 2 {
 			side := 0.5 * float32(s)
-			c.at[s].to(0.0045*Rate+0.0032*Rate*signal.Sine(phase+side), count)
-			c.at[2+s].to(0.0095*Rate+0.0045*Rate*signal.Sine(slow+side), count)
+			c.at[s].to(0.003*Rate+0.0024*Rate*signal.Sine(phase+side)+deep*signal.Sine(quick+side), count)
+			c.at[2+s].to(0.0075*Rate+0.004*Rate*signal.Sine(slow+side)-deep*signal.Sine(quick+side+0.3), count)
 		}
 		c.dry.to(1.3*smoothed[9]/100, count)
-		c.width.to(smoothed[8]/100, count)
+		c.width.to(width, count)
+		// as loud at every width
+		alone := 1 - 0.9*width
+		c.whole.to(1/float32(math.Sqrt(float64(alone*alone+2*width*width*(1+1.3*width)))), count)
 		output := right[:count]
 		for i, a := range left[:count] {
 			b := output[i]
@@ -113,10 +133,14 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 			}
 			y, _ := c.chord.next(in, &touch, c)
 			y *= c.breath.next(c.strokes.onsets, knobs[6])
-			low, y := c.low.Process(y)
-			c.line.Write(y)
 			dry, width := c.dry.next(), c.width.next()
-			y = low + y*(1-0.8*width)
+			low, y := c.low.Process(y)
+			// the ensemble is brighter than the voices themselves
+			_, air := c.air.Process(y)
+			c.line.Write(y + 2.4*width*air)
+			wide := c.whole.next()
+			y = low + wide*y*(1-0.9*width)
+			width *= wide
 			left[i] = dry*a + y + width*(c.line.Read(c.at[0].next())+c.line.Read(c.at[2].next()))
 			output[i] = dry*b + y + width*(c.line.Read(c.at[1].next())+c.line.Read(c.at[3].next()))
 		}

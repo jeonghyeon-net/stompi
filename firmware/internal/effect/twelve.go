@@ -1,10 +1,6 @@
 package effect
 
-import (
-	"math"
-
-	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
-)
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "twelve", Title: "Twelve Strings", Group: "pitch",
@@ -61,7 +57,7 @@ func (t *twelve) Process(samples, knobs []float32, _ *Context) {
 		_, edge := t.cut.Process(y)
 		body, _ := t.body.Process(y)
 		y += (t.edge.Next(knobs[4]/25)-1)*edge - 0.6*body
-		squeeze := float32(math.Sqrt(float64(0.05 / max(t.loud.Next(y), 0.012))))
+		squeeze := signal.Exp2(-0.42 * signal.Log2(max(t.loud.Next(y), 0.012)/0.05))
 		samples[i] = 1.1 * squeeze * y
 	}
 }

@@ -361,7 +361,7 @@ func TestPicksDoNotClick(t *testing.T) {
 	}
 	for kind, settings := range map[string]map[string]float32{
 		"synthesizer": {"wave": 3, "sub-octave": 0, "sweep": 0, "cutoff": 8000},
-		"freeze":      {"dry": 0, "pad": 50, "attack": 50, "release": 20, "tone": 1000},
+		"freeze":      {"dry": 0, "pad": 50, "attack": 80, "release": 100, "tone": 1000},
 	} {
 		output := playWith(Find(kind), Find(kind).New(), samples, 120, settings)
 		if s := step(output, Rate*6/10) + step(output, Rate*7/10) + step(output, Rate*8/10); s/3 > 1.6*step(output, Rate*4/10) {
@@ -381,6 +381,41 @@ func TestFreezeHolds(t *testing.T) {
 	}
 	if stray, cents, wobble := judge(late, 1, notes...); stray > -30 || cents > 3 || wobble > 0.3 {
 		t.Errorf("%.1f dB astray, %.1f cents off, wobbles %.2f dB", stray, cents, wobble)
+	}
+}
+
+// A hand that mutes the strings with a thump leaves the chord standing; the next chord
+// takes its place.
+func TestFreezeOutlivesTheHand(t *testing.T) {
+	kind := Find("freeze")
+	chord := []float64{110, 164.8, 220, 277.2}
+	samples := append(strum(2, chord...), make([]float32, 6*Rate)...)
+	for i := range Rate / 20 {
+		at := float64(i) / Rate
+		samples[2*Rate-Rate/20+i] *= 1 - float32(i)/(Rate/20)
+		samples[2*Rate+i] += float32(0.1 * math.Sin(2*math.Pi*95*at) * math.Exp(-at/0.012))
+	}
+	samples = append(samples, strum(2, 98, 146.8, 196, 246.9)...)
+	output := playWith(kind, kind.New(), samples, 120, map[string]float32{"dry": 0, "motion": 0})
+	before := rootMeanSquare(output[Rate*3/2 : 2*Rate])
+	for second := 2; second < 8; second++ {
+		if decibels := 20 * math.Log10(rootMeanSquare(output[second*Rate:(second+1)*Rate])/before); math.Abs(decibels) > 2.5 {
+			t.Errorf("%d s after the hand it is at %.1f dB", second-2, decibels)
+		}
+	}
+	level := func(from int, frequency float64) float64 {
+		var cosine, sine float64
+		for i, v := range output[from : from+Rate/2] {
+			s, c := math.Sincos(2 * math.Pi * frequency * float64(i) / Rate)
+			cosine, sine = cosine+float64(v)*c, sine+float64(v)*s
+		}
+		return math.Hypot(cosine, sine)
+	}
+	if first, second := level(7*Rate, 110), level(19*Rate/2, 110); second > 0.1*first {
+		t.Errorf("the old chord stays under the new one: %.2f of it", second/first)
+	}
+	if note := level(19*Rate/2, 98); note < 0.3*level(7*Rate, 110) {
+		t.Error("the new chord does not take its place")
 	}
 }
 

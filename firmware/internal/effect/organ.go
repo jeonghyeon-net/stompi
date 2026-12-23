@@ -25,7 +25,7 @@ func init() {
 }
 
 // organ plays each note of a chord on tone wheels, whose sines the drawbars mix, as
-// loud as ever for as long as the string sounds. Percussion strikes the twelfth,
+// loud for as long as the string sounds as it was struck. Percussion strikes the twelfth,
 // which dies out in half a second; the chorus is the scanner of the old
 // consoles, which runs along a line of 1 ms and back 7 times a second.
 type organ struct {
@@ -36,6 +36,9 @@ type organ struct {
 	onsets  int
 	strike  float32
 	drive   float32
+	struck  float32 // how loud the last stroke was
+	fresh   int     // frames since then
+	touch   float32
 	tube    signal.SoftClip
 	scanner signal.Oscillator
 	line    *signal.Delay
@@ -63,6 +66,11 @@ func (o *organ) sing(chord *chordVoices) (left, right float32) {
 	// the louder a tube is driven, the more it flattens what is loud
 	gain := 1.5 * signal.Exp2(5*o.drive)
 	sum = o.tube.Process(gain*sum) * 0.05 / signal.Tanh(0.05*gain)
+	if o.fresh++; o.fresh < chordRate/8 {
+		o.struck = max(o.struck, chord.loud)
+	}
+	o.touch += 0.004 * (0.71*signal.Exp2(0.38*signal.Log2((o.struck+0.004)/0.05)) - o.touch)
+	sum *= o.touch
 	return sum, sum
 }
 
@@ -90,6 +98,7 @@ func (o *organ) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			b := output[i]
 			in := 0.5 * (a + b)
 			if o.strokes.next(in); o.onsets != o.strokes.onsets {
+				o.fresh, o.struck = 0, 0.5*o.struck
 				o.onsets, o.strike = o.strokes.onsets, 8*raised(smoothed[6]/100)
 			}
 			y, _ := o.chord.next(in, &touch, o)

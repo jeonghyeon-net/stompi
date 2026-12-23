@@ -12,7 +12,7 @@ func init() {
 		New:   func() Block { return wide(newChoir()) },
 		Parameters: []Parameter{
 			switchKnob("vowel", "Vowel", 0, "A", "E", "I", "O", "U"),
-			percentKnob("low", "Low voices", 0, 50),
+			percentKnob("low", "Low voices", 0, 38),
 			percentKnob("high", "High voices", 0, 30),
 			timeKnob("attack", "Attack", 10, 3000, 180),
 			timeKnob("release", "Release", 30, 16000, 900),
@@ -30,6 +30,7 @@ type choir struct {
 	strokes   strokes
 	breath    breath
 	low, high float32
+	middle    float32
 	bright    float32
 	mouth     [4]signal.StateVariable
 	chest     signal.StateVariable
@@ -85,7 +86,7 @@ func (c *choir) sing(chord *chordVoices) (left, right float32) {
 			voice.part = buzzing(0.5*voice.frequency, c.bright)
 		}
 		part, wave := voice.part, voice.wave
-		throats += voice.gain * (wave.buzz(part*part) + c.low*voice.under.buzz(part) + c.high*wave.times(wave).buzz(part*part*part*part))
+		throats += voice.gain * (c.middle*wave.buzz(part*part) + c.low*voice.under.buzz(part) + c.high*wave.times(wave).buzz(part*part*part*part))
 	}
 	throats *= chord.lift
 	var sum float32
@@ -98,7 +99,7 @@ func (c *choir) sing(chord *chordVoices) (left, right float32) {
 	}
 	// the chest sounds below the mouth, and from the middle, or a crowd would cancel it
 	low, _, _ := c.chest.Process(throats)
-	return sum, 0.5 * low
+	return sum, 0.68 * low
 }
 
 func (c *choir) ProcessStereo(left, right, knobs []float32, _ *Context) {
@@ -107,7 +108,10 @@ func (c *choir) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	for len(left) > 0 {
 		count := min(len(left), span)
 		smoothed := c.knobs.span(knobs)
-		c.low, c.high = 4*raised(smoothed[1]/100), 10*raised(smoothed[2]/100)
+		c.low, c.high = 10*smoothed[1]*smoothed[1]/10000, 18*smoothed[2]*smoothed[2]/10000
+		// more voices are not to be louder
+		c.middle = 1 / float32(math.Sqrt(float64(0.35+0.5*c.low*c.low+0.18*c.high*c.high)))
+		c.low, c.high = c.low*c.middle, c.high*c.middle
 		crowd := smoothed[5] / 100
 		// one throat is near, a crowd farther away and rounder
 		c.bright = turned(smoothed[6], 700, 8000) * signal.Exp2(0.55-crowd)
@@ -128,9 +132,9 @@ func (c *choir) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		}
 		// all in one place they are far louder
 		alone := 1 - min(crowd*crowd/0.0036, 1)
-		// and more voices, or brighter ones, are not to be louder
-		even := signal.Exp2(1.08*(0.45-smoothed[6]/100)+0.35*(crowd-0.55)) / (0.86 + 0.09*c.high + 0.1*c.low)
-		c.level.to(0.69*vowelLevels[choice(knobs[0], len(mouths))]*even*(1-0.57*alone), count)
+		// and brighter ones are not to be louder
+		even := signal.Exp2(1.08*(0.45-smoothed[6]/100) + 0.35*(crowd-0.55))
+		c.level.to(0.81*vowelLevels[choice(knobs[0], len(mouths))]*even*(1-0.57*alone), count)
 		c.dry.to(smoothed[7]/100, count)
 		output := right[:count]
 		for i, a := range left[:count] {

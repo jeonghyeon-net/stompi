@@ -105,7 +105,7 @@ func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 			g.fall -= fall * g.fall
 			// the volume of the string, too, but in steps
 			volume := (rest + (1-rest)*g.fall) * raised(1-raised(1-min(level/g.most, 1)))
-			g.volume = max(float32(int(15*volume+0.6)), 1) / 15 * signal.Exp2(0.7*signal.Log2(g.most/0.05))
+			g.volume = max(float32(int(15*volume+0.6)), 1) / 15 * signal.Exp2(0.75*signal.Log2(g.most/0.05))
 		} else {
 			g.volume = 0
 		}
