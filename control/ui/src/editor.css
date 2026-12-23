@@ -308,6 +308,15 @@
   display: grid;
 }
 
+.panel .beside > :is(span, .beyond) {
+  grid-area: 1 / 1;
+}
+
+.panel .beside > .beyond {
+  justify-self: end;
+  min-height: 0;
+}
+
 @container (width < 175px) {
   .panel .words {
     padding: 7px 3px;
@@ -330,12 +339,7 @@
   }
 
   .panel .words > .beyond {
-    position: relative;
-    width: 24px;
-    height: auto;
     margin-left: auto;
-    place-items: center;
-    padding: 0;
   }
 }
 

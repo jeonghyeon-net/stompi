@@ -120,7 +120,8 @@
 /* Over the shadow of the gear, and never cut inside of a word. */
 .hold > .short {
   position: relative;
-  margin-top: 6px;
+  margin: 6px 0 0;
+  padding: 0; /* its lines are close: more would show the top of the next one */
   text-align: center;
   text-wrap: balance;
   overflow-wrap: break-word;
