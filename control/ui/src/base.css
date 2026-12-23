@@ -354,9 +354,9 @@ nav .dot {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--lines, 2);
-  /* With room for what reaches below the last line */
-  margin-bottom: -0.1em;
-  padding-bottom: 0.1em;
+  /* With room for what reaches below the last line, but not for the top of the next one */
+  margin-bottom: -0.05em;
+  padding-bottom: 0.05em;
 }
 
 .dot {
