@@ -236,7 +236,7 @@ func (x Control_Press) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Control_Press.Descriptor instead.
 func (Control_Press) EnumDescriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{11, 0}
+	return file_controllers_proto_rawDescGZIP(), []int{12, 0}
 }
 
 type Trigger_Sort int32
@@ -285,7 +285,7 @@ func (x Trigger_Sort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Trigger_Sort.Descriptor instead.
 func (Trigger_Sort) EnumDescriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{12, 0}
+	return file_controllers_proto_rawDescGZIP(), []int{13, 0}
 }
 
 type Controller_Input int32
@@ -334,7 +334,7 @@ func (x Controller_Input) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Controller_Input.Descriptor instead.
 func (Controller_Input) EnumDescriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{13, 0}
+	return file_controllers_proto_rawDescGZIP(), []int{14, 0}
 }
 
 type Learning_Step int32
@@ -386,7 +386,7 @@ func (x Learning_Step) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Learning_Step.Descriptor instead.
 func (Learning_Step) EnumDescriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{16, 0}
+	return file_controllers_proto_rawDescGZIP(), []int{17, 0}
 }
 
 // Something that a foot can do. Places and numbers count from 0.
@@ -725,6 +725,7 @@ type Stage struct {
 	Pressed       *Target                `protobuf:"bytes,10,opt,name=pressed,proto3" json:"pressed,omitempty"`        // what a foot pressed last on a controller: a SWITCH by its number, or something else
 	Presses       *uint32                `protobuf:"varint,11,opt,name=presses,proto3,oneof" json:"presses,omitempty"` // since the start, so that the same switch again is news; an older pedal does not count
 	Treads        []*Tread               `protobuf:"bytes,12,rep,name=treads,proto3" json:"treads,omitempty"`          // the expression pedals that have moved
+	Boards        *Boards                `protobuf:"bytes,13,opt,name=boards,proto3" json:"boards,omitempty"`          // an older pedal does not count them, and brings none back
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -843,6 +844,75 @@ func (x *Stage) GetTreads() []*Tread {
 	return nil
 }
 
+func (x *Stage) GetBoards() *Boards {
+	if x != nil {
+		return x.Boards
+	}
+	return nil
+}
+
+// The boards that took the place of another one since the start: presets, and those that
+// came back.
+type Boards struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Count         uint32                 `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`     // another board may have blocks with the same ids
+	Unsaved       uint32                 `protobuf:"varint,2,opt,name=unsaved,proto3" json:"unsaved,omitempty"` // of those before them that were not saved: the last can come back
+	Preset        int32                  `protobuf:"varint,3,opt,name=preset,proto3" json:"preset,omitempty"`   // that this one was made of, or -1
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Boards) Reset() {
+	*x = Boards{}
+	mi := &file_controllers_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Boards) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Boards) ProtoMessage() {}
+
+func (x *Boards) ProtoReflect() protoreflect.Message {
+	mi := &file_controllers_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Boards.ProtoReflect.Descriptor instead.
+func (*Boards) Descriptor() ([]byte, []int) {
+	return file_controllers_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *Boards) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *Boards) GetUnsaved() uint32 {
+	if x != nil {
+		return x.Unsaved
+	}
+	return 0
+}
+
+func (x *Boards) GetPreset() int32 {
+	if x != nil {
+		return x.Preset
+	}
+	return 0
+}
+
 // Where an expression pedal is.
 type Tread struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -854,7 +924,7 @@ type Tread struct {
 
 func (x *Tread) Reset() {
 	*x = Tread{}
-	mi := &file_controllers_proto_msgTypes[6]
+	mi := &file_controllers_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -866,7 +936,7 @@ func (x *Tread) String() string {
 func (*Tread) ProtoMessage() {}
 
 func (x *Tread) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[6]
+	mi := &file_controllers_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -879,7 +949,7 @@ func (x *Tread) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Tread.ProtoReflect.Descriptor instead.
 func (*Tread) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{6}
+	return file_controllers_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Tread) GetNumber() uint32 {
@@ -906,7 +976,7 @@ type Knob struct {
 
 func (x *Knob) Reset() {
 	*x = Knob{}
-	mi := &file_controllers_proto_msgTypes[7]
+	mi := &file_controllers_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -918,7 +988,7 @@ func (x *Knob) String() string {
 func (*Knob) ProtoMessage() {}
 
 func (x *Knob) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[7]
+	mi := &file_controllers_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -931,7 +1001,7 @@ func (x *Knob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Knob.ProtoReflect.Descriptor instead.
 func (*Knob) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{7}
+	return file_controllers_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Knob) GetBlock() uint32 {
@@ -959,7 +1029,7 @@ type Switch struct {
 
 func (x *Switch) Reset() {
 	*x = Switch{}
-	mi := &file_controllers_proto_msgTypes[8]
+	mi := &file_controllers_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -971,7 +1041,7 @@ func (x *Switch) String() string {
 func (*Switch) ProtoMessage() {}
 
 func (x *Switch) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[8]
+	mi := &file_controllers_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -984,7 +1054,7 @@ func (x *Switch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Switch.ProtoReflect.Descriptor instead.
 func (*Switch) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{8}
+	return file_controllers_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Switch) GetName() string {
@@ -1020,7 +1090,7 @@ type Bindings struct {
 
 func (x *Bindings) Reset() {
 	*x = Bindings{}
-	mi := &file_controllers_proto_msgTypes[9]
+	mi := &file_controllers_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1032,7 +1102,7 @@ func (x *Bindings) String() string {
 func (*Bindings) ProtoMessage() {}
 
 func (x *Bindings) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[9]
+	mi := &file_controllers_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1045,7 +1115,7 @@ func (x *Bindings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Bindings.ProtoReflect.Descriptor instead.
 func (*Bindings) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{9}
+	return file_controllers_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Bindings) GetBindings() []*Binding {
@@ -1078,7 +1148,7 @@ type Controls struct {
 
 func (x *Controls) Reset() {
 	*x = Controls{}
-	mi := &file_controllers_proto_msgTypes[10]
+	mi := &file_controllers_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1090,7 +1160,7 @@ func (x *Controls) String() string {
 func (*Controls) ProtoMessage() {}
 
 func (x *Controls) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[10]
+	mi := &file_controllers_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1103,7 +1173,7 @@ func (x *Controls) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Controls.ProtoReflect.Descriptor instead.
 func (*Controls) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{10}
+	return file_controllers_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Controls) GetSwitches() uint32 {
@@ -1162,7 +1232,7 @@ type Control struct {
 
 func (x *Control) Reset() {
 	*x = Control{}
-	mi := &file_controllers_proto_msgTypes[11]
+	mi := &file_controllers_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1174,7 +1244,7 @@ func (x *Control) String() string {
 func (*Control) ProtoMessage() {}
 
 func (x *Control) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[11]
+	mi := &file_controllers_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1187,7 +1257,7 @@ func (x *Control) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Control.ProtoReflect.Descriptor instead.
 func (*Control) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{11}
+	return file_controllers_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Control) GetTriggers() []*Trigger {
@@ -1238,7 +1308,7 @@ type Trigger struct {
 
 func (x *Trigger) Reset() {
 	*x = Trigger{}
-	mi := &file_controllers_proto_msgTypes[12]
+	mi := &file_controllers_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1250,7 +1320,7 @@ func (x *Trigger) String() string {
 func (*Trigger) ProtoMessage() {}
 
 func (x *Trigger) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[12]
+	mi := &file_controllers_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1263,7 +1333,7 @@ func (x *Trigger) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Trigger.ProtoReflect.Descriptor instead.
 func (*Trigger) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{12}
+	return file_controllers_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Trigger) GetSort() Trigger_Sort {
@@ -1306,7 +1376,7 @@ type Controller struct {
 
 func (x *Controller) Reset() {
 	*x = Controller{}
-	mi := &file_controllers_proto_msgTypes[13]
+	mi := &file_controllers_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1318,7 +1388,7 @@ func (x *Controller) String() string {
 func (*Controller) ProtoMessage() {}
 
 func (x *Controller) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[13]
+	mi := &file_controllers_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1331,7 +1401,7 @@ func (x *Controller) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Controller.ProtoReflect.Descriptor instead.
 func (*Controller) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{13}
+	return file_controllers_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Controller) GetId() string {
@@ -1371,7 +1441,7 @@ type Nearby struct {
 
 func (x *Nearby) Reset() {
 	*x = Nearby{}
-	mi := &file_controllers_proto_msgTypes[14]
+	mi := &file_controllers_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1383,7 +1453,7 @@ func (x *Nearby) String() string {
 func (*Nearby) ProtoMessage() {}
 
 func (x *Nearby) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[14]
+	mi := &file_controllers_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1396,7 +1466,7 @@ func (x *Nearby) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Nearby.ProtoReflect.Descriptor instead.
 func (*Nearby) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{14}
+	return file_controllers_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Nearby) GetFound() []*Found {
@@ -1417,7 +1487,7 @@ type Found struct {
 
 func (x *Found) Reset() {
 	*x = Found{}
-	mi := &file_controllers_proto_msgTypes[15]
+	mi := &file_controllers_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1429,7 +1499,7 @@ func (x *Found) String() string {
 func (*Found) ProtoMessage() {}
 
 func (x *Found) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[15]
+	mi := &file_controllers_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1442,7 +1512,7 @@ func (x *Found) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Found.ProtoReflect.Descriptor instead.
 func (*Found) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{15}
+	return file_controllers_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Found) GetController() *Controller {
@@ -1479,7 +1549,7 @@ type Learning struct {
 
 func (x *Learning) Reset() {
 	*x = Learning{}
-	mi := &file_controllers_proto_msgTypes[16]
+	mi := &file_controllers_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1491,7 +1561,7 @@ func (x *Learning) String() string {
 func (*Learning) ProtoMessage() {}
 
 func (x *Learning) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[16]
+	mi := &file_controllers_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1504,7 +1574,7 @@ func (x *Learning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Learning.ProtoReflect.Descriptor instead.
 func (*Learning) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{16}
+	return file_controllers_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Learning) GetStep() Learning_Step {
@@ -1554,7 +1624,7 @@ type Scene struct {
 
 func (x *Scene) Reset() {
 	*x = Scene{}
-	mi := &file_controllers_proto_msgTypes[17]
+	mi := &file_controllers_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1566,7 +1636,7 @@ func (x *Scene) String() string {
 func (*Scene) ProtoMessage() {}
 
 func (x *Scene) ProtoReflect() protoreflect.Message {
-	mi := &file_controllers_proto_msgTypes[17]
+	mi := &file_controllers_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1579,7 +1649,7 @@ func (x *Scene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Scene.ProtoReflect.Descriptor instead.
 func (*Scene) Descriptor() ([]byte, []int) {
-	return file_controllers_proto_rawDescGZIP(), []int{17}
+	return file_controllers_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Scene) GetName() string {
@@ -1664,7 +1734,7 @@ const file_controllers_proto_rawDesc = "" +
 	"\x06scenes\x18\x01 \x03(\v2\x11.stompi.SceneFromR\x06scenes\"3\n" +
 	"\tSceneFrom\x12\x12\n" +
 	"\x04from\x18\x01 \x01(\rR\x04from\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xfb\x02\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xa3\x03\n" +
 	"\x05Stage\x12 \n" +
 	"\x04mode\x18\x01 \x01(\x0e2\f.stompi.ModeR\x04mode\x12\x16\n" +
 	"\x06scenes\x18\x02 \x03(\tR\x06scenes\x12\x14\n" +
@@ -1678,9 +1748,14 @@ const file_controllers_proto_rawDesc = "" +
 	"\apressed\x18\n" +
 	" \x01(\v2\x0e.stompi.TargetR\apressed\x12\x1d\n" +
 	"\apresses\x18\v \x01(\rH\x00R\apresses\x88\x01\x01\x12%\n" +
-	"\x06treads\x18\f \x03(\v2\r.stompi.TreadR\x06treadsB\n" +
+	"\x06treads\x18\f \x03(\v2\r.stompi.TreadR\x06treads\x12&\n" +
+	"\x06boards\x18\r \x01(\v2\x0e.stompi.BoardsR\x06boardsB\n" +
 	"\n" +
-	"\b_presses\";\n" +
+	"\b_presses\"P\n" +
+	"\x06Boards\x12\x14\n" +
+	"\x05count\x18\x01 \x01(\rR\x05count\x12\x18\n" +
+	"\aunsaved\x18\x02 \x01(\rR\aunsaved\x12\x16\n" +
+	"\x06preset\x18\x03 \x01(\x05R\x06preset\";\n" +
 	"\x05Tread\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\rR\x06number\x12\x1a\n" +
 	"\bposition\x18\x02 \x01(\x02R\bposition\"2\n" +
@@ -1786,7 +1861,7 @@ func file_controllers_proto_rawDescGZIP() []byte {
 }
 
 var file_controllers_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_controllers_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_controllers_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_controllers_proto_goTypes = []any{
 	(Mode)(0),                // 0: stompi.Mode
 	(Target_Action)(0),       // 1: stompi.Target.Action
@@ -1800,19 +1875,20 @@ var file_controllers_proto_goTypes = []any{
 	(*SetScenesRequest)(nil), // 9: stompi.SetScenesRequest
 	(*SceneFrom)(nil),        // 10: stompi.SceneFrom
 	(*Stage)(nil),            // 11: stompi.Stage
-	(*Tread)(nil),            // 12: stompi.Tread
-	(*Knob)(nil),             // 13: stompi.Knob
-	(*Switch)(nil),           // 14: stompi.Switch
-	(*Bindings)(nil),         // 15: stompi.Bindings
-	(*Controls)(nil),         // 16: stompi.Controls
-	(*Control)(nil),          // 17: stompi.Control
-	(*Trigger)(nil),          // 18: stompi.Trigger
-	(*Controller)(nil),       // 19: stompi.Controller
-	(*Nearby)(nil),           // 20: stompi.Nearby
-	(*Found)(nil),            // 21: stompi.Found
-	(*Learning)(nil),         // 22: stompi.Learning
-	(*Scene)(nil),            // 23: stompi.Scene
-	(*emptypb.Empty)(nil),    // 24: google.protobuf.Empty
+	(*Boards)(nil),           // 12: stompi.Boards
+	(*Tread)(nil),            // 13: stompi.Tread
+	(*Knob)(nil),             // 14: stompi.Knob
+	(*Switch)(nil),           // 15: stompi.Switch
+	(*Bindings)(nil),         // 16: stompi.Bindings
+	(*Controls)(nil),         // 17: stompi.Controls
+	(*Control)(nil),          // 18: stompi.Control
+	(*Trigger)(nil),          // 19: stompi.Trigger
+	(*Controller)(nil),       // 20: stompi.Controller
+	(*Nearby)(nil),           // 21: stompi.Nearby
+	(*Found)(nil),            // 22: stompi.Found
+	(*Learning)(nil),         // 23: stompi.Learning
+	(*Scene)(nil),            // 24: stompi.Scene
+	(*emptypb.Empty)(nil),    // 25: google.protobuf.Empty
 }
 var file_controllers_proto_depIdxs = []int32{
 	1,  // 0: stompi.Target.action:type_name -> stompi.Target.Action
@@ -1821,46 +1897,47 @@ var file_controllers_proto_depIdxs = []int32{
 	7,  // 3: stompi.BindRequest.binding:type_name -> stompi.Binding
 	10, // 4: stompi.SetScenesRequest.scenes:type_name -> stompi.SceneFrom
 	0,  // 5: stompi.Stage.mode:type_name -> stompi.Mode
-	13, // 6: stompi.Stage.knobs:type_name -> stompi.Knob
-	14, // 7: stompi.Stage.switches:type_name -> stompi.Switch
+	14, // 6: stompi.Stage.knobs:type_name -> stompi.Knob
+	15, // 7: stompi.Stage.switches:type_name -> stompi.Switch
 	6,  // 8: stompi.Stage.pressed:type_name -> stompi.Target
-	12, // 9: stompi.Stage.treads:type_name -> stompi.Tread
-	6,  // 10: stompi.Switch.target:type_name -> stompi.Target
-	7,  // 11: stompi.Bindings.bindings:type_name -> stompi.Binding
-	17, // 12: stompi.Controls.controls:type_name -> stompi.Control
-	7,  // 13: stompi.Controls.bindings:type_name -> stompi.Binding
-	19, // 14: stompi.Controls.controllers:type_name -> stompi.Controller
-	18, // 15: stompi.Control.triggers:type_name -> stompi.Trigger
-	6,  // 16: stompi.Control.target:type_name -> stompi.Target
-	2,  // 17: stompi.Control.press:type_name -> stompi.Control.Press
-	3,  // 18: stompi.Trigger.sort:type_name -> stompi.Trigger.Sort
-	4,  // 19: stompi.Controller.input:type_name -> stompi.Controller.Input
-	21, // 20: stompi.Nearby.found:type_name -> stompi.Found
-	19, // 21: stompi.Found.controller:type_name -> stompi.Controller
-	5,  // 22: stompi.Learning.step:type_name -> stompi.Learning.Step
-	18, // 23: stompi.Learning.last:type_name -> stompi.Trigger
-	17, // 24: stompi.Learning.control:type_name -> stompi.Control
-	6,  // 25: stompi.Controllers.Do:input_type -> stompi.Target
-	9,  // 26: stompi.Controllers.SetScenes:input_type -> stompi.SetScenesRequest
-	8,  // 27: stompi.Controllers.Bind:input_type -> stompi.BindRequest
-	16, // 28: stompi.Controllers.Configure:input_type -> stompi.Controls
-	24, // 29: stompi.Controllers.Learn:input_type -> google.protobuf.Empty
-	24, // 30: stompi.Controllers.Find:input_type -> google.protobuf.Empty
-	19, // 31: stompi.Controllers.Keep:input_type -> stompi.Controller
-	19, // 32: stompi.Controllers.Forget:input_type -> stompi.Controller
-	24, // 33: stompi.Controllers.Do:output_type -> google.protobuf.Empty
-	24, // 34: stompi.Controllers.SetScenes:output_type -> google.protobuf.Empty
-	24, // 35: stompi.Controllers.Bind:output_type -> google.protobuf.Empty
-	24, // 36: stompi.Controllers.Configure:output_type -> google.protobuf.Empty
-	22, // 37: stompi.Controllers.Learn:output_type -> stompi.Learning
-	20, // 38: stompi.Controllers.Find:output_type -> stompi.Nearby
-	24, // 39: stompi.Controllers.Keep:output_type -> google.protobuf.Empty
-	24, // 40: stompi.Controllers.Forget:output_type -> google.protobuf.Empty
-	33, // [33:41] is the sub-list for method output_type
-	25, // [25:33] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	13, // 9: stompi.Stage.treads:type_name -> stompi.Tread
+	12, // 10: stompi.Stage.boards:type_name -> stompi.Boards
+	6,  // 11: stompi.Switch.target:type_name -> stompi.Target
+	7,  // 12: stompi.Bindings.bindings:type_name -> stompi.Binding
+	18, // 13: stompi.Controls.controls:type_name -> stompi.Control
+	7,  // 14: stompi.Controls.bindings:type_name -> stompi.Binding
+	20, // 15: stompi.Controls.controllers:type_name -> stompi.Controller
+	19, // 16: stompi.Control.triggers:type_name -> stompi.Trigger
+	6,  // 17: stompi.Control.target:type_name -> stompi.Target
+	2,  // 18: stompi.Control.press:type_name -> stompi.Control.Press
+	3,  // 19: stompi.Trigger.sort:type_name -> stompi.Trigger.Sort
+	4,  // 20: stompi.Controller.input:type_name -> stompi.Controller.Input
+	22, // 21: stompi.Nearby.found:type_name -> stompi.Found
+	20, // 22: stompi.Found.controller:type_name -> stompi.Controller
+	5,  // 23: stompi.Learning.step:type_name -> stompi.Learning.Step
+	19, // 24: stompi.Learning.last:type_name -> stompi.Trigger
+	18, // 25: stompi.Learning.control:type_name -> stompi.Control
+	6,  // 26: stompi.Controllers.Do:input_type -> stompi.Target
+	9,  // 27: stompi.Controllers.SetScenes:input_type -> stompi.SetScenesRequest
+	8,  // 28: stompi.Controllers.Bind:input_type -> stompi.BindRequest
+	17, // 29: stompi.Controllers.Configure:input_type -> stompi.Controls
+	25, // 30: stompi.Controllers.Learn:input_type -> google.protobuf.Empty
+	25, // 31: stompi.Controllers.Find:input_type -> google.protobuf.Empty
+	20, // 32: stompi.Controllers.Keep:input_type -> stompi.Controller
+	20, // 33: stompi.Controllers.Forget:input_type -> stompi.Controller
+	25, // 34: stompi.Controllers.Do:output_type -> google.protobuf.Empty
+	25, // 35: stompi.Controllers.SetScenes:output_type -> google.protobuf.Empty
+	25, // 36: stompi.Controllers.Bind:output_type -> google.protobuf.Empty
+	25, // 37: stompi.Controllers.Configure:output_type -> google.protobuf.Empty
+	23, // 38: stompi.Controllers.Learn:output_type -> stompi.Learning
+	21, // 39: stompi.Controllers.Find:output_type -> stompi.Nearby
+	25, // 40: stompi.Controllers.Keep:output_type -> google.protobuf.Empty
+	25, // 41: stompi.Controllers.Forget:output_type -> google.protobuf.Empty
+	34, // [34:42] is the sub-list for method output_type
+	26, // [26:34] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_controllers_proto_init() }
@@ -1875,7 +1952,7 @@ func file_controllers_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_controllers_proto_rawDesc), len(file_controllers_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   18,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

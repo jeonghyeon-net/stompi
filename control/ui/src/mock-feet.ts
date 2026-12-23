@@ -28,7 +28,7 @@ type Bound = MessageInitShape<typeof BindingSchema> & { slot: Move; targets: Mov
 type Pedal = {
   rig: { chain: Block[]; preset: number; changed: boolean };
   presets: string[];
-  load: (place: number) => void;
+  load: (place: number) => unknown;
   tap: () => void;
   bypass: (on?: boolean) => boolean;
   wake: () => Record<string, never>;
@@ -173,6 +173,17 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
         { slot: { action: Action.SWITCH, number: 7 }, targets: [{ action: Action.BYPASS }] },
         { slot: { action: Action.EXPRESSION, number: 1 }, targets: [{ action: Action.VOLUME, from: 0, to: 1 }] },
       );
+  }
+
+  /** What the board has for the feet, and the way back to it. */
+  function leave() {
+    const was = { scene, scenes, differ, previous, bindings, seats, seated, gone, edited };
+    const chain = rig.chain.map(standing);
+    return () => {
+      ({ scene, scenes, differ, previous, bindings, seats, seated, gone, edited } = was);
+      for (const [place, block] of rig.chain.entries()) Object.assign(block, chain[place]);
+      hold();
+    };
   }
 
   const isStepped = (id: number) => {
@@ -661,6 +672,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
     answers,
     seat,
     unpack,
+    leave,
     hold,
     /** The scene that is heard is the one that is kept. */
     pack: () => {
@@ -668,7 +680,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
       scenes[scene].off = off();
       scenes[scene].values = heard();
     },
-    now: () => {
+    now: (boards: { count: number; unsaved: number; preset: number }) => {
       freeVolume();
       return {
         stage: {
@@ -687,6 +699,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
           pressed,
           presses,
           treads: [...treads].map(([number, { position }]) => ({ number, position })),
+          boards,
         },
         bindings: { bindings, blocks: seats.map((id) => (isStepped(id) ? id : 0)) },
         controls: { ...settings, bindings: everywhere, controllers },

@@ -1,34 +1,32 @@
-import { create, equals } from "@bufbuild/protobuf";
 import { createEffect, createMemo, createRoot, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
-import { scenes, severalScenes, stage } from "./feet";
+import { severalScenes, stage } from "./feet";
 import { Strip } from "./gear";
-import { type Binding, BindingSchema } from "./gen/controllers_pb";
-import type { Block, RigState } from "./gen/rig_pb";
+import type { RigState } from "./gen/rig_pb";
 import { forgetSteps } from "./history";
 import { Icon } from "./icons";
 import { broad, byFinger, farewell, mouse, point, setTab, wide } from "./layers";
-import { called, face, faces } from "./look";
+import { face, faces } from "./look";
 import { type Action, Away, askOf, Missing, name, PedalSheet, Search } from "./parts";
 import { memorize, recall } from "./pedals";
-import { add, choose } from "./scenes";
+import { add } from "./scenes";
 import { createSorting, news, until } from "./sorting";
 import {
   act,
-  controllers,
   library,
   linger,
   parting,
   partNow,
   partWith,
   presetName,
+  renewed,
   rig,
   rigState,
   say,
   settle,
   toast,
 } from "./state";
-import { become, drop, kept, put } from "./store";
-import { chain, former, limit } from "./turn";
+import { drop } from "./store";
+import { chain, limit } from "./turn";
 import "./presets.css";
 
 const parted = (place: number) => `preset ${place}`;
@@ -96,18 +94,6 @@ export async function saveNow() {
   if (await keep(place, presetName(place))) say(`“${presetName(place)}” is saved.`);
 }
 
-createRoot(() =>
-  createEffect<{ preset: number; ids: number[] } | undefined>((before) => {
-    const state = rigState();
-    if (!state) return before;
-    const now = { preset: state.preset, ids: state.chain.map(({ id }) => id) };
-    // the same blocks at another place are the same board: it was saved there, or the presets were sorted
-    const same = !before || now.preset === before.preset || now.ids.some((id) => before.ids.includes(id));
-    if (!same) forgetSteps();
-    return now;
-  }),
-);
-
 async function keep(place: number, text: string) {
   await partNow(); // it may be the place of the one that goes
   const kept = await act(() => rig.save({ place, name: text }));
@@ -116,19 +102,29 @@ async function keep(place: number, text: string) {
 }
 
 let last: Promise<unknown> = Promise.resolve();
-/** Has the pedal put a preset on the board, and waits for it. Of several that are wanted fast, only the newest comes. */
-function bring(place: number) {
+let played = false; // the one on its way was wanted while the feet play, without a question
+let lostBoard: ReturnType<typeof toast>; // the message that brings one back
+/**
+ * Has the pedal put a preset on the board, or the board that was not saved, and tells whether it did. Of several that are
+ * wanted fast, only the newest comes.
+ */
+function bring(place: number, { live = false, back }: { live?: boolean; back?: number } = {}) {
+  if (toast() !== lostBoard) settle();
+  forgetSteps();
+  played = live;
   setNext(place);
   const mine = last.then(async () => {
-    if (next() !== place) return false;
+    if (next() !== place) return;
     const before = rigState();
-    const gone = () => !rigState()?.chain.some(({ id }) => before?.chain.some((block) => block.id === id));
-    // a copy of a preset has blocks with the same numbers
-    const there = () => gone() || (rigState()?.preset === place && !rigState()?.changed);
-    const done = await act(() => rig.load({ place }));
+    const there = () => {
+      const now = rigState();
+      if (!now || !before || now === before) return false;
+      return renewed(now, before) || (back === undefined && now.preset === place && !now.changed);
+    };
+    const done = await act(() => (back === undefined ? rig.load({ place }) : rig.recover({})));
     if (done) {
-      leave();
-      await until(rigState, () => next() !== place || (rigState() !== before && there())); // it may come after the answer
+      await until(rigState, () => next() !== place || there()); // it may come after the answer
+      leave(place < 0 ? back : undefined);
     }
     if (next() === place) setNext();
     return done;
@@ -136,12 +132,7 @@ function bring(place: number) {
   last = mine;
   return mine;
 }
-export const load = (place: number) =>
-  instead("Load", `“${presetName(place)}”`, () => {
-    settle();
-    forgetSteps();
-    bring(place);
-  });
+export const load = (place: number) => instead("Load", `“${presetName(place)}”`, () => bring(place));
 
 /** Takes everything off the board, for a sound of its own. */
 async function clear() {
@@ -187,107 +178,35 @@ export function near(by: 1 | -1, from = playing()) {
 export function step(by: 1 | -1, live: boolean) {
   const to = near(by);
   if (to === undefined || to === playing()) return;
-  if (rigState()?.changed && !live) return load(to);
-  leap(to);
+  if (live) leap(to);
+  else load(to);
 }
-/** Goes to a preset at once, also to the one that plays, as it was saved. */
-export function leap(to: number) {
-  if (next() === undefined && chain.length && (playing() < 0 || rigState()?.changed)) {
-    offerBack(returning ?? losing(playing(), rigState(), chain));
-  } else if (lostBoard && lostBoard === toast()) linger();
-  else settle();
-  forgetSteps();
-  bring(to);
-}
+/** Goes to a preset at once, also to the one that plays, as it was saved. An older pedal brings nothing back. */
+export const leap = (to: number) => (stage()?.boards ? bring(to, { live: true }) : load(to));
 
-type Lost = {
-  place: number;
-  scene: number;
-  scenes: string[];
-  blocks: (ReturnType<typeof kept> & { id: number; title: string })[];
-  bindings: Binding[];
-};
-const losing = (place: number, state: RigState | undefined, blocks: Block[]): Lost => ({
-  place,
-  scene: state?.stage?.scene ?? 0,
-  scenes: state?.stage?.scenes ?? [],
-  blocks: blocks.map((block) => ({ ...kept(block), id: block.id, title: called(block) })),
-  bindings: state?.bindings?.bindings ?? [],
-});
-let lostBoard: ReturnType<typeof toast>; // the message that brings one back
-let returning: Lost | undefined; // on their way back
-function offerBack(lost: Lost) {
-  const text = lost.place < 0 ? "New board was not saved." : `Changes to “${presetName(lost.place)}” were not saved.`;
-  say(text, () => rebuild(lost));
+function offerBack(place: number, back: number) {
+  const text = place < 0 ? "New board was not saved." : `Changes to “${presetName(place)}” were not saved.`;
+  const run = async () => (await bring(place, { live: true, back })) ?? offerBack(place, back);
+  // what is changed now is another board, which the one before must not take away
+  say(text, run, undefined, () => !!rigState()?.changed);
   lostBoard = toast();
 }
-/** A foot that loads another preset asks nobody: what it left unsaved can come back too. */
+let known: RigState | undefined;
+/** A foot that loads another preset asks nobody: the pedal keeps what it left unsaved. */
 createRoot(() =>
   createEffect(
-    on(rigState, (state, before) => {
-      // one that comes from the pedal has other blocks, and no changes yet
-      if (!state || !before || state.changed || state.preset < 0) return;
-      if (state.chain.some(({ id }) => before.chain.some((block) => block.id === id))) return;
-      if (next() !== undefined || returning || !before.changed || !before.chain.length) return;
+    on(rigState, (state) => {
+      const before = known;
+      known = state ?? known;
+      if (!state || !before || !renewed(state, before)) return;
       forgetSteps();
-      offerBack(losing(ended === state ? -1 : before.preset, before, former(state)));
+      const [now, last] = [state.stage?.boards, before.stage?.boards];
+      if (now && last && now.unsaved > last.unsaved && (next() === undefined || played))
+        offerBack(ended === state ? -1 : now.preset, now.preset);
+      else if (lostBoard && lostBoard === toast()) linger();
     }),
   ),
 );
-createRoot(() =>
-  // what is changed now is another board, which the one before must not take away
-  createEffect(
-    () => rigState()?.changed && current() >= 0 && next() === undefined && toast() === lostBoard && settle(),
-  ),
-);
-
-/** Brings a board back that was not saved, unless another one is wanted meanwhile. */
-async function rebuild(lost: Lost) {
-  await last;
-  if (lost.place < 0 ? !(await clear()) : !(await again(lost.place))) return offerBack(lost);
-  returning = lost;
-  if (lost.scene && scenes()[lost.scene]) {
-    await choose(lost.scene);
-    await until(rigState, () => stage()?.scene === lost.scene);
-  }
-  const missing: string[] = [];
-  const now = new Map<number, number>(); // the numbers of the blocks that came back, by those of before
-  let place = 0;
-  for (const block of lost.blocks) {
-    if (playing() !== lost.place) break;
-    // what is still as it was stays, and only its knobs are set
-    const same = chain.findIndex(({ kind, file }, at) => at >= place && kind === block.kind && file === block.file);
-    for (const { id } of same < 0 ? [] : chain.slice(place, same)) await drop(id);
-    if (same < 0 ? await put(block, () => ({ place })) : await become(chain[place], block))
-      now.set(block.id, chain[place++].id);
-    else missing.push(block.title);
-  }
-  if (playing() === lost.place) for (const { id } of chain.slice(place)) await drop(id);
-  if (playing() === lost.place && !(await rebind(lost.bindings, now))) missing.push("What the switches do");
-  returning = undefined;
-  if (scenes().join() !== lost.scenes.join()) missing.push("Changed scenes");
-  if (missing.length && playing() === lost.place) say(`${missing.join(", ")} did not come back.`);
-}
-/** Has the switches and pedals do again what they did, with the blocks that came back. */
-async function rebind(lost: Binding[], blocks: Map<number, number>) {
-  const have = rigState()?.bindings?.bindings ?? [];
-  const same = (one: Binding, other: Binding) =>
-    one.slot?.action === other.slot?.action && one.slot?.number === other.slot?.number;
-  const gone = have.filter((one) => !lost.some((other) => same(one, other)));
-  for (const { slot } of gone) if (!(await act(() => controllers.bind({ binding: { slot } })))) return false;
-  for (const binding of lost) {
-    const targets = binding.targets.map((one) => ({ ...one, block: blocks.get(one.block) ?? one.block }));
-    const next = create(BindingSchema, { ...binding, targets });
-    if (have.some((one) => equals(BindingSchema, one, next))) continue;
-    if (!(await act(() => controllers.bind({ binding: next })))) return false;
-  }
-  return true;
-}
-/** Has a preset on the board as it was saved. */
-async function again(place: number) {
-  if (current() === place && !rigState()?.changed) return true;
-  return bring(place);
-}
 
 /** Loads a preset and keeps it at the next free place too, to make another of it. */
 function copy(place: number) {

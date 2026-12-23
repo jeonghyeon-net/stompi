@@ -2000,7 +2000,7 @@ const file_rig_proto_rawDesc = "" +
 	"\x04AUTO\x10\x00\x12\n" +
 	"\n" +
 	"\x06ACTIVE\x10\x01\x12\a\n" +
-	"\x03ALL\x10\x022\xad\t\n" +
+	"\x03ALL\x10\x022\xe8\t\n" +
 	"\x03Rig\x123\n" +
 	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x10.stompi.RigState0\x01\x129\n" +
 	"\fWatchLibrary\x12\x16.google.protobuf.Empty\x1a\x0f.stompi.Library0\x01\x124\n" +
@@ -2013,7 +2013,8 @@ const file_rig_proto_rawDesc = "" +
 	"\x06Switch\x12\x15.stompi.SwitchRequest\x1a\x16.google.protobuf.Empty\x121\n" +
 	"\x03Set\x12\x12.stompi.SetRequest\x1a\x16.google.protobuf.Empty\x127\n" +
 	"\x06Choose\x12\x15.stompi.ChooseRequest\x1a\x16.google.protobuf.Empty\x125\n" +
-	"\x04Load\x12\x15.stompi.PresetRequest\x1a\x16.google.protobuf.Empty\x123\n" +
+	"\x04Load\x12\x15.stompi.PresetRequest\x1a\x16.google.protobuf.Empty\x129\n" +
+	"\aRecover\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x123\n" +
 	"\x04Save\x12\x13.stompi.SaveRequest\x1a\x16.google.protobuf.Empty\x127\n" +
 	"\x06Delete\x12\x15.stompi.PresetRequest\x1a\x16.google.protobuf.Empty\x12;\n" +
 	"\fRenamePreset\x12\x13.stompi.SaveRequest\x1a\x16.google.protobuf.Empty\x12?\n" +
@@ -2116,38 +2117,40 @@ var file_rig_proto_depIdxs = []int32{
 	20, // 32: stompi.Rig.Set:input_type -> stompi.SetRequest
 	21, // 33: stompi.Rig.Choose:input_type -> stompi.ChooseRequest
 	22, // 34: stompi.Rig.Load:input_type -> stompi.PresetRequest
-	23, // 35: stompi.Rig.Save:input_type -> stompi.SaveRequest
-	22, // 36: stompi.Rig.Delete:input_type -> stompi.PresetRequest
-	23, // 37: stompi.Rig.RenamePreset:input_type -> stompi.SaveRequest
-	24, // 38: stompi.Rig.MovePreset:input_type -> stompi.MovePresetRequest
-	34, // 39: stompi.Rig.Tap:input_type -> google.protobuf.Empty
-	25, // 40: stompi.Rig.SetTempo:input_type -> stompi.SetTempoRequest
-	11, // 41: stompi.Rig.Fetch:input_type -> stompi.FetchRequest
-	12, // 42: stompi.Rig.RenameFile:input_type -> stompi.RenameFileRequest
-	9,  // 43: stompi.Rig.DeleteFile:input_type -> stompi.File
-	1,  // 44: stompi.Rig.Watch:output_type -> stompi.RigState
-	3,  // 45: stompi.Rig.WatchLibrary:output_type -> stompi.Library
-	1,  // 46: stompi.Rig.Follow:output_type -> stompi.RigState
-	7,  // 47: stompi.Rig.FollowLibrary:output_type -> stompi.LibraryChange
-	13, // 48: stompi.Rig.Kinds:output_type -> stompi.Catalog
-	34, // 49: stompi.Rig.Add:output_type -> google.protobuf.Empty
-	34, // 50: stompi.Rig.Remove:output_type -> google.protobuf.Empty
-	34, // 51: stompi.Rig.Move:output_type -> google.protobuf.Empty
-	34, // 52: stompi.Rig.Switch:output_type -> google.protobuf.Empty
-	34, // 53: stompi.Rig.Set:output_type -> google.protobuf.Empty
-	34, // 54: stompi.Rig.Choose:output_type -> google.protobuf.Empty
-	34, // 55: stompi.Rig.Load:output_type -> google.protobuf.Empty
-	34, // 56: stompi.Rig.Save:output_type -> google.protobuf.Empty
-	34, // 57: stompi.Rig.Delete:output_type -> google.protobuf.Empty
-	34, // 58: stompi.Rig.RenamePreset:output_type -> google.protobuf.Empty
-	34, // 59: stompi.Rig.MovePreset:output_type -> google.protobuf.Empty
-	34, // 60: stompi.Rig.Tap:output_type -> google.protobuf.Empty
-	34, // 61: stompi.Rig.SetTempo:output_type -> google.protobuf.Empty
-	34, // 62: stompi.Rig.Fetch:output_type -> google.protobuf.Empty
-	34, // 63: stompi.Rig.RenameFile:output_type -> google.protobuf.Empty
-	34, // 64: stompi.Rig.DeleteFile:output_type -> google.protobuf.Empty
-	44, // [44:65] is the sub-list for method output_type
-	23, // [23:44] is the sub-list for method input_type
+	34, // 35: stompi.Rig.Recover:input_type -> google.protobuf.Empty
+	23, // 36: stompi.Rig.Save:input_type -> stompi.SaveRequest
+	22, // 37: stompi.Rig.Delete:input_type -> stompi.PresetRequest
+	23, // 38: stompi.Rig.RenamePreset:input_type -> stompi.SaveRequest
+	24, // 39: stompi.Rig.MovePreset:input_type -> stompi.MovePresetRequest
+	34, // 40: stompi.Rig.Tap:input_type -> google.protobuf.Empty
+	25, // 41: stompi.Rig.SetTempo:input_type -> stompi.SetTempoRequest
+	11, // 42: stompi.Rig.Fetch:input_type -> stompi.FetchRequest
+	12, // 43: stompi.Rig.RenameFile:input_type -> stompi.RenameFileRequest
+	9,  // 44: stompi.Rig.DeleteFile:input_type -> stompi.File
+	1,  // 45: stompi.Rig.Watch:output_type -> stompi.RigState
+	3,  // 46: stompi.Rig.WatchLibrary:output_type -> stompi.Library
+	1,  // 47: stompi.Rig.Follow:output_type -> stompi.RigState
+	7,  // 48: stompi.Rig.FollowLibrary:output_type -> stompi.LibraryChange
+	13, // 49: stompi.Rig.Kinds:output_type -> stompi.Catalog
+	34, // 50: stompi.Rig.Add:output_type -> google.protobuf.Empty
+	34, // 51: stompi.Rig.Remove:output_type -> google.protobuf.Empty
+	34, // 52: stompi.Rig.Move:output_type -> google.protobuf.Empty
+	34, // 53: stompi.Rig.Switch:output_type -> google.protobuf.Empty
+	34, // 54: stompi.Rig.Set:output_type -> google.protobuf.Empty
+	34, // 55: stompi.Rig.Choose:output_type -> google.protobuf.Empty
+	34, // 56: stompi.Rig.Load:output_type -> google.protobuf.Empty
+	34, // 57: stompi.Rig.Recover:output_type -> google.protobuf.Empty
+	34, // 58: stompi.Rig.Save:output_type -> google.protobuf.Empty
+	34, // 59: stompi.Rig.Delete:output_type -> google.protobuf.Empty
+	34, // 60: stompi.Rig.RenamePreset:output_type -> google.protobuf.Empty
+	34, // 61: stompi.Rig.MovePreset:output_type -> google.protobuf.Empty
+	34, // 62: stompi.Rig.Tap:output_type -> google.protobuf.Empty
+	34, // 63: stompi.Rig.SetTempo:output_type -> google.protobuf.Empty
+	34, // 64: stompi.Rig.Fetch:output_type -> google.protobuf.Empty
+	34, // 65: stompi.Rig.RenameFile:output_type -> google.protobuf.Empty
+	34, // 66: stompi.Rig.DeleteFile:output_type -> google.protobuf.Empty
+	45, // [45:67] is the sub-list for method output_type
+	23, // [23:45] is the sub-list for method input_type
 	23, // [23:23] is the sub-list for extension type_name
 	23, // [23:23] is the sub-list for extension extendee
 	0,  // [0:23] is the sub-list for field type_name

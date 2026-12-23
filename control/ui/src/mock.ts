@@ -194,14 +194,34 @@ async function* stream<State>(get: () => State) {
     if (seen === version) await new Promise<void>((next) => waiting.push(next));
   }
 }
-const load = (place: number) =>
-  edit(() => {
-    rig.preset = place;
-    rig.changed = false;
-    rig.chain = board(place);
-    feet.unpack(place);
-    feet.hold();
-  });
+/** The board that was not saved when a preset was loaded over it. */
+let unsaved: { board: typeof rig; back: () => void; last: number } | undefined;
+const came = { count: 0, unsaved: 0 };
+function leave() {
+  if (!rig.changed || !rig.chain.length) return;
+  unsaved = { board: { ...rig }, back: feet.leave(), last: id };
+  came.unsaved++;
+}
+function load(place: number) {
+  leave();
+  came.count++;
+  id = 0; // as on the pedal, where presets have blocks with the same numbers
+  Object.assign(rig, { preset: place, changed: false, chain: board(place) });
+  feet.unpack(place);
+  feet.hold();
+  return wake();
+}
+function recover() {
+  const last = unsaved;
+  if (!last) throw new ConnectError("there is no board to bring back", Code.FailedPrecondition);
+  unsaved = undefined;
+  leave();
+  came.count++;
+  id = last.last;
+  Object.assign(rig, last.board);
+  last.back();
+  return wake();
+}
 const tap = () =>
   edit(() => {
     rig.tempo = 60 + Math.round(Math.random() * 100);
@@ -250,7 +270,7 @@ const rigNow = () => ({
   ...rig,
   full: mode("late") ? 1 : Math.min(1, rig.chain.length * 0.02),
   late: mode("late"),
-  ...(mode("before") ? {} : feet.now()),
+  ...(mode("before") ? {} : feet.now({ ...came, preset: unsaved?.board.preset ?? 0 })),
   chain: rig.chain.map((block) => ({ ...block, values: [...block.values], idle: rest(block) })),
 });
 const find = (blockId: number) => {
@@ -353,6 +373,7 @@ export const transport = createRouterTransport(
           rig.chain[find(request.id)].file = request.file;
         }),
       load: (request) => load(request.place),
+      recover,
       save: (request) =>
         edit(() => {
           presets[request.place] = request.name;
@@ -364,7 +385,7 @@ export const transport = createRouterTransport(
       delete: (request) =>
         edit(() => {
           presets[request.place] = "";
-          if (rig.preset === request.place) rig.preset = -1;
+          for (const one of [rig, unsaved?.board]) if (one?.preset === request.place) one.preset = -1;
         }),
       renamePreset: (request) => {
         presets[request.place] = request.name;
@@ -377,7 +398,8 @@ export const transport = createRouterTransport(
           if (!presets[place]) continue;
           [presets[free], presets[place]] = [presets[place], presets[free]];
           [gear[free], gear[place]] = [gear[place], gear[free]];
-          rig.preset = rig.preset === place ? free : rig.preset === free ? place : rig.preset;
+          for (const one of [rig, unsaved?.board])
+            if (one && [place, free].includes(one.preset)) one.preset = one.preset === place ? free : place;
           free = place;
         }
         return wake();
@@ -397,7 +419,8 @@ export const transport = createRouterTransport(
       renameFile: (request) =>
         edit(() => {
           for (const file of files) if (file.name === request.file?.name) file.name = request.name;
-          for (const block of rig.chain) if (block.file === request.file?.name) block.file = request.name;
+          for (const block of [...rig.chain, ...(unsaved?.board.chain ?? [])])
+            if (block.file === request.file?.name) block.file = request.name;
         }),
       deleteFile: (request) =>
         edit(() =>

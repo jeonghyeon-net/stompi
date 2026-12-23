@@ -26,6 +26,7 @@ export function forgetSteps() {
   board++;
   setSteps([]);
   setTaken([]);
+  heirs.clear();
 }
 
 let quiet = false;

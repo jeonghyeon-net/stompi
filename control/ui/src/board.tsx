@@ -147,7 +147,7 @@ export function Board() {
       () => chain.map((block) => block.id),
       (next, before = []) => {
         const now = picking();
-        if (!now?.replace || next.includes(now.replace.id)) return;
+        if (!now?.replace || chain.includes(now.replace)) return;
         const [came, more] = next.filter((id) => !before.includes(id));
         const replace = next.length === before.length && !more && chain.find(({ id }) => id === came);
         setPicking(replace ? { ...now, replace } : undefined);

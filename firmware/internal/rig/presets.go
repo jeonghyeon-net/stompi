@@ -48,22 +48,71 @@ func (r *Rig) load(place int) error {
 		return err
 	}
 	delete(r.ahead, place) // from now on it changes
+	r.leave()
 	r.last = 0
 	for _, block := range next.blocks {
 		r.last = max(r.last, block.Id)
 	}
+	r.unpack(next.preset, next.blocks)
+	r.begin(next, place, false)
+	return nil
+}
+
+// begin plays a prepared chain in place of the whole board.
+func (r *Rig) begin(next *prepared, place int, changed bool) {
 	tempo := inRange(next.preset.Tempo)
 	r.engine.SetTempo(tempo)
-	r.unpack(next.preset, next.blocks)
+	r.boards++
 	r.forget()
-	r.bank = place / r.count()
+	if place >= 0 {
+		r.bank = place / r.count()
+		r.later.Put("preset", []byte{byte(place)})
+	}
 	r.play(next.chain, true, func(state *proto.RigState) {
-		state.Chain, state.Tempo, state.Preset, state.Changed = next.blocks, tempo, int32(place), false
+		state.Chain, state.Tempo, state.Preset, state.Changed = next.blocks, tempo, int32(place), changed
 	})
 	r.hold()
-	r.later.Put("preset", []byte{byte(place)})
 	r.lookAheadSoon()
-	return nil
+}
+
+// unsaved is the board that a preset was loaded over last, while it was not saved.
+type unsaved struct {
+	count  uint32
+	scenes scenes
+	state  *proto.RigState // or nil once it is back
+	last   uint32
+}
+
+// leave keeps a board that was not saved, as it is without a foot on a switch.
+func (r *Rig) leave() {
+	now := protobuf.CloneOf(r.state.Get())
+	if !now.Changed || len(now.Chain) == 0 {
+		return
+	}
+	for i, slot := range r.chain.Slots {
+		now.Chain[i].On, now.Chain[i].Values = r.standing(slot)
+	}
+	r.unsaved = unsaved{r.unsaved.count + 1, r.scenes, now, r.last}
+}
+
+// Recover brings the board back that was not saved. One that it takes the place of can
+// come back in turn.
+func (r *Rig) Recover(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	board := r.unsaved
+	if board.state == nil {
+		return service.Answer(errors.New("there is no board to bring back"))
+	}
+	next, err := r.prepare(&proto.Preset{Chain: board.state.Chain, Tempo: board.state.Tempo}, bearable)
+	if err != nil {
+		return service.Answer(err)
+	}
+	r.unsaved.state = nil
+	r.leave()
+	r.scenes, r.last = board.scenes, board.last
+	r.begin(next, int(board.state.Preset), true)
+	return service.Answer(nil)
 }
 
 func bearable(chain *effect.Chain) error {
@@ -197,6 +246,9 @@ func (r *Rig) Delete(_ context.Context, request *proto.PresetRequest) (*emptypb.
 		return service.Answer(err)
 	}
 	r.presets[place] = nil
+	if board := r.unsaved.state; board != nil && board.Preset == int32(place) {
+		board.Preset = -1
+	}
 	if r.state.Get().Preset == int32(place) {
 		r.tell(func(state *proto.RigState) { state.Preset = -1 })
 	}
@@ -233,13 +285,8 @@ func (r *Rig) movePreset(from, to int) error {
 	if to < from {
 		step = -1
 	}
-	changed, loaded := map[int]*proto.Preset{}, int(r.state.Get().Preset)
-	now := loaded
-	move := func(from, to int) {
-		if changed[to] = r.presets[from]; from == now {
-			loaded = to
-		}
-	}
+	changed, moved := map[int]*proto.Preset{}, map[int32]int32{}
+	move := func(from, to int) { changed[to], moved[int32(from)] = r.presets[from], int32(to) }
 	free := from
 	for place := from; place != to; {
 		if place += step; r.presets[place] != nil {
@@ -251,9 +298,14 @@ func (r *Rig) movePreset(from, to int) error {
 	if err := r.put(changed); err != nil {
 		return err
 	}
-	if loaded != now {
+	if board := r.unsaved.state; board != nil {
+		if to, ok := moved[board.Preset]; ok {
+			board.Preset = to
+		}
+	}
+	if loaded, ok := moved[r.state.Get().Preset]; ok {
 		r.later.Put("preset", []byte{byte(loaded)})
-		r.tell(func(state *proto.RigState) { state.Preset = int32(loaded) })
+		r.tell(func(state *proto.RigState) { state.Preset = loaded })
 	}
 	r.publish()
 	return nil

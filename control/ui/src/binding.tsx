@@ -570,7 +570,7 @@ function Putting(properties: { block: Block; knob?: number }) {
 export function Bindings() {
   createEffect(() => {
     const one = putting()?.block;
-    if (one && !chain.some(({ id }) => id === one.id)) setPutting();
+    if (one && !chain.includes(one)) setPutting();
   });
   return (
     <>

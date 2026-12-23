@@ -35,6 +35,9 @@ service Rig {
 
   // Loads the preset at a place, which MIDI Program Change also does.
   rpc Load(PresetRequest) returns (google.protobuf.Empty);
+  // Brings back the board that another preset was loaded over last while it was not saved,
+  // with its scenes and bindings: see Boards.
+  rpc Recover(google.protobuf.Empty) returns (google.protobuf.Empty);
   // Keeps the chain as the preset at a place.
   rpc Save(SaveRequest) returns (google.protobuf.Empty);
   rpc Delete(PresetRequest) returns (google.protobuf.Empty);

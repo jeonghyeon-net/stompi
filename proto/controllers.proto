@@ -114,6 +114,15 @@ message Stage {
   Target pressed = 10; // what a foot pressed last on a controller: a SWITCH by its number, or something else
   optional uint32 presses = 11; // since the start, so that the same switch again is news; an older pedal does not count
   repeated Tread treads = 12; // the expression pedals that have moved
+  Boards boards = 13; // an older pedal does not count them, and brings none back
+}
+
+// The boards that took the place of another one since the start: presets, and those that
+// came back.
+message Boards {
+  uint32 count = 1; // another board may have blocks with the same ids
+  uint32 unsaved = 2; // of those before them that were not saved: the last can come back
+  int32 preset = 3; // that this one was made of, or -1
 }
 
 // Where an expression pedal is.

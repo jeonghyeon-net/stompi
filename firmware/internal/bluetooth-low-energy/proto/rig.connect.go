@@ -48,6 +48,8 @@ const (
 	RigChooseProcedure = "/stompi.Rig/Choose"
 	// RigLoadProcedure is the procedure name of the Rig's Load RPC.
 	RigLoadProcedure = "/stompi.Rig/Load"
+	// RigRecoverProcedure is the procedure name of the Rig's Recover RPC.
+	RigRecoverProcedure = "/stompi.Rig/Recover"
 	// RigSaveProcedure is the procedure name of the Rig's Save RPC.
 	RigSaveProcedure = "/stompi.Rig/Save"
 	// RigDeleteProcedure is the procedure name of the Rig's Delete RPC.
@@ -153,6 +155,13 @@ var (
 			Procedure:  RigLoadProcedure,
 		}
 	})
+	rigRecoverSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     File_rig_proto.Services().ByName("Rig").Methods().ByName("Recover"),
+			Procedure:  RigRecoverProcedure,
+		}
+	})
 	rigSaveSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -245,6 +254,9 @@ type RigClient interface {
 	Choose(context.Context, *ChooseRequest) (*emptypb.Empty, error)
 	// Loads the preset at a place, which MIDI Program Change also does.
 	Load(context.Context, *PresetRequest) (*emptypb.Empty, error)
+	// Brings back the board that another preset was loaded over last while it was not saved,
+	// with its scenes and bindings: see Boards.
+	Recover(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	// Keeps the chain as the preset at a place.
 	Save(context.Context, *SaveRequest) (*emptypb.Empty, error)
 	Delete(context.Context, *PresetRequest) (*emptypb.Empty, error)
@@ -376,6 +388,9 @@ type RigHandler interface {
 	Choose(context.Context, *ChooseRequest) (*emptypb.Empty, error)
 	// Loads the preset at a place, which MIDI Program Change also does.
 	Load(context.Context, *PresetRequest) (*emptypb.Empty, error)
+	// Brings back the board that another preset was loaded over last while it was not saved,
+	// with its scenes and bindings: see Boards.
+	Recover(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	// Keeps the chain as the preset at a place.
 	Save(context.Context, *SaveRequest) (*emptypb.Empty, error)
 	Delete(context.Context, *PresetRequest) (*emptypb.Empty, error)
@@ -410,6 +425,7 @@ func RegisterRigHandler(server *connect.Server, svc RigHandler) {
 		connect.Method{Spec: rigSetSpec(), Handler: adapter.set},
 		connect.Method{Spec: rigChooseSpec(), Handler: adapter.choose},
 		connect.Method{Spec: rigLoadSpec(), Handler: adapter.load},
+		connect.Method{Spec: rigRecoverSpec(), Handler: adapter.recover},
 		connect.Method{Spec: rigSaveSpec(), Handler: adapter.save},
 		connect.Method{Spec: rigDeleteSpec(), Handler: adapter.delete},
 		connect.Method{Spec: rigRenamePresetSpec(), Handler: adapter.renamePreset},
@@ -531,6 +547,10 @@ func (UnimplementedRigHandler) Choose(context.Context, *ChooseRequest) (*emptypb
 
 func (UnimplementedRigHandler) Load(context.Context, *PresetRequest) (*emptypb.Empty, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Rig.Load is not implemented")
+}
+
+func (UnimplementedRigHandler) Recover(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "stompi.Rig.Recover is not implemented")
 }
 
 func (UnimplementedRigHandler) Save(context.Context, *SaveRequest) (*emptypb.Empty, error) {
@@ -664,6 +684,14 @@ func (c *rigClient) Choose(ctx context.Context, req *ChooseRequest) (*emptypb.Em
 func (c *rigClient) Load(ctx context.Context, req *PresetRequest) (*emptypb.Empty, error) {
 	var res emptypb.Empty
 	if err := c.client.CallUnary(ctx, rigLoadSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *rigClient) Recover(ctx context.Context, req *emptypb.Empty) (*emptypb.Empty, error) {
+	var res emptypb.Empty
+	if err := c.client.CallUnary(ctx, rigRecoverSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -865,6 +893,18 @@ func (h rigHandler) load(ctx context.Context, _ connect.Spec, stream connect.Ser
 		return err
 	}
 	res, err := h.svc.Load(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h rigHandler) recover(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Recover(ctx, &req)
 	if err != nil {
 		return err
 	}

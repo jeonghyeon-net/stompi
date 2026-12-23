@@ -204,7 +204,7 @@ const asFile = (id: number, was: string, now: string) => ({
 });
 
 /** Gives a block the settings that another one had. */
-export async function become(block: Block, { values, on }: Pick<Settled, "values" | "on">) {
+async function become(block: Block, { values, on }: Pick<Settled, "values" | "on">) {
   quietly(() =>
     values.forEach((to, index) => {
       if (to !== value(block, index)) turn(block, index, to);
@@ -214,7 +214,7 @@ export async function become(block: Block, { values, on }: Pick<Settled, "values
 }
 
 /** Puts a block on the board as it was: with its file, its settings, and on or off. It may be one that was there. */
-export async function put({ kind, file, values, on }: Settled, where: () => Where, before?: number) {
+async function put({ kind, file, values, on }: Settled, where: () => Where, before?: number) {
   const come = async () => {
     const twin = await bring(kind, { ...where(), id: before }, file, undefined, "");
     if (!twin) return;

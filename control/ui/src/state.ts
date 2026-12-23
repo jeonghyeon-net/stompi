@@ -154,6 +154,13 @@ export const rigState = watch(async function* (signal) {
     yield state;
   }
 }, true);
+/** Whether another board took the place of the last one: it may have blocks with the same numbers. */
+export function renewed(now: RigState, before: RigState) {
+  const [count, last] = [now, before].map(({ stage }) => stage?.boards?.count);
+  if (count !== undefined && last !== undefined) return count !== last;
+  // an older pedal does not tell: the same blocks at another place were saved there, or the presets were sorted
+  return now.preset !== before.preset && !now.chain.some(({ id }) => before.chain.some((block) => block.id === id));
+}
 export const library = watch((signal) => either(followLibrary(signal), () => rig.watchLibrary({}, { signal })), true);
 /** Who the pedal is. One from before pedals had names does not tell. */
 export const identityState = watch((signal) =>

@@ -294,6 +294,8 @@ func TestFiles(t *testing.T) {
 	ok(rig.Add(context, &proto.AddRequest{Kind: "impulse-response"}))
 	ok(rig.Choose(context, &proto.ChooseRequest{Id: rig.state.Get().Chain[0].Id, File: "a.wav"}))
 	ok(rig.Save(context, &proto.SaveRequest{Place: 3, Name: "Mine"}))
+	ok(rig.Move(context, &proto.MoveRequest{Id: 1, Place: 0}))
+	ok(rig.Load(context, &proto.PresetRequest{Place: 3})) // over a board that was not saved
 	ok(rig.RenameFile(context, &proto.RenameFileRequest{File: file, Name: "b.wav"}))
 	files := rig.library.Get().Files
 	if len(files) != 1 || files[0].Name != "b.wav" || files[0].Source.GetTone() != 7 ||
@@ -307,6 +309,10 @@ func TestFiles(t *testing.T) {
 	ok(rig.Load(context, &proto.PresetRequest{Place: 3}))
 	if chain := rig.state.Get().Chain; len(chain) != 2 || chain[0].File != "b.wav" {
 		t.Errorf("chain %v", chain)
+	}
+	ok(rig.Recover(context, nil))
+	if chain := rig.state.Get().Chain; chain[0].Kind != "level" || chain[1].File != "b.wav" {
+		t.Errorf("the board that was not saved is %v", chain)
 	}
 }
 

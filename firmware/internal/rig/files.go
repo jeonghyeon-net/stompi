@@ -204,6 +204,7 @@ func (r *Rig) rename(file *proto.File, to string) error {
 	if err := r.put(changed); err != nil {
 		return err
 	}
+	change(r.unsaved.state.GetChain())
 	r.tell(func(state *proto.RigState) { change(state.Chain) })
 	if err := r.shelf.put(from, nil, func() error { return r.card.Remove(from) }); err != nil {
 		return err

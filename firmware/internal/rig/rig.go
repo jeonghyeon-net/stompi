@@ -49,6 +49,8 @@ type Rig struct {
 	ahead   map[int]*prepared     // presets that may be next
 	looking *time.Timer           // until they are prepared
 	last    uint32                // the id given last
+	boards  uint32                // how many took the place of another one
+	unsaved unsaved               // the board of before
 	taps    []time.Time
 	ticks   []time.Time // of MIDI clock
 	scenes

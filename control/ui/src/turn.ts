@@ -3,7 +3,7 @@ import { createStore, reconcile } from "solid-js/store";
 import { Target_Action } from "./gen/controllers_pb";
 import { type Block, type Param, Reach, type RigState } from "./gen/rig_pb";
 import { doing, heir, noteTurn, quietly } from "./history";
-import { act, controllers, format, position, type Range, rig, rigState, throttle, valueAt } from "./state";
+import { act, controllers, format, position, type Range, renewed, rig, rigState, throttle, valueAt } from "./state";
 
 /** The blocks now. A block stays the same object while it is in the chain, so only what changed is drawn again. */
 export const [chain, setChain] = createStore<Block[]>([]);
@@ -162,17 +162,21 @@ function shown(block: Block) {
 /** What is open to be set precisely, or chosen from a list. */
 export const [asked, setAsked] = createSignal<Hold>();
 
-const copied = () => chain.map((block) => ({ ...block, values: block.values.map((_, index) => value(block, index)) }));
-let last: Block[] = [];
-/** The board that went when another one came, with all that was turned on it, also while this is only about to happen. */
-export const former = (state: RigState) => untrack(() => (state.chain.some(({ id }) => find(id)) ? last : copied()));
+let last: RigState | undefined;
 createRoot(() =>
   createEffect(
     on(rigState, (state) => {
       if (!state) return;
-      if (chain.length && !state.chain.some(({ id }) => find(id))) last = untrack(copied);
-      setChain(reconcile(state.chain.map(shown), { key: "id" }));
       const block = untrack(asked)?.block;
+      if (last && renewed(state, last)) {
+        latest.clear();
+        senders.clear();
+        setTurned(reconcile({}));
+        setChain([]);
+        if (block !== undefined) setAsked();
+      }
+      last = state;
+      setChain(reconcile(state.chain.map(shown), { key: "id" }));
       if (block !== undefined && !find(block)) setAsked();
       // a value on its way to the pedal is newer than the state
       for (const [key, time] of latest)
