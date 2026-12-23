@@ -84,7 +84,9 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   let playing: Mode = mode("stomp") ? Mode.STOMP : mode("scene") ? Mode.SCENE : Mode.PRESET;
   let bank = 0;
   let tuner = false;
-  let volume = 1;
+  let volume = mode("silent") ? 0 : 1;
+  /** What moved the volume last: an expression pedal by its number, or a switch. */
+  let mover: number | "switch" | undefined = mode("silent") ? 1 : undefined;
   let scene = 0;
   let previous = 0;
   let scenes: { name: string; off: number[]; values: number[] }[] = [];
@@ -93,8 +95,8 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   const held = new Map<number, { binding?: Bound; chosen: number }>();
   /** How often a scene was chosen. */
   let chosen = 0;
-  /** Where the expression pedals are that moved. */
-  const treads = new Map<number, number>();
+  /** Where the expression pedals are that moved, whether the foot has left the heel, and whether they moved something. */
+  const treads = new Map<number, { position: number; lifted: boolean; used: boolean }>();
   /** The values that the app gave to the knobs that a foot moved since, for those that are the same in all scenes. */
   let edited: { block: number; place: number; value: number }[] = [];
 
@@ -103,7 +105,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   const find = (id = 0) => rig.chain.find((block) => block.id === id);
   const of = (kind: string) => rig.chain.find((block) => block.kind === kind);
   const place = (block: Block | undefined, name: string) => knobs(block).findIndex((knob) => knob.name === name);
-  const off = () => rig.chain.filter((block) => !block.on).map((block) => block.id);
+  const off = () => rig.chain.filter((block) => !standing(block).on).map((block) => block.id);
 
   /** What a preset has for the feet: the third one has the most. */
   function unpack(at: number) {
@@ -251,7 +253,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   }
   /** The expression pedals stay where they are, whatever comes. */
   const hold = () => {
-    for (const [number, position] of treads) tread(position, number);
+    for (const number of treads.keys()) tread(number);
   };
   /** Turns a knob as a foot does: the scenes do not know of it. */
   function move(block: Block, place: number, value: number) {
@@ -263,24 +265,68 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   function part() {
     const trod = [...treads.keys()].flatMap((number) => bound(Action.EXPRESSION, number)?.targets ?? []);
     for (const { block, place, value } of scenes.length > 1 ? edited : []) {
-      if (find(block)?.values[place] === value) continue;
+      const one = find(block);
+      if (!one || standing(one).values[place] === value) continue;
       if (trod.some((knob) => knob.action === Action.KNOB && knob.block === block && (knob.knob ?? 0) === place))
         continue;
       differ = [...differ, { block, place }];
       for (const one of scenes) one.values = [...one.values, value];
     }
-    edited = [];
+    // what is held goes back by itself
+    edited = edited.filter(({ block, place }) => {
+      const one = find(block);
+      return one && standing(one).values[place] !== one.values[place];
+    });
   }
   const heard = () =>
-    differ.map(({ block, place }, index) => find(block)?.values[place] ?? scenes[scene].values[index]);
-  function tread(position: number, number: number) {
+    differ.map(({ block, place }, index) => {
+      const one = find(block);
+      return one ? standing(one).values[place] : scenes[scene].values[index];
+    });
+  const isVolume = ({ action }: Move) => action === Action.VOLUME;
+  const bend = (position: number, { from = 0, to = 0 }: Move, curve = 0) =>
+    from + position ** (2 ** curve) * (to - from);
+  /** Has everything where an expression pedal is. The volume only follows once the pedal has reached it. */
+  function tread(number: number) {
+    const { position, lifted } = treads.get(number) ?? { position: 0, lifted: false };
     const binding = bound(Action.EXPRESSION, number);
-    const bent = position ** (2 ** (binding?.curve ?? 0));
     for (const target of binding?.targets ?? []) {
-      const { from = 0, to = 0 } = target;
-      if (target.action === Action.BLOCK) turn(target, position > 0, true);
-      else turn({ ...target, to: from + bent * (to - from) }, true, true);
+      if (target.action === Action.BLOCK) turn(target, lifted, true);
+      else if (!isVolume(target)) turn({ ...target, to: bend(position, target, binding?.curve) }, true, true);
+      else if (mover === number) volume = bend(position, target, binding?.curve);
     }
+  }
+  /** Whether a pedal that moves passes where the volume is, or comes close. A new one only has to move. */
+  function reaches(number: number, position: number) {
+    const binding = bound(Action.EXPRESSION, number);
+    const target = binding?.targets.find(isVolume);
+    const before = treads.get(number);
+    if (!target || !before?.used) return !!target;
+    const [from, to] = [target.from ?? 0, target.to ?? 0];
+    const there = Math.min(Math.max(volume, Math.min(from, to)), Math.max(from, to));
+    const was = bend(before.position, target, binding?.curve) - there;
+    const is = bend(position, target, binding?.curve) - there;
+    return Math.abs(is) <= 0.1 || was * is < 0;
+  }
+  /** The volume comes back when nothing moves it any more. */
+  function freeVolume() {
+    const pedal = typeof mover === "number" && bound(Action.EXPRESSION, mover)?.targets.some(isVolume);
+    const all = [...bindings, ...everywhere];
+    const one = all.some(({ slot, targets }) => slot.action === Action.SWITCH && targets.some(isVolume));
+    if (mover !== undefined && !pedal && (mover !== "switch" || !one)) [mover, volume] = [undefined, 1];
+  }
+  const waits = () =>
+    [...treads.keys()].some((number) => mover !== number && bound(Action.EXPRESSION, number)?.targets.some(isVolume));
+  /** How a block will be when no foot holds a switch any more. */
+  function standing(block: Block) {
+    const kept = { on: block.on, values: [...block.values] };
+    for (const one of held.values())
+      for (const target of one.binding?.momentary && one.chosen === chosen ? one.binding.targets : []) {
+        if (target.block !== block.id) continue;
+        if (target.action === Action.BLOCK) kept.on = (target.from ?? 0) >= 0.5;
+        if (target.action === Action.KNOB) kept.values[target.knob ?? 0] = target.from ?? 0;
+      }
+    return kept;
   }
   function showBank(by: number) {
     const banks = Math.ceil(presets.length / count());
@@ -303,7 +349,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
     const asked = number === 1 || (number !== 2 && on);
     if (target.action === Action.BLOCK && block) block.on = value >= 0.5;
     if (target.action === Action.KNOB && block) move(block, target.knob ?? 0, value);
-    if (target.action === Action.VOLUME) volume = value;
+    if (isVolume(target)) [volume, mover] = [value, "switch"];
     if (target.action === Action.CHOOSE_SCENE) choose(on ? number : previous);
     if (target.action === Action.TUNER) tuner = asked;
     if (target.action === Action.BYPASS) bypass(asked);
@@ -380,8 +426,15 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
       wake();
     },
     tread: (position: number, number = 0) => {
-      treads.set(number, position);
-      tread(position, number);
+      const before = treads.get(number);
+      const volumes = bound(Action.EXPRESSION, number)?.targets.some(isVolume);
+      if (reaches(number, position)) mover = number;
+      treads.set(number, {
+        position,
+        lifted: position > 0.03 || (position > 0 && !!before?.lifted),
+        used: !!before?.used || !volumes || mover === number,
+      });
+      tread(number);
       wake();
     },
   });
@@ -401,11 +454,19 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
       const wanted: Move = { ...target };
       if (wanted.action === Action.BLOCK && wanted.from === wanted.to) [wanted.from, wanted.to] = [0, 1];
       act({ slot: { action: Action.NOTHING }, targets: [wanted] }, true, { momentary: false });
+      if (isVolume(wanted)) mover = undefined;
       return wake();
     },
     setScenes: (request) => {
       if (request.scenes.length < 1 || request.scenes.length > 8) throw refuse("a preset has 1 to 8 scenes");
-      const at = request.scenes.findIndex(({ from }) => from === scene);
+      // the one that keeps the name is the scene, and the others from there are copies
+      const places = scenes.map(({ name }, old) => {
+        const same = (one: { from: number; name: string }, index: number) =>
+          one.from === old && (one.name || `Scene ${index + 1}`) === name;
+        const kept = request.scenes.findIndex(same);
+        return kept >= 0 ? kept : request.scenes.findIndex(({ from }) => from === old);
+      });
+      const at = places[scene];
       const next = Math.min(scene, request.scenes.length - 1);
       const copied = (from: number, index: number) => from === scene && index !== at;
       if (request.scenes.some(({ from }, index) => copied(from, index))) {
@@ -421,9 +482,20 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
         off: copied(from, index) ? off() : [...scenes[from].off],
         values: copied(from, index) ? heard() : [...scenes[from].values],
       }));
+      const back = places[previous];
+      const follow = (binding: Bound) => {
+        const moved = (target: Move) =>
+          target.action === Action.CHOOSE_SCENE
+            ? { ...target, number: places[target.number ?? 0] ?? target.number }
+            : target;
+        const there = (target: Move) => target.action !== Action.CHOOSE_SCENE || target.number !== -1;
+        return { ...binding, targets: binding.targets.map(moved).filter(there) } as Bound;
+      };
+      bindings = bindings.map(follow).filter(({ targets }) => targets.length);
+      for (const one of held.values()) one.binding &&= follow(one.binding);
       scene = Math.max(at, 0);
       if (at < 0) choose(next);
-      previous = scene;
+      previous = back < 0 ? scene : back;
       if (scenes.length === 1) [differ, scenes[0].values] = [[], []];
       rig.changed = true;
       return wake();
@@ -520,22 +592,27 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
       scenes[scene].off = off();
       scenes[scene].values = heard();
     },
-    now: () => ({
-      stage: {
-        mode: playing,
-        scenes: scenes.map(({ name }) => name),
-        scene,
-        knobs: differ,
-        switches: Array.from({ length: count() }, (_, number) => {
-          const [binding, target] = [does(number), does(number)?.targets[0]];
-          return target ? { name: binding?.name || called(target), on: lit(target), target } : {};
-        }),
-        bank,
-        tuner,
-      },
-      bindings: { bindings },
-      controls: { ...settings, bindings: everywhere, controllers },
-    }),
+    now: () => {
+      freeVolume();
+      return {
+        stage: {
+          mode: playing,
+          scenes: scenes.map(({ name }) => name),
+          scene,
+          knobs: differ,
+          switches: Array.from({ length: count() }, (_, number) => {
+            const [binding, target] = [does(number), does(number)?.targets[0]];
+            return target ? { name: binding?.name || called(target), on: lit(target), target } : {};
+          }),
+          bank,
+          tuner,
+          volume,
+          waits: waits(),
+        },
+        bindings: { bindings },
+        controls: { ...settings, bindings: everywhere, controllers },
+      };
+    },
     /** A block that comes back after it was removed is as it was in every scene. */
     revive: (block: Block, id: number) => {
       block.id = id;
