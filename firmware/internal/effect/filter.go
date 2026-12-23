@@ -35,8 +35,6 @@ type follower struct {
 	listen          signal.OnePole
 	envelope        signal.Envelope
 	attack, release float32
-	even            float32
-	picked          int // frames to go in which the level may jump
 }
 
 func newFollower() (follower follower) {
@@ -57,22 +55,6 @@ func (f *follower) next(sample float32) float32 {
 	return f.envelope.Next(heard)
 }
 
-// smoothly returns the level without the beats between the strings of a chord,
-// which would shake a filter, but jumps with a pick.
-func (f *follower) smoothly(sample float32) float32 {
-	level := f.next(sample)
-	if level > 1.5*f.even {
-		f.picked = Rate / 16
-	}
-	pace := float32(0.0005)
-	if f.picked > 0 {
-		f.picked--
-		pace = 0.02
-	}
-	f.even += pace * (level - f.even)
-	return f.even
-}
-
 // window is the range of levels, in octaves of amplitude, that opened spans:
 // 40 dB, up to full scale.
 const window = 40 / 6.0206
@@ -80,25 +62,60 @@ const window = 40 / 6.0206
 // opened is how far a level opens a filter, from 0 to 1, evenly in dB.
 func opened(level float32) float32 { return min(max(signal.Log2(level)/window+1, 0), 1) }
 
-// lively is opened over 26 dB up to a hard pick, so that every note swings all the way
-// and closes as it fades.
-func lively(level float32) float32 {
-	const span = 26 / 6.0206
-	return min(max(signal.Log2(3.5*level)/span+1, 0), 1)
+// gesture is what a hand does with every stroke, soft or hard, and also while the strings
+// still ring from the last: it jumps back to where it rests, goes all the way out and comes
+// back slowly.
+type gesture struct {
+	struck
+	attack, decay float32 // ms
+	rise, fall    float32
+	swing         float32 // from 0, at rest, to 1
+	rest          float32 // where it comes back to until the next stroke
+	way           int     // 0 home, 1 back to where it starts, 2 out
 }
 
-// motion moves a filter with the playing and with a slow oscillator, each as
+func newGesture() gesture { return gesture{struck: newStruck()} }
+
+// times sets how long it takes to go out, and to come back by 63%, in ms.
+func (g *gesture) times(attack, decay float32) {
+	if attack != g.attack || decay != g.decay {
+		g.attack, g.decay = attack, decay
+		g.rise, g.fall = pace(attack/2.4), pace(decay)
+	}
+}
+
+func (g *gesture) next(sample float32) float32 {
+	if g.struck.next(sample) == 0 {
+		g.way = 1
+	}
+	switch g.way {
+	case 0:
+		g.swing -= g.fall * (g.swing - g.rest)
+	case 1:
+		if g.swing -= 0.01 * g.swing; g.swing < 0.05 {
+			g.way = 2
+		}
+	default:
+		if g.swing += g.rise * (1.1 - g.swing); g.swing >= 1 {
+			g.swing, g.way = 1, 0
+		}
+	}
+	return g.swing
+}
+
+// motion moves a filter with every stroke and with a slow oscillator, each as
 // far as its knob says. Its knobs are the last ones of a kind.
 type motion struct {
-	follower
+	gesture
+	loud          follower
 	oscillator    oscillator
 	amount, depth signal.Smooth
 }
 
-func motionKnobs(envelope, decay, depth, rate float32) []Parameter {
+func motionKnobs(envelope, attack, decay, depth, rate float32) []Parameter {
 	return []Parameter{
 		{Name: "envelope", Title: "Envelope", Unit: "%", Min: -100, Max: 100, Default: envelope},
-		timeKnob("attack", "Attack", 1, 400, 4),
+		timeKnob("attack", "Attack", 10, 1000, attack),
 		timeKnob("decay", "Decay", 20, 2000, decay),
 		percentKnob("oscillator", "Oscillator", 0, depth),
 		sweepRate(0.05, 12, rate),
@@ -106,20 +123,25 @@ func motionKnobs(envelope, decay, depth, rate float32) []Parameter {
 	}
 }
 
-func newMotion() motion { return motion{follower: newFollower(), oscillator: newOscillator(1)} }
+func newMotion() motion { return motion{gesture: newGesture(), loud: newFollower(), oscillator: newOscillator(1)} }
 
 // aim takes the knobs at the start of a block and returns the rate.
 func (m *motion) aim(knobs []float32, context *Context) float32 {
 	m.times(knobs[1], knobs[2])
+	m.loud.times(2, 200)
 	return sweepTarget(knobs[4], knobs[5], context)
 }
 
 // next returns where the filter is against its rest: 1 is as far as the
 // envelope takes it, and the oscillator swings by half as much each way.
 func (m *motion) next(sample float32, knobs []float32, frequency float32) float32 {
-	return m.amount.Next(knobs[0]/100)*lively(m.follower.next(sample)) +
+	return m.amount.Next(knobs[0]/100)*m.gesture.next(sample) +
 		0.5*m.depth.Next(knobs[3]/100)*signal.Sine(m.oscillator.next(frequency))
 }
+
+// lifelike returns how much louder or softer a sound becomes that a drive has evened out, so
+// that some of what the hand did comes back: 1 at the level of usual playing.
+func lifelike(level float32) float32 { return signal.Exp2(0.4 * (signal.Log2(level+0.002) + 3.3)) }
 
 var filterTypes = []string{"low pass", "band pass", "high pass"}
 

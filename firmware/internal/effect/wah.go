@@ -49,7 +49,7 @@ type wah struct {
 
 func newWah() *wah {
 	wah := &wah{follower: newFollower(), struck: newStruck(), oscillator: newOscillator(1), mode: newCrossfade(0), low: signal.Smooth{Value: signal.Log2(350)},
-		high: signal.Smooth{Value: signal.Log2(2200)}, quality: signal.Smooth{Value: 7}, pedal: signal.Smooth{Value: 0.5},
+		high: signal.Smooth{Value: signal.Log2(2400)}, quality: signal.Smooth{Value: 10}, pedal: signal.Smooth{Value: 0.5},
 		wet: signal.Smooth{Value: 1}, sensitivity: signal.Smooth{Value: 1}}
 	for i := range wah.thin {
 		wah.thin[i].Tune(150)

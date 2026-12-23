@@ -41,7 +41,8 @@ type acousticSide struct {
 	bright, glass               signal.OnePole
 	over                        signal.Twice
 	doubled                     [2 * MaxFrames]float32
-	mixed, high                 [MaxFrames]float32
+	loud                        intensity
+	mixed, high, levels         [MaxFrames]float32
 }
 
 // wood is the response of a guitar's body. Measured ones, of a microphone
@@ -107,6 +108,7 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 	}
 	a.convolve(woods[:len(sides)]...)
 	down, up := pace(5), pace(0.5)
+	steady := pace(6)
 	for i := range count {
 		heard := center(sides, i)
 		// 9 dB a second at most, and 12 in all
@@ -123,7 +125,9 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		loud := 1.28 * fromDecibels(-a.gone) / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
 		for j, samples := range sides {
 			side := &a.sides[j]
-			_, side.high[i] = side.bright.Process(samples[i])
+			_, high := side.bright.Process(samples[i])
+			side.levels[i] = max(side.loud.next(high, steady), 1e-5)
+			side.high[i] = high / side.levels[i]
 			side.mixed[i] = loud * (samples[i] + body*woods[j][i])
 		}
 	}
@@ -138,12 +142,13 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		// the size of a wave has twice its pitch
 		side.over.Up(doubled, high)
 		for i, v := range doubled {
-			doubled[i] = max(v, 0)
+			v = min(max(v, -1.4), 1.4)
+			doubled[i] = v * (0.5 + 0.5*v)
 		}
 		side.over.Down(high, doubled)
 		side.glass.HighPass(high)
 		for i := range mixed {
-			mixed[i] += a.enhanced[i] * high[i]
+			mixed[i] += a.enhanced[i] * side.levels[i] * high[i]
 		}
 		filtered(mixed, &side.low, &side.air, &side.chest, &side.scoop, &side.top)
 		for i := range samples {

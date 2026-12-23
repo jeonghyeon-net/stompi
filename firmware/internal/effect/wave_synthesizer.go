@@ -16,7 +16,7 @@ func init() {
 			frequencyKnob("cutoff", "Cutoff", 60, 4000, 600),
 			percentKnob("resonance", "Resonance", 0, 60),
 			{Name: "envelope", Title: "Envelope", Unit: "octaves", Min: -4, Max: 6, Default: 5},
-			timeKnob("attack", "Attack", 1, 300, 5),
+			timeKnob("attack", "Attack", 5, 2000, 10),
 			timeKnob("decay", "Decay", 30, 3000, 250),
 			{Name: "sustain", Title: "Sustain", Unit: "%", Max: 100, Default: 25},
 			percentKnob("mix", "Mix", 0, 100),
@@ -31,7 +31,7 @@ func init() {
 // All go through a ladder that the playing opens.
 type waveSynthesizer struct {
 	follower
-	fall                                           signal.Envelope
+	gesture                                        gesture
 	sides                                          [2]waveSynthesizerSide
 	mode                                           crossfade
 	subOctave, cutoff, feedback, amount, hold, wet signal.Smooth
@@ -79,7 +79,7 @@ var strandPoles, strandGains = func() (poles [24]complex64, gains [24]complex64)
 }()
 
 func newWaveSynthesizer() *waveSynthesizer {
-	waveSynthesizer := &waveSynthesizer{mode: newCrossfade(0), follower: newFollower(), cutoff: signal.Smooth{Value: signal.Log2(600)}, subOctave: signal.Smooth{Value: 0.55},
+	waveSynthesizer := &waveSynthesizer{mode: newCrossfade(0), follower: newFollower(), gesture: newGesture(), cutoff: signal.Smooth{Value: signal.Log2(600)}, subOctave: signal.Smooth{Value: 0.55},
 		feedback: signal.Smooth{Value: 2.3}, amount: signal.Smooth{Value: 5}, hold: signal.Smooth{Value: 0.25}, wet: signal.Smooth{Value: 1}}
 	for i := range waveSynthesizer.sides {
 		side := &waveSynthesizer.sides[i]
@@ -148,15 +148,15 @@ func (b *waveSynthesizer) strand(s *strands, sample, part, sub float32, heard bo
 }
 
 func (b *waveSynthesizer) play(sides [][]float32, knobs []float32) {
-	b.times(knobs[5], 150)
-	b.fall.Times(knobs[6]/1000, 0.1)
+	b.times(2, 150)
+	b.gesture.times(knobs[5], knobs[6])
 	b.mode.set(knobs[0])
 	cutoff, feedback := signal.Log2(knobs[2]), 3.9*knobs[3]/100
 	for i := range sides[0] {
 		part := b.mode.next()
 		heard := center(sides, i)
-		// a slower follower catches up with the first, which shuts the ladder again
-		contour := opened(4*b.next(heard)) - 1.2*(1-b.hold.Next(knobs[7]/100))*opened(4*b.fall.Next(heard))
+		hold := b.hold.Next(knobs[7] / 100)
+		contour := opened(4*b.next(heard)) * (hold + (1-hold)*b.gesture.next(heard))
 		at := b.cutoff.Next(cutoff) + b.amount.Next(knobs[4])*contour
 		tuned := tuneLadder(signal.Exp2(at), b.feedback.Next(feedback))
 		sub := b.subOctave.Next(knobs[1] / 100)

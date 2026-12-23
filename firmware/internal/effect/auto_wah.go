@@ -9,11 +9,11 @@ func init() {
 		Parameters: []Parameter{
 			switchKnob("type", "Type", 1, filterTypes...),
 			switchKnob("direction", "Direction", 0, "up", "down"),
-			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 7},
-			frequencyKnob("frequency", "Frequency", 60, 1000, 200),
-			{Name: "range", Title: "Range", Unit: "octaves", Min: 0.5, Max: 6, Default: 4},
+			{Name: "sensitivity", Title: "Sensitivity", Unit: "dB", Min: -24, Max: 24, Default: 3},
+			frequencyKnob("frequency", "Frequency", 60, 1000, 300),
+			{Name: "range", Title: "Range", Unit: "octaves", Min: 0.5, Max: 7, Default: 5.5},
 			resonanceKnob("peak", "Peak", 20, 6),
-			timeKnob("attack", "Attack", 1, 200, 3),
+			timeKnob("attack", "Attack", 5, 500, 20),
 			timeKnob("decay", "Decay", 20, 1500, 160),
 			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 15},
 			percentKnob("mix", "Mix", 0, 100),
@@ -21,23 +21,25 @@ func init() {
 }
 
 // autoWah is a funky filter that every note opens and lets fall shut, or the
-// other way round. It follows the level itself, not its dB as the wah does,
-// so it quacks: it snaps open and is shut again while the note still sounds.
+// other way round, the further the harder it is picked. It quacks: it snaps open
+// and is shut again while the note still sounds. A sound that swells opens it a little.
 // The sound is driven on its way in, which gives the filter harmonics to
 // bite on, and again on its way out, both at twice the rate.
 type autoWah struct {
 	follower
+	gesture                        gesture
+	hard, reach                    float32 // how hard the last stroke is, and how far it opens
 	filter                         typed
 	over                           [2]signal.Twice
 	doubled                        [2][2 * MaxFrames]float32
 	wets                           [MaxFrames]float32
-	sensitivity                    float32
+	sensitivity                    signal.Smooth
 	direction, base, span, in, wet signal.Smooth
 }
 
 func newAutoWah() *autoWah {
-	return &autoWah{follower: newFollower(), filter: newTyped(1, 6), sensitivity: 3 * signal.Gain(7),
-		base: signal.Smooth{Value: signal.Log2(200)}, span: signal.Smooth{Value: 4}, in: signal.Smooth{Value: 5.6}, wet: signal.Smooth{Value: 1}}
+	return &autoWah{follower: newFollower(), gesture: newGesture(), filter: newTyped(1, 6),
+		base: signal.Smooth{Value: signal.Log2(300)}, span: signal.Smooth{Value: 5.5}, in: signal.Smooth{Value: 5.6}, wet: signal.Smooth{Value: 1}}
 }
 
 func (a *autoWah) Process(samples, knobs []float32, context *Context) {
@@ -48,20 +50,30 @@ func (a *autoWah) ProcessStereo(left, right, knobs []float32, context *Context) 
 }
 
 func (a *autoWah) play(sides [][]float32, knobs []float32) {
-	a.times(knobs[6], knobs[7])
-	kind, sensitivity, base, drive := choice(knobs[0], 3), 3*signal.Gain(knobs[2]), signal.Log2(knobs[3]), signal.Gain(knobs[8])
+	a.times(2, 200)
+	a.gesture.times(knobs[6], knobs[7])
+	kind, base, drive := choice(knobs[0], 3), signal.Log2(knobs[3]), signal.Gain(knobs[8])
 	for s, samples := range sides {
 		a.over[s].Up(a.doubled[s][:], samples)
 	}
 	for i := range sides[0] {
-		a.sensitivity += 0.0005 * (sensitivity - a.sensitivity) // slowly, or turning it sweeps the filter at once
-		t := signal.Tanh(a.sensitivity * a.smoothly(center(sides, i)))
+		heard := center(sides, i)
+		// over 60 dB up to full scale
+		loud := a.next(heard)
+		level := min(max(1+signal.Log2(loud)/10+a.sensitivity.Next(knobs[2]/60), 0), 1)
+		swing := a.gesture.next(heard)
+		if a.gesture.since == 0 {
+			a.hard = 0
+		}
+		a.hard = max(a.hard, level)
+		a.reach += 0.01 * (a.hard - a.reach)
+		t := 0.25*level + (a.reach-0.25*level)*swing
 		t += a.direction.Next(knobs[1]) * (1 - 2*t)
 		frequency := signal.Exp2(a.base.Next(base) + t*a.span.Next(knobs[4]))
 		// at twice the rate, half the frequency
 		a.filter.tune(0.5*min(frequency, 12000), knobs[5], kind)
 		in := a.in.Next(drive)
-		out := 1.35 * makeup(in)
+		out := 1.2 * makeup(in) * lifelike(loud)
 		for s := range sides {
 			pair := a.doubled[s][2*i : 2*i+2]
 			for j, v := range pair {

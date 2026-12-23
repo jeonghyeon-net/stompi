@@ -11,7 +11,7 @@ func init() {
 			percentKnob("resonance", "Resonance", 0, 85),
 			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 22},
 			percentKnob("mix", "Mix", 0, 100),
-		}, motionKnobs(40, 300, 75, 0.45)...)})
+		}, motionKnobs(40, 10, 300, 75, 0.45)...)})
 }
 
 // ladderFilter is the round, thick low pass of old synthesizers, 24 dB an
@@ -46,9 +46,10 @@ func (f *ladderFilter) play(sides [][]float32, knobs []float32, context *Context
 		f.over[s].Up(f.doubled[s][:], samples)
 	}
 	for i := range sides[0] {
-		at := f.cutoff.Next(cutoff) + 4*f.next(center(sides, i), knobs[4:], rate)
+		heard := center(sides, i)
+		at := f.cutoff.Next(cutoff) + 4*f.next(heard, knobs[4:], rate)
 		tuned := tuneLadder(signal.Exp2(at), f.feedback.Next(feedback))
-		in, out := f.drive.Next(drive), 1.6*f.out.Next(level)
+		in, out := f.drive.Next(drive), 1.6*f.out.Next(level)*lifelike(f.loud.next(heard))
 		for s := range sides {
 			pair := f.doubled[s][2*i : 2*i+2]
 			for j, v := range pair {

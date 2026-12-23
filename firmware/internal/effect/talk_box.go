@@ -14,7 +14,7 @@ func init() {
 			{Name: "focus", Title: "Focus", Min: 2, Max: 20, Default: 13, Log: true},
 			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 40, Default: 24},
 			percentKnob("mix", "Mix", 0, 100),
-		}, motionKnobs(100, 350, 0, 2)...)})
+		}, motionKnobs(100, 80, 300, 0, 2)...)})
 }
 
 // vowels are the first resonances of the mouth for each vowel, in Hz, for a
@@ -22,8 +22,9 @@ func init() {
 // vowels" (1952). The fourth hardly moves.
 var vowels = [5][4]float32{{730, 1090, 2440, 3400}, {530, 1840, 2480, 3500}, {270, 2290, 3010, 3600}, {570, 840, 2410, 3300}, {300, 870, 2240, 3200}}
 
-// formantLevels lift the upper resonances, where a guitar has less.
-var formantLevels = [4]float32{1, 2.4, 1.8, 1.4}
+// vowelPeaks are how loud the resonances of each vowel are, the upper ones lifted, as a guitar
+// has less there: lips that close, as for O and U, keep them in.
+var vowelPeaks = [5][4]float32{{1, 2.8, 1.2, 0.8}, {1, 2.6, 2.4, 1.6}, {0.9, 3.4, 3.4, 2.4}, {1.3, 1.8, 0.4, 0.2}, {1.4, 1, 0.3, 0.2}}
 
 // talkBox sends a driven guitar through a mouth that moves from one vowel to
 // another: as far as the morph knob says, with the playing, or with a slow
@@ -33,7 +34,7 @@ type talkBox struct {
 	clip                          [2]signal.SoftClip
 	bright                        [2]signal.OnePole
 	mouth                         [2][4]signal.StateVariable
-	from, to                      [4]signal.Smooth
+	from, to, closed, open        [4]signal.Smooth // where the resonances are, and how loud
 	morph, size, quality, in, wet signal.Smooth
 }
 
@@ -46,11 +47,13 @@ func newTalkBox() *talkBox {
 	talkBox := &talkBox{motion: newMotion(), quality: signal.Smooth{Value: 13}, in: signal.Smooth{Value: 16}, wet: signal.Smooth{Value: 1}}
 	for i := range talkBox.from {
 		talkBox.from[i].Value, talkBox.to[i].Value = signal.Log2(vowels[4][i]), signal.Log2(vowels[1][i])
+		talkBox.closed[i].Value, talkBox.open[i].Value = vowelPeaks[4][i], vowelPeaks[1][i]
 	}
 	for i := range talkBox.bright {
 		talkBox.bright[i].Tune(900)
 	}
 	talkBox.clip = [2]signal.SoftClip{{Up: 1, Down: 0.7}, {Up: 1, Down: 0.7}}
+	talkBox.rest = 0.2
 	return talkBox
 }
 
@@ -64,12 +67,14 @@ func (t *talkBox) ProcessStereo(left, right, knobs []float32, context *Context) 
 func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 	rate := t.aim(knobs[7:], context)
 	size, drive := signal.Log2(knobs[3]/100), signal.Gain(knobs[5])
+	first, last := choice(knobs[0], 5), choice(knobs[1], 5)
 	var from, to [4]float32
 	for i := range from {
-		from[i], to[i] = signal.Log2(vowels[choice(knobs[0], 5)][i]), signal.Log2(vowels[choice(knobs[1], 5)][i])
+		from[i], to[i] = signal.Log2(vowels[first][i]), signal.Log2(vowels[last][i])
 	}
 	for i := range sides[0] {
-		moved, morph := t.next(center(sides, i), knobs[7:], rate), t.morph.Next(knobs[2]/100)
+		heard := center(sides, i)
+		moved, morph := t.next(heard, knobs[7:], rate), t.morph.Next(knobs[2]/100)
 		// an envelope that goes back starts from the other vowel, and past an end it turns
 		at := morph + max(-t.amount.Value, 0)*(1-2*morph) + moved
 		at = min(max(at, -at), 2)
@@ -83,21 +88,23 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 			driven[s] = t.clip[s].Process(in * (samples[i] + 2*high))
 		}
 		var sum [2]float32
-		for f := range formantLevels {
+		for f := range from {
 			a := t.from[f].Next(from[f])
 			frequency := signal.Exp2(a + at*(t.to[f].Next(to[f])-a) + voice)
 			t.mouth[0][f].Tune(frequency, quality)
 			t.mouth[1][f].Follow(&t.mouth[0][f])
+			a = t.closed[f].Next(vowelPeaks[first][f])
+			loud := a + at*(t.open[f].Next(vowelPeaks[last][f])-a)
 			for s := range sides {
 				low, band, _ := t.mouth[s][f].Process(driven[s])
-				sum[s] += formantLevels[f] * band
+				sum[s] += loud * band
 				if f == 0 { // the chest sounds below the mouth
 					sum[s] += 3.5 * low
 				}
 			}
 		}
 		// the band is as loud at its middle as its quality is high
-		level := 0.75 / (2 + 0.4*quality) * makeup(in)
+		level := 0.67 / (2 + 0.4*quality) * makeup(in) * lifelike(t.loud.next(heard))
 		for s, samples := range sides {
 			samples[i] = blend(samples[i], level*sum[s], wet)
 		}

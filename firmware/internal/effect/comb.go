@@ -22,8 +22,9 @@ func init() {
 		}})
 }
 
-// chords are the half steps of the four strings above the note.
-var chords = [6][4]float32{{0, 0.08, -0.08, 0}, {-12, 0, 12, 24}, {-12, 0, 7, 19}, {0, 4, 7, 16}, {0, 3, 7, 15}, {0, 5, 10, 15}}
+// harps are the half steps of the four strings above the note, for each chord. The guitar
+// plays the root itself, so the third is there twice, spread wide in major and close in minor.
+var harps = [6][4]float32{{0, 0.08, -0.08, 0}, {-12, 0, 12, 24}, {-5, 7, 12, 19}, {0, 7, 16, 28}, {-12, 3, 7, 15}, {0, 5, 10, 15}}
 
 // comb plays the guitar into four tuned strings, which hum a chord: comb filters whose
 // feedback goes through a low pass. Every stroke also plucks them, one after the other
@@ -101,7 +102,9 @@ func (b *comb) follow() {
 
 func (p *pipes) aim(knobs []float32) {
 	for i := range p.strings {
-		p.strings[i].aim(knobs[4], knobs[5])
+		string := &p.strings[i]
+		// a high string has its overtones higher too, and would die at once without them
+		string.aim(knobs[4], min(knobs[5]*max(string.frequency/300, 1), 20000))
 	}
 }
 
@@ -116,7 +119,7 @@ func (p *pipes) tune(now int) {
 		p.sign = -1
 		root++
 	}
-	for i, up := range chords[now/3%6] {
+	for i, up := range harps[now/3%6] {
 		p.strings[i].tune(root + up/12)
 	}
 }
@@ -131,7 +134,7 @@ func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		b.pipes[i].aim(knobs)
 	}
 	// the longer it rings the more gathers up
-	in := 0.6 * float32(math.Sqrt(float64(1-b.pipes[b.at].strings[0].want)))
+	in := 0.15 * float32(math.Sqrt(float64(1-b.pipes[b.at].strings[0].want)))
 	rest := int(1.5 * knobs[4] * Rate)
 	for i := range left {
 		sample := 0.5 * (left[i] + right[i])
@@ -143,7 +146,7 @@ func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			}
 		}
 		_, x := b.low.Process(sample * b.in.Next(in))
-		level := b.loud.next(sample)
+		loud := b.loud.next(sample)
 		if b.struck.next(sample) == 0 {
 			b.waits = true
 		}
@@ -151,8 +154,7 @@ func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		if b.waits && (note < 12 || b.struck.since > Rate/20 && b.other == 0 && !b.melody.fresh) {
 			b.waits, b.strum = false, -Rate/100 // when they are tuned
 		}
-		pluck, _ := b.soft.Process(2*b.noise.random() - 1)
-		pluck *= 3.2 * level
+		scratch, _ := b.soft.Process(2*b.noise.random() - 1)
 		var out [2]float32
 		for j := range b.pipes {
 			pipes := &b.pipes[j]
@@ -169,11 +171,12 @@ func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			}
 			level = curve(level)
 			for k := range pipes.strings {
-				in := into
-				if since := b.strum - k*Rate/40; j == b.at && since >= 0 && float32(since) < pipes.strings[k].period {
-					in += pluck
+				in, sign := into, pipes.sign
+				if part := float32(b.strum-k*Rate/40) / pipes.strings[k].period; j == b.at && part >= 0 && part < 1 {
+					// the finger stops the string, pulls it aside and lets it go
+					in, sign = in+1.7*loud*(1-2*part+scratch), 0.2*sign
 				}
-				out[k&1] += level * pipes.strings[k].next(in, pipes.sign)
+				out[k&1] += level * pipes.strings[k].next(in, sign)
 			}
 		}
 		a, z := out[0]+0.3*out[1], out[1]+0.3*out[0]

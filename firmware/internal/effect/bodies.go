@@ -174,7 +174,10 @@ type strungBody struct {
 	sides       [2]struct {
 		low, first, second, twang, high section
 		bright                          signal.OnePole
-		size                            float32 // of the waves of late
+		loud                            intensity
+		over                            signal.Twice
+		doubled                         [2 * MaxFrames]float32
+		octave, levels                  [MaxFrames]float32
 	}
 }
 
@@ -201,11 +204,20 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 		woods[j] = s.woods[j][:count]
 		copy(woods[j], samples)
 		if s.rasp > 0 {
-			side, fall := &s.sides[j], pace(30)
-			for i, v := range woods[j] {
+			side, steady := &s.sides[j], pace(6)
+			octave, doubled := side.octave[:count], side.doubled[:2*count]
+			for i, v := range samples {
 				_, v = side.bright.Process(v)
-				side.size = max(v, -v, side.size-fall*side.size)
-				woods[j][i] += s.rasp * v * v / (side.size + 0.003)
+				side.levels[i] = side.loud.next(v, steady) + 0.003
+				octave[i] = v / side.levels[i]
+			}
+			side.over.Up(doubled, octave)
+			for i, v := range doubled {
+				doubled[i] = min(v*v, 2)
+			}
+			side.over.Down(octave, doubled)
+			for i, v := range octave {
+				woods[j][i] += s.rasp * side.levels[i] * v
 			}
 		}
 	}

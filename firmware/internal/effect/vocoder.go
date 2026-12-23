@@ -74,7 +74,7 @@ func voiceFrequency(index int) float32 { return 110 * signal.Exp2(6*float32(inde
 
 func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 	note, first := choice(knobs[0], 13), v.voice.aim(signal.Exp2(knobs[3]/12))
-	octave, chord := float32(choice(knobs[1], 3)-1), &voiceChords[choice(knobs[2], len(chords))]
+	octave, chord := float32(choice(knobs[1], 3)-1), &voiceChords[choice(knobs[2], len(voiceChords))]
 	release, quick, beat := pace(knobs[4]/2), pace(8), pace(60)
 	pick := knobs[6] / 100 * (9 - knobs[6]/50)
 	// what rings on longer is louder
@@ -178,12 +178,9 @@ func (v *vocoder) semitone() float32 {
 	return v.held
 }
 
-// voiceChords are the chords, but a unison so narrow that it stays in tune.
-var voiceChords = func() [6][4]float32 {
-	narrow := chords
-	narrow[0] = [4]float32{0, 0.04, -0.04, 0}
-	return narrow
-}()
+// voiceChords are the half steps of the four saws above the note, for each chord. The unison
+// is so narrow that it stays in tune.
+var voiceChords = [6][4]float32{{0, 0.04, -0.04, 0}, {-12, 0, 12, 24}, {-12, 0, 7, 19}, {0, 4, 7, 16}, {0, 3, 7, 15}, {0, 5, 10, 15}}
 
 // voiceSizes are of the strings of the chord. No two are alike, so that saws which beat
 // against each other never cancel.

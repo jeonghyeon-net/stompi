@@ -26,7 +26,8 @@ func init() {
 type exciter struct {
 	high, clear, low   signal.StateVariable
 	from, to           glide
-	loudHigh, loudLow  crest
+	loudHigh           intensity
+	loudLow            crest
 	over               signal.Twice
 	doubled            [2 * MaxFrames]float32
 	bright, levels     [MaxFrames]float32
@@ -36,7 +37,7 @@ type exciter struct {
 func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 	first := e.from.aim(knobs[1])
 	e.to.aim(knobs[3])
-	release, slow, smooth := pace(20), pace(60), pace(0.7)
+	slow, smooth, even := pace(60), pace(0.7), pace(4)
 	highs, lows := 9*knobs[0]/100, 4*knobs[2]/100
 	level := signal.Gain(knobs[4] - 0.07*knobs[2])
 	for i, dry := range samples {
@@ -49,7 +50,7 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 		}
 		first = false
 		_, _, h := e.high.Process(dry)
-		loud := e.loudHigh.next(h, release, smooth)
+		loud := e.loudHigh.next(h, even)
 		e.bright[i], e.levels[i] = h/max(loud, 1e-4), loud
 		l, band, _ := e.low.Process(dry)
 		l += math.Sqrt2 * band // which takes nothing from what is above
@@ -69,10 +70,21 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 	}
 }
 
-// sparkle turns a wave into its second and third harmonics.
+// sparkle turns a wave into its second and third harmonics, and nothing above them that
+// could fold back.
 func sparkle(sample float32) float32 {
-	sample = 1.2 * signal.Tanh(sample)
+	sample = min(max(sample, -1.15), 1.15)
 	return sample * (0.7*sample + 1.2*sample*sample - 0.5)
+}
+
+// intensity follows about how high the peaks of a wave are, by its power, so that where the
+// samples lie on the peaks does not matter: that would be heard beside the harmonics.
+type intensity struct{ first, power float32 }
+
+func (s *intensity) next(sample, pace float32) float32 {
+	s.first += pace * (sample*sample - s.first)
+	s.power += pace * (s.first - s.power)
+	return 2.3 * float32(math.Sqrt(float64(s.power)))
 }
 
 // crest follows the peaks of a wave, too slowly to bend it.
