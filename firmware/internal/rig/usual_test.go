@@ -116,3 +116,102 @@ func TestArrivals(t *testing.T) {
 	}
 	arrived(proto.Target_TAP, 0, 4)
 }
+
+// A new block takes a switch that has nothing to do, and the others stay where the foot knows them.
+func TestSwitchesStay(t *testing.T) {
+	check := check(t)
+	folder := t.TempDir()
+	rig, _, _ := open(t, folder)
+	put := func(kind string, place int, more *proto.AddRequest) {
+		t.Helper()
+		more.Kind, more.Place = kind, uint32(place)
+		check(rig.Add(t.Context(), more))
+	}
+	switches := func(what string, want ...uint32) {
+		t.Helper()
+		var have []uint32
+		for number := range want {
+			have = append(have, rig.binding(proto.Target_SWITCH, number).GetTargets()[0].GetBlock())
+		}
+		if !slices.Equal(have, want) || rig.binding(proto.Target_SWITCH, len(want)) != nil {
+			t.Errorf("%s: the switches have the blocks %v, not %v", what, have, want)
+		}
+	}
+	for place, kind := range []string{"noise-gate", "overdrive", "crunch", "plate"} {
+		put(kind, place, &proto.AddRequest{})
+	}
+	switches("at first", 1, 2, 4)
+	put("tape", 3, &proto.AddRequest{})
+	switches("an echo before the reverb", 1, 2, 4, 5)
+	put("wah", 0, &proto.AddRequest{})
+	switches("a wah before all", 1, 2, 4, 5, 6)
+	check(rig.Move(t.Context(), &proto.MoveRequest{Id: 5, Place: 0}))
+	switches("moved", 1, 2, 4, 5, 6)
+	check(rig.Choose(t.Context(), &proto.ChooseRequest{Id: 2, File: "other"}))
+	switches("another file", 1, 7, 4, 5, 6)
+	put("distortion", 0, &proto.AddRequest{Replace: 7})
+	switches("replaced", 1, 8, 4, 5, 6)
+	put("overdrive", 0, &proto.AddRequest{Replace: 8, Id: 7})
+	switches("and back", 1, 7, 4, 5, 6)
+	check(rig.Remove(t.Context(), &proto.BlockRequest{Id: 1}))
+	if rig.binding(proto.Target_SWITCH, 0).GetTargets()[0].GetBlock() != 6 {
+		t.Error("the one without a switch has not got the free one")
+	}
+	put("noise-gate", 0, &proto.AddRequest{Id: 1})
+	switches("removed and back", 1, 7, 4, 5, 6)
+	check(rig.Save(t.Context(), &proto.SaveRequest{Place: 3, Name: "Song"}))
+	rig.later.Write()
+	rig, _, _ = open(t, folder)
+	switches("after a start", 1, 7, 4, 5, 6)
+
+	// one from before the switches had their blocks
+	rig.presets[3].Switches = nil
+	clear(rig.ahead)
+	check(rig.Load(t.Context(), &proto.PresetRequest{Place: 3}))
+	var order []uint32
+	for _, block := range rig.state.Get().Chain {
+		if block.Kind != "crunch" {
+			order = append(order, block.Id)
+		}
+	}
+	switches("an old preset", order...)
+}
+
+// A scene that was deleted comes back as it was, also when only one was left.
+func TestDeletedSceneReturns(t *testing.T) {
+	check := check(t)
+	rig, _, _ := board(t, "level", "level")
+	arrange := func(all ...*proto.SceneFrom) {
+		t.Helper()
+		check(rig.SetScenes(t.Context(), &proto.SetScenesRequest{Scenes: all}))
+	}
+	scene := func(number int) (string, float32) {
+		t.Helper()
+		check(rig.Do(t.Context(), target(proto.Target_CHOOSE_SCENE, number)))
+		return rig.stands(), rig.chain.Slot(2).Get(0)
+	}
+	arrange(&proto.SceneFrom{Name: "Verse"}, &proto.SceneFrom{Name: "Solo"})
+	scene(1)
+	check(rig.Switch(t.Context(), &proto.SwitchRequest{Id: 1, On: false}))
+	check(rig.Set(t.Context(), &proto.SetRequest{Id: 2, Value: 6, Reach: proto.Reach_ACTIVE}))
+	arrange(&proto.SceneFrom{Name: "Verse"})
+	if knobs := rig.state.Get().Stage.Knobs; len(knobs) != 0 {
+		t.Errorf("with one scene %v differ", knobs)
+	}
+	arrange(&proto.SceneFrom{Name: "Solo", From: mostScenes}, &proto.SceneFrom{Name: "Verse"})
+	if stage := rig.state.Get().Stage; !slices.Equal(stage.Scenes, []string{"Solo", "Verse"}) || stage.Scene != 1 || len(stage.Knobs) != 1 {
+		t.Errorf("the solo is back: %v", stage)
+	}
+	if on, level := scene(0); on != ".|" || level != 6 {
+		t.Errorf("the solo is %s, %v", on, level)
+	}
+	if on, level := scene(1); on != "||" || level != 0 {
+		t.Errorf("the verse is %s, %v", on, level)
+	}
+	for _, name := range []string{"Solo", "Bridge"} { // there again, and never there
+		wrong := []*proto.SceneFrom{{Name: "Verse"}, {Name: name, From: mostScenes}}
+		if _, err := rig.SetScenes(t.Context(), &proto.SetScenesRequest{Scenes: wrong}); err == nil {
+			t.Errorf("%s came back", name)
+		}
+	}
+}

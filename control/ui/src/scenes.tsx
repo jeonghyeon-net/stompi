@@ -1,18 +1,22 @@
 import { createEffect, createRoot, createSignal, For, on, onCleanup, Show } from "solid-js";
-import { footed, mostScenes, said, scenes, severalScenes, slotName, stage, switches, tread } from "./feet";
+import { everySwitch, footed, mostScenes, restore, said, scenes, severalScenes, slotName, stage, tread } from "./feet";
 import { Target_Action } from "./gen/controllers_pb";
-import { doing, note } from "./history";
+import { doing, note, over } from "./history";
 import { Icon } from "./icons";
 import { lying, sideways } from "./layers";
 import { type Action, askOf, Chip, name } from "./parts";
-import { type Held, holding } from "./sorting";
-import { act, controllers, linger, rigState, say, toast } from "./state";
+import { type Held, holding, until } from "./sorting";
+import { act, controllers, linger, rigState, say, toast, told } from "./state";
 import { differs, handled, limit, part } from "./turn";
 import "./scenes.css";
 
 type From = { from: number; name: string };
 const now = (): From[] => scenes().map((name, from) => ({ from, name }));
-const arrange = (list: From[]) => act(() => controllers.setScenes({ scenes: list }));
+async function arrange(list: From[]) {
+  if (!(await act(() => controllers.setScenes({ scenes: list })))) return false;
+  await until(rigState, () => scenes().join() === list.map(({ name }) => name).join()); // it may come after the answer
+  return true;
+}
 
 /** Which one a finger wants, until the pedal has it. */
 const [wanted, setWanted] = createSignal<number>();
@@ -26,7 +30,7 @@ export async function choose(number: number) {
 }
 
 /** The change of a place, if the scenes are still those that it was made for. */
-const still = (names: string[], go: () => unknown) => () => (names.join() === scenes().join() ? go() : undefined);
+const still = (names: string[], go: () => unknown) => () => (names.join() === scenes().join() ? go() : over);
 
 function rename(place: number) {
   const was = scenes()[place];
@@ -65,24 +69,32 @@ async function copy(from: number, place: number, title: string) {
   say(`“${title}” is a copy of “${before[from]}”.`, () => rename(place), "Name it", all);
 }
 export const room = () => !!stage() && scenes().length < mostScenes;
-/** That is where the player is: the new scene begins like the one that plays. */
+/** That is where the player is: the new scene begins like the one that plays. It is called by its place. */
 export function add() {
-  const free = Array.from({ length: mostScenes + 1 }, (_, number) => `Scene ${number + 1}`).slice(1);
-  copy(playing(), scenes().length, free.find((title) => !scenes().includes(title)) ?? "Scene");
+  let number = scenes().length + 1;
+  while (scenes().includes(`Scene ${number}`)) number++;
+  copy(playing(), scenes().length, `Scene ${number}`);
 }
 
-function remove(place: number) {
-  const title = scenes()[place];
-  const on = switches().filter((slot) =>
-    said(slot).here?.targets.some(({ action, number }) => action === Target_Action.CHOOSE_SCENE && number === place),
-  );
-  const played = on.length ? `${on.map(slotName).join(", ")} plays it. ` : "";
-  askOf(
-    () => scenes().join(),
-    `Delete “${title}”?`,
-    [{ label: "Delete", danger: true, run: () => arrange(now().toSpliced(place, 1)) }],
-    `${played}It cannot be brought back.`,
-  );
+/** The pedal keeps what was in it, and has it back for whoever takes this back. */
+async function remove(place: number) {
+  const [before, was] = [scenes(), playing()];
+  const [title, after] = [before[place], before.toSpliced(place, 1)];
+  const bound = everySwitch
+    .map((slot) => ({ slot, what: said(slot) }))
+    .filter(({ what }) =>
+      what.here?.targets.some(({ action, number }) => action === Target_Action.CHOOSE_SCENE && number === place),
+    );
+  const go = () => arrange(now().toSpliced(place, 1));
+  const back = async () => {
+    if (!(await arrange(now().toSpliced(place, 0, { from: mostScenes, name: title })))) return false;
+    for (const { slot, what } of bound) await restore(slot, what);
+    return was !== place || choose(place);
+  };
+  const step = doing(async () => (await go()) && { back: still(after, back), again: still(before, go) });
+  if (!(await step.done)) return;
+  const played = bound.length ? ` ${bound.map(({ slot }) => slotName(slot)).join(", ")} played it.` : "";
+  told(`“${title}” is deleted.${played}`, step, () => [rigState()?.preset, ...scenes()].join());
 }
 
 const menu =

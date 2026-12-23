@@ -97,7 +97,7 @@ export const inShort = ({ pedal }: Slot, what?: Deed) =>
 
 // always the same ones, so that no button is made anew under a finger
 const slots = (pedal: boolean, length: number): Slot[] => Array.from({ length }, (_, number) => ({ pedal, number }));
-const [everySwitch, everyPedal] = [slots(false, 10), slots(true, 8)];
+export const [everySwitch, everyPedal] = [slots(false, 10), slots(true, 8)];
 /** Groups that nobody steps on */
 const fixed = ["amplifier", "cabinet", "equalizer", "utility"];
 
@@ -124,18 +124,19 @@ const reported = (slot: Slot): Said => ({
 export const said = (slot: Slot): Said => ahead()[keyOf(slot)] ?? reported(slot);
 
 /**
- * The blocks that people step on, by their switches. One that has a switch of its own leaves its place, and one whose
- * switch does something else goes to the first that is free. As in rig/bindings.go.
+ * The blocks that people step on, by their switches, where the pedal keeps them. One that has a switch of its own leaves
+ * its place, and one whose switch does something else goes to the first that is free. As in rig/bindings.go.
  */
 function seat(taken: (Deed | undefined)[]) {
   const own = taken
     .slice(0, count())
     .flatMap((what) => (what?.targets.length === 1 && what.targets[0].action === Action.BLOCK ? what.targets : []))
     .map(({ block }) => block);
-  const blocks = chain
-    .filter(({ kind: name }) => !fixed.includes(group(kind(name)?.group ?? "")))
-    .map(({ id }) => (own.includes(id) ? undefined : id));
-  const placed = everySwitch.map((_, place) => (taken[place] ? undefined : blocks[place]));
+  const steps = chain.filter(({ kind: name }) => !fixed.includes(group(kind(name)?.group ?? ""))).map(({ id }) => id);
+  const kept = rigState()?.bindings?.blocks ?? [];
+  // a pedal of before keeps none: there they follow the chain
+  const blocks = (kept.length ? kept : steps).map((id) => (steps.includes(id) && !own.includes(id) ? id : undefined));
+  const placed = everySwitch.map((_, place) => (taken[place] || place >= count() ? undefined : blocks[place]));
   const moved = blocks.filter((id) => id !== undefined && !placed.includes(id));
   return placed.map((id, place) => id ?? (taken[place] ? undefined : moved.shift()));
 }
@@ -206,7 +207,7 @@ const heirs = (what?: Deed) => {
     .filter((one) => !one.block || blockOf(one));
   return targets.length ? { ...what, targets } : undefined;
 };
-const restore = (slot: Slot, { here, everywhere }: Said) => keep(slot, { here: heirs(here), everywhere });
+export const restore = (slot: Slot, { here, everywhere }: Said) => keep(slot, { here: heirs(here), everywhere });
 let last: { key: string; time: number; next: Said } | undefined;
 /** Changes what a switch or a pedal does. What a hand turns is one step for as long as it goes on. */
 export function change(slot: Slot, next: Said, turned = "") {
@@ -252,35 +253,34 @@ export const switches = () => everySwitch.slice(0, count());
 export const pedals = () =>
   everyPedal.filter((slot) => slot.number < 2 || !!said(slot).here || !!said(slot).everywhere || !!taught(slot));
 
-/** The switch that turns each block on and off, and whether it does so without being told. */
+const title = (block: number) => called(blockOf({ action: Action.BLOCK, block }));
+/** What the switches turn on and off: without being told, and all of it. */
 function homes(all = given()) {
-  const [seats, found] = [seat(all), new Map<number, { slot: Slot; usual: boolean }>()];
-  for (const slot of switches()) {
-    const what = all[slot.number];
-    const own = what?.targets.flatMap(({ action, block }) => (action === Action.BLOCK ? [block] : []));
-    for (const block of own ?? [seats[slot.number]])
-      if (block !== undefined && !found.has(block)) found.set(block, { slot, usual: !what });
-  }
-  return found;
+  const usual = seat(all).slice(0, count());
+  const own = all
+    .slice(0, count())
+    .flatMap((what) => what?.targets.flatMap(({ action, block }) => (action === Action.BLOCK ? [block] : [])) ?? []);
+  return { usual, blocks: new Set([...own, ...usual.filter((block) => block !== undefined)]) };
 }
-/** The blocks that have another switch since, or none. Where the player put one, nobody has to be told. */
-const moves = (before: ReturnType<typeof homes>, after: ReturnType<typeof homes>) =>
-  [...before].flatMap(([block, { slot: was }]) => {
-    const now = after.get(block);
-    const title = called(blockOf({ action: Action.BLOCK, block }));
-    return !title || (now && (!now.usual || now.slot === was)) ? [] : [{ title, slot: now?.slot }];
-  });
-/** Does something to a switch, and says which blocks have another one since: "Spring is on switch 3 now." */
-export function reseat(go: () => unknown) {
+/** The blocks that have a switch before, and none after. */
+const lost = (before: ReturnType<typeof homes>, after: ReturnType<typeof homes>) =>
+  [...before.blocks].filter((block) => !after.blocks.has(block) && title(block));
+/** Does something to a switch, and says which others do something else since: "Switch 3 is Spring now." */
+export function reseat(slot: Slot, go: () => unknown) {
   const before = homes();
   go();
-  return moves(before, homes()).map(({ title, slot }) =>
-    slot ? `${title} is on ${slotName(slot).toLowerCase()} now.` : `${title} has no switch now.`,
-  );
+  const after = homes();
+  return [
+    ...switches().flatMap((other) => {
+      const block = after.usual[other.number];
+      if (block === undefined || block === before.usual[other.number] || (!slot.pedal && other === slot)) return [];
+      return [`${slotName(other)} is ${title(block)} now.`];
+    }),
+    ...lost(before, after).map((block) => `${title(block)} has no switch now.`),
+  ];
 }
 /** Whether the block of a switch would have none any more, if that did something else. */
-export const bereft = ({ number }: Slot, what: Deed) =>
-  moves(homes(), homes(given().with(number, what))).some(({ slot }) => !slot);
+export const bereft = ({ number }: Slot, what: Deed) => lost(homes(), homes(given().with(number, what))).length > 0;
 
 /** A block, or a knob of it, that somebody wants under the foot. */
 export type Thing = { block: Block; knob?: number };
@@ -294,6 +294,8 @@ export const under = ({ block, knob }: Thing) =>
       one.knob === (knob ?? 0);
     return where !== "usual" && what?.targets.some(mine);
   });
+/** An echo that gives back more than about this much of itself never ends. */
+const runaway = 90;
 /** What a switch or a pedal does with it at first: a pedal the whole way, a switch between now and clearly more or less. */
 export function first({ block, knob }: Thing, { pedal }: Slot): Aim {
   if (knob === undefined) return aim(Action.BLOCK, { block: block.id, to: 1 });
@@ -306,7 +308,16 @@ export function first({ block, knob }: Thing, { pedal }: Slot): Aim {
     const [low, high] = [valueAt(range, 0.35), valueAt(range, 0.75)];
     return Math.abs(high - now) > Math.abs(low - now) ? high : low;
   };
-  return aim(Action.KNOB, { block: block.id, knob, ...(pedal ? { from: min, to: max } : { from: now, to: far() }) });
+  const echoes =
+    ["delay", "reverb"].includes(kind(block.kind)?.group ?? "") &&
+    range.unit === "%" &&
+    /feedback|repeats/i.test(range.title);
+  const most = echoes ? Math.min(max, runaway) : max;
+  return aim(Action.KNOB, {
+    block: block.id,
+    knob,
+    ...(pedal ? { from: min, to: most } : { from: now, to: Math.min(most, far()) }),
+  });
 }
 
 const ranged = ({ block, parameter }: Hold) =>

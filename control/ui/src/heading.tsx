@@ -7,7 +7,7 @@ import { loading, next, playing } from "./presets";
 import { playing as scene } from "./scenes";
 import { presetName, rigState, soundState } from "./state";
 import { chain } from "./turn";
-import { Down, quiet, softly } from "./volume";
+import { quiet, softly } from "./volume";
 import "./heading.css";
 
 /** Tells the styles where a part is: a message lies on it. */
@@ -52,15 +52,8 @@ export function Heading() {
       <Show
         when={soundState()?.bypass}
         fallback={
-          <Show
-            when={quiet()}
-            fallback={
-              <Show when={rigState()?.late && chain.length}>
-                <p class="pill late">{tooMuch}</p>
-              </Show>
-            }
-          >
-            <Down />
+          <Show when={rigState()?.late && chain.length}>
+            <p class="pill late">{tooMuch}</p>
           </Show>
         }
       >

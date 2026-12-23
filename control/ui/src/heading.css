@@ -103,12 +103,8 @@ body:has(.heading):where(:not(:has(.tuner))) .toast {
   translate: 0 -50%;
 }
 
-body:has(.heading) .toast.hushed {
-  display: none;
-}
-
 @media (width < 700px) {
-  body:has(.heading):has(.toast:not(.hushed)) .plays {
+  body:has(.heading):has(.toast) .plays {
     visibility: hidden;
   }
 
@@ -123,7 +119,7 @@ body:has(.heading) .toast.hushed {
 
 /* A phone that lies has room for one of them. */
 @media (height < 560px) {
-  body:has(.heading):has(.toast:not(.hushed)) .plays {
+  body:has(.heading):has(.toast) .plays {
     visibility: hidden;
   }
 }
@@ -145,7 +141,7 @@ body:has(.heading) .toast.hushed {
     margin: 0 0 0 auto;
   }
 
-  body:has(.heading):has(.toast:not(.hushed)) .plays {
+  body:has(.heading):has(.toast) .plays {
     padding-right: 57%;
   }
 }

@@ -202,13 +202,13 @@
     text-align: left;
   }
 
-  body:has(.board .scenes) .toast {
+  body:has(.board > .dock:not(.live)):has(.board .scenes) .toast {
     right: var(--edge);
     max-width: min(420px, 50vw - 100px);
     margin-right: 0;
   }
 
-  body:has(.board):has(.toast:not(.hushed)) .hint:has(> .scenes):not(:has(> .way)) {
+  body:has(.toast:not(.hushed)) .board:has(> .dock:not(.live)) > .hint:has(> .scenes):not(:has(> .way)) {
     padding-right: calc(min(420px, 50vw - 100px) + 12px);
   }
 }
@@ -219,7 +219,9 @@
   }
 
   /* Beside a panel there is no room for both. */
-  body:has(.scrim.side:not(.left, .leaving)):has(.toast:not(.hushed)) .hint:has(> .scenes) {
+  body:has(.scrim.side:not(.left, .leaving)):has(.toast:not(.hushed))
+    .board:has(> .dock:not(.live))
+    > .hint:has(> .scenes) {
     visibility: hidden;
   }
 }

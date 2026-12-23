@@ -94,6 +94,11 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   let scenes: { name: string; off: number[]; values: number[] }[] = [];
   let differ: { block: number; place: number }[] = [];
   let bindings: Bound[] = [];
+  /** The blocks by their places among the switches, and the chain that they were given for. */
+  let seats: number[] = [];
+  let seated: number[] = [];
+  /** The scenes that were deleted, with the knobs that their values are of. */
+  let gone: { scene: (typeof scenes)[number]; differ: typeof differ }[] = [];
   const held = new Map<number, { binding?: Bound; chosen: number }>();
   /** How often a scene was chosen. */
   let chosen = 0;
@@ -113,7 +118,9 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
 
   /** What a preset has for the feet: the third one has the most. */
   function unpack(at: number) {
-    edited = [];
+    [edited, gone] = [[], []];
+    seated = rig.chain.map(({ id }) => id);
+    seats = seated.filter(isStepped);
     for (const one of held.values())
       if (one.binding) {
         const targets: Move[] = one.binding.targets;
@@ -168,24 +175,43 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
       );
   }
 
-  const steppedOn = (number: number): Move | undefined => {
+  const isStepped = (id: number) => {
+    const block = find(id);
+    return !!block && !/^(amplifier|cabinet|equalizer|utility)$/.test(about(block)?.group ?? "");
+  };
+  /** Which block each switch has without a binding, and which switches have one. */
+  const steppedOn = () => {
     const bound = [...bindings, ...everywhere].filter(({ slot }) => slot.action === Action.SWITCH);
     const taken = new Set(bound.map(({ slot }) => slot.number ?? 0));
     const own = bound
       .filter(({ slot, targets }) => (slot.number ?? 0) < count() && targets.length === 1)
       .flatMap(({ targets: [one] }) => (one.action === Action.BLOCK ? [one.block] : []));
-    const blocks = rig.chain.filter(
-      (block) => !/^(amplifier|cabinet|equalizer|utility)$/.test(about(block)?.group ?? ""),
+    const blocks = seats.map((id) => (isStepped(id) && !own.includes(id) ? id : undefined));
+    const usual = Array.from({ length: 10 }, (_, place) =>
+      place < count() && !taken.has(place) ? blocks[place] : undefined,
     );
-    const usual = Array.from({ length: 10 }, (_, place) => {
-      const block = blocks[place];
-      return block && !taken.has(place) && !own.includes(block.id) ? block : undefined;
-    });
-    const moved = blocks.filter((block) => !own.includes(block.id) && !usual.includes(block));
-    for (const place of usual.keys()) if (!usual[place] && !taken.has(place)) usual[place] = moved.shift();
-    const block = usual[number];
-    return block && { action: Action.BLOCK, block: block.id, from: 0, to: 1 };
+    const moved = blocks.filter((id) => id !== undefined && !usual.includes(id));
+    for (const place of usual.keys()) if (usual[place] === undefined && !taken.has(place)) usual[place] = moved.shift();
+    return { usual, taken };
   };
+  /** A new block has the place of the one that it replaces, or the first switch with nothing to do. */
+  function seat() {
+    const now = rig.chain.map(({ id }) => id);
+    for (const [index, id] of now.entries()) {
+      const place = seats.indexOf(seated[index]);
+      if (now.length === seated.length && place >= 0 && !seats.includes(id) && !now.includes(seated[index]))
+        seats[place] = id;
+    }
+    for (const id of now) {
+      if (!isStepped(id) || seats.includes(id)) continue;
+      const { usual, taken } = steppedOn();
+      let place = 0;
+      while (isStepped(seats[place] ?? -1) || taken.has(place) || usual[place] !== undefined) place++;
+      while (seats.length < place) seats.push(-1);
+      seats[place] = id;
+    }
+    seated = now;
+  }
   const treadle = (number: number): Move | undefined => {
     for (const block of number === 0 ? rig.chain : []) {
       const at = knobs(block).findIndex((knob) => knob.treadle && listens(block));
@@ -196,11 +222,15 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   };
   function bound(action: Action, number: number): Bound | undefined {
     const mine = ({ slot }: Bound) => slot.action === action && (slot.number ?? 0) === number;
-    const usual = action === Action.SWITCH ? steppedOn(number) : treadle(number);
+    const block = action === Action.SWITCH ? steppedOn().usual[number] : undefined;
+    const usual =
+      action === Action.SWITCH
+        ? block !== undefined && { action: Action.BLOCK, block, from: 0, to: 1 }
+        : treadle(number);
     return (
       bindings.find(mine) ??
       everywhere.find(mine) ??
-      (usual && { slot: { action, number }, name: "", targets: [usual] })
+      (usual ? { slot: { action, number }, name: "", targets: [usual] } : undefined)
     );
   }
   function does(number: number): Bound | undefined {
@@ -483,6 +513,8 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
         const kept = request.scenes.findIndex(same);
         return kept >= 0 ? kept : request.scenes.findIndex(({ from }) => from === old);
       });
+      for (const { from, name } of request.scenes)
+        if (from >= 8 && !gone.some(({ scene }) => scene.name === name)) throw refuse("no such scene");
       const at = places[scene];
       const next = Math.min(scene, request.scenes.length - 1);
       const copied = (from: number, index: number) => from === scene && index !== at;
@@ -494,12 +526,38 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
         );
       }
       // a copy of the one that plays is as it is heard
-      scenes = request.scenes.map(({ from, name }, index) => ({
-        name: name || `Scene ${index + 1}`,
-        off: copied(from, index) ? off() : [...scenes[from].off],
-        values: copied(from, index) ? heard() : [...scenes[from].values],
-      }));
-      const back = places[previous];
+      const back = request.scenes.map(({ from, name }) => {
+        const one = from >= 8 ? gone.findLast(({ scene }) => scene.name === name) : undefined;
+        gone = gone.filter((other) => other !== one);
+        for (const { block, place } of one?.differ ?? []) {
+          const values = find(block)?.values;
+          if (!values || differ.some((knob) => knob.block === block && knob.place === place)) continue;
+          differ = [...differ, { block, place }];
+          for (const one of scenes) one.values = [...one.values, values[place]];
+        }
+        return one;
+      });
+      /** One that was deleted, with a value for each knob that differs now. */
+      const again = ({ scene, differ: known }: (typeof gone)[number]) => ({
+        ...scene,
+        values: differ.map(({ block, place }) => {
+          const at = known.findIndex((knob) => knob.block === block && knob.place === place);
+          return at >= 0 ? scene.values[at] : (find(block)?.values[place] ?? 0);
+        }),
+      });
+      const before = scenes;
+      const made = request.scenes.map(({ from, name }, index) => {
+        const one = back[index];
+        if (one) return again(one);
+        return {
+          name: name || `Scene ${index + 1}`,
+          off: copied(from, index) ? off() : [...scenes[from].off],
+          values: copied(from, index) ? heard() : [...scenes[from].values],
+        };
+      });
+      gone = [...gone, ...before.filter((_, from) => places[from] < 0).map((scene) => ({ scene, differ }))];
+      scenes = made;
+      const last = places[previous];
       const follow = (binding: Bound) => {
         const moved = (target: Move) =>
           target.action === Action.CHOOSE_SCENE
@@ -512,7 +570,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
       for (const one of held.values()) one.binding &&= follow(one.binding);
       scene = Math.max(at, 0);
       if (at < 0) choose(next);
-      previous = back < 0 ? scene : back;
+      previous = last < 0 ? scene : last;
       if (scenes.length === 1) [differ, scenes[0].values] = [[], []];
       rig.changed = true;
       return wake();
@@ -601,6 +659,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
 
   return {
     answers,
+    seat,
     unpack,
     hold,
     /** The scene that is heard is the one that is kept. */
@@ -629,7 +688,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
           presses,
           treads: [...treads].map(([number, { position }]) => ({ number, position })),
         },
-        bindings: { bindings },
+        bindings: { bindings, blocks: seats.map((id) => (isStepped(id) ? id : 0)) },
         controls: { ...settings, bindings: everywhere, controllers },
       };
     },

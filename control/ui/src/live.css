@@ -114,8 +114,10 @@
   height: 22px;
 }
 
+/* The names of a row stand on one line. */
 .pad .fitted {
   flex: 1;
+  align-items: end;
   width: 100%;
   font-weight: 600;
 }
@@ -123,6 +125,7 @@
 .pad > small {
   --lines: 1;
   flex: none;
+  min-height: 1.3em;
   font-size: var(--body);
 }
 
@@ -159,6 +162,13 @@
 
 .pad:not(.on) .picture {
   opacity: 0.55;
+}
+
+.pad .picture > .icon {
+  place-self: center;
+  width: auto;
+  height: min(60%, 120px);
+  aspect-ratio: 1;
 }
 
 @container pad (height > 230px) {
@@ -334,6 +344,7 @@
 
   .many .pad small,
   .many .pad .fitted {
+    align-items: center;
     height: 100%;
   }
 
@@ -456,6 +467,7 @@
   }
 
   .many .pad .fitted {
+    align-items: center;
     height: 100%;
   }
 

@@ -175,6 +175,7 @@ const wake = () => {
 const edit = (change: () => void) => {
   rig.changed = true;
   change();
+  feet.seat();
   return wake();
 };
 Object.assign(states, {

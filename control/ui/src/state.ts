@@ -10,7 +10,7 @@ import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
-import { type Step, stepBack, waits } from "./history";
+import { type Step, stepBack, undoable, waits } from "./history";
 import { call, discard, memorize, mocked, recall } from "./pedals";
 
 const transport: Transport = mocked
@@ -182,8 +182,8 @@ export function say(text: string, run?: () => void, label = undo, of?: () => unk
   linger();
 }
 /** Says what was done to the board, with a button to take it back. */
-export function told(text: string, step?: Step) {
-  setToast({ text: cut(text), run: step && (() => stepBack(step)), label: undo, step });
+export function told(text: string, step?: Step, of?: () => unknown) {
+  setToast({ text: cut(text), run: step && (() => stepBack(step)), label: undo, step, of });
   linger();
 }
 createRoot(() =>
@@ -209,9 +209,12 @@ export const settle = () => setToast((last) => (undoes(last) ? undefined : last)
 export const hush = () => setToast((last) => (undoes(last) ? last : undefined));
 
 /** Takes back what the message on the screen offers to take back, or else what was done last to the board. */
-export function takeBack() {
+export async function takeBack() {
   const now = toast();
-  if (!undoes(now) || now?.step) return stepBack();
+  if (!undoes(now) || now?.step) {
+    if (undoable() && !(await stepBack())) say("That cannot be taken back any more.");
+    return;
+  }
   setToast();
   now?.run?.();
 }

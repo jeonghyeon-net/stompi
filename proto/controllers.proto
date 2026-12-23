@@ -94,7 +94,8 @@ message SetScenesRequest {
 
 message SceneFrom {
   // The place that it had. Of several from there the one that keeps the name is the scene
-  // itself, or else the first, and the others are copies.
+  // itself, or else the first, and the others are copies. From 8 on: one that was deleted,
+  // the last with this name, as it was then.
   uint32 from = 1;
   string name = 2;
 }
@@ -134,6 +135,9 @@ message Switch {
 
 message Bindings {
   repeated Binding bindings = 1;
+  // The blocks that the switches turn on and off without a binding, by their ids from the
+  // left, or 0. One whose switch is bound to something else has the first that is free.
+  repeated uint32 blocks = 2;
 }
 
 // The settings for all controllers and presets.

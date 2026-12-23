@@ -1,5 +1,6 @@
 import { For, onCleanup, Show } from "solid-js";
 import {
+  aim,
   blockOf,
   doing,
   modes,
@@ -11,6 +12,7 @@ import {
   severalScenes,
   stage,
   switches,
+  told,
   tread,
 } from "./feet";
 import { createRank, Fitted } from "./fitted";
@@ -58,6 +60,7 @@ const face = (slot: Slot) => {
     name: plain ? called(block) : name,
     on,
     block,
+    icon: target && told(aim(target.action, target)).icon,
     line: target?.action === Target_Action.KNOB && called(block),
     held: !!mine?.momentary,
   };
@@ -80,6 +83,8 @@ function Pad(properties: { slot: Slot; place: string; rank: ReturnType<typeof cr
     if (stomp()) return { title: "", go: () => setBinding(slot) };
     if (mode() === Mode.SCENE && slot.number === scenes().length && room()) return { title: "Add a scene", go: add };
   };
+  /** If one of them has a line more, all keep the place for it, so that their names stand on one. */
+  const lined = () => stomp() && !!now().name && switches().some((slot) => face(slot).line);
   let down = false;
   const press = () => {
     if (!now().name) return free()?.go();
@@ -131,19 +136,19 @@ function Pad(properties: { slot: Slot; place: string; rank: ReturnType<typeof cr
           <i class="lamp" classList={{ out: !now().on }} />
         </Show>
       </span>
-      <Show when={stomp() && now().block}>
-        {(block) => (
-          <span class="picture">
-            <Look block={block() as Block} />
-          </span>
-        )}
+      <Show when={stomp() && now().name}>
+        <span class="picture">
+          <Show when={now().block} fallback={<Icon name={now().icon ?? ""} />}>
+            {(block) => <Look block={block() as Block} />}
+          </Show>
+        </span>
       </Show>
       <Fitted
         text={now().name}
         rank={properties.rank}
         sizes={[128, 112, 96, 84, 72, 64, 56, 50, 46, 42, 38, 35, 32, 29, 26, 24, 22, 20, 18, 17, 16, 15, 14]}
       />
-      <Show when={now().line}>
+      <Show when={lined()}>
         <small class="short">{now().line}</small>
       </Show>
       <Show when={free()}>

@@ -1,7 +1,6 @@
 import { createEffect, createRoot, createSignal, onCleanup, Show } from "solid-js";
 import { stage, tread } from "./feet";
 import { Target_Action } from "./gen/controllers_pb";
-import { Icon } from "./icons";
 import "./volume.css";
 
 export const volume = () => stage()?.volume ?? 1;
@@ -30,14 +29,4 @@ export const Silence = (properties: { inline?: boolean }) => (
       </button>
     </div>
   </Show>
-);
-
-/** The same where the feet play. */
-export const Down = () => (
-  <button type="button" class="pill bypassed" onClick={turnUp}>
-    <Icon name="mute" />
-    <span>
-      Volume is down. <span>Tap for full volume</span>
-    </span>
-  </button>
 );

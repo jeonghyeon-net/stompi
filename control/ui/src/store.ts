@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createEffect, createRoot, createSignal, on, untrack } from "solid-js";
 import { boxPlace } from "./boxes";
 import { prefer } from "./favorites";
 import { treadle, trod } from "./feet";
@@ -60,6 +60,33 @@ function fitting(it: string) {
 /** The block under the hand, and whether its page is open. */
 export const [chosen, setChosen] = createSignal<number>();
 export const [editing, setEditing] = createSignal(false);
+/** The block that was chosen last in each preset. A preset that is loaded again may have other numbers. */
+const opened = new Map<number, { id: number; kind: string; at: number }>();
+createRoot(() => {
+  const keep = () => {
+    const { chain: blocks = [], preset = -1 } = untrack(rigState) ?? {};
+    const at = blocks.findIndex(({ id }) => id === untrack(chosen));
+    if (at >= 0) opened.set(preset, { id: blocks[at].id, kind: blocks[at].kind, at });
+  };
+  createEffect(on(chosen, keep, { defer: true }));
+  let last: { preset: number; ids: string } | undefined;
+  createEffect(
+    on(rigState, (state) => {
+      if (!state) return;
+      const now = { preset: state.preset, ids: state.chain.map(({ id }) => id).join() };
+      const [before, was] = [last, opened.get(state.preset)];
+      last = now;
+      if (!before || before.preset === now.preset) return;
+      if (before.ids === now.ids) return keep(); // the same board, at another place
+      setEditing(false);
+      const same = (block: Block | undefined) => !!block && block.kind === was?.kind;
+      const block =
+        state.chain.find((block) => block.id === was?.id && same(block)) ??
+        (was && same(state.chain[was.at]) ? state.chain[was.at] : state.chain.find(same));
+      setChosen((block ?? state.chain[0])?.id);
+    }),
+  );
+});
 /** The list of what can be added is open: for another in place of a block, for a place, or to show a tone. */
 export const [picking, setPicking] = createSignal<{ replace?: Block; place?: number; show?: string }>();
 /** Leads to where a tone can be put on the board. */

@@ -142,7 +142,7 @@ function Binding(properties: { slot: Slot }) {
   };
   /** The same, where that may give other blocks another switch. */
   const arrange = (next: Partial<Deed>) => {
-    const moved = reseat(() => set(next));
+    const moved = reseat(slot, () => set(next));
     if (moved.length) tell(moved.join(" "), lastStep());
   };
   const place = (index: number, next: Partial<Aim>, turned = "") =>
@@ -510,7 +510,9 @@ function Putting(properties: { block: Block; knob?: number }) {
     const one = first({ block: block(), knob }, slot);
     const volume = !more && what?.targets.some(({ action }) => action === Target_Action.VOLUME);
     setPutting();
-    const moved = reseat(() => have(slot, more && what ? { ...what, targets: [...what.targets, one] } : deed([one])));
+    const moved = reseat(slot, () =>
+      have(slot, more && what ? { ...what, targets: [...what.targets, one] } : deed([one])),
+    );
     if (knob !== undefined) setBinding(slot);
     else
       moved.unshift(

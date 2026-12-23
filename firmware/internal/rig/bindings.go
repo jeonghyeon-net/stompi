@@ -41,12 +41,20 @@ func (r *Rig) binding(action proto.Target_Action, number int) *proto.Binding {
 	return &proto.Binding{Targets: []*proto.Target{target}}
 }
 
-// usualSwitch is a block that a player steps on: not the amplifier with its cabinet and
-// equalizer, nor a tool. Each block has its place among the switches. One that the player
-// gave a switch of its own leaves that, and one whose switch does something else goes to
-// the first that is free.
+// usualSwitch is a block that a player steps on. Each has its place among the switches. One
+// that the player gave a switch of its own leaves that, and one whose switch does something
+// else goes to the first that is free.
 func (r *Rig) usualSwitch(number int) *proto.Target {
-	var taken [mostSwitches]bool
+	usual, _ := r.usualSwitches()
+	if number >= mostSwitches || usual[number] == 0 {
+		return nil
+	}
+	return &proto.Target{Action: proto.Target_BLOCK, Block: usual[number], To: 1}
+}
+
+// usualSwitches are the blocks that the switches have without a binding, and which switches
+// have one.
+func (r *Rig) usualSwitches() (usual [mostSwitches]uint32, taken [mostSwitches]bool) {
 	var own []uint32
 	for _, all := range [][]*proto.Binding{r.bindings, r.controls.Bindings} {
 		for _, binding := range all {
@@ -59,31 +67,76 @@ func (r *Rig) usualSwitch(number int) *proto.Target {
 			}
 		}
 	}
-	var usual [mostSwitches]uint32
 	var moved []uint32
-	place := 0
-	for _, slot := range r.chain.Slots {
-		if slices.Contains([]string{"amplifier", "cabinet", "equalizer", "utility"}, slot.Kind.Group) {
-			continue
-		}
+	for place, id := range r.seats {
 		switch {
-		case slices.Contains(own, slot.ID):
-		case place < mostSwitches && !taken[place]:
-			usual[place] = slot.ID
+		case slices.Contains(own, id) || !r.steppedOn(id):
+		case place < r.count() && !taken[place]:
+			usual[place] = id
 		default:
-			moved = append(moved, slot.ID)
+			moved = append(moved, id)
 		}
-		place++
 	}
 	for place := range usual {
 		if len(moved) > 0 && usual[place] == 0 && !taken[place] {
 			usual[place], moved = moved[0], moved[1:]
 		}
 	}
-	if number >= mostSwitches || usual[number] == 0 {
-		return nil
+	return usual, taken
+}
+
+// steppedOn reports whether the chain has a block that a player steps on: not the amplifier
+// with its cabinet and equalizer, nor a tool.
+func (r *Rig) steppedOn(id uint32) bool {
+	slot := r.chain.Slot(id)
+	return slot != nil && !slices.Contains([]string{"amplifier", "cabinet", "equalizer", "utility"}, slot.Kind.Group)
+}
+
+// seat gives the blocks that are new in the chain their places among the switches: that of
+// the block they replace, or the first switch that has nothing to do. The others stay where
+// the foot knows them, and one that comes back has its place again.
+func (r *Rig) seat(before []*proto.Block) {
+	if r.seats == nil { // a preset from before they had places: they follow the chain
+		for _, slot := range r.chain.Slots {
+			if r.steppedOn(slot.ID) {
+				r.seats = append(r.seats, slot.ID)
+			}
+		}
 	}
-	return &proto.Target{Action: proto.Target_BLOCK, Block: usual[number], To: 1}
+	seats, slots := slices.Clone(r.seats), r.chain.Slots
+	for i, slot := range slots {
+		if len(before) != len(slots) || slices.Contains(seats, slot.ID) || r.chain.Slot(before[i].Id) != nil {
+			continue
+		}
+		if place := slices.Index(seats, before[i].Id); place >= 0 {
+			seats[place] = slot.ID
+		}
+	}
+	for _, slot := range slots {
+		if !r.steppedOn(slot.ID) || slices.Contains(seats, slot.ID) {
+			continue
+		}
+		r.seats = seats
+		usual, taken := r.usualSwitches()
+		place := 0
+		for place < len(seats) && r.steppedOn(seats[place]) || place < mostSwitches && (taken[place] || usual[place] != 0) {
+			place++
+		}
+		seats = append(seats, make([]uint32, max(0, place+1-len(seats)))...)
+		seats[place] = slot.ID
+	}
+	r.seats = seats
+}
+
+// seated are the blocks in the places that they have among the switches, or 0.
+func (r *Rig) seated() (all []uint32) {
+	for place, id := range r.seats {
+		if r.steppedOn(id) {
+			all = append(all, make([]uint32, place+1-len(all))...)
+			all[place] = id
+		}
+	}
+	return all
 }
 
 // usualPedal is the first treadle of the chain for the first expression pedal, and else

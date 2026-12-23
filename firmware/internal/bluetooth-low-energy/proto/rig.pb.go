@@ -1768,6 +1768,7 @@ type Preset struct {
 	Scenes        []*Scene               `protobuf:"bytes,4,rep,name=scenes,proto3" json:"scenes,omitempty"` // the chain is as in the first one
 	Knobs         []*Knob                `protobuf:"bytes,5,rep,name=knobs,proto3" json:"knobs,omitempty"`   // those that differ between the scenes
 	Bindings      []*Binding             `protobuf:"bytes,6,rep,name=bindings,proto3" json:"bindings,omitempty"`
+	Switches      []uint32               `protobuf:"varint,7,rep,packed,name=switches,proto3" json:"switches,omitempty"` // the blocks that they have without a binding
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1840,6 +1841,13 @@ func (x *Preset) GetKnobs() []*Knob {
 func (x *Preset) GetBindings() []*Binding {
 	if x != nil {
 		return x.Bindings
+	}
+	return nil
+}
+
+func (x *Preset) GetSwitches() []uint32 {
+	if x != nil {
+		return x.Switches
 	}
 	return nil
 }
@@ -1979,14 +1987,15 @@ const file_rig_proto_rawDesc = "" +
 	"\x04from\x18\x01 \x01(\rR\x04from\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\rR\x02to\"'\n" +
 	"\x0fSetTempoRequest\x12\x14\n" +
-	"\x05tempo\x18\x01 \x01(\x02R\x05tempo\"\xcf\x01\n" +
+	"\x05tempo\x18\x01 \x01(\x02R\x05tempo\"\xeb\x01\n" +
 	"\x06Preset\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
 	"\x05chain\x18\x02 \x03(\v2\r.stompi.BlockR\x05chain\x12\x14\n" +
 	"\x05tempo\x18\x03 \x01(\x02R\x05tempo\x12%\n" +
 	"\x06scenes\x18\x04 \x03(\v2\r.stompi.SceneR\x06scenes\x12\"\n" +
 	"\x05knobs\x18\x05 \x03(\v2\f.stompi.KnobR\x05knobs\x12+\n" +
-	"\bbindings\x18\x06 \x03(\v2\x0f.stompi.BindingR\bbindings*&\n" +
+	"\bbindings\x18\x06 \x03(\v2\x0f.stompi.BindingR\bbindings\x12\x1a\n" +
+	"\bswitches\x18\a \x03(\rR\bswitches*&\n" +
 	"\x05Reach\x12\b\n" +
 	"\x04AUTO\x10\x00\x12\n" +
 	"\n" +

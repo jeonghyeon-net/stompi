@@ -183,6 +183,7 @@ func (r *Rig) judge(late bool) {
 func (r *Rig) play(chain *effect.Chain, dip bool, change func(*proto.RigState)) {
 	r.engine.Use(chain, dip)
 	r.chain = chain
+	r.seat(r.state.Get().Chain)
 	for _, slot := range chain.Slots {
 		if r.edited[slot.ID] == nil {
 			r.edited[slot.ID] = values(slot)

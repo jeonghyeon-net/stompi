@@ -32,6 +32,14 @@ type scenes struct {
 	knobs    []*proto.Knob        // that have a value in each scene: replaced, not changed
 	edited   map[uint32][]float32 // the values of the other knobs by block, without what the feet did
 	bindings []*proto.Binding     // of the preset: also replaced
+	seats    []uint32             // the blocks by their places among the switches: also replaced
+	gone     []gone               // the last one at the end
+}
+
+// gone is a scene that was deleted, with the knobs that its values are of.
+type gone struct {
+	*proto.Scene
+	knobs []*proto.Knob
 }
 
 func newScenes() scenes {
@@ -41,8 +49,10 @@ func newScenes() scenes {
 // on reports whether a block is on in the scene that plays.
 func (s *scenes) on(id uint32) bool { return !slices.Contains(s.kept[s.scene].Off, id) }
 
-func (s *scenes) knob(id, parameter uint32) int {
-	return slices.IndexFunc(s.knobs, func(knob *proto.Knob) bool { return knob.Block == id && knob.Place == parameter })
+func (s *scenes) knob(id, parameter uint32) int { return knobIn(s.knobs, id, parameter) }
+
+func knobIn(knobs []*proto.Knob, id, parameter uint32) int {
+	return slices.IndexFunc(knobs, func(knob *proto.Knob) bool { return knob.Block == id && knob.Place == parameter })
 }
 
 // says is where the scene that plays has a knob.
@@ -109,19 +119,18 @@ func (s *scenes) share(at int) {
 
 // inherit gives a block what the scenes and the bindings have for the one it replaces.
 func (r *Rig) inherit(from, to uint32) {
-	for _, scene := range r.kept {
+	all := slices.Clone(r.kept)
+	for i, gone := range r.gone {
+		all, r.gone[i].knobs = append(all, gone.Scene), knobsOf(gone.knobs, from, to)
+	}
+	for _, scene := range all {
 		for i, off := range scene.Off {
 			if off == from {
 				scene.Off[i] = to
 			}
 		}
 	}
-	r.knobs = slices.Clone(r.knobs)
-	for i, knob := range r.knobs {
-		if knob.Block == from {
-			r.knobs[i] = &proto.Knob{Block: to, Place: knob.Place}
-		}
-	}
+	r.knobs = knobsOf(r.knobs, from, to)
 	r.edited[to] = slices.Clone(r.edited[from])
 	r.bindings = slices.Clone(r.bindings)
 	for i, binding := range r.bindings {
@@ -131,6 +140,17 @@ func (r *Rig) inherit(from, to uint32) {
 	r.eachHeld(func(held *press) { held.targets = withBlock(held.targets, from, to) })
 	r.tell(func(*proto.RigState) {})
 	r.hold()
+}
+
+// knobsOf are knobs with another id for a block.
+func knobsOf(knobs []*proto.Knob, from, to uint32) []*proto.Knob {
+	knobs = slices.Clone(knobs)
+	for i, knob := range knobs {
+		if knob.Block == from {
+			knobs[i] = &proto.Knob{Block: to, Place: knob.Place}
+		}
+	}
+	return knobs
 }
 
 // withBlock are targets with another id for a block.
@@ -243,8 +263,12 @@ func (r *Rig) SetScenes(_ context.Context, request *proto.SetScenesRequest) (*em
 	for from := range places {
 		places[from] = r.place(request.Scenes, from)
 	}
+	var back []int // the scenes that were deleted and return
 	for i, wanted := range request.Scenes {
-		if int(wanted.From) >= len(r.kept) {
+		if wanted.From >= mostScenes {
+			back = append(back, r.deleted(wanted.Name, back))
+		}
+		if slices.Contains(back, -1) || wanted.From < mostScenes && int(wanted.From) >= len(r.kept) {
 			return service.Answer(errors.New("no such scene"))
 		}
 		copied = copied || int(wanted.From) == r.scene && places[r.scene] != i
@@ -252,14 +276,30 @@ func (r *Rig) SetScenes(_ context.Context, request *proto.SetScenesRequest) (*em
 	if copied {
 		r.part()
 	}
+	for _, at := range back {
+		r.differAgain(r.gone[at])
+	}
 	var all []*proto.Scene
 	for i, wanted := range request.Scenes {
+		if wanted.From >= mostScenes {
+			all = append(all, r.again(r.gone[back[0]]))
+			back = append(back[1:], back[0])
+			continue
+		}
 		scene := protobuf.CloneOf(r.kept[wanted.From])
 		if int(wanted.From) == r.scene && places[r.scene] != i { // a copy of what is heard
 			scene = r.sounding("")
 		}
 		scene.Name = sceneName(wanted, i)
 		all = append(all, scene)
+	}
+	for _, at := range slices.Backward(slices.Sorted(slices.Values(back))) {
+		r.gone = slices.Delete(r.gone, at, at+1)
+	}
+	for from, place := range places {
+		if place < 0 {
+			r.gone = append(r.gone, gone{protobuf.CloneOf(r.kept[from]), r.knobs})
+		}
 	}
 	playing, before := places[r.scene], places[r.previous]
 	next := min(r.scene, len(all)-1)
@@ -284,6 +324,39 @@ func (r *Rig) SetScenes(_ context.Context, request *proto.SetScenesRequest) (*em
 	}
 	r.sync(func(state *proto.RigState) { state.Changed = true })
 	return service.Answer(nil)
+}
+
+// deleted is the scene that was deleted last with a name, but for those that return, or -1.
+func (r *Rig) deleted(name string, but []int) int {
+	for at, gone := range slices.Backward(r.gone) {
+		if gone.Name == name && !slices.Contains(but, at) {
+			return at
+		}
+	}
+	return -1
+}
+
+// differAgain gives the knobs of a scene that comes back a value in each scene, as they
+// had when it was deleted.
+func (r *Rig) differAgain(gone gone) {
+	for _, knob := range gone.knobs {
+		if r.knob(knob.Block, knob.Place) < 0 && int(knob.Place) < len(r.edited[knob.Block]) {
+			r.differ(knob.Block, knob.Place)
+		}
+	}
+}
+
+// again is a scene that was deleted, with a value for each knob that differs now.
+func (r *Rig) again(gone gone) *proto.Scene {
+	scene := &proto.Scene{Name: gone.Name, Off: slices.Clone(gone.Off)}
+	for _, knob := range r.knobs {
+		if at := knobIn(gone.knobs, knob.Block, knob.Place); at >= 0 {
+			scene.Values = append(scene.Values, gone.Values[at])
+		} else {
+			scene.Values = append(scene.Values, r.edited[knob.Block][knob.Place])
+		}
+	}
+	return scene
 }
 
 func sceneName(wanted *proto.SceneFrom, place int) string {
@@ -340,7 +413,7 @@ func (r *Rig) pack() *proto.Preset {
 			r.share(i)
 		}
 	}
-	preset := &proto.Preset{Tempo: now.Tempo, Knobs: r.knobs}
+	preset := &proto.Preset{Tempo: now.Tempo, Knobs: r.knobs, Switches: r.seated()}
 	for _, scene := range r.kept {
 		scene.Off = slices.DeleteFunc(scene.Off, func(id uint32) bool { return !known(id) })
 		preset.Scenes = append(preset.Scenes, protobuf.CloneOf(scene))
@@ -375,7 +448,7 @@ func (r *Rig) unpack(preset *proto.Preset, chain []*proto.Block) {
 	if len(preset.Scenes) > 0 {
 		r.kept = preset.Scenes[:min(len(preset.Scenes), mostScenes)]
 	}
-	r.bindings = preset.Bindings
+	r.bindings, r.seats = preset.Bindings, preset.Switches
 	var values []float32
 	for i, knob := range preset.Knobs {
 		at := find(chain, knob.Block)

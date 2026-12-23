@@ -385,7 +385,7 @@ func (r *Rig) tell(change func(*proto.RigState)) {
 	r.freeVolume()
 	r.state.Change(func(state *proto.RigState) {
 		change(state)
-		state.Stage, state.Bindings, state.Controls = r.stage(state), &proto.Bindings{Bindings: r.bindings}, r.settings()
+		state.Stage, state.Bindings, state.Controls = r.stage(state), &proto.Bindings{Bindings: r.bindings, Blocks: r.seated()}, r.settings()
 	})
 }
 

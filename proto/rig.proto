@@ -246,4 +246,5 @@ message Preset {
   repeated Scene scenes = 4; // the chain is as in the first one
   repeated Knob knobs = 5; // those that differ between the scenes
   repeated Binding bindings = 6;
+  repeated uint32 switches = 7; // the blocks that they have without a binding
 }

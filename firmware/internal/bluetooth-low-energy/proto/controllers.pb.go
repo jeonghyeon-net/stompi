@@ -658,7 +658,8 @@ func (x *SetScenesRequest) GetScenes() []*SceneFrom {
 type SceneFrom struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The place that it had. Of several from there the one that keeps the name is the scene
-	// itself, or else the first, and the others are copies.
+	// itself, or else the first, and the others are copies. From 8 on: one that was deleted,
+	// the last with this name, as it was then.
 	From          uint32 `protobuf:"varint,1,opt,name=from,proto3" json:"from,omitempty"`
 	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1008,8 +1009,11 @@ func (x *Switch) GetTarget() *Target {
 }
 
 type Bindings struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Bindings      []*Binding             `protobuf:"bytes,1,rep,name=bindings,proto3" json:"bindings,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Bindings []*Binding             `protobuf:"bytes,1,rep,name=bindings,proto3" json:"bindings,omitempty"`
+	// The blocks that the switches turn on and off without a binding, by their ids from the
+	// left, or 0. One whose switch is bound to something else has the first that is free.
+	Blocks        []uint32 `protobuf:"varint,2,rep,packed,name=blocks,proto3" json:"blocks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1047,6 +1051,13 @@ func (*Bindings) Descriptor() ([]byte, []int) {
 func (x *Bindings) GetBindings() []*Binding {
 	if x != nil {
 		return x.Bindings
+	}
+	return nil
+}
+
+func (x *Bindings) GetBlocks() []uint32 {
+	if x != nil {
+		return x.Blocks
 	}
 	return nil
 }
@@ -1679,9 +1690,10 @@ const file_controllers_proto_rawDesc = "" +
 	"\x06Switch\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
 	"\x02on\x18\x02 \x01(\bR\x02on\x12&\n" +
-	"\x06target\x18\x03 \x01(\v2\x0e.stompi.TargetR\x06target\"7\n" +
+	"\x06target\x18\x03 \x01(\v2\x0e.stompi.TargetR\x06target\"O\n" +
 	"\bBindings\x12+\n" +
-	"\bbindings\x18\x01 \x03(\v2\x0f.stompi.BindingR\bbindings\"\xe4\x01\n" +
+	"\bbindings\x18\x01 \x03(\v2\x0f.stompi.BindingR\bbindings\x12\x16\n" +
+	"\x06blocks\x18\x02 \x03(\rR\x06blocks\"\xe4\x01\n" +
 	"\bControls\x12\x1a\n" +
 	"\bswitches\x18\x01 \x01(\rR\bswitches\x12\x18\n" +
 	"\achannel\x18\x02 \x01(\rR\achannel\x12\x12\n" +

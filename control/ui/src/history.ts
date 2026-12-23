@@ -1,7 +1,8 @@
 import { createSignal } from "solid-js";
 
-/** What takes something back, or does it again. It tells false when the pedal refuses. */
+/** What takes something back, or does it again. It tells false when the pedal refuses, or that it cannot be done now. */
 type Go = () => unknown;
+export const over = Symbol("over");
 type Ways = { back: Go; again: Go };
 /** Something that was done to the board, the way back, and the way there once more. */
 export type Step = Partial<Ways> & {
@@ -102,43 +103,55 @@ export function heir(block: number) {
 }
 
 let last: Promise<unknown> = Promise.resolve();
-/** Goes back or there after all that was wanted before, and tells whether the pedal did. */
-function go(step: Step, way: keyof Ways, refused: () => void) {
+const without = (step: Step) => (all: Step[]) => all.filter((other) => other !== step);
+/** Goes back or there after all that was wanted before, and tells whether there was still a way. */
+async function go(step: Step, way: keyof Ways, refused: () => void) {
   const mine = board;
   const run = async () => {
     const done = (await step.done) ?? true;
     if (mine !== board) return;
-    if (!done) return setTaken(taken().filter((other) => other !== step));
-    if ((await quietly(() => step[way]?.())) === false && mine === board) refused();
+    const went = done ? await quietly(() => step[way]?.()) : over;
+    if (mine !== board) return;
+    if (went === false) return refused();
+    if (went !== over) return;
+    setTaken(without(step));
+    setSteps(without(step));
+    return done ? over : undefined;
   };
-  last = last.then(run, run);
-  return last;
+  const gone = last.then(run, run);
+  last = gone;
+  return (await gone) !== over;
 }
 
 /** Waits until all is taken back that was wanted so far. */
 export const settled = () => last;
 
-/** Takes the last step back, or this one. It stays when the pedal refuses. */
-export async function stepBack(step = steps().at(-1)) {
-  if (!step || !waits(step)) return;
+/**
+ * Takes the last step back, or this one, and tells whether there was one. It stays when the pedal refuses. One that
+ * cannot be taken back any more leaves its turn to the one before it.
+ */
+export async function stepBack(step = steps().at(-1)): Promise<boolean> {
+  if (!step || !waits(step)) return false;
   const at = steps().indexOf(step);
   setSteps(steps().toSpliced(at, 1));
   setTaken([...taken(), step]);
-  await go(step, "back", () => {
-    setTaken(taken().filter((other) => other !== step));
+  const went = await go(step, "back", () => {
+    setTaken(without(step));
     setSteps(steps().toSpliced(at, 0, step));
   });
+  return went || stepBack();
 }
 
 /** Does once more what was taken back last. */
-export async function stepAgain() {
+export async function stepAgain(): Promise<boolean> {
   const step = taken().at(-1);
-  if (!step) return;
+  if (!step) return false;
   const at = taken().length - 1;
   setTaken(taken().slice(0, -1));
   setSteps([...steps(), step]);
-  await go(step, "again", () => {
-    setSteps(steps().filter((other) => other !== step));
+  const went = await go(step, "again", () => {
+    setSteps(without(step));
     setTaken(taken().toSpliced(at, 0, step));
   });
+  return went || stepAgain();
 }

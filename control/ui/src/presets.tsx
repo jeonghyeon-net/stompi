@@ -123,10 +123,12 @@ function bring(place: number) {
     if (next() !== place) return false;
     const before = rigState();
     const gone = () => !rigState()?.chain.some(({ id }) => before?.chain.some((block) => block.id === id));
+    // a copy of a preset has blocks with the same numbers
+    const there = () => gone() || (rigState()?.preset === place && !rigState()?.changed);
     const done = await act(() => rig.load({ place }));
     if (done) {
       leave();
-      await until(rigState, () => next() !== place || (rigState() !== before && gone())); // it may come after the answer
+      await until(rigState, () => next() !== place || (rigState() !== before && there())); // it may come after the answer
     }
     if (next() === place) setNext();
     return done;
