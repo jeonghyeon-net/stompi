@@ -45,7 +45,7 @@ func (f *filterDelay) Process(samples, knobs []float32, context *Context) {
 	var kind [3]float32
 	kind[choice(knobs[4], 3)] = 1
 	aim := signal.Log2(knobs[5])
-	var level, softer float32
+	var level, loud float32
 	for i, in := range samples {
 		sweep := f.sweep.Next(knobs[7]) * signal.Sine(f.oscillator.next(knobs[8]))
 		quality := f.quality.Next(knobs[6])
@@ -55,7 +55,7 @@ func (f *filterDelay) Process(samples, knobs []float32, context *Context) {
 			f.filter.Tune(tuned, loop)
 			f.out.Tune(tuned, quality/loop)
 			level = float32(math.Sqrt(float64(loop*loop-0.24))) / (loop * loop)
-			softer = 0.5 * sqrt(sqrt(quality)) // the peak stands out more than it gets narrow
+			loud = 0.5 * sqrt(sqrt(quality)) // the peak stands out more than it gets narrow
 		}
 		output := f.head.read(f.line)
 		var kinds [3]float32
@@ -66,7 +66,7 @@ func (f *filterDelay) Process(samples, knobs []float32, context *Context) {
 		low, band, high := f.filter.Process(in + f.back()*output)
 		f.line.Write(signal.Bound((kinds[0]*low + kinds[1]*band + kinds[2]*high) * level))
 		low, band, high = f.out.Process(output)
-		samples[i] = f.mix(in, filterFull*signal.Tanh(softer/filterFull*(kinds[0]*low+kinds[1]*band+kinds[2]*high)))
+		samples[i] = f.mix(in, filterFull*signal.Tanh(loud/filterFull*(kinds[0]*low+kinds[1]*band+kinds[2]*high)))
 	}
 	f.update(len(samples))
 }

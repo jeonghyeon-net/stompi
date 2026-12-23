@@ -16,10 +16,10 @@ func init() {
 type pingPong struct {
 	echo
 	cuts
-	line       *signal.Delay
-	tick, tock head
-	far        signal.Smooth
-	dull       [2]signal.OnePole
+	line          *signal.Delay
+	first, second head
+	far           signal.Smooth
+	dull          [2]signal.OnePole
 }
 
 func newPingPong() *pingPong {
@@ -36,18 +36,18 @@ func (b *pingPong) ProcessStereo(left, right, knobs []float32, context *Context)
 	}
 	b.tune(knobs[4], knobs[5])
 	width := knobs[6] / 100
-	b.tick.aim(b.time)
-	b.tock.aim(b.time * 2)
+	b.first.aim(b.time)
+	b.second.aim(b.time * 2)
 	for i := range left {
 		back, far := b.back(), b.far.Next(width)
-		tick, last := b.tick.read(b.line), b.tock.read(b.line)
-		tock := back * last
-		b.line.Write(signal.Bound(b.cut(0.5*(left[i]+right[i]) + back*tock)))
-		lowFirst, _ := b.dull[0].Process(tick)
-		lowSecond, _ := b.dull[1].Process(tock)
+		first, last := b.first.read(b.line), b.second.read(b.line)
+		second := back * last
+		b.line.Write(signal.Bound(b.cut(0.5*(left[i]+right[i]) + back*second)))
+		lowFirst, _ := b.dull[0].Process(first)
+		lowSecond, _ := b.dull[1].Process(second)
 		loud, near := 0.9+0.3*far, 1-far // each side alone has to be louder
-		wetLeft := loud * (tick + near*tock + far*(1.5*lowSecond-lowFirst))
-		wetRight := loud * (tock + near*tick + far*(1.1*lowFirst-lowSecond))
+		wetLeft := loud * (first + near*second + far*(1.5*lowSecond-lowFirst))
+		wetRight := loud * (second + near*first + far*(1.1*lowFirst-lowSecond))
 		left[i], right[i] = b.mixStereo(left[i], right[i], wetLeft, wetRight)
 	}
 	b.update(len(left))
