@@ -16,7 +16,7 @@ func init() {
 	setup("arpeggio", "rate", map[string]float32{"sync": 0})
 	setup("harmony", "key", map[string]float32{"dry": 0, "voice1": 15})
 	// voices that reach the notes in which the scales differ
-	setup("harmony", "scale", map[string]float32{"dry": 0, "key": 8, "voice1": 13, "voice2": 12, "level1": 100, "level2": 100})
+	setup("harmony", "scale", map[string]float32{"dry": 0, "key": 4, "voice1": 13, "voice2": 12, "level1": 100, "level2": 100})
 	setup("harmony", "level2", map[string]float32{"dry": 40})
 	setup("polyphonic-octave", "attack", map[string]float32{"dry": 0})
 	setup("detune", "left", map[string]float32{"mix": 100, "right": 0, "late": 0, "later": 0})

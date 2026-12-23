@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -119,6 +120,9 @@ func through(kind *Kind, knobs []float32) sound {
 
 // heard plays the test sound through a chain that is on.
 func heard(chain *Chain) sound {
+	runtime.LockOSThread() // another thread may keep denormals, by which a sound can differ
+	defer runtime.UnlockOSThread()
+	signal.FlushDenormals() // as the pedal does
 	for _, slot := range chain.Slots {
 		slot.level = 1
 	}
