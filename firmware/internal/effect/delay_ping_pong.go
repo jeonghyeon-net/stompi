@@ -24,7 +24,7 @@ type pingPong struct {
 
 func newPingPong() *pingPong {
 	bounce := &pingPong{line: newLine(2)}
-	bounce.allowed = 0.8
+	bounce.allowed = 0.9
 	for i := range bounce.dull {
 		bounce.dull[i].Tune(500)
 	}

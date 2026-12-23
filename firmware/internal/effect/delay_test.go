@@ -215,16 +215,15 @@ func TestDelaysDoNotDrownTheGuitar(t *testing.T) {
 		for i := range 8 * Rate / length {
 			in = append(in, strum(0.5, 196*math.Exp2(float64(i*5%12)/12))[:length]...)
 		}
+		for i := range in {
+			in[i] *= 0.2
+		}
 		for _, name := range echoes {
 			kind := Find(name)
 			end := kind.Parameters[knobIndex(kind, "feedback")].Max
 			for what, set := range map[string]map[string]float32{"by itself": nil, "with all of the feedback": {"feedback": end}} {
-				most := 5.0
-				if set != nil {
-					most = 6.5
-				}
 				out := playWith(kind, kind.New(), in, 120, set)
-				if louder := 10 * math.Log10(energy(out, 2, 8)/energy(in, 2, 8)); louder > most {
+				if louder := 10 * math.Log10(energy(out, 2, 8)/energy(in, 2, 8)); louder > 4.8 {
 					t.Errorf("%s %s is %.1f dB louder with a note every %d ms", name, what, louder, 1000*length/Rate)
 				}
 			}
