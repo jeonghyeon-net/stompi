@@ -103,8 +103,8 @@ type sparks struct {
 }
 
 func newSparks() (sparks sparks) {
-	sparks.filters[0].Tune(4000, 0.54)
-	sparks.filters[1].Tune(4000, 1.31)
+	sparks.filters[0].Tune(6500, 0.54)
+	sparks.filters[1].Tune(6500, 1.31)
 	sparks.usual = -60
 	return sparks
 }
@@ -117,7 +117,7 @@ func (s *sparks) next(left, right []float32) bool {
 		power += high * high
 	}
 	power /= float32(len(left))
-	seconds, speed := float32(len(left))/Rate, float32(0.003)
+	seconds, speed := float32(len(left))/Rate, float32(0.0015)
 	if power < s.power {
 		speed = 0.02
 	}
@@ -125,5 +125,5 @@ func (s *sparks) next(left, right []float32) bool {
 	level := 3.0103 * signal.Log2(s.power+1e-9)
 	rise := level - s.usual
 	s.usual += min(seconds/0.06, 1) * rise
-	return rise > 5
+	return rise > 4.7
 }
