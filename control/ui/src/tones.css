@@ -528,6 +528,13 @@
   }
 }
 
+/* The first one is never higher than what can be seen: its name is in it. */
+@media (width >= 600px) and (height < 900px) {
+  .spot .card:first-child {
+    grid-area: auto / span 2;
+  }
+}
+
 /* The list, and what was opened from it at the right */
 @media (width >= 700px) {
   .tones > main > .search {

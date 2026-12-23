@@ -227,7 +227,7 @@ export function Picker(properties: {
       )}
     </For>
   );
-  /** The way to what TONE3000 has of the group, or of the words. */
+  /** The way to what TONE3000 has of the group, or of the words, which are looked for in every group. */
   const More = () => (
     <Row
       picture={
@@ -235,10 +235,10 @@ export function Picker(properties: {
           <Icon name="tones" />
         </span>
       }
-      title={`${text() ? `“${words().trim()}”` : "More"} ${captured[chosen()]?.title ?? ""}`}
-      lines={["On TONE3000"]}
+      title={text() ? `“${words().trim()}” on TONE3000` : `More ${captured[chosen()]?.title ?? ""}`}
+      lines={[text() ? "All kinds of gear" : "On TONE3000"]}
       end={<Icon name="next" />}
-      open={() => properties.explore(captured[chosen()]?.gears ?? [], words().trim())}
+      open={() => properties.explore(text() ? [] : (captured[chosen()]?.gears ?? []), words().trim())}
     />
   );
   return (

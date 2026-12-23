@@ -516,11 +516,11 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   /** How many columns all lines have in common, whether they have one more or less. */
   const columns = createMemo(() => {
     const common = (one: number, other: number): number => (other ? common(other, one % other) : one);
-    return [abreast(), ...groups().flatMap(firsts)].reduce((all, count) => (all * count) / common(all, count), 12);
+    return [2 * abreast(), ...groups().flatMap(firsts)].reduce((all, count) => (all * count) / common(all, count), 12);
   });
   /** How many the fullest line has. One that takes a whole line wants some room. */
   const full = () => Math.max(machine ? 5 : kind.files ? 4 : 2, abreast(), ...groups().flatMap(firsts));
-  /** Where each stands: how many of the columns it takes, and whether it has no other beside it. */
+  /** Where each stands: its columns, and whether it has no other beside it. */
   const spots = createMemo(() => {
     const spans = (counts: number[]) => counts.flatMap((count) => Array<number>(count).fill(columns() / count));
     return new Map(
@@ -531,10 +531,19 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
         // those before the first knob choose what the others are. Where there is room, all of them stand above
         const top = rows.filter((name) => (roomy() ? words(name) : names.indexOf(name) < names.indexOf(knobs[0])));
         const above = roomy() ? spans(firsts(names)).slice(+!!kind.files) : [];
-        const row = (name: string, place: number) => [name, { span: above[place] ?? columns(), alone: true }] as const;
+        const row = (name: string, place: number) =>
+          [name, { column: `span ${above[place] ?? columns()}`, alone: true }] as const;
+        const span = alone ? columns() : columns() / abreast();
+        // where there is room, the last line stands in the middle when it is not full
+        const left = knobs.length % abreast();
+        const middle = roomy() && !alone && left ? 1 + (columns() - left * span) / 2 : 0;
+        const knob = (name: string, place: number) => {
+          const first = middle && place === knobs.length - left;
+          return [name, { column: `${first ? `${middle} / ` : ""}span ${span}`, alone }] as const;
+        };
         return [
           ...top.map(row),
-          ...knobs.map((name) => [name, { span: alone ? columns() : columns() / abreast(), alone }] as const),
+          ...knobs.map(knob),
           ...rows.filter((name) => !top.includes(name)).map((name) => row(name, above.length)),
         ];
       }),
@@ -612,7 +621,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
             <div
               class="slot"
               classList={{ idle: !works().includes(name) }}
-              style={{ "grid-column": `span ${spots().get(name)?.span}` }}
+              style={{ "grid-column": spots().get(name)?.column }}
             >
               <Control name={name} />
             </div>

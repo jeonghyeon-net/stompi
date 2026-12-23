@@ -1315,6 +1315,11 @@ body:has(.scrim.small:not(.leaving)) .toast:has(button) {
     --list: 288px;
   }
 
+  /* Over the list of presets, and nothing else */
+  .side.left > .sheet {
+    width: calc(var(--rail) + var(--list) + env(safe-area-inset-left, 0px));
+  }
+
   body > .listing {
     grid-area: 1 / 2;
     border-right: 1px solid var(--line);

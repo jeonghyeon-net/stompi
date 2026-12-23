@@ -591,7 +591,7 @@ body:has(.toast) .hint {
   .blocks {
     grid-area: chain;
     margin: 0;
-    padding-bottom: 32px;
+    padding-bottom: 40px; /* for a message, clear of the names */
   }
 
   /*
@@ -612,13 +612,13 @@ body:has(.toast) .hint {
 
   .board:not(:has(> .live)) > .blocks > .run {
     --left: calc(var(--room) - var(--space));
-    margin-top: max(8px, min(var(--left) / 2, var(--left) - 38px));
+    margin-top: max(8px, min(var(--left) / 2, var(--left) - 46px));
   }
 
   .hint {
     grid-area: chain;
     align-self: end;
-    height: 32px;
+    height: 40px;
     pointer-events: none;
   }
 
@@ -731,7 +731,7 @@ body:has(.toast) .hint {
 @container board (orientation: portrait) or (height < 660px) {
   .board:not(:has(> .live)) > .blocks {
     --most: 40cqh;
-    --air: 48px;
+    --air: 56px;
   }
 }
 

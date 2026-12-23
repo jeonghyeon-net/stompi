@@ -263,7 +263,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
                   </Show>
                   <Name text={called(block)} />
                   <Show when={silent(block)}>
-                    <small>{layout().wide > 66 ? "No tone" : "!"}</small>
+                    <small>{layout().lines ? "No tone" : "!"}</small>
                   </Show>
                 </span>
               </button>

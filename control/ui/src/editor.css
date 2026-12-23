@@ -237,7 +237,7 @@
 .panel .sound {
   min-height: 0;
   display: grid;
-  align-content: safe center;
+  align-content: start; /* at the same height for every block */
   padding: 0 var(--edge) 14px;
   overflow: hidden auto;
   overscroll-behavior: contain;

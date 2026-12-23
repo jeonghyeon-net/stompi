@@ -155,7 +155,7 @@
 .hold > small {
   position: absolute;
   bottom: calc(100% - var(--tall) + 4px);
-  padding: 1px 8px;
+  padding: 1px min(8px, 0.1 * var(--wide));
   border-radius: var(--round);
   background: rgb(11 12 14 / 0.85);
   color: var(--accent);

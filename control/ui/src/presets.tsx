@@ -205,9 +205,15 @@ async function rebuild(lost: Lost) {
   returning = undefined;
   if (missing.length && playing() === lost.place) say(`${missing.join(", ")} did not come back.`);
 }
+/** Has a preset on the board as it was saved. */
 async function again(place: number) {
+  if (current() === place && !rigState()?.changed) return true;
+  const before = chain.map(({ id }) => id);
   if (!(await act(() => rig.load({ place })))) return false;
-  await until(rigState, () => rigState()?.preset === place && !rigState()?.changed);
+  await until(rigState, () => {
+    const now = rigState();
+    return now?.preset === place && !now.chain.some(({ id }) => before.includes(id));
+  });
   return true;
 }
 

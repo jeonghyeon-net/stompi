@@ -242,7 +242,7 @@ function Head() {
   const busy = () => power() > 0.7;
   const state = () => {
     if (loading() !== undefined) return "Loading…";
-    if (rigState()?.late && chain.length) return tooMuch;
+    if (rigState()?.late && chain.length) return innerWidth < 360 ? "Turn a block off" : tooMuch;
     const place = at();
     const saved = place < 0 ? "Not saved yet" : `Preset ${place + 1}`;
     return [

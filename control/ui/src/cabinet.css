@@ -376,7 +376,11 @@
 
 @media (width < 360px) {
   .microphones button {
-    padding-inline: 3px;
+    padding-inline: 6px;
+  }
+
+  .microphones:not(.wrapped) button {
+    font-size: 11px;
   }
 }
 
