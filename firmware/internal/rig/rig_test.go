@@ -6,12 +6,15 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -306,6 +309,13 @@ func TestFiles(t *testing.T) {
 	if block := rig.state.Get().Chain[0]; block.File != "b.wav" {
 		t.Errorf("the chain plays %q", block.File)
 	}
+	ok(rig.RenameFile(context, &proto.RenameFileRequest{File: files[0], Name: "B.wav"})) // the same name for the card
+	files = rig.library.Get().Files
+	if data, err := rig.shelf.read("impulses/B.wav"); len(files) != 1 || files[0].Source.GetTone() != 7 || string(data) != impulse || err != nil {
+		t.Errorf("files %v: %v", files, err)
+	}
+	ok(rig.RenameFile(context, &proto.RenameFileRequest{File: files[0], Name: "b.wav"}))
+	files = rig.library.Get().Files
 	ok(rig.DeleteFile(context, files[0]))
 	ok(rig.Load(context, &proto.PresetRequest{Place: 3}))
 	if chain := rig.state.Get().Chain; len(chain) != 2 || chain[0].File != "b.wav" {
@@ -314,6 +324,46 @@ func TestFiles(t *testing.T) {
 	ok(rig.Recover(context, nil))
 	if chain := rig.state.Get().Chain; chain[0].Kind != "level" || chain[1].File != "b.wav" {
 		t.Errorf("the board that was not saved is %v", chain)
+	}
+}
+
+// A download that ends in the middle leaves nothing, and says so in words. The same file
+// may come several times at once.
+func TestBrokenOff(t *testing.T) {
+	rig, _, _ := open(t, t.TempDir())
+	var broken atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Length", strconv.Itoa(len(impulse)))
+		if broken.Load() {
+			_, _ = io.WriteString(writer, impulse[:20])
+			return
+		}
+		_, _ = io.WriteString(writer, impulse[:20])
+		_ = http.NewResponseController(writer).Flush()
+		time.Sleep(20 * time.Millisecond)
+		_, _ = io.WriteString(writer, impulse[20:])
+	}))
+	defer server.Close()
+	fetch := func() error {
+		_, err := rig.Fetch(context.Background(), &proto.FetchRequest{File: &proto.File{Folder: "impulses", Name: "a.wav"}, Url: server.URL})
+		return err
+	}
+	broken.Store(true)
+	if err := fetch(); err == nil || !strings.Contains(err.Error(), "broke off") {
+		t.Error(err)
+	}
+	broken.Store(false)
+	var all sync.WaitGroup
+	for range 5 {
+		all.Go(func() {
+			if err := fetch(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	all.Wait()
+	if left, _ := rig.card.ReadDir("impulses"); len(left) != 1 || len(rig.library.Get().Files) != 1 {
+		t.Errorf("left %v", left)
 	}
 }
 
@@ -345,6 +395,51 @@ func TestRefusals(t *testing.T) {
 		if err == nil || connect.CodeOf(err) != test.code || strings.Contains(err.Error(), "Forbidden") {
 			t.Errorf("%d %s: %v", test.status, test.firewall, err)
 		}
+	}
+}
+
+// What the board plays is what the card has: after a file came again, and once it is gone.
+func TestReload(t *testing.T) {
+	context, ok := context.Background(), check(t)
+	rig, engine, _ := open(t, t.TempDir())
+	var body atomic.Value
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(writer, body.Load().(string))
+	}))
+	defer server.Close()
+	fetch := func(content string) {
+		t.Helper()
+		body.Store(content)
+		ok(rig.Fetch(context, &proto.FetchRequest{File: &proto.File{Folder: "impulses", Name: "a.wav"}, Url: server.URL}))
+	}
+	// loudness is that of the highest tone there is, which two samples of the same height take away
+	loudness := func() (sum float64) {
+		for range 400 {
+			frames := make([]int32, 128)
+			for i := range 64 {
+				frames[2*i] = 1 << 26 * int32(i%2*2-1)
+			}
+			engine.Run(frames, func([]float32) {})
+			sum = 0
+			for _, value := range frames {
+				sum += math.Abs(float64(value))
+			}
+		}
+		return sum
+	}
+	ok(rig.Add(context, &proto.AddRequest{Kind: "impulse-response", File: "a.wav"}))
+	ok(rig.Save(context, &proto.SaveRequest{Place: 1, Name: "Mine"}))
+	missing := loudness()
+	fetch(impulse)
+	came := loudness()
+	fetch(strings.Replace(impulse, "data\x02", "data\x04", 1) + "\xff\x7f")
+	again := loudness()
+	ok(rig.DeleteFile(context, rig.library.Get().Files[0]))
+	if gone := loudness(); missing == 0 || came == 0 || again > came/100 || gone != missing {
+		t.Errorf("as loud as %.3g without the file, %.3g with it, %.3g with another one, %.3g once it is gone", missing, came, again, gone)
+	}
+	if state := rig.state.Get(); state.Changed || state.Chain[0].Id != 1 {
+		t.Errorf("the board became another one: %v", state)
 	}
 }
 

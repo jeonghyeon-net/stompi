@@ -5,9 +5,11 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"maps"
+	"math/rand/v2"
 	"net/http"
 	"path"
 	"slices"
@@ -41,6 +43,10 @@ type gently struct {
 
 func (g gently) Read(data []byte) (int, error) {
 	n, err := g.Reader.Read(data)
+	if err != nil && err != io.EOF {
+		log.Print("rig: ", err)
+		err = errors.New("the internet broke off in the middle: try again")
+	}
 	time.Sleep(time.Duration(float32(3*n)*g.rig.state.Get().Full) * time.Microsecond)
 	return n, err
 }
@@ -74,28 +80,50 @@ func (r *Rig) Fetch(context context.Context, request *proto.FetchRequest) (*empt
 		return nil, refusal(answer)
 	}
 	var data []byte
-	err = r.write(name+unfinished, gently{answer.Body, r})
+	part := fmt.Sprintf("%s.%x%s", name, rand.Uint32(), unfinished) // the same file may come twice at once
+	err = r.write(part, gently{answer.Body, r})
 	if err == nil {
-		data, err = read(r.card, name+unfinished)
+		data, err = read(r.card, part)
 	}
 	if err == nil {
 		err = playable(request.File, data)
 	}
 	if err != nil {
-		_ = r.card.Remove(name + unfinished) // there may be none
+		_ = r.card.Remove(part) // there may be none
 		return service.Answer(err)
 	}
 	if err := r.remember(name, request.File.Source); err != nil {
 		return service.Answer(err)
 	}
-	err = r.shelf.put(name, data, func() error { return r.card.Rename(name+unfinished, name) })
+	err = r.shelf.put(name, data, func() error { return r.card.Rename(part, name) })
 	if err != nil {
 		return service.Answer(err)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.replace(request.File, &proto.File{Folder: request.File.Folder, Name: request.File.Name, Size: uint32(len(data)), Source: request.File.Source})
-	return service.Answer(nil)
+	return service.Answer(r.reload(request.File))
+}
+
+// reload has the blocks on the board play a file as it is on the card now, or pass
+// the sound through if it is gone.
+func (r *Rig) reload(file *proto.File) error {
+	blocks, others := slices.Clone(r.state.Get().Chain), &effect.Chain{}
+	for i, slot := range r.chain.Slots {
+		if slot.Kind.Files != file.Folder || !strings.EqualFold(blocks[i].File, file.Name) {
+			others.Slots = append(others.Slots, slot)
+		}
+	}
+	if len(others.Slots) == len(blocks) {
+		return nil
+	}
+	chain, err := r.build(blocks, others, r.fits)
+	if err != nil {
+		return err
+	}
+	r.play(chain, true, func(state *proto.RigState) { state.Chain = blocks })
+	r.hold()
+	return nil
 }
 
 // refusal says why a file did not come. The app knows what to do when the token is not
@@ -109,7 +137,7 @@ func refusal(answer *http.Response) error {
 		return connect.NewError(connect.CodePermissionDenied, "sign in to TONE3000 again")
 	case answer.StatusCode == http.StatusTooManyRequests || firewall != "":
 		return connect.NewError(connect.CodeResourceExhausted, "too many requests to TONE3000: try again in a few minutes")
-	case answer.StatusCode == http.StatusForbidden:
+	case answer.StatusCode == http.StatusForbidden && answer.Request.Response == nil: // not where it leads to
 		return connect.NewError(connect.CodeFailedPrecondition, "this one is not for the pedal, as its creator may keep it private: choose another one")
 	case answer.StatusCode == http.StatusNotFound || answer.StatusCode == http.StatusGone:
 		return connect.NewError(connect.CodeFailedPrecondition, "this one is no longer on TONE3000: choose another one")
@@ -196,19 +224,23 @@ func (r *Rig) rename(file *proto.File, to string) error {
 	if err != nil {
 		return err
 	}
-	if r.file(file.Folder, to) != nil {
-		return errors.New("a file has that name already")
-	}
 	old := r.file(file.Folder, file.Name)
 	if old == nil {
 		return errors.New("no such file")
 	}
-	data, err := r.shelf.read(from)
-	if err != nil {
-		return err
-	}
-	if err := r.write(name, bytes.NewReader(data)); err != nil {
-		return err
+	leave := func() error { return r.card.Remove(from) }
+	if there := r.file(file.Folder, to); there == nil {
+		data, err := r.shelf.read(from)
+		if err != nil {
+			return err
+		}
+		if err := r.write(name, bytes.NewReader(data)); err != nil {
+			return err
+		}
+	} else if there != old || from == name {
+		return errors.New("a file has that name already")
+	} else { // only capitals change, which are the same name for the card
+		leave = func() error { return r.card.Rename(from, name) }
 	}
 	if err := r.remember(name, old.Source); err != nil {
 		return err
@@ -232,7 +264,7 @@ func (r *Rig) rename(file *proto.File, to string) error {
 	}
 	change(r.unsaved.state.GetChain())
 	r.tell(func(state *proto.RigState) { change(state.Chain) })
-	if err := r.shelf.put(from, nil, func() error { return r.card.Remove(from) }); err != nil {
+	if err := r.shelf.put(from, nil, leave); err != nil {
 		return err
 	}
 	if err := r.remember(from, nil); err != nil {
@@ -258,7 +290,7 @@ func (r *Rig) DeleteFile(_ context.Context, file *proto.File) (*emptypb.Empty, e
 		return service.Answer(err)
 	}
 	r.replace(file, nil)
-	return service.Answer(nil)
+	return service.Answer(r.reload(file))
 }
 
 // path checks that a file is in a folder of a kind's files, by a plain name.
