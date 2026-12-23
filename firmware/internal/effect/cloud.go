@@ -110,7 +110,7 @@ func (s *cloud) play(left, right, knobs []float32, _ *Context) {
 	copy(first[:], left)
 	copy(second[:], right)
 	fog := dense * (1 - 0.6*min(0.08*Rate/size, 1)) // crumbs stay crumbs
-	near, far := 1.4*(1-fog*fog), 0.05+0.95*fog*fog
+	near, far := 1.3*(1-fog*fog), 0.05+1.2*fog*fog
 	ramp(first[:len(left)], second[:len(left)], s.near, near)
 	ramp(left, right, s.far, far)
 	s.near, s.far = near, far

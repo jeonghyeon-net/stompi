@@ -37,7 +37,7 @@ func (s *steadier) play(dryLeft, dryRight, left, right []float32) {
 		s.in += part * (in - s.in)
 		s.out += part * (out/count - s.out)
 	}
-	gain := min(max(sqrt(s.in/s.out), 0.3), 1)
+	gain := min(max(1.1*sqrt(s.in/s.out), 0.3), 1)
 	ramp(left, right, s.gain, gain)
 	s.gain = gain
 }

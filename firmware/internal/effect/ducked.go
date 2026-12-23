@@ -3,14 +3,14 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("ducked-reverb", "Ducked Reverb", "A flood that jumps aside at every stroke and pours back in between", -1.5, newDucked,
+	registerSpace("ducked-reverb", "Ducked Reverb", "A flood that jumps aside at every stroke and pours back in between", -2, newDucked,
 		Parameter{Name: "amount", Title: "Duck", Unit: "dB", Max: 24, Default: 20},
 		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -28, Max: -6, Default: -18},
 		Parameter{Name: "release", Title: "Return", Unit: "ms", Min: 60, Max: 3000, Default: 600, Log: true},
 		secondsKnob("decay", "Decay", 0.5, 12, 7),
 		percentKnob("damping", "Damping", 0, 10),
 		percentKnob("modulation", "Modulation", 0, 35),
-		preDelayKnob(0), lowKnob(100), highKnob(12000, 12000), mixKnob(60))
+		preDelayKnob(0), lowKnob(100), highKnob(12000, 12000), mixKnob(68))
 }
 
 // ducked pumps: each stroke throws the tail down at once, and it comes back in a
