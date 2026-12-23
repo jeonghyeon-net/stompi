@@ -20,7 +20,7 @@ func knobs(t *testing.T, kind *Kind, load func(knob string) Block, values map[st
 			slot := NewSlot(1, kind, block, true, knobs)
 			slot.Warm()
 			ready(block)
-			return heard(&Chain{Slots: []*Slot{slot}})
+			return heard(&Chain{Slots: []*Slot{slot}}, testSound)
 		}
 		if len(parameter.Choices) > 0 {
 			var all []sound

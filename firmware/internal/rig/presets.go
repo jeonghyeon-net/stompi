@@ -372,6 +372,7 @@ func (r *Rig) readPresets() error {
 		for _, block := range preset.Chain {
 			block.Kind = cmp.Or(renamed[block.Kind], block.Kind)
 		}
+		renew(preset)
 		r.presets[place] = preset
 	}
 	return nil

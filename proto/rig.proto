@@ -251,4 +251,5 @@ message Preset {
   repeated Knob knobs = 5; // those that differ between the scenes
   repeated Binding bindings = 6;
   repeated uint32 switches = 7; // the blocks that they have without a binding
+  uint32 edition = 8; // of how the knobs turn: before 1 a blend was the clean guitar at 100, since then at 0
 }

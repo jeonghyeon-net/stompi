@@ -7,12 +7,12 @@ import (
 )
 
 // The knobs that the drives share, the last of each: the level, and for a
-// bass above all the lows below a frequency, which stay clean, and how much of
-// the clean sound is blended in.
+// bass above all the lows below a frequency, which stay clean, and the blend, from
+// the clean sound to only the drive.
 var (
 	levelParameter = Parameter{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12}
 	lowsParameter  = Parameter{Name: "lows", Title: "Clean lows", Unit: "Hz", Min: 30, Max: 3000, Default: 30, Log: true}
-	blendParameter = Parameter{Name: "blend", Title: "Blend", Unit: "%", Min: 0, Max: 100}
+	blendParameter = Parameter{Name: "blend", Title: "Blend", Unit: "%", Min: 0, Max: 100, Default: 100}
 )
 
 func driveParameters(own ...Parameter) []Parameter {
@@ -30,7 +30,7 @@ type drive struct {
 	clipping
 	low, high [lag + MaxFrames]float32
 	last      int // frames in the block before
-	blend     signal.Smooth
+	clean     signal.Smooth
 }
 
 // part leaves what to drive in the samples, and keeps the rest.
@@ -53,8 +53,7 @@ func (d *drive) join(samples, knobs []float32, trim float32) {
 	knobs = knobs[len(knobs)-3:]
 	d.out(samples, knobs[0]+trim)
 	for i, v := range samples {
-		b := d.blend.Next(knobs[2] / 100)
-		samples[i] = d.low[i] + b*d.high[i] + (1-b)*v
+		samples[i] = d.low[i] + blend(v, d.high[i], d.clean.Next(1-knobs[2]/100))
 	}
 }
 

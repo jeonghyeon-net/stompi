@@ -115,19 +115,19 @@ func (m *mean) value() float64 { return m.sum / max(m.count, 1) }
 // out is heard from between the speakers, and side by side as in headphones.
 func through(kind *Kind, knobs []float32) sound {
 	chain := &Chain{Slots: []*Slot{NewSlot(1, kind, kind.New(), true, knobs)}}
-	return heard(chain)
+	return heard(chain, testSound)
 }
 
-// heard plays the test sound through a chain that is on.
-func heard(chain *Chain) sound {
+// heard plays a sound through a chain that is on.
+func heard(chain *Chain, samples []float32) sound {
 	runtime.LockOSThread() // another thread may keep denormals, by which a sound can differ
 	defer runtime.UnlockOSThread()
 	signal.FlushDenormals() // as the pedal does
 	for _, slot := range chain.Slots {
 		slot.level = 1
 	}
-	n := len(testSound)
-	both := append(slices.Clone(testSound), testSound...)
+	n := len(samples)
+	both := append(slices.Clone(samples), samples...)
 	for at := 0; at < n; at += Frames {
 		to := min(at+Frames, n)
 		if left, right := both[at:to], both[n+at:n+to]; !chain.Process(left, right, &Context{Tempo: 120}) {

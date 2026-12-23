@@ -5,7 +5,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	parameters := driveParameters(percentKnob("drive", "Drive", 0, 50), percentKnob("presence", "Presence", 0, 50),
 		percentKnob("bass", "Bass", 0, 50), percentKnob("treble", "Treble", 0, 50))
-	parameters[len(parameters)-1].Default = 20
+	parameters[len(parameters)-1].Default = 80
 	register(&Kind{Name: "bass-driver", Title: "Bass Driver", Group: "drive",
 		About: "A miked stack in a box, with a hollow middle and a hard edge",
 		New:   newBassDriver, Parameters: parameters})

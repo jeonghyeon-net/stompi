@@ -118,7 +118,7 @@ func TestAliasing(t *testing.T) {
 			continue // it folds back on purpose
 		}
 		kind := Find(name)
-		most := map[string]float32{"lows": 30, "blend": 0, "level": 0, "slew": 0, "filter": 0, "input": 0, "starve": 0, "squeal": 0, "gate": -48,
+		most := map[string]float32{"lows": 30, "blend": 100, "level": 0, "slew": 0, "filter": 0, "input": 0, "starve": 0, "squeal": 0, "gate": -48,
 			// with what the equalizer after the clipping lifts at its middle
 			"low": 44, "high": 29, "bass": 0, "treble": 0, "middle": 0, "tone": 50}
 		for _, parameter := range kind.Parameters {

@@ -23,7 +23,7 @@ func init() {
 type sustainer struct {
 	peak                   float32
 	cut                    detector
-	most, dry, level, even ease
+	most, wet, level, even ease
 	blends, levels, evens  [MaxFrames]float32
 	push                   ease
 	pushes                 [MaxFrames]float32
@@ -52,7 +52,7 @@ func (s *sustainer) gains(gains, left, right, knobs []float32) {
 		heard := ride(&s.peak, louder(left[i], right[i]), hold)
 		cut := s.cut.next(max(heard-target+most, 0), attack, release)
 		gains[i] = fromDecibels(most - cut)
-		s.blends[i] = 1 - (1-s.dry.next(knobs[4]/100))*s.player.next(left[i], right[i])
+		s.blends[i] = s.wet.next(knobs[4]/100) * s.player.next(left[i], right[i])
 		open, pressed := s.pump.next(left[i], right[i], short, release)
 		s.levels[i], s.evens[i] = s.level.next(level), s.even.next(even)*fromDecibels(2.4*late*open-breath*pressed*(1-open))
 	}
@@ -68,7 +68,7 @@ func (s *sustainer) voice(side int, samples, gains, knobs []float32) {
 		for j, dry := range pair {
 			note := voice.tone.process(dry*gains[i]) * s.pushes[i]
 			_, nose, _ := voice.nose.Process(note)
-			pair[j] = blend(roof(signal.Tanh(note+3*nose)*s.evens[i]), dry, s.blends[i])
+			pair[j] = blend(dry, roof(signal.Tanh(note+3*nose)*s.evens[i]), s.blends[i])
 		}
 	}
 	voice.over.Down(samples, s.doubled[:])

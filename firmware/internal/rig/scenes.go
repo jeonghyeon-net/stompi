@@ -413,7 +413,7 @@ func (r *Rig) pack() *proto.Preset {
 			r.share(i)
 		}
 	}
-	preset := &proto.Preset{Tempo: now.Tempo, Knobs: r.knobs, Switches: r.seated()}
+	preset := &proto.Preset{Tempo: now.Tempo, Knobs: r.knobs, Switches: r.seated(), Edition: edition}
 	for _, scene := range r.kept {
 		scene.Off = slices.DeleteFunc(scene.Off, func(id uint32) bool { return !known(id) })
 		preset.Scenes = append(preset.Scenes, protobuf.CloneOf(scene))

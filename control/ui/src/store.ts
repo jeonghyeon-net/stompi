@@ -10,7 +10,22 @@ import { setJoining, setTab } from "./layers";
 import { called, plays } from "./look";
 import { flow } from "./names";
 import { bare, parted, player, shelf } from "./packs";
-import { act, group, kind, library, parting, partNow, rig, rigState, say, time, told, until, wifiState } from "./state";
+import {
+  act,
+  catalog,
+  group,
+  kind,
+  library,
+  parting,
+  partNow,
+  rig,
+  rigState,
+  say,
+  time,
+  told,
+  until,
+  wifiState,
+} from "./state";
 import { type Creator, getModel, type Model, renew, sleep, type Tone, token } from "./tone3000";
 import { chain, darkly, kept, light, type Settled, strays, turn, visit } from "./turn";
 
@@ -228,8 +243,9 @@ export const move = (id: number, to: number) =>
     return from >= 0 && from !== to && shift(id, to);
   });
 
-/** What was copied, for this board or another one. */
+/** What was copied, for this board or another one, until the pedal has other kinds, whose knobs may turn otherwise. */
 export const [copied, setCopied] = createSignal<{ block: Settled; title: string }>();
+createRoot(() => createEffect(on(catalog, () => setCopied(undefined), { defer: true })));
 export function copy(block: Block) {
   setCopied({ block: kept(block), title: called(block) });
   say(`${called(block)} is copied.`);

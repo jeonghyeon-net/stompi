@@ -134,7 +134,7 @@ func sweep(kind *Kind, load func() Block, knobs []float32, knob int, stereo bool
 		}
 		chain.Slots = append(chain.Slots, slot)
 		idle = slices.Contains(chain.Idle(len(chain.Slots)-1), uint32(knob))
-		if now := heard(chain); i == 0 {
+		if now := heard(chain, testSound); i == 0 {
 			first = now
 		} else if most = max(most, first.apart(now)); most > 0.5 {
 			break

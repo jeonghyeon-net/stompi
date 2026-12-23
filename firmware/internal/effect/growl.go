@@ -6,7 +6,7 @@ func init() {
 	parameters := driveParameters(percentKnob("drive", "Drive", 0, 60), switchKnob("grunt", "Grunt", 1, "thin", "full", "fat"),
 		switchKnob("attack", "Attack", 1, "soft", "open", "sharp"), percentKnob("bass", "Bass", 0, 50),
 		percentKnob("middle", "Middle", 0, 60), percentKnob("treble", "Treble", 0, 50))
-	parameters[len(parameters)-1].Default = 20
+	parameters[len(parameters)-1].Default = 80
 	parameters[len(parameters)-2].Default = 60
 	register(&Kind{Name: "growl", Title: "Growl Drive", Group: "drive",
 		About: "Snarling middles for a bass, over its own clean low end",
