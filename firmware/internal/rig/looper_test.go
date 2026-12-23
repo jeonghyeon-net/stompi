@@ -10,6 +10,7 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/midi"
+	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 // gig is a pedal with a player, on a clock that goes with the sound.
@@ -461,4 +462,46 @@ func TestLooperSettings(t *testing.T) {
 		t.Errorf("took %v, %v", rig.liked, err)
 	}
 	_ = engine
+}
+
+// The app hears at once what the looper does, whoever pressed.
+func TestWatchLooper(t *testing.T) {
+	g := play(t, "level")
+	context, stop := context.WithCancel(context.Background())
+	defer stop()
+	client := proto.NewLooperClient(app(t, g.Rig))
+	stream, err := client.Watch(context, &emptypb.Empty{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := func(want proto.LooperState_Mode) *proto.LooperState {
+		for {
+			state, err := stream.Receive()
+			if err != nil {
+				t.Fatalf("no %v: %v", want, err)
+			}
+			if state.Mode == want {
+				return state
+			}
+		}
+	}
+	next(proto.LooperState_EMPTY)
+	settings := g.settingsOf(g.looper())
+	settings.Start, settings.Count, settings.Bars = proto.LooperSettings_COUNTED, 2, 1
+	if _, err := client.Configure(context, settings); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.Do(context, target(proto.Target_LOOP, 0)); err != nil {
+		t.Fatal(err)
+	}
+	g.play(0.01, 0)
+	if state := next(proto.LooperState_COUNTING); state.Position > -3.9 || state.Settings.Count != 2 {
+		t.Errorf("counting: %v", state)
+	}
+	g.play(4.1, 0.1)
+	if state := next(proto.LooperState_RECORDING); state.Length != 2 {
+		t.Errorf("recording: %v", state)
+	}
+	g.play(2, 0.1)
+	next(proto.LooperState_PLAYING)
 }

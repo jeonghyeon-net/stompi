@@ -14,14 +14,17 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-// follower is an app that is connected to a rig.
-func follower(t *testing.T, rig *Rig) proto.RigClient {
+func follower(t *testing.T, rig *Rig) proto.RigClient { return proto.NewRigClient(app(t, rig)) }
+
+// app is one that is connected to a rig.
+func app(t *testing.T, rig *Rig) *connect.Client {
 	server, handler := connect.NewServer(), http.NewServeMux()
 	proto.RegisterRigHandler(server, rig)
+	proto.RegisterLooperHandler(server, rig.Looper())
 	connecthttp.Mount(handler, server)
 	web := httptest.NewServer(handler)
 	t.Cleanup(web.Close)
-	return proto.NewRigClient(connect.NewClient(connecthttp.NewTransport(web.Client(), web.URL)))
+	return connect.NewClient(connecthttp.NewTransport(web.Client(), web.URL))
 }
 
 // The app hears of a change in a message that is small however long the chain
