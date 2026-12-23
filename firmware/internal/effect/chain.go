@@ -48,8 +48,10 @@ type Slot struct {
 	cut        atomic.Bool
 	listens    bool // while it is off
 	context    Context
-	early      int // frames until a block that is new has heard enough
-	apart      int // frames until the sides are the same again for the twin
+	early      int  // frames until a block that is new has heard enough
+	apart      int  // frames until the sides are the same again for the twin
+	away       bool // while the chain changes, though it is on
+	place      int  // among the slots that stay
 
 	cost  time.Duration // that a block for one side takes while it is on
 	quick time.Duration // the same, before it joined a chain
@@ -156,6 +158,41 @@ func (c *Chain) Slot(id uint32) *Slot {
 	return nil
 }
 
+// part fades out the blocks that another chain has elsewhere, or not at all, while nobody
+// hears it: the blocks that stay would hear a jump, and a delay would repeat it. It reports
+// whether that is done.
+func (c *Chain) part(next *Chain) bool {
+	if c == nil {
+		return true
+	}
+	for _, slot := range c.Slots {
+		slot.place = -1
+	}
+	stay := 0
+	for _, slot := range next.Slots {
+		if slices.Contains(c.Slots, slot) {
+			slot.place = stay
+			stay++
+		}
+	}
+	done, place := true, 0
+	for _, slot := range c.Slots {
+		slot.away = stay > 0 && slot.place != place
+		if slot.place >= 0 {
+			place++
+		}
+		done = done && (!slot.away || slot.level == 0 && !slot.tail.rings)
+	}
+	return done
+}
+
+// come brings the blocks back that were away.
+func (c *Chain) come() {
+	for _, slot := range c.Slots {
+		slot.away = false
+	}
+}
+
 // Twins reports which slots play in stereo with a block that knows only mono,
 // so that they need a Twin.
 func (c *Chain) Twins() (all []*Slot) {
@@ -219,7 +256,7 @@ func (c *Chain) stereo(slot int) bool {
 
 func (s *Slot) process(left, right []float32, stereo bool, context *Context) {
 	target := float32(0)
-	if s.on.Load() {
+	if s.on.Load() && !s.away {
 		target = 1
 	}
 	if s.level == 0 && !s.tail.rings {

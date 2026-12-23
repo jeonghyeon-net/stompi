@@ -39,7 +39,7 @@ func (s *Slot) ring(left, right []float32, target float32, stereo bool, context 
 		tail.quiet, tail.long = 0, 0
 	}
 	open, step := float32(1), float32(1.0/fade)
-	if s.cut.Load() {
+	if s.cut.Load() || s.away {
 		open = 0
 	} else if tail.long > endless {
 		open, step = 0, 1.0/sinking

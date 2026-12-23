@@ -114,8 +114,11 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 		switch {
 		case !changed && next.chain.slowest(e.crew.plan)-next.chain.slowest(plan) < block/5:
 		case e.level == 0:
-			e.crew.take(next.chain, plan)
-			e.crew.cold = true
+			if target = 0; e.crew.chain.part(next.chain) {
+				e.crew.take(next.chain, plan)
+				e.crew.cold = true
+				next.chain.come()
+			}
 		case changed && !next.dip && plan.stages == 1 && e.crew.stages <= 1 && !next.chain.heavy():
 			next.chain.join()
 			e.crew.take(next.chain, plan)
