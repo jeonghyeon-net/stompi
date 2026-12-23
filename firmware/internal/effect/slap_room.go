@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("slap-room", "Slap Room", "A hard slap off the far wall that flutters between the tiles", -10, newSlapRoom,
+	registerSpace("slap-room", "Slap Room", "A hard slap off the far wall that flutters between the tiles", -14, newSlapRoom,
 		Parameter{Name: "time", Title: "Back wall", Unit: "ms", Min: 40, Max: 320, Default: 170, Log: true},
-		percentKnob("slap", "Slap", 0, 90),
-		percentKnob("again", "Second slap", 0, 40),
+		percentKnob("slap", "Slap", 0, 100),
+		percentKnob("again", "Second slap", 0, 60),
 		percentKnob("tiles", "Tiles", 0, 75),
-		secondsKnob("decay", "Decay", 0.1, 4, 0.4),
-		lowKnob(250), highKnob(12000, 7000), mixKnob(65))
+		secondsKnob("decay", "Decay", 0.1, 5, 0.5),
+		lowKnob(250), highKnob(12000, 7000), mixKnob(68))
 }
 
 // slapRoom is a hallway or a tiled room with a loudspeaker at one end and a
@@ -43,7 +43,7 @@ func newSlapRoom() space {
 
 // color is the glare of the tiles.
 func (r *slapRoom) color() [2]signal.Curve {
-	return [2]signal.Curve{signal.LowShelf.At(350, 0.7, -5), signal.Bell.At(1400, 0.8, 5)}
+	return [2]signal.Curve{signal.LowShelf.At(350, 0.7, -2), signal.Bell.At(1400, 0.8, 5)}
 }
 
 func (r *slapRoom) play(left, right, knobs []float32, _ *Context) {
@@ -100,7 +100,7 @@ func (r *slapRoom) play(left, right, knobs []float32, _ *Context) {
 	}
 	r.first.play(left, right, 0.65, knobs[4])
 	r.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 0.8, damp: 1500 + 13000*tiles*tiles, depth: 0.0002 * Rate, rate: 0.6, blur: 0.6})
-	level := 0.5 + 2.1*tiles
+	level := 0.8 + 2.4*tiles
 	ramp(left, right, r.levels[2], level)
 	r.levels[2] = level
 	for i := range left {

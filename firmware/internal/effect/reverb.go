@@ -169,15 +169,15 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 }
 
 func init() {
-	registerSpace("reverb", "Hall", "A long, warm concert hall", -4.7, newHall,
+	registerSpace("reverb", "Hall", "A long, warm concert hall", -5.6, newHall,
 		percentKnob("size", "Size", 0, 80),
 		// longer would still ring after the 30 s that a tail may take
-		secondsKnob("decay", "Decay", 0.3, 12, 4),
-		Parameter{Name: "bass", Title: "Bass", Unit: "x", Min: 0.2, Max: 4, Default: 1.7, Log: true},
-		percentKnob("damping", "Damping", 0, 28),
+		secondsKnob("decay", "Decay", 0.3, 12, 5),
+		Parameter{Name: "bass", Title: "Bass", Unit: "x", Min: 0.2, Max: 4, Default: 2, Log: true},
+		percentKnob("damping", "Damping", 0, 20),
 		percentKnob("diffusion", "Diffusion", 0, 80),
 		percentKnob("modulation", "Modulation", 0, 50),
-		preDelayKnob(40), lowKnob(70), highKnob(7000, 6000), mixKnob(65))
+		preDelayKnob(40), lowKnob(70), highKnob(7000, 6000), mixKnob(70))
 }
 
 // A hall is long, warm and slow to build: its lines are long, its lows ring
@@ -191,7 +191,7 @@ func newHall() space { return &hall{newDiffuser(47), newTank(38, 170)} }
 
 // color is the wood and the velvet of the hall.
 func (h *hall) color() [2]signal.Curve {
-	return [2]signal.Curve{signal.LowShelf.At(260, 0.7, 3), signal.Bell.At(1500, 0.7, 3)}
+	return [2]signal.Curve{signal.LowShelf.At(260, 0.7, 4), signal.HighShelf.At(2500, 0.7, 3)}
 }
 
 func (h *hall) play(left, right, knobs []float32, _ *Context) {

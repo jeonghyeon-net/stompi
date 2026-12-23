@@ -7,7 +7,7 @@ func init() {
 		Parameter{Name: "fuzz", Title: "Fuzz", Unit: "dB", Max: 44, Default: 34},
 		Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 500, Max: 9000, Default: 1900, Log: true},
 		percentKnob("scoop", "Scoop", 0, 45),
-		secondsKnob("decay", "Decay", 0.4, 10, 4),
+		secondsKnob("decay", "Decay", 0.3, 14, 4),
 		percentKnob("damping", "Damping", 0, 35),
 		percentKnob("modulation", "Modulation", 0, 40),
 		preDelayKnob(0), lowKnob(70), highKnob(12000, 5000), mixKnob(58))

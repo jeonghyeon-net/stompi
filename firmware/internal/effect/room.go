@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("room", "Room", "Real walls around your amp", -6.5, newRoom,
+	registerSpace("room", "Room", "Real walls around your amp", -6, newRoom,
 		percentKnob("size", "Size", 0, 30),
 		secondsKnob("decay", "Decay", 0.1, 3, 0.5),
 		percentKnob("walls", "Hard walls", 0, 40),
-		percentKnob("balance", "Early to late", 0, 40),
+		percentKnob("balance", "Early to late", 0, 55),
 		percentKnob("diffusion", "Diffusion", 0, 50),
-		preDelayKnob(0), lowKnob(150), highKnob(8000, 4500), mixKnob(68))
+		preDelayKnob(0), lowKnob(150), highKnob(8000, 4000), mixKnob(70))
 }
 
 // A room is heard by its walls: single reflections first, from another place
@@ -30,7 +30,7 @@ func newRoom() space {
 
 // color is what stands between wooden walls that are so near.
 func (r *room) color() [2]signal.Curve {
-	return [2]signal.Curve{signal.Bell.At(250, 1.6, 7), signal.Bell.At(480, 2, 8)}
+	return [2]signal.Curve{signal.Bell.At(250, 1.6, 7), signal.Bell.At(480, 1.6, 7)}
 }
 
 func (r *room) play(left, right, knobs []float32, _ *Context) {

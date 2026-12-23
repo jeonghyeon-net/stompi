@@ -150,7 +150,7 @@ func TestReverbIsWide(t *testing.T) {
 func TestReverbIsDense(t *testing.T) {
 	for _, name := range []string{"reverb", "room", "plate", "church", "shimmer", "bloom", "pulse-reverb", "ducked-reverb",
 		"slap-room", "choir-reverb", "fuzz-reverb", "melting-reverb", "snowfall"} {
-		samples, _ := tailOf(name, click(3), knobsOf(Find(name), map[string]float32{"decay": 3, "slap": 0, "again": 0, "flakes": 0, "depth": 0, "rise": 0.1, "balance": 100, "pre-delay": 0}))
+		samples, _ := tailOf(name, click(3), knobsOf(Find(name), map[string]float32{"decay": 3, "slap": 0, "again": 0, "flakes": 0, "depth": 0, "rise": 0.1, "balance": 100, "pre-delay": 0, "low": 30, "high": 12000}))
 		// normalized echo density of Abel and Huang: the share of frames
 		// further than a deviation from 0 in a window, against a Gaussian's
 		const window = Rate / 50

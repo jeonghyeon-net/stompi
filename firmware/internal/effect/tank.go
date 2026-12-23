@@ -235,14 +235,20 @@ func (e *crowd) write(left, right []float32, again float32) {
 // play turns left and right into the echoes, each as loud as the shape has it at its
 // part of the time, from 0 to 1.
 func (e *crowd) play(left, right []float32, shape func(at float32) float32) {
+	clear(left)
+	clear(right)
+	e.add(left, right, 0, 1, shape)
+}
+
+// add adds the echoes from one part of the time to another to left and right.
+func (e *crowd) add(left, right []float32, from, to float32, shape func(at float32) float32) {
 	next := curve(e.fade)
 	for side, out := range [2][]float32{left, right} {
-		clear(out)
 		for i, at := range e.at[side] {
-			gain := e.sign[side][i] * shape(at)
-			if gain == 0 {
+			if at < from || at >= to {
 				continue
 			}
+			gain := e.sign[side][i] * shape(at)
 			e.in[side].Tap(out, int(at*float32(e.from)), (1-next)*gain)
 			if next > 0 {
 				e.in[side].Tap(out, int(at*float32(e.to)), next*gain)
