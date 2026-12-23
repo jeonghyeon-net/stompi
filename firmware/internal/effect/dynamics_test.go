@@ -580,6 +580,10 @@ func TestTilt(t *testing.T) {
 			t.Errorf("%v Hz: %.2f dB, not %v", test.frequency, got, test.want)
 		}
 	}
+	in := guitar(2, 110, 164.8, 329.6)
+	if top := peak(run(t, "tilt", in, 120, map[string]float32{"tilt": 11, "high": 9, "air": 18})); top > 0.89 {
+		t.Errorf("hard picks reach %.1f dB with all its highs up", 20*math.Log10(top))
+	}
 }
 
 // Hum and its harmonics go, a note between them stays, and nothing rings.

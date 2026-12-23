@@ -10,18 +10,18 @@ func init() {
 		About: "One knob from dark to bright",
 		New:   func() Block { return &tilt{} },
 		Parameters: []Parameter{
-			decibels("tilt", "Tilt", -11, 11, 7),
+			decibels("tilt", "Tilt", -11, 11, 8),
 			{Name: "pivot", Title: "Pivot", Unit: "Hz", Min: 100, Max: 5000, Default: 650, Log: true},
 			decibels("low", "Low shelf", -15, 15, 0),
 			decibels("high", "High shelf", -9, 9, -3),
 			decibels("air", "Air", 0, 18, 3),
-			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 3, Default: 1.2},
+			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 3, Default: 2.5},
 		}})
 }
 
 // tilt leans the whole sound towards its lows or its highs about a pivot,
 // and has a shelf at either end and a wide one above for air. All of it stays about
-// as loud, and leaves room above for picks.
+// as loud, and the hardest picks, which highs would let jump out, bend before full scale.
 type tilt struct {
 	lean           tilter
 	low, high, air section
@@ -43,6 +43,18 @@ func (t *tilt) Process(samples, knobs []float32, _ *Context) {
 		samples[i] = t.lean.process(samples[i]) * t.level.next(level)
 	}
 	filtered(samples, &t.low, &t.high, &t.air)
+	for i, v := range samples {
+		samples[i] = picked(v)
+	}
+}
+
+// picked leaves a sample as it is up to a fifth of full scale, and bends it from there
+// towards three fifths.
+func picked(sample float32) float32 {
+	if size := max(sample, -sample); size > 0.2 {
+		return sample / size * (0.2 + 0.4*signal.Tanh(2.5*(size-0.2)))
+	}
+	return sample
 }
 
 // leaned returns the gain of a tilter at a frequency, in dB.
