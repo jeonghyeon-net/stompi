@@ -65,6 +65,18 @@ func TestListen(t *testing.T) {
 	}
 }
 
+// Failures that come now and then do not add up.
+func TestFailuresInBetween(t *testing.T) {
+	port := &port{gone: make(chan struct{})}
+	for range patience + 1 {
+		port.messages = append(port.messages, nil, []byte{0xc0, 1})
+	}
+	rig := &record{}
+	if listen(port, port.gone, &proto.Controller{Id: "usb 0-1"}, rig); len(rig.lines) != patience+3 {
+		t.Errorf("the rig was told %d things", len(rig.lines))
+	}
+}
+
 type broken struct{}
 
 func (broken) Receive() (int, []byte, error) { return 0, nil, errors.New("broken") }

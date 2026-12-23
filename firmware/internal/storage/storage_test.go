@@ -108,7 +108,14 @@ func start(t *testing.T, card *card, files map[string][]byte) (*Storage, error) 
 	check(t, storage, storage.Files(), files)
 	err = storage.Grow()
 	if err == nil {
-		err = storage.Move(func(moved Files) { check(t, storage, moved, files) })
+		used := storage.tones == nil
+		err = storage.Move(func(moved Files) {
+			used = moved.FS == storage.tones
+			check(t, storage, moved, files)
+		})
+		if err == nil && !used {
+			t.Error("the pedal goes on with the files that were removed")
+		}
 	}
 	return storage, err
 }

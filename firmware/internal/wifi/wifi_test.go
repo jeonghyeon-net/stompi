@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/jeonghyeon-net/go-raspi5/kv"
@@ -71,7 +72,7 @@ func TestWifi(t *testing.T) {
 		return err
 	}
 	w, router := start()
-	if found, err := w.Scan(background, &emptypb.Empty{}); err != nil || len(found.Names) != 1 {
+	if found, err := w.Scan(background, &emptypb.Empty{}); err != nil || !slices.Equal(found.Names, []string{"Home"}) {
 		t.Errorf("found %v, %v", found, err)
 	}
 	if err := join(w, "Home", "password"); err != nil {
