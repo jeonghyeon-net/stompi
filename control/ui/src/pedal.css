@@ -98,6 +98,20 @@
   vertical-align: 1px;
 }
 
+/* What a foot did to the volume */
+.turned small {
+  font-variant-numeric: tabular-nums;
+}
+
+.turned .pill[inert] {
+  visibility: hidden;
+}
+
+/* Its end comes free of the line that says that nothing is heard, whether that is there or not. */
+.pedal > main:has(> .turned) {
+  padding-bottom: 80px;
+}
+
 /* The power, which has more to say, and one beside it. Three under them */
 .vitals {
   grid-auto-flow: row;

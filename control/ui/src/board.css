@@ -1,5 +1,5 @@
 /* As high for every name */
-.board header {
+.board header:not(.heading) {
   height: calc(66px + var(--top));
   padding: calc(6px + var(--top)) var(--edge) 2px;
 }
@@ -72,8 +72,14 @@
 }
 
 /* Where a message lies */
-body:has(.toast) .hint:not(:has(> .whole-chain)) {
+body:has(.toast) .hint:not(.lower, :has(> .whole-chain)) {
   visibility: hidden;
+}
+
+@media (width < 700px) {
+  body:has(.toast) .whole-chain {
+    visibility: hidden;
+  }
 }
 
 /* Another preset is on its way, or a block is in the hand. */
@@ -85,89 +91,6 @@ body:has(.toast) .hint:not(:has(> .whole-chain)) {
 .save.lit {
   background: var(--accent);
   color: var(--ink);
-}
-
-/* The board while the feet play. */
-
-/* As high for every name, so that nothing moves under the foot */
-.board header.live {
-  height: calc(4.8em + var(--top));
-  padding-block: var(--top) 0;
-  gap: 16px;
-}
-
-.played {
-  --most: var(--display);
-  --least: var(--headline);
-  flex: 1;
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-}
-
-.played > div {
-  position: relative;
-  overflow-x: clip;
-  flex: 1;
-}
-
-.played :is(b, h1, span) {
-  font-size: var(--most);
-  font-weight: 600;
-  line-height: 1.15;
-}
-
-/* With room for what reaches below the line */
-.played h1 {
-  margin-block: -0.1em;
-  padding-block: 0.1em;
-  font-size: max(var(--least), var(--fit) * var(--most));
-}
-
-.played .whole {
-  position: absolute;
-  visibility: hidden;
-  white-space: nowrap;
-}
-
-.played b {
-  display: block;
-  font-variant-numeric: tabular-nums;
-}
-
-.played :is(b, small) {
-  color: var(--accent);
-}
-
-.played small {
-  display: block;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-/* It keeps its room. */
-.played .saved {
-  visibility: hidden;
-}
-
-.live > .pill {
-  padding: 0 14px 0 10px;
-  font-size: var(--small);
-  line-height: 1.15;
-  text-align: left;
-}
-
-.live > .late {
-  padding: 0 16px;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  background: var(--danger);
-  color: #1c0503;
-}
-
-.live > .bypassed span span {
-  display: block;
 }
 
 /* Here a message has its place, between the last names and the buttons. It is always kept free. */
@@ -443,42 +366,19 @@ body:has(.toast) .hint:not(:has(> .whole-chain)) {
   justify-content: safe center;
 }
 
-@media (width < 360px) {
-  .board header.live {
-    gap: 8px;
-  }
-
-  .live > .pill {
-    padding: 0 12px;
-  }
-
-  .live > .bypassed .icon {
-    display: none;
-  }
-}
-
 /* A small phone keeps its room for the chain. */
 @media (width < 700px) and (height < 640px) {
   .hint {
-    height: 36px;
+    height: 40px;
   }
 
-  .board header:not(.live) {
+  .board header:not(.heading) {
     height: calc(54px + var(--top));
     padding-block: var(--top) 0;
   }
 
-  .board header.live {
-    height: calc(4em + var(--top));
-  }
-
   .preset-name .long {
     font-size: var(--body);
-  }
-
-  .played {
-    --most: var(--headline);
-    --least: var(--title);
   }
 
   .dock {
@@ -540,7 +440,7 @@ body:has(.toast) .hint:not(:has(> .whole-chain)) {
     grid-area: chain-start / 1 / panel-end / -1;
   }
 
-  .board > header:not(.live) {
+  .board > header:not(.heading) {
     display: contents;
   }
 
@@ -631,9 +531,8 @@ body:has(.toast) .hint:not(:has(> .whole-chain)) {
       "tools" auto / 1fr;
   }
 
-  .board > header.live {
+  .board > .heading {
     grid-area: name;
-    margin-top: 12px;
   }
 
   .dock.live {
@@ -691,18 +590,6 @@ body:has(.toast) .hint:not(:has(> .whole-chain)) {
   .dock.live .tempo i {
     width: 14px;
     height: 14px;
-  }
-
-  .board header.live {
-    height: calc(6em + var(--top));
-  }
-
-  .played {
-    --most: clamp(40px, 5cqw, 64px);
-  }
-
-  .played small {
-    font-size: var(--strong);
   }
 
   .starters {

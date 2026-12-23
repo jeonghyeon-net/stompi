@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { Bar } from "./controls";
-import { known, setWiring, stage } from "./feet";
+import { afoot, known, setWiring, stage } from "./feet";
 import type { DebugReport } from "./gen/debug_pb";
 import { Icon } from "./icons";
 import { joining, setJoining } from "./layers";
@@ -21,7 +21,7 @@ import {
   wifi,
   wifiState,
 } from "./state";
-import { softly, turnUp, volume } from "./volume";
+import { quiet, softly, turnUp, volume } from "./volume";
 import "./pedal.css";
 
 const decibels = { unit: "dB", min: -24, max: 24, defaultValue: 0, log: false, choices: [] };
@@ -39,7 +39,7 @@ export function Levels() {
   );
   return (
     <>
-      <Turned silent />
+      <Turned />
       <div class="controls">
         <For each={["input", "output"] as const}>
           {(name) => (
@@ -155,7 +155,7 @@ export function Pedal() {
               bad={(report()?.faults ?? 0n) > 0n}
             />
           </dl>
-          <Turned />
+          <Turned silent />
           <div class="box">
             <Show when={stage()}>
               <Entry
@@ -203,12 +203,15 @@ export function Pedal() {
   );
 }
 
-/** What a foot did to the volume, and the way back. When all is silent, a line lies over the pages that says so. */
+/**
+ * What a foot did to the volume, and the way back. It has its place for as long as there is a controller, so that
+ * nothing moves when a foot does. Where a line over the page says already that all is silent, that has the button.
+ */
 const Turned = (properties: { silent?: boolean }) => (
-  <Show when={(properties.silent || volume() > 0) && softly()}>
+  <Show when={afoot() || softly()}>
     <div class="box turned">
-      <Row picture={<Icon name="sound" />} title={`${softly()} by foot`}>
-        <button type="button" class="pill" onClick={turnUp}>
+      <Row picture={<Icon name="sound" />} title="Volume by foot" lines={[<span>{percent(volume())}</span>]}>
+        <button type="button" class="pill" inert={!softly() || (properties.silent && quiet())} onClick={turnUp}>
           Full volume
         </button>
       </Row>

@@ -236,9 +236,14 @@ export function sideways(row: HTMLElement) {
   });
 }
 
-/** A name begins no line with a dash, and none begins with the number of a model. */
+/** A name begins no line with a dash nor with the number of a model, and a number at its end is never alone on one. */
 export const bound = <Text,>(text: Text) =>
-  typeof text === "string" ? text.replaceAll(" - ", "\u00a0- ").replace(/\b-(?=\d)/g, "\u2060-\u2060") : text;
+  typeof text === "string"
+    ? text
+        .replaceAll(" - ", "\u00a0- ")
+        .replace(/\b-(?=\d)/g, "\u2060-\u2060")
+        .replace(/ (?=\d+$)/, "\u00a0")
+    : text;
 
 /**
  * A page over the others, or beside them where there is room: the way back, its name once the large one is under the

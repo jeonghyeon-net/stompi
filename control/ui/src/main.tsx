@@ -31,8 +31,10 @@ function Toast() {
   let whole!: HTMLDivElement;
   farewell(() => whole);
   const now = untrack(toast);
+  /** Whether it is about something that happened while a panel lay over the page. */
+  const fresh = !!document.querySelector(".scrim:not(.leaving, .menu)");
   return (
-    <div class="toast" ref={whole}>
+    <div class="toast" classList={{ fresh }} ref={whole}>
       {now?.text}
       <Show when={now?.run}>
         {(run) => (

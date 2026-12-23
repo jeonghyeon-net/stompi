@@ -251,6 +251,31 @@ export const switches = () => everySwitch.slice(0, count());
 export const pedals = () =>
   everyPedal.filter((slot) => slot.number < 2 || !!said(slot).here || !!said(slot).everywhere || !!taught(slot));
 
+/** Where the blocks are that have a switch without being told. */
+const seats = () =>
+  new Map(
+    switches().flatMap((slot) => {
+      const { what, where } = doing(slot);
+      return where === "usual" && what ? [[what.targets[0].block, slot] as const] : [];
+    }),
+  );
+/** Does something to a switch, and says which blocks have another one since: "Spring is on switch 3 now". */
+export function reseat(go: () => unknown) {
+  const before = seats();
+  go();
+  const all = switches().filter((slot) => doing(slot).where === "usual");
+  const after = seats();
+  return [...before].flatMap(([block, was]) => {
+    const now = after.get(block);
+    const told = switches().some(
+      (slot) => !all.includes(slot) && doing(slot).what?.targets.some((one) => one.block === block),
+    );
+    if (now === was || told) return [];
+    const title = called(blockOf({ action: Action.BLOCK, block }));
+    return title ? [now ? `${title} is on ${slotName(now).toLowerCase()} now.` : `${title} has no switch now.`] : [];
+  });
+}
+
 /** A block, or a knob of it, that somebody wants under the foot. */
 export type Thing = { block: Block; knob?: number };
 /** The switches and the pedals that the player put it on. */

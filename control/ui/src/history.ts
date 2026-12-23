@@ -68,9 +68,9 @@ export function doing(go: () => Promise<Ways | false | undefined>): Step & { don
   return Object.assign(step, { done });
 }
 
-const both = (one: Go, other: Go) => () => {
-  one();
-  other();
+const both = (one: Go, other: Go) => async () => {
+  await one();
+  await other();
 };
 /** A knob that turns is one step for as long as the hand is on it, and so are two that a finger turns at once. */
 export function noteTurn(block: number, part: number, back: Go, again: Go) {

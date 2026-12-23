@@ -31,24 +31,14 @@
   pointer-events: none;
 }
 
-body:has(.board) .hint:has(.scenes):has(.chip) {
+.hint:has(> .scenes) {
   grid-template-columns: minmax(0, 1fr);
-  visibility: visible;
 }
 
-/* With one scene, how to move a block stands beside the way to more of them. */
-body:has(.board) .hint:has(.scenes):has(.way) {
-  grid-template-columns: auto auto;
-  align-items: center;
-}
-
+/* How a block is moved, beside them */
 .way {
-  padding-left: var(--edge);
+  padding: 0 var(--edge) 0 4px;
   text-wrap: balance;
-}
-
-body:has(.toast) .way {
-  visibility: hidden;
 }
 
 /* A chain that is longer than the board goes on under it. */
@@ -56,40 +46,58 @@ body:has(.toast) .way {
   z-index: 1;
 }
 
-/* A message lies above them. */
-body:has(.board .scenes) {
-  --above: 48px;
-}
-
 .editor .scenes {
   margin-bottom: 4px;
 }
 
+/* On a phone they have a line of their own, and what is said has the one above. Both are always kept free. */
+@media (width < 700px) {
+  .board:not(:has(> .dock.live)) > .hint {
+    height: 36px;
+  }
+
+  .board:not(:has(> .dock.live)) > .hint.lower {
+    height: var(--touch);
+  }
+
+  /* Without scenes, what is said stands right above the buttons. */
+  .hint:has(+ .lower:empty) {
+    translate: 0 var(--touch);
+  }
+
+  body:has(.board > .lower > *) {
+    --above: 45px;
+  }
+}
+
 @media (width < 700px) and (height < 640px) {
-  body:has(.board .scenes) .toast {
-    padding-block: 2px;
-    line-height: 1.15;
+  .board:not(:has(> .dock.live)) > .hint {
+    height: 32px;
+  }
+
+  .board:not(:has(> .dock.live)) > .hint.lower {
+    height: 40px;
+  }
+
+  .hint:has(+ .lower:empty) {
+    translate: 0 40px;
+  }
+
+  body:has(.board > .lower > *) {
+    --above: 40px;
   }
 }
 
 @media (height < 640px) {
-  .hint:has(.scenes) {
-    height: 40px;
-  }
-
   .scenes .chip {
     min-height: 40px;
     border-width: 2px 0;
   }
 }
 
-/* A message has the right half of their line, and they never move for it. */
+/* A message has the right half of their line, and they never move for it: the first one stands where the way to it did. */
 @media (width >= 700px) {
-  body:has(.board .scenes) {
-    --above: 0px;
-  }
-
-  .board:has(> .dock:not(.live)) > .hint:has(.scenes) {
+  .board:has(> .dock:not(.live)) > .hint:has(> .scenes) {
     justify-content: start;
   }
 
@@ -98,14 +106,26 @@ body:has(.board .scenes) {
     margin-bottom: -2px;
   }
 
+  .hint:has(> .way) {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    text-align: left;
+  }
+
   body:has(.board .scenes) .toast {
     right: var(--edge);
     max-width: min(420px, 50vw - 100px);
     margin-right: 0;
   }
 
-  body:has(.board):has(.toast) .hint:has(.scenes) {
+  body:has(.board):has(.toast:not(.hushed)) .hint:has(> .scenes):not(:has(> .way)) {
     padding-right: calc(min(420px, 50vw - 100px) + 12px);
+  }
+}
+
+@media (700px <= width < 1000px) {
+  body:has(.toast) .way {
+    visibility: hidden;
   }
 }
 

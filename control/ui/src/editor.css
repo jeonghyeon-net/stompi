@@ -4,6 +4,15 @@
   overflow-x: hidden;
 }
 
+/* A line for messages, which cover no knob */
+.editor > main {
+  margin-bottom: 38px;
+}
+
+.editor > main.more {
+  mask-image: linear-gradient(#000 calc(100% - 24px), transparent);
+}
+
 .editor > header {
   --tools: 2;
 

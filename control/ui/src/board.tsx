@@ -21,6 +21,7 @@ import { afoot, severalScenes } from "./feet";
 import { ready, Strip } from "./gear";
 import { type Block, BlockSchema } from "./gen/rig_pb";
 import { Grid } from "./grid";
+import { Heading } from "./heading";
 import { repeatable, stepAgain } from "./history";
 import { Icon } from "./icons";
 import { broad, covering, layer, live, mouse, setLive, setTab, setTuning, stayAwake, tab, wide } from "./layers";
@@ -28,7 +29,7 @@ import { cased, faces } from "./look";
 import { blockMenu } from "./menu";
 import { speakerCabinet, starters } from "./names";
 import { Away, PedalSheet, Undo } from "./parts";
-import { Bypassed, Levels, levels } from "./pedal";
+import { Levels, levels } from "./pedal";
 import { Picker } from "./picker";
 import { power, tooMuch } from "./power";
 import { loading, near, next, playing, save, saveNow, step } from "./presets";
@@ -208,7 +209,7 @@ export function Board() {
           }
         >
           <Show when={live()} fallback={<Head />}>
-            <Live />
+            <Heading />
           </Show>
           <Show when={chain.length || coming()} fallback={<Empty />}>
             <Grid
@@ -218,11 +219,11 @@ export function Board() {
               feet={
                 (severalScenes() || (afoot() && !live()) || (wide() && !live() && quiet())) && (
                   <>
-                    <Show when={way() && !severalScenes()}>
-                      <span class="way">{way()}</span>
-                    </Show>
                     <Show when={severalScenes() || (afoot() && !live())}>
                       <Scenes plain={live()} />
+                    </Show>
+                    <Show when={wide() && way() && !severalScenes()}>
+                      <span class="way">{way()}</span>
                     </Show>
                     <Show when={wide() && !live()}>
                       <Silence inline />
@@ -363,72 +364,6 @@ function Playing() {
   stayAwake();
   layer(() => setLive(false));
   return null;
-}
-
-/** The preset, to read from afar while the feet play. */
-function Live() {
-  const tooLate = () => rigState()?.late && chain.length > 0;
-  const [fit, setFit] = createSignal(1);
-  /** As large as the room allows, on one line. */
-  const Name = () => {
-    let name!: HTMLHeadingElement;
-    let sample!: HTMLSpanElement;
-    onMount(() => {
-      const measure = () => setFit(Math.min(1, name.clientWidth / (sample.offsetWidth + 1)));
-      createEffect(on(() => presetName(playing()), measure));
-      const watch = new ResizeObserver(() => requestAnimationFrame(measure));
-      watch.observe(name);
-      watch.observe(sample);
-      onCleanup(() => watch.disconnect());
-    });
-    return (
-      <>
-        <h1 class="short" ref={name}>
-          {presetName(playing())}
-        </h1>
-        <span class="whole" ref={sample} aria-hidden="true">
-          {presetName(playing())}
-        </span>
-      </>
-    );
-  };
-  return (
-    // always as high, so that nothing moves under the foot
-    <header class="live" aria-live="polite">
-      <div class="played" style={{ "--fit": fit() }}>
-        <Show when={playing() >= 0}>
-          <b>{playing() + 1}</b>
-        </Show>
-        <div>
-          <Name />
-          <small
-            classList={{
-              saved:
-                next() === undefined
-                  ? playing() >= 0
-                    ? !rigState()?.changed
-                    : !chain.length
-                  : loading() === undefined,
-            }}
-          >
-            {loading() !== undefined ? "Loading…" : playing() >= 0 ? "Edited" : "Not saved yet"}
-          </small>
-        </div>
-      </div>
-      <Show
-        when={soundState()?.bypass}
-        fallback={
-          <Show when={tooLate()}>
-            <p class="pill late">
-              <For each={tooMuch.split(/(?<=:) /)}>{(part) => <span>{part} </span>}</For>
-            </p>
-          </Show>
-        }
-      >
-        <Bypassed />
-      </Show>
-    </header>
-  );
 }
 
 const Steps = () => (

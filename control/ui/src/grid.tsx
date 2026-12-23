@@ -39,10 +39,12 @@ export function Grid(properties: {
   choose: (block: Block) => void;
   menu: (block: Block) => Action[];
   hint?: JSX.Element; // below the chain
-  feet?: JSX.Element; // instead of it, or below the whole of a long chain
+  feet?: JSX.Element; // instead of it, or below it on a phone and below the whole of a long chain
 }) {
   /** Whether the page has the controls of a block below the chain. */
   const shared = () => wide() && !live();
+  /** Whether both lines below it are there for good, so that no gear changes its size when one of them is needed. */
+  const lined = () => !wide() && !live();
   const [room, setRoom] = createSignal({ width: 0, height: 0, line: 13 }); // more with large text
   const [seen, setSeen] = createSignal({ top: 0, height: 0 }); // of the chain
   let area!: HTMLDivElement;
@@ -441,15 +443,15 @@ export function Grid(properties: {
       <Show
         when={longer()}
         fallback={
-          <Show when={!properties.feet || moving()}>
+          <Show when={lined() || !properties.feet || moving()}>
             <p class="hint">{moving() ? shared() && !below() && "Drag down to remove" : properties.hint}</p>
           </Show>
         }
       >
         <Whole />
       </Show>
-      <Show when={properties.feet && !moving()}>
-        <div class="hint">{properties.feet}</div>
+      <Show when={lined() || (properties.feet && !moving())}>
+        <div class="hint lower">{!moving() && properties.feet}</div>
       </Show>
       <Show when={moving() && (below() || !shared())}>
         <div class="bin" classList={{ aimed: sorting.out() }} ref={bin}>

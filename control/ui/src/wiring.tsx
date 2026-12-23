@@ -8,7 +8,6 @@ import {
   doing,
   inShort,
   known,
-  modes,
   pedals,
   type Slot,
   setListing,
@@ -25,6 +24,7 @@ import {
   type Found,
   Controller_Input as Input,
   type Learning,
+  Mode,
   Control_Press as Press,
   Learning_Step as Step,
   Target_Action,
@@ -162,7 +162,12 @@ function Arrivals() {
     const { action, number } = now;
     return `${isSwitch() ? slotName({ pedal: false, number }) : told(aim(action, { number })).title} arrived.${more}`;
   };
-  const mode = () => modes.find(([one]) => one === stage()?.mode)?.[1];
+  /** It is a way to try the switches, and still plays. */
+  const careful = {
+    [Mode.PRESET]: "Careful: a switch also loads its preset now.",
+    [Mode.STOMP]: "Careful: a switch also turns its effect on or off now.",
+    [Mode.SCENE]: "Careful: a switch also changes the scene now.",
+  };
   return (
     <>
       {/* a pedal with an older program does not tell what arrives */}
@@ -200,9 +205,9 @@ function Arrivals() {
         }}
       </For>
       <Show when={!stage()?.treads.length && stage()?.presses !== undefined}>
-        <p class="dim">An expression pedal shows up here as soon as it moves.</p>
+        <p class="dim position">An expression pedal shows up here as soon as it moves.</p>
       </Show>
-      <p class="dim">Each does its work as well: the switches are in the mode {mode()}.</p>
+      <p class="dim">{careful[stage()?.mode ?? Mode.PRESET]}</p>
     </>
   );
 }
@@ -250,7 +255,8 @@ export function Controllers() {
                   title={one().name || ways[one().input]}
                   lines={[
                     <>
-                      {ways[one().input]} ·{" "}
+                      {/* one without a name is called so already */}
+                      {one().name && one().name !== ways[one().input] && `${ways[one().input]} · `}
                       <span classList={{ joined: one().connected }}>
                         {one().connected ? "Connected" : one().id === coming() ? "Connecting…" : "Not here now"}
                       </span>

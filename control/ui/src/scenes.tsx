@@ -1,7 +1,7 @@
 import { createEffect, createRoot, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { footed, mostScenes, said, scenes, severalScenes, slotName, stage, switches, tread } from "./feet";
 import { Target_Action } from "./gen/controllers_pb";
-import { note } from "./history";
+import { doing, note } from "./history";
 import { Icon } from "./icons";
 import { sideways } from "./layers";
 import { type Action, askOf, Chip, name } from "./parts";
@@ -19,9 +19,10 @@ const [wanted, setWanted] = createSignal<number>();
 export const playing = () => wanted() ?? stage()?.scene ?? 0;
 export async function choose(number: number) {
   setWanted(number);
-  await tread({ action: Target_Action.CHOOSE_SCENE, number });
+  const done = await tread({ action: Target_Action.CHOOSE_SCENE, number });
   if (stage()?.scene === number) setWanted();
   else setTimeout(() => setWanted((now) => (now === number ? undefined : now)), 1000);
+  return done;
 }
 
 /** The change of a place, if the scenes are still those that it was made for. */
@@ -52,18 +53,16 @@ async function move(from: number, to: number) {
   );
 }
 
-/** A copy of a scene, which plays then. */
+/** A copy of a scene, which plays then. Without it, the one that played before does so again. */
 async function copy(from: number, place: number, title: string) {
-  const before = scenes();
-  const go = () => arrange(now().toSpliced(place, 0, { from, name: title }));
-  if (!(await go())) return;
+  const [before, was] = [scenes(), playing()];
   const after = before.toSpliced(place, 0, title);
-  note(
-    still(after, () => arrange(now().toSpliced(place, 1))),
-    still(before, go),
-  );
-  await choose(place);
-  say(`“${title}” is a copy of “${before[from]}”.`, () => rename(place), "Name it");
+  const go = async () => (await arrange(now().toSpliced(place, 0, { from, name: title }))) && (await choose(place));
+  const back = async () => (await choose(was < place ? was : was + 1)) && (await arrange(now().toSpliced(place, 1)));
+  const { done } = doing(async () => (await go()) && { back: still(after, back), again: still(before, go) });
+  if (!(await done)) return;
+  const all = () => [rigState()?.preset, ...scenes()].join();
+  say(`“${title}” is a copy of “${before[from]}”.`, () => rename(place), "Name it", all);
 }
 export const room = () => !!stage() && scenes().length < mostScenes;
 /** That is where the player is: the new scene begins like the one that plays. */
@@ -166,7 +165,7 @@ export function Scenes(properties: { plain?: boolean }) {
   );
 }
 
-let shared: { message: ReturnType<typeof toast>; key: string } | undefined;
+let shared: { message: ReturnType<typeof toast>; key: string; time: number } | undefined;
 createRoot(() => {
   // once for each preset
   createEffect(
@@ -177,6 +176,12 @@ createRoot(() => {
       },
     ),
   );
+  // or again, if another scene came before anybody could read it
+  createEffect(
+    on(playing, () => {
+      if (shared && performance.now() - shared.time < 4000) shared = undefined;
+    }),
+  );
   /** Somebody who turns a knob while the chorus plays may think that it is only for the chorus. */
   createEffect(
     on(handled, (now) => {
@@ -184,8 +189,10 @@ createRoot(() => {
       const key = `${now.hold.block} ${now.hold.parameter}`;
       if (shared) return shared.key === key && shared.message === toast() ? linger() : undefined;
       if (differs(now.hold)) return;
-      say("Changed in all scenes.", () => part(now.hold, now.was), "Only in this scene");
-      shared = { message: toast(), key };
+      // it is about the scene in which the knob was turned, and goes with that
+      const here = () => [rigState()?.preset, playing(), ...scenes()].join();
+      say("Changed in all scenes.", () => part(now.hold, now.was), "Only in this scene", here);
+      shared = { message: toast(), key, time: performance.now() };
     }),
   );
 });

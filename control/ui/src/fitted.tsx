@@ -1,4 +1,4 @@
-import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, on, onCleanup, onMount, Show } from "solid-js";
 import { bound } from "./layers";
 
 type Part = { best: number; set: (size: number) => void };
@@ -39,7 +39,6 @@ export function Fitted(properties: {
   let place!: HTMLSpanElement;
   let whole!: HTMLSpanElement;
   let text!: HTMLSpanElement;
-  const [cut, setCut] = createSignal(false);
   const set = (size: number) => {
     whole.style.fontSize = `${size}px`;
     const { lineHeight } = getComputedStyle(text);
@@ -50,23 +49,24 @@ export function Fitted(properties: {
   const fit = () => {
     const [width, height] = [place.clientWidth, place.clientHeight];
     if (!width || !height) return;
-    setCut(false);
+    text.classList.remove("cut");
     // a short name is not much larger than the others
     const sizes = properties.text ? properties.sizes.filter((size) => size < width * 0.3) : [];
     part.best =
       sizes.find((size) => {
         whole.style.fontSize = `${size}px`;
-        return whole.scrollWidth <= width && whole.offsetHeight <= height;
+        return whole.scrollWidth <= whole.clientWidth && whole.offsetHeight <= height;
       }) ?? 0;
     if (sizes.length && !part.best) {
       part.best = sizes[sizes.length - 1];
-      setCut(true);
+      text.classList.add("cut");
     }
     if (properties.rank) properties.rank.soon();
     else if (part.best) set(part.best);
   };
   onMount(() => {
-    createEffect(on(() => [properties.text, properties.before, properties.sizes], fit));
+    // once the page has them
+    createEffect(on([() => properties.text, () => properties.before], () => queueMicrotask(fit)));
     const watch = new ResizeObserver(fit);
     watch.observe(place);
     onCleanup(() => watch.disconnect());
@@ -78,9 +78,7 @@ export function Fitted(properties: {
         <Show when={properties.before}>
           <b>{properties.before}</b>
         </Show>
-        <span classList={{ cut: cut() }} ref={text}>
-          {bound(properties.text)}
-        </span>
+        <span ref={text}>{bound(properties.text)}</span>
       </span>
     </span>
   );

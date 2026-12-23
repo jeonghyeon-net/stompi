@@ -32,7 +32,6 @@ import { holding } from "./sorting";
 import { kind, rigState, soundState } from "./state";
 import { choose, coming, duplicate, going, remove, setPicking } from "./store";
 import { chain, flip, type Hold, knob, stepping, syncing, value } from "./turn";
-import { Silence } from "./volume";
 import "./editor.css";
 
 /** The sizes of knobs: the largest that fit are taken. A page that scrolls anyway does not have to save room. */
@@ -260,6 +259,13 @@ export function Panel(properties: { block: Block; still: boolean; there: (panel:
   );
 }
 
+/** Tells the styles how high the foot of the page is: a message lies above it. */
+function above(foot: HTMLElement) {
+  const watch = new ResizeObserver(() => document.body.style.setProperty("--foot", `${foot.offsetHeight + 1}px`));
+  watch.observe(foot);
+  onCleanup(() => watch.disconnect());
+}
+
 /** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
 export function Editor(properties: { block: Block; close: () => void; choose: (id: number) => void }) {
   let strip!: HTMLDivElement;
@@ -305,8 +311,7 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
         </>
       }
       foot={
-        <footer>
-          <Silence inline />
+        <footer ref={above}>
           <Show when={severalScenes()}>
             <Scenes />
           </Show>

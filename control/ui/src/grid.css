@@ -238,12 +238,13 @@
 }
 
 /* The one that is set below the board */
-.now::after {
+.whole-chain > .now::after {
   content: "";
   position: absolute;
   inset: -3px -1px;
   border: 1.5px solid var(--accent);
   border-radius: 4px;
+  pointer-events: none;
 }
 
 /* The whole of a chain that is longer than the board, and a frame around what is in sight */

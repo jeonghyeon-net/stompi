@@ -1,0 +1,183 @@
+/* What plays, to be read from afar: the name, and under it a line for its state, in which messages lie. */
+.heading {
+  --line: 34px;
+  flex: none;
+  height: calc(88px + var(--top));
+  padding: calc(6px + var(--top)) var(--edge) 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) var(--line) / minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 0 12px;
+}
+
+.heading h1 {
+  display: grid;
+  min-height: 0;
+}
+
+.plays {
+  --lines: 1;
+  grid-area: 2 / 1 / auto / -1;
+  color: var(--accent);
+  font-weight: 500;
+  line-height: var(--line);
+}
+
+.heading > .pill {
+  align-self: center;
+  max-width: 46cqw;
+  min-height: 0;
+  height: min(100%, 48px);
+  padding: 0 14px 0 10px;
+  font-size: var(--small);
+  line-height: 1.15;
+  text-align: left;
+}
+
+/* A finger reaches it a little beside it too. */
+.heading > .pill {
+  position: relative;
+}
+
+.heading > .pill::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+.heading > .bypassed span span {
+  display: block;
+}
+
+.heading > .late {
+  padding-left: 14px;
+  background: var(--danger);
+  color: #1c0503;
+}
+
+/* A text that fills its place, with room for what the letters have above and below their line */
+.fitted {
+  display: grid;
+  align-items: center;
+  min-height: 0;
+  overflow: hidden;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.fitted > span {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+  margin-right: 0.15em; /* some air at the end of the line */
+  padding-block: 0.06em 0.16em;
+}
+
+.fitted > span > span {
+  flex: 1;
+  text-wrap: balance;
+}
+
+.fitted > span > .cut {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 1);
+}
+
+.fitted b {
+  color: var(--accent);
+  font-weight: inherit;
+}
+
+/* A message covers nothing that one plays with. */
+body:has(.heading):where(:not(:has(.tuner))) .toast {
+  top: var(--middle);
+  right: var(--to);
+  bottom: auto;
+  left: var(--from);
+  min-height: 34px;
+  margin-left: 0;
+  padding-block: 1px;
+  font-size: var(--small);
+  line-height: 1.15;
+  translate: 0 -50%;
+}
+
+body:has(.heading) .toast.hushed {
+  display: none;
+}
+
+@media (width < 700px) {
+  body:has(.heading):has(.toast:not(.hushed)) .plays {
+    visibility: hidden;
+  }
+
+  .heading > .pill .icon {
+    display: none;
+  }
+
+  .heading > .bypassed {
+    padding-left: 14px;
+  }
+}
+
+/* A phone that lies has room for one of them. */
+@media (height < 560px) {
+  body:has(.heading):has(.toast:not(.hushed)) .plays {
+    visibility: hidden;
+  }
+}
+
+@media (width < 700px) and (height < 640px) {
+  .heading {
+    --line: 32px;
+    height: calc(70px + var(--top));
+    padding-top: calc(4px + var(--top));
+  }
+}
+
+@media (width >= 700px) {
+  .heading {
+    padding-inline: 24px;
+  }
+
+  body:has(.heading):where(:not(:has(.tuner))) .toast {
+    margin: 0 0 0 auto;
+  }
+
+  body:has(.heading):has(.toast:not(.hushed)) .plays {
+    padding-right: 57%;
+  }
+}
+
+@media (width >= 700px) and (height >= 560px) {
+  body:has(.heading):where(:not(:has(.tuner))) .toast {
+    max-width: 56%;
+  }
+
+  .heading {
+    --line: clamp(40px, 6vh, 64px);
+    height: calc(clamp(96px, 15vh, 200px) + var(--top));
+    padding-top: calc(10px + var(--top));
+  }
+
+  .plays {
+    font-size: clamp(20px, 2.4vh, 32px);
+  }
+
+  .heading > .pill {
+    max-width: 38cqw;
+    height: auto;
+    max-height: 100%;
+    padding: 6px 20px;
+    font-size: clamp(15px, 2vh, 30px);
+  }
+
+  body:has(.heading):where(:not(:has(.tuner))) .toast {
+    min-height: min(var(--touch), 6vh);
+    padding-inline: 24px;
+    font-size: clamp(16px, min(2vh, 2vw), 26px);
+  }
+}

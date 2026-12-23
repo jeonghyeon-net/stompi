@@ -966,7 +966,14 @@ main > :has(> .missing) {
   color: var(--background);
   font-weight: 500;
   line-height: 1.3;
+  text-wrap: balance;
   animation: appear var(--in);
+}
+
+@media (width < 360px) {
+  .toast {
+    padding-inline: 12px;
+  }
 }
 
 .toast button {
@@ -998,21 +1005,17 @@ body:has(.whole-chain) .toast:not(.hushed) {
   margin-right: 0;
 }
 
+/* On a phone it is as high as the line that is kept free for it. */
 @media (width < 700px) {
-  body:has(.whole-chain):not(:has(.scrim:not(.leaving, .menu))) .toast:not(.hushed) {
-    top: calc(5px + var(--top));
-    min-height: 56px;
-    right: 92px;
-    bottom: auto;
-    left: 8px;
-    max-width: none;
-    margin-left: 0;
+  body:has(.dock) .toast {
+    padding-block: 1px;
+    line-height: 1.15;
   }
 
-  @media (height < 640px) {
-    body:has(.whole-chain) .toast {
-      min-height: 44px;
-    }
+  body:has(.whole-chain) .toast:not(.hushed) {
+    right: 16px;
+    max-width: none;
+    margin-right: auto;
   }
 
   /* No bar below */
@@ -1020,7 +1023,7 @@ body:has(.whole-chain) .toast:not(.hushed) {
     bottom: calc(16px + var(--bottom));
   }
 
-  body:has(.editor:not(.leaving), .tuner) .toast {
+  body:has(.tuner) .toast {
     top: calc(8px + var(--top));
     bottom: auto;
   }
@@ -1029,6 +1032,7 @@ body:has(.whole-chain) .toast:not(.hushed) {
   body:has(.scrim:not(.leaving, .menu)) .toast {
     top: auto;
     bottom: calc(16px + var(--bottom));
+    translate: none;
   }
 
   /* Clear of the button that closes it */
@@ -1036,24 +1040,22 @@ body:has(.whole-chain) .toast:not(.hushed) {
     right: 60px;
   }
 
-  /* Between the buttons */
+  /* On the page of a block it has a line of its own, above those of the scenes and the chain. */
   body:has(.editor:not(.leaving)):not(:has(.scrim:not(.menu))) .toast {
-    left: 60px;
-    right: 60px;
-    padding: 6px 14px;
+    bottom: var(--foot);
+    padding-block: 1px;
     font-size: var(--small);
-    text-align: center;
-    text-wrap: balance;
+    line-height: 1.15;
   }
 }
 
-/* What can be taken back waits while a panel is open that it would lie on, or under. */
-body:has(.scrim.small:not(.leaving)) .toast:has(button) {
+/* What can be taken back waits while a panel opens that it would lie on, or under. What comes later shows at once. */
+body:has(.scrim.small:not(.leaving)) .toast:not(.fresh):has(button) {
   visibility: hidden;
 }
 
 @media (width < 700px) {
-  body:has(.scrim:not(.leaving)) .toast:has(button) {
+  body:has(.scrim:not(.leaving)) .toast:not(.fresh):has(button) {
     visibility: hidden;
   }
 }

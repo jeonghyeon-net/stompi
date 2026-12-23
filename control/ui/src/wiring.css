@@ -48,7 +48,13 @@
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) 3em;
   align-items: center;
+  align-content: start;
   gap: 8px 12px;
+  min-height: 35px; /* as high before one has moved */
+}
+
+p.position {
+  display: block;
 }
 
 .position > b {

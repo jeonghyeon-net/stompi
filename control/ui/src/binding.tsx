@@ -20,6 +20,7 @@ import {
   mostTargets,
   pedals,
   putting,
+  reseat,
   type Slot,
   said,
   scenes,
@@ -130,6 +131,11 @@ function Binding(properties: { slot: Slot }) {
       now().where === "everywhere" ? { ...said(slot), everywhere: undefined } : { ...said(slot), here: undefined },
     );
   };
+  /** The same, where that may give other blocks another switch. */
+  const arrange = (next: Partial<Deed>) => {
+    const moved = reseat(() => set(next));
+    if (moved.length) tell(moved.join(" "), lastStep());
+  };
   const place = (index: number, next: Partial<Aim>, turned = "") =>
     set({ targets: what().targets.with(index, { ...what().targets[index], ...next }) }, turned);
 
@@ -190,7 +196,7 @@ function Binding(properties: { slot: Slot }) {
               type="button"
               class="tool"
               aria-label={`Without ${told(one()).title}`}
-              onClick={() => set({ targets: what().targets.toSpliced(index, 1) })}
+              onClick={() => arrange({ targets: what().targets.toSpliced(index, 1) })}
             >
               <Icon name="close" />
             </button>
@@ -285,7 +291,7 @@ function Binding(properties: { slot: Slot }) {
           </Show>
         </Show>
         <Show when={now().where !== "usual"}>
-          <button type="button" class="wide" onClick={() => set({ targets: [] })}>
+          <button type="button" class="wide" onClick={() => arrange({ targets: [] })}>
             Back to {now().where === "here" && said(slot).everywhere ? "what it does in every preset" : "the usual"}
           </button>
         </Show>
@@ -297,7 +303,7 @@ function Binding(properties: { slot: Slot }) {
           choose={(one) => {
             setAdding(false);
             // what it did by itself was no choice of the player
-            set(now().where === "usual" ? deed([one]) : { targets: [...what().targets, one] });
+            arrange(now().where === "usual" ? deed([one]) : { targets: [...what().targets, one] });
           }}
         />
       </Show>
@@ -477,10 +483,13 @@ function Putting(properties: { block: Block; knob?: number }) {
     const { what } = doing(slot);
     const one = first({ block: block(), knob }, slot);
     setPutting();
-    have(slot, more && what ? { ...what, targets: [...what.targets, one] } : deed([one]));
-    if (knob !== undefined) return setBinding(slot);
-    const where = stage()?.mode === Mode.STOMP ? "" : ", in the mode Stomps";
-    tell(`${slotName(slot)} turns ${title()} on and off${where}.`, lastStep());
+    const moved = reseat(() => have(slot, more && what ? { ...what, targets: [...what.targets, one] } : deed([one])));
+    if (knob !== undefined) setBinding(slot);
+    else
+      moved.unshift(
+        `${title()} is on ${slotName(slot).toLowerCase()}${stage()?.mode === Mode.STOMP ? "" : " in Stomps"}.`,
+      );
+    if (moved.length) tell(moved.join(" "), lastStep());
   };
   const has = (slot: Slot) =>
     !!doing(slot).what?.targets.some(

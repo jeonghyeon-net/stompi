@@ -6,9 +6,7 @@
 
 body:has(.toast:not(.hushed)) .toast.hushed,
 body:has(.hint .hushed) .toast.hushed,
-body:has(.floor) .toast.hushed,
-body:has(.sheet .turned) .toast.hushed,
-body:has(.editor .hushed) .toast.hushed {
+body:has(.sheet .turned) .toast.hushed {
   display: none;
 }
 
@@ -31,42 +29,17 @@ body:has(.editor .hushed) .toast.hushed {
 }
 
 /* Beside the scenes, which give it room */
-body:has(.board) .hint:has(.scenes):has(.chip):has(> .hushed) {
+.board > .hint:has(> .scenes):has(> .hushed) {
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 12px;
   padding-right: var(--edge);
 }
 
-body:has(.board) .hint:has(.hushed):has(button) {
-  visibility: visible;
-}
-
-/* On a phone it lies on the small line of a long chain, and not on the name of the preset. */
-@media (width < 700px) {
-  body:has(.toast.hushed) .whole-chain {
-    visibility: hidden;
-  }
+body:has(.toast:not(.hushed)) .hint > .hushed {
+  visibility: hidden;
 }
 
 /* The end of a page comes free of it. */
-body:has(.toast.hushed) .page > main {
+body:has(.toast.hushed) .page:not(.pedal) > main {
   padding-bottom: calc(80px + var(--bottom));
-}
-
-/* On the page of a block it has a line of its own. */
-.editor footer > .hushed {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 var(--edge) 8px;
-  padding: 0 4px 0 16px;
-  border-radius: var(--bend);
-}
-
-.editor footer > .hushed button {
-  min-height: var(--touch);
-  padding: 0 12px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }

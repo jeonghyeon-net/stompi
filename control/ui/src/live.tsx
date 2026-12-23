@@ -1,8 +1,7 @@
-import { For, onCleanup, onMount, Show } from "solid-js";
+import { For, onCleanup, Show } from "solid-js";
 import {
   blockOf,
   doing,
-  known,
   modes,
   type Slot,
   scenes,
@@ -17,17 +16,15 @@ import {
 import { createRank, Fitted } from "./fitted";
 import { Mode, Target_Action } from "./gen/controllers_pb";
 import type { Block } from "./gen/rig_pb";
+import { Heading } from "./heading";
 import { Icon } from "./icons";
 import { layer, setLive, setTuning, stayAwake } from "./layers";
 import { called, Look } from "./look";
 import { Away } from "./parts";
-import { Bypassed } from "./pedal";
-import { tooMuch } from "./power";
 import { leap, near, playing, save, step } from "./presets";
 import { add, room, playing as scene } from "./scenes";
 import { act, library, presetName, rig, rigState, soundState } from "./state";
 import { chain } from "./turn";
-import { Down, quiet, softly } from "./volume";
 import { fromBelow } from "./wiring";
 import "./live.css";
 
@@ -175,23 +172,7 @@ export function Floor() {
   );
 }
 
-/** Tells the styles where a part is: a message lies on its middle. */
-function middle(part: HTMLElement) {
-  onMount(() => {
-    const watch = new ResizeObserver(() => {
-      const { top, height, left, right } = part.getBoundingClientRect();
-      const { style } = document.body;
-      style.setProperty("--middle", `${top + height / 2}px`);
-      style.setProperty("--from", `${left}px`);
-      style.setProperty("--to", `${innerWidth - right}px`);
-    });
-    for (const one of part.parentElement?.children ?? []) watch.observe(one);
-    onCleanup(() => watch.disconnect());
-  });
-}
-
 function Playing() {
-  const gone = () => known().every(({ connected }) => !connected);
   /** In one row as far as that goes, and in two columns where the screen stands. */
   const across = () => (count() <= 5 ? count() : count() <= 8 ? Math.ceil(count() / 2) : 5);
   const order = () => {
@@ -203,44 +184,7 @@ function Playing() {
   const bare = () => mode() === Mode.PRESET && !library()?.presets.some(Boolean);
   return (
     <>
-      <header>
-        <div class="plays">
-          <h1>
-            <Fitted
-              text={presetName(playing())}
-              before={playing() < 0 ? "" : `${playing() + 1}`}
-              sizes={[104, 94, 84, 72, 64, 56, 50, 46, 42, 38, 35, 32, 29, 26, 24, 20, 17, 15]}
-            />
-          </h1>
-          <p class="short">
-            {[
-              severalScenes() && scenes()[scene()],
-              rigState()?.changed && "Edited",
-              gone() && "The controller is not here now",
-              !quiet() && softly() && `${softly()} by foot`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-        <Show
-          when={soundState()?.bypass}
-          fallback={
-            <Show
-              when={quiet()}
-              fallback={
-                <Show when={rigState()?.late && chain.length}>
-                  <p class="pill late">{tooMuch}</p>
-                </Show>
-              }
-            >
-              <Down />
-            </Show>
-          }
-        >
-          <Bypassed />
-        </Show>
-      </header>
+      <Heading />
       <div class="modes" role="radiogroup" aria-label="What the switches do">
         <For each={modes}>
           {([one, title]) => (
@@ -264,7 +208,7 @@ function Playing() {
       >
         <For each={order()}>{(slot) => <Pad slot={slot} rank={rank} />}</For>
       </div>
-      <div class="banks" ref={middle}>
+      <div class="banks">
         <Show
           when={!bare()}
           fallback={

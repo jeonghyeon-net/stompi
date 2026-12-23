@@ -1,7 +1,7 @@
 import { create, fromJson, fromJsonString, toJson, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { createEffect, createRoot, createSignal, on, onCleanup, untrack } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, on, onCleanup, untrack } from "solid-js";
 import { Controllers } from "./gen/controllers_pb";
 import { Debug } from "./gen/debug_pb";
 import { Identity, IdentityStateSchema } from "./gen/identity_pb";
@@ -28,7 +28,8 @@ export const debug = createClient(Debug, transport);
 
 export const [unknown, setUnknown] = createSignal(false);
 export const [catalog, setCatalog] = createSignal<Catalog>();
-type Toast = { text: string; run?: () => void; label: string; step?: Step }; // the step that it takes back
+/** With the step that it takes back, or what it is about: once that is another, there is nothing to offer any more. */
+type Toast = { text: string; run?: () => void; label: string; step?: Step; of?: () => unknown };
 export const [toast, setToast] = createSignal<Toast>();
 
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -174,8 +175,8 @@ export function linger() {
   leaving = setTimeout(() => setToast(), toast()?.run ? 7000 : 4000);
 }
 /** Says something, with a button for what can be done about it. */
-export function say(text: string, run?: () => void, label = undo) {
-  setToast({ text, run, label });
+export function say(text: string, run?: () => void, label = undo, of?: () => unknown) {
+  setToast({ text, run, label, of });
   linger();
 }
 /** Says what was done to the board, with a button to take it back. */
@@ -187,6 +188,15 @@ createRoot(() =>
   createEffect(() => {
     const step = toast()?.step;
     if (step && !waits(step)) setToast();
+  }),
+);
+createRoot(() =>
+  createEffect(() => {
+    const now = toast();
+    if (now?.of)
+      createEffect(
+        on(createMemo(now.of), () => setToast((last) => (last === now ? undefined : last)), { defer: true }),
+      );
   }),
 );
 
