@@ -707,6 +707,9 @@ func TestLearn(t *testing.T) {
 		t.Errorf("nothing came: %v", err)
 	}
 	for _, wrong := range []*proto.Controls{{Switches: 11}, {Channel: 17}, {Controls: []*proto.Control{{}}},
+		{Controls: []*proto.Control{{Triggers: []*proto.Trigger{{Channel: 17}}, Target: target(proto.Target_TAP, 0)}}},
+		{Controls: []*proto.Control{{Triggers: []*proto.Trigger{{Value: 200}}, Target: target(proto.Target_TAP, 0)}}},
+		{Controls: []*proto.Control{{Triggers: []*proto.Trigger{{Sort: 3}}, Target: target(proto.Target_TAP, 0)}}},
 		{Controls: []*proto.Control{{Triggers: []*proto.Trigger{{Number: 200}}, Target: target(proto.Target_TAP, 0)}}},
 		{Controls: []*proto.Control{{Triggers: []*proto.Trigger{{}}, Target: target(proto.Target_TAP, 0), Press: proto.Control_MOVES}}},
 		{Controls: []*proto.Control{{Triggers: []*proto.Trigger{{}}, Target: &proto.Target{Action: proto.Target_KNOB}}}},
@@ -837,5 +840,17 @@ func BenchmarkPress(b *testing.B) {
 		for rig.chain.Slots[0].On() == before {
 			runtime.Gosched()
 		}
+	}
+}
+
+// One controller that is unplugged leaves the others.
+func TestOneControllerGoes(t *testing.T) {
+	rig, _, _ := board(t)
+	for _, id := range []string{"one", "two"} {
+		rig.Present(&proto.Controller{Id: id, Connected: true})
+	}
+	rig.Absent("one")
+	if left := rig.state.Get().Controls.Controllers; len(left) != 1 || left[0].Id != "two" {
+		t.Errorf("there are %v", left)
 	}
 }
