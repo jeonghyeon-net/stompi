@@ -311,7 +311,7 @@
         "firmware/internal/rig/**",
         "proto/rig.proto",
         "control/ui/src/{board,cabinet,editor,gear,look,state}.tsx",
-        "control/ui/src/{boxes,menu,mock,state,turn}.ts",
+        "control/ui/src/{boxes,menu,mock,mock-feet,state,turn}.ts",
         "control/ui/src/mock-kinds.json"
       ],
       "ignoreRegExpList": [
@@ -322,6 +322,18 @@
       "filename": "control/ui/src/gear.tsx",
       "ignoreRegExpList": [
         "/\\bimage\\.src\\b/g"
+      ]
+    },
+    {
+      "filename": "control/ui/src/mock-feet.ts",
+      "ignoreWords": [
+        "ServiceImpl"
+      ]
+    },
+    {
+      "filename": "firmware/internal/bluetooth-low-energy/**",
+      "ignoreWords": [
+        "RSSI"
       ]
     },
     {
