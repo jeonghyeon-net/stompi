@@ -19,7 +19,6 @@ import (
 	"github.com/jeonghyeon-net/go-raspi5/kv"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
-	"github.com/jeonghyeon-net/stompi/firmware/internal/midi"
 	protobuf "google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -48,7 +47,17 @@ func cardIn(folder string, free int64) card {
 	return card{os.DirFS(folder).(fs.ReadDirFS), folder, free}
 }
 
-func open(t testing.TB, folder string) (*Rig, *effect.Engine, *int) {
+// pedal stands for the bypass and the tuner, and counts how often the bypass was switched.
+type pedal struct {
+	bypassed, tuning bool
+	switched         int
+}
+
+func (p *pedal) Bypass(on bool) { p.bypassed, p.switched = on, p.switched+1 }
+func (p *pedal) Bypassed() bool { return p.bypassed }
+func (p *pedal) Tune(on bool)   { p.tuning = on }
+
+func open(t testing.TB, folder string) (*Rig, *effect.Engine, *pedal) {
 	t.Helper()
 	var files [2]*os.File
 	for i := range files {
@@ -64,12 +73,12 @@ func open(t testing.TB, folder string) (*Rig, *effect.Engine, *int) {
 		t.Fatal(err)
 	}
 	engine := effect.NewEngine()
-	bypassed := new(int)
-	rig := New(engine, func() { *bypassed++ })
+	pedal := &pedal{}
+	rig := New(engine, pedal)
 	if err := rig.Start(database, cardIn(folder, 1<<20)); err != nil {
 		t.Fatal(err)
 	}
-	return rig, engine, bypassed
+	return rig, engine, pedal
 }
 
 // check returns a function that fails the test on an error of a call.
@@ -139,7 +148,7 @@ func TestPresets(t *testing.T) {
 	if names := again.library.Get().Presets; names[3] != "Clean" || names[4] != "Two" {
 		t.Errorf("names %q", names[:5])
 	}
-	again.Receive(midi.Message{Status: 0xc0, Data: [2]byte{3}})
+	again.obey(message(0xc0, 3))
 	state := again.state.Get()
 	if state.Preset != 3 || len(state.Chain) != 1 || state.Chain[0].Values[0] != -6 || state.Tempo != 90 {
 		t.Errorf("after Program Change 3: %v", state)
@@ -216,7 +225,7 @@ func TestRenamedKinds(t *testing.T) {
 }
 
 func TestTempo(t *testing.T) {
-	rig, _, bypassed := open(t, t.TempDir())
+	rig, _, _ := open(t, t.TempDir())
 	start := time.Now()
 	for i := range 4 {
 		rig.tap(start.Add(time.Duration(i) * 500 * time.Millisecond))
@@ -250,10 +259,6 @@ func TestTempo(t *testing.T) {
 	}
 	if tempo := rig.state.Get().Tempo; tempo < 99.5 || tempo > 100.5 {
 		t.Errorf("MIDI clock at 100 makes %v", tempo)
-	}
-	rig.Receive(midi.Message{Status: 0xb0, Data: [2]byte{80, 127}})
-	if *bypassed != 1 {
-		t.Error("a foot switch did not switch the bypass")
 	}
 }
 
@@ -364,7 +369,7 @@ func TestChangeCard(t *testing.T) {
 
 // A preset may be from before a kind got more knobs.
 func TestOldPreset(t *testing.T) {
-	rig := New(effect.NewEngine(), func() {})
+	rig := New(effect.NewEngine(), &pedal{})
 	block := &proto.Block{Id: 1, Kind: "neural-amp-modeler", Values: []float32{3}}
 	if _, err := rig.slot(block); err != nil {
 		t.Fatal(err)
@@ -401,11 +406,11 @@ func TestAhead(t *testing.T) {
 	}
 	load(0)
 	rig.lookAhead()
-	if len(rig.ahead) != 2 || rig.ahead[127] == nil || rig.ahead[1] == nil {
+	if len(rig.ahead) != 3 || rig.ahead[127] == nil || rig.ahead[1] == nil || rig.ahead[2] == nil { // which has a switch
 		t.Errorf("beside 0, ready are %v", rig.ahead)
 	}
 	rig.replace(&proto.File{Folder: "models", Name: "a.nam"}, &proto.File{Folder: "models", Name: "a.nam"})
-	if len(rig.ahead) != 2 {
+	if len(rig.ahead) != 3 {
 		t.Error("another file is no reason to prepare again")
 	}
 	old := rig.ahead[1]

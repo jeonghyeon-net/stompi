@@ -14,6 +14,16 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
+// follower is an app that is connected to a rig.
+func follower(t *testing.T, rig *Rig) proto.RigClient {
+	server, handler := connect.NewServer(), http.NewServeMux()
+	proto.RegisterRigHandler(server, rig)
+	connecthttp.Mount(handler, server)
+	web := httptest.NewServer(handler)
+	t.Cleanup(web.Close)
+	return proto.NewRigClient(connect.NewClient(connecthttp.NewTransport(web.Client(), web.URL)))
+}
+
 // The app hears of a change in a message that is small however long the chain
 // and the library are.
 func TestFollow(t *testing.T) {
@@ -25,12 +35,7 @@ func TestFollow(t *testing.T) {
 	for place := range uint32(places) {
 		ok(rig.Save(background, &proto.SaveRequest{Place: place, Name: "Some name"}))
 	}
-	server, handler := connect.NewServer(), http.NewServeMux()
-	proto.RegisterRigHandler(server, rig)
-	connecthttp.Mount(handler, server)
-	web := httptest.NewServer(handler)
-	defer web.Close()
-	client := proto.NewRigClient(connect.NewClient(connecthttp.NewTransport(web.Client(), web.URL)))
+	client := follower(t, rig)
 	context, stop := context.WithCancel(background)
 	defer stop()
 

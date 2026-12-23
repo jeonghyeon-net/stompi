@@ -30,6 +30,9 @@ func (r *Rig) Add(_ context.Context, request *proto.AddRequest) (*emptypb.Empty,
 	chain := slices.Clone(r.state.Get().Chain)
 	r.last++
 	block := &proto.Block{Id: r.last, Kind: kind.Name, On: true, Values: kind.Defaults(), File: request.File}
+	if id := request.Id; id > 0 && id < r.last && find(chain, id) < 0 {
+		block.Id, block.On = id, r.on(id)
+	}
 	if i := find(chain, request.Replace); i >= 0 {
 		chain[i] = block
 		return service.Answer(r.change(chain, true))
@@ -48,8 +51,7 @@ func (r *Rig) Remove(_ context.Context, request *proto.BlockRequest) (*emptypb.E
 	if index < 0 {
 		return service.Answer(errors.New("no such block"))
 	}
-	r.chain.Slot(request.Id).Switch(false)
-	r.fadeOut()
+	r.fadeOut(r.chain.Slot(request.Id))
 	return service.Answer(r.change(slices.Delete(slices.Clone(chain), index, index+1), false))
 }
 
@@ -75,7 +77,8 @@ func (r *Rig) Switch(_ context.Context, request *proto.SwitchRequest) (*emptypb.
 		return service.Answer(errors.New("no such block"))
 	}
 	slot.Switch(request.On)
-	r.state.Change(func(state *proto.RigState) {
+	r.keepSwitch(request.Id, request.On, request.Reach)
+	r.tell(func(state *proto.RigState) {
 		state.Chain[find(state.Chain, request.Id)].On = request.On
 		state.Changed = true
 	})
@@ -97,12 +100,13 @@ func (r *Rig) Set(_ context.Context, request *proto.SetRequest) (*emptypb.Empty,
 		return service.Answer(err)
 	}
 	r.spare()
+	marked := r.keepKnob(slot, request.Param, before, request.Reach)
 	now := r.state.Get()
 	at := find(now.Chain, request.Id)
 	idle := r.chain.Idle(at) // which a switch changes
 	change := r.state.Quietly
-	if !now.Changed || now.Full != full || !slices.Equal(idle, now.Chain[at].Idle) {
-		change = r.state.Change
+	if marked || !now.Changed || now.Full != full || !slices.Equal(idle, now.Chain[at].Idle) {
+		change = r.tell
 	}
 	change(func(state *proto.RigState) {
 		state.Chain[at].Values[request.Param], state.Chain[at].Idle = slot.Get(int(request.Param)), idle
@@ -123,7 +127,11 @@ func (r *Rig) Choose(_ context.Context, request *proto.ChooseRequest) (*emptypb.
 	block.File = request.File
 	r.last++
 	block.Id, chain[index] = r.last, block // a new block, which loads the file
-	return service.Answer(r.change(chain, true))
+	err := r.change(chain, true)
+	if err == nil {
+		r.inherit(request.Id, block.Id)
+	}
+	return service.Answer(err)
 }
 
 // change plays another chain, with the slots of the blocks that stay. With dip
@@ -140,6 +148,7 @@ func (r *Rig) change(blocks []*proto.Block, dip bool) error {
 		return err
 	}
 	r.play(chain, dip, func(state *proto.RigState) { state.Chain, state.Changed = blocks, true })
+	r.hold(false)
 	return nil
 }
 
@@ -174,7 +183,7 @@ func (r *Rig) play(chain *effect.Chain, dip bool, change func(*proto.RigState)) 
 	r.engine.Use(chain, dip)
 	r.chain = chain
 	r.spare()
-	r.state.Change(func(state *proto.RigState) {
+	r.tell(func(state *proto.RigState) {
 		state.Full = chain.Full()
 		change(state)
 	})
@@ -256,10 +265,11 @@ func (r *Rig) block(kind *effect.Kind, file string) effect.Block {
 	return block
 }
 
-// fadeOut waits until the blocks switched off have faded out.
-func (r *Rig) fadeOut() {
+// fadeOut waits until a block that leaves has faded out.
+func (r *Rig) fadeOut(slot *effect.Slot) {
+	slot.Cut()
 	for range 100 {
-		if r.engine.Quiet() {
+		if slot.Gone() {
 			return
 		}
 		time.Sleep(time.Millisecond)

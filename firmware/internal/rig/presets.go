@@ -54,9 +54,12 @@ func (r *Rig) load(place int) error {
 	}
 	tempo := inRange(next.preset.Tempo)
 	r.engine.SetTempo(tempo)
+	r.unpack(next.preset, next.blocks)
+	r.bank = place / r.count()
 	r.play(next.chain, true, func(state *proto.RigState) {
 		state.Chain, state.Tempo, state.Preset, state.Changed = next.blocks, tempo, int32(place), false
 	})
+	r.hold(true)
 	r.later.Put("preset", []byte{byte(place)})
 	r.lookAheadSoon()
 	return nil
@@ -95,15 +98,25 @@ func (r *Rig) lookAheadSoon() {
 	}
 }
 
-// lookAhead prepares the presets before and after the one that plays, so that
-// the step to them takes no time.
+// near are the presets that may be next: those that the switches have, and those before
+// and after the one that plays.
+func (r *Rig) near() (all []int) {
+	if r.mode == proto.Mode_PRESET {
+		for place := r.bank * r.count(); place < min((r.bank+1)*r.count(), places); place++ {
+			all = append(all, place)
+		}
+	}
+	if place := int(r.state.Get().Preset); place >= 0 {
+		all = append(all, (place+1)%places, (place+places-1)%places)
+	}
+	return all
+}
+
+// lookAhead prepares the presets that may be next, so that the step to them takes no
+// time.
 func (r *Rig) lookAhead() {
 	r.mu.Lock()
-	place := int(r.state.Get().Preset)
-	beside := []int{(place + 1) % places, (place + places - 1) % places}
-	if place < 0 {
-		beside = nil
-	}
+	place, beside := r.state.Get().Preset, r.near()
 	maps.DeleteFunc(r.ahead, func(at int, old *prepared) bool {
 		return !slices.Contains(beside, at) || old.preset != r.presets[at]
 	})
@@ -112,9 +125,9 @@ func (r *Rig) lookAhead() {
 		r.mu.Lock()
 		preset, files := r.presets[next], r.files
 		wanted := func() bool {
-			return int(r.state.Get().Preset) == place && r.presets[next] == preset && r.ahead[next] == nil
+			return r.state.Get().Preset == place && slices.Contains(r.near(), next) && r.presets[next] == preset && r.ahead[next] == nil
 		}
-		needed := preset != nil && wanted()
+		needed := preset != nil && wanted() && int32(next) != place
 		r.mu.Unlock()
 		if !needed {
 			continue
@@ -161,13 +174,13 @@ func (r *Rig) Save(_ context.Context, request *proto.SaveRequest) (*emptypb.Empt
 	if r.database == nil || place >= places || request.Name == "" {
 		return service.Answer(errors.New("a preset needs a place and a name"))
 	}
-	now := r.state.Get()
-	preset := &proto.Preset{Name: request.Name, Chain: now.Chain, Tempo: now.Tempo}
+	preset := r.pack()
+	preset.Name = request.Name
 	if err := r.put(map[int]*proto.Preset{place: preset}); err != nil {
 		return service.Answer(err)
 	}
 	r.later.Put("preset", []byte{byte(place)})
-	r.state.Change(func(state *proto.RigState) { state.Preset, state.Changed = int32(place), false })
+	r.tell(func(state *proto.RigState) { state.Preset, state.Changed = int32(place), false })
 	r.publish()
 	return service.Answer(nil)
 }
@@ -184,7 +197,7 @@ func (r *Rig) Delete(_ context.Context, request *proto.PresetRequest) (*emptypb.
 	}
 	r.presets[place] = nil
 	if r.state.Get().Preset == int32(place) {
-		r.state.Change(func(state *proto.RigState) { state.Preset = -1 })
+		r.tell(func(state *proto.RigState) { state.Preset = -1 })
 	}
 	r.publish()
 	return service.Answer(nil)
@@ -239,7 +252,7 @@ func (r *Rig) movePreset(from, to int) error {
 	}
 	if loaded != now {
 		r.later.Put("preset", []byte{byte(loaded)})
-		r.state.Change(func(state *proto.RigState) { state.Preset = int32(loaded) })
+		r.tell(func(state *proto.RigState) { state.Preset = int32(loaded) })
 	}
 	r.publish()
 	return nil

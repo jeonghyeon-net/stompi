@@ -204,7 +204,7 @@ func (r *Rig) rename(file *proto.File, to string) error {
 	if err := r.put(changed); err != nil {
 		return err
 	}
-	r.state.Change(func(state *proto.RigState) { change(state.Chain) })
+	r.tell(func(state *proto.RigState) { change(state.Chain) })
 	if err := r.shelf.put(from, nil, func() error { return r.card.Remove(from) }); err != nil {
 		return err
 	}
@@ -332,5 +332,6 @@ func (r *Rig) publish() {
 	r.library.Change(func(library *proto.Library) {
 		library.Presets, library.Gear, library.Files, library.Free, library.Total = names, gear, files, uint64(free), uint64(total)
 	})
+	r.tell(func(*proto.RigState) {}) // the switches have the names of presets
 	r.lookAheadSoon()
 }

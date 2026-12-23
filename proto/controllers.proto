@@ -67,7 +67,7 @@ message Target {
   }
   Action action = 1;
   uint32 block = 2; // its id
-  uint32 param = 3;
+  uint32 knob = 3; // its place among those of the block's kind
   float from = 4; // the value while it is off, or at the heel; from 0 to 1 for a block and the volume
   float to = 5; // while it is on, or at the toe; may be the smaller one
   uint32 number = 6;
@@ -110,7 +110,7 @@ message Stage {
 
 message Knob {
   uint32 block = 1; // its id
-  uint32 param = 2;
+  uint32 place = 2; // among those of the block's kind
 }
 
 message Switch {
@@ -195,7 +195,7 @@ message Learning {
   Trigger last = 2; // the message that came last, if one came
   string controller = 3; // the name of the one that sent it
   Control control = 4;
-  bool known = 5; // what was learned is in the settings already, or works without learning
+  bool known = 5; // it was learned before, which this one replaces once it is configured
 }
 
 // A scene as the pedal keeps it.

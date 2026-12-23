@@ -1,0 +1,268 @@
+package rig
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/service"
+	protobuf "google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/emptypb"
+)
+
+const mostTargets = 8
+
+func ofBlock(target *proto.Target) bool {
+	return target.Action == proto.Target_BLOCK || target.Action == proto.Target_KNOB
+}
+
+// binding is what a switch or an expression pedal does in the mode for the blocks: what
+// the preset says, or what holds everywhere, or what makes sense for the chain.
+func (r *Rig) binding(action proto.Target_Action, number int) *proto.Binding {
+	mine := func(binding *proto.Binding) bool {
+		return binding.Slot.Action == action && int(binding.Slot.Number) == number
+	}
+	for _, all := range [][]*proto.Binding{r.bindings, r.controls.Bindings} {
+		if at := slices.IndexFunc(all, mine); at >= 0 {
+			return all[at]
+		}
+	}
+	target := r.usualPedal(number)
+	if action == proto.Target_SWITCH {
+		target = r.usualSwitch(number)
+	}
+	if target == nil {
+		return nil
+	}
+	return &proto.Binding{Targets: []*proto.Target{target}}
+}
+
+// usualSwitch is a block that a player steps on: not the amplifier with its cabinet and
+// equalizer, nor a tool.
+func (r *Rig) usualSwitch(number int) *proto.Target {
+	for _, slot := range r.chain.Slots {
+		if slices.Contains([]string{"amplifier", "cabinet", "equalizer", "utility"}, slot.Kind.Group) {
+			continue
+		}
+		if number == 0 {
+			return &proto.Target{Action: proto.Target_BLOCK, Block: slot.ID, To: 1}
+		}
+		number--
+	}
+	return nil
+}
+
+// usualPedal is the first treadle of the chain for the first expression pedal, and else
+// the volume.
+func (r *Rig) usualPedal(number int) *proto.Target {
+	if number > 1 {
+		return nil
+	}
+	for i, slot := range r.chain.Slots {
+		at := slices.IndexFunc(slot.Kind.Parameters, func(parameter effect.Parameter) bool { return parameter.Treadle })
+		if number == 0 && at >= 0 && !slices.Contains(r.chain.Idle(i), uint32(at)) {
+			parameter := slot.Kind.Parameters[at]
+			return &proto.Target{Action: proto.Target_KNOB, Block: slot.ID, Knob: uint32(at), From: parameter.Min, To: parameter.Max}
+		}
+	}
+	return &proto.Target{Action: proto.Target_VOLUME, To: 1}
+}
+
+// does is what a switch does in the mode that is on.
+func (r *Rig) does(number int) (targets []*proto.Target, momentary bool) {
+	switch place := r.bank*r.count() + number; {
+	case r.mode == proto.Mode_STOMP:
+		binding := r.binding(proto.Target_SWITCH, number)
+		return binding.GetTargets(), binding.GetMomentary()
+	case r.mode == proto.Mode_SCENE && number < len(r.kept):
+		return []*proto.Target{{Action: proto.Target_CHOOSE_SCENE, Number: uint32(number)}}, false
+	case r.mode == proto.Mode_PRESET && number < r.count() && place < places && r.presets[place] != nil:
+		return []*proto.Target{{Action: proto.Target_LOAD_PRESET, Number: uint32(place)}}, false
+	}
+	return nil, false
+}
+
+// stage is what the feet have before them.
+func (r *Rig) stage(state *proto.RigState) *proto.Stage {
+	stage := &proto.Stage{Mode: r.mode, Scene: uint32(r.scene), Knobs: r.knobs, Bank: uint32(r.bank), Tuner: r.tuning}
+	for _, scene := range r.kept {
+		stage.Scenes = append(stage.Scenes, scene.Name)
+	}
+	for number := range r.count() {
+		drawn := &proto.Switch{}
+		if targets, _ := r.does(number); len(targets) > 0 {
+			drawn.Target, drawn.On, drawn.Name = targets[0], r.lit(state, targets[0]), r.called(targets[0])
+			if r.mode == proto.Mode_STOMP {
+				if name := r.binding(proto.Target_SWITCH, number).Name; name != "" {
+					drawn.Name = name
+				}
+			}
+		}
+		stage.Switches = append(stage.Switches, drawn)
+	}
+	return stage
+}
+
+// names are what the app calls the targets that have no name of their own.
+var names = map[proto.Target_Action]string{
+	proto.Target_VOLUME:          "Volume",
+	proto.Target_TAP:             "Tap tempo",
+	proto.Target_TUNER:           "Tuner",
+	proto.Target_BYPASS:          "Bypass",
+	proto.Target_LOOP_RECORD:     "Record",
+	proto.Target_LOOP_PLAY:       "Play",
+	proto.Target_LOOP_CLEAR:      "Clear",
+	proto.Target_PREVIOUS:        "Previous",
+	proto.Target_NEXT:            "Next",
+	proto.Target_PREVIOUS_SCENE:  "Previous scene",
+	proto.Target_NEXT_SCENE:      "Next scene",
+	proto.Target_PREVIOUS_PRESET: "Previous preset",
+	proto.Target_NEXT_PRESET:     "Next preset",
+	proto.Target_PREVIOUS_BANK:   "Previous bank",
+	proto.Target_NEXT_BANK:       "Next bank",
+	proto.Target_NEXT_MODE:       "Next mode",
+}
+
+func (r *Rig) called(target *proto.Target) string {
+	number := int(target.Number)
+	switch target.Action {
+	case proto.Target_BLOCK:
+		if slot := r.chain.Slot(target.Block); slot != nil {
+			return slot.Kind.Title
+		}
+	case proto.Target_KNOB:
+		if slot := r.chain.Slot(target.Block); slot != nil {
+			return slot.Kind.Parameters[target.Knob].Title
+		}
+	case proto.Target_CHOOSE_SCENE:
+		if number < len(r.kept) {
+			return r.kept[number].Name
+		}
+	case proto.Target_LOAD_PRESET:
+		if number < places {
+			return r.presets[number].GetName()
+		}
+	case proto.Target_SET_MODE:
+		return []string{"Presets", "Stomps", "Scenes"}[number]
+	case proto.Target_SHOW_BANK:
+		return fmt.Sprintf("Bank %d", number+1)
+	}
+	return names[target.Action]
+}
+
+func (r *Rig) Bind(_ context.Context, request *proto.BindRequest) (*emptypb.Empty, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	binding := protobuf.CloneOf(request.Binding)
+	if err := r.check(binding, request.Everywhere); err != nil {
+		return service.Answer(err)
+	}
+	all := r.bindings
+	if request.Everywhere {
+		all = r.controls.Bindings
+	}
+	all = slices.DeleteFunc(slices.Clone(all), func(old *proto.Binding) bool {
+		return old.Slot.Action == binding.Slot.Action && old.Slot.Number == binding.Slot.Number
+	})
+	if len(binding.Targets) > 0 {
+		all = append(all, binding)
+	}
+	if request.Everywhere {
+		r.controls = protobuf.CloneOf(r.controls)
+		r.controls.Bindings = all
+		r.keepControls()
+	} else {
+		r.bindings = all
+	}
+	r.sync(func(state *proto.RigState) { state.Changed = state.Changed || !request.Everywhere })
+	r.hold(true)
+	return service.Answer(nil)
+}
+
+// check refuses what a foot cannot do, and gives a block and the volume their ends if they
+// have none.
+func (r *Rig) check(binding *proto.Binding, everywhere bool) error {
+	pedal := binding.GetSlot().GetAction() == proto.Target_EXPRESSION
+	if number := binding.GetSlot().GetNumber(); !(pedal && number < pedals ||
+		binding.GetSlot().GetAction() == proto.Target_SWITCH && number < mostSwitches) {
+		return errors.New("only switches and expression pedals can be bound")
+	}
+	if len(binding.Targets) > mostTargets || binding.Smoothing > 500 || !(binding.Curve >= -3 && binding.Curve <= 3) {
+		return errors.New("that is more than a switch or a pedal can do")
+	}
+	for _, target := range binding.Targets {
+		if err := r.checkTarget(target); err != nil {
+			return err
+		}
+		if ofBlock(target) && everywhere {
+			return errors.New("another preset has other blocks: bind this one in the preset")
+		}
+		if pedal && !ofBlock(target) && target.Action != proto.Target_VOLUME {
+			return errors.New("an expression pedal moves knobs, blocks and the volume")
+		}
+		if target.Action == proto.Target_SWITCH || target.Action == proto.Target_EXPRESSION {
+			return errors.New("a switch cannot be bound to a switch")
+		}
+	}
+	return nil
+}
+
+func (r *Rig) checkTarget(target *proto.Target) error {
+	switch target.Action {
+	case proto.Target_NOTHING:
+		return errors.New("nothing to do")
+	case proto.Target_BLOCK, proto.Target_VOLUME:
+		if target.From == target.To {
+			target.From, target.To = 0, 1
+		}
+		target.From, target.To = min(max(target.From, 0), 1), min(max(target.To, 0), 1)
+	case proto.Target_CHOOSE_SCENE:
+		if target.Number >= mostScenes {
+			return errors.New("no such scene")
+		}
+	case proto.Target_LOAD_PRESET, proto.Target_SHOW_BANK:
+		if target.Number >= places {
+			return errors.New("no such preset")
+		}
+	case proto.Target_SET_MODE:
+		if int(target.Number) >= len(proto.Mode_name) {
+			return errors.New("no such mode")
+		}
+	}
+	if !ofBlock(target) {
+		if names[target.Action] == "" && target.Action <= proto.Target_BLOCK {
+			return errors.New("nothing that a foot can do")
+		}
+		return nil
+	}
+	slot := r.chain.Slot(target.Block)
+	if slot == nil {
+		return errors.New("no such block")
+	}
+	if target.Action == proto.Target_BLOCK {
+		return nil
+	}
+	if int(target.Knob) >= len(slot.Kind.Parameters) {
+		return errors.New("no such knob")
+	}
+	parameter := slot.Kind.Parameters[target.Knob]
+	if parameter.Heavy {
+		return fmt.Errorf("%s takes the pedal a while: a foot cannot turn it", parameter.Title)
+	}
+	target.From, target.To = min(max(target.From, parameter.Min), parameter.Max), min(max(target.To, parameter.Min), parameter.Max)
+	return nil
+}
+
+func (r *Rig) Do(_ context.Context, target *proto.Target) (*emptypb.Empty, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	target, r.moment = protobuf.CloneOf(target), time.Now()
+	if err := r.checkTarget(target); err != nil {
+		return service.Answer(err)
+	}
+	return service.Answer(r.act([]*proto.Target{target}, false, true))
+}

@@ -79,7 +79,7 @@ func (r *Rig) SetTempo(_ context.Context, request *proto.SetTempoRequest) (*empt
 func (r *Rig) tempo(tempo float32) {
 	tempo = inRange(tempo)
 	r.engine.SetTempo(tempo)
-	r.state.Change(func(state *proto.RigState) {
+	r.tell(func(state *proto.RigState) {
 		state.Changed = state.Changed || state.Tempo != tempo
 		state.Tempo = tempo
 	})

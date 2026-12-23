@@ -21,6 +21,15 @@ func (r *Rig) Follow(context context.Context, _ *emptypb.Empty, stream proto.Rig
 			}
 			message.Chain = append(message.Chain, block)
 		}
+		if !protobuf.Equal(before.Stage, now.Stage) {
+			message.Stage = now.Stage
+		}
+		if !protobuf.Equal(before.Bindings, now.Bindings) {
+			message.Bindings = now.Bindings
+		}
+		if !protobuf.Equal(before.Controls, now.Controls) {
+			message.Controls = now.Controls
+		}
 		before = now
 		return stream.Send(message)
 	})

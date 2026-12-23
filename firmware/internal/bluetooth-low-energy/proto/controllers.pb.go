@@ -394,9 +394,9 @@ type Target struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Action        Target_Action          `protobuf:"varint,1,opt,name=action,proto3,enum=stompi.Target_Action" json:"action,omitempty"`
 	Block         uint32                 `protobuf:"varint,2,opt,name=block,proto3" json:"block,omitempty"` // its id
-	Param         uint32                 `protobuf:"varint,3,opt,name=param,proto3" json:"param,omitempty"`
-	From          float32                `protobuf:"fixed32,4,opt,name=from,proto3" json:"from,omitempty"` // the value while it is off, or at the heel; from 0 to 1 for a block and the volume
-	To            float32                `protobuf:"fixed32,5,opt,name=to,proto3" json:"to,omitempty"`     // while it is on, or at the toe; may be the smaller one
+	Knob          uint32                 `protobuf:"varint,3,opt,name=knob,proto3" json:"knob,omitempty"`   // its place among those of the block's kind
+	From          float32                `protobuf:"fixed32,4,opt,name=from,proto3" json:"from,omitempty"`  // the value while it is off, or at the heel; from 0 to 1 for a block and the volume
+	To            float32                `protobuf:"fixed32,5,opt,name=to,proto3" json:"to,omitempty"`      // while it is on, or at the toe; may be the smaller one
 	Number        uint32                 `protobuf:"varint,6,opt,name=number,proto3" json:"number,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -446,9 +446,9 @@ func (x *Target) GetBlock() uint32 {
 	return 0
 }
 
-func (x *Target) GetParam() uint32 {
+func (x *Target) GetKnob() uint32 {
 	if x != nil {
-		return x.Param
+		return x.Knob
 	}
 	return 0
 }
@@ -803,7 +803,7 @@ func (x *Stage) GetTuner() bool {
 type Knob struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Block         uint32                 `protobuf:"varint,1,opt,name=block,proto3" json:"block,omitempty"` // its id
-	Param         uint32                 `protobuf:"varint,2,opt,name=param,proto3" json:"param,omitempty"`
+	Place         uint32                 `protobuf:"varint,2,opt,name=place,proto3" json:"place,omitempty"` // among those of the block's kind
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -845,9 +845,9 @@ func (x *Knob) GetBlock() uint32 {
 	return 0
 }
 
-func (x *Knob) GetParam() uint32 {
+func (x *Knob) GetPlace() uint32 {
 	if x != nil {
-		return x.Param
+		return x.Place
 	}
 	return 0
 }
@@ -1366,7 +1366,7 @@ type Learning struct {
 	Last          *Trigger               `protobuf:"bytes,2,opt,name=last,proto3" json:"last,omitempty"`             // the message that came last, if one came
 	Controller    string                 `protobuf:"bytes,3,opt,name=controller,proto3" json:"controller,omitempty"` // the name of the one that sent it
 	Control       *Control               `protobuf:"bytes,4,opt,name=control,proto3" json:"control,omitempty"`
-	Known         bool                   `protobuf:"varint,5,opt,name=known,proto3" json:"known,omitempty"` // what was learned is in the settings already, or works without learning
+	Known         bool                   `protobuf:"varint,5,opt,name=known,proto3" json:"known,omitempty"` // it was learned before, which this one replaces once it is configured
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1501,11 +1501,11 @@ var File_controllers_proto protoreflect.FileDescriptor
 
 const file_controllers_proto_rawDesc = "" +
 	"\n" +
-	"\x11controllers.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\x97\x04\n" +
+	"\x11controllers.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\x95\x04\n" +
 	"\x06Target\x12-\n" +
 	"\x06action\x18\x01 \x01(\x0e2\x15.stompi.Target.ActionR\x06action\x12\x14\n" +
-	"\x05block\x18\x02 \x01(\rR\x05block\x12\x14\n" +
-	"\x05param\x18\x03 \x01(\rR\x05param\x12\x12\n" +
+	"\x05block\x18\x02 \x01(\rR\x05block\x12\x12\n" +
+	"\x04knob\x18\x03 \x01(\rR\x04knob\x12\x12\n" +
 	"\x04from\x18\x04 \x01(\x02R\x04from\x12\x0e\n" +
 	"\x02to\x18\x05 \x01(\x02R\x02to\x12\x16\n" +
 	"\x06number\x18\x06 \x01(\rR\x06number\"\xf5\x02\n" +
@@ -1569,7 +1569,7 @@ const file_controllers_proto_rawDesc = "" +
 	"\x05tuner\x18\a \x01(\bR\x05tuner\"2\n" +
 	"\x04Knob\x12\x14\n" +
 	"\x05block\x18\x01 \x01(\rR\x05block\x12\x14\n" +
-	"\x05param\x18\x02 \x01(\rR\x05param\"T\n" +
+	"\x05place\x18\x02 \x01(\rR\x05place\"T\n" +
 	"\x06Switch\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
 	"\x02on\x18\x02 \x01(\bR\x02on\x12&\n" +

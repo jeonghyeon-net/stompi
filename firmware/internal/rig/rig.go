@@ -32,7 +32,8 @@ type Card interface {
 
 type Rig struct {
 	engine   *effect.Engine
-	bypass   func()
+	pedal    Pedal
+	Radio    Radio // set before the first call, or nil
 	database *kv.DB
 	later    service.Later
 	card     Card
@@ -50,19 +51,34 @@ type Rig struct {
 	last    uint32                // the id given last
 	taps    []time.Time
 	ticks   []time.Time // of MIDI clock
+	scenes
+	feet
 }
 
-// New makes a rig that plays through engine. bypass switches the bypass for
-// MIDI. It only answers MIDI until Start.
-func New(engine *effect.Engine, bypass func()) *Rig {
-	return &Rig{
+// Pedal is what the feet reach besides the chain.
+type Pedal interface {
+	Bypass(on bool)
+	Bypassed() bool
+	// Tune starts the tuner and silences the output, or ends that.
+	Tune(on bool)
+}
+
+// New makes a rig that plays through engine. It only answers MIDI until Start.
+func New(engine *effect.Engine, pedal Pedal) *Rig {
+	rig := &Rig{
 		engine:  engine,
-		bypass:  bypass,
+		pedal:   pedal,
 		state:   service.NewState(&proto.RigState{Preset: -1, Tempo: 120, Catalog: version(catalog())}),
 		library: service.NewState(&proto.Library{Presets: make([]string, places)}),
 		chain:   &effect.Chain{},
 		ahead:   map[int]*prepared{},
+		scenes:  newScenes(),
+		feet:    newFeet(),
 	}
+	rig.setVolume(1, 0)
+	rig.tell(func(*proto.RigState) {})
+	go rig.obeyAll()
+	return rig
 }
 
 // Start loads the preset loaded last, from the database, and then lists the files on
@@ -74,6 +90,7 @@ func (r *Rig) Start(database *kv.DB, card Card) error {
 	if err := r.readPresets(); err != nil {
 		return err
 	}
+	r.readControls()
 	var err error
 	// a preset that was deleted leaves the chain empty
 	if data, _ := database.Get("preset"); len(data) == 1 && data[0] < places && r.presets[data[0]] != nil {
@@ -117,7 +134,8 @@ func catalog() *proto.Catalog {
 		kind := &proto.Kind{Name: known.Name, Title: known.Title, Group: known.Group, Files: known.Files, About: known.About}
 		for _, parameter := range known.Parameters {
 			kind.Params = append(kind.Params, &proto.Param{Name: parameter.Name, Title: parameter.Title, Unit: parameter.Unit,
-				Min: parameter.Min, Max: parameter.Max, DefaultValue: parameter.Default, Choices: parameter.Choices, Log: parameter.Log})
+				Min: parameter.Min, Max: parameter.Max, DefaultValue: parameter.Default, Choices: parameter.Choices, Log: parameter.Log,
+				Live: parameter.Live, Treadle: parameter.Treadle, Heavy: parameter.Heavy})
 		}
 		catalog.Kinds = append(catalog.Kinds, kind)
 	}
