@@ -123,7 +123,9 @@ func motionKnobs(envelope, attack, decay, depth, rate float32) []Parameter {
 	}
 }
 
-func newMotion() motion { return motion{gesture: newGesture(), loud: newFollower(), oscillator: newOscillator(1)} }
+func newMotion() motion {
+	return motion{gesture: newGesture(), loud: newFollower(), oscillator: newOscillator(1)}
+}
 
 // aim takes the knobs at the start of a block and returns the rate.
 func (m *motion) aim(knobs []float32, context *Context) float32 {

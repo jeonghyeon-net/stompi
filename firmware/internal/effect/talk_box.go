@@ -44,7 +44,7 @@ func (*talkBox) works(knob int, _ bool, knobs func(int) float32) bool {
 }
 
 func newTalkBox() *talkBox {
-	talkBox := &talkBox{motion: newMotion(), quality: signal.Smooth{Value: 13}, in: signal.Smooth{Value: 16}, wet: signal.Smooth{Value: 1}}
+	talkBox := &talkBox{motion: newMotion(), quality: signal.Smooth{Value: 13}, in: signal.Smooth{Value: 24}, wet: signal.Smooth{Value: 1}}
 	for i := range talkBox.from {
 		talkBox.from[i].Value, talkBox.to[i].Value = signal.Log2(vowels[4][i]), signal.Log2(vowels[1][i])
 		talkBox.closed[i].Value, talkBox.open[i].Value = vowelPeaks[4][i], vowelPeaks[1][i]
@@ -66,7 +66,7 @@ func (t *talkBox) ProcessStereo(left, right, knobs []float32, context *Context) 
 
 func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 	rate := t.aim(knobs[7:], context)
-	size, drive := signal.Log2(knobs[3]/100), signal.Gain(knobs[5])
+	size, drive := signal.Log2(knobs[3]/100), knobs[5]
 	first, last := choice(knobs[0], 5), choice(knobs[1], 5)
 	var from, to [4]float32
 	for i := range from {
@@ -80,7 +80,7 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 		at = min(max(at, -at), 2)
 		at = min(at, 2-at)
 		voice, quality := t.size.Next(size), t.quality.Next(knobs[4])
-		in, wet := t.in.Next(drive), t.wet.Next(knobs[6]/100)
+		in, wet := signal.Gain(t.in.Next(drive)), t.wet.Next(knobs[6]/100)
 		var driven [2]float32
 		for s, samples := range sides {
 			// a guitar is darker than a voice

@@ -2,6 +2,7 @@ package effect
 
 import (
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -36,7 +37,7 @@ func TestFilterLoudness(t *testing.T) {
 		in[i] *= quieter
 	}
 	for _, name := range filters {
-		if decibels := 20 * math.Log10(rootMeanSquare(run(t, name, in, 120, nil))/rootMeanSquare(in)); math.Abs(decibels) > 6 {
+		if decibels := 20 * math.Log10(rootMeanSquare(run(t, name, in, 120, nil))/rootMeanSquare(in)); math.Abs(decibels) > 5 {
 			t.Errorf("%s changes the level by %.1f dB", name, decibels)
 		}
 	}
@@ -134,6 +135,53 @@ func peakAt(frequency, decibels []float64) float64 {
 		}
 	}
 	return frequency[best]
+}
+
+// A stroke moves the filters all the way and back, also while the last still rings, and
+// alike however hard the guitar is played.
+func TestFiltersMoveWithEveryStroke(t *testing.T) {
+	const strokes, each = 5, Rate / 2
+	in := make([]float32, strokes*each)
+	for n := range strokes { // none is stopped before the next
+		for i, v := range guitar(2, 110*math.Exp2(float64(n)/4)) {
+			if n*each+i < len(in) {
+				in[n*each+i] += v
+			}
+		}
+	}
+	usual := 20 * math.Log10(0.04/rootMeanSquare(in))
+	for _, test := range []struct {
+		name string
+		far  float64 // of the way, or octaves
+		at   func(Block) float64
+	}{
+		{"talk-box", 0.9, func(block Block) float64 { return float64(block.(*talkBox).swing) }},
+		{"ladder", 0.9, func(block Block) float64 { return float64(block.(*ladderFilter).swing) }},
+		{"auto-wah", 1.5, func(block Block) float64 { return math.Log2(float64(block.(*autoWah).frequency)) }},
+		{"wave-synthesizer", 1.5, func(block Block) float64 { return math.Log2(float64(block.(*waveSynthesizer).frequency)) }},
+	} {
+		for _, decibels := range []float64{usual - 9, usual, usual + 9} {
+			kind := Find(test.name)
+			block, context, samples, at := kind.New(), Context{Tempo: 120}, make([]float32, Frames), []float64{}
+			for i := 0; i+Frames <= len(in); i += Frames {
+				for j := range samples {
+					samples[j] = float32(math.Pow(10, decibels/20)) * in[i+j]
+				}
+				block.Process(samples, kind.Defaults(), &context)
+				at = append(at, test.at(block))
+			}
+			for n := 1; n < strokes; n++ {
+				now := at[n*each/Frames : (n+1)*each/Frames]
+				least, most := slices.Min(now[:Rate/10/Frames]), slices.Max(now[:Rate/10/Frames])
+				if most-least < test.far {
+					t.Errorf("%s: stroke %d at %.0f dB moves it by %.2f, not %v", test.name, n, decibels, most-least, test.far)
+				}
+				if later := now[Rate*2/5/Frames]; most-later < 0.5*(most-least) {
+					t.Errorf("%s: 0.4 s after stroke %d at %.0f dB it is still %.2f from its rest, of %.2f", test.name, n, decibels, later-least, most-least)
+				}
+			}
+		}
+	}
 }
 
 // The ladder falls by 24 dB an octave, peaks at its cutoff, and does not

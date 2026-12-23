@@ -14,14 +14,14 @@ func init() {
 			{Name: "pivot", Title: "Pivot", Unit: "Hz", Min: 100, Max: 5000, Default: 700, Log: true},
 			decibels("low", "Low shelf", -15, 15, 0),
 			decibels("high", "High shelf", -9, 9, 0),
-			decibels("air", "Air", 0, 12, 0),
-			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 3, Default: 2},
+			decibels("air", "Air", 0, 18, 0),
+			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 6, Default: 0},
 		}})
 }
 
 // tilt leans the whole sound towards its lows or its highs about a pivot,
-// which stays as loud as it was, and has a shelf at either end and a wide one
-// above for air.
+// and has a shelf at either end and a wide one above for air. All of it stays about
+// as loud, and leaves room above for picks.
 type tilt struct {
 	lean           tilter
 	low, high, air section
@@ -34,11 +34,23 @@ func (t *tilt) Process(samples, knobs []float32, _ *Context) {
 	t.low.aim(signal.LowShelf, 130, flat, knobs[2])
 	t.high.aim(signal.HighShelf, 2500, flat, knobs[3])
 	t.air.aim(signal.HighShelf, 4000, 0.5, knobs[4])
-	level := signal.Gain(knobs[5])
+	middle := float32(600) // of what is heard once it leans that way
+	if knobs[0] < 0 {
+		middle = 250
+	}
+	level := signal.Gain(knobs[5] - 0.85*leaned(knobs[0], knobs[1], middle) - 0.3*max(knobs[3], 0) - 0.26*knobs[4])
 	for i := range samples {
 		samples[i] = t.lean.process(samples[i]) * t.level.next(level)
 	}
 	filtered(samples, &t.low, &t.high, &t.air)
+}
+
+// leaned returns the gain of a tilter at a frequency, in dB.
+func leaned(decibels, pivot, frequency float32) float32 {
+	up := signal.Gain(decibels)
+	part := frequency / (pivot * up)
+	part, up = part*part, up*up
+	return 3.0103 * signal.Log2((1/up+part*up)/(1+part))
 }
 
 // tilter is a filter of first order that turns the lows down by as many dB

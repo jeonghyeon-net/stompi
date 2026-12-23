@@ -69,7 +69,7 @@ func TestParametricEqualizer(t *testing.T) {
 		{7000, map[string]float32{"frequency4": 1000, "gain4": -9}, -9},
 		{2000, map[string]float32{"frequency4": 2000, "gain4": -9}, -4.5},
 	} {
-		if got := equalizerGain(kind, test.frequency, flat(kind, test.values)); math.Abs(got-test.want) > 0.4 {
+		if got := equalizerGain(kind, test.frequency, flat(kind, test.values)); math.Abs(got-test.want) > 0.3 {
 			t.Errorf("%v at %v Hz: %.2f dB, not %v", test.values, test.frequency, got, test.want)
 		}
 	}

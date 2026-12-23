@@ -12,7 +12,7 @@ func init() {
 			timeKnob("attack", "Attack", 40, 3000, 110),
 			percentKnob("sustain", "Sustain", 0, 75),
 			percentKnob("pressure", "Pressure", 0, 50),
-			percentKnob("vibrato", "Vibrato", 0, 40),
+			percentKnob("vibrato", "Vibrato", 0, 60),
 			{Name: "size", Title: "Size", Unit: "%", Min: 50, Max: 200, Default: 100, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
 		}})

@@ -29,6 +29,7 @@ type autoWah struct {
 	follower
 	gesture                        gesture
 	hard, reach                    float32 // how hard the last stroke is, and how far it opens
+	frequency                      float32 // where the filter is, for the tests
 	filter                         typed
 	over                           [2]signal.Twice
 	doubled                        [2][2 * MaxFrames]float32
@@ -69,9 +70,9 @@ func (a *autoWah) play(sides [][]float32, knobs []float32) {
 		a.reach += 0.01 * (a.hard - a.reach)
 		t := 0.25*level + (a.reach-0.25*level)*swing
 		t += a.direction.Next(knobs[1]) * (1 - 2*t)
-		frequency := signal.Exp2(a.base.Next(base) + t*a.span.Next(knobs[4]))
+		a.frequency = min(signal.Exp2(a.base.Next(base)+t*a.span.Next(knobs[4])), 12000)
 		// at twice the rate, half the frequency
-		a.filter.tune(0.5*min(frequency, 12000), knobs[5], kind)
+		a.filter.tune(0.5*a.frequency, knobs[5], kind)
 		in := a.in.Next(drive)
 		out := 1.2 * makeup(in) * lifelike(loud)
 		for s := range sides {

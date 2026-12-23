@@ -36,6 +36,7 @@ type waveSynthesizer struct {
 	mode                                           crossfade
 	subOctave, cutoff, feedback, amount, hold, wet signal.Smooth
 	wets                                           [MaxFrames]float32
+	frequency                                      float32 // where the ladder is, for the tests
 }
 
 type waveSynthesizerSide struct {
@@ -157,8 +158,8 @@ func (b *waveSynthesizer) play(sides [][]float32, knobs []float32) {
 		heard := center(sides, i)
 		hold := b.hold.Next(knobs[7] / 100)
 		contour := opened(4*b.next(heard)) * (hold + (1-hold)*b.gesture.next(heard))
-		at := b.cutoff.Next(cutoff) + b.amount.Next(knobs[4])*contour
-		tuned := tuneLadder(signal.Exp2(at), b.feedback.Next(feedback))
+		b.frequency = signal.Exp2(b.cutoff.Next(cutoff) + b.amount.Next(knobs[4])*contour)
+		tuned := tuneLadder(b.frequency, b.feedback.Next(feedback))
 		sub := b.subOctave.Next(knobs[1] / 100)
 		b.wets[i] = b.wet.Next(knobs[8] / 100)
 		for j, samples := range sides {
