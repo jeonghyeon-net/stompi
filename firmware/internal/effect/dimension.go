@@ -39,6 +39,7 @@ type dimension struct {
 	spread     creep
 	swings     [2]creep // in frames
 	crowd      slide
+	even       *steadier
 	players    [4]struct {
 		line  *signal.Delay
 		place creep
@@ -52,7 +53,7 @@ type dimension struct {
 }
 
 func newDimension() *dimension {
-	dimension := &dimension{oscillator: newOscillator(1.15)}
+	dimension := &dimension{oscillator: newOscillator(1.15), even: newSteadier(0, 1.4)}
 	for i := range dimension.players {
 		dimension.players[i].line = signal.NewDelay(Rate / 20)
 	}
@@ -65,6 +66,7 @@ func newDimension() *dimension {
 func (d *dimension) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	for len(left) > 0 {
 		count := min(len(left), span)
+		in := power(left[:count], right[:count])
 		smoothed, mode := d.knobs.span(knobs), d.mode.span(dimensions[choice(knobs[0], 4)][:])
 		phase := d.oscillator.span(mode[0], count)
 		spread := d.spread.span(1+knobs[3]/100) - 1
@@ -117,6 +119,7 @@ func (d *dimension) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		for i := range d.players {
 			d.players[i].line.Put(d.players[i].voice[:count])
 		}
+		d.even.play(in, left[:count], right[:count])
 		left, right = left[count:], right[count:]
 	}
 }

@@ -39,10 +39,11 @@ type studioChorus struct {
 	split [2]signal.StateVariable
 	dry   [2]slide
 	gloss slide
+	even  *steadier
 }
 
 func newStudioChorus() *studioChorus {
-	chorus := &studioChorus{oscillator: newOscillator(0.7)}
+	chorus := &studioChorus{oscillator: newOscillator(0.7), even: newSteadier(0, 1.5)}
 	for s := range chorus.line {
 		chorus.line[s] = signal.NewDelay(Rate / 20)
 		chorus.split[s].Tune(90, 0.5)
@@ -62,11 +63,12 @@ func (c *studioChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 	frequency := sweepTarget(knobs[0], knobs[1], context)
 	for len(left) > 0 {
 		count := min(len(left), span)
+		in := power(left[:count], right[:count])
 		phase, smoothed := c.oscillator.span(frequency, count), c.knobs.span(knobs)
 		rate, depth := c.oscillator.frequency.Value, smoothed[2]/100
 		// at most some 60 cents each way, however fast
 		swing := depth * min(0.0085, 0.009/rate) * Rate
-		center, sides, dry := 0.01*smoothed[3]*(0.7+0.034*smoothed[3]), 0.01*smoothed[4]*(0.6+0.014*smoothed[4]), 0.01*smoothed[6]*(0.6+0.029*smoothed[6])
+		center, sides, dry := 0.01*smoothed[3]*(0.25+0.044*smoothed[3]), 0.01*smoothed[4]*(0.6+0.014*smoothed[4]), 0.01*smoothed[6]*(0.6+0.029*smoothed[6])
 		gloss := 0.01 * smoothed[5] * (4 + 0.02*smoothed[5])
 		powers := [2]float32{0.3 + dry*dry, 0.3 + dry*dry}
 		for v := range c.voices {
@@ -125,6 +127,7 @@ func (c *studioChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 			}
 			left[i], output[i] = 0.75*a, 0.75*b
 		}
+		c.even.play(in, left[:count], right[:count])
 		left, right = left[count:], right[count:]
 	}
 }

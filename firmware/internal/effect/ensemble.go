@@ -30,6 +30,7 @@ type ensemble struct {
 	swing      creep              // of the slow one, in frames
 	bow        [2]signal.Envelope // quick and slow
 	shiver     slide
+	even       *steadier
 	sides      [2]struct {
 		line  *signal.Delay
 		at    [3]slide
@@ -41,7 +42,7 @@ type ensemble struct {
 }
 
 func newEnsemble() *ensemble {
-	ensemble := &ensemble{oscillator: newOscillator(0.6)}
+	ensemble := &ensemble{oscillator: newOscillator(0.6), even: newSteadier(0, 1.4)}
 	for s := range ensemble.sides {
 		ensemble.sides[s].line = signal.NewDelay(Rate / 25)
 		ensemble.sides[s].split.Tune(220)
@@ -57,6 +58,7 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 	frequency := sweepTarget(knobs[0], knobs[1], context)
 	for len(left) > 0 {
 		count := min(len(left), span)
+		in := power(left[:count], right[:count])
 		phase, smoothed := e.oscillator.span(frequency, count), e.knobs.span(knobs)
 		fast := e.fast.Next(smoothed[3] * float32(count))
 		depth, shimmer, spread := knobs[2]/100, smoothed[4]/100, smoothed[6]/100
@@ -93,6 +95,7 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 			}
 			side.at, side.split, side.low, side.mix = at, split, tone, mix
 		}
+		e.even.play(in, left[:count], right[:count])
 		left, right = left[count:], right[count:]
 	}
 }

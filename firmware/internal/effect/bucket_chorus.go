@@ -29,6 +29,7 @@ type bucketChorus struct {
 	oscillator oscillator
 	knobs      eased
 	swing      creep
+	even       *steadier
 	sides      [2]struct {
 		line    *signal.Delay
 		over    signal.Twice
@@ -46,7 +47,7 @@ type bucketChorus struct {
 const bucketDelay = 0.0055 * Rate // frames
 
 func newBucketChorus() *bucketChorus {
-	chorus := &bucketChorus{oscillator: newOscillator(1.3)}
+	chorus := &bucketChorus{oscillator: newOscillator(1.3), even: newSteadier(0.8, 1.35)}
 	for s := range chorus.sides {
 		chorus.sides[s].line = signal.NewDelay(Rate / 50)
 		chorus.sides[s].clip = signal.SoftClip{Up: 1, Down: 0.7}
@@ -59,6 +60,7 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 	frequency := sweepTarget(knobs[0], knobs[1], context)
 	for len(left) > 0 {
 		count := min(len(left), span)
+		in := power(left[:count], right[:count])
 		phase, smoothed := c.oscillator.span(frequency, count), c.knobs.span(knobs)
 		// at most a semitone each way, however fast
 		depth := knobs[2] / 100
@@ -98,6 +100,7 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 				samples[i] = level * side.mix.next(v, low-side.lows.next()*lows)
 			}
 		}
+		c.even.play(in, left[:count], right[:count])
 		left, right = left[count:], right[count:]
 	}
 }
