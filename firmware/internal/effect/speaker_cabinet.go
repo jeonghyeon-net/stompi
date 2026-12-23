@@ -29,11 +29,11 @@ func init() {
 			{Name: "high", Title: "High cut", Unit: "Hz", Min: 1000, Max: 16000, Default: 9000, Log: true},
 			levelParameter,
 			switchKnob("second", "Second microphone", 0, append([]string{"off"}, microphoneNames...)...),
-			percentKnob("second-position", "Second position", 0, 80).with("second", 1, 2, 3, 4, 5),
-			Parameter{Name: "second-distance", Title: "Second distance", Unit: "cm", Min: 1, Max: 100, Default: 9, Log: true}.with("second", 1, 2, 3, 4, 5),
-			Parameter{Name: "second-angle", Title: "Second angle", Unit: "°", Min: 0, Max: 60, Default: 20}.with("second", 1, 2, 3, 4, 5),
+			percentKnob("second-position", "Second position", 0, 30).with("second", 1, 2, 3, 4, 5),
+			Parameter{Name: "second-distance", Title: "Second distance", Unit: "cm", Min: 1, Max: 100, Default: 17, Log: true}.with("second", 1, 2, 3, 4, 5),
+			Parameter{Name: "second-angle", Title: "Second angle", Unit: "°", Min: 0, Max: 60}.with("second", 1, 2, 3, 4, 5),
 			Parameter{Name: "second-delay", Title: "Second delay", Unit: "ms", Min: 0, Max: 1}.with("second", 1, 2, 3, 4, 5),
-			percentKnob("balance", "Balance", 0, 65).with("second", 1, 2, 3, 4, 5),
+			percentKnob("balance", "Balance", 0, 60).with("second", 1, 2, 3, 4, 5),
 		}})
 }
 
@@ -132,6 +132,7 @@ type speakerCone struct {
 	heard, moved, before, after signal.Envelope
 	drive                       signal.Smooth
 	paper                       signal.SoftClip
+	part, stroke, room          float32 // of the drive, and what it makes of the way and of the room for it
 	ready                       bool
 }
 
@@ -147,18 +148,21 @@ func (c *speakerCone) run(samples []float32, percent float32) {
 	}
 	for i, v := range samples {
 		part := c.drive.Next(drive)
+		if part != c.part || c.room == 0 {
+			c.part, c.stroke, c.room = part, part*signal.Exp2(2*part), signal.Exp2(4.2-8*signal.Exp2(0.6*signal.Log2(part+1e-6)))
+		}
 		c.parts[i] = min(20*part, 1)
 		low, _ := c.low1.Process(v)
 		low, _ = c.low2.Process(low)
-		out := part * signal.Exp2(2*part) * low / squareRoot(c.moved.Next(low*low)+1e-8)
+		out := c.stroke * low / squareRoot(c.moved.Next(low*low)+1e-8)
 		held := 1 / signal.Root(out)
-		level, room := squareRoot(c.heard.Next(v*v)+1e-8), signal.Exp2(4.2-8*signal.Exp2(0.6*signal.Log2(part+1e-6)))
-		c.levels[i] = level * squareRoot(1+room*room)
+		level := squareRoot(c.heard.Next(v*v) + 1e-8)
+		c.levels[i] = level * squareRoot(1+c.room*c.room)
 		c.push[i] = 0.8 * part * out * held
 		_, bark := c.body.Process(v)
 		bark, _ = c.air.Process(bark)
 		c.wanted[i] = c.before.Next(v*v) + 1e-8
-		samples[i] = held * (v + 2*part*bark) / (level * room)
+		samples[i] = held * (v + 2*part*bark) / (level * c.room)
 	}
 	c.twice.Up(c.wide[:], samples)
 	for i := range samples {
@@ -198,10 +202,10 @@ func (r *speakerRoom) add(samples []float32, room *signal.Smooth, wanted float32
 		r.walls.turn(0.05 * Rate)
 		r.walls.write(left, right, 0)
 		r.walls.play(early[0][:count], early[1][:count], func(at float32) float32 { return 0.8 - 0.6*at })
-		r.tank.play(left, right, tuning{size: 1, decay: 0.7, bass: 0.8, damp: 3500, depth: 5, rate: 0.6, blur: 0.6})
+		r.tank.play(left, right, tuning{size: 1, decay: 1, bass: 1.4, damp: 2400, depth: 5, rate: 0.6, blur: 0.6})
 		for i := range count {
 			part := room.Next(wanted)
-			samples[i] = (1-0.7*part)*samples[i] + part*(0.25*(early[0][i]+early[1][i])+0.5*(left[i]+right[i]))
+			samples[i] = (1-0.85*part)*samples[i] + part*(0.2*(early[0][i]+early[1][i])+0.45*(left[i]+right[i]))
 		}
 		samples = samples[count:]
 	}
@@ -232,8 +236,8 @@ func (s *speakerCabinet) Process(samples, knobs []float32, _ *Context) {
 		setting.balance, setting.late = knobs[15]/100, knobs[14]*Rate/1000
 		far += setting.balance * (signal.Log2(knobs[12]) - far)
 	}
-	// the further the microphones, the more they hear of the room, and the quieter it is
-	room, level := min(knobs[6]/100*(0.8+0.2*far/3.3), 1), signal.Gain(knobs[9]+0.8-0.5*far)
+	// the further the microphones, the more they hear of the room
+	room, level := min(knobs[6]/100*(0.8+0.2*far/3.3), 1), signal.Gain(knobs[9])
 	if !s.ready {
 		s.design.speakerSetting = setting
 		for !s.design.work(s.response.Next()) {

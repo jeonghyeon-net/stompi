@@ -131,6 +131,50 @@ func TestSecondMicrophone(t *testing.T) {
 	}
 }
 
+// Switched on, the second microphone stands beside the first and does not lay a blanket
+// over it: in front of no cabinet do the highs fall by more than 4 dB against the body, or
+// 6 with a ribbon, and no guitar cabinet falls below the darkest of 197 real ones. The
+// middle keeps what two real microphones at their real distances leave of it.
+func TestSecondMicrophoneIsNoBlanket(t *testing.T) {
+	kind := Find("speaker-cabinet")
+	const darkest = -16.4 // of the real ones, for a plain guitar
+	hear := func(box, second int) (bright, middle float64) {
+		knobs := kind.Defaults()
+		knobs[0], knobs[10] = float32(box), float32(second)
+		speaker := newSpeaker()
+		speaker.Process(make([]float32, Frames), knobs, &Context{})
+		between := func(from, to float32) (sum float64) {
+			for bin := int(from / binWidth); bin < int(to/binWidth); bin++ {
+				v := speaker.design.spectrum[bin]
+				sum += float64(guitarPower[0][bin] * powerOf(complex(v[0], v[1])))
+			}
+			return 10 * math.Log10(sum)
+		}
+		body := between(150, 1000)
+		return between(2000, 5000) - body, between(800, 1600) - 20*math.Log10(float64(speaker.design.loud.size()))
+	}
+	for box, name := range boxNames {
+		alone, middle := hear(box, 0)
+		guitar := box < 4 || box > 5 && box < 14
+		for second, microphone := range microphoneNames {
+			most, hole := 4.0, 11.0
+			if microphone == "ribbon" {
+				most, hole = 6, 13
+			}
+			bright, left := hear(box, second+1)
+			if d := alone - bright; d > most {
+				t.Errorf("%s loses %.1f dB of the highs to a %s", name, d, microphone)
+			}
+			if guitar && bright < darkest && alone >= darkest {
+				t.Errorf("%s with a %s is at %.1f dB darker than every real one", name, microphone, bright)
+			}
+			if d := middle - left; d > hole {
+				t.Errorf("%s loses %.1f dB of the middle to a %s", name, d, microphone)
+			}
+		}
+	}
+}
+
 // The amps and the cabinet sound the same in blocks of any size, and turning
 // their knobs allocates nothing.
 func TestAmplifierBlocks(t *testing.T) {
