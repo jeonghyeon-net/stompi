@@ -23,18 +23,18 @@ func init() {
 var vowels = [5][4]float32{{730, 1090, 2440, 3400}, {530, 1840, 2480, 3500}, {270, 2290, 3010, 3600}, {570, 840, 2410, 3300}, {300, 870, 2240, 3200}}
 
 // formantLevels lift the upper resonances, where a guitar has less.
-var formantLevels = [4]float32{1, 2.6, 1.6, 1}
+var formantLevels = [4]float32{1, 2.4, 1.8, 1.4}
 
 // talkBox sends a driven guitar through a mouth that moves from one vowel to
 // another: as far as the morph knob says, with the playing, or with a slow
 // oscillator.
 type talkBox struct {
 	motion
-	clip                               [2]signal.SoftClip
-	bright                             [2]signal.OnePole
-	mouth                              [2][4]signal.StateVariable
-	from, to                           [4]signal.Smooth
-	morph, size, quality, in, out, wet signal.Smooth
+	clip                          [2]signal.SoftClip
+	bright                        [2]signal.OnePole
+	mouth                         [2][4]signal.StateVariable
+	from, to                      [4]signal.Smooth
+	morph, size, quality, in, wet signal.Smooth
 }
 
 // works says that nothing moves from a vowel to the same one.
@@ -43,7 +43,7 @@ func (*talkBox) works(knob int, _ bool, knobs func(int) float32) bool {
 }
 
 func newTalkBox() *talkBox {
-	talkBox := &talkBox{motion: newMotion(), quality: signal.Smooth{Value: 13}, in: signal.Smooth{Value: 16}, out: signal.Smooth{Value: makeup(16)}, wet: signal.Smooth{Value: 1}}
+	talkBox := &talkBox{motion: newMotion(), quality: signal.Smooth{Value: 13}, in: signal.Smooth{Value: 16}, wet: signal.Smooth{Value: 1}}
 	for i := range talkBox.from {
 		talkBox.from[i].Value, talkBox.to[i].Value = signal.Log2(vowels[4][i]), signal.Log2(vowels[1][i])
 	}
@@ -64,7 +64,6 @@ func (t *talkBox) ProcessStereo(left, right, knobs []float32, context *Context) 
 func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 	rate := t.aim(knobs[7:], context)
 	size, drive := signal.Log2(knobs[3]/100), signal.Gain(knobs[5])
-	loud := makeup(drive)
 	var from, to [4]float32
 	for i := range from {
 		from[i], to[i] = signal.Log2(vowels[choice(knobs[0], 5)][i]), signal.Log2(vowels[choice(knobs[1], 5)][i])
@@ -98,7 +97,7 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 			}
 		}
 		// the band is as loud at its middle as its quality is high
-		level := 0.75 / (2 + 0.4*quality) * t.out.Next(loud)
+		level := 0.75 / (2 + 0.4*quality) * makeup(in)
 		for s, samples := range sides {
 			samples[i] = blend(samples[i], level*sum[s], wet)
 		}

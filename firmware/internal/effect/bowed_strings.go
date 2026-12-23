@@ -9,7 +9,7 @@ func init() {
 		About: "Draws a bow over your strings, like a cello",
 		New:   func() Block { return newBowedStrings() },
 		Parameters: []Parameter{
-			timeKnob("attack", "Attack", 20, 1500, 110),
+			timeKnob("attack", "Attack", 40, 3000, 110),
 			percentKnob("sustain", "Sustain", 0, 75),
 			percentKnob("pressure", "Pressure", 0, 50),
 			percentKnob("vibrato", "Vibrato", 0, 40),
@@ -200,7 +200,7 @@ func (b *bowedStrings) Process(samples, knobs []float32, _ *Context) {
 	b.hill.aim(signal.Bell, 2100/size, 1.3, 9)
 	b.top.aim(signal.LowPass, 4200/size, 0.7, 0)
 	filtered(bowed, &b.bottom, &b.air, &b.wood, &b.bright, &b.dip, &b.hill, &b.top)
-	loud := signal.Gain(3 - 3*knobs[2]/100)
+	loud := signal.Gain(4.5 - 3*knobs[2]/100)
 	for i, sample := range samples {
 		wet, dry := even(b.wet.next(knobs[5]))
 		samples[i] = dry*sample + wet*soft(b.level.next(loud)*bowed[i])

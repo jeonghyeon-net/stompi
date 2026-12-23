@@ -14,7 +14,7 @@ func init() {
 			percentKnob("body", "Body", 0, 75),
 			{Name: "size", Title: "Size", Unit: "%", Min: 40, Max: 200, Default: 100, Log: true},
 			percentKnob("scoop", "Scoop", 0, 60),
-			{Name: "top", Title: "Top", Unit: "dB", Min: -12, Max: 15, Default: 7},
+			{Name: "top", Title: "Top", Unit: "dB", Min: -12, Max: 15, Default: 5},
 			percentKnob("enhance", "Enhance", 0, 60),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
@@ -120,7 +120,7 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		pluck := max(level-a.slow.Next(heard), 0) / (level + 0.001)
 		body := a.body.next(wooden)
 		a.enhanced[i], a.wets[i] = a.enhance.next(knobs[4]/100)*(2.3+3.5*pluck), a.wet.next(knobs[5]/100)
-		loud := 1.35 * fromDecibels(-a.gone) / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
+		loud := 1.2 * fromDecibels(-a.gone) / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
 		for j, samples := range sides {
 			side := &a.sides[j]
 			_, side.high[i] = side.bright.Process(samples[i])
@@ -147,7 +147,7 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		}
 		filtered(mixed, &side.low, &side.air, &side.chest, &side.scoop, &side.top)
 		for i := range samples {
-			samples[i] = blend(samples[i], mixed[i], a.wets[i])
+			samples[i] = blend(samples[i], soft(mixed[i]), a.wets[i])
 		}
 	}
 }

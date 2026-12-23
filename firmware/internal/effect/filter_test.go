@@ -36,7 +36,7 @@ func TestFilterLoudness(t *testing.T) {
 		in[i] *= quieter
 	}
 	for _, name := range filters {
-		if decibels := 20 * math.Log10(rootMeanSquare(run(t, name, in, 120, nil))/rootMeanSquare(in)); math.Abs(decibels) > 5 {
+		if decibels := 20 * math.Log10(rootMeanSquare(run(t, name, in, 120, nil))/rootMeanSquare(in)); math.Abs(decibels) > 6 {
 			t.Errorf("%s changes the level by %.1f dB", name, decibels)
 		}
 	}

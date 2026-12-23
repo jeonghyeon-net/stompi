@@ -15,7 +15,7 @@ func init() {
 			{Name: "frequency", Title: "Sparkle from", Unit: "Hz", Min: 700, Max: 7000, Default: 2000, Log: true},
 			percentKnob("lows", "Weight", 0, 45),
 			{Name: "bass", Title: "Weight up to", Unit: "Hz", Min: 50, Max: 600, Default: 140, Log: true},
-			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12, Default: -2},
+			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12, Default: -5},
 		}})
 }
 

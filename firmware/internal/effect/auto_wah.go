@@ -27,15 +27,16 @@ func init() {
 // bite on, and again on its way out, both at twice the rate.
 type autoWah struct {
 	follower
-	filter                                      typed
-	over                                        [2]signal.Twice
-	doubled                                     [2][2 * MaxFrames]float32
-	wets                                        [MaxFrames]float32
-	sensitivity, direction, base, span, in, wet signal.Smooth
+	filter                         typed
+	over                           [2]signal.Twice
+	doubled                        [2][2 * MaxFrames]float32
+	wets                           [MaxFrames]float32
+	sensitivity                    float32
+	direction, base, span, in, wet signal.Smooth
 }
 
 func newAutoWah() *autoWah {
-	return &autoWah{follower: newFollower(), filter: newTyped(1, 6), sensitivity: signal.Smooth{Value: 8.5},
+	return &autoWah{follower: newFollower(), filter: newTyped(1, 6), sensitivity: 3 * signal.Gain(7),
 		base: signal.Smooth{Value: signal.Log2(160)}, span: signal.Smooth{Value: 4.5}, in: signal.Smooth{Value: 4}, wet: signal.Smooth{Value: 1}}
 }
 
@@ -53,7 +54,8 @@ func (a *autoWah) play(sides [][]float32, knobs []float32) {
 		a.over[s].Up(a.doubled[s][:], samples)
 	}
 	for i := range sides[0] {
-		t := signal.Tanh(a.sensitivity.Next(sensitivity) * a.smoothly(center(sides, i)))
+		a.sensitivity += 0.0005 * (sensitivity - a.sensitivity) // slowly, or turning it sweeps the filter at once
+		t := signal.Tanh(a.sensitivity * a.smoothly(center(sides, i)))
 		t += a.direction.Next(knobs[1]) * (1 - 2*t)
 		frequency := signal.Exp2(a.base.Next(base) + t*a.span.Next(knobs[4]))
 		// at twice the rate, half the frequency

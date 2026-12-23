@@ -11,12 +11,12 @@ func init() {
 		About: "Buzzing strings with others ringing along",
 		New:   func() Block { return wide(newSitar()) },
 		Parameters: []Parameter{
-			percentKnob("buzz", "Buzz", 0, 60),
+			percentKnob("buzz", "Buzz", 0, 80),
 			frequencyKnob("bridge", "Bridge", 800, 6000, 2500),
 			noteParameter.with("scale", 0, 1, 2),
 			switchKnob("scale", "Scale", 3, "major", "minor", "drone", "every note"),
-			percentKnob("strings", "Strings", 0, 45),
-			{Name: "decay", Title: "Decay", Unit: "s", Min: 0.2, Max: 12, Default: 5, Log: true},
+			percentKnob("strings", "Strings", 0, 70),
+			{Name: "decay", Title: "Decay", Unit: "s", Min: 0.2, Max: 12, Default: 6, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -40,8 +40,8 @@ type sitar struct {
 }
 
 func newSitar() *sitar {
-	sitar := &sitar{follower: newFollower(), buzz: signal.Smooth{Value: 0.6}, at: signal.Smooth{Value: 2500},
-		gain: signal.Smooth{Value: 0.21}, wet: signal.Smooth{Value: 1}}
+	sitar := &sitar{follower: newFollower(), buzz: signal.Smooth{Value: 0.8}, at: signal.Smooth{Value: 2500},
+		gain: signal.Smooth{Value: 0.32}, wet: signal.Smooth{Value: 1}}
 	sitar.low.Tune(80)
 	sitar.soft.Tune(3000)
 	sitar.times(1, 200)
@@ -71,7 +71,7 @@ func (s *sitar) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	s.aim(knobs)
 	in := 0.7 * float32(math.Sqrt(float64(1-s.strings[0].want)))
 	ring := knobs[4] / 100
-	ring *= 0.7 * float32(math.Sqrt(float64(ring)))
+	ring *= 0.55 * float32(math.Sqrt(float64(ring)))
 	for i := range left {
 		now, up, changed := s.retune.next(want)
 		if changed {
@@ -95,7 +95,7 @@ func (s *sitar) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			out[j&1] += s.strings[j].next(pluck, 1)
 		}
 		gain, wet := up*s.gain.Next(ring), s.wet.Next(knobs[6]/100)
-		left[i] = blend(left[i], 0.55*left[i]+0.72*output+gain*signal.Tanh(out[0]+0.4*out[1]), wet)
-		right[i] = blend(right[i], 0.55*right[i]+0.72*output+gain*signal.Tanh(out[1]+0.4*out[0]), wet)
+		left[i] = blend(left[i], 0.3*left[i]+0.55*output+gain*signal.Tanh(out[0]+0.4*out[1]), wet)
+		right[i] = blend(right[i], 0.3*right[i]+0.55*output+gain*signal.Tanh(out[1]+0.4*out[0]), wet)
 	}
 }

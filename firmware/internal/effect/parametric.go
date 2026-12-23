@@ -22,7 +22,7 @@ func init() {
 			frequency("frequency3", "Peak 2", 300, 10000, 2200), decibels("gain3", "Peak 2 gain", 8), quality("quality3", "Peak 2 quality", 1.4),
 			frequency("frequency4", "High shelf", 800, 12000, 4000), decibels("gain4", "High shelf gain", -9),
 			frequency("cut2", "High cut", 500, 16000, 7000),
-			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12, Default: -2},
+			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12, Default: -4},
 		}})
 }
 

@@ -18,7 +18,7 @@ func init() {
 			{Name: "voice", Title: "Voice", Unit: "semitones", Min: -12, Max: 12, Default: 0},
 			timeKnob("release", "Release", 10, 1000, 60),
 			percentKnob("breath", "Breath", 0, 15),
-			percentKnob("pick", "Pick", 0, 25),
+			percentKnob("pick", "Pick", 0, 20),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -76,7 +76,7 @@ func (v *vocoder) Process(samples, knobs []float32, _ *Context) {
 	note, first := choice(knobs[0], 13), v.voice.aim(signal.Exp2(knobs[3]/12))
 	octave, chord := float32(choice(knobs[1], 3)-1), &voiceChords[choice(knobs[2], len(chords))]
 	release, quick, beat := pace(knobs[4]/2), pace(8), pace(60)
-	pick := knobs[6] / 100 * (7 - knobs[6]/50)
+	pick := knobs[6] / 100 * (9 - knobs[6]/50)
 	// what rings on longer is louder
 	long := float32(math.Pow(float64(60/knobs[4]), 0.14))
 	root := octave + c2 + 2 + float32(note)/12

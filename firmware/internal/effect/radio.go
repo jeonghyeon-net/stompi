@@ -9,9 +9,9 @@ func init() {
 		Parameters: []Parameter{
 			frequencyKnob("low", "Low", 80, 1200, 300),
 			frequencyKnob("high", "High", 1000, 9000, 3400),
-			percentKnob("honk", "Honk", 0, 50),
+			percentKnob("honk", "Honk", 0, 65),
 			{Name: "grit", Title: "Grit", Unit: "dB", Min: 0, Max: 40, Default: 20},
-			percentKnob("fading", "Fading", 0, 40),
+			percentKnob("fading", "Fading", 0, 60),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -39,7 +39,7 @@ type radioSide struct {
 }
 
 func newRadio() *radio {
-	radio := &radio{honk: signal.Smooth{Value: 0.5}, in: signal.Smooth{Value: 10}, out: signal.Smooth{Value: makeup(10)}, fading: signal.Smooth{Value: 0.4}, wet: signal.Smooth{Value: 1}}
+	radio := &radio{honk: signal.Smooth{Value: 1.6}, in: signal.Smooth{Value: 10}, out: signal.Smooth{Value: makeup(10)}, fading: signal.Smooth{Value: 0.6}, wet: signal.Smooth{Value: 1}}
 	for i := range radio.sides {
 		radio.sides[i].offset.Tune(20)
 		radio.sides[i].way = signal.NewDelay(Rate / 200)
@@ -80,10 +80,12 @@ func (r *radio) play(sides [][]float32, knobs []float32) {
 		if r.high.next() || moved {
 			r.tune()
 		}
-		honk, in, out := r.honk.Next(knobs[2]/100), r.in.Next(drive), r.out.Next(level)
+		honk, in, out := r.honk.Next(0.025*knobs[2]), r.in.Next(drive), r.out.Next(level)
 		fading, wet := r.fading.Next(knobs[4]/100), r.wet.Next(knobs[5]/100)
-		r.levels[i], r.fades[i], r.wets[i] = -1.5*out, fading, wet
-		r.ways[i] = 60 + 25*signal.Sine(r.near.Next(0.23)) + 20*signal.Sine(r.far.Next(0.61))
+		r.levels[i], r.fades[i], r.wets[i] = -1.6*out/(1+0.2*honk), fading, wet
+		near, far := signal.Sine(r.near.Next(0.23)), signal.Sine(r.far.Next(0.61))
+		r.ways[i] = 60 + 25*near + 20*far
+		r.levels[i] *= 1 - 0.35*fading*(1+far)
 		for j, samples := range sides {
 			side := &r.sides[j]
 			_, _, y := side.lows[0].Process(samples[i])

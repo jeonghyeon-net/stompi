@@ -151,7 +151,7 @@ func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			b.waits, b.strum = false, 0
 		}
 		pluck, _ := b.soft.Process(2*b.noise.random() - 1)
-		pluck *= 2.5 * level
+		pluck *= 3.2 * level
 		var out [2]float32
 		for j := range b.pipes {
 			pipes := &b.pipes[j]

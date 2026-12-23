@@ -15,7 +15,7 @@ func init() {
 			decibels("low", "Low shelf", -15, 15, 0),
 			decibels("high", "High shelf", -15, 15, 0),
 			decibels("air", "Air", 0, 18, 0),
-			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 6, Default: 3},
+			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 6, Default: 2},
 		}})
 }
 
