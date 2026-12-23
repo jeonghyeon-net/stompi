@@ -99,13 +99,13 @@ func (s slow) Process(samples, _ []float32, _ *Context) {
 // so many at a time that no block comes too late.
 func TestRehearsal(t *testing.T) {
 	var played []int
-	slot := func(name int, on bool) *Slot {
-		made := NewSlot(uint32(name), &Kind{}, slow{name, &played}, on, nil)
+	slot := func(name int, on bool, group string) *Slot {
+		made := NewSlot(uint32(name), &Kind{Group: group}, slow{name, &played}, on, nil)
 		made.cost = time.Microsecond
 		return made
 	}
 	engine := NewEngine()
-	first := &Chain{Slots: []*Slot{slot(1, true)}}
+	first := &Chain{Slots: []*Slot{slot(1, true, "")}}
 	engine.Use(first, true)
 	run := func() (loudest int32) {
 		played = played[:0]
@@ -118,7 +118,8 @@ func TestRehearsal(t *testing.T) {
 	}
 	for run() == 0 || engine.level < 1 {
 	}
-	engine.Use(&Chain{Slots: []*Slot{first.Slots[0], slot(2, true), slot(3, true), slot(4, false), slot(5, true), slot(6, true)}}, true)
+	// a delay that is off rests, and other blocks go on listening
+	engine.Use(&Chain{Slots: []*Slot{first.Slots[0], slot(2, true, ""), slot(3, true, "delay"), slot(4, false, "delay"), slot(5, false, ""), slot(6, true, "")}}, true)
 	for engine.crew.chain == first {
 		run()
 	}

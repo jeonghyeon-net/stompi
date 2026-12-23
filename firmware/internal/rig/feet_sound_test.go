@@ -95,3 +95,37 @@ func TestEveryKindInScenes(t *testing.T) {
 		})
 	}
 }
+
+// So it is with a whole board, of which a scene turns several blocks on and off and moves
+// some knobs.
+func TestBoardInScenes(t *testing.T) {
+	context, ok := context.Background(), check(t)
+	rig, engine, _ := board(t, "overdrive", "clean", "speaker-cabinet", "studio-chorus", "widener", "delay", "plate")
+	ok(rig.SetScenes(context, &proto.SetScenesRequest{Scenes: []*proto.SceneFrom{{Name: "Verse"}, {Name: "Chorus"}}}))
+	for _, off := range []uint32{4, 5, 6} {
+		ok(rig.Switch(context, &proto.SwitchRequest{Id: off}))
+	}
+	ok(rig.Do(context, target(proto.Target_CHOOSE_SCENE, 1)))
+	ok(rig.Switch(context, &proto.SwitchRequest{Id: 1}))
+	for _, one := range []struct {
+		block uint32
+		knob  string
+		value float32
+	}{{2, "gain", 60}, {4, "depth", 90}, {7, "mix", 60}} {
+		ok(rig.Set(context, &proto.SetRequest{Id: one.block, Param: knobOf(rig, one.block, one.knob), Value: one.value, Reach: proto.Reach_ACTIVE}))
+	}
+	chord := &heldChord{engine: engine}
+	still, most := 0.0, 0.0
+	for round := range 6 {
+		ok(rig.Do(context, target(proto.Target_CHOOSE_SCENE, round%2)))
+		comes := chord.largest(0.3)
+		if round > 0 {
+			most = max(most, comes)
+		}
+		chord.largest(1)
+		still = max(still, chord.largest(1.5))
+	}
+	if most > 1.3*still {
+		t.Errorf("a scene makes a step of %.4f, and %.4f is usual", most, still)
+	}
+}

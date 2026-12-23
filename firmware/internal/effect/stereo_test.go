@@ -46,7 +46,7 @@ func TestEngineMono(t *testing.T) {
 	var phase float64
 	last := func() []int32 {
 		var frames []int32
-		for range 20 {
+		for range 200 {
 			frames = block(Frames, &phase, 0.2)
 			engine.Run(frames, func([]float32) {})
 		}

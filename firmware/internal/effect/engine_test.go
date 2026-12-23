@@ -101,8 +101,9 @@ func TestEngineSilencesNaN(t *testing.T) {
 	engine := NewEngine()
 	engine.Use(&Chain{Slots: []*Slot{NewSlot(1, &Kind{Name: "broken"}, broken{}, true, nil)}}, false)
 	var phase float64
-	frames := block(Frames, &phase, 0.5)
-	engine.Run(frames, func([]float32) {})
+	for range listening/Frames + 1 { // until it is heard
+		engine.Run(block(Frames, &phase, 0.5), func([]float32) {})
+	}
 	if engine.Faults() != 1 {
 		t.Errorf("%d faults", engine.Faults())
 	}
