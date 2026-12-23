@@ -56,7 +56,7 @@ func (f *lowFidelity) Process(samples, knobs []float32, context *Context) {
 	for i, in := range samples {
 		at := f.reel.next(f.time, 0.2)
 		sway := follow(&f.wow, wow) * (0.4*signal.Sine(f.slow.Next(1.3)) + 0.6*f.drift.next())
-		output := ago(f.line, at+min(0.1*at, 0.02*Rate)*(1+sway))
+		output := ago(f.line, at+min(0.1*at, 0.02*Rate)*sway)
 		soft, _, _ := f.soft[0].Process(f.cut(in + f.back()*output))
 		level := f.level.Next(soft) + 1e-5
 		if f.clock += min(rate/Rate*signal.Exp2(-3*sway), 1); f.clock >= 1 {

@@ -103,9 +103,17 @@ func knobsOf(kind *Kind, set map[string]float32) map[string]float32 {
 func TestReverbDecay(t *testing.T) {
 	plain := map[string]float32{"damping": 0, "modulation": 0, "bass": 1, "low": 30, "high": 16000, "depth": 0,
 		"shimmer": 0, "flutter": 0, "walls": 100, "balance": 100, "slap": 0, "again": 0, "tiles": 100, "rise": 0.1, "amount": 0}
-	for _, name := range []string{"reverb", "room", "plate", "church", "ducked-reverb", "pulse-reverb", "bloom", "shimmer", "spring", "slap-room"} {
+	for _, kind := range Kinds() {
+		at := knobIndex(kind, "decay")
+		if kind.Group != "reverb" || at < 0 || kind.Parameters[at].Unit != "s" || odd[kind.Name+".decay"] != "" || kind.Files != "" {
+			continue
+		}
+		name := kind.Name
 		for _, decay := range []float32{0.7, 2, 6} {
-			set := knobsOf(Find(name), plain)
+			if decay < kind.Parameters[at].Min || decay > kind.Parameters[at].Max {
+				continue
+			}
+			set := knobsOf(kind, plain)
 			set["decay"] = decay
 			left, _ := tailOf(name, click(3*float64(decay)+1), set)
 			if got := reverbTime(left); math.Abs(got/float64(decay)-1) > 0.45 {
