@@ -1,0 +1,135 @@
+/* The controllers, and what the pedal learns of them */
+.box .quiet {
+  padding: 16px;
+}
+
+.connect {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.arrived {
+  padding: 14px 16px 16px;
+  display: grid;
+  gap: 14px;
+}
+
+.arrived > * + * {
+  border: 0;
+}
+
+.heard {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 40px);
+  justify-content: space-evenly;
+  justify-items: center;
+}
+
+/* As large for ten of them on a small phone */
+.heard .ring {
+  width: min(100% - 2px, 36px);
+  height: auto;
+  aspect-ratio: 1;
+  color: var(--soft);
+}
+
+.heard .latest {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--background);
+}
+
+.arrived .news {
+  font-weight: 600;
+}
+
+.position {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 3em;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.position > b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.position > i {
+  grid-column: 2 / -1;
+  height: 6px;
+  border-radius: var(--round);
+  background: var(--track);
+  overflow: hidden;
+}
+
+.position > i > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.count {
+  min-width: 1.6em;
+  margin-right: 8px;
+  font-size: var(--strong);
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.row .whole {
+  display: contents;
+}
+
+.row .short:has(.whole) {
+  --lines: 9;
+}
+
+.troubles > div {
+  padding: 14px 16px;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.troubles b {
+  font-weight: 600;
+}
+
+.troubles p {
+  color: var(--soft);
+}
+
+.troubles .pill {
+  margin-top: 4px;
+}
+
+.lesson {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px 0 8px;
+  text-align: center;
+}
+
+.lesson > .icon {
+  width: 72px;
+  height: 72px;
+  stroke-width: 1;
+  color: var(--soft);
+}
+
+/* As high for every step */
+.lesson > [role="status"] {
+  min-height: 132px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  text-wrap: balance;
+}
+
+.lesson h2 {
+  font-size: var(--headline);
+}

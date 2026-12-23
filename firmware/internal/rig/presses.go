@@ -44,11 +44,13 @@ func (r *Rig) step(arrival arrival, target *proto.Target, down, holds bool) erro
 	}
 	switch at := r.heldBy(now.source, from); {
 	case !holds:
+		r.arrive(target, from)
 		now.momentary = false
 		return r.act(now.deed, true)
 	case down && at >= 0:
 		return nil // it said so before
 	case down:
+		r.arrive(target, from)
 		r.pressed = append(r.pressed, now)
 		if r.controls.Hold && now.number >= 0 && !now.momentary {
 			return r.wait(now)
@@ -66,6 +68,15 @@ func (r *Rig) step(arrival arrival, target *proto.Target, down, holds bool) erro
 		return r.letGo(now)
 	}
 	return nil
+}
+
+// arrive remembers what a foot pressed, for whoever looks whether his controller is heard. A program change
+// comes from a switch, whatever the mode makes of it.
+func (r *Rig) arrive(target *proto.Target, from trigger) {
+	if from.sort == proto.Trigger_PROGRAM_CHANGE && (target.Action == proto.Target_LOAD_PRESET || target.Action == proto.Target_CHOOSE_SCENE) {
+		target = &proto.Target{Action: proto.Target_SWITCH, Number: from.number % uint32(r.count())}
+	}
+	r.arrived, r.arrivals = target, r.arrivals+1
 }
 
 // leaveScene has a switch know nothing more of the blocks and the scenes.
@@ -148,6 +159,9 @@ func (r *Rig) count() int { return int(cmp.Or(r.controls.Switches, usualSwitches
 // the blocks are.
 func (r *Rig) act(deed deed, down bool) error {
 	if len(deed.targets) == 0 || !down && !deed.momentary {
+		if down {
+			r.sync(func(*proto.RigState) {}) // the app shows that it arrived
+		}
 		return nil
 	}
 	on := down

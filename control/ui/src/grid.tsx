@@ -39,6 +39,7 @@ export function Grid(properties: {
   choose: (block: Block) => void;
   menu: (block: Block) => Action[];
   hint?: JSX.Element; // below the chain
+  feet?: JSX.Element; // instead of it, or below the whole of a long chain
 }) {
   /** Whether the page has the controls of a block below the chain. */
   const shared = () => wide() && !live();
@@ -439,9 +440,16 @@ export function Grid(properties: {
       </div>
       <Show
         when={longer()}
-        fallback={<p class="hint">{moving() ? shared() && !below() && "Drag down to remove" : properties.hint}</p>}
+        fallback={
+          <Show when={!properties.feet || moving()}>
+            <p class="hint">{moving() ? shared() && !below() && "Drag down to remove" : properties.hint}</p>
+          </Show>
+        }
       >
         <Whole />
+      </Show>
+      <Show when={properties.feet && !moving()}>
+        <div class="hint">{properties.feet}</div>
       </Show>
       <Show when={moving() && (below() || !shared())}>
         <div class="bin" classList={{ aimed: sorting.out() }} ref={bin}>

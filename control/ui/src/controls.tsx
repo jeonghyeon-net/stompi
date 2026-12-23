@@ -1,4 +1,5 @@
 import { createEffect, createSignal, For, on, Show } from "solid-js";
+import { More, Shared } from "./footing";
 import { Icon } from "./icons";
 import { byFinger } from "./layers";
 import { PedalSheet, Switch } from "./parts";
@@ -13,6 +14,7 @@ import {
   portion,
   said,
   setAsked,
+  signs,
   slide,
   spoken,
 } from "./turn";
@@ -95,6 +97,7 @@ export function Knob(properties: { hold: Hold; title?: string; list?: boolean })
     <div class="control cell knob" {...slide(hold, true)} {...spoken(hold)}>
       <span>{properties.title ?? range.title}</span>
       <Value hold={hold} steady />
+      <More hold={hold} />
       <svg viewBox="0 0 64 64" aria-hidden="true">
         <path d={arc(0, 1)} />
         <Show when={properties.list}>
@@ -120,9 +123,10 @@ export function Choice(properties: { hold: Hold }) {
   const { title, choices } = hold.range;
   if (choices.join() === "off,on")
     return (
-      <div class="control cell">
+      <div class="control cell" {...signs(hold)}>
         <span>{title}</span>
         <Value hold={hold} steady />
+        <More hold={hold} always />
         <Switch title={title} on={chosen(hold) === 1} set={(on) => choose(hold, +on)} />
       </div>
     );
@@ -139,8 +143,10 @@ export function Choice(properties: { hold: Hold }) {
         }}
         role="radiogroup"
         aria-label={title}
+        {...signs(hold)}
       >
         <span>{title}</span>
+        <More hold={hold} always />
         <div>
           <For each={choices}>
             {(choice, index) => (
@@ -195,6 +201,7 @@ export const Asked = () => (
             </For>
           </div>
         </Show>
+        <Shared hold={hold} />
       </PedalSheet>
     )}
   </Show>

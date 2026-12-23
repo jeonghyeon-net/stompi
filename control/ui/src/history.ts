@@ -89,8 +89,12 @@ export function noteTurn(block: number, part: number, back: Go, again: Go) {
 }
 
 const heirs = new Map<number, number>();
-/** A block that comes back has another number: what was done to it before is meant for the new one. */
-export const inherits = (block: number, next: number) => void heirs.set(heir(block), next);
+/** A block that comes back may have another number: what was done to it before is meant for the new one. */
+export function inherits(block: number, next: number) {
+  const now = heir(block);
+  heirs.delete(next); // it may be one that was there before
+  if (now !== next) heirs.set(now, next);
+}
 export function heir(block: number) {
   let now = block;
   for (let next = heirs.get(now); next !== undefined; next = heirs.get(now)) now = next;

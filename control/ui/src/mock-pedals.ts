@@ -15,6 +15,8 @@ let pedals = mode("several")
       pedal("03d7be46", "StomPi 03D7", { known: false, taken: true, strength: -66 }),
     ]
   : [me];
+if (mode("strayed")) localStorage.setItem("my pedal", JSON.stringify({ id: "19c8aa02", name: "Stage" }));
+else localStorage.removeItem("my pedal");
 let connected: string | null = states.has("offline") ? null : me.id;
 let wanted = connected;
 

@@ -1,0 +1,73 @@
+/* What the switches do, and how */
+:is(.slots, .target) .open > .icon:first-child,
+.target .gear,
+.slots .ring {
+  flex: none;
+}
+
+.slots .ring {
+  margin: 0 -3px;
+}
+
+.sheet .row .gear {
+  width: 48px;
+  height: 48px;
+}
+
+.targets {
+  display: grid;
+  gap: 8px;
+}
+
+.targets:empty {
+  display: none;
+}
+
+.target {
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.target .open {
+  padding: 8px 16px;
+}
+
+.target .row > .tool {
+  margin: 0 8px 0 -8px;
+}
+
+.ends {
+  --knob: 84px;
+  display: grid;
+  grid-template: auto auto auto / 1fr 1fr;
+  border-top: 1px solid var(--line);
+}
+
+.ends .control {
+  border-radius: 0;
+}
+
+.ends .words {
+  grid-column: 1 / -1;
+}
+
+.last {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.sheet h3 {
+  margin-top: 8px;
+}
+
+.sheet h3 + .box {
+  margin-top: -4px;
+}
+
+.box .row > .pill {
+  margin-right: 12px;
+}

@@ -1,18 +1,24 @@
 import "./base.css";
-import { ErrorBoundary, For, type JSX, Match, Show, Switch, untrack } from "solid-js";
+import { createMemo, createRoot, ErrorBoundary, For, type JSX, Match, Show, Switch, untrack } from "solid-js";
 import { render } from "solid-js/web";
+import { Bindings } from "./binding";
 import { Board, clearBoard } from "./board";
 import { Asked } from "./controls";
+import { afoot, clearFeet } from "./feet";
 import { Icon } from "./icons";
 import { broad, farewell, live, setJoining, setTab, setTuning, type Tab, tab, tuning, wide } from "./layers";
+import { Floor } from "./live";
 import { forget, Missing, Questions } from "./parts";
 import { Network, Pedal } from "./pedal";
 import { Presets, Saving } from "./presets";
+import { Others } from "./several";
 import { rigState, setToast, toast, unknown } from "./state";
 import { setTrail } from "./store";
 import { Tones } from "./tones";
 import { Tuner } from "./tuner";
 import { setAsked } from "./turn";
+import { Silence } from "./volume";
+import { Wiring } from "./wiring";
 
 const tabs: [Tab, string][] = [
   ["board", "Board"],
@@ -53,6 +59,7 @@ function clear() {
   setTuning(false);
   setJoining();
   setTrail([]);
+  clearFeet();
 }
 
 /** Keeps what breaks to its page, and shows a way out. */
@@ -111,6 +118,9 @@ const playing = () => tab() === "board" || (wide() && tab() === "presets");
 const listed = () =>
   wide() ? playing() && (broad() || tab() === "presets") && !live() && !!rigState() : tab() === "presets";
 
+/** The stage page stays while the pedal is away. */
+const stands = createRoot(() => createMemo<boolean>((last) => live() && (rigState() ? afoot() : last), false));
+
 const App = () => (
   <>
     <Show when={listed()}>
@@ -124,7 +134,9 @@ const App = () => (
     <Switch>
       <Match when={playing()}>
         <Safe page="board">
-          <Board />
+          <Show when={stands()} fallback={<Board />}>
+            <Floor />
+          </Show>
         </Safe>
       </Match>
       <Match when={tab() === "pedal"}>
@@ -161,6 +173,9 @@ const App = () => (
       </Show>
       <Saving />
       <Network />
+      <Wiring />
+      <Bindings />
+      <Others />
       <Asked />
       <Questions />
     </Over>
@@ -170,6 +185,7 @@ const App = () => (
       </Show>
       {/* with a neighbor, a new message takes the place of the last one, and never of one that is leaving */}
       <i hidden />
+      <Silence />
     </div>
   </>
 );

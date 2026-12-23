@@ -316,7 +316,17 @@
   }
 
   .panel .words > div {
+    order: 1;
     flex: 0 1 68%;
+  }
+
+  .panel .words > .beyond {
+    position: relative;
+    width: 24px;
+    height: auto;
+    margin-left: auto;
+    place-items: center;
+    padding: 0;
   }
 }
 
@@ -433,4 +443,24 @@
   .panel .pill:not(.stomp) .icon {
     display: none;
   }
+}
+
+/* What an expression pedal does with a block */
+.footed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 4px;
+  color: var(--soft);
+  font-size: var(--small);
+  line-height: 1.2;
+}
+
+.footed .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.footed.needed {
+  color: var(--accent);
 }

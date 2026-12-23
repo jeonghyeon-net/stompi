@@ -620,7 +620,11 @@ body:has(.toast) .hint:not(:has(> .whole-chain)) {
     grid-area: panel;
   }
 
-  .board:has(> header.live) {
+  .board:has(> .dock.live) > :is(.missing, .empty) {
+    grid-area: chain;
+  }
+
+  .board:has(> .dock.live) {
     grid-template:
       "name" auto
       "chain" minmax(0, 1fr)

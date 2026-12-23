@@ -10,7 +10,7 @@
  * lost: pictures that do not load. before: a pedal with an older program. nothing: TONE3000 finds nothing. throwing: a page breaks.
  * picky: the pedal refuses a chorus.
  * several: more pedals than one. With offline none of them is connected, and one has to be chosen. mute: no Bluetooth.
- * used: another phone uses the pedal, with offline.
+ * used: another phone uses the pedal, with offline. strayed: the player chose another pedal last, which is off.
  * stomp, scene: what the switches of the controller do. feet: eight scenes, ten switches and every kind of binding.
  * barefoot: no controller is known, and none is nearby. treadle: a pedal moves while the app learns, not a switch.
  * silent: a foot turned the volume down to nothing.

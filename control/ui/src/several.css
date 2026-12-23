@@ -1,0 +1,26 @@
+.called {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+
+.called .tool {
+  margin: -8px -44px -8px 0;
+  color: var(--dim);
+}
+
+.state .strayed {
+  color: var(--accent);
+  text-wrap: balance;
+}
+
+@media (width >= 700px) {
+  .called {
+    justify-content: flex-start;
+  }
+
+  .called .tool {
+    margin-right: 0;
+  }
+}

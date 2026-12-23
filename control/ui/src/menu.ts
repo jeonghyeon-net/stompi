@@ -1,3 +1,4 @@
+import { afoot, toSwitch } from "./feet";
 import type { Block } from "./gen/rig_pb";
 import { heir, note, quietly } from "./history";
 import { called, silent } from "./look";
@@ -18,6 +19,7 @@ const beside = (block: Block): Action[] =>
 /** What the board offers for a block. */
 export const blockMenu = (block: Block): Action[] => [
   ...(silent(block) ? [] : [{ label: block.on ? "Turn off" : "Turn on", icon: "power", run: () => flip(block) }]),
+  ...(afoot() && !silent(block) ? [toSwitch(block)] : []),
   { label: "Replace", icon: "swap", run: () => setPicking({ replace: block }) },
   { label: "Duplicate", icon: "copy", run: () => duplicate(block) },
   { label: "Copy", icon: "copy", run: () => copy(block) },
@@ -54,6 +56,7 @@ export function moreMenu(block: Block): Action[] {
           },
         ]
       : []),
+    ...(afoot() && !silent(block) ? [toSwitch(block)] : []),
     ...beside(block),
     { label: "Back to the first settings", icon: "undo", run: () => reset(block) },
   ];

@@ -1,0 +1,121 @@
+/* The scenes stand in the line that is always kept free under the chain. */
+.scenes {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: minmax(0, auto);
+  grid-auto-columns: max-content;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0 var(--edge);
+}
+
+.scenes .names {
+  display: flex;
+  gap: 6px;
+}
+
+.scenes .chip {
+  max-width: 17rem;
+  pointer-events: auto;
+}
+
+.scenes .chip .short {
+  --lines: 1;
+  overflow-wrap: anywhere;
+}
+
+.loading .scenes {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+body:has(.board) .hint:has(.scenes):has(.chip) {
+  grid-template-columns: minmax(0, 1fr);
+  visibility: visible;
+}
+
+/* With one scene, how to move a block stands beside the way to more of them. */
+body:has(.board) .hint:has(.scenes):has(.way) {
+  grid-template-columns: auto auto;
+  align-items: center;
+}
+
+.way {
+  padding-left: var(--edge);
+  text-wrap: balance;
+}
+
+body:has(.toast) .way {
+  visibility: hidden;
+}
+
+/* A chain that is longer than the board goes on under it. */
+.board > .hint:has(.scenes, .hushed) {
+  z-index: 1;
+}
+
+/* A message lies above them. */
+body:has(.board .scenes) {
+  --above: 48px;
+}
+
+.editor .scenes {
+  margin-bottom: 4px;
+}
+
+@media (width < 700px) and (height < 640px) {
+  body:has(.board .scenes) .toast {
+    padding-block: 2px;
+    line-height: 1.15;
+  }
+}
+
+@media (height < 640px) {
+  .hint:has(.scenes) {
+    height: 40px;
+  }
+
+  .scenes .chip {
+    min-height: 40px;
+    border-width: 2px 0;
+  }
+}
+
+/* A message has the right half of their line, and they never move for it. */
+@media (width >= 700px) {
+  body:has(.board .scenes) {
+    --above: 0px;
+  }
+
+  .board:has(> .dock:not(.live)) > .hint:has(.scenes) {
+    justify-content: start;
+  }
+
+  .board:has(> .dock:not(.live)) > .hint .scenes {
+    justify-content: start;
+    margin-bottom: -2px;
+  }
+
+  body:has(.board .scenes) .toast {
+    right: var(--edge);
+    max-width: min(420px, 50vw - 100px);
+    margin-right: 0;
+  }
+
+  body:has(.board):has(.toast) .hint:has(.scenes) {
+    padding-right: calc(min(420px, 50vw - 100px) + 12px);
+  }
+}
+
+/* The whole of a long chain has a line of its own above them. */
+@media (width >= 700px) {
+  .board:has(> .hint > .whole-chain):has(> .hint .scenes) > .blocks {
+    margin-bottom: 80px;
+  }
+
+  .board:has(> .hint .scenes) > .hint:has(> .whole-chain) {
+    margin-bottom: 40px;
+  }
+}

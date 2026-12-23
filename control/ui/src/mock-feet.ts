@@ -46,6 +46,8 @@ type Knob = {
 const refuse = (text: string) => new ConnectError(text, Code.FailedPrecondition);
 const about = (block?: Block) => kinds.find((kind) => kind.name === block?.kind);
 const knobs = (block?: Block) => (about(block)?.params ?? []) as Knob[];
+/** A wah only listens to a pedal in the mode for one. */
+const listens = (block: Block) => block.kind !== "wah" || block.values[0] === 2;
 const names: Partial<Record<Action, string>> = {
   [Action.VOLUME]: "Volume",
   [Action.TAP]: "Tap tempo",
@@ -95,6 +97,8 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   const held = new Map<number, { binding?: Bound; chosen: number }>();
   /** How often a scene was chosen. */
   let chosen = 0;
+  /** What a foot pressed last, and how often one did. */
+  let [pressed, presses]: [Move | undefined, number] = [undefined, 0];
   /** Where the expression pedals are that moved, whether the foot has left the heel, and whether they moved something. */
   const treads = new Map<number, { position: number; lifted: boolean; used: boolean }>();
   /** The values that the app gave to the knobs that a foot moved since, for those that are the same in all scenes. */
@@ -165,14 +169,26 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   }
 
   const steppedOn = (number: number): Move | undefined => {
-    const block = rig.chain.filter(
+    const bound = [...bindings, ...everywhere].filter(({ slot }) => slot.action === Action.SWITCH);
+    const taken = new Set(bound.map(({ slot }) => slot.number ?? 0));
+    const own = bound
+      .filter(({ slot, targets }) => (slot.number ?? 0) < count() && targets.length === 1)
+      .flatMap(({ targets: [one] }) => (one.action === Action.BLOCK ? [one.block] : []));
+    const blocks = rig.chain.filter(
       (block) => !/^(amplifier|cabinet|equalizer|utility)$/.test(about(block)?.group ?? ""),
-    )[number];
+    );
+    const usual = Array.from({ length: 10 }, (_, place) => {
+      const block = blocks[place];
+      return block && !taken.has(place) && !own.includes(block.id) ? block : undefined;
+    });
+    const moved = blocks.filter((block) => !own.includes(block.id) && !usual.includes(block));
+    for (const place of usual.keys()) if (!usual[place] && !taken.has(place)) usual[place] = moved.shift();
+    const block = usual[number];
     return block && { action: Action.BLOCK, block: block.id, from: 0, to: 1 };
   };
   const treadle = (number: number): Move | undefined => {
     for (const block of number === 0 ? rig.chain : []) {
-      const at = knobs(block).findIndex((knob) => knob.treadle);
+      const at = knobs(block).findIndex((knob) => knob.treadle && listens(block));
       const { min, max } = knobs(block)[at] ?? {};
       if (at >= 0) return { action: Action.KNOB, block: block.id, knob: at, from: min, to: max };
     }
@@ -413,6 +429,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   Object.assign(states, {
     press: (number: number) => {
       const binding = does(number);
+      [pressed, presses] = [{ action: Action.SWITCH, number }, presses + 1];
       const one = { binding: binding && { ...binding }, chosen };
       held.set(number, one);
       act(binding, true);
@@ -608,6 +625,9 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
           tuner,
           volume,
           waits: waits(),
+          pressed,
+          presses,
+          treads: [...treads].map(([number, { position }]) => ({ number, position })),
         },
         bindings: { bindings },
         controls: { ...settings, bindings: everywhere, controllers },

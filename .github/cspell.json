@@ -315,8 +315,8 @@
       "filename": [
         "firmware/internal/rig/**",
         "proto/rig.proto",
-        "control/ui/src/{board,cabinet,editor,gear,look,state}.tsx",
-        "control/ui/src/{boxes,menu,mock,mock-feet,state,turn}.ts",
+        "control/ui/src/{binding,board,cabinet,editor,gear,look,state}.tsx",
+        "control/ui/src/{boxes,feet,menu,mock,mock-feet,state,turn}.ts",
         "control/ui/src/mock-kinds.json"
       ],
       "ignoreRegExpList": [

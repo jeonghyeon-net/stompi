@@ -982,7 +982,7 @@ main > :has(> .missing) {
 
 /* Between the gear and the buttons, or what sets the chosen block: a line is kept free there */
 body:has(.dock) .toast {
-  bottom: var(--dock);
+  bottom: calc(var(--dock) + var(--above, 0px));
   padding-block: 5px;
   font-size: var(--small);
 }
@@ -992,14 +992,14 @@ body:has(.dock) .toast button {
 }
 
 /* Not on the small line of a long chain: beside it, or on a phone over the name of the preset */
-body:has(.whole-chain) .toast {
+body:has(.whole-chain) .toast:not(.hushed) {
   right: var(--edge);
   max-width: 300px;
   margin-right: 0;
 }
 
 @media (width < 700px) {
-  body:has(.whole-chain):not(:has(.scrim:not(.leaving, .menu))) .toast {
+  body:has(.whole-chain):not(:has(.scrim:not(.leaving, .menu))) .toast:not(.hushed) {
     top: calc(5px + var(--top));
     min-height: 56px;
     right: 92px;

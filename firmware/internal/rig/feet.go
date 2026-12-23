@@ -44,6 +44,8 @@ type feet struct {
 	pressed     []press             // the switches that are held
 	waiting     *press              // may become a long one, or one of two
 	presses     int                 // that waited until now
+	arrived     *proto.Target       // what a foot pressed last on a controller
+	arrivals    uint32              // how often one did
 
 	heard map[trigger]*sound // by the message without its value, only for the goroutine that obeys
 }

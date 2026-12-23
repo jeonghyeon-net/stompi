@@ -1,6 +1,7 @@
 import { createEffect, createRoot, createSignal, on, untrack } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import type { Block, Param } from "./gen/rig_pb";
+import { Target_Action } from "./gen/controllers_pb";
+import { type Block, type Param, Reach, type RigState } from "./gen/rig_pb";
 import { doing, heir, noteTurn } from "./history";
 import { act, format, position, type Range, rig, rigState, throttle, valueAt } from "./state";
 
@@ -73,6 +74,7 @@ export type Hold = {
   value: () => number;
   set: (to: number) => void;
   block?: number;
+  parameter?: number; // its place among those of the block
   ends?: [string, string]; // what its smallest and its largest value mean
   step?: number;
   next?: (by: number) => void; // instead of a small part of its travel
@@ -80,16 +82,38 @@ export type Hold = {
   here?: boolean; // and not in the pedal
 };
 
+/** What a hand turned last on the board, and what it was at before. */
+export const [handled, setHandled] = createSignal<{ hold: Hold; was: number }>();
 /** A knob of a block, by the number of the block: it may be in a sheet when the block goes. */
-export const knob = (id: number, parameter: number, range: Range): Hold => ({
-  range,
-  block: id,
-  value: () => {
+export function knob(id: number, parameter: number, range: Range): Hold {
+  const now = () => {
     const block = find(id);
     return block ? value(block, parameter) : range.defaultValue;
-  },
-  set: (to) => void (find(id) && turn({ id }, parameter, to)),
-});
+  };
+  const hold: Hold = {
+    range,
+    block: id,
+    parameter,
+    value: now,
+    set: (to) => {
+      if (!find(id)) return;
+      const was = now();
+      turn({ id }, parameter, to);
+      if (was !== to) setHandled({ hold, was });
+    },
+  };
+  return hold;
+}
+
+/** Has only the scene that plays keep what a hand turned in all of them: the others are as they were. */
+export async function part({ block = 0, parameter = 0, value }: Hold, was: number) {
+  const now = value();
+  const key = `${block}:${parameter}`;
+  latest.set(key, performance.now());
+  setTurned(key, now);
+  const set = (value: number, reach: Reach) => act(() => rig.set({ id: block, param: parameter, value, reach }));
+  return (await set(was, Reach.ALL)) && (await set(now, Reach.ACTIVE));
+}
 
 /** Blocks that come back off: they are so from the start, although the pedal turns them off only a moment later. */
 const dark = new Set<number>();
@@ -112,10 +136,15 @@ function shown(block: Block) {
 /** What is open to be set precisely, or chosen from a list. */
 export const [asked, setAsked] = createSignal<Hold>();
 
+const copied = () => chain.map((block) => ({ ...block, values: block.values.map((_, index) => value(block, index)) }));
+let last: Block[] = [];
+/** The board that went when another one came, with all that was turned on it, also while this is only about to happen. */
+export const former = (state: RigState) => untrack(() => (state.chain.some(({ id }) => find(id)) ? last : copied()));
 createRoot(() =>
   createEffect(
     on(rigState, (state) => {
       if (!state) return;
+      if (chain.length && !state.chain.some(({ id }) => find(id))) last = untrack(copied);
       setChain(reconcile(state.chain.map(shown), { key: "id" }));
       const block = untrack(asked)?.block;
       if (block !== undefined && !find(block)) setAsked();
@@ -243,7 +272,24 @@ export function said(range: Range, value: number) {
   return unit && !"%°".includes(unit) ? `${text} ${unit}` : text + unit;
 }
 
+/** Whether each scene has a value of its own of a knob, and whether an expression pedal moves it. */
+export const differs = ({ block, parameter }: Hold) =>
+  !!rigState()?.stage?.knobs.some((one) => one.block === block && one.place === parameter);
+const trodden = ({ block, parameter }: Hold) =>
+  !!rigState()?.bindings?.bindings.some(
+    ({ slot, targets }) =>
+      slot?.action === Target_Action.EXPRESSION &&
+      targets.some((one) => one.action === Target_Action.KNOB && one.block === block && one.knob === parameter),
+  );
+/** What a control tells of it: a small sign, see controls.css. */
+export const signs = (hold: Hold) => {
+  const one = hold.exact ?? hold;
+  if (one.parameter === undefined) return {};
+  return { "data-scenes": differs(one) || undefined, "data-pedal": trodden(one) || undefined };
+};
+
 export const spoken = (hold: Hold) => ({
+  ...signs(hold),
   "aria-label": hold.range.title,
   "aria-valuemin": hold.range.min,
   "aria-valuemax": hold.range.max,
@@ -438,6 +484,9 @@ export function slide(hold: Hold, round = false) {
     onPointerUp: up,
     onPointerCancel: cancel,
     onDblClick: () => setAsked(hold.exact ?? hold),
+    onContextMenu: (event: MouseEvent) => {
+      if (event.button === 2) setAsked(hold.exact ?? hold);
+    },
     onKeyDown: keys(hold),
     "on:wheel": wheeling(hold),
   };

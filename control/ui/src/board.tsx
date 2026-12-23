@@ -1,10 +1,23 @@
 import { create } from "@bufbuild/protobuf";
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+  untrack,
+} from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { box, firstBox } from "./boxes";
 import { prepare } from "./cabinet";
 import { Stepper } from "./controls";
 import { Editor, Panel } from "./editor";
+import { afoot, severalScenes } from "./feet";
 import { ready, Strip } from "./gear";
 import { type Block, BlockSchema } from "./gen/rig_pb";
 import { Grid } from "./grid";
@@ -19,6 +32,7 @@ import { Bypassed, Levels, levels } from "./pedal";
 import { Picker } from "./picker";
 import { power, tooMuch } from "./power";
 import { loading, near, next, playing, save, saveNow, step } from "./presets";
+import { Scenes } from "./scenes";
 import { find } from "./search";
 import { act, library, presetName, rig, rigState, soundState, takeBack, throttle } from "./state";
 import {
@@ -40,6 +54,7 @@ import {
   setPicking,
 } from "./store";
 import { chain, describe, flip, type Hold, limit } from "./turn";
+import { quiet, Silence, softly } from "./volume";
 import "./board.css";
 
 const [open, setOpen] = createSignal<"tempo" | "levels">();
@@ -102,6 +117,13 @@ function keyboard(open: (block: Block) => void) {
   addEventListener("keydown", press);
   onCleanup(() => removeEventListener("keydown", press));
 }
+
+/** How a block is moved, until somebody did it. */
+const way = () =>
+  !live() &&
+  !known() &&
+  !quiet() &&
+  (mouse() ? "Drag to move, right click for more" : "Hold a block to move or remove it");
 
 export function Board() {
   createEffect(
@@ -192,10 +214,21 @@ export function Board() {
             <Grid
               choose={choose}
               menu={blockMenu}
-              hint={
-                !live() &&
-                !known() &&
-                (mouse() ? "Drag to move, right click for more" : "Hold a block to move or remove it")
+              hint={way()}
+              feet={
+                (severalScenes() || (afoot() && !live()) || (wide() && !live() && quiet())) && (
+                  <>
+                    <Show when={way() && !severalScenes()}>
+                      <span class="way">{way()}</span>
+                    </Show>
+                    <Show when={severalScenes() || (afoot() && !live())}>
+                      <Scenes plain={live()} />
+                    </Show>
+                    <Show when={wide() && !live()}>
+                      <Silence inline />
+                    </Show>
+                  </>
+                )
               }
             />
           </Show>
@@ -477,10 +510,21 @@ function Dock() {
           onClick={() => setOpen("levels")}
         >
           <Icon name="levels" />
-          <Show when={!soundState()?.bypass} fallback="Bypassed">
-            <span>In {level("input")}</span>
-            <span>Out {level("output")}</span>
-          </Show>
+          <Switch
+            fallback={
+              <>
+                <span>In {level("input")}</span>
+                <span>Out {level("output")}</span>
+              </>
+            }
+          >
+            <Match when={soundState()?.bypass}>Bypassed</Match>
+            <Match when={softly()}>
+              <div>
+                {softly()} <small class="unit">by foot</small>
+              </div>
+            </Match>
+          </Switch>
         </button>
       </Show>
       <button

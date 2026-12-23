@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import { Dynamic } from "solid-js/web";
 import { Scene, Shelf, second } from "./cabinet";
 import { Bar, Choice, isRow, Knob } from "./controls";
+import { afoot, type Slot, severalScenes, slotName, treadle } from "./feet";
 import { gears } from "./filters";
 import { fitting, light } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
@@ -26,10 +27,12 @@ import { Files } from "./pack";
 import { bare } from "./packs";
 import { Away, ask, forget, Undo } from "./parts";
 import { Bypassed } from "./pedal";
+import { Scenes } from "./scenes";
 import { holding } from "./sorting";
 import { kind, rigState, soundState } from "./state";
 import { choose, coming, duplicate, going, remove, setPicking } from "./store";
 import { chain, flip, type Hold, knob, stepping, syncing, value } from "./turn";
+import { Silence } from "./volume";
 import "./editor.css";
 
 /** The sizes of knobs: the largest that fit are taken. A page that scrolls anyway does not have to save room. */
@@ -303,6 +306,10 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
       }
       foot={
         <footer>
+          <Silence inline />
+          <Show when={severalScenes()}>
+            <Scenes />
+          </Show>
           <div class="neighbors" ref={strip} style={{ "--cable": `${line().cable}px`, "--high": `${line().high}px` }}>
             <For each={chain}>
               {(block, place) => {
@@ -635,6 +642,18 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
               </div>
             )}
           </For>
+        </Show>
+        <Show when={afoot() && treadle(properties.block)}>
+          {(one) => (
+            <p class="footed" classList={{ needed: !!one().choice }}>
+              <Icon name="treadle" />
+              {one().choice
+                ? `Choose ${one().choice?.title} to move it by foot.`
+                : one().by
+                  ? `${slotName(one().by as Slot)} moves it.`
+                  : "No expression pedal moves it."}
+            </p>
+          )}
         </Show>
         <For each={[...spots().keys()]}>
           {(name) => (

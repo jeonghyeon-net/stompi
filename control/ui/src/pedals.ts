@@ -67,7 +67,7 @@ export function memorize(name: string, value: string) {
   }
   return true;
 }
-const names = ["kinds", "library", "library version", "new board"];
+const names = ["kinds", "library", "library version", "new board", "switches from below"];
 const ours = (key: string) => names.some((name) => key.startsWith(`${name} of `));
 // from when the app knew only one pedal
 for (const key of Object.keys(localStorage))
@@ -83,8 +83,24 @@ export function createPedals() {
   return pedals;
 }
 
+const favorite = "my pedal";
+/** The pedal that this player chose last, or the first one. */
+const mine = (): Pick<Pedal, "id" | "name"> | undefined =>
+  JSON.parse(localStorage.getItem(favorite) ?? "null") ?? undefined;
+const prefer = ({ id, name }: Pick<Pedal, "id" | "name">) =>
+  localStorage.setItem(favorite, JSON.stringify({ id, name }));
+/** That one, if another pedal answers in its place. The name of the one that answers is kept up to date. */
+export function missed(pedals = first): string | undefined {
+  const [now, wanted] = [pedals?.pedals.find(({ id }) => id === pedals.connected), mine()];
+  if (now?.name && (!wanted || wanted.id === now.id)) prefer(now);
+  return now && wanted && wanted.id !== now.id ? wanted.name : undefined;
+}
+
 /** Goes to another pedal. The page starts anew as soon as that answers. */
-export const choose = (id: string) => ask("/pedals/choose", id);
+export async function choose({ id, name }: Pick<Pedal, "id" | "name">) {
+  await ask("/pedals/choose", id);
+  prefer({ id, name });
+}
 
 /** Forgets a pedal and what is kept of it. It needs pairing the next time. */
 export async function forget(id: string) {

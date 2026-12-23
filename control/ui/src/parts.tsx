@@ -304,21 +304,31 @@ export const Failed = (properties: { text: string; again: () => void }) => (
 );
 
 /** What to do when there is no pedal. */
-export const away = () =>
+export const away = (name?: string) =>
   unknown()
-    ? { title: "This device is new to the pedal", text: "Hold the pedal’s button until its light blinks." }
+    ? {
+        title: `This device is new to ${name ? `“${name}”` : "the pedal"}`,
+        text: "Hold the pedal’s button until its light blinks.",
+      }
     : { title: "Looking for the pedal…", text: "Turn StomPi on, and keep this device near it." };
 /** The same, with the pedals to choose from: on every page. */
 export function Away(properties: { plain?: boolean }) {
   const pedals = createPedals();
   const said = () => {
     const now = pedals();
-    if (unknown() || !now) return away();
+    const answers = now?.pedals.filter(({ id }) => id === (now.connected ?? now.wanted)) ?? [];
+    if (unknown() || !now) return away(answers[0]?.name);
     if (!now.bluetooth) return { title: "Bluetooth is off", text: "Turn it on, and let the app use it." };
     if (!now.choose) return away();
-    return now.pedals.some((pedal) => pedal.here && !pedal.taken)
-      ? { title: "Which pedal?", text: "Tap the one to play with." }
-      : { title: "The pedal is in use", text: "It is free as soon as the other device closes StomPi." };
+    if (now.pedals.some((pedal) => pedal.here && !pedal.taken))
+      return { title: "Which pedal?", text: "Tap the one to play with." };
+    const [used, more] = now.pedals.filter((pedal) => pedal.taken);
+    return {
+      title: used && !more ? `“${used.name}” is in use` : "The pedal is in use",
+      text: now.pedals.some((pedal) => pedal.taken && pedal.known)
+        ? "It gets free by itself soon after the other device closes StomPi."
+        : "Close StomPi on the other device. Then hold the pedal’s button until its light blinks: this device is new to it.",
+    };
   };
   return (
     <Missing icon={properties.plain ? undefined : "pedal"} {...said()}>
@@ -328,18 +338,19 @@ export function Away(properties: { plain?: boolean }) {
 }
 
 /** The pedals to choose from, if there is more than one or it is in use. */
-export function Around(properties: { pedals?: Pedals }) {
+export function Around(properties: { pedals?: Pedals; all?: boolean; forget?: (pedal: Pedal) => void }) {
   const list = () => {
     const now = properties.pedals;
-    const several = now && (now.choose || now.pedals.filter((pedal) => pedal.here).length > 1);
+    const several = now && (properties.all || now.choose || now.pedals.filter((pedal) => pedal.here).length > 1);
     return several ? now.pedals.filter((pedal) => pedal.here || pedal.known) : [];
   };
   const state = (pedal: Pedal) => {
     if (!pedal.here) return "Off, or far away";
     if (pedal.taken) return "In use by another device";
-    if (pedal.id === properties.pedals?.connected) return !pedal.known && "New to this device";
+    if (pedal.id === properties.pedals?.connected)
+      return pedal.known ? properties.all && "Plays now" : "New to this device";
     if (pedal.id === properties.pedals?.wanted) return "Connecting…";
-    return !pedal.known && "New to this device";
+    return pedal.known ? "Ready" : "New to this device";
   };
   return (
     <Show when={list().length}>
@@ -350,8 +361,19 @@ export function Around(properties: { pedals?: Pedals }) {
               title={pedal().name || "StomPi"}
               lines={[state(pedal())]}
               current={pedal().id === properties.pedals?.connected}
-              open={pedal().here && !pedal().taken ? () => act(() => choose(pedal().id)) : undefined}
-            />
+              open={pedal().here && !pedal().taken ? () => act(() => choose(pedal())) : undefined}
+            >
+              <Show when={properties.forget && pedal().known && pedal().id !== properties.pedals?.connected}>
+                <button
+                  type="button"
+                  class="tool"
+                  aria-label={`Forget ${pedal().name}`}
+                  onClick={() => properties.forget?.(pedal())}
+                >
+                  <Icon name="trash" />
+                </button>
+              </Show>
+            </Row>
           )}
         </Index>
       </div>

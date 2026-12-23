@@ -42,18 +42,48 @@ func (r *Rig) binding(action proto.Target_Action, number int) *proto.Binding {
 }
 
 // usualSwitch is a block that a player steps on: not the amplifier with its cabinet and
-// equalizer, nor a tool.
+// equalizer, nor a tool. Each block has its place among the switches. One that the player
+// gave a switch of its own leaves that, and one whose switch does something else goes to
+// the first that is free.
 func (r *Rig) usualSwitch(number int) *proto.Target {
+	var taken [mostSwitches]bool
+	var own []uint32
+	for _, all := range [][]*proto.Binding{r.bindings, r.controls.Bindings} {
+		for _, binding := range all {
+			if binding.Slot.Action != proto.Target_SWITCH {
+				continue
+			}
+			taken[binding.Slot.Number] = true
+			if targets := binding.Targets; int(binding.Slot.Number) < r.count() && len(targets) == 1 && targets[0].Action == proto.Target_BLOCK {
+				own = append(own, targets[0].Block)
+			}
+		}
+	}
+	var usual [mostSwitches]uint32
+	var moved []uint32
+	place := 0
 	for _, slot := range r.chain.Slots {
 		if slices.Contains([]string{"amplifier", "cabinet", "equalizer", "utility"}, slot.Kind.Group) {
 			continue
 		}
-		if number == 0 {
-			return &proto.Target{Action: proto.Target_BLOCK, Block: slot.ID, To: 1}
+		switch {
+		case slices.Contains(own, slot.ID):
+		case place < mostSwitches && !taken[place]:
+			usual[place] = slot.ID
+		default:
+			moved = append(moved, slot.ID)
 		}
-		number--
+		place++
 	}
-	return nil
+	for place := range usual {
+		if len(moved) > 0 && usual[place] == 0 && !taken[place] {
+			usual[place], moved = moved[0], moved[1:]
+		}
+	}
+	if number >= mostSwitches || usual[number] == 0 {
+		return nil
+	}
+	return &proto.Target{Action: proto.Target_BLOCK, Block: usual[number], To: 1}
 }
 
 // usualPedal is the first treadle of the chain for the first expression pedal, and else
@@ -89,7 +119,12 @@ func (r *Rig) does(number int) deed {
 // stage is what the feet have before them.
 func (r *Rig) stage(state *proto.RigState) *proto.Stage {
 	stage := &proto.Stage{Mode: r.mode, Scene: uint32(r.scene), Knobs: r.knobs, Bank: uint32(r.bank), Tuner: r.tuning,
-		Volume: float32frombits(&r.volume), Waits: r.waits()}
+		Volume: float32frombits(&r.volume), Waits: r.waits(), Pressed: r.arrived, Presses: protobuf.Uint32(r.arrivals)}
+	for number := range r.treadles {
+		if treadle := &r.treadles[number]; treadle.known.Load() {
+			stage.Treads = append(stage.Treads, &proto.Tread{Number: uint32(number), Position: float32frombits(&treadle.position)})
+		}
+	}
 	for _, scene := range r.kept {
 		stage.Scenes = append(stage.Scenes, scene.Name)
 	}

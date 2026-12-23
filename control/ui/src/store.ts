@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 import { boxPlace } from "./boxes";
 import { prefer } from "./favorites";
+import { treadle, trod } from "./feet";
 import type { Block, File } from "./gen/rig_pb";
 import { doing, heir, inherits, quietly, type Step, settled, waits } from "./history";
 import { setJoining, setTab } from "./layers";
@@ -31,7 +32,7 @@ export const formatOf = ({ folder, source }: File) => {
 };
 
 /** Where on the board something is wanted: in place of a block, at a place, or where it usually goes. */
-export type Where = { place?: number; replace?: number };
+export type Where = { place?: number; replace?: number; id?: number }; // of a block that was removed
 export const [waiting, setWaiting] = createSignal<Where>();
 /** The tones and creators on top of each other: the last one shows, and back leads to the one before. */
 export const [trail, setTrail] = createSignal<(number | Creator)[]>([]);
@@ -94,7 +95,7 @@ async function bring(kind: string, where: Where, file: string, box: number | und
     quietly(() => turn(before, boxPlace(), box));
     return before;
   }
-  const to = before ? { replace: before.id } : { place: where.place ?? fitting(as) };
+  const to = { id: where.id, ...(before ? { replace: before.id } : { place: where.place ?? fitting(as) }) };
   const again = before?.kind === kind && !!file;
   const late = setTimeout(() => setComing({ kind, file, box, ...to }), 300);
   const done = await act(() => (again ? rig.choose({ id: before.id, file }) : rig.add({ kind, file, ...to })));
@@ -127,6 +128,9 @@ export async function add(kind: string, where: Where, file = "", box?: number, a
   };
   await doing(async () => {
     block = await inTurn(() => bring(kind, where, file, box, as));
+    // with an expression pedal under the foot, a new wah listens to that
+    const choice = block && before?.kind !== kind && trod() ? treadle(block)?.choice : undefined;
+    if (block && choice) quietly(() => turn(block as Block, choice.knob, choice.to));
     return block && ways(block);
   }).done;
   return block;
@@ -185,7 +189,7 @@ export async function become(block: Block, { values, on }: Pick<Settled, "values
 /** Puts a block on the board as it was: with its file, its settings, and on or off. It may be one that was there. */
 export async function put({ kind, file, values, on }: Settled, where: () => Where, before?: number) {
   const come = async () => {
-    const twin = await bring(kind, where(), file, undefined, "");
+    const twin = await bring(kind, { ...where(), id: before }, file, undefined, "");
     if (!twin) return;
     if (before !== undefined) inherits(before, twin.id);
     await become(twin, { values, on });

@@ -1,11 +1,27 @@
 import { createEffect, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { Bar } from "./controls";
+import { known, setWiring, stage } from "./feet";
 import type { DebugReport } from "./gen/debug_pb";
 import { Icon } from "./icons";
 import { joining, setJoining } from "./layers";
 import { Away, ask, Link, Missing, PedalSheet, Row, Switch } from "./parts";
 import { power } from "./power";
-import { act, ahead, debug, rigState, say, sound, soundState, update, updateState, wifi, wifiState } from "./state";
+import { Name, others, Strayed } from "./several";
+import {
+  act,
+  ahead,
+  debug,
+  identityState,
+  rigState,
+  say,
+  sound,
+  soundState,
+  update,
+  updateState,
+  wifi,
+  wifiState,
+} from "./state";
+import { softly, turnUp, volume } from "./volume";
 import "./pedal.css";
 
 const decibels = { unit: "dB", min: -24, max: 24, defaultValue: 0, log: false, choices: [] };
@@ -23,6 +39,7 @@ export function Levels() {
   );
   return (
     <>
+      <Turned silent />
       <div class="controls">
         <For each={["input", "output"] as const}>
           {(name) => (
@@ -69,6 +86,7 @@ export function Pedal() {
   soundState.hold();
   wifiState.hold();
   updateState.hold();
+  identityState.hold();
   const read = () => rigState() && debug.get({}).then(setReport, () => setReport());
   read();
   const timer = setInterval(read, 10_000);
@@ -96,10 +114,11 @@ export function Pedal() {
         <Device />
         <Show when={rigState()} fallback={<Away plain />}>
           <div class="state">
-            <h2>StomPi</h2>
+            <Name />
             <p>
               <i class="dot ok" /> Connected
             </p>
+            <Strayed />
           </div>
         </Show>
         <Show when={rigState()}>
@@ -136,7 +155,21 @@ export function Pedal() {
               bad={(report()?.faults ?? 0n) > 0n}
             />
           </dl>
+          <Turned />
           <div class="box">
+            <Show when={stage()}>
+              <Entry
+                icon="controller"
+                title="Controllers"
+                value={
+                  known()
+                    .map(({ name }) => name)
+                    .join(", ") || "Switches, expression pedals"
+                }
+                open={() => setWiring(true)}
+              />
+            </Show>
+            <Entry icon="pedal" title="Other StomPi pedals" open={others} />
             <Entry
               icon="wifi"
               title="Wi-Fi"
@@ -169,6 +202,19 @@ export function Pedal() {
     </section>
   );
 }
+
+/** What a foot did to the volume, and the way back. When all is silent, a line lies over the pages that says so. */
+const Turned = (properties: { silent?: boolean }) => (
+  <Show when={(properties.silent || volume() > 0) && softly()}>
+    <div class="box turned">
+      <Row picture={<Icon name="sound" />} title={`${softly()} by foot`}>
+        <button type="button" class="pill" onClick={turnUp}>
+          Full volume
+        </button>
+      </Row>
+    </div>
+  </Show>
+);
 
 const percent = (share: number) => `${Math.round(100 * share)}%`;
 

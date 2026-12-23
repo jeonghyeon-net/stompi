@@ -1,0 +1,658 @@
+/* The page for the stage: read from afar, pressed without looking. Nothing on it moves or changes its size. */
+.floor {
+  container: floor / size;
+  grid-area: 1 / 1 / -1 / -1;
+  gap: 10px;
+  padding: var(--top) var(--edge) calc(10px + var(--bottom));
+}
+
+.floor > header {
+  height: 74px;
+  min-height: 0;
+  padding: 6px 0 0;
+  gap: 12px;
+}
+
+.plays {
+  flex: 1;
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 1.3em;
+}
+
+.plays h1 {
+  display: grid;
+}
+
+.fitted b {
+  color: var(--accent);
+  font-weight: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.plays p {
+  --lines: 1;
+  color: var(--accent);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.floor > header > .pill {
+  max-width: 46%;
+  padding: 0 14px;
+  font-size: var(--small);
+  line-height: 1.2;
+  text-align: left;
+}
+
+.floor > header > .bypassed span span {
+  display: block;
+}
+
+.floor > header > .late {
+  background: var(--danger);
+  color: #1c0503;
+}
+
+/* A text that fills its place, with room for what the letters have above and below their line */
+.fitted {
+  display: grid;
+  align-items: center;
+  min-height: 0;
+  overflow: hidden;
+  line-height: 1.1;
+}
+
+.fitted > span {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+  padding-block: 0.06em 0.16em;
+}
+
+.fitted > span > span {
+  flex: 1;
+  text-wrap: balance;
+}
+
+.fitted > span > .cut {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 1);
+}
+
+.modes {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.modes button {
+  min-height: var(--touch);
+  border-radius: 11px;
+  color: var(--dim);
+  font-size: var(--strong);
+  font-weight: 600;
+}
+
+.pads {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.pads.few {
+  grid-template-columns: 1fr;
+}
+
+.pad {
+  position: relative;
+  container: pad / size;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: var(--bend);
+  background: var(--raised);
+  color: var(--soft);
+  text-align: left;
+  touch-action: none;
+}
+
+.pad:active {
+  opacity: 1;
+  background: var(--pressed);
+}
+
+.pad.chosen {
+  background: var(--text);
+  color: var(--background);
+}
+
+.pad.free {
+  background: var(--surface);
+  color: var(--dim);
+}
+
+.pad:disabled {
+  opacity: 1;
+}
+
+.pad.stomp:not(.on, .free) {
+  background: var(--surface);
+  color: var(--dim);
+}
+
+.pad.stomp.on {
+  background: var(--over);
+  color: var(--text);
+}
+
+.pad .head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ring,
+.pad .head b {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: var(--strong);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pad .head small {
+  font-size: var(--small);
+  white-space: nowrap;
+}
+
+.pad .head .lamp {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.pad .fitted {
+  flex: 1;
+  width: 100%;
+  font-weight: 600;
+}
+
+.pad > small {
+  --lines: 1;
+  flex: none;
+  font-size: var(--body);
+}
+
+.pad.free .fitted {
+  display: none;
+}
+
+.pad > .add {
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: var(--body);
+  font-weight: 600;
+  text-align: center;
+}
+
+.pad > .add .icon {
+  width: 32px;
+  height: 32px;
+}
+
+/* The gear itself, where there is room above its name */
+.pad .picture {
+  flex: 1.2;
+  min-height: 0;
+  display: none;
+}
+
+.pad .picture .gear {
+  width: 100%;
+  height: 100%;
+}
+
+.pad:not(.on) .picture {
+  opacity: 0.55;
+}
+
+@container pad (height > 230px) {
+  .pad .picture {
+    display: grid;
+  }
+}
+
+.banks {
+  flex: none;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+}
+
+.banks button,
+.below button {
+  min-height: var(--press);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.banks button:active,
+.below button:active {
+  opacity: 1;
+  background: var(--pressed);
+}
+
+.banks button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: var(--body);
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.banks button:nth-child(2) {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.banks .short {
+  flex: 1;
+}
+
+/* Before anything was saved */
+.banks > p {
+  min-height: var(--press);
+  align-content: center;
+  color: var(--soft);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.banks > p + button {
+  justify-content: center;
+  text-align: center;
+}
+
+.below {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.below button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.below small {
+  color: var(--soft);
+  font-size: var(--tiny);
+  line-height: 1.2;
+}
+
+.below .tempo {
+  display: grid;
+  grid-template-columns: auto auto;
+  place-content: center;
+  gap: 1px 7px;
+  font-size: var(--strong);
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.below .tempo small {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.below .tempo i {
+  animation: beat 0.5s infinite;
+}
+
+.below .done {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.below .done small {
+  color: inherit;
+}
+
+/* A message lies over what is before and after: the names, the modes and the switches stay in sight. */
+body:has(.floor) .toast {
+  top: var(--middle);
+  right: var(--to);
+  bottom: auto;
+  left: var(--from);
+  min-height: var(--press);
+  translate: 0 -50%;
+}
+
+body:has(.floor):has(.toast:not(.hushed)) .banks :is(.short, p) {
+  visibility: hidden;
+}
+
+/* What nobody can press while the pedal is away */
+.below button:disabled {
+  opacity: 0.4;
+}
+
+@media (width < 700px) and (height < 640px) {
+  body:has(.floor) .toast {
+    min-height: 46px;
+    padding-block: 2px;
+    line-height: 1.15;
+  }
+
+  .floor {
+    gap: 6px;
+  }
+
+  .floor > header {
+    height: 62px;
+    padding-top: 4px;
+  }
+
+  .pad {
+    padding: 6px 10px;
+  }
+
+  .pad .head b {
+    width: 24px;
+    height: 24px;
+    font-size: var(--body);
+  }
+
+  .pad .head .lamp {
+    width: 18px;
+    height: 18px;
+  }
+
+  .banks button,
+  .below button {
+    min-height: 46px;
+  }
+
+  /* The name beside the number */
+  .many .pad {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 10px 4px 8px;
+  }
+
+  .many .pad .head {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .many .pad .head .lamp {
+    width: 14px;
+    height: 14px;
+  }
+
+  .many .pad small,
+  .many .pad .fitted {
+    height: 100%;
+  }
+
+  .many .pad small {
+    display: none;
+  }
+
+  .many .pad .head .held {
+    position: absolute;
+    bottom: 5px;
+    left: 42px;
+    display: block;
+    height: auto;
+    line-height: 1.2;
+  }
+
+  .many .pad:has(.held) .fitted {
+    align-self: start;
+    height: calc(100% - 14px);
+  }
+}
+
+@media (width < 430px) {
+  .floor > header > .pill {
+    max-width: 50%;
+    padding: 0 12px;
+  }
+
+  .floor > header > .pill .icon {
+    display: none;
+  }
+}
+
+@media (width >= 700px) {
+  .floor {
+    gap: 12px;
+    padding-inline: 24px;
+    padding-bottom: calc(16px + var(--bottom));
+  }
+
+  .floor > header {
+    height: clamp(56px, 13cqh, 170px);
+  }
+
+  .pads {
+    gap: 12px;
+  }
+
+  .pad {
+    padding: 14px 18px;
+  }
+
+  .plays {
+    grid-template-rows: minmax(0, 1fr) 1.4em;
+  }
+
+  .floor > header > .pill {
+    max-width: 38%;
+  }
+
+  .modes button {
+    min-height: clamp(44px, 7cqh, 84px);
+    font-size: clamp(17px, 3cqh, 34px);
+  }
+}
+
+/* The switches in the rows that the controller has. A screen that stands has them larger in two columns. */
+@media (width >= 700px) and (orientation: landscape) {
+  .pads,
+  .pads.few {
+    grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  }
+}
+
+@media (width >= 700px) and (height >= 560px) {
+  body:has(.floor) .toast {
+    padding-inline: 28px;
+    font-size: clamp(17px, 2.2cqh, 26px);
+  }
+
+  .plays {
+    font-size: clamp(20px, 2.4cqh, 32px);
+  }
+
+  .plays p {
+    font-size: inherit;
+  }
+
+  .floor > header > .pill {
+    padding: 6px 20px;
+    font-size: clamp(15px, 2cqh, 30px);
+  }
+
+  .pad .head :is(b, .lamp) {
+    width: clamp(40px, 5vmin, 64px);
+    height: clamp(40px, 5vmin, 64px);
+    font-size: clamp(22px, 3vmin, 36px);
+  }
+
+  .pad .head .lamp {
+    width: clamp(30px, 4vmin, 52px);
+    height: clamp(30px, 4vmin, 52px);
+  }
+
+  .pad .head small,
+  .pad > small {
+    font-size: min(clamp(18px, 2.2vmin, 30px), 11cqw);
+  }
+
+  .banks button {
+    min-height: clamp(64px, 11cqh, 140px);
+    padding: 8px 18px;
+    font-size: clamp(20px, max(2.2cqw, 2.4cqh), 44px);
+  }
+
+  .below button {
+    min-height: clamp(56px, 8cqh, 104px);
+    flex-direction: row;
+    gap: 10px;
+    font-size: clamp(20px, max(2cqw, 2.1cqh), 36px);
+  }
+
+  .below small {
+    font-size: clamp(16px, max(1.5cqw, 1.7cqh), 28px);
+  }
+
+  .below .tempo {
+    display: flex;
+    font-size: clamp(20px, max(2cqw, 2.1cqh), 36px);
+  }
+
+  .pad > .add,
+  .banks > p {
+    font-size: clamp(18px, max(1.8cqw, 2cqh), 32px);
+  }
+
+  :is(.banks, .below, .add) .icon {
+    width: 1.2em;
+    height: 1.2em;
+  }
+
+  .below .tempo i {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* Low and wide: the number, the name and the lamp beside each other */
+@media (width >= 700px) and (orientation: portrait) {
+  .many .pad {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .many .pad .head {
+    display: contents;
+  }
+
+  .many .pad .held {
+    position: absolute;
+    bottom: 12px;
+    left: calc(34px + clamp(40px, 5vmin, 64px));
+    line-height: 1.2;
+  }
+
+  .many .pad .fitted {
+    height: 100%;
+  }
+
+  .many .pad:has(.held) .fitted {
+    align-self: start;
+    height: calc(100% - 20px);
+  }
+
+  .many .pad :is(.lamp, small) {
+    order: 1;
+  }
+
+  .many .pad .picture {
+    display: none;
+  }
+}
+
+/* A phone that lies: the modes stand beside the name. */
+@media (width >= 700px) and (height < 560px) {
+  .floor {
+    display: grid;
+    grid-template: 62px minmax(0, 1fr) auto / minmax(0, 1fr) minmax(300px, 44%);
+    gap: 8px 12px;
+    padding-bottom: calc(8px + var(--bottom));
+  }
+
+  .floor > header {
+    height: auto;
+    padding: 0;
+  }
+
+  .plays {
+    grid-template-rows: minmax(0, 1fr) 1.2em;
+  }
+
+  .plays p {
+    line-height: 1.2;
+  }
+
+  .floor > header > .pill {
+    max-width: 50%;
+  }
+
+  .modes {
+    align-self: center;
+  }
+
+  .floor > .missing {
+    grid-area: 1 / 1 / 3 / -1;
+  }
+
+  .floor > .below {
+    grid-area: 3 / 2;
+  }
+
+  .pads {
+    grid-column: 1 / -1;
+  }
+
+  .pad {
+    padding: 10px 12px;
+  }
+
+  .pad .head {
+    gap: 3px;
+  }
+}

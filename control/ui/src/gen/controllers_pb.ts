@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file controllers.proto.
  */
 export const file_controllers: GenFile = /*@__PURE__*/
-  fileDesc("ChFjb250cm9sbGVycy5wcm90bxIGc3RvbXBpIu4DCgZUYXJnZXQSJQoGYWN0aW9uGAEgASgOMhUuc3RvbXBpLlRhcmdldC5BY3Rpb24SDQoFYmxvY2sYAiABKA0SDAoEa25vYhgDIAEoDRIMCgRmcm9tGAQgASgCEgoKAnRvGAUgASgCEg4KBm51bWJlchgGIAEoDSL1AgoGQWN0aW9uEgsKB05PVEhJTkcQABIJCgVCTE9DSxABEggKBEtOT0IQAhIKCgZWT0xVTUUQAxIQCgxDSE9PU0VfU0NFTkUQBBIPCgtMT0FEX1BSRVNFVBAFEgwKCFNFVF9NT0RFEAYSDQoJU0hPV19CQU5LEAcSBwoDVEFQEAgSCQoFVFVORVIQCRIKCgZCWVBBU1MQChIPCgtMT09QX1JFQ09SRBALEg0KCUxPT1BfUExBWRAMEg4KCkxPT1BfQ0xFQVIQDRIMCghQUkVWSU9VUxAOEggKBE5FWFQQDxISCg5QUkVWSU9VU19TQ0VORRAQEg4KCk5FWFRfU0NFTkUQERITCg9QUkVWSU9VU19QUkVTRVQQEhIPCgtORVhUX1BSRVNFVBATEhEKDVBSRVZJT1VTX0JBTksQFBINCglORVhUX0JBTksQFRINCglORVhUX01PREUQFhIKCgZTV0lUQ0gQFxIOCgpFWFBSRVNTSU9OEBgiiwEKB0JpbmRpbmcSHAoEc2xvdBgBIAEoCzIOLnN0b21waS5UYXJnZXQSDAoEbmFtZRgCIAEoCRIfCgd0YXJnZXRzGAMgAygLMg4uc3RvbXBpLlRhcmdldBIRCgltb21lbnRhcnkYBCABKAgSDQoFY3VydmUYBSABKAISEQoJc21vb3RoaW5nGAYgASgNIkMKC0JpbmRSZXF1ZXN0EiAKB2JpbmRpbmcYASABKAsyDy5zdG9tcGkuQmluZGluZxISCgpldmVyeXdoZXJlGAIgASgIIjUKEFNldFNjZW5lc1JlcXVlc3QSIQoGc2NlbmVzGAEgAygLMhEuc3RvbXBpLlNjZW5lRnJvbSInCglTY2VuZUZyb20SDAoEZnJvbRgBIAEoDRIMCgRuYW1lGAIgASgJIr0BCgVTdGFnZRIaCgRtb2RlGAEgASgOMgwuc3RvbXBpLk1vZGUSDgoGc2NlbmVzGAIgAygJEg0KBXNjZW5lGAMgASgNEhsKBWtub2JzGAQgAygLMgwuc3RvbXBpLktub2ISIAoIc3dpdGNoZXMYBSADKAsyDi5zdG9tcGkuU3dpdGNoEgwKBGJhbmsYBiABKA0SDQoFdHVuZXIYByABKAgSDgoGdm9sdW1lGAggASgCEg0KBXdhaXRzGAkgASgIIiQKBEtub2ISDQoFYmxvY2sYASABKA0SDQoFcGxhY2UYAiABKA0iQgoGU3dpdGNoEgwKBG5hbWUYASABKAkSCgoCb24YAiABKAgSHgoGdGFyZ2V0GAMgASgLMg4uc3RvbXBpLlRhcmdldCItCghCaW5kaW5ncxIhCghiaW5kaW5ncxgBIAMoCzIPLnN0b21waS5CaW5kaW5nIqoBCghDb250cm9scxIQCghzd2l0Y2hlcxgBIAEoDRIPCgdjaGFubmVsGAIgASgNEgwKBGhvbGQYAyABKAgSIQoIY29udHJvbHMYBCADKAsyDy5zdG9tcGkuQ29udHJvbBIhCghiaW5kaW5ncxgFIAMoCzIPLnN0b21waS5CaW5kaW5nEicKC2NvbnRyb2xsZXJzGAYgAygLMhIuc3RvbXBpLkNvbnRyb2xsZXIizAEKB0NvbnRyb2wSIQoIdHJpZ2dlcnMYASADKAsyDy5zdG9tcGkuVHJpZ2dlchIeCgZ0YXJnZXQYAiABKAsyDi5zdG9tcGkuVGFyZ2V0EiQKBXByZXNzGAMgASgOMhUuc3RvbXBpLkNvbnRyb2wuUHJlc3MSEAoIcmVsZWFzZWQYBCABKA0SDwoHcHJlc3NlZBgFIAEoDSI1CgVQcmVzcxIJCgVNT1ZFUxAAEgkKBUhPTERTEAESCQoFVFVSTlMQAhILCgdSRVBFQVRTEAMilwEKB1RyaWdnZXISIgoEc29ydBgBIAEoDjIULnN0b21waS5UcmlnZ2VyLlNvcnQSDwoHY2hhbm5lbBgCIAEoDRIOCgZudW1iZXIYAyABKA0SDQoFdmFsdWUYBCABKA0iOAoEU29ydBISCg5DT05UUk9MX0NIQU5HRRAAEhIKDlBST0dSQU1fQ0hBTkdFEAESCAoETk9URRACIowBCgpDb250cm9sbGVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSJwoFaW5wdXQYAyABKA4yGC5zdG9tcGkuQ29udHJvbGxlci5JbnB1dBIRCgljb25uZWN0ZWQYBCABKAgiKAoFSW5wdXQSDQoJQkxVRVRPT1RIEAASBwoDVVNCEAESBwoDRElOEAIiJgoGTmVhcmJ5EhwKBWZvdW5kGAEgAygLMg0uc3RvbXBpLkZvdW5kIlAKBUZvdW5kEiYKCmNvbnRyb2xsZXIYASABKAsyEi5zdG9tcGkuQ29udHJvbGxlchIQCghzdHJlbmd0aBgCIAEoBRINCgVrbm93bhgDIAEoCCLMAQoITGVhcm5pbmcSIwoEc3RlcBgBIAEoDjIVLnN0b21waS5MZWFybmluZy5TdGVwEh0KBGxhc3QYAiABKAsyDy5zdG9tcGkuVHJpZ2dlchISCgpjb250cm9sbGVyGAMgASgJEiAKB2NvbnRyb2wYBCABKAsyDy5zdG9tcGkuQ29udHJvbBINCgVrbm93bhgFIAEoCCI3CgRTdGVwEgkKBVBSRVNTEAASCQoFQUdBSU4QARIPCgtIRUVMX1RPX1RPRRACEggKBERPTkUQAyIyCgVTY2VuZRIMCgRuYW1lGAEgASgJEgsKA29mZhgCIAMoDRIOCgZ2YWx1ZXMYAyADKAIqKAoETW9kZRIKCgZQUkVTRVQQABIJCgVTVE9NUBABEgkKBVNDRU5FEAIytwMKC0NvbnRyb2xsZXJzEiwKAkRvEg4uc3RvbXBpLlRhcmdldBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI9CglTZXRTY2VuZXMSGC5zdG9tcGkuU2V0U2NlbmVzUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIzCgRCaW5kEhMuc3RvbXBpLkJpbmRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjUKCUNvbmZpZ3VyZRIQLnN0b21waS5Db250cm9scxoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIzCgVMZWFybhIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoQLnN0b21waS5MZWFybmluZzABEjAKBEZpbmQSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaDi5zdG9tcGkuTmVhcmJ5MAESMgoES2VlcBISLnN0b21waS5Db250cm9sbGVyGhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjQKBkZvcmdldBISLnN0b21waS5Db250cm9sbGVyGhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5QqUBCgpjb20uc3RvbXBpQhBDb250cm9sbGVyc1Byb3RvUAFaTWdpdGh1Yi5jb20vamVvbmdoeWVvbi1uZXQvc3RvbXBpL2Zpcm13YXJlL2ludGVybmFsL2JsdWV0b290aC1sb3ctZW5lcmd5L3Byb3RvogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
+  fileDesc("ChFjb250cm9sbGVycy5wcm90bxIGc3RvbXBpIu4DCgZUYXJnZXQSJQoGYWN0aW9uGAEgASgOMhUuc3RvbXBpLlRhcmdldC5BY3Rpb24SDQoFYmxvY2sYAiABKA0SDAoEa25vYhgDIAEoDRIMCgRmcm9tGAQgASgCEgoKAnRvGAUgASgCEg4KBm51bWJlchgGIAEoDSL1AgoGQWN0aW9uEgsKB05PVEhJTkcQABIJCgVCTE9DSxABEggKBEtOT0IQAhIKCgZWT0xVTUUQAxIQCgxDSE9PU0VfU0NFTkUQBBIPCgtMT0FEX1BSRVNFVBAFEgwKCFNFVF9NT0RFEAYSDQoJU0hPV19CQU5LEAcSBwoDVEFQEAgSCQoFVFVORVIQCRIKCgZCWVBBU1MQChIPCgtMT09QX1JFQ09SRBALEg0KCUxPT1BfUExBWRAMEg4KCkxPT1BfQ0xFQVIQDRIMCghQUkVWSU9VUxAOEggKBE5FWFQQDxISCg5QUkVWSU9VU19TQ0VORRAQEg4KCk5FWFRfU0NFTkUQERITCg9QUkVWSU9VU19QUkVTRVQQEhIPCgtORVhUX1BSRVNFVBATEhEKDVBSRVZJT1VTX0JBTksQFBINCglORVhUX0JBTksQFRINCglORVhUX01PREUQFhIKCgZTV0lUQ0gQFxIOCgpFWFBSRVNTSU9OEBgiiwEKB0JpbmRpbmcSHAoEc2xvdBgBIAEoCzIOLnN0b21waS5UYXJnZXQSDAoEbmFtZRgCIAEoCRIfCgd0YXJnZXRzGAMgAygLMg4uc3RvbXBpLlRhcmdldBIRCgltb21lbnRhcnkYBCABKAgSDQoFY3VydmUYBSABKAISEQoJc21vb3RoaW5nGAYgASgNIkMKC0JpbmRSZXF1ZXN0EiAKB2JpbmRpbmcYASABKAsyDy5zdG9tcGkuQmluZGluZxISCgpldmVyeXdoZXJlGAIgASgIIjUKEFNldFNjZW5lc1JlcXVlc3QSIQoGc2NlbmVzGAEgAygLMhEuc3RvbXBpLlNjZW5lRnJvbSInCglTY2VuZUZyb20SDAoEZnJvbRgBIAEoDRIMCgRuYW1lGAIgASgJIp8CCgVTdGFnZRIaCgRtb2RlGAEgASgOMgwuc3RvbXBpLk1vZGUSDgoGc2NlbmVzGAIgAygJEg0KBXNjZW5lGAMgASgNEhsKBWtub2JzGAQgAygLMgwuc3RvbXBpLktub2ISIAoIc3dpdGNoZXMYBSADKAsyDi5zdG9tcGkuU3dpdGNoEgwKBGJhbmsYBiABKA0SDQoFdHVuZXIYByABKAgSDgoGdm9sdW1lGAggASgCEg0KBXdhaXRzGAkgASgIEh8KB3ByZXNzZWQYCiABKAsyDi5zdG9tcGkuVGFyZ2V0EhQKB3ByZXNzZXMYCyABKA1IAIgBARIdCgZ0cmVhZHMYDCADKAsyDS5zdG9tcGkuVHJlYWRCCgoIX3ByZXNzZXMiKQoFVHJlYWQSDgoGbnVtYmVyGAEgASgNEhAKCHBvc2l0aW9uGAIgASgCIiQKBEtub2ISDQoFYmxvY2sYASABKA0SDQoFcGxhY2UYAiABKA0iQgoGU3dpdGNoEgwKBG5hbWUYASABKAkSCgoCb24YAiABKAgSHgoGdGFyZ2V0GAMgASgLMg4uc3RvbXBpLlRhcmdldCItCghCaW5kaW5ncxIhCghiaW5kaW5ncxgBIAMoCzIPLnN0b21waS5CaW5kaW5nIqoBCghDb250cm9scxIQCghzd2l0Y2hlcxgBIAEoDRIPCgdjaGFubmVsGAIgASgNEgwKBGhvbGQYAyABKAgSIQoIY29udHJvbHMYBCADKAsyDy5zdG9tcGkuQ29udHJvbBIhCghiaW5kaW5ncxgFIAMoCzIPLnN0b21waS5CaW5kaW5nEicKC2NvbnRyb2xsZXJzGAYgAygLMhIuc3RvbXBpLkNvbnRyb2xsZXIizAEKB0NvbnRyb2wSIQoIdHJpZ2dlcnMYASADKAsyDy5zdG9tcGkuVHJpZ2dlchIeCgZ0YXJnZXQYAiABKAsyDi5zdG9tcGkuVGFyZ2V0EiQKBXByZXNzGAMgASgOMhUuc3RvbXBpLkNvbnRyb2wuUHJlc3MSEAoIcmVsZWFzZWQYBCABKA0SDwoHcHJlc3NlZBgFIAEoDSI1CgVQcmVzcxIJCgVNT1ZFUxAAEgkKBUhPTERTEAESCQoFVFVSTlMQAhILCgdSRVBFQVRTEAMilwEKB1RyaWdnZXISIgoEc29ydBgBIAEoDjIULnN0b21waS5UcmlnZ2VyLlNvcnQSDwoHY2hhbm5lbBgCIAEoDRIOCgZudW1iZXIYAyABKA0SDQoFdmFsdWUYBCABKA0iOAoEU29ydBISCg5DT05UUk9MX0NIQU5HRRAAEhIKDlBST0dSQU1fQ0hBTkdFEAESCAoETk9URRACIowBCgpDb250cm9sbGVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSJwoFaW5wdXQYAyABKA4yGC5zdG9tcGkuQ29udHJvbGxlci5JbnB1dBIRCgljb25uZWN0ZWQYBCABKAgiKAoFSW5wdXQSDQoJQkxVRVRPT1RIEAASBwoDVVNCEAESBwoDRElOEAIiJgoGTmVhcmJ5EhwKBWZvdW5kGAEgAygLMg0uc3RvbXBpLkZvdW5kIlAKBUZvdW5kEiYKCmNvbnRyb2xsZXIYASABKAsyEi5zdG9tcGkuQ29udHJvbGxlchIQCghzdHJlbmd0aBgCIAEoBRINCgVrbm93bhgDIAEoCCLMAQoITGVhcm5pbmcSIwoEc3RlcBgBIAEoDjIVLnN0b21waS5MZWFybmluZy5TdGVwEh0KBGxhc3QYAiABKAsyDy5zdG9tcGkuVHJpZ2dlchISCgpjb250cm9sbGVyGAMgASgJEiAKB2NvbnRyb2wYBCABKAsyDy5zdG9tcGkuQ29udHJvbBINCgVrbm93bhgFIAEoCCI3CgRTdGVwEgkKBVBSRVNTEAASCQoFQUdBSU4QARIPCgtIRUVMX1RPX1RPRRACEggKBERPTkUQAyIyCgVTY2VuZRIMCgRuYW1lGAEgASgJEgsKA29mZhgCIAMoDRIOCgZ2YWx1ZXMYAyADKAIqKAoETW9kZRIKCgZQUkVTRVQQABIJCgVTVE9NUBABEgkKBVNDRU5FEAIytwMKC0NvbnRyb2xsZXJzEiwKAkRvEg4uc3RvbXBpLlRhcmdldBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI9CglTZXRTY2VuZXMSGC5zdG9tcGkuU2V0U2NlbmVzUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIzCgRCaW5kEhMuc3RvbXBpLkJpbmRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjUKCUNvbmZpZ3VyZRIQLnN0b21waS5Db250cm9scxoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIzCgVMZWFybhIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoQLnN0b21waS5MZWFybmluZzABEjAKBEZpbmQSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaDi5zdG9tcGkuTmVhcmJ5MAESMgoES2VlcBISLnN0b21waS5Db250cm9sbGVyGhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjQKBkZvcmdldBISLnN0b21waS5Db250cm9sbGVyGhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5QqUBCgpjb20uc3RvbXBpQhBDb250cm9sbGVyc1Byb3RvUAFaTWdpdGh1Yi5jb20vamVvbmdoeWVvbi1uZXQvc3RvbXBpL2Zpcm13YXJlL2ludGVybmFsL2JsdWV0b290aC1sb3ctZW5lcmd5L3Byb3RvogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
 
 /**
  * Something that a foot can do. Places and numbers count from 0.
@@ -418,6 +418,27 @@ export type Stage = Message<"stompi.Stage"> & {
    * @generated from field: bool waits = 9;
    */
   waits: boolean;
+
+  /**
+   * what a foot pressed last on a controller: a SWITCH by its number, or something else
+   *
+   * @generated from field: stompi.Target pressed = 10;
+   */
+  pressed?: Target | undefined;
+
+  /**
+   * since the start, so that the same switch again is news; an older pedal does not count
+   *
+   * @generated from field: optional uint32 presses = 11;
+   */
+  presses?: number | undefined;
+
+  /**
+   * the expression pedals that have moved
+   *
+   * @generated from field: repeated stompi.Tread treads = 12;
+   */
+  treads: Tread[];
 };
 
 /**
@@ -426,6 +447,32 @@ export type Stage = Message<"stompi.Stage"> & {
  */
 export const StageSchema: GenMessage<Stage> = /*@__PURE__*/
   messageDesc(file_controllers, 5);
+
+/**
+ * Where an expression pedal is.
+ *
+ * @generated from message stompi.Tread
+ */
+export type Tread = Message<"stompi.Tread"> & {
+  /**
+   * @generated from field: uint32 number = 1;
+   */
+  number: number;
+
+  /**
+   * from 0 at the heel to 1 at the toe
+   *
+   * @generated from field: float position = 2;
+   */
+  position: number;
+};
+
+/**
+ * Describes the message stompi.Tread.
+ * Use `create(TreadSchema)` to create a new message.
+ */
+export const TreadSchema: GenMessage<Tread> = /*@__PURE__*/
+  messageDesc(file_controllers, 6);
 
 /**
  * @generated from message stompi.Knob
@@ -451,7 +498,7 @@ export type Knob = Message<"stompi.Knob"> & {
  * Use `create(KnobSchema)` to create a new message.
  */
 export const KnobSchema: GenMessage<Knob> = /*@__PURE__*/
-  messageDesc(file_controllers, 6);
+  messageDesc(file_controllers, 7);
 
 /**
  * @generated from message stompi.Switch
@@ -484,7 +531,7 @@ export type Switch = Message<"stompi.Switch"> & {
  * Use `create(SwitchSchema)` to create a new message.
  */
 export const SwitchSchema: GenMessage<Switch> = /*@__PURE__*/
-  messageDesc(file_controllers, 7);
+  messageDesc(file_controllers, 8);
 
 /**
  * @generated from message stompi.Bindings
@@ -501,7 +548,7 @@ export type Bindings = Message<"stompi.Bindings"> & {
  * Use `create(BindingsSchema)` to create a new message.
  */
 export const BindingsSchema: GenMessage<Bindings> = /*@__PURE__*/
-  messageDesc(file_controllers, 8);
+  messageDesc(file_controllers, 9);
 
 /**
  * The settings for all controllers and presets.
@@ -559,7 +606,7 @@ export type Controls = Message<"stompi.Controls"> & {
  * Use `create(ControlsSchema)` to create a new message.
  */
 export const ControlsSchema: GenMessage<Controls> = /*@__PURE__*/
-  messageDesc(file_controllers, 9);
+  messageDesc(file_controllers, 10);
 
 /**
  * A switch or an expression pedal that was learned.
@@ -606,7 +653,7 @@ export type Control = Message<"stompi.Control"> & {
  * Use `create(ControlSchema)` to create a new message.
  */
 export const ControlSchema: GenMessage<Control> = /*@__PURE__*/
-  messageDesc(file_controllers, 10);
+  messageDesc(file_controllers, 11);
 
 /**
  * @generated from enum stompi.Control.Press
@@ -645,7 +692,7 @@ export enum Control_Press {
  * Describes the enum stompi.Control.Press.
  */
 export const Control_PressSchema: GenEnum<Control_Press> = /*@__PURE__*/
-  enumDesc(file_controllers, 10, 0);
+  enumDesc(file_controllers, 11, 0);
 
 /**
  * A MIDI message.
@@ -683,7 +730,7 @@ export type Trigger = Message<"stompi.Trigger"> & {
  * Use `create(TriggerSchema)` to create a new message.
  */
 export const TriggerSchema: GenMessage<Trigger> = /*@__PURE__*/
-  messageDesc(file_controllers, 11);
+  messageDesc(file_controllers, 12);
 
 /**
  * @generated from enum stompi.Trigger.Sort
@@ -709,7 +756,7 @@ export enum Trigger_Sort {
  * Describes the enum stompi.Trigger.Sort.
  */
 export const Trigger_SortSchema: GenEnum<Trigger_Sort> = /*@__PURE__*/
-  enumDesc(file_controllers, 11, 0);
+  enumDesc(file_controllers, 12, 0);
 
 /**
  * @generated from message stompi.Controller
@@ -741,7 +788,7 @@ export type Controller = Message<"stompi.Controller"> & {
  * Use `create(ControllerSchema)` to create a new message.
  */
 export const ControllerSchema: GenMessage<Controller> = /*@__PURE__*/
-  messageDesc(file_controllers, 12);
+  messageDesc(file_controllers, 13);
 
 /**
  * @generated from enum stompi.Controller.Input
@@ -769,7 +816,7 @@ export enum Controller_Input {
  * Describes the enum stompi.Controller.Input.
  */
 export const Controller_InputSchema: GenEnum<Controller_Input> = /*@__PURE__*/
-  enumDesc(file_controllers, 12, 0);
+  enumDesc(file_controllers, 13, 0);
 
 /**
  * @generated from message stompi.Nearby
@@ -788,7 +835,7 @@ export type Nearby = Message<"stompi.Nearby"> & {
  * Use `create(NearbySchema)` to create a new message.
  */
 export const NearbySchema: GenMessage<Nearby> = /*@__PURE__*/
-  messageDesc(file_controllers, 13);
+  messageDesc(file_controllers, 14);
 
 /**
  * @generated from message stompi.Found
@@ -817,7 +864,7 @@ export type Found = Message<"stompi.Found"> & {
  * Use `create(FoundSchema)` to create a new message.
  */
 export const FoundSchema: GenMessage<Found> = /*@__PURE__*/
-  messageDesc(file_controllers, 14);
+  messageDesc(file_controllers, 15);
 
 /**
  * @generated from message stompi.Learning
@@ -860,7 +907,7 @@ export type Learning = Message<"stompi.Learning"> & {
  * Use `create(LearningSchema)` to create a new message.
  */
 export const LearningSchema: GenMessage<Learning> = /*@__PURE__*/
-  messageDesc(file_controllers, 15);
+  messageDesc(file_controllers, 16);
 
 /**
  * @generated from enum stompi.Learning.Step
@@ -899,7 +946,7 @@ export enum Learning_Step {
  * Describes the enum stompi.Learning.Step.
  */
 export const Learning_StepSchema: GenEnum<Learning_Step> = /*@__PURE__*/
-  enumDesc(file_controllers, 15, 0);
+  enumDesc(file_controllers, 16, 0);
 
 /**
  * A scene as the pedal keeps it.
@@ -932,7 +979,7 @@ export type Scene = Message<"stompi.Scene"> & {
  * Use `create(SceneSchema)` to create a new message.
  */
 export const SceneSchema: GenMessage<Scene> = /*@__PURE__*/
-  messageDesc(file_controllers, 16);
+  messageDesc(file_controllers, 17);
 
 /**
  * What the switches do.
