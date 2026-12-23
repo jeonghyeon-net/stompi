@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { Portal } from "solid-js/web";
 import { type Face, fitting, Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Icon } from "./icons";
@@ -303,7 +304,11 @@ export function Grid(properties: {
         </div>
       </Show>
       <Show when={menu()}>
-        {(menu) => <Menu title={called(menu().block)} actions={properties.menu(menu().block)} at={menu().at} />}
+        {(menu) => (
+          <Portal>
+            <Menu title={called(menu().block)} actions={properties.menu(menu().block)} at={menu().at} />
+          </Portal>
+        )}
       </Show>
     </>
   );

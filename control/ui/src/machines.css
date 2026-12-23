@@ -408,18 +408,18 @@
 
 /* A finger needs all of the page. */
 @media (width < 390px) {
-  .controls > .faders {
+  .machine > .faders {
     margin-inline: calc(-1 * var(--edge));
   }
 }
 
 /* On a small phone the microphones come right under the speaker, all of them in sight. */
 @media (height < 640px) {
-  .controls:has(> .another) > .cabinet {
+  .machine:has(> .another) > .cabinet {
     order: -2;
   }
 
-  .controls:has(> .another) > .microphones {
+  .machine:has(> .another) > .microphones {
     order: -1;
   }
 }

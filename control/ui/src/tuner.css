@@ -135,7 +135,6 @@
 .low .arrow:first-child,
 .high .arrow:last-child {
   fill: var(--accent);
-  filter: drop-shadow(0 0 12px rgb(255 181 71 / 0.6));
 }
 
 .says {
