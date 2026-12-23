@@ -13,7 +13,7 @@ func init() {
 		percentKnob("depth", "Depth", 0, 55),
 	)...)
 	parameters[2].Max = 120 // past 100 it sings on its own
-	parameters[5].Min, parameters[5].Max = 500, 8000
+	parameters[5].Min, parameters[5].Max, parameters[5].OffMost = 500, 8000, false
 	register(&Kind{Name: "analog", Title: "Analog Delay", Group: "delay",
 		About: "Dark, thick repeats that sink into a warm haze",
 		New:   newAnalog, Parameters: parameters})

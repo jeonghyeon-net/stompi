@@ -16,7 +16,7 @@ func init() {
 			percentKnob("depth", "Depth", 0, 80),
 			{Name: "delay", Title: "Delay", Unit: "ms", Min: 0.2, Max: 10, Default: 1.2, Log: true},
 			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 78},
-			lowCutKnob(80),
+			thinKnob(80),
 			switchKnob("polarity", "Polarity", 0, "plus", "minus"),
 			spreadKnob(25),
 			{Name: "mix", Title: "Mix", Unit: "%", Max: 50, Default: 50}, // more has shallower notches again

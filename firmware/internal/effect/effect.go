@@ -35,6 +35,8 @@ type Parameter struct {
 	Live     bool     // played while the music goes on, such as the switch of a looper: no scene changes it
 	Treadle  bool     // what a foot moves on the device that the block is like
 	Heavy    bool     // the block gets more or less to do or to prepare: not in a moment, and the same in all scenes
+	OffLeast bool     // at its least it does nothing, and says Off instead of a number
+	OffMost  bool     // the same at its most
 	needs    need
 }
 

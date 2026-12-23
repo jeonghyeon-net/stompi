@@ -8,7 +8,7 @@ func init() {
 		New:   func() Block { return newAmplifier(&pentodeAmplifier) },
 		Parameters: []Parameter{
 			percentKnob("gain", "Gain", 0, 66),
-			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 700, Default: 40, Log: true},
+			lowCutKnob("low", 20, 700, 40),
 			percentKnob("cut", "High cut", 0, 40), percentKnob("master", "Master", 0, 65), levelParameter,
 		}})
 }

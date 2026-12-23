@@ -17,6 +17,30 @@ func frequencyKnob(name, title string, least, most, normal float32) Parameter {
 	return Parameter{Name: name, Title: title, Unit: "Hz", Min: least, Max: most, Default: normal, Log: true}
 }
 
+// lowCutKnob and highCutKnob are cuts that are off at one end.
+func lowCutKnob(name string, least, most, normal float32) Parameter {
+	knob := frequencyKnob(name, "Low cut", least, most, normal)
+	knob.OffLeast = true
+	return knob
+}
+
+func highCutKnob(name string, least, most, normal float32) Parameter {
+	knob := frequencyKnob(name, "High cut", least, most, normal)
+	knob.OffMost = true
+	return knob
+}
+
+// passing is the frequency of a cut, or one past all that is heard at the end where it is off.
+func passing(frequency, end float32) float32 {
+	switch {
+	case frequency != end:
+		return frequency
+	case end < 1000:
+		return 10
+	}
+	return 22000
+}
+
 func timeKnob(name, title string, least, most, normal float32) Parameter {
 	return Parameter{Name: name, Title: title, Unit: "ms", Min: least, Max: most, Default: normal, Log: true}
 }

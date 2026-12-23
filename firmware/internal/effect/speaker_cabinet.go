@@ -25,8 +25,8 @@ func init() {
 			{Name: "angle", Title: "Angle", Unit: "°", Min: 0, Max: 60},
 			percentKnob("drive", "Cone drive", 0, 5),
 			percentKnob("room", "Room", 0, 15),
-			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 40, Max: 800, Default: 70, Log: true},
-			{Name: "high", Title: "High cut", Unit: "Hz", Min: 1000, Max: 16000, Default: 9000, Log: true},
+			lowCutKnob("low", 40, 800, 70),
+			highCutKnob("high", 1000, 16000, 9000),
 			levelParameter,
 			switchKnob("second", "Second microphone", 0, append([]string{"off"}, microphoneNames...)...),
 			percentKnob("second-position", "Second position", 0, 30).with("second", 1, 2, 3, 4, 5),
@@ -257,8 +257,8 @@ func (s *speakerCabinet) Process(samples, knobs []float32, _ *Context) {
 	}
 	s.cone.run(samples, knobs[5])
 	s.response.Process(samples)
-	s.low.aim(signal.HighPass, knobs[7], math.Sqrt2/2, 0)
-	s.high.aim(signal.LowPass, knobs[8], math.Sqrt2/2, 0)
+	s.low.aim(signal.HighPass, passing(knobs[7], 40), math.Sqrt2/2, 0)
+	s.high.aim(signal.LowPass, passing(knobs[8], 16000), math.Sqrt2/2, 0)
 	filtered(samples, &s.low, &s.high)
 	s.walls.add(samples, &s.room, room)
 	s.level.Scale(samples, level)

@@ -20,8 +20,8 @@ func echoKnobs(milliseconds, feedback, mix float32, own ...Parameter) []Paramete
 
 func cutKnobs(low, high float32, own ...Parameter) []Parameter {
 	return append([]Parameter{
-		{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 1500, Default: low, Log: true},
-		{Name: "high", Title: "High cut", Unit: "Hz", Min: 500, Max: 20000, Default: high, Log: true},
+		lowCutKnob("low", 20, 1500, low),
+		highCutKnob("high", 500, 20000, high),
 	}, own...)
 }
 

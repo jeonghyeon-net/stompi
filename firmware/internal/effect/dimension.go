@@ -9,7 +9,7 @@ func init() {
 		Parameters: []Parameter{
 			switchKnob("mode", "Mode", 1, "1", "2", "3", "4"),
 			toneKnob(12000),
-			lowCutKnob(60),
+			thinKnob(60),
 			spreadKnob(60),
 			percentKnob("mix", "Mix", 0, 70),
 		}})

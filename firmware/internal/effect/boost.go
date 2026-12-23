@@ -9,7 +9,7 @@ func init() {
 		Parameters: []Parameter{
 			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 24, Default: 3},
 			switchKnob("voicing", "Voicing", 2, "flat", "treble", "middle"),
-			{Name: "tight", Title: "Low cut", Unit: "Hz", Min: 40, Max: 1000, Default: 40, Log: true},
+			lowCutKnob("tight", 40, 1000, 40),
 		}})
 }
 
@@ -33,7 +33,7 @@ func (b *boost) Process(samples, knobs []float32, _ *Context) {
 	b.shelf.aim(signal.HighShelf, 1500, 0.7071, voice[0])
 	b.bell.aim(signal.Bell, 420, 0.8, voice[1])
 	b.fat.aim(signal.LowShelf, 130, 0.7071, voice[2])
-	b.cut.aim(signal.HighPass, knobs[2], 0.7071, 0)
+	b.cut.aim(signal.HighPass, passing(knobs[2], 40), 0.7071, 0)
 	filtered(samples, &b.shelf, &b.bell, &b.fat, &b.cut)
 	push, bias := voice[4], voice[5]
 	b.gain.Scale(samples, signal.Gain(knobs[0]+voice[3]+push))

@@ -8,7 +8,7 @@ func init() {
 		New:   func() Block { return newAmplifier(&fuzzyAmplifier) },
 		Parameters: []Parameter{
 			percentKnob("gain", "Gain", 0, 76),
-			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 700, Default: 50, Log: true},
+			lowCutKnob("low", 20, 700, 50),
 			percentKnob("bass", "Bass", 0, 55), percentKnob("treble", "Treble", 0, 50),
 			percentKnob("drive", "Power drive", 0, 65), levelParameter,
 		}})

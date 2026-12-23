@@ -15,8 +15,8 @@ func init() {
 		// presets keep the knobs by their order: new ones go to the end
 		Parameters: []Parameter{
 			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12, Default: 0},
-			{Name: "low", Title: "Low cut", Unit: "Hz", Min: 20, Max: 1200, Default: 20, Log: true},
-			{Name: "high", Title: "High cut", Unit: "Hz", Min: 1500, Max: 20000, Default: 20000, Log: true},
+			lowCutKnob("low", 20, 1200, 20),
+			highCutKnob("high", 1500, 20000, 20000),
 			percentKnob("mix", "Mix", 0, 100),
 			{Name: "resonance", Title: "Resonance", Unit: "dB", Min: -12, Max: 12},
 			{Name: "presence", Title: "Presence", Unit: "dB", Min: -12, Max: 12},

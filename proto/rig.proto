@@ -191,6 +191,8 @@ message Param {
   bool live = 9; // played by a foot, such as the switch of a looper: no scene has a value of it
   bool treadle = 10; // what an expression pedal moves if nobody says otherwise
   bool heavy = 11; // makes the block prepare something: the same in all scenes, and not for feet
+  bool off_least = 12; // at its least it is off, and says so instead of a number
+  bool off_most = 13; // the same at its most
 }
 
 message AddRequest {

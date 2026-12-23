@@ -313,7 +313,8 @@ export function ahead<Settings extends object>(known: () => Settings, send: (set
   return { now, set };
 }
 
-export type Range = Pick<Param, "title" | "unit" | "min" | "max" | "defaultValue" | "log" | "choices">;
+export type Range = Pick<Param, "title" | "unit" | "min" | "max" | "defaultValue" | "log" | "choices"> &
+  Partial<Pick<Param, "offLeast" | "offMost">>;
 
 export const position = (range: Range, value: number) =>
   range.log && range.min > 0

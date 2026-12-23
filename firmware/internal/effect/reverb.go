@@ -66,11 +66,13 @@ func preDelayKnob(normal float32) Parameter {
 }
 
 func lowKnob(normal float32) Parameter {
-	return Parameter{Name: "low", Title: "Low cut", Unit: "Hz", Min: 30, Max: 1500, Default: normal, Log: true}
+	return lowCutKnob("low", 30, 1500, normal)
 }
 
 func highKnob(most, normal float32) Parameter {
-	return Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 300, Max: most, Default: normal, Log: true}
+	knob := highCutKnob("high", 300, most, normal)
+	knob.OffMost = most == 12000 // no guitar is heard to lose what lies above; others are closed by their nature
+	return knob
 }
 
 func mixKnob(normal float32) Parameter { return percentKnob("mix", "Mix", 0, normal) }

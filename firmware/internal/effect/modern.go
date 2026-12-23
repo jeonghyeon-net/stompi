@@ -8,7 +8,7 @@ func init() {
 		New:   func() Block { return newAmplifier(&modernAmplifier) },
 		Parameters: []Parameter{
 			percentKnob("gain", "Gain", 0, 50),
-			{Name: "tight", Title: "Tight", Unit: "Hz", Min: 30, Max: 1000, Default: 160, Log: true},
+			{Name: "tight", Title: "Tight", Unit: "Hz", Min: 30, Max: 1000, Default: 160, Log: true, OffLeast: true},
 			percentKnob("bass", "Bass", 0, 55), percentKnob("middle", "Middle", 0, 25), percentKnob("treble", "Treble", 0, 65),
 			percentKnob("presence", "Presence", 0, 55), percentKnob("depth", "Depth", 0, 60),
 			percentKnob("master", "Master", 0, 35), levelParameter,

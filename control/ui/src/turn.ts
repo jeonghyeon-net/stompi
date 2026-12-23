@@ -308,6 +308,7 @@ export function describe(range: Range, value: number): [string, string] {
     const [, number, unit] = choice.match(/^([\d.]+) ?(Hz|%)$/) ?? [choice, choice, ""];
     return [number, unit];
   }
+  if ((range.offLeast && value <= range.min) || (range.offMost && value >= range.max)) return ["Off", ""];
   const size = +Math.abs(value).toPrecision(3); // for how many digits: 9.999 has as many as 10
   const text = (digits: number, unit = range.unit, over = 1): [string, string] => {
     const number = (Math.abs(value) / over).toFixed(digits);

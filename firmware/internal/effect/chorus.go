@@ -16,7 +16,7 @@ func init() {
 			percentKnob("depth", "Depth", 0, 60),
 			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 7, Log: true},
 			toneKnob(12000),
-			lowCutKnob(25),
+			thinKnob(25),
 			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 50},
 			spreadKnob(50),
 			percentKnob("mix", "Mix", 0, 60),

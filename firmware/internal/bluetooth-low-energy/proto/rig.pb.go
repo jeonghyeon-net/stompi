@@ -1202,9 +1202,11 @@ type Param struct {
 	DefaultValue  float32                `protobuf:"fixed32,6,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
 	Choices       []string               `protobuf:"bytes,7,rep,name=choices,proto3" json:"choices,omitempty"` // for a switch
 	Log           bool                   `protobuf:"varint,8,opt,name=log,proto3" json:"log,omitempty"`
-	Live          bool                   `protobuf:"varint,9,opt,name=live,proto3" json:"live,omitempty"`        // played by a foot, such as the switch of a looper: no scene has a value of it
-	Treadle       bool                   `protobuf:"varint,10,opt,name=treadle,proto3" json:"treadle,omitempty"` // what an expression pedal moves if nobody says otherwise
-	Heavy         bool                   `protobuf:"varint,11,opt,name=heavy,proto3" json:"heavy,omitempty"`     // makes the block prepare something: the same in all scenes, and not for feet
+	Live          bool                   `protobuf:"varint,9,opt,name=live,proto3" json:"live,omitempty"`                          // played by a foot, such as the switch of a looper: no scene has a value of it
+	Treadle       bool                   `protobuf:"varint,10,opt,name=treadle,proto3" json:"treadle,omitempty"`                   // what an expression pedal moves if nobody says otherwise
+	Heavy         bool                   `protobuf:"varint,11,opt,name=heavy,proto3" json:"heavy,omitempty"`                       // makes the block prepare something: the same in all scenes, and not for feet
+	OffLeast      bool                   `protobuf:"varint,12,opt,name=off_least,json=offLeast,proto3" json:"off_least,omitempty"` // at its least it is off, and says so instead of a number
+	OffMost       bool                   `protobuf:"varint,13,opt,name=off_most,json=offMost,proto3" json:"off_most,omitempty"`    // the same at its most
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1312,6 +1314,20 @@ func (x *Param) GetTreadle() bool {
 func (x *Param) GetHeavy() bool {
 	if x != nil {
 		return x.Heavy
+	}
+	return false
+}
+
+func (x *Param) GetOffLeast() bool {
+	if x != nil {
+		return x.OffLeast
+	}
+	return false
+}
+
+func (x *Param) GetOffMost() bool {
+	if x != nil {
+		return x.OffMost
 	}
 	return false
 }
@@ -2073,7 +2089,7 @@ const file_rig_proto_rawDesc = "" +
 	"\x05group\x18\x03 \x01(\tR\x05group\x12%\n" +
 	"\x06params\x18\x04 \x03(\v2\r.stompi.ParamR\x06params\x12\x14\n" +
 	"\x05files\x18\x05 \x01(\tR\x05files\x12\x14\n" +
-	"\x05about\x18\x06 \x01(\tR\x05about\"\xfe\x01\n" +
+	"\x05about\x18\x06 \x01(\tR\x05about\"\xb6\x02\n" +
 	"\x05Param\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -2086,7 +2102,9 @@ const file_rig_proto_rawDesc = "" +
 	"\x04live\x18\t \x01(\bR\x04live\x12\x18\n" +
 	"\atreadle\x18\n" +
 	" \x01(\bR\atreadle\x12\x14\n" +
-	"\x05heavy\x18\v \x01(\bR\x05heavy\"\x8c\x01\n" +
+	"\x05heavy\x18\v \x01(\bR\x05heavy\x12\x1b\n" +
+	"\toff_least\x18\f \x01(\bR\boffLeast\x12\x19\n" +
+	"\boff_most\x18\r \x01(\bR\aoffMost\"\x8c\x01\n" +
 	"\n" +
 	"AddRequest\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +

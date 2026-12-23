@@ -8,7 +8,7 @@ func init() {
 		switchKnob("direction", "Direction", 0, "reverse", "forward"),
 		Parameter{Name: "grain", Title: "Grain", Unit: "ms", Min: 40, Max: 600, Default: 240, Log: true},
 	)...)
-	parameters[5].Max = 10000 // what is above would fold back when it goes up an octave
+	parameters[5].Max, parameters[5].OffMost = 10000, false // what is above would fold back when it goes up an octave
 	register(&Kind{Name: "crystals", Title: "Crystal Echoes", Group: "delay",
 		About: "Repeats that climb an octave or a fifth each time",
 		New:   func() Block { return wide(newCrystals()) }, Parameters: parameters})

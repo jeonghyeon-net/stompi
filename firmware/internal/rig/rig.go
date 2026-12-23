@@ -139,7 +139,8 @@ func catalog() *proto.Catalog {
 		for _, parameter := range known.Parameters {
 			kind.Params = append(kind.Params, &proto.Param{Name: parameter.Name, Title: parameter.Title, Unit: parameter.Unit,
 				Min: parameter.Min, Max: parameter.Max, DefaultValue: parameter.Default, Choices: parameter.Choices, Log: parameter.Log,
-				Live: parameter.Live, Treadle: parameter.Treadle, Heavy: parameter.Heavy})
+				Live: parameter.Live, Treadle: parameter.Treadle, Heavy: parameter.Heavy,
+				OffLeast: parameter.OffLeast, OffMost: parameter.OffMost})
 		}
 		catalog.Kinds = append(catalog.Kinds, kind)
 	}

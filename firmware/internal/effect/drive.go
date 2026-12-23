@@ -11,7 +11,7 @@ import (
 // the clean sound to only the drive.
 var (
 	levelParameter = Parameter{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12}
-	lowsParameter  = Parameter{Name: "lows", Title: "Clean lows", Unit: "Hz", Min: 30, Max: 3000, Default: 30, Log: true}
+	lowsParameter  = Parameter{Name: "lows", Title: "Clean lows", Unit: "Hz", Min: 30, Max: 3000, Default: 30, Log: true, OffLeast: true}
 	blendParameter = Parameter{Name: "blend", Title: "Blend", Unit: "%", Min: 0, Max: 100, Default: 100}
 )
 

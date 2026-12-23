@@ -118,8 +118,8 @@ func toneKnob(normal float32) Parameter {
 	return Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 200, Max: 16000, Default: normal, Log: true}
 }
 
-func lowCutKnob(normal float32) Parameter {
-	return Parameter{Name: "cut", Title: "Low cut", Unit: "Hz", Min: 20, Max: 5000, Default: normal, Log: true}
+func thinKnob(normal float32) Parameter {
+	return lowCutKnob("cut", 20, 5000, normal)
 }
 
 // tint keeps what is between a low cut and a tone knob.

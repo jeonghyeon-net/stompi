@@ -134,3 +134,29 @@ func TestMixLeavesNoGuitar(t *testing.T) {
 		}
 	}
 }
+
+// A cut says Off where it is open, and only there, and then lets everything through.
+func TestOffIsOff(t *testing.T) {
+	for _, kind := range Kinds() {
+		for _, parameter := range kind.Parameters {
+			lowCut := parameter.Title == "Low cut" && parameter.Unit == "Hz"
+			highCut := parameter.Title == "High cut" && parameter.Unit == "Hz" && parameter.Max >= 12000
+			if lowCut && !parameter.OffLeast || highCut != parameter.OffMost {
+				t.Errorf("%s: %s from %g to %g Hz: is it off at an end?", kind.Name, parameter.Title, parameter.Min, parameter.Max)
+			}
+		}
+	}
+	for name, knobs := range map[string]map[string]float32{
+		"boost":                {"gain": 0, "voicing": 0},
+		"parametric-equalizer": {"cut1": 40, "gain1": 0, "gain2": 0, "gain3": 0, "gain4": 0, "cut2": 16000, "level": 0},
+	} {
+		kind := Find(name)
+		for _, frequency := range []float64{41, 12000} {
+			in := sine(frequency, 0.05, Rate)
+			out := play(kind.New(), kind, in, with(kind, knobs))
+			if d := 20 * math.Log10(rootMeanSquare(out[Rate/2:])/rootMeanSquare(in[Rate/2:])); math.Abs(d) > 0.5 {
+				t.Errorf("%s: with its cuts off %g Hz is %.1f dB louder", name, frequency, d)
+			}
+		}
+	}
+}

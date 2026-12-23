@@ -19,7 +19,7 @@ func init() {
 			Parameter{Name: "decay", Title: "Decay", Unit: "%", Min: 10, Max: 150, Default: 100, Log: true}.heavy(),
 			Parameter{Name: "attack", Title: "Attack", Unit: "ms", Max: 500}.heavy(),
 			lowKnob(30),
-			{Name: "high", Title: "High cut", Unit: "Hz", Min: 1000, Max: 16000, Default: 16000, Log: true},
+			highCutKnob("high", 1000, 16000, 16000),
 			{Name: "width", Title: "Width", Unit: "%", Max: 200, Default: 100},
 			percentKnob("duck", "Duck", 0, 0),
 			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12},
