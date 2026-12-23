@@ -2,6 +2,7 @@ package rig
 
 import (
 	"context"
+	"errors"
 	"math"
 	"slices"
 	"time"
@@ -69,6 +70,9 @@ func median(taps []time.Time) time.Duration {
 func near(beat, to time.Duration) bool { return beat*5 >= to*4 && beat*5 <= to*6 }
 
 func (r *Rig) SetTempo(_ context.Context, request *proto.SetTempoRequest) (*emptypb.Empty, error) {
+	if request.Tempo != request.Tempo {
+		return service.Answer(errors.New("the tempo is not a number"))
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.tempo(request.Tempo)
@@ -92,18 +96,56 @@ func inRange(tempo float32) float32 {
 	return float32(math.Round(float64(min(max(tempo, slowest), fastest))*100) / 100)
 }
 
-// tick counts a MIDI clock, 24 to a beat: the tempo follows the last beat.
-func (r *Rig) tick(now time.Time) {
-	if n := len(r.ticks); n > 0 && now.Sub(r.ticks[n-1]) > time.Second {
-		r.ticks = r.ticks[:0]
+// beat is the MIDI clock that a controller sends, 24 ticks to a beat.
+type beat struct {
+	source string
+	ticks  []time.Time
+	tempo  float32
+}
+
+// runs says whether the clock sets the tempo.
+func (c *beat) runs(now time.Time) bool {
+	return len(c.ticks) > 24 && now.Sub(c.ticks[len(c.ticks)-1]) < time.Second
+}
+
+// tick follows the clock of the controller that began first. The tempo is that of the last
+// four beats together, as Bluetooth brings a tick up to 15 ms late, or of the last beat alone
+// once that goes another way. It is not a change of the board, which has a tempo of its own.
+func (r *Rig) tick(source string, now time.Time) {
+	c := &r.beat
+	if n := len(c.ticks); n > 0 && now.Sub(c.ticks[n-1]) >= time.Second {
+		c.ticks = c.ticks[:0]
 	}
-	r.ticks = append(r.ticks, now)
-	if len(r.ticks) <= 24 {
+	if len(c.ticks) == 0 {
+		c.source = source
+	}
+	if source != c.source {
 		return
 	}
-	r.ticks = r.ticks[1:]
-	tempo := float32(time.Minute) / float32(r.ticks[24-1].Sub(r.ticks[0])*24/23)
-	if d := tempo - r.state.Get().Tempo; d > 0.5 || d < -0.5 {
-		r.tempo(tempo)
+	c.ticks = append(c.ticks, now)
+	if len(c.ticks)%24 != 1 || len(c.ticks) == 1 {
+		return
 	}
+	last, all := pace(c.ticks[len(c.ticks)-25:]), pace(c.ticks)
+	if change := last/all - 1; change > 0.06 || change < -0.06 {
+		c.ticks, all = c.ticks[len(c.ticks)-25:], last
+	} else if len(c.ticks) > 4*24 {
+		c.ticks = c.ticks[24:]
+	}
+	c.tempo = inRange(float32(math.Round(600/(24*all)) / 10))
+	if d := c.tempo - r.state.Get().Tempo; d > 0.15 || d < -0.15 {
+		r.engine.SetTempo(c.tempo)
+		r.tell(func(state *proto.RigState) { state.Tempo = c.tempo })
+	}
+}
+
+// pace is the time between ticks in seconds, by the straight line that is nearest to all.
+func pace(ticks []time.Time) float64 {
+	var above, below float64
+	for i, tick := range ticks {
+		from := float64(i) - float64(len(ticks)-1)/2
+		above += from * tick.Sub(ticks[0]).Seconds()
+		below += from * from
+	}
+	return above / below
 }

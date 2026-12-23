@@ -52,7 +52,7 @@ type Rig struct {
 	boards  uint32                // how many took the place of another one
 	unsaved unsaved               // the board of before
 	taps    []time.Time
-	ticks   []time.Time // of MIDI clock
+	beat    beat
 	scenes
 	feet
 }

@@ -118,7 +118,7 @@ func (r *Rig) obey(arrival arrival) {
 		err = r.pressLong(arrival.long)
 	case status == 0xf8:
 		r.mu.Lock()
-		r.tick(arrival.at)
+		r.tick(arrival.source, arrival.at)
 		r.mu.Unlock()
 	case status >= 0x80 && status < 0xe0:
 		err = r.follow(arrival)

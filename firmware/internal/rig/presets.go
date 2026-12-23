@@ -61,6 +61,9 @@ func (r *Rig) load(place int) error {
 // begin plays a prepared chain in place of the whole board.
 func (r *Rig) begin(next *prepared, place int, changed bool) {
 	tempo := inRange(next.preset.Tempo)
+	if r.beat.runs(time.Now()) {
+		tempo = r.beat.tempo
+	}
 	r.engine.SetTempo(tempo)
 	r.boards++
 	r.forget()

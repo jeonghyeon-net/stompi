@@ -258,11 +258,42 @@ func TestTempo(t *testing.T) {
 	if tempo := rig.state.Get().Tempo; tempo != 60 {
 		t.Errorf("slower taps make %v", tempo)
 	}
-	for i := range 30 {
-		rig.tick(start.Add(time.Duration(i) * time.Minute / (100 * 24)))
+	if _, err := rig.SetTempo(context.Background(), &proto.SetTempoRequest{Tempo: float32(math.NaN())}); err == nil {
+		t.Error("took a tempo that is not a number")
 	}
-	if tempo := rig.state.Get().Tempo; tempo < 99.5 || tempo > 100.5 {
-		t.Errorf("MIDI clock at 100 makes %v", tempo)
+}
+
+// A clock that comes in the packets of Bluetooth is as steady as one over a cable, and a
+// preset neither stops it nor counts as changed by it.
+func TestClock(t *testing.T) {
+	rig, _, _ := board(t, "delay")
+	check(t)(rig.Save(context.Background(), &proto.SaveRequest{Name: "Delay"}))
+	at := time.Now().Add(-time.Minute)
+	beats := func(tempo float64, count int) (low, high float32) {
+		low, high = 1000, 0
+		began := at
+		for i := range count * 24 {
+			at = began.Add(time.Duration(float64(i) * float64(time.Minute) / tempo / 24))
+			const packet = 15 * time.Millisecond
+			late := at.Truncate(packet).Add(packet)
+			rig.tick("one", late)
+			rig.tick("two", late.Add(time.Millisecond)) // the same clock by another way
+			if i > 5*24 {
+				low, high = min(low, rig.state.Get().Tempo), max(high, rig.state.Get().Tempo)
+			}
+		}
+		at = at.Add(time.Duration(float64(time.Minute) / tempo / 24))
+		return low, high
+	}
+	for _, tempo := range []float64{120, 97.3, 174, 45, 280} {
+		if low, high := beats(tempo, 40); math.Abs(float64(low)-tempo) > 0.005*tempo || math.Abs(float64(high)-tempo) > 0.005*tempo {
+			t.Errorf("a clock of %v makes %v to %v", tempo, low, high)
+		}
+	}
+	beats(100, int(time.Until(at).Minutes()*100)+1) // up to now
+	check(t)(rig.Load(context.Background(), &proto.PresetRequest{}))
+	if state := rig.state.Get(); state.Changed || math.Abs(float64(state.Tempo)-100) > 0.5 {
+		t.Errorf("a preset under a clock of 100 has %v, changed %v", state.Tempo, state.Changed)
 	}
 }
 
