@@ -706,13 +706,13 @@ body:has(.toast) .hint {
     grid-area: panel;
     place-self: start center;
     width: min(400px, 80%);
-    height: 132px;
-    margin-top: 68px;
+    height: calc(1.1 * var(--gear) + 88px); /* so that the gear in its middle leaves the words free */
+    margin-top: 60px;
     background: var(--panel);
   }
 
   .bin > p {
-    padding-bottom: 16px;
+    padding-bottom: 14px;
   }
 }
 

@@ -400,7 +400,7 @@ export function Grid(properties: {
         <Whole />
       </Show>
       <Show when={moving()}>
-        <div class="bin" classList={{ aimed: sorting.out() }} ref={bin}>
+        <div class="bin" classList={{ aimed: sorting.out() }} style={{ "--gear": `${layout().tall}px` }} ref={bin}>
           <p>
             <Icon name="trash" />
             {sorting.out() ? "Let go to remove" : "Drop here to remove"}
