@@ -23,7 +23,7 @@ var deepAmplifier = amplifierCircuit{
 		{gain: 2.5, low: 12, high: 7000, up: 1, down: 1.6, cathode: 0.2, below: 40, charge: 1},
 		{gain: 1.5, low: 12, high: 7000, up: 1, down: 1},
 	},
-	sag: 0.02, recover: 0.15, low: 50, high: 2600, resonance: 60, trim: -9.3,
+	sag: 0.02, recover: 0.15, low: 50, high: 2600, resonance: 60, trim: -9.7,
 	face: [4]amplifierBell{{110, 1.4, 10}, {660, 0.8, -6.5}, {1400, 1.5, 7.5}, {9000, 1.1, -3.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.LowShelf, 120, 0.7071, 0.14*(knobs[3]-50))
