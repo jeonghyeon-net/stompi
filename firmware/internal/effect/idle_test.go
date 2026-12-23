@@ -2,9 +2,12 @@ package effect
 
 import (
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // apartSides makes a sound of one side stereo: the right side is late, and quieter.
@@ -112,6 +115,9 @@ func idleOf(t *testing.T, kind *Kind, load func() Block, stereo bool) {
 // sweep turns a knob from end to end and returns how far that moves the sound, up to
 // what is heard, and whether Idle names the knob.
 func sweep(kind *Kind, load func() Block, knobs []float32, knob int, stereo bool) (most float64, idle bool) {
+	runtime.LockOSThread() // or it would wander to a thread that another test left flushing
+	defer runtime.UnlockOSThread()
+	signal.FlushDenormals()
 	parameter := kind.Parameters[knob]
 	values := []float32{parameter.Min, parameter.Max, parameter.Default}
 	for choice := range parameter.Choices {
