@@ -72,7 +72,7 @@ func (s *snowfall) play(left, right, knobs []float32, _ *Context) {
 	for i := range s.flakes {
 		s.flakes[i].play(&s.tape, flakes[0][:count], flakes[1][:count], level)
 	}
-	const most = 0.4 // where many fall on one spot
+	most := max(1.6*s.loud, 1e-6) // where many fall on one spot
 	// the tail itself is soft and dark
 	part, pace := knobs[0]/100, smoothing(damping(knobs[5])/2)
 	to := [2]float32{sqrt(1 - part), sqrt(part)}

@@ -67,7 +67,7 @@ func newChoirReverb() space {
 func (c *choirReverb) play(left, right, knobs []float32, _ *Context) {
 	count := len(left)
 	c.first.play(left, right, 0.7, knobs[4])
-	c.tank.read(count, tuning{size: 1, decay: knobs[4], bass: 1.1, damp: damping(knobs[5]), depth: 0.0001 * Rate, rate: 0.6, blur: 0.6})
+	c.tank.read(count, tuning{size: 1, decay: knobs[4], bass: 1.1, damp: damping(knobs[5]), depth: 0.000002 * Rate * knobs[1], rate: 0.6, blur: 0.6})
 	for side := range c.singer {
 		for i := range c.singer[side] {
 			var v [slab]float32

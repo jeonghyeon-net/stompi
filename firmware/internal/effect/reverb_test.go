@@ -601,3 +601,124 @@ func TestPlateTurnsSmoothly(t *testing.T) {
 		}
 	}
 }
+
+// No reverb that is only a room bends a held note, or a chord in it would be sour.
+func TestReverbsStayInTune(t *testing.T) {
+	for _, name := range []string{"reverb", "church", "plate", "room", "ducked-reverb", "bloom"} {
+		kind := Find(name)
+		var worst, sum float64
+		notes := []float64{110, 146.8, 196, 246.9, 329.6, 440, 587}
+		for _, note := range notes {
+			in := make([]float32, 8*Rate)
+			for i := range in {
+				at := float64(i) / Rate
+				for k := 1.0; k < 12; k++ {
+					in[i] += 0.1 * float32(math.Sin(2*math.Pi*note*k*at)/math.Pow(k, 1.3)*min(1, at/0.01)*math.Exp(-at/4))
+				}
+			}
+			out, _ := tailOf(name, in, map[string]float32{"mix": kind.Defaults()[knobIndex(kind, "mix")]})
+			most := 0.0
+			for from := 3 * Rate / 2; from+Rate/5 < len(out); from += Rate / 40 {
+				most = max(most, math.Abs(centsFrom(out[from:from+Rate/5], note)))
+			}
+			worst, sum = max(worst, most), sum+most
+		}
+		t.Logf("%s: the largest error is %.0f cents, %.0f at the worst note", name, sum/float64(len(notes)), worst)
+		if worst > 25 || sum/float64(len(notes)) > 15 {
+			t.Errorf("%s bends a held note by %.0f cents, and the worst one by %.0f", name, sum/float64(len(notes)), worst)
+		}
+	}
+}
+
+// centsFrom measures how far a sound is from a note: the period after which it is most
+// like itself.
+func centsFrom(samples []float32, note float64) float64 {
+	least, period := math.Inf(1), 0
+	apart := func(lag int) (sum float64) {
+		for i := range 4096 {
+			d := float64(samples[i] - samples[i+lag])
+			sum += d * d
+		}
+		return sum
+	}
+	for lag := int(Rate / note / 1.08); lag <= int(Rate/note*1.08)+1; lag++ {
+		if d := apart(lag); d < least {
+			least, period = d, lag
+		}
+	}
+	before, after := apart(period-1), apart(period+1)
+	return 1200 * math.Log2(Rate/note/(float64(period)+(before-after)/2/(before-2*least+after)))
+}
+
+// Two high notes at once stay clean in the wall.
+func TestGatedKeepsWavesWhole(t *testing.T) {
+	for _, notes := range [][]float64{{880, 1108.7}, {440, 554.4}} {
+		in, random := make([]float32, 3*Rate), rand.New(rand.NewPCG(1, 2))
+		var pick signal.StateVariable
+		pick.Tune(8000, 2)
+		for i := range in {
+			at := float64(i%Rate) / Rate
+			_, _, high := pick.Process(float32(0.3 * math.Exp(-at/0.003) * (2*random.Float64() - 1)))
+			in[i] = high
+			for _, note := range notes {
+				in[i] += float32(0.13 * math.Sin(2*math.Pi*note*at) * min(1, at/0.004, (1-at)/0.01) * math.Exp(-at/1.2))
+			}
+		}
+		left, _ := tailOf("gated-reverb", in, nil)
+		wall := left[2*Rate+Rate*13/100 : 2*Rate+Rate*38/100]
+		whole := toneIn(wall, notes[0]) + toneIn(wall, notes[1])
+		for _, product := range []float64{2*notes[0] + notes[1], notes[0] + 2*notes[1], 3 * notes[0], 3 * notes[1]} {
+			if decibels := 20 * math.Log10(toneIn(wall, product)/whole); decibels > -28 {
+				t.Errorf("%v Hz make %.0f Hz at %.0f dB", notes, product, decibels)
+			}
+		}
+	}
+}
+
+// A note that grows without a pick opens the wall too, one that only rings does not.
+func TestGatedOpensAtSwells(t *testing.T) {
+	for _, rise := range []float64{0.05, 0.2, 0.5, 1} {
+		in := make([]float32, 6*Rate)
+		for i := range in {
+			at := math.Mod(float64(i)/Rate, 3) - 0.5
+			if at < 0 {
+				continue
+			}
+			for _, note := range []float64{110, 164.81, 220, 277.18} {
+				in[i] += float32(0.08 * math.Sin(2*math.Pi*note*at) * min(1, at/rise) * math.Exp(-at/1.5) * min(1, (2.5-at)/0.3))
+			}
+		}
+		left, _ := tailOf("gated-reverb", in, nil)
+		for _, start := range []float64{0.5, 3.5} {
+			wall, later := energy(left, start, start+0.85), energy(left, start+1.2, start+2.4)
+			if part := wall / energy(in, start, start+0.85); part < 0.15 || later > 1e-4*wall {
+				t.Errorf("a swell of %v s opens a wall of %.1f dB, and %.1f dB are left later", rise, 10*math.Log10(part), 10*math.Log10(later/wall))
+			}
+		}
+	}
+}
+
+// Loud or soft, the flakes are of the same glass.
+func TestSnowfallStaysClean(t *testing.T) {
+	loudest := func(gain float64) float64 {
+		in := make([]float32, 6*Rate)
+		for i := range in {
+			in[i] = float32(gain * math.Sin(2*math.Pi*220*float64(i)/Rate) * min(1, float64(i)/Rate))
+		}
+		left, _ := tailOf("snowfall", in, nil)
+		var filters [2]signal.StateVariable
+		filters[0].Tune(3000, 0.54)
+		filters[1].Tune(3000, 1.31)
+		highs := make([]float32, len(left))
+		for i, v := range left {
+			_, _, high := filters[0].Process(v)
+			_, _, highs[i] = filters[1].Process(high)
+		}
+		return 20 * math.Log10(rootMeanSquare(highs[2*Rate:])/rootMeanSquare(left[2*Rate:]))
+	}
+	soft, loud := loudest(0.02), loudest(0.6)
+	t.Logf("highs over 3 kHz: %.0f dB soft, %.0f dB loud", soft, loud)
+	if loud > soft+2 {
+		t.Errorf("highs over 3 kHz at %.0f dB when it is loud, %.0f dB when it is soft", loud, soft)
+	}
+}

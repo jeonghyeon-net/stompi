@@ -12,7 +12,7 @@ func init() {
 		percentKnob("crush", "Crush", 0, 60),
 		secondsKnob("decay", "Decay", 0.2, 12, 2.5),
 		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 50, Default: 28},
-		percentKnob("warble", "Warble", 0, 75),
+		percentKnob("warble", "Warble", 0, 55),
 		lowKnob(420),
 		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 400, Max: 8000, Default: 2600, Log: true},
 		mixKnob(62))

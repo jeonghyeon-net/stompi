@@ -31,7 +31,7 @@ func newDucked() space {
 
 // color leaves room for the guitar in the middle.
 func (d *ducked) color() [2]signal.Curve {
-	return [2]signal.Curve{signal.Bell.At(700, 0.6, -9), signal.HighShelf.At(3000, 0.7, 5)}
+	return [2]signal.Curve{signal.Bell.At(700, 0.6, -9), signal.HighShelf.At(3000, 0.7, 3.5)}
 }
 
 func (d *ducked) play(left, right, knobs []float32, _ *Context) {

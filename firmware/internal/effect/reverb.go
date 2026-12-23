@@ -204,7 +204,7 @@ func init() {
 		Parameter{Name: "bass", Title: "Bass", Unit: "x", Min: 0.2, Max: 4, Default: 2, Log: true},
 		percentKnob("damping", "Damping", 0, 12),
 		percentKnob("diffusion", "Diffusion", 0, 80),
-		percentKnob("modulation", "Modulation", 0, 50),
+		percentKnob("modulation", "Modulation", 0, 25),
 		preDelayKnob(40), lowKnob(70), highKnob(7000, 6000), mixKnob(74))
 }
 
@@ -240,7 +240,7 @@ func (h *hall) play(left, right, knobs []float32, _ *Context) {
 	h.first.play(left, right, 0.0075*knobs[4], knobs[1])
 	h.tank.play(left, right, tuning{size: 0.15 + 0.85*size, decay: knobs[1], bass: bass, damp: damping(knobs[3]),
 		depth: moving(knobs[5]), rate: 1, blur: 0.006 * knobs[4]})
-	near, far := 1.25*bare, 1-0.7*bare
+	near, far := 1.15*bare, 1-0.7*bare
 	ramp(left, right, h.far, far)
 	ramp(early[0], early[1], h.near, near)
 	h.near, h.far = near, far
