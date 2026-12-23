@@ -21,7 +21,8 @@ func init() {
 // ensemble is the triple chorus of the old string machines: three copies whose
 // delays are a third of a turn apart, each swept by a slow and a fast oscillator at
 // once. As a string machine knows no pick, each stroke swells up as if it were bowed, and
-// what fades is held up for a while. The lowest notes do not sway.
+// what fades is held up for a while; what sounds on, as after a drive, stays as loud as it
+// is. The lowest notes do not sway.
 type ensemble struct {
 	oscillator oscillator
 	fast       signal.Oscillator
@@ -48,7 +49,7 @@ func newEnsemble() *ensemble {
 	}
 	ensemble.shiver.now = 1
 	ensemble.bow[0].Times(0.001, 0.06)
-	ensemble.bow[1].Times(0.25, 0.8)
+	ensemble.bow[1].Times(0.1, 3)
 	return ensemble
 }
 
@@ -69,7 +70,7 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 		for i, v := range left[:count] {
 			loud := max(v, -v, right[i], -right[i])
 			quick, slow := e.bow[0].Next(loud), e.bow[1].Next(loud)
-			bowed[i] = min(2.4*(slow+1e-5)/(quick+1e-5), 3.5, 1+1500*quick) * e.shiver.next() // but not the noise
+			bowed[i] = min(1.2*(slow+1e-5)/(quick+1e-5), 3.5, 1+1500*quick) * e.shiver.next() // but not the noise
 		}
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &e.sides[s]

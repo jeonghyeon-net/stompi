@@ -158,3 +158,24 @@ func TestEnvelope(t *testing.T) {
 	}
 	near(t, "100 ms later", float64(envelope.Level), 0.5*math.Exp(-1), 0.01)
 }
+
+// A block that glides and is put in is what one gets frame by frame.
+func TestDelayGlide(t *testing.T) {
+	one, other := NewDelay(60), NewDelay(60)
+	var block [16]float32
+	from := float32(20)
+	for n := range 40 {
+		to := 30 + 12*Sine(float32(n)/9)
+		other.Glide(block[:], from, to)
+		for i := range block {
+			sample := Sine(float32(16*n+i) / 31)
+			one.Write(sample)
+			if want := one.Read(from + (to-from)*float32(i+1)/16); max(want-block[i], block[i]-want) > 1e-4 {
+				t.Fatalf("frame %d of block %d is %v instead of %v", i, n, block[i], want)
+			}
+			block[i] = sample
+		}
+		other.Put(block[:])
+		from = to
+	}
+}

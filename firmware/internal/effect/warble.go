@@ -34,6 +34,7 @@ type warble struct {
 	sides      [2]struct {
 		line              *signal.Delay
 		wander, drop, dip float32
+		calm              float32 // the wander without its grain
 		at, level         slide
 		skew              slide // of the head, in frames
 		wait              int   // frames to the next change of a drop
@@ -64,9 +65,10 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 			side := &w.sides[s]
 			turn := float32(s) * smoothed[6] / 200
 			side.wander += 0.004 * (w.dice.next() - side.wander)
-			wander, dip := side.wander, side.dip
+			side.calm += 0.02 * (side.wander - side.calm)
+			wander, dip := side.calm, side.dip
 			if s == 1 {
-				wander = blend(w.sides[0].wander, wander, smoothed[6]/100)
+				wander = blend(w.sides[0].calm, wander, smoothed[6]/100)
 				dip = blend(w.sides[0].dip, dip, smoothed[6]/100)
 			}
 			side.at.to(2+wow*(1+signal.Sine(phase+turn))+

@@ -106,7 +106,7 @@ func (t *rotary) ProcessStereo(left, right, knobs []float32, _ *Context) {
 				side.wall.to(230+arm*facing*Rate/34300, count)
 				behind := 0.5 - 0.5*facing
 				still := behind * rotor.parked // is as loud as what turns
-				side.back.to(loud*(0.01*smoothed[6]*behind+1.5*still), count)
+				side.back.to(loud*(0.0073*smoothed[6]*(1+0.011*smoothed[6])*behind+1.5*still), count)
 				side.gain.to(loud*(1+1.07*still)*min(far/25-0.2, 1)*max(1-fronts[i]/far*(1-facing), 0.04)*far/away, count)
 				side.tone.to(signal.AllpassGain([2]float32{5000, 2500}[i]*signal.Exp2((0.8+32/far)*facing)), count)
 			}
