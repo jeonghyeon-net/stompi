@@ -244,10 +244,13 @@ export type Finger = { x: number; y: number; width: number; height: number; time
  * Lets a finger draw in a field that sets several values. It begins once the finger moves, so that nobody changes
  * a sound by touching it, but with the place that was touched: nothing of the way is lost. What the phone takes back
  * leaves the values as they were. With settle a tap counts too, and it has the last word when the finger lets go.
+ * While one finger draws, others do nothing.
  */
 export function draw(holds: () => Hold[], go: (finger: Finger, first: boolean) => void, settle?: () => void) {
   let start: Finger | undefined;
   let before: number[] | undefined;
+  let drawing = 0;
+  const other = (event: Touch) => event.pointerId !== drawing;
   const at = (event: Touch): Finger => {
     const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
     return { x: event.clientX - left, y: event.clientY - top, width, height, time: event.timeStamp };
@@ -263,20 +266,24 @@ export function draw(holds: () => Hold[], go: (finger: Finger, first: boolean) =
   };
   return {
     onPointerDown: (event: Touch) => {
+      if (before) return;
+      drawing = event.pointerId;
       start = at(event);
     },
     onPointerMove: (event: Touch) => {
-      if (!start) return;
+      if (!start || other(event)) return;
       const finger = at(event);
       if (!before && Math.hypot(finger.x - start.x, finger.y - start.y) > 6) begin(event, start);
       if (before) go(finger, false);
     },
     onPointerUp: (event: Touch) => {
+      if (other(event)) return;
       if (settle && start && !before) begin(event, start);
       if (before) settle?.();
       end();
     },
-    onPointerCancel: () => {
+    onPointerCancel: (event: Touch) => {
+      if (other(event)) return;
       before?.forEach((value, index) => void holds()[index].set(value));
       if (before) settle?.();
       end();

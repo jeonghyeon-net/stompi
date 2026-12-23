@@ -301,7 +301,6 @@ export function Scene(properties: { block: Block; kind: Kind }) {
       </>
     );
   };
-  const middle = () => seen(0, 0, 0);
   return (
     <div
       class="scene"
@@ -313,16 +312,6 @@ export function Scene(properties: { block: Block; kind: Kind }) {
         <Show when={there(`parts/scene-${box()}.webp`)}>
           <img src={`parts/scene-${box()}.webp`} alt="" draggable={false} />
         </Show>
-        <i
-          class="heat"
-          style={{
-            left: `${middle().x}px`,
-            top: `${middle().y}px`,
-            width: `${2 * cone().radius * 0.9}px`,
-            height: `${2 * cone().radius * 0.9 * depth}px`,
-            opacity: part(parameters.drive),
-          }}
-        />
         <i class="dark" style={{ opacity: 0.97 * (1 - part(parameters.room)) }} />
         <svg viewBox={`0 0 ${view.width} ${view.height}`} aria-hidden="true">
           <g class="ground">

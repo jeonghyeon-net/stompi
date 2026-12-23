@@ -72,14 +72,6 @@
   background: radial-gradient(250px 215px at 50% 180px, transparent 36%, #08090a);
 }
 
-/* A cone that is driven glows. */
-.heat {
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #e0661c, #c2400a 45%, #7a1f04 80%, transparent);
-  mix-blend-mode: screen;
-}
-
 .scene::after {
   content: "";
   position: absolute;
