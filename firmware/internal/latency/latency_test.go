@@ -38,3 +38,14 @@ func TestMeter(t *testing.T) {
 		}
 	}
 }
+
+// Without any noise, as from a converter that does not work, nothing is found.
+func TestMeterOfSilence(t *testing.T) {
+	meter := New(-40)
+	for range 1000 {
+		meter.Run(make([]int32, 64))
+	}
+	if result := meter.Result(); result.Clear != 0 {
+		t.Errorf("found %+v", result)
+	}
+}

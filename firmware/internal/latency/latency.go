@@ -63,6 +63,9 @@ func (m *Meter) Result() (result Result) {
 			most, result.Frames = value, late
 		}
 	}
+	if most == 0 { // nothing at all came in
+		return result
+	}
 	result.Clear = most / math.Sqrt((power-most*most)/(period-1))
 	result.Decibels = 20 * math.Log10(most/float64(m.frame-2*period)/float64(m.level))
 	return result
