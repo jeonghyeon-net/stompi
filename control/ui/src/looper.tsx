@@ -110,6 +110,8 @@ export function Looping() {
   const state = () => looperState();
   const mode = () => state()?.mode ?? Mode.EMPTY;
   const full = () => mode() >= Mode.PLAYING;
+  /** The loop was cleared, and can come back. */
+  const lost = () => mode() === Mode.EMPTY && !!state()?.cleared;
   const bar = () => (state()?.beat ?? 0) * settings.now().beats;
   const bars = () => (bar() ? Math.round((state()?.length ?? 0) / bar()) : 0);
   const does = (action: Target_Action, number = 0) => {
@@ -349,13 +351,9 @@ export function Looping() {
           <Icon name={mode() === Mode.STOPPED ? "play" : "stop"} />
           {mode() === Mode.STOPPED ? "Play" : "Stop"}
         </button>
-        <button
-          type="button"
-          disabled={!state()?.layers && !state()?.cleared}
-          onClick={() => does(Target_Action.LOOP_UNDO, 1)}
-        >
+        <button type="button" disabled={!state()?.layers && !lost()} onClick={() => does(Target_Action.LOOP_UNDO, 1)}>
           <Icon name="undo" />
-          {state()?.cleared ? "Undo clear" : state()?.layers ? `Undo ${state()?.layers}` : "Undo"}
+          {lost() ? "Undo clear" : state()?.layers ? `Undo ${state()?.layers}` : "Undo"}
         </button>
         <button type="button" disabled={!state()?.undone} onClick={() => does(Target_Action.LOOP_UNDO, 2)}>
           <Icon name="redo" />
