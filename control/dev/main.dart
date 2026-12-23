@@ -95,17 +95,19 @@ class Mac implements Radio {
   }
 
   @override
-  Future<Connection> connect(String address) async {
-    final pedal = await Process.start(bridge, ['connect', address]);
+  Connection connect(String address) {
+    final started = Process.start(bridge, ['connect', address]);
     stdout.writeln('connecting to $address');
     return Connection(
-      incoming: pedal.stdout,
+      ready: started,
+      incoming: Stream.fromFuture(started).asyncExpand((pedal) => pedal.stdout),
       send: (data) async {
+        final pedal = await started;
         pedal.stdin.add(data);
         await pedal.stdin.flush();
       },
-      end: pedal.exitCode.then((_) => stdout.writeln('disconnected')),
-      close: () async => pedal.kill(),
+      end: started.then((pedal) => pedal.exitCode).then((_) => stdout.writeln('disconnected')),
+      close: () async => (await started).kill(),
     );
   }
 }

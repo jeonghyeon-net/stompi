@@ -25,7 +25,15 @@ class Pedal {
   Line? line;
   final List<String> calls = [];
 
+  /// It says nothing to a phone that connects, or only nothing that the phone understands.
+  bool mute = false, dumb = false;
+  int calling = 0, connections = 0; // phones that began to connect, and that did
+
+  /// A phone that it knows uses it.
   bool get taken => line != null && line!.met;
+
+  /// No other phone can connect. One that has just come has some time to show who it is.
+  bool get closed => line != null && (line!.met || line!.age.elapsed < second * 8);
 
   void off() {
     on = false;
@@ -50,6 +58,7 @@ class Line {
 
   final Pedal pedal;
   final Completer<void> end = Completer();
+  final Stopwatch age = Stopwatch()..start();
   bool met = false;
 
   void cut() {
@@ -69,6 +78,9 @@ class Air implements Radio {
   bool deaf = false;
   int scans = 0;
 
+  /// How long it takes from the connection until both can speak.
+  Duration setup = const Duration(milliseconds: 5);
+
   @override
   Stream<Sighting> scan() {
     if (!works) return Stream.error('Bluetooth is off');
@@ -85,7 +97,7 @@ class Air implements Radio {
             ? <int>[]
             : [
                 for (var at = 0; at < 8; at += 2) int.parse(pedal.id.substring(at, at + 2), radix: 16),
-                pedal.taken ? 1 : 0,
+                pedal.closed ? 1 : 0,
               ];
         // the name comes in every second packet only
         found.add(
@@ -103,20 +115,33 @@ class Air implements Radio {
   }
 
   @override
-  Future<Connection> connect(String address) async {
-    await Future.delayed(const Duration(milliseconds: 5));
-    final pedal = room.firstWhere((pedal) => '$phone ${pedal.id}' == address);
-    if (!works || !pedal.on || pedal.taken) throw TimeoutException('no answer');
-    pedal.line?.cut(); // a stranger gives way
-    final line = pedal.line = Line(pedal);
-    final connection = Connection(
+  Connection connect(String address) {
+    final pedal = room.firstWhere((pedal) => '$phone ${pedal.id}' == address), end = Completer<void>();
+    Line? line;
+    var over = false;
+    late final Connection connection;
+    Future<void> start() async {
+      await Future.delayed(const Duration(milliseconds: 5));
+      pedal.calling++;
+      if (pedal.mute) await Completer<void>().future;
+      if (over || !works || !pedal.on || pedal.closed) throw TimeoutException('no answer');
+      pedal.connections++;
+      pedal.line?.cut(); // one that slept, or that the pedal does not know
+      lines[connection] = line = pedal.line = Line(pedal);
+      line!.end.future.then(end.complete).ignore();
+      await Future.delayed(setup);
+    }
+
+    return connection = Connection(
+      ready: start(),
       incoming: const Stream.empty(),
       send: (_) async {},
-      end: line.end.future,
-      close: () async => line.cut(),
+      end: end.future,
+      close: () async {
+        over = true;
+        line?.cut();
+      },
     );
-    lines[connection] = line;
-    return connection;
   }
 }
 
@@ -162,7 +187,14 @@ class Phone {
 
   static Future<Phone> start(List<Pedal> room, {String name = 'anna', Kept? kept}) async {
     final air = Air(room, name), memory = kept ?? Kept();
-    final pedals = Pedals(air, memory, open: (connection) async => Wire(air.lines[connection]!));
+    final pedals = Pedals(
+      air,
+      memory,
+      open: (connection) async {
+        final line = air.lines[connection]!;
+        return line.pedal.dumb ? Completer<Link>().future : Wire(line);
+      },
+    );
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       if (await pedals.answer(request)) return;
@@ -362,6 +394,112 @@ void main() {
     expect((await anna.connected(), await ben.connected()), (stage.id, studio.id));
   });
 
+  test('two phones that know a pedal wait for it to start', () async {
+    for (final setup in [10, 40, 80, 160]) {
+      final memories = [await friend(last: stage), await friend(last: stage)];
+      stage.off();
+      final phones = [
+        for (final (number, kept) in memories.indexed)
+          await Phone.start([stage, studio], name: 'phone $number', kept: kept)
+            ..air.setup = Duration(milliseconds: setup),
+      ];
+      studio.on = false;
+      await seconds(3);
+      stage
+        ..on = true
+        ..connections = 0;
+      await until(() async => stage.taken, most: 15);
+      final line = stage.line;
+      await seconds(30);
+      expect(stage.line, line, reason: 'the first one keeps it');
+      expect(stage.connections, lessThan(4));
+      for (final phone in phones) {
+        final list = await phone.list();
+        expect(list['choose'], list['connected'] == null, reason: 'the other one says why it waits');
+      }
+      for (final phone in phones) {
+        await phone.stop();
+      }
+      studio.on = true;
+    }
+  });
+
+  test('two strangers do not take turns all the time', () async {
+    for (final name in ['anna', 'ben']) {
+      await Phone.start([stage], name: name);
+    }
+    await seconds(240);
+    expect(stage.connections, lessThan(18));
+  });
+
+  test('offers the others when the pedal used last is in use', () async {
+    final kept = await friend(last: stage);
+    stage.pairing = true;
+    final ben = await Phone.start([stage], name: 'ben');
+    await until(() async => stage.taken);
+    final anna = await Phone.start([stage, studio], kept: kept);
+    await until(() async => (await anna.list())['choose']);
+    await until(() async => (await anna.list())['pedals'].last['here'] == true);
+    expect((await anna.list())['pedals'].first['taken'], true);
+    expect(await anna.choose(studio), HttpStatus.ok);
+    await until(() async => studio.taken);
+    expect(await anna.choose(stage), HttpStatus.conflict);
+    expect(studio.taken, true, reason: 'one in use cannot be chosen');
+    await ben.stop();
+  });
+
+  test('says that the only pedal is in use', () async {
+    stage.pairing = true;
+    await Phone.start([stage]);
+    await until(() async => stage.taken);
+    final ben = await Phone.start([stage], name: 'ben');
+    await until(() async => (await ben.list())['choose'], most: 10);
+    expect((await ben.list())['pedals'].single['taken'], true);
+  });
+
+  test('chooses another pedal while one does not answer', () async {
+    for (final silence in [(Pedal pedal) => pedal.mute = true, (Pedal pedal) => pedal.dumb = true]) {
+      final phone = await Phone.start([stage, studio], kept: await friend(last: stage));
+      await until(() async => stage.taken);
+      await until(() async => (await phone.list())['pedals'].every((pedal) => pedal['here'] == true));
+      silence(stage);
+      final calls = stage.calling;
+      stage.line!.cut();
+      await until(() async => stage.calling > calls);
+      expect(await phone.connected(), null);
+      expect(await phone.choose(studio), HttpStatus.ok);
+      await until(() async => studio.taken, most: 4);
+      await phone.stop();
+      stage.mute = stage.dumb = false;
+    }
+  });
+
+  test('notices at once that the pedal went away before it said anything', () async {
+    final kept = await friend(last: stage);
+    stage.dumb = true;
+    await Phone.start([stage, studio], kept: kept);
+    await until(() async => stage.line != null);
+    stage
+      ..off()
+      ..dumb = false
+      ..on = true;
+    await until(() async => stage.taken, most: 6);
+  });
+
+  test('lets the pedal go when the app is not on the screen', () async {
+    final phone = await Phone.start([stage, studio], kept: await friend(last: stage));
+    await until(() async => stage.taken);
+    phone.pedals.show(false);
+    await seconds(30);
+    expect(stage.taken, true, reason: 'a glance at another app');
+    await until(() async => stage.line == null, most: 45);
+    final scans = phone.air.scans;
+    await seconds(30);
+    expect((stage.line, studio.line, phone.air.scans), (null, null, scans));
+    phone.pedals.show(true);
+    await until(() async => stage.taken, most: 5);
+  });
+
   test('a new name shows, and stays when the pedal is off', () async {
     stage.pairing = true;
     final phone = await Phone.start([stage]);
@@ -420,6 +558,20 @@ void main() {
     await until(() async => await phone.connected() == renewed.id, most: 12);
     expect(await phone.call('/stompi.Rig/Watch'), HttpStatus.ok, reason: 'no pairing again');
     expect(await phone.names(), ['StomPi 0A0A']);
+  });
+
+  test('a pedal with a program from before is the one used last too', () async {
+    final old = Pedal('stompi', '0a0a0a0a', key: 'same', old: true)..pairing = true;
+    final phone = await Phone.start([old]);
+    await until(() async => old.taken);
+    await phone.stop();
+    final room = [studio, old], later = await Phone.start(room, kept: phone.kept);
+    expect((await later.list())['wanted'], 'before-anna 0a0a0a0a');
+    await until(() async => old.taken, most: 6);
+    old.off();
+    room[1] = Pedal('StomPi 0A0A', '0a0a0a0a', key: 'same')..trusted.addAll(old.trusted);
+    await until(() async => room[1].taken, most: 8);
+    expect((await later.list())['wanted'], '0a0a0a0a');
   });
 
   test('goes on when Bluetooth comes back', () async {

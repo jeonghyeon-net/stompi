@@ -50,12 +50,22 @@ class Sighting {
 abstract interface class Radio {
   /// Every pedal, again and again, for as long as somebody listens.
   Stream<Sighting> scan();
-  Future<Connection> connect(String address);
+
+  /// Begins to connect. Closing the connection ends that too.
+  Connection connect(String address);
 }
 
 class Connection {
-  Connection({required this.incoming, required this.send, required this.end, required this.close});
+  Connection({
+    required this.ready,
+    required this.incoming,
+    required this.send,
+    required this.end,
+    required this.close,
+  });
 
+  /// Comes when both can speak.
+  final Future<void> ready;
   final Stream<List<int>> incoming;
   final Future<void> Function(List<int>) send;
 
@@ -93,9 +103,13 @@ class Pedals {
   /// and after which a scan that hears nothing starts anew.
   static const glance = 10, deaf = 20;
 
+  /// Seconds after the app left the screen until the pedal is free for others.
+  static const idle = 60;
+
   final Radio _radio;
   final Memory _memory;
   final Future<Link> Function(Connection) _open;
+  final Random _random = Random.secure();
 
   final Map<String, String> _names = {}; // of the pedals that know this phone, by id
   final Map<String, String> _called = {}; // the names of all that were heard
@@ -106,6 +120,9 @@ class Pedals {
   int _looked = -glance;
   int _searched = 0; // seconds without a pedal
   int _wait = all;
+  int _missed = 0; // attempts in a row after which the pedal did not know this phone
+  int _again = 0; // when the next one may begin
+  int? _hidden; // since when the app is not on the screen
   String? _wanted;
   StreamSubscription<Sighting>? _scan;
   bool _silent = false; // Bluetooth is off, or not allowed
@@ -118,10 +135,22 @@ class Pedals {
   /// Runs until the timer is cancelled. A test has shorter seconds.
   Timer run([Duration second = const Duration(seconds: 1)]) => Timer.periodic(second, (_) => _tick());
 
+  /// Tells whether the app is on the screen. Without it nobody needs the pedal.
+  void show(bool shown) {
+    if (shown && _rests) {
+      _seen.clear();
+      _searched = 0;
+    }
+    _hidden = shown ? null : _hidden ?? _now;
+  }
+
+  bool get _rests => _now - (_hidden ?? _now) >= idle;
+
   void _tick() {
     _now++;
-    if (_current == null) _searched++;
-    final listen = _current == null || _link != null && (_met == false || _now - _looked < glance);
+    if (_current == null && !_rests) _searched++;
+    final listen =
+        !_rests && (_current == null || _link != null && (_met == false || _now - _looked < glance));
     if (!listen || _scan != null && _now - _heard > deaf) {
       _scan?.cancel().ignore();
       _scan = null;
@@ -144,6 +173,7 @@ class Pedals {
     _silent = false;
     _heard = _now;
     _seen[pedal.id] = (pedal, _now);
+    if (_wanted == '${Sighting.before}${pedal.address}') _wanted = pedal.id; // it got a new program
     // the name comes in a packet of its own, which may be missing
     if (pedal.name.isNotEmpty && _called[pedal.id] != pedal.name) {
       _called[pedal.id] = pedal.name;
@@ -160,12 +190,14 @@ class Pedals {
   Sighting? _find(String? id) => _around.where((pedal) => pedal.id == id).firstOrNull;
 
   void _decide() {
+    if (_rests) return _part();
     final wanted = _find(_wanted);
     if (_current != null) {
       // a pedal that does not know this phone was only the best guess
       if (_met == false && wanted != null && !wanted.taken && _wanted != _current) _part();
       return;
     }
+    if (_now < _again) return;
     if (wanted != null) {
       if (!wanted.taken) _visit(wanted).ignore();
     } else if (_searched >= _wait) {
@@ -180,28 +212,42 @@ class Pedals {
 
   Future<void> _visit(Sighting pedal) async {
     _current = pedal.id;
-    _leave = Completer();
+    final leave = _leave = Completer();
     Connection? connection;
     try {
       await _scan?.cancel().catchError((_) {});
       _scan = null;
-      connection = await _radio.connect(pedal.address);
-      if (_leave.isCompleted) return;
-      _link = await _open(connection);
-      await Future.any([connection.end, _leave.future]);
+      if (leave.isCompleted) return;
+      connection = _radio.connect(pedal.address);
+      final over = Future.any([connection.end, leave.future]);
+      Future<Step> unlessOver<Step>(Future<Step> step) =>
+          Future.any([step, over.then((_) => throw const SocketException.closed())]);
+      await unlessOver(connection.ready);
+      _link = await unlessOver(_open(connection));
+      await over;
     } catch (_) {
       // it is tried again when it is heard again
     } finally {
       _link = null;
-      if (_met == true) _wait = pedal.id.startsWith(Sighting.before) ? all : patience;
+      if (_met == true) {
+        _wait = pedal.id.startsWith(Sighting.before) ? all : patience;
+        _missed = 0;
+      } else if (!leave.isCompleted) {
+        _pause(pedal.id == _wanted ? 4 : 60);
+      }
       _met = null;
-      await connection?.close().catchError((_) {});
+      await connection?.close().timeout(const Duration(seconds: 2)).catchError((_) {});
       // one that was left by choice is still there, one that went away has to be heard again
-      _leave.isCompleted ? _seen[pedal.id] = (pedal, _now) : _seen.remove(pedal.id);
+      leave.isCompleted ? _seen[pedal.id] = (pedal, _now) : _seen.remove(pedal.id);
       _searched = 0;
       _current = null;
+      _decide();
     }
   }
+
+  /// Another phone may want the same pedal, so each waits for a time by chance, and
+  /// longer after every attempt.
+  void _pause(int most) => _again = _now + 1 + _random.nextInt(min(most, 2 << min(_missed++, 5)));
 
   /// The pedal answered, and knows this phone or not.
   void _meet(Link link, bool met) {
@@ -210,9 +256,8 @@ class Pedals {
     final id = _current;
     if (!met || id == null) return;
     _wanted = id;
-    if (id.startsWith(Sighting.before)) return;
     _memory.write(_last, id).ignore();
-    _remember(id);
+    if (!id.startsWith(Sighting.before)) _remember(id);
   }
 
   void _remember(String id) {
@@ -223,6 +268,9 @@ class Pedals {
   /// Everything that the page has to know about the pedals.
   Map<String, Object?> list() {
     final around = {for (final pedal in _around) pedal.id: pedal};
+    final wanted = around[_wanted], found = around.length;
+    final stuck =
+        wanted?.taken ?? (_searched >= _wait && (found > 1 || around.values.any((one) => one.taken)));
     final ids = {..._names.keys, ...around.keys, ?_current};
     final pedals = [
       for (final id in ids)
@@ -243,7 +291,7 @@ class Pedals {
     return {
       'connected': _link == null ? null : _current,
       'wanted': _wanted,
-      'choose': _current == null && _find(_wanted) == null && _searched >= _wait && around.length > 1,
+      'choose': _current == null && stuck,
       'bluetooth': !_silent,
       'pedals': pedals,
     };
@@ -256,6 +304,7 @@ class Pedals {
     if (pedal == null || pedal.taken) return false;
     _wanted = id;
     _wait = patience;
+    _missed = _again = 0;
     _current == null ? _decide() : _part();
     return true;
   }
@@ -328,8 +377,7 @@ class Pedals {
     if (_memory.read('$_linkOf$id') != link.id) _memory.write('$_linkOf$id', link.id).ignore();
     final known = _memory.read(link.id);
     if (known != null) return known;
-    final random = Random.secure();
-    final secret = [for (var digit = 0; digit < 32; digit++) random.nextInt(16).toRadixString(16)].join();
+    final secret = [for (var digit = 0; digit < 32; digit++) _random.nextInt(16).toRadixString(16)].join();
     _memory.write(link.id, secret).ignore();
     return secret;
   }

@@ -66,9 +66,15 @@ Future<void> main() async {
   server.listen(answer);
   final port = server.port;
   AppLifecycleListener(
-    onHide: () => server.close(force: true),
-    onShow: () async => server = await HttpServer.bind(InternetAddress.loopbackIPv4, port)
-      ..listen(answer),
+    onHide: () {
+      pedals.show(false);
+      server.close(force: true);
+    },
+    onShow: () async {
+      pedals.show(true);
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, port)
+        ..listen(answer);
+    },
   );
 
   final view = WebViewController();
@@ -202,36 +208,36 @@ class Phone implements Radio {
   }
 
   @override
-  Future<Connection> connect(String address) async {
+  Connection connect(String address) {
     final incoming = StreamController<List<int>>();
     StreamSubscription<List<int>>? bytes;
-    Future<void> close() async {
-      await bytes?.cancel();
-      incoming.close().ignore();
-      await UniversalBle.disconnect(address, timeout: const Duration(seconds: 5));
+    var size = 20, over = false;
+    Future<void> start() async {
+      await UniversalBle.connect(address, timeout: const Duration(seconds: 10));
+      size = await UniversalBle.requestMtu(address, 247) - 3;
+      await UniversalBle.discoverServices(address);
+      if (over) return;
+      bytes = UniversalBle.characteristicValueStream(address, toPhone).listen(incoming.add);
+      await UniversalBle.subscribeNotifications(address, service, toPhone);
     }
 
     final end = UniversalBle.connectionStream(address).firstWhere((connected) => !connected);
-    try {
-      await UniversalBle.connect(address, timeout: const Duration(seconds: 10));
-      final size = await UniversalBle.requestMtu(address, 247) - 3;
-      await UniversalBle.discoverServices(address);
-      bytes = UniversalBle.characteristicValueStream(address, toPhone).listen(incoming.add);
-      await UniversalBle.subscribeNotifications(address, service, toPhone);
-      return Connection(
-        incoming: incoming.stream,
-        send: (data) async {
-          for (var start = 0; start < data.length; start += size) {
-            final part = Uint8List.fromList(data.sublist(start, min(start + size, data.length)));
-            await UniversalBle.write(address, service, toPedal, part, withoutResponse: true);
-          }
-        },
-        end: end,
-        close: close,
-      );
-    } catch (_) {
-      close().ignore();
-      rethrow;
-    }
+    return Connection(
+      ready: start(),
+      incoming: incoming.stream,
+      send: (data) async {
+        for (var start = 0; start < data.length; start += size) {
+          final part = Uint8List.fromList(data.sublist(start, min(start + size, data.length)));
+          await UniversalBle.write(address, service, toPedal, part, withoutResponse: true);
+        }
+      },
+      end: end,
+      close: () async {
+        over = true;
+        await bytes?.cancel();
+        incoming.close().ignore();
+        await UniversalBle.disconnect(address, timeout: const Duration(seconds: 5));
+      },
+    );
   }
 }
