@@ -30,7 +30,7 @@ type limiter struct {
 	from, count int
 	now         int
 	free        float32
-	peak        float32
+	player      player
 	drawn       [ahead]float32 // what sum adds up
 	sum         float64
 	delay       [2][ahead]float32
@@ -38,16 +38,11 @@ type limiter struct {
 }
 
 func (l *limiter) gains(gains, left, right, knobs []float32) {
-	var drive float32
-	ceiling := signal.Gain(knobs[1])
-	release, hold := pace(knobs[2]), pace(100)
+	drive, ceiling := signal.Gain(knobs[0]), signal.Gain(knobs[1])
+	release := pace(knobs[2])
 	for i := range gains {
 		loud := louder(left[i], right[i])
-		if l.peak = max(loud, l.peak-hold*l.peak); i%slab == 0 {
-			playing := awake(decibels(l.peak))
-			drive = fromDecibels(knobs[0] * playing * playing)
-		}
-		most := l.drive.next(drive)
+		most := 1 + (l.drive.next(drive)-1)*l.player.next(left[i], right[i])
 		need := min(most, l.ceiling.next(ceiling)/max(loud, 1e-6))
 		// drop what a lower gain that lasts longer makes needless
 		for l.count > 0 && l.least[(l.from+l.count-1)%ahead].gain >= need {

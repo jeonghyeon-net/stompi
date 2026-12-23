@@ -7,7 +7,7 @@ import (
 
 func TestCompressorCurve(t *testing.T) {
 	kind := Find("compressor")
-	values := map[string]float32{"threshold": -20, "ratio": 4, "knee": 0, "attack": 1, "release": 1000, "makeup": 0}
+	values := map[string]float32{"threshold": -20, "ratio": 4, "knee": 0, "attack": 1, "release": 200, "makeup": 0}
 	for _, decibels := range []float64{-40, -25, -20, -10, 0} {
 		amplitude := math.Pow(10, decibels/20)
 		out := settled(kind, 1000, amplitude, values)

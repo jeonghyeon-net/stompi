@@ -87,6 +87,84 @@ func pace(milliseconds float32) float32 {
 // leaves the hiss of a guitar at rest alone.
 func awake(decibels float32) float32 { return min(max((decibels+72)/18, 0), 1) }
 
+// player tells strings that ring from strings that are damped, so that what makes
+// quiet sounds louder leaves the hiss of a guitar at rest alone, and that of a
+// distortion before it too. A note dies slowly, and the level of the playing goes down
+// with it. When the strings are damped the level falls faster, and only the hiss is
+// left, until something rises over it.
+type player struct {
+	count          int
+	power          float32
+	playing, floor float32 // dB
+	resting        bool
+	open, share    float32
+}
+
+// next returns 1 while someone plays and 0 at rest.
+func (p *player) next(left, right float32) float32 {
+	const step = 8 // frames between two looks
+	if p.count++; p.count < step {
+		return p.share
+	}
+	p.count = 0
+	const slow, quick = step / (0.03 * Rate), step / (0.001 * Rate)
+	loud := louder(left, right)
+	p.power += slow * (loud*loud - p.power)
+	level := 3.0103 * signal.Log2(p.power+1e-12)
+	if p.resting {
+		p.floor = min(level, p.floor+6.0*step/Rate)
+		if p.resting = level < min(p.floor+9, p.playing-10); !p.resting {
+			p.playing = level
+		}
+	} else {
+		p.playing = max(level, p.playing-30.0*step/Rate)
+		p.resting, p.floor = level < p.playing-18, level
+	}
+	open, pace := min(max((level+80)/16, 0), 1), float32(slow)
+	if p.resting {
+		open = 0
+	}
+	if open > p.open {
+		pace = quick
+	}
+	p.open += pace * (open - p.open)
+	p.share = p.open * p.open * p.open
+	return p.share
+}
+
+// strikes hears the strings being struck, also over others that still ring: the bite of
+// a pick rises far over what the highs were before it.
+type strikes struct {
+	high        signal.StateVariable
+	bite, usual float32 // the usual one in dB
+	rest        int     // frames until the next may come
+	count       int
+	ready       bool
+}
+
+// next tells whether a pick rises by jump dB at this frame.
+func (s *strikes) next(left, right, jump float32) bool {
+	const step, floor = 8, -80
+	if !s.ready {
+		s.high.Tune(3500, math.Sqrt2/2)
+		s.usual, s.ready = floor, true
+	}
+	_, _, high := s.high.Process(0.5 * (left + right))
+	s.bite += (1.0 / (0.002 * Rate)) * (high*high - s.bite)
+	s.rest--
+	if s.count++; s.count < step {
+		return false
+	}
+	s.count = 0
+	rise := max(3.0103*signal.Log2(s.bite+1e-12), floor) - s.usual
+	s.usual += step / (0.04 * Rate) * rise
+	if rise < jump || s.rest > 0 {
+		return false
+	}
+	s.rest = Rate / 15
+	return true
+}
+
 // overshoot returns how far to turn down what is over the threshold, all in dB,
 // with a soft knee. slope is 1 - 1/ratio.
 func overshoot(over, slope, knee float32) float32 {
@@ -122,4 +200,24 @@ func (f *detector) next(sample, attack, release float32) float32 {
 	f.held = max(sample, f.held+release*(sample-f.held))
 	f.now += attack * (f.held - f.now)
 	return f.now
+}
+
+// pump is what a pick does to a compressor, also over strings that still ring: it opens
+// it for a moment, and then presses it deeper until the release has passed.
+type pump struct {
+	strikes       strikes
+	struck, held  float32
+	open, pressed float32
+}
+
+func (p *pump) next(left, right, attack, release float32) (open, pressed float32) {
+	p.struck -= attack * p.struck
+	p.held -= release * p.held
+	if p.strikes.next(left, right, 9) {
+		p.struck, p.held = 1, 1
+	}
+	const smooth = 1.0 / (0.001 * Rate) // no click
+	p.open += smooth * (p.struck - p.open)
+	p.pressed += smooth * (p.held - p.pressed)
+	return p.open, p.pressed
 }

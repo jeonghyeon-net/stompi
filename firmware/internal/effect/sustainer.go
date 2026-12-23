@@ -18,7 +18,8 @@ func init() {
 
 // sustainer brings every note to the same level and holds it there while the
 // string dies, up to a gain that the sustain sets: a pedal's squash. It
-// pushes the middle of the guitar forward and sings through a soft bend, as a bow does.
+// pushes the middle of the guitar forward and sings through a soft bend, as a bow does. The slower
+// the attack, the longer a pick stands out before it.
 type sustainer struct {
 	peak                   float32
 	cut                    detector
@@ -27,6 +28,8 @@ type sustainer struct {
 	push                   ease
 	pushes                 [MaxFrames]float32
 	doubled                [2 * MaxFrames]float32
+	pump                   pump
+	player                 player
 	sides                  [2]struct {
 		over signal.Twice
 		tone tilter
@@ -36,7 +39,7 @@ type sustainer struct {
 
 func (s *sustainer) gains(gains, left, right, knobs []float32) {
 	attack, release := pace(knobs[1]), pace(knobs[2])
-	hold := pace(30)
+	hold, short, late := pace(30), pace(30), signal.Log2(knobs[1]/10)
 	// as loud however much it sustains
 	level, even := signal.Gain(knobs[5]), signal.Gain(6.2+knobs[0]*(0.00204*knobs[0]-0.476))
 	push := 0.3 + 3*knobs[0]*knobs[0]/10000
@@ -46,10 +49,11 @@ func (s *sustainer) gains(gains, left, right, knobs []float32) {
 		most := s.most.next(0.44 * knobs[0])
 		target := most/8 - 11
 		heard := ride(&s.peak, louder(left[i], right[i]), hold)
-		// what is as quiet as hiss is not made louder
-		cut := s.cut.next(max(heard-target+most, most*(1-awake(heard)), 0), attack, release)
+		cut := s.cut.next(max(heard-target+most, 0), attack, release)
 		gains[i] = fromDecibels(most - cut)
-		s.blends[i], s.levels[i], s.evens[i] = s.dry.next(knobs[4]/100), s.level.next(level), s.even.next(even)
+		s.blends[i] = 1 - (1-s.dry.next(knobs[4]/100))*s.player.next(left[i], right[i])
+		open, _ := s.pump.next(left[i], right[i], short, 1)
+		s.levels[i], s.evens[i] = s.level.next(level), s.even.next(even)*fromDecibels(2.4*late*open)
 	}
 }
 
@@ -63,7 +67,7 @@ func (s *sustainer) voice(side int, samples, gains, knobs []float32) {
 		for j, dry := range pair {
 			note := voice.tone.process(dry*gains[i]) * s.pushes[i]
 			_, nose, _ := voice.nose.Process(note)
-			pair[j] = blend(signal.Tanh(note+3*nose)*s.evens[i], dry, s.blends[i])
+			pair[j] = blend(roof(signal.Tanh(note+3*nose)*s.evens[i]), dry, s.blends[i])
 		}
 	}
 	voice.over.Down(samples, s.doubled[:])

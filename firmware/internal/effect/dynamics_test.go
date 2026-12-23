@@ -4,6 +4,8 @@ import (
 	"math"
 	"slices"
 	"testing"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // The knobs that shape a cut need one to shape.
@@ -14,7 +16,7 @@ func init() {
 	setup("compressor", "release", map[string]float32{"threshold": -50, "ratio": 20, "makeup": 24})
 	setup("compressor", "mix", map[string]float32{"threshold": -40})
 	setup("compressor", "knee", map[string]float32{"ratio": 20, "release": 60})
-	setup("transistor-compressor", "attack", map[string]float32{"input": 40, "release": 60, "ratio": 2, "grit": 0})
+	setup("transistor-compressor", "attack", map[string]float32{"input": 30, "release": 60, "ratio": 2, "grit": 0})
 	setup("transistor-compressor", "ratio", map[string]float32{"input": 15, "grit": 100})
 	setup("optical-compressor", "mix", map[string]float32{"reduction": 100})
 	setup("optical-compressor", "warmth", map[string]float32{"gain": 20})
@@ -285,6 +287,95 @@ func TestSwell(t *testing.T) {
 		if early > 0.15 || late < 0.95 {
 			t.Errorf("pick at %v s: %.2f of the level at first, %.2f later", pick, early, late)
 		}
+	}
+}
+
+// strums plays four chords into one another, a second each, the strings 8 ms apart.
+func strums() []float32 {
+	out := make([]float32, 4*Rate)
+	for n := range 4 {
+		for i, frequency := range []float64{82.4, 123.5, 164.8, 207.7, 246.9, 329.6} {
+			at := n*Rate + i*Rate/125
+			for j, v := range guitar(float64(len(out)-at)/Rate, frequency) {
+				out[at+j] += 0.25 * v
+			}
+		}
+	}
+	return out
+}
+
+// A pick over strings that still ring swells too, soon and without a leak, and a
+// chord that only beats does not.
+func TestSwellOverRingingStrings(t *testing.T) {
+	kind, in := Find("swell"), strums()
+	level := func(samples []float32, from, to float64) float64 {
+		return 20 * math.Log10(rootMeanSquare(samples[int(from*Rate):int(to*Rate)]))
+	}
+	for _, sensitivity := range []float32{80, 100} {
+		out := play(kind.New(), kind, in, with(kind, map[string]float32{"sensitivity": sensitivity, "attack": 200}))
+		for pick := 1.0; pick < 4; pick++ {
+			if got := level(out, pick+0.004, pick+0.04) - level(in, pick+0.004, pick+0.04); got > -15 {
+				t.Errorf("sensitivity %v: the pick at %v s is at %.1f dB", sensitivity, pick, got)
+			}
+			for at := pick + 0.4; at < pick+0.95; at += 0.05 {
+				if got := level(out, at, at+0.05) - level(in, at, at+0.05); got < -3 {
+					t.Errorf("sensitivity %v: at %.2f s it is at %.1f dB, though nothing was picked", sensitivity, at, got)
+				}
+			}
+		}
+	}
+	out := play(kind.New(), kind, in, with(kind, map[string]float32{"sensitivity": 0}))
+	if got := level(out, 2.05, 2.1) - level(in, 2.05, 2.1); got < -3 {
+		t.Errorf("a deaf one swells: %.1f dB", got)
+	}
+}
+
+// A compressor lets a pick knock at every strum, not only after silence.
+func TestCompressorKnocks(t *testing.T) {
+	kind, in := Find("compressor"), strums()
+	out := play(kind.New(), kind, in, nil)
+	stands := func(samples []float32, at float64) float64 {
+		from := int(at * Rate)
+		return 20 * math.Log10(peak(samples[from:from+Rate/20])/rootMeanSquare(samples[from+Rate*3/10:from+Rate*6/10]))
+	}
+	for pick := 1.0; pick < 4; pick++ {
+		if got := stands(out, pick) - stands(in, pick); got < 5 {
+			t.Errorf("at %v s the pick stands out by %.1f dB more", pick, got)
+		}
+	}
+}
+
+// Whatever lifts quiet sounds leaves the hiss of a distortion alone when the strings
+// are damped, also when that is far louder than the hiss of a guitar.
+func TestRest(t *testing.T) {
+	in := strums()[:3*Rate]
+	for i := range in {
+		in[i] = 0.25 * signal.Tanh(4*in[i])
+		if i > 2*Rate {
+			in[i] = 0.015 * testSound[(i*7919)%20000]
+		}
+	}
+	for _, name := range []string{"compressor", "optical-compressor", "transistor-compressor", "multi-band-compressor", "upward-compressor", "limiter", "sustainer"} {
+		kind := Find(name)
+		out := play(kind.New(), kind, in, nil)
+		playing, rest := rootMeanSquare(out[Rate:2*Rate]), rootMeanSquare(out[5*Rate/2:])
+		before := 20 * math.Log10(rootMeanSquare(in[Rate:2*Rate])/rootMeanSquare(in[5*Rate/2:]))
+		if got := 20 * math.Log10(playing/rest); got < 20 || got < before-10 {
+			t.Errorf("%s: %.1f dB between playing and rest, and %.1f before it", name, got, before)
+		}
+	}
+}
+
+// Dirt is not a volume knob.
+func TestGritKeepsTheLevel(t *testing.T) {
+	kind, in := Find("transistor-compressor"), strums()
+	least, most := math.Inf(1), 0.0
+	for _, grit := range []float32{0, 25, 50, 75, 100} {
+		level := rootMeanSquare(play(kind.New(), kind, in, with(kind, map[string]float32{"grit": grit})))
+		least, most = min(least, level), max(most, level)
+	}
+	if got := 20 * math.Log10(most/least); got > 2 {
+		t.Errorf("the grit changes the level by %.1f dB", got)
 	}
 }
 

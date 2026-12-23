@@ -23,7 +23,7 @@ func init() {
 			threshold("threshold2", "Middle threshold", -45), gain("gain2", "Middle gain", 11),
 			threshold("threshold3", "High threshold", -55), gain("gain3", "High gain", 21),
 			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 6, Log: true},
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.5, Max: 500, Default: 8, Log: true},
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.5, Max: 500, Default: 3, Log: true},
 			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 5000, Default: 150, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
@@ -38,6 +38,8 @@ type multiBand struct {
 	thresholds     [3]ease
 	gains          [3]ease
 	slope, blended ease
+	pump           pump
+	player         player
 }
 
 func (m *multiBand) Process(samples, knobs []float32, _ *Context) {
@@ -64,13 +66,15 @@ func (m *multiBand) process(sides [2][]float32, count int, knobs []float32) {
 		for s := range count {
 			parts[s] = m.sides[s].parts(sides[s][i])
 		}
-		slope, wet := m.slope.next(1-1/knobs[8]), m.blended.next(knobs[11]/100)
+		open, pressed := m.pump.next(sides[0][i], sides[count-1][i], attack, release)
+		slope, wet := m.slope.next(1-1/knobs[8]), m.blended.next(knobs[11]/100)*m.player.next(sides[0][i], sides[count-1][i])
 		var out [2]float32
 		for b := range m.cuts {
 			// highs move faster than lows
 			pace := float32(int(1) << b)
 			over := decibels(louder(parts[0][b], parts[1][b])) - m.thresholds[b].next(knobs[2+2*b])
 			cut := m.cuts[b].next(overshoot(over, slope, 6), min(attack*pace, 1), min(release*pace, 1))
+			cut = (cut + 6*pressed*slope) * (1 - 0.5*open)
 			g := fromDecibels(m.gains[b].next(knobs[3+2*b]) - cut)
 			out[0] += g * parts[0][b]
 			out[1] += g * parts[1][b]

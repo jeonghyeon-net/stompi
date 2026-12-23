@@ -7,8 +7,8 @@ func init() {
 		About: "No pick at all: each note grows from dark silence like a bowed string",
 		New:   func() Block { return linked(&swelling{}) },
 		Parameters: []Parameter{
-			{Name: "attack", Title: "Rise", Unit: "ms", Min: 20, Max: 3000, Default: 600, Log: true},
-			percentKnob("sensitivity", "Sensitivity", 0, 70),
+			{Name: "attack", Title: "Rise", Unit: "ms", Min: 20, Max: 3000, Default: 450, Log: true},
+			percentKnob("sensitivity", "Sensitivity", 0, 80),
 			{Name: "curve", Title: "Curve", Min: -100, Max: 100, Default: 20},
 			percentKnob("depth", "Depth", 0, 100),
 		}})
@@ -16,14 +16,13 @@ func init() {
 
 // swelling fades every note in, as a bow or a hand on the volume does, so that
 // no pick is heard: from dark to bright, and on against the string as it dies.
-// A pick is a level that rises quickly over what rang before it.
+// Until a pick is known as one, nothing may rise far over what rang before it.
 type swelling struct {
-	peak, slow  float32 // the slow one in dB
-	rest        int     // frames until the next pick may come
+	strikes     strikes
+	peak, held  float32
 	falling     bool
 	part, level float32
-	ready       bool
-	push        float32
+	push, gain  float32
 	opens       [MaxFrames]float32
 	split       [2]signal.OnePole
 	depth       ease
@@ -32,20 +31,17 @@ type swelling struct {
 
 func (s *swelling) gains(gains, left, right, knobs []float32) {
 	const asleep = -66
-	if !s.ready {
-		s.slow, s.ready = -120, true
-	}
 	rise := 1000 / (knobs[0] * Rate)
-	jump := 17 - 0.12*knobs[1]
+	deaf := 1 - knobs[1]/100
+	jump := 6.5 + deaf*(10+8*deaf)
 	bend := signal.Exp2(knobs[2] / 40)
-	release, follow, fall, slow := pace(40), pace(25), pace(1), pace(60)
+	release, follow, fall, slow := pace(40), pace(12), pace(0.8), pace(60)
 	var push float32
 	for i := range gains {
 		now := ride(&s.peak, louder(left[i], right[i]), release)
-		s.slow += follow * (now - s.slow)
-		s.rest--
-		if s.rest < 0 && now > asleep && now > s.slow+jump {
-			s.falling, s.rest = true, Rate/15
+		s.held += follow * (s.peak - s.held)
+		if s.strikes.next(left[i], right[i], jump) && s.level > 0.05 {
+			s.falling = true
 		}
 		switch {
 		case s.falling || now < asleep:
@@ -60,9 +56,10 @@ func (s *swelling) gains(gains, left, right, knobs []float32) {
 		if i%slab == 0 {
 			push = fromDecibels(min(max(0.8*(-18-now), 0), 14) * awake(now))
 		}
-		s.push = min(s.push+slow*(push-s.push), max(0.18/s.peak, 1)) // the next pick is not lifted
+		s.push += slow * (push - s.push)
 		depth := s.depth.next(knobs[3] / 100)
-		gains[i] = 1 - depth*(1-s.level*s.push)
+		s.gain += fall * (s.level*s.push - s.gain)
+		gains[i] = 1 - depth*(1-s.gain*min(1, 1.6*s.held/(s.peak+1e-6)))
 		s.opens[i] = 1 - depth*(1-s.level*s.level)
 	}
 }
