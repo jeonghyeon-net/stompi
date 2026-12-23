@@ -39,7 +39,10 @@ type choirReverb struct {
 	mouths [2][5]signal.StateVariable
 	levels [2][5]float32
 	sway   float32
+	even   *steadier
 }
+
+func (c *choirReverb) steadied() *steadier { return c.even }
 
 // chorister sways at a rate in Hz, some more than others.
 type chorister struct {
@@ -48,7 +51,7 @@ type chorister struct {
 }
 
 func newChoirReverb() space {
-	choir := &choirReverb{first: newDiffuser(53), tank: newTank(55, 210)}
+	choir := &choirReverb{first: newDiffuser(53), tank: newTank(55, 210), even: newSteadier()}
 	choir.singer = [2][3]chorister{
 		{{rate: 4.8, part: 1}, {rate: 5.5, part: 0.7}, {rate: 5.9, part: 1.2}},
 		{{rate: 5.1, part: 1.1}, {rate: 5.7, part: 0.8}, {rate: 5.3, part: 0.9}},

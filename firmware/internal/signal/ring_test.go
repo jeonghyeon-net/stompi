@@ -54,6 +54,32 @@ func TestRing(t *testing.T) {
 	}
 }
 
+// A turn that goes nowhere is an allpass, and one that goes somewhere has no steps.
+func TestRingTurn(t *testing.T) {
+	still, turned := NewRing(100), NewRing(100)
+	sound := hiss(3200)
+	for at := 0; at < len(sound); at += 32 {
+		a, b := append([]float32(nil), sound[at:at+32]...), append([]float32(nil), sound[at:at+32]...)
+		still.Allpass(a, 100, 0.6, 0.9)
+		turned.Turn(b, 100, 0.6, 0.6, 0.9)
+		for i := range a {
+			if !same(a[i], b[i]) {
+				t.Fatalf("frame %d is %v, not %v", at+i, b[i], a[i])
+			}
+		}
+	}
+	line, ones := NewRing(100), make([]float32, 32)
+	for i := range ones {
+		ones[i] = 1
+	}
+	line.Turn(ones, 100, 0, 0.64, 1)
+	for i, v := range ones {
+		if want := 0.02 * float32(i+1); !same(v, want) {
+			t.Fatalf("frame %d of a turn is %v, not %v", i, v, want)
+		}
+	}
+}
+
 func BenchmarkRing(b *testing.B) {
 	line, samples := NewRing(5000), hiss(32)
 	b.Run("read", func(b *testing.B) {

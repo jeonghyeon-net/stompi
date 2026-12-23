@@ -33,7 +33,10 @@ type lowFidelityReverb struct {
 	was, is      [2]float32
 	loud, near   float32 // the most the tail may be, and what the lines hold
 	slow, middle float32
+	even         *steadier
 }
+
+func (s *lowFidelityReverb) steadied() *steadier { return s.even }
 
 // lowFidelityLine is a line of a fixed length, in ticks of the clock.
 type lowFidelityLine struct {
@@ -64,7 +67,7 @@ var (
 )
 
 func newLowFidelityReverb() space {
-	lowFidelityReverb := &lowFidelityReverb{}
+	lowFidelityReverb := &lowFidelityReverb{even: newSteadier()}
 	for i, n := range lowFidelityLengths {
 		lowFidelityReverb.lines[i].past = make([]float32, n)
 		lowFidelityReverb.turns[i].past = make([]float32, lowFidelityTurns[i])

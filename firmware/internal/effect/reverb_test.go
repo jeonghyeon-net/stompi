@@ -423,3 +423,109 @@ func TestReverbsSway(t *testing.T) {
 		}
 	}
 }
+
+// With no density a cloud is single puffs with holes between them, with all of it
+// one closed fog, and even the puffs answer a stroke soon.
+func TestCloudDensity(t *testing.T) {
+	chord := make([]float32, 12*Rate)
+	for i := range chord {
+		for _, frequency := range []float64{220, 330, 440, 880, 1320} {
+			chord[i] += 0.03 * float32(math.Sin(2*math.Pi*frequency*float64(i)/Rate))
+		}
+	}
+	flutter := func(density float32) float64 {
+		left, _ := tailOf("cloud-reverb", chord, map[string]float32{"density": density})
+		const step = Rate / 50
+		var levels []float64
+		sum, squares := 0.0, 0.0
+		for n := 4 * Rate; n+step <= len(left); n += step {
+			level := 20 * math.Log10(rootMeanSquare(left[n:n+step])+1e-4)
+			levels, sum, squares = append(levels, level), sum+level, squares+level*level
+		}
+		count := float64(len(levels))
+		return math.Sqrt(squares/count - sum*sum/count/count)
+	}
+	if puffs, fog := flutter(0), flutter(100); puffs < 6 || fog > 2.3 {
+		t.Errorf("the loudness moves by %.1f dB with no density and by %.1f dB with all", puffs, fog)
+	}
+	in := append(guitar(0.3, 196), make([]float32, 2*Rate)...)
+	left, _ := tailOf("cloud-reverb", in, map[string]float32{"density": 0})
+	if soon := rootMeanSquare(left[:Rate/2]); soon < 0.2*rootMeanSquare(in[:Rate/2]) {
+		t.Errorf("a stroke is answered with %.4f in its first half second", soon)
+	}
+}
+
+// Loud or soft, the flood of the ducked reverb is back before the next stroke.
+func TestDuckedFollowsThePlayer(t *testing.T) {
+	for _, gain := range []float32{0.35, 1, 2.8} {
+		in := guitar(8, 110, 146.8, 196, 220, 146.8, 196, 110, 196)
+		for i := range in {
+			in[i] *= gain
+		}
+		ducked, _ := tailOf("ducked-reverb", in, nil)
+		flood, _ := tailOf("ducked-reverb", in, map[string]float32{"amount": 0})
+		for stroke := 3.0; stroke < 8; stroke++ {
+			change := func(from, to float64) float64 {
+				return 10 * math.Log10(energy(ducked, from, to)/energy(flood, from, to))
+			}
+			if down, back := change(stroke+0.03, stroke+0.13), change(stroke-0.1, stroke); down > -10 || back < -3 {
+				t.Errorf("%.2g times as loud: %.1f dB at the stroke at %v s, %.1f dB before it", gain, down, stroke, back)
+			}
+		}
+	}
+}
+
+// Behind a drive, or behind each other, these do not pile up.
+func TestSteadiedReverbs(t *testing.T) {
+	in := guitar(8, 110, 146.8, 196, 220)
+	drive := Find("overdrive")
+	driven := play(drive.New(), drive, in, nil)
+	for _, first := range [][]float32{in, driven} {
+		out := first
+		for _, name := range []string{"low-fidelity-reverb", "choir-reverb"} {
+			kind := Find(name)
+			out = play(kind.New(), kind, out, nil)
+		}
+		if more := 20 * math.Log10(rootMeanSquare(out[3*Rate:])/rootMeanSquare(first[3*Rate:])); more > 3 || more < -3 {
+			t.Errorf("both are %+.1f dB louder than what goes in", more)
+		}
+	}
+}
+
+// Diffusion and decay of a plate can be thrown while notes ring, without a zipper of highs.
+func TestPlateTurnsSmoothly(t *testing.T) {
+	in := make([]float32, 5*Rate)
+	for i := range in {
+		for _, frequency := range []float64{110, 164.81, 220, 277.18, 329.6} {
+			in[i] += 0.09 * float32(math.Sin(2*math.Pi*frequency*float64(i)/Rate)*min(1, float64(i)/20000))
+		}
+	}
+	kind := Find("plate")
+	for _, name := range []string{"decay", "diffusion", "modulation"} {
+		knob := knobIndex(kind, name)
+		out := play(kind.New(), kind, in, func(frame int, knobs []float32) {
+			knobs[knob] = kind.Parameters[knob].Min
+			if frame > 2*Rate && frame/(Rate/2)%2 == 0 {
+				knobs[knob] = kind.Parameters[knob].Max
+			}
+		})
+		whole := rootMeanSquare(out[Rate : 2*Rate])
+		var highs [4]signal.StateVariable
+		for i := range highs {
+			highs[i].Tune(5000, []float32{0.51, 0.6, 0.9, 2.56}[i])
+		}
+		for i, v := range out {
+			for j := range highs {
+				_, _, v = highs[j].Process(v)
+			}
+			out[i] = v
+		}
+		worst := 0.0
+		for n := 2 * Rate; n+Rate/1000 <= len(out); n += Rate / 1000 {
+			worst = max(worst, rootMeanSquare(out[n:n+Rate/1000]))
+		}
+		if decibels := 20 * math.Log10(worst/whole); decibels > -45 {
+			t.Errorf("%s: a millisecond of highs at %.0f dB", name, decibels)
+		}
+	}
+}

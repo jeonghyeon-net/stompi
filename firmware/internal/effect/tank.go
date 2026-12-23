@@ -70,13 +70,14 @@ func newTank(shortest, longest float32) *tank {
 // read takes the next frames out of the lines, into outputs.
 func (t *tank) read(count int, tuning tuning) {
 	if t.size == 0 {
-		t.size = tuning.size
+		t.size, t.depth = tuning.size, tuning.depth
 		for c := range t.at {
 			t.at[c] = t.lengths[c] * tuning.size
 		}
 	}
 	const fastest = 0.3 * slab / (0.3 * Rate) // so that a turned size bends the pitch by little
 	t.size += min(max(0.02*(tuning.size-t.size), -fastest), fastest)
+	tuning.depth = t.depth + min(max(tuning.depth-t.depth, -1), 1)
 	t.tuning = tuning
 	// ten turns, after which every line is where it began
 	t.sweep = 10 * cycle(t.sweep/10, tuning.rate*float32(count)/Rate/10)
@@ -149,7 +150,8 @@ func (t *tank) play(left, right []float32, tuning tuning) {
 type diffuser struct {
 	rings  [2][6]*signal.Ring
 	frames [2][6]int
-	gain   float32 // on its way to where it should be
+	gain   float32       // on its way to where it should be
+	gains  [2][6]float32 // of each ring just now
 }
 
 // newDiffuser makes one whose echoes are up to so many milliseconds apart.
@@ -170,11 +172,19 @@ func (d *diffuser) play(left, right []float32, gain, decay float32) {
 	if d.gain == 0 {
 		d.gain = gain
 	}
-	d.gain += 0.06 * (gain - d.gain)
+	if d.gain += 0.06 * (gain - d.gain); max(d.gain-gain, gain-d.gain) < 1e-4 {
+		d.gain = gain
+	}
 	for side, samples := range [2][]float32{left, right} {
 		for i, ring := range d.rings[side] {
 			frames := d.frames[side][i]
-			ring.Allpass(samples, frames, min(d.gain, pass(float32(frames), decay)), 1)
+			from, to := d.gains[side][i], min(d.gain, pass(float32(frames), decay))
+			if from == to || from == 0 {
+				ring.Allpass(samples, frames, to, 1)
+			} else {
+				ring.Turn(samples, frames, from, to, 1)
+			}
+			d.gains[side][i] = to
 		}
 	}
 }

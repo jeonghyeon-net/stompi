@@ -104,6 +104,19 @@ func (r *Ring) Allpass(samples []float32, frames int, gain, keep float32) {
 	r.wrote(len(samples))
 }
 
+// Turn is an Allpass whose gain moves from one to another over the block.
+func (r *Ring) Turn(samples []float32, frames int, from, to, keep float32) {
+	past, next := r.from(frames-len(samples), len(samples)), r.frames[r.at:][:len(samples)]
+	by := (to - from) / float32(len(samples))
+	for i, v := range samples {
+		from += by
+		old := keep * past[i]
+		next[i] = v - from*old
+		samples[i] = old + from*next[i]
+	}
+	r.wrote(len(samples))
+}
+
 // Clear forgets the past.
 func (r *Ring) Clear() { clear(r.frames) }
 

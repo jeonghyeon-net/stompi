@@ -16,6 +16,32 @@ type space interface {
 // colored is a space whose tail goes through two filters of its own.
 type colored interface{ color() [2]signal.Curve }
 
+// steadied is a space that would be louder than the guitar behind some effects,
+// as it plays one band of it or squeezes it.
+type steadied interface{ steadied() *steadier }
+
+// steadier keeps a tail as loud as what goes in, over some seconds of playing.
+type steadier struct{ in, out, gain float32 }
+
+func newSteadier() *steadier { return &steadier{in: 0.001, out: 0.001, gain: 1} }
+
+func (s *steadier) play(dryLeft, dryRight, left, right []float32) {
+	var in, out float32
+	for i := range left {
+		in += dryLeft[i]*dryLeft[i] + dryRight[i]*dryRight[i]
+		out += left[i]*left[i] + right[i]*right[i]
+	}
+	count := float32(len(left))
+	if in /= count; in > 0.1*s.in { // not while it rings out
+		part := count / (1.5 * Rate)
+		s.in += part * (in - s.in)
+		s.out += part * (out/count - s.out)
+	}
+	gain := min(max(sqrt(s.in/s.out), 0.3), 1)
+	ramp(left, right, s.gain, gain)
+	s.gain = gain
+}
+
 // registerSpace adds a reverb. Every one of them has the knobs mix, low and
 // high, and most have pre-delay, which are taken care of here. The level in dB
 // makes the reverb alone as loud as the guitar.
@@ -159,6 +185,9 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 	for side, samples := range [2][]float32{wetLeft, wetRight} {
 		cuts := &r.cuts[side]
 		signal.Filter(samples, &cuts[0], &cuts[1], &cuts[2], &cuts[3])
+	}
+	if space, ok := r.space.(steadied); ok {
+		space.steadied().play(left, right, wetLeft, wetRight)
 	}
 	for i := range wetLeft {
 		w, d := r.wet.Next(wet), r.dry.Next(dry)
