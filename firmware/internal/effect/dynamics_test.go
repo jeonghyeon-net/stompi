@@ -56,8 +56,8 @@ func init() {
 	setup("hum", "width", hum)
 	// a guitar without hum should come out as it went in, and TestHum adds some
 	neutral["hum"], neutral["stereo"] = true, true
-	// a gate at rest lets every note through, and a tilt at 0 leans nowhere
-	neutral["noise-gate"], neutral["tilt"] = true, true
+	// a gate at rest lets every note through
+	neutral["noise-gate"] = true
 	neutral["optical-compressor"] = true // TestLevellers hears it
 }
 

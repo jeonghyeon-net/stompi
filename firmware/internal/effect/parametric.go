@@ -7,7 +7,7 @@ func init() {
 		return Parameter{Name: name, Title: title, Unit: "Hz", Min: low, Max: high, Default: value, Log: true}
 	}
 	decibels := func(name, title string, value float32) Parameter {
-		return Parameter{Name: name, Title: title, Unit: "dB", Min: -18, Max: 18, Default: value}
+		return Parameter{Name: name, Title: title, Unit: "dB", Min: -15, Max: 15, Default: value}
 	}
 	quality := func(name, title string, value float32) Parameter {
 		return Parameter{Name: name, Title: title, Min: 0.25, Max: 10, Default: value, Log: true}

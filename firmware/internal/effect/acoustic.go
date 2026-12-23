@@ -120,7 +120,7 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		pluck := max(level-a.slow.Next(heard), 0) / (level + 0.001)
 		body := a.body.next(wooden)
 		a.enhanced[i], a.wets[i] = a.enhance.next(knobs[4]/100)*(2.3+3.5*pluck), a.wet.next(knobs[5]/100)
-		loud := 1.2 * fromDecibels(-a.gone) / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
+		loud := 1.28 * fromDecibels(-a.gone) / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
 		for j, samples := range sides {
 			side := &a.sides[j]
 			_, side.high[i] = side.bright.Process(samples[i])

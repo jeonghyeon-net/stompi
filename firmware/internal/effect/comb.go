@@ -27,8 +27,9 @@ var chords = [6][4]float32{{0, 0.08, -0.08, 0}, {-12, 0, 12, 24}, {-12, 0, 7, 19
 
 // comb plays the guitar into four tuned strings, which hum a chord: comb filters whose
 // feedback goes through a low pass. Every stroke also plucks them, one after the other
-// from the lowest, as after K. Karplus and A. Strong (1983), with a wave of noise. Hollow turns the feedback
-// over, which leaves the odd harmonics only, as in a pipe closed at one end.
+// from the lowest, with a wave of noise, after K. Karplus and A. Strong (1983). Hollow
+// turns the feedback over, which leaves the odd harmonics only, as in a pipe closed at
+// one end.
 // The chord stands on a note of choice or on the one played, and then the pipes
 // of the last note ring on while others take the next.
 type comb struct {
@@ -41,8 +42,8 @@ type comb struct {
 	low     signal.OnePole
 	struck  struck
 	loud    follower
-	waits   bool   // a stroke whose note is not known yet
-	strum   int    // frames since the strings were plucked
+	waits   bool // a stroke whose note is not known yet
+	strum   int  // frames since the strings were plucked
 	noise   drift
 	soft    signal.OnePole
 	wet, in signal.Smooth
@@ -148,7 +149,7 @@ func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		}
 		b.strum++
 		if b.waits && (note < 12 || b.struck.since > Rate/20 && b.other == 0 && !b.melody.fresh) {
-			b.waits, b.strum = false, 0
+			b.waits, b.strum = false, -Rate/100 // when they are tuned
 		}
 		pluck, _ := b.soft.Process(2*b.noise.random() - 1)
 		pluck *= 3.2 * level
