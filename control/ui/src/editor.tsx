@@ -41,6 +41,8 @@ const scenes = {
   usual: { most: 400, least: 190, knobs: [56, 48], scrolling: "clamp(196px, 38vh, 260px)" },
   wide: { most: 560, least: 400, knobs: [120, 80], scrolling: "44vh" },
 };
+/** On its side a page has the scene beside its controls, as high as itself. */
+const beside = matchMedia("(width >= 700px) and (orientation: landscape)");
 const upright = matchMedia("(width >= 700px) and (orientation: portrait)");
 
 /** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
@@ -74,13 +76,15 @@ export function Editor(properties: {
       const { fitting, scrolling } = sizes[wide];
       if (!cabinet()) return void (fitting.some((size) => fits(size)) || fits(scrolling));
       const { most, least, knobs, scrolling: high } = scenes[wide];
+      page.style.setProperty("--page", `${page.clientHeight}px`);
       const whole = knobs.some((size) => {
         // what is missing at the most is what the scene gives away
         if (fits(size, `${most}px`)) return true;
+        if (beside.matches) return false;
         const left = most - (page.scrollHeight - page.clientHeight);
         return left >= least && fits(size, `${left}px`);
       });
-      if (!whole) fits(knobs[0], high);
+      if (!whole) fits(beside.matches ? sizes.usual.scrolling : knobs[0], high);
       page.classList.toggle("whole", whole);
     });
   onMount(() => {

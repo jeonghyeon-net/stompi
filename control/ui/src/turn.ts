@@ -237,8 +237,8 @@ export const keys =
   };
 
 type Touch = PointerEvent & { currentTarget: HTMLElement };
-/** Where a finger is in a field, in points of the screen, and how large that is. */
-export type Finger = { x: number; y: number; width: number; height: number };
+/** Where a finger is in a field, in points of the screen, how large that is, and when, in milliseconds. */
+export type Finger = { x: number; y: number; width: number; height: number; time: number };
 
 /**
  * Lets a finger draw in a field that sets several values. It begins once the finger moves, so that nobody changes
@@ -250,7 +250,7 @@ export function draw(holds: () => Hold[], go: (finger: Finger, first: boolean) =
   let before: number[] | undefined;
   const at = (event: Touch): Finger => {
     const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - left, y: event.clientY - top, width, height };
+    return { x: event.clientX - left, y: event.clientY - top, width, height, time: event.timeStamp };
   };
   const begin = (event: Touch, from: Finger) => {
     event.currentTarget.setPointerCapture(event.pointerId);

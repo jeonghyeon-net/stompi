@@ -13,6 +13,10 @@
 }
 
 /* The scene is where the name of other pages goes. */
+.stand.opened > header {
+  z-index: 3; /* over the scene */
+}
+
 .stand.opened > header.under {
   background: none;
 }
@@ -27,6 +31,7 @@
   z-index: 2;
   flex: none;
   height: calc(var(--scene, 300px) + var(--top));
+  padding-top: var(--top);
   margin: 0 calc(-1 * var(--edge));
   overflow: hidden;
   background: var(--background);
@@ -43,7 +48,7 @@
   top: 0;
   left: 0;
   width: 520px;
-  height: 306px;
+  height: 480px;
   transform-origin: 0 0;
   pointer-events: none;
 }
@@ -64,7 +69,7 @@
 
 /* The less of the room is heard, the less of it is seen. */
 .dark {
-  background: radial-gradient(232px 190px at 50% 36%, transparent 58%, #08090a);
+  background: radial-gradient(250px 215px at 50% 180px, transparent 36%, #08090a);
 }
 
 /* A cone that is driven glows. */
@@ -88,7 +93,7 @@
   fill: none;
   stroke: #fff;
   stroke-width: 1;
-  opacity: 0.14;
+  opacity: 0.2;
   transition: opacity var(--quick);
 }
 
@@ -315,6 +320,7 @@
 .cabinets button {
   flex: none;
   min-width: 80px;
+  padding-inline: 6px;
   white-space: nowrap;
 }
 
@@ -341,6 +347,26 @@
 .microphones button {
   flex: 1 0 min-content;
   min-width: var(--touch);
+  padding-inline: 5px;
+}
+
+/* In rows, each with its picture beside its name */
+.wrapped.microphones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(30%, 6.1em), 1fr));
+}
+
+.wrapped.microphones button {
+  grid-template: auto / auto auto;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  padding-inline: 2px;
+}
+
+.wrapped.microphones :is(img, .icon) {
+  width: 26px;
+  height: 40px;
 }
 
 .microphones.second {
@@ -353,54 +379,56 @@
   object-fit: contain;
 }
 
-/* All of them in sight, with none before them too */
 @media (width < 360px) {
-  .microphones {
-    margin-inline: -8px;
-  }
-
   .microphones button {
-    padding-inline: 0;
-    letter-spacing: -0.04em;
-  }
-
-  .microphones img {
-    width: 40px;
+    padding-inline: 3px;
   }
 }
 
-@media (width >= 700px) and (orientation: portrait) {
-  .cabinets button,
-  .microphones button {
+@media (width >= 700px) and (height >= 700px) {
+  .cabinets button {
     height: 104px;
+    min-width: 104px;
     font-size: var(--small);
   }
 
-  .cabinets button {
-    min-width: 104px;
-  }
-
-  .cabinets img,
-  .microphones img {
+  .cabinets img {
     width: 80px;
     height: 78px;
   }
 }
 
-/* On its side a tablet has the scene beside what sets it. */
+@media (width >= 700px) and (orientation: portrait) {
+  .microphones:not(.wrapped) button {
+    height: 104px;
+    font-size: var(--small);
+  }
+
+  .microphones:not(.wrapped) img {
+    width: 80px;
+    height: 78px;
+  }
+}
+
+/* On its side a page has the scene beside what sets it, as high as the page. */
 @media (width >= 700px) and (orientation: landscape) {
   .stand .portrait {
     display: flex;
+    height: calc(var(--page) - 12px);
   }
 
   .editor.stand main {
+    padding-top: 0;
+  }
+
+  .stand .controls {
     padding-top: calc(var(--press) + var(--top));
   }
 
   .scene {
+    flex: 1;
     height: auto;
-    aspect-ratio: 1.12;
-    margin: 0;
-    border-radius: var(--radius);
+    margin-right: 0;
+    border-radius: 0 0 var(--radius) 0;
   }
 }

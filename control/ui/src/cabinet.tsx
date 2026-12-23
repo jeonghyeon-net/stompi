@@ -26,7 +26,7 @@ export function handsOf(block: Block, kind: Kind) {
    origin is the middle of the speaker, y goes up and z comes towards the viewer. */
 const [lean, far] = [(38 * Math.PI) / 180, 640];
 const aim = { y: -34, z: 40 };
-const view = { width: 520, height: 306 };
+const view = { width: 520, height: 480, middle: 193, over: 40 }; // over: what a high page shows more at the top
 const [rise, depth] = [Math.sin(lean), Math.cos(lean)];
 /** How large a speaker is on its picture, by its inches, and how large that is in centimeters. */
 const cones: Record<number, { radius: number; centimeters: number }> = {
@@ -37,7 +37,7 @@ const cones: Record<number, { radius: number; centimeters: number }> = {
   18: { radius: 134, centimeters: 22.9 },
 };
 const edge = 0.86; // of the radius: where the cone ends
-const [nearest, farthest] = [14, 140]; // points before the speaker, for the shortest and the longest distance
+const nearest = 14; // points before the speaker, for the shortest distance
 
 const zoom = (y: number, z: number) => far / (far - (y - aim.y) * rise - (z - aim.z) * depth);
 /** Where a place is on the picture, from its upper left corner. */
@@ -45,13 +45,13 @@ function seen(x: number, y: number, z: number) {
   const size = zoom(y, z);
   return {
     x: view.width / 2 + x * size,
-    y: view.height / 2 - ((y - aim.y) * depth - (z - aim.z) * rise) * size,
+    y: view.middle - ((y - aim.y) * depth - (z - aim.z) * rise) * size,
     size,
   };
 }
 /** What a finger points to, at the height of the microphones. */
 function placed(x: number, y: number) {
-  const down = y - view.height / 2;
+  const down = y - view.middle;
   const up = -aim.y;
   const z = aim.z + (down * (far - up * rise) + far * up * depth) / (far * rise + down * depth);
   return { x: (x - view.width / 2) / zoom(0, z), z };
@@ -79,13 +79,16 @@ const swung = (angle: number) =>
  */
 export function Scene(properties: { block: Block; kind: Kind }) {
   const { hold, pair } = handsOf(properties.block, properties.kind);
-  const [size, setSize] = createSignal({ width: 390, height: 300 });
+  const [size, setSize] = createSignal({ width: 390, height: 300, above: 0 });
   const [held, setHeld] = createSignal(false);
   const [sides, setSides] = createSignal([1, -1]); // the first is right of the middle, the second left of it
   let stage!: HTMLDivElement;
   setSecond(false);
   onMount(() => {
-    const measure = () => setSize({ width: stage.clientWidth, height: stage.clientHeight });
+    const measure = () => {
+      const above = Number.parseFloat(getComputedStyle(stage).paddingTop);
+      setSize({ width: stage.clientWidth, height: stage.clientHeight, above });
+    };
     const watch = new ResizeObserver(() => requestAnimationFrame(measure));
     watch.observe(stage);
     onCleanup(() => watch.disconnect());
@@ -101,6 +104,24 @@ export function Scene(properties: { block: Block; kind: Kind }) {
     return cones[inches] ?? cones[12];
   });
   const reach = () => edge * cone().radius; // from the middle to where the cone ends
+  /** The picture covers the stage: how large a point of it is, and where it begins. */
+  const cover = createMemo(() => {
+    const { width, height, above } = size();
+    const by = Math.max(width / view.width, height / view.height);
+    const top = Math.max(Math.min(0, above - view.over * by), height - view.height * by);
+    return { by, left: (width - by * view.width) / 2, top };
+  });
+  /**
+   * Points before the speaker for the longest distance: as near to the viewer as the stage shows it above what is
+   * written there, and between its sides.
+   */
+  const farthest = createMemo(() => {
+    const { by, top } = cover();
+    const low = placed(0, (size().height - 78 - top) / by).z;
+    const large = (size().width / by / 2 - 34) / reach();
+    return limit(Math.min(low, aim.z + (far + aim.y * rise - far / large) / depth), 90, 300);
+  });
+  const deep = (portion: number) => nearest + portion * (farthest() - nearest);
   const part = (name: string) => portion(hold(name));
 
   /** One of the microphones: what is set, and where that is. */
@@ -115,7 +136,7 @@ export function Scene(properties: { block: Block; kind: Kind }) {
     const side = () => sides()[which];
     const at = () => ({
       x: side() * portion(place) * reach(),
-      z: nearest + portion(distance) * (farthest - nearest),
+      z: deep(portion(distance)),
     });
     const head = () => seen(at().x + beside(which), 0, at().z);
     const scale = () => (cone().radius / cone().centimeters / sprite.centimeter) * (head().size / zoom(0, sprite.z));
@@ -150,17 +171,17 @@ export function Scene(properties: { block: Block; kind: Kind }) {
   };
   const color = (one: Stand) => (one.which ? "var(--second)" : "var(--accent)");
 
-  /** The picture covers the stage: how large a point of it is, and where it begins. */
-  const cover = () => {
-    const by = Math.max(size().width / view.width, size().height / view.height);
-    return { by, left: (size().width - by * view.width) / 2, top: (size().height - by * view.height) / 2 };
-  };
-
   let from = { x: 0, y: 0 }; // the finger to the head of what it took
-  let tapped: { x: number; y: number } | undefined;
+  let last = { y: 0, time: 0 };
+  let tapped: { x: number; y: number; time: number } | undefined;
+  /** Whether a place lies before the cone, and not on the floor or on the box. */
+  const before = ({ x, y }: { x: number; y: number }) => {
+    const { x: across, y: down, size } = seen(0, 0, 0);
+    return y > seen(0, 0, nearest).y - 12 && Math.hypot(x - across, (y - down) / depth) < cone().radius * size;
+  };
   const go = (at: Finger, first: boolean) => {
     const { by, left, top } = cover();
-    const finger = { x: (at.x - left) / by, y: (at.y - top) / by };
+    const finger = { x: (at.x - left) / by, y: (at.y - top) / by, time: at.time };
     if (first) {
       const away = (one: Stand) =>
         Math.min(
@@ -170,26 +191,33 @@ export function Scene(properties: { block: Block; kind: Kind }) {
       const near = away(taken) * by < 44;
       if (near) setSecond(taken.which === 1);
       const { x, y } = seen(mine().at().x, 0, mine().at().z);
-      from = { x: x - finger.x, y: y - finger.y };
-      tapped = near ? undefined : finger;
+      from = { x: x - finger.x, y };
+      last = finger;
+      tapped = !near && before(finger) ? finger : undefined;
       return;
     }
     tapped = undefined;
     setHeld(true);
-    move(finger.x + from.x, finger.y + from.y);
+    // a slow finger sets the distance finely, as it does with a knob
+    const down = finger.y - last.y;
+    const speed = Math.abs(down * by) / Math.max(1, finger.time - last.time);
+    from.y = limit(from.y + down * limit(0.4 + 4 * speed, 0, 1), seen(0, 0, nearest).y, seen(0, 0, farthest()).y);
+    last = finger;
+    move(finger.x + from.x, from.y);
   };
   const move = (x: number, y: number) => {
     const { place, distance, which } = mine();
     const to = placed(x, y);
-    const before = heard(portion(place));
+    const was = heard(portion(place));
     if (Math.abs(to.x) > 1) setSides((sides) => sides.map((side, one) => (one === which ? Math.sign(to.x) : side)));
     place.set(valueAt(place.range, limit(Math.abs(to.x) / reach(), 0, 1)));
-    distance.set(valueAt(distance.range, limit((to.z - nearest) / (farthest - nearest), 0, 1)));
-    if (heard(portion(place)) !== before) knock(8);
+    distance.set(valueAt(distance.range, limit((to.z - nearest) / (farthest() - nearest), 0, 1)));
+    if (heard(portion(place)) !== was) knock(8);
   };
   const settle = () => {
     setHeld(false);
-    if (tapped) move(tapped.x, tapped.y);
+    // a finger that rested there meant nothing
+    if (tapped && performance.now() - tapped.time < 350) move(tapped.x, tapped.y);
     tapped = undefined;
   };
 
@@ -197,8 +225,8 @@ export function Scene(properties: { block: Block; kind: Kind }) {
   const free = () => {
     const [first] = stands;
     const place = portion(first.place) > 0.6 ? 0 : 1;
-    const z = limit(first.at().z, 40, 80); // clear of what stands below
-    return { place, away: (z - nearest) / (farthest - nearest), ...seen(-first.side() * place * reach(), 0, z) };
+    const z = limit(first.at().z, 40, 100); // clear of what stands below
+    return { place, away: (z - nearest) / (farthest() - nearest), ...seen(-first.side() * place * reach(), 0, z) };
   };
   /** Adds one that sounds unlike the first. */
   const add = () => {
@@ -213,7 +241,21 @@ export function Scene(properties: { block: Block; kind: Kind }) {
 
   const line = (points: { x: number; y: number }[]) =>
     `M${points.map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}`;
-  const away = (centimeter: number) => nearest + position(stands[0].distance.range, centimeter) * (farthest - nearest);
+  const away = (centimeter: number) => deep(position(stands[0].distance.range, centimeter));
+  /** Where its number stands: on its body, or beside its head where the other hides that. */
+  const numbered = (one: Stand) => {
+    const [other] = both().filter((other) => other !== one && other.at().z > one.at().z);
+    const free = (at: { x: number; y: number }) => {
+      if (!other) return true;
+      const [head, foot] = [other.head(), other.along(16)];
+      const share = limit((at.y - head.y) / Math.max(1, foot.y - head.y), 0, 1);
+      const middle = head.x + share * (foot.x - head.x);
+      return Math.hypot(at.x - middle, Math.min(0, at.y - head.y)) > 36 * head.size + 14 / cover().by;
+    };
+    const on = [standing(one.kind()) ? 8.5 : 7.5, 4].map((length) => one.along(length)).find(free);
+    const { x, y, size } = one.head();
+    return on ?? { x: x + (other && other.head().x > x ? -1 : 1) * 46 * size, y };
+  };
   /** From the head to what it points at. */
   const beam = (one: Stand) => {
     const z = one.at().z;
@@ -281,7 +323,7 @@ export function Scene(properties: { block: Block; kind: Kind }) {
             opacity: part(parameters.drive),
           }}
         />
-        <i class="dark" style={{ opacity: 0.9 * (1 - part(parameters.room)) ** 1.4 }} />
+        <i class="dark" style={{ opacity: 0.97 * (1 - part(parameters.room)) }} />
         <svg viewBox={`0 0 ${view.width} ${view.height}`} aria-hidden="true">
           <g class="ground">
             <For each={centimeters}>
@@ -290,7 +332,7 @@ export function Scene(properties: { block: Block; kind: Kind }) {
               )}
             </For>
             <For each={[-1, -0.675, -0.35, 0, 0.35, 0.675, 1]}>
-              {(place) => <path d={line([seen(place * reach(), 0, nearest), seen(place * reach(), 0, farthest)])} />}
+              {(place) => <path d={line([seen(place * reach(), 0, nearest), seen(place * reach(), 0, farthest())])} />}
             </For>
           </g>
           <For each={both()}>
@@ -315,7 +357,7 @@ export function Scene(properties: { block: Block; kind: Kind }) {
         {(one) => {
           const head = () => one.head();
           const body = () => one.along(standing(one.kind()) ? 11 : 10);
-          const number = () => one.along(standing(one.kind()) ? 8.5 : 7.5);
+          const number = () => numbered(one);
           const by = () => cover().by;
           const label = () => `Microphone${both().length > 1 ? ` ${one.which + 1}` : ""}`;
           const left = () => Math.min(head().x, body().x) * by() + cover().left - 28;
@@ -345,7 +387,7 @@ export function Scene(properties: { block: Block; kind: Kind }) {
                   classList={{ taken: one === mine() }}
                   style={{
                     color: color(one),
-                    left: `${number().x * by() + cover().left - left()}px`,
+                    left: `${limit(number().x * by() + cover().left, 18, size().width - 18) - left()}px`,
                     top: `${Math.min(number().y * by() + cover().top, size().height - 62) - top()}px`,
                   }}
                 >
@@ -377,7 +419,7 @@ export function Scene(properties: { block: Block; kind: Kind }) {
         <output
           class="told"
           style={{
-            left: `${limit(mine().head().x * cover().by + cover().left, 74, size().width - 74)}px`,
+            left: `${limit(mine().head().x * cover().by + cover().left, 126, size().width - 126)}px`,
             top: `${Math.max(34, mine().head().y * cover().by + cover().top - 14 - 26 * cover().by)}px`,
           }}
         >
@@ -414,11 +456,23 @@ export function Shelf(properties: { block: Block; kind: Kind }) {
   const other = () => pair && second() && hold(parameters.second).value() > 0.5;
   const model = () => hold(other() ? parameters.second : parameters.microphone);
   const names = hold(parameters.microphone).range.choices;
+  let stands!: HTMLDivElement;
+  /** Large text needs two rows. */
+  const wrap = () => {
+    stands.classList.remove("wrapped");
+    stands.classList.toggle("wrapped", stands.scrollWidth > stands.clientWidth);
+  };
+  onMount(() => {
+    const watch = new ResizeObserver(() => requestAnimationFrame(wrap));
+    watch.observe(stands);
+    onCleanup(() => watch.disconnect());
+  });
   /** Those of the second begin with none. */
   const offered = () => [
     ...(other() ? [{ name: "None", picture: -1 }] : []),
     ...names.map((name, picture) => ({ name, picture })),
   ];
+  createEffect(on(other, () => requestAnimationFrame(wrap), { defer: true }));
   let row!: HTMLDivElement;
   createEffect(
     on(now, (_, before) => {
@@ -459,7 +513,13 @@ export function Shelf(properties: { block: Block; kind: Kind }) {
           )}
         </For>
       </div>
-      <div class="microphones" classList={{ second: other() }} role="radiogroup" aria-label={model().range.title}>
+      <div
+        class="microphones"
+        classList={{ second: other() }}
+        role="radiogroup"
+        aria-label={model().range.title}
+        ref={stands}
+      >
         <For each={offered()}>
           {({ name, picture }) => (
             // biome-ignore lint/a11y/useSemanticElements: a radio input cannot look like this
