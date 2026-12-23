@@ -347,7 +347,8 @@ func TestSwarmHeads(t *testing.T) {
 }
 
 // No knob clicks, not even when it is thrown from one end to the other: a low
-// note stays without highs. Shimmer, low fidelity, fuzz and snow make highs of their own.
+// note stays without highs. Shimmer, low fidelity, fuzz, snow and a driven spring make
+// highs of their own.
 func TestReverbKnobsDoNotClick(t *testing.T) {
 	in := make([]float32, 3*Rate)
 	for i := range in {
@@ -360,6 +361,9 @@ func TestReverbKnobsDoNotClick(t *testing.T) {
 		t.Run(kind.Name, func(t *testing.T) {
 			t.Parallel()
 			for i, parameter := range kind.Parameters {
+				if parameter.Name == "drive" {
+					continue
+				}
 				out := play(kind.New(), kind, in, func(frame int, knobs []float32) {
 					knobs[i] = parameter.Min
 					if frame > Rate && frame < 2*Rate {
@@ -472,6 +476,73 @@ func TestDuckedFollowsThePlayer(t *testing.T) {
 				t.Errorf("%.2g times as loud: %.1f dB at the stroke at %v s, %.1f dB before it", gain, down, stroke, back)
 			}
 		}
+	}
+}
+
+// slowStroke is a chord whose pick is heard at once and whose strings take a while to be loud.
+func slowStroke(seconds, rise float64, gain float32) []float32 {
+	out := make([]float32, int(seconds*Rate))
+	for i := range out {
+		at := float64(i) / Rate
+		pick := 0.03 * math.Exp(-at/0.01) * math.Sin(2*math.Pi*2500*at)
+		var strings float64
+		for _, frequency := range []float64{110, 164.81, 220, 277.18} {
+			strings += 0.12 * math.Sin(2*math.Pi*frequency*at)
+		}
+		level := math.Pow(10, -40/20*(1-min(at/rise, 1))) * math.Exp(-at/1.5)
+		out[i] = gain * float32(pick+level*strings)
+	}
+	return out
+}
+
+// Loud or soft, a string that takes 30 ms to be at its loudest opens the wall, which
+// stands as high above the guitar each time.
+func TestGatedHearsSlowStrokes(t *testing.T) {
+	for _, gain := range []float32{0.126, 0.35, 1, 2} {
+		in := make([]float32, Rate/4)
+		for range 3 {
+			in = append(in, slowStroke(1, 0.03, gain)...)
+		}
+		left, _ := tailOf("gated-reverb", in, nil)
+		for stroke := 0.25; stroke < 3; stroke++ {
+			wall := 10 * math.Log10(energy(left, stroke+0.1, stroke+0.3)/energy(in, stroke+0.1, stroke+0.3))
+			after := 10 * math.Log10(energy(left, stroke+0.6, stroke+0.8)/energy(in, stroke+0.6, stroke+0.8)+1e-12)
+			t.Logf("%.3g times as loud: the wall is %+.1f dB from the guitar, then %+.1f dB", gain, wall, after)
+			if wall < -4 || wall > 8 || after > -40 {
+				t.Errorf("%.3g times as loud: the stroke at %v s opens a wall of %+.1f dB, and %+.1f dB are left later", gain, stroke, wall, after)
+			}
+		}
+	}
+}
+
+// Even where a distortion holds the loudness flat, a stroke throws the flood down.
+func TestDuckedBehindDistortion(t *testing.T) {
+	in := make([]float32, 0, 8*Rate)
+	for range 8 {
+		in = append(in, slowStroke(1, 0.004, 1)...)
+	}
+	for _, name := range []string{"distortion", "metal", "fuzz"} {
+		drive := Find(name)
+		driven := play(drive.New(), drive, in, nil)
+		ducked, _ := tailOf("ducked-reverb", driven, nil)
+		flood, _ := tailOf("ducked-reverb", driven, map[string]float32{"amount": 0})
+		for stroke := 2.0; stroke < 8; stroke++ {
+			change := func(from, to float64) float64 {
+				return 10 * math.Log10(energy(ducked, from, to)/energy(flood, from, to))
+			}
+			if down, back := change(stroke+0.03, stroke+0.13), change(stroke-0.1, stroke); down > -8 || back < -3 {
+				t.Errorf("behind %s: %.1f dB at the stroke at %v s, %.1f dB before it", name, down, stroke, back)
+			}
+		}
+	}
+}
+
+// The lows of the hall fade within the 30 s that an effect rings when it is off.
+func TestHallEnds(t *testing.T) {
+	in := append(guitar(2, 82.4, 110), make([]float32, 30*Rate)...)
+	left, _ := tailOf("reverb", in, map[string]float32{"decay": 12, "bass": 4, "low": 30})
+	if left := 10 * math.Log10(energy(left, 30, 31)/energy(left, 1, 2)); left > -50 {
+		t.Errorf("%.0f dB are left after 29 s", left)
 	}
 }
 

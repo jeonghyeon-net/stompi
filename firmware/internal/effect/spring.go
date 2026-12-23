@@ -30,7 +30,9 @@ type spring struct {
 	on     [3]float32 // level of each spring
 	next   int        // which eight modes the knobs reach next
 	knobs  [3]float32
-	behind int // eights of modes that do not follow the knobs yet
+	behind int     // eights of modes that do not follow the knobs yet
+	push   float32 // gains before and behind the amplifier
+	pull   float32
 }
 
 const (
@@ -172,4 +174,13 @@ func (s *spring) play(left, right, knobs []float32, _ *Context) {
 		}
 	}
 	s.up(left, right, len(in))
+	// the amplifier behind the springs is driven too, and holds their tail up
+	push := 1.5 * signal.Gain(0.8*knobs[4])
+	pull := root(0.15*push) / push
+	ramp(left, right, s.push, push)
+	for i := range left {
+		left[i], right[i] = signal.Tanh(left[i]), signal.Tanh(right[i])
+	}
+	ramp(left, right, s.pull, pull)
+	s.push, s.pull = push, pull
 }

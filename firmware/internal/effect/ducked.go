@@ -19,9 +19,9 @@ type ducked struct {
 	first   *diffuser
 	tank    *tank
 	strokes strokes
+	sparks  sparks
 	onsets  int
-	loud    float32
-	usual   float32 // how loud the player has been of late, in dB
+	player  player
 	last    float32 // seconds since the last onset, and since the last stroke
 	since   float32
 	before  float32 // how loud it was just now, in dB
@@ -30,7 +30,7 @@ type ducked struct {
 }
 
 func newDucked() space {
-	return &ducked{first: newDiffuser(41), tank: newTank(35, 140), strokes: newStrokes(), usual: -18, level: 1}
+	return &ducked{first: newDiffuser(41), tank: newTank(35, 140), strokes: newStrokes(), sparks: newSparks(), player: newPlayer(), level: 1}
 }
 
 // color leaves room for the guitar in the middle.
@@ -40,20 +40,17 @@ func (d *ducked) color() [2]signal.Curve {
 
 func (d *ducked) play(left, right, knobs []float32, _ *Context) {
 	seconds := float32(len(left)) / Rate
-	d.loud *= signal.Exp2(-seconds / 0.03)
 	for i, v := range left {
-		d.loud = max(d.loud, v, -v, right[i], -right[i])
 		d.strokes.next(0.5 * (v + right[i]))
 	}
+	loud, spark := d.player.next(left, right), d.sparks.next(left, right)
 	d.first.play(left, right, 0.7, knobs[3])
 	d.tank.play(left, right, tuning{size: 1, decay: knobs[3], bass: 1.1, damp: damping(knobs[4]), depth: moving(knobs[5]), rate: 0.8, blur: 0.6})
-	loud := 6.0206 * signal.Log2(d.loud+1e-6)
-	if loud > d.usual-24 {
-		d.usual = max(d.usual+min(seconds/1.5, 1)*(loud-d.usual), -50)
-	}
 	// a distortion crackles as if it were struck all the time, but a stroke is
-	// louder than what was before it
-	d.since += seconds
+	// louder than what was before it, or at least its highs are
+	if d.since += seconds; spark && d.since > 0.1 && loud > -45 {
+		d.since = 0
+	}
 	if d.last += seconds; d.strokes.onsets != d.onsets {
 		if d.last > 0.3 || loud > d.before+2.5 {
 			d.since = 0
@@ -61,9 +58,8 @@ func (d *ducked) play(left, right, knobs []float32, _ *Context) {
 		d.onsets, d.last = d.strokes.onsets, 0
 	}
 	d.before += min(seconds/0.06, 1) * (loud - d.before)
-	// how far each note is above the threshold throws it down, a stroke by as much more;
-	// the threshold follows how loud the player usually is
-	over := (loud - d.usual - 21.5 - knobs[1]) / 12
+	// how far each note is above the threshold throws it down, a stroke by as much more
+	over := (loud - knobs[1]) / 12
 	if d.since < 0.03 {
 		over++
 	}
@@ -80,4 +76,61 @@ func (d *ducked) play(left, right, knobs []float32, _ *Context) {
 	level = d.level + min(seconds/0.004, 1)*(level-d.level)
 	ramp(left, right, d.level, level)
 	d.level = level
+}
+
+// player follows how loud someone plays, so that a threshold is for loud and
+// soft players alike.
+type player struct {
+	peak  float32
+	usual float32 // in dB
+}
+
+func newPlayer() player { return player{usual: -18} }
+
+// next returns how loud it is in dB, as if the player were usually at -21.5 dB.
+func (p *player) next(left, right []float32) float32 {
+	seconds := float32(len(left)) / Rate
+	p.peak *= signal.Exp2(-seconds / 0.03)
+	for i, v := range left {
+		p.peak = max(p.peak, v, -v, right[i], -right[i])
+	}
+	loud := 6.0206 * signal.Log2(p.peak+1e-6)
+	if loud > p.usual-24 {
+		p.usual = max(p.usual+min(seconds/1.5, 1)*(loud-p.usual), -50)
+	}
+	return loud - p.usual - 21.5
+}
+
+// sparks hears strokes by their highs, which rise even where a distortion holds
+// the loudness flat.
+type sparks struct {
+	filters [2]signal.StateVariable
+	power   float32
+	usual   float32 // in dB
+}
+
+func newSparks() (sparks sparks) {
+	for side := range sparks.filters {
+		sparks.filters[side].Tune(5000, 0.707)
+	}
+	return sparks
+}
+
+func (s *sparks) next(left, right []float32) bool {
+	var power float32
+	for i, v := range left {
+		_, _, a := s.filters[0].Process(v)
+		_, _, b := s.filters[1].Process(right[i])
+		power += a*a + b*b
+	}
+	power /= 2 * float32(len(left))
+	seconds, speed := float32(len(left))/Rate, float32(0.003)
+	if power < s.power {
+		speed = 0.02
+	}
+	s.power += min(seconds/speed, 1) * (power - s.power)
+	level := 3.0103 * signal.Log2(s.power+1e-9)
+	rise := level - s.usual
+	s.usual += min(seconds/0.06, 1) * rise
+	return rise > 4.4
 }

@@ -3,10 +3,10 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", 0, newGated,
+	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", -0.8, newGated,
 		Parameter{Name: "hold", Title: "Gate", Unit: "ms", Min: 60, Max: 1000, Default: 420, Log: true},
 		Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 25, Max: 1500, Default: 25, Log: true},
-		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -36, Max: -16, Default: -34},
+		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -42, Max: -14, Default: -38},
 		Parameter{Name: "shape", Title: "Fall to rise", Unit: "%", Min: -100, Max: 100},
 		percentKnob("damping", "Damping", 0, 15),
 		preDelayKnob(0), lowKnob(80), highKnob(12000, 12000), mixKnob(64))
@@ -19,15 +19,18 @@ type gated struct {
 	tank    *tank
 	strokes strokes
 	onsets  int
-	loud    float32
-	open    float32 // seconds since the last attack
+	player  player
+	struck  float32 // seconds since the last stroke
+	most    float32 // the loudest of it, as a gain
+	ceiling float32
+	open    float32 // seconds since the wall went up
 	part    float32 // of the time that the wall stays up
 	level   float32
 	soft    [2]float32
 }
 
 func newGated() space {
-	return &gated{first: newDiffuser(9), tank: newTank(11, 43), open: 1e6, part: 1, strokes: newStrokes()}
+	return &gated{first: newDiffuser(9), tank: newTank(11, 43), struck: 1, open: 1e6, part: 1, strokes: newStrokes(), player: newPlayer()}
 }
 
 // color is that of the big drums it was made for.
@@ -38,17 +41,22 @@ func (g *gated) color() [2]signal.Curve {
 func (g *gated) play(left, right, knobs []float32, _ *Context) {
 	seconds := float32(len(left)) / Rate
 	hold := knobs[0] / 1000
-	g.loud *= signal.Exp2(-seconds / 0.03)
 	for i, v := range left {
-		g.loud = max(g.loud, v, -v, right[i], -right[i])
 		g.strokes.next(0.5 * (v + right[i]))
 	}
-	if g.open += seconds; g.strokes.onsets != g.onsets {
-		g.onsets = g.strokes.onsets
-		if over := 6.0206*signal.Log2(g.loud+1e-9) - knobs[2]; over > 0 {
-			// a stroke that only just opens it does so for a shorter time
-			g.open, g.part = 0, min(0.35+over/20, 1)
+	loud := g.player.next(left, right)
+	g.open += seconds
+	if g.struck += seconds; g.strokes.onsets != g.onsets {
+		g.onsets, g.struck, g.most = g.strokes.onsets, 0, 0
+	}
+	// a string is at its loudest a while after it is heard to be struck
+	if over := loud - knobs[2]; g.struck < 0.04 && over > 0 {
+		if g.most == 0 {
+			g.open = 0
 		}
+		g.most = max(g.most, g.player.peak)
+		// a stroke that only just opens it does so for a shorter time
+		g.part = min(0.35+over/20, 1)
 	}
 	soft := smoothing(damping(knobs[4]))
 	for side, samples := range [2][]float32{left, right} {
@@ -66,7 +74,7 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 		// as loud as a whole, however it falls or rises
 		steep := 0.42 * knobs[3]
 		decibels := 40*g.open + steep*(along-0.5) - 0.007*steep*steep
-		level = 0.9 * signal.Gain(min(decibels, 15))
+		level = 1.1 * signal.Gain(min(decibels, 15))
 	}
 	speed := seconds / 0.002
 	if level < g.level {
@@ -75,13 +83,13 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 	level = g.level + min(speed, 1)*(level-g.level)
 	by := (level - g.level) / float32(len(left))
 	// a long wall is as loud as a short one, on the whole
-	most := gatedMost * signal.Exp2(-0.35*signal.Log2(hold/0.42))
+	even := signal.Exp2(-0.35 * signal.Log2(hold/0.42))
+	// the wall is as flat as from a hard compressor, however hard the stroke
+	g.ceiling += min(seconds/0.01, 1) * (max(min(1.2*even*g.most, 0.6), 0.001) - g.ceiling)
 	for i := range left {
 		g.level += by
-		left[i] = most * signal.Tanh(g.level/gatedMost*left[i])
-		right[i] = most * signal.Tanh(g.level/gatedMost*right[i])
+		left[i] = g.ceiling * signal.Tanh(even*g.level/g.ceiling*left[i])
+		right[i] = g.ceiling * signal.Tanh(even*g.level/g.ceiling*right[i])
 	}
 	g.level = level
 }
-
-const gatedMost = 0.35 // the wall is as flat as from a hard compressor

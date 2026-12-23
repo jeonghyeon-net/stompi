@@ -200,7 +200,6 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 func init() {
 	registerSpace("reverb", "Hall", "A long, warm concert hall", -5, newHall,
 		percentKnob("size", "Size", 0, 80),
-		// longer would still ring after the 30 s that a tail may take
 		secondsKnob("decay", "Decay", 0.3, 12, 6),
 		Parameter{Name: "bass", Title: "Bass", Unit: "x", Min: 0.2, Max: 4, Default: 2, Log: true},
 		percentKnob("damping", "Damping", 0, 12),
@@ -232,13 +231,14 @@ func (h *hall) color() [2]signal.Curve {
 
 func (h *hall) play(left, right, knobs []float32, _ *Context) {
 	size, bare := knobs[0]/100, 1-knobs[4]/100
+	bass := min(knobs[2], 30/knobs[1]) // an effect that is off rings for 30 s at most
 	var first, second [slab]float32
 	early := [2][]float32{first[:len(left)], second[:len(left)]}
 	h.walls.turn((0.18 + 0.17*size) * Rate)
 	h.walls.write(left, right, 0)
 	h.walls.play(early[0], early[1], func(at float32) float32 { return 1 - 0.5*at })
 	h.first.play(left, right, 0.0075*knobs[4], knobs[1])
-	h.tank.play(left, right, tuning{size: 0.15 + 0.85*size, decay: knobs[1], bass: knobs[2], damp: damping(knobs[3]),
+	h.tank.play(left, right, tuning{size: 0.15 + 0.85*size, decay: knobs[1], bass: bass, damp: damping(knobs[3]),
 		depth: moving(knobs[5]), rate: 1, blur: 0.006 * knobs[4]})
 	near, far := 1.25*bare, 1-0.7*bare
 	ramp(left, right, h.far, far)

@@ -33,6 +33,7 @@ type lowFidelityReverb struct {
 	was, is      [2]float32
 	loud, near   float32 // the most the tail may be, and what the lines hold
 	slow, middle float32
+	cone         [2]signal.StateVariable // of its small, cheap speaker
 	even         *steadier
 }
 
@@ -78,11 +79,6 @@ func newLowFidelityReverb() space {
 	return lowFidelityReverb
 }
 
-// color is that of a small, cheap speaker.
-func (s *lowFidelityReverb) color() [2]signal.Curve {
-	return [2]signal.Curve{signal.Bell.At(1200, 1, 9), {1}}
-}
-
 func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 	frames := float32(len(left))
 	s.slow, s.middle = cycle(s.slow, 0.55*frames/Rate), cycle(s.middle, 4.7*frames/Rate)
@@ -93,7 +89,7 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 		s.thin[i].Tune(20 + 24*knobs[3])
 	}
 	drive := signal.Gain(knobs[3])
-	level := root(0.15*drive) / drive * signal.Gain(1.5-0.136*knobs[3])
+	level := root(0.15*drive) / drive * signal.Gain(4.5-0.225*knobs[3])
 	var gain [4]float32
 	for i, n := range lowFidelityLengths {
 		gain[i] = 0.5 * pass(float32(n+lowFidelityTurns[i])*Rate/knobs[0], knobs[2])
@@ -103,6 +99,12 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 	// no tail stays stuck on a step
 	s.loud *= pass(frames, knobs[2])
 	coarse, fall := signal.Exp2(0.5*sqrt(knobs[1])-5), pass(Rate/clock, 0.3)
+	burst := max(0.0024*knobs[3]*knobs[3], 0.01)
+	whole := 0.5 / signal.Tanh(0.5*burst)
+	bark := signal.Gain(0.32*knobs[3]) - 1
+	for i := range s.cone {
+		s.cone[i].Tune(1200*signal.Exp2(0.02*(knobs[3]-28)), 1)
+	}
 	for i := range left {
 		tone, _, _ := s.filter[0].Process(left[i])
 		b, _, _ := s.filter[1].Process(right[i])
@@ -120,13 +122,17 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 				}
 			}
 			w, x, y, z := s.lines[0].last(), s.lines[1].last(), s.lines[2].last(), s.lines[3].last()
-			s.is = [2]float32{out * (w - z), out * (x + y)}
 			next := [4]float32{w + x + y + z, w - x + y - z, w + x - y - z, w - x - y + z}
 			s.near *= fall
 			for j, v := range next {
 				s.dull[j] += 0.75 * (v - s.dull[j])
 				v = s.turns[j].smear(gain[j]*s.dull[j]+0.5*in[j&1], 0.5)
 				next[j], s.near = v, max(s.near, v, -v)
+			}
+			// its little speaker breaks up too, as much for a soft tail
+			loud := max(s.near, 1e-8)
+			for side, v := range [2]float32{w - z, x + y} {
+				s.is[side] = out * whole * loud * signal.Tanh(burst*v/loud)
 			}
 			grain := max(coarse*min(s.near, s.loud), 1e-8)
 			for j, v := range next {
@@ -135,5 +141,9 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 		}
 		left[i] = s.was[0] + s.phase*(s.is[0]-s.was[0])
 		right[i] = s.was[1] + s.phase*(s.is[1]-s.was[1])
+		_, tone, _ = s.cone[0].Process(left[i])
+		_, b, _ = s.cone[1].Process(right[i])
+		left[i] += bark * tone
+		right[i] += bark * b
 	}
 }

@@ -40,7 +40,7 @@ func newFuzzReverb() space {
 	for side := range reverb.fuzz {
 		reverb.fuzz[side] = newPreamplifier(0.25)
 		reverb.thin[side].Tune(80)
-		reverb.scoop[side].Tune(600, 0.4)
+		reverb.scoop[side].Tune(600, 0.3)
 	}
 	return reverb
 }
@@ -61,7 +61,7 @@ func (f *fuzzReverb) play(left, right, knobs []float32, _ *Context) {
 	f.first.play(left, right, 0.7, knobs[3])
 	f.tank.play(left, right, tuning{size: 1, decay: knobs[3], bass: 0.9, damp: damping(knobs[4]), depth: moving(knobs[5]), rate: 0.8, blur: 0.6})
 	gain := signal.Gain(knobs[0])
-	part := f.part + 0.1*(0.009*knobs[2]-f.part)
+	part := f.part + 0.1*(fuzzScoop(knobs[2])-f.part)
 	step := (part - f.part) / float32(len(left))
 	down := fuzzLoad / (f.hand + 0.0001)
 	ramp(left, right, f.down, down)
@@ -76,16 +76,21 @@ func (f *fuzzReverb) play(left, right, knobs []float32, _ *Context) {
 			v, _, _ = f.tone[side].Process(v)
 			_, band, _ := f.scoop[side].Process(v)
 			scoop += step
-			samples[i] = v - scoop/0.4*band
+			samples[i] = v - scoop/0.3*band
 		}
 	}
 	f.part = part
 	// whatever the fuzz adds goes again, for a tail a little softer than the hand
-	up := 1.95 * f.hand * root(0.6*fuzzLoad*gain) / (fuzzLoad * (0.1*gain + 0.9))
+	middle := 1 - part
+	up := 2.27 / sqrt(1+middle*middle) * f.hand * root(0.6*fuzzLoad*gain) / (fuzzLoad * (0.1*gain + 0.9))
 	ramp(left, right, f.up, up)
 	f.up = up
 	f.last.play(left, right, 0.55, 1)
 }
+
+// fuzzScoop returns how much of the middle is taken away: it goes from 9 dB more
+// of it to 21 dB less.
+func fuzzScoop(percent float32) float32 { return 1 - signal.Gain(9-0.3*percent) }
 
 // strength returns how loud a sound is, which rises and falls in some seconds.
 func strength(level float32, left, right []float32, rise, fall float32) float32 {
