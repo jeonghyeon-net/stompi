@@ -10,12 +10,12 @@ func init() {
 		About: "One knob from dark to bright",
 		New:   func() Block { return &tilt{} },
 		Parameters: []Parameter{
-			decibels("tilt", "Tilt", -11, 11, 7),
-			{Name: "pivot", Title: "Pivot", Unit: "Hz", Min: 100, Max: 5000, Default: 500, Log: true},
+			decibels("tilt", "Tilt", -11, 11, 8),
+			{Name: "pivot", Title: "Pivot", Unit: "Hz", Min: 100, Max: 5000, Default: 650, Log: true},
 			decibels("low", "Low shelf", -15, 15, 0),
-			decibels("high", "High shelf", -9, 9, 0),
-			decibels("air", "Air", 0, 18, 0),
-			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 3, Default: -0.1},
+			decibels("high", "High shelf", -9, 9, -3),
+			decibels("air", "Air", 0, 18, 3),
+			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 3, Default: 1.9},
 		}})
 }
 

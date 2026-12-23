@@ -39,7 +39,7 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 	first := e.from.aim(knobs[1])
 	e.to.aim(knobs[3])
 	slow, smooth := pace(60), pace(0.7)
-	highs, lows := 7.5*knobs[0]/100, 4*knobs[2]/100
+	highs, lows := 9*knobs[0]/100, 4*knobs[2]/100
 	level := signal.Gain(knobs[4] - 0.07*knobs[2])
 	bright, doubled := e.bright[:len(samples)], e.doubled[:2*len(samples)]
 	e.over.Up(doubled, samples)
