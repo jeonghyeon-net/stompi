@@ -29,11 +29,11 @@ func init() {
 			{Name: "high", Title: "High cut", Unit: "Hz", Min: 1000, Max: 16000, Default: 9000, Log: true},
 			levelParameter,
 			switchKnob("second", "Second microphone", 0, append([]string{"off"}, microphoneNames...)...),
-			percentKnob("second-position", "Second position", 0, 65).with("second", 1, 2, 3, 4, 5),
-			Parameter{Name: "second-distance", Title: "Second distance", Unit: "cm", Min: 1, Max: 100, Default: 2.5, Log: true}.with("second", 1, 2, 3, 4, 5),
-			Parameter{Name: "second-angle", Title: "Second angle", Unit: "°", Min: 0, Max: 60}.with("second", 1, 2, 3, 4, 5),
+			percentKnob("second-position", "Second position", 0, 80).with("second", 1, 2, 3, 4, 5),
+			Parameter{Name: "second-distance", Title: "Second distance", Unit: "cm", Min: 1, Max: 100, Default: 9, Log: true}.with("second", 1, 2, 3, 4, 5),
+			Parameter{Name: "second-angle", Title: "Second angle", Unit: "°", Min: 0, Max: 60, Default: 20}.with("second", 1, 2, 3, 4, 5),
 			Parameter{Name: "second-delay", Title: "Second delay", Unit: "ms", Min: 0, Max: 1}.with("second", 1, 2, 3, 4, 5),
-			percentKnob("balance", "Balance", 0, 50).with("second", 1, 2, 3, 4, 5),
+			percentKnob("balance", "Balance", 0, 65).with("second", 1, 2, 3, 4, 5),
 		}})
 }
 
@@ -51,18 +51,16 @@ type speakerDesign struct {
 	microphones    [2]microphoneResponse
 	minimum        *signal.Minimum
 	spectrum       [signal.Bins][2]float32
-	power          float32 // of a guitar, after it
-	step           int     // or 0 when there is no work
+	loud           guitarLoudness
+	step           int // or 0 when there is no work
 }
 
 const (
-	radiating = points / 4      // the steps until all of the cone is heard,
-	adding    = radiating + 4   // until what is around it is
-	hearing   = adding + 1      // and until a microphone is done
-	blending  = 2*hearing + 8   // the steps until both microphones are blended
-	blended   = signal.Bins / 8 // bins in each of those
-	taps      = 1024            // of the response
-	dragging  = Rate / 100      // the frames in which it goes over to the next
+	hearing  = 5               // the steps until a microphone is done,
+	blending = 2*hearing + 8   // until both are blended
+	blended  = signal.Bins / 8 // bins in each of those
+	taps     = 1024            // of the response
+	dragging = Rate / 100      // the frames in which it goes over to the next
 )
 
 // work does the next step, and is true after the last one.
@@ -75,7 +73,7 @@ func (d *speakerDesign) work(taps []float32) bool {
 	case step < blending:
 		d.blend((step - 2*hearing) * blended)
 	default:
-		d.minimum.Response(taps, &d.spectrum, float32(math.Sqrt(float64(1.17/d.power))))
+		d.minimum.Response(taps, &d.spectrum, 1.08/d.loud.size())
 		d.step = 0
 	}
 	return d.step == 0
@@ -87,70 +85,95 @@ func (d *speakerDesign) hear(microphone *microphoneResponse, spot microphoneSpot
 		return
 	}
 	microphone.microphoneSpot = spot
-	switch {
-	case step < radiating:
-		for point := 4 * step; point < 4*step+4; point++ {
-			microphone.radiate(point)
-		}
-	case step < adding:
-		microphone.add(step - radiating)
-	default:
+	if step < hearing-1 {
+		microphone.hear(step)
+	} else {
 		d.minimum.Phases(&microphone.phases, &microphone.octaves)
 	}
 }
 
-// blend adds up what the microphones hear, from a bin on. However far they stand, both
-// hear the speaker at the same moment, as players line them up, or one would
-// hollow the other out: only a knob moves them apart.
+// blend adds up what the microphones hear, from a bin on. The further one hears the
+// speaker later, and so they take from each other and add to each other, elsewhere at
+// every place, as two real ones do.
 func (d *speakerDesign) blend(from int) {
 	if from == 0 {
-		d.power = 0
+		d.loud = guitarLoudness{}
 	}
 	to := from + blended
 	if to == signal.Bins-1 {
 		to++
 	}
 	first, second := &d.microphones[0], &d.microphones[1]
+	late := d.late + (second.way-first.way)*(Rate/float32(speed))
+	early := max(-late, 0)
+	late = max(late, 0)
+	if d.balance == 0 {
+		early = 0
+	}
 	for bin := from; bin < to; bin++ {
-		sum := first.at(bin, 0)
+		sum := first.at(bin, early)
 		if d.balance > 0 {
-			sum += complex(d.balance, 0) * (second.at(bin, d.late) - sum)
+			sum += complex(d.balance, 0) * (second.at(bin, late) - sum)
 		}
-		d.power += guitarPower[bin] * powerOf(sum)
+		d.loud.add(bin, powerOf(sum))
 		d.spectrum[bin] = [2]float32{real(sum), imag(sum)}
 	}
 }
 
-// speakerCone is a speaker driven hard: as the lows push it out of its magnet, it
-// gives less, so that they growl through all it plays, and its paper bends and barks.
+// speakerCone is a speaker driven hard, for the level that it gets, so that a loud amp
+// and a quiet guitar bend it alike. As the lows push it out of its magnet it gives
+// less, and to one side, so that they growl through all it plays, and its paper barks.
+// It stays as loud as it was.
 type speakerCone struct {
-	twice      signal.Twice
-	wide       [2 * MaxFrames]float32
-	low1, low2 signal.OnePole
-	drive      signal.Smooth
-	paper      signal.SoftClip
-	ready      bool
+	twice                       signal.Twice
+	wide                        [2 * MaxFrames]float32
+	push, levels                [MaxFrames]float32
+	low1, low2, body, air, rest signal.OnePole
+	heard, moved, before, after signal.Envelope
+	drive                       signal.Smooth
+	paper                       signal.SoftClip
+	ready                       bool
 }
 
 func (c *speakerCone) run(samples []float32, percent float32) {
 	drive := percent / 100
 	if !c.ready {
-		c.low1, c.low2, c.ready = pole(160, 2), pole(160, 2), true
+		c.low1, c.low2, c.body, c.air, c.rest, c.ready = pole(250, 1), pole(250, 1), pole(900, 1), pole(3000, 1), pole(30, 1), true
+		c.heard.Times(0.02, 1.5)
+		c.moved.Times(0.02, 1.5)
+		c.before.Times(0.3, 0.3)
+		c.after.Times(0.3, 0.3)
 		c.drive.Value, c.paper = drive, signal.SoftClip{Up: 1, Down: 0.6}
+	}
+	for i, v := range samples {
+		part := c.drive.Next(drive)
+		low, _ := c.low1.Process(v)
+		low, _ = c.low2.Process(low)
+		out := part * signal.Exp2(2*part) * low / squareRoot(c.moved.Next(low*low)+1e-8)
+		held := 1 / signal.Root(out)
+		c.levels[i] = squareRoot(c.heard.Next(v*v)+1e-8) * signal.Exp2(4.2-8*signal.Exp2(0.6*signal.Log2(part+1e-6)))
+		c.push[i] = 0.8 * part * out * held
+		_, bark := c.body.Process(v)
+		bark, _ = c.air.Process(bark)
+		c.before.Next(v * v)
+		samples[i] = held * (v + 2*part*bark) / c.levels[i]
 	}
 	c.twice.Up(c.wide[:], samples)
 	for i := range samples {
-		part := c.drive.Next(drive)
-		push, level := signal.Exp2(part*(8.5-2.5*part)), signal.Exp2(-part*(7.4-4.2*part))
+		part := min(20*c.drive.Value, 1)
 		for j, v := range c.wide[2*i : 2*i+2] {
-			low, _ := c.low1.Process(v)
-			low, _ = c.low2.Process(low)
-			bent := level * c.paper.Process(push*v/signal.Root(push*part*low))
-			c.wide[2*i+j] = v + min(20*part, 1)*(bent-v)
+			c.wide[2*i+j] = v + part*(c.paper.Process(v+c.push[i])-v)
 		}
 	}
 	c.twice.Down(samples, c.wide[:])
+	for i, v := range samples {
+		_, v = c.rest.Process(v)
+		v *= c.levels[i]
+		samples[i] = v * squareRoot((c.before.Level+1e-8)/(c.after.Next(v*v)+1e-8))
+	}
 }
+
+func squareRoot(v float32) float32 { return float32(math.Sqrt(float64(v))) }
 
 // speakerRoom is the room that the cabinet stands in: its walls, one after another,
 // and what rings between them.
