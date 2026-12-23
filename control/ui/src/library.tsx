@@ -2,7 +2,7 @@ import { createEffect, createSignal, For, Show } from "solid-js";
 import { Star } from "./favorites";
 import { chosen } from "./filters";
 import type { File } from "./gen/rig_pb";
-import { sideways } from "./layers";
+import { sideways, tab } from "./layers";
 import { pictured } from "./look";
 import { captured } from "./names";
 import { amount, Files, manage, things, type } from "./pack";
@@ -55,8 +55,12 @@ export function Saved() {
   createEffect(() => opened() && !pack() && setOpened());
   const files = () => shown().flatMap((pack) => pack.files);
   const elsewhere = () => chosen().flatMap(({ by, title }) => (known.includes(by) ? [] : [`“${title}”`]));
+  const pick = (file: File) => {
+    setOpened();
+    play(file);
+  };
   const choose = (pack: Pack) => {
-    if (waiting() && pack.files.length === 1) play(pack.files[0]);
+    if (waiting() && pack.files.length === 1) pick(pack.files[0]);
     else setOpened(pack.key);
   };
   return (
@@ -129,8 +133,8 @@ export function Saved() {
           <Show when={library()?.total}>, {amount(Number(library()?.free))} free</Show>
         </p>
       </Show>
-      <Show when={pack()}>
-        {(pack) => <Files pack={pack()} close={() => setOpened()} choose={waiting() ? play : undefined} />}
+      <Show when={tab() === "tones" && pack()}>
+        {(pack) => <Files pack={pack()} close={() => setOpened()} choose={waiting() ? pick : undefined} />}
       </Show>
     </>
   );

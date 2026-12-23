@@ -9,6 +9,7 @@ import { neuralAmpModeler, response, responseReverb } from "./names";
 import { Narrow } from "./narrow";
 import { packs, without } from "./packs";
 import { Chip, Failed, Link, Missing, Numbers, Photo, Row } from "./parts";
+import { reason } from "./problems";
 import { showNamed } from "./search";
 import { act, say } from "./state";
 import {
@@ -17,18 +18,18 @@ import {
   download,
   formats,
   glimpses,
-  offer,
   open,
-  play,
   saved,
   sort,
   trail,
   unplayable,
+  use,
   waiting,
 } from "./store";
 import {
   favorite,
   getTone,
+  lost,
   type Model,
   models,
   type Name,
@@ -70,6 +71,13 @@ const size = (tone: Tone, model: Model) =>
     : [tone.format === "nam" ? sort(model.architecture_version ?? "") : formats[tone.format]?.title, model.size]
         .filter((other) => other && other !== "custom")
         .join(" ");
+
+/** What a tap on a tone does while a place on the board waits for one. */
+export const Use = (properties: { busy?: boolean }) => (
+  <span class="use" classList={{ busy: properties.busy }} role={properties.busy ? "status" : undefined}>
+    {properties.busy ? (waiting() ? "Loading…" : "Saving…") : waiting()?.replace === undefined ? "Add" : "Replace"}
+  </span>
+);
 
 /** How much something sounds like what was asked for, and which model of its tone that is. */
 export const alike = (share: number, title: string, name: string) =>
@@ -172,7 +180,7 @@ export function Detail(properties: { id: number }) {
             </Missing>
           }
         >
-          <Failed text={tone.error.message} again={refetch} />
+          <Failed text={reason(tone.error, lost)} again={refetch} />
         </Show>
       </Show>
     </PageOver>
@@ -356,7 +364,7 @@ function Models(properties: { tone: Tone; found: (all: Model[]) => void; again: 
     for (const [index, model] of wanted.entries()) {
       if (index && !getting()) return;
       setGetting({ at: index + 1, of: wanted.length });
-      if (!(await download(tone(), model, false, () => !!getting()))) break;
+      if (!(await download(tone(), model, () => !!getting()))) break;
     }
     setGetting();
   };
@@ -415,7 +423,7 @@ function Models(properties: { tone: Tone; found: (all: Model[]) => void; again: 
           when={!list.error}
           fallback={
             <Failed
-              text={list.error.message}
+              text={reason(list.error, lost)}
               again={() => {
                 refetch();
                 properties.again();
@@ -443,36 +451,17 @@ function Models(properties: { tone: Tone; found: (all: Model[]) => void; again: 
 
 function One(properties: { tone: Tone; model: Model; about?: string }) {
   const model = () => properties.model;
-  const file = createMemo(() => saved(model().id));
-  const get = () => {
-    const known = file();
-    if (!known) return download(properties.tone, model());
-    return waiting() ? play(known) : offer("It is on the pedal.", `${known.folder}/${properties.tone.id}`);
-  };
+  const kept = () => !!saved(model().id);
   return (
     <Row
       title={without(properties.tone.title, model().name)}
       lines={[properties.about ?? false]}
-      open={formats[properties.tone.format]?.folder ? get : undefined}
+      open={formats[properties.tone.format]?.folder ? () => use(properties.tone, model()) : undefined}
       end={
-        <Show
-          when={!arriving().includes(model().id)}
-          fallback={
-            <small class="dim" role="status">
-              Saving…
-            </small>
-          }
-        >
-          <Show
-            when={waiting() || !file()}
-            fallback={
-              <span class="get kept" role="note" aria-label="On the pedal">
-                <Icon name="check" />
-              </span>
-            }
-          >
-            <span class="get" classList={{ ready: !!waiting() }} role="note" aria-label={waiting() ? "Play" : "Save"}>
-              <Icon name={waiting() ? "play" : "download"} />
+        <Show when={!arriving().includes(model().id)} fallback={<Use busy />}>
+          <Show when={!waiting()} fallback={<Use />}>
+            <span class="get" classList={{ kept: kept() }} role="note" aria-label={kept() ? "On the pedal" : "Save"}>
+              <Icon name={kept() ? "check" : "download"} />
             </span>
           </Show>
         </Show>

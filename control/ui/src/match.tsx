@@ -7,9 +7,10 @@ import { pictured } from "./look";
 import { Files } from "./pack";
 import { lookUp, own as named, type Pack, player } from "./packs";
 import { Photo, Row } from "./parts";
+import { Problem, reason } from "./problems";
 import { library, say } from "./state";
 import { open, play, waiting } from "./store";
-import { alike, Near } from "./tone";
+import { alike, Near, Use } from "./tone";
 import { embed, embedding, type Similar, signedIn, similar } from "./tone3000";
 
 /** A sound file as TONE3000 wants it: mono, 48 kHz, 24 bits, up to a minute. */
@@ -17,7 +18,7 @@ async function recording(file: Blob) {
   const rate = 48000;
   const sound = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer());
   const count = Math.min(sound.length, 60 * rate);
-  if (count < 2 * rate) throw new Error("The recording must be at least two seconds long.");
+  if (count < 2 * rate) throw new Problem("The recording must be at least two seconds long.");
   const mono = new Float32Array(count);
   for (let channel = 0; channel < sound.numberOfChannels; channel++) {
     const from = sound.getChannelData(channel);
@@ -78,7 +79,7 @@ export function Match(properties: { close: () => void }) {
           .slice(0, 5),
       );
     } catch (thrown) {
-      say((thrown as Error).message);
+      say(reason(thrown, "This recording cannot be read. Choose another file."));
     }
     setBusy(false);
   };
@@ -123,7 +124,7 @@ export function Match(properties: { close: () => void }) {
                 picture={<Photo kind={player(file)} {...pictured(pack)} />}
                 title={pack.title}
                 lines={[alike(share, pack.title, named(file))]}
-                end={<Icon name={waiting() ? "play" : "next"} />}
+                end={<Show when={waiting()} fallback={<Icon name="next" />} children={<Use />} />}
                 open={() => {
                   if (!waiting()) return setOpened(pack);
                   properties.close();

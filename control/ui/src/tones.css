@@ -442,14 +442,22 @@
   border: 0;
 }
 
-.get.ready {
-  border: 0;
-  background: var(--text);
+.use {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--round);
+  background: var(--accent);
+  color: var(--ink);
+  font-size: var(--small);
+  font-weight: 600;
 }
 
-.row .get.ready .icon {
-  color: var(--background);
-  fill: currentColor;
+.use.busy {
+  background: var(--raised);
+  color: var(--text);
 }
 
 .row .kept .icon {

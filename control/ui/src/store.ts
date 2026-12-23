@@ -306,9 +306,6 @@ function fileName(tone: Tone, model: Model) {
   return bare(name) + (taken ? ` ${model.id}` : "") + end;
 }
 
-/** Says that a tone is there, and leads to where it can be played. */
-export const offer = (text: string, tone: string) => say(text, () => lead(tone), "Add it");
-
 const patience = 3 * 60_000;
 /**
  * Has the pedal get a file from TONE3000, and tells whether it did. A token that is not taken is renewed once. The
@@ -337,11 +334,11 @@ async function obtain(file: MessageInitShape<typeof FileSchema>, url: string, wa
   return false;
 }
 
-/** Has the pedal get a model from TONE3000, and plays it if the place that waited for it still does. */
-export async function download(tone: Tone, model: Model, now = true, wanted?: () => boolean) {
+const unreached = "The pedal could not get this tone. Check its Wi-Fi and try again.";
+/** Has the pedal get a model from TONE3000, and tells whether it did. */
+export async function download(tone: Tone, model: Model, wanted?: () => boolean) {
   const folder = formats[tone.format]?.folder;
   if (!folder) return say(unplayable(tone));
-  const where = waiting();
   await partNow(); // it may be the same file
   if (!wifiState()?.name && !(await new Promise<boolean>((done) => setJoining({ done })))) return;
   if (arriving().includes(model.id)) return;
@@ -366,13 +363,21 @@ export async function download(tone: Tone, model: Model, now = true, wanted?: ()
   let done = false;
   await act(async () => {
     done = await obtain(file, model.model_url, wanted);
-  });
+  }, unreached);
+  if (done) await until(library, () => saved(model.id));
   setArriving(arriving().filter((id) => id !== model.id));
   if (done && tone.is_favorite) prefer(`${folder}/${tone.id}`);
-  if (!done || !now) return done;
-  if (where && where === waiting()) await play(saved(model.id) ?? { ...file, size: 0 });
-  else offer("Now on the pedal.", `${folder}/${tone.id}`);
   return done;
+}
+/** Puts a model on the board, if a place there still waits for it, or offers to. The pedal gets it first. */
+export async function use(tone: Tone, model: Model) {
+  const where = waiting();
+  const there = saved(model.id);
+  if (!there && !(await download(tone, model))) return;
+  const file = there ?? saved(model.id);
+  if (!file) return;
+  if (where && where === waiting()) return play(file);
+  say(there ? "It is on the pedal." : "Now on the pedal.", () => place(file), "Add to the board");
 }
 
 /** Gets a file that the pedal has once more, such as after its creator changed it. */
@@ -382,21 +387,18 @@ export const again = (file: File) =>
     const model = await getModel(file.source.model);
     await obtain(file, model.model_url);
     say(`“${file.name}” is up to date.`);
-  });
+  }, unreached);
 
 type Playable = Parameters<typeof player>[0] & { name: string };
 
-/** Plays a file in the place that waits for it. In place of a block, its page opens again. */
-export async function play(file: Playable) {
-  const where = waiting();
-  if (!where) return;
+/** Puts a file on the board, in the place that waits for one or where players put such a thing. The board shows it. */
+export async function place(file: Playable, where: Where = {}) {
   setWaiting();
-  if (await add(player(file), where, file.name, undefined, shelf(file))) setTab("board");
-}
-
-/** Puts a file on the board, where players put such a thing. */
-export function place(file: Playable) {
-  setEditing(false);
+  setPicking();
+  if (where.replace === undefined) setEditing(false);
+  else setChosen(where.replace);
   setTab("board");
-  return add(player(file), {}, file.name, undefined, shelf(file));
+  const block = await add(player(file), where, file.name, undefined, shelf(file));
+  if (block) seek({ id: block.id });
 }
+export const play = (file: Playable) => place(file, waiting());
