@@ -1,6 +1,10 @@
 package effect
 
-import "math"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	registerSpace("reverse-reverb", "Reverse Reverb", "Swells up backwards into each note", -5.4, newReverseReverb,
@@ -36,6 +40,10 @@ func (s *reverseReverb) play(left, right, knobs []float32, context *Context) {
 	s.echoes.write(left, right, again(knobs[4]/90, seconds*Rate, 14))
 	// the steeper it is, the fewer echoes make up the sound
 	swell, loud := rising(knobs[2]), 1.3*float32(math.Sqrt(float64(0.2+knobs[2]/40)))
-	s.echoes.play(left, right, func(at float32) float32 { return loud * swell(at) })
+	// barely smeared, they come in six throbs
+	s.echoes.play(left, right, func(at float32) float32 {
+		throb := max(1.6*signal.Sine(6*at-0.25), 0)
+		return loud * swell(at) * blend(throb, 1, min(knobs[3]/60, 1))
+	})
 	s.last.play(left, right, 0.0085*knobs[3], 14)
 }
