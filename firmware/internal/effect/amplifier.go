@@ -2,6 +2,7 @@ package effect
 
 import (
 	"math"
+	"math/cmplx"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
@@ -20,7 +21,7 @@ type amplifierCircuit struct {
 	voice        [3]float32       // what it makes of the lows, the middles and the highs, in dB
 	middle       float32          // Hz of the middles
 	face         [4]amplifierBell // what no knob takes from it
-	clean        float32          // how much of what the filters before the tubes add comes out behind them
+	clean        bool             // whether what the filters before the tubes add comes out in full
 	trim         float32          // in dB, to be as loud as the guitar
 	set          func(amplifier *amplifier, knobs []float32) amplifierSettings
 }
@@ -58,14 +59,13 @@ type amplifier struct {
 	ready        bool
 	knobs        [12]float32
 	front        [4]section  // before the tubes, for those that aim them
-	back         [10]section // after the power amp: the equalizer, the presence, the face and the master
+	back         [14]section // after the power amp: the equalizer, the presence, the face, the master and the sliders
 	treble       signal.OnePole
 	gain, bright signal.Smooth
 	over         signal.Quad
 	stages       []tubeStage
 	pots         [3]float32 // treble, middle, bass, from 0 to 1
-	heard        [len(guitarBands)]float32
-	eased        float32 // in dB, for what the filters add
+	even         evenness
 	tone         toneStack
 	power        powerAmplifier
 	transformer  signal.OnePole
@@ -84,10 +84,6 @@ func newAmplifier(circuit *amplifierCircuit) *amplifier {
 	amplifier.transformer.Tune(circuit.low)
 	amplifier.width.Tune(circuit.high, math.Sqrt2/2)
 	amplifier.load.Tune(circuit.resonance, 1.2)
-	for i, band := range guitarBands {
-		ratio := band.frequency / circuit.high
-		amplifier.heard[i] = band.power / (1 + ratio*ratio*ratio*ratio)
-	}
 	for i, bell := range circuit.face {
 		if bell.gain != 0 {
 			amplifier.back[4+i].aim(signal.Bell, bell.frequency, bell.quality, bell.gain)
@@ -128,23 +124,17 @@ func (a *amplifier) master(value, least, most float32) float32 {
 func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 	// the knobs glide, by the block, since what one adds here another takes away
 	// there; the gains follow them by the frame
-	knobs, turned := a.knobs[:len(wanted)], !a.ready
+	knobs := a.knobs[:len(wanted)]
 	for i, v := range wanted {
 		if away := v - knobs[i]; a.ready && (away > 1e-3 || away < -1e-3) {
 			knobs[i] += min(0.0005*float32(len(samples)), 1) * away
-			turned = true
 		} else {
 			knobs[i] = v
 		}
 	}
 	settings := a.set(a, knobs)
-	if turned || gliding(a.front[:]) || gliding(a.back[:]) {
-		a.eased = -a.louder(a.back[:], nil)
-		if a.clean > 0 {
-			a.eased -= a.clean * a.louder(a.front[:], a.stack)
-		}
-	}
-	level := signal.Gain(settings.level + a.eased + a.trim)
+	a.even.follow(a, a.back[:])
+	level := signal.Gain(settings.level + a.even.level + a.trim)
 	if !a.ready {
 		a.ready = true
 		a.gain.Value, a.bright.Value, a.depth.Value, a.level.Value = settings.gain, settings.bright, settings.depth, level
@@ -178,28 +168,65 @@ func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 }
 
 // guitarBands is how much of a guitar through tubes an ear hears around each frequency.
-var guitarBands = [...]struct{ frequency, power float32 }{{90, 0.7}, {180, 0.8}, {360, 1}, {720, 0.3}, {1400, 0.25}, {2800, 0.25}, {5600, 0.08}}
+var guitarBands = [...]struct{ frequency, power float32 }{{90, 0.7}, {180, 0.8}, {360, 1}, {720, 0.25}, {1400, 0.12}, {2800, 0.25}, {5600, 0.02}}
 
-// louder is how much louder filters, and the tone controls if there are any, make a
-// guitar, in dB, so that a knob for the tone is none for the volume.
-func (a *amplifier) louder(sections []section, stack *stackParts) float32 {
-	var before, after float32
-	for i, band := range guitarBands {
-		angle := 2 * math.Pi * float64(band.frequency)
-		turn := complex(math.Cos(angle/Rate), math.Sin(angle/Rate))
-		answer := complex128(1)
-		for j := range sections {
-			if sections[j].ready {
-				answer *= signal.Answer(turn, []signal.Section{sections[j].Section})
-			}
-		}
-		if stack != nil {
-			answer *= stack.answer(a.pots, angle)
-		}
-		before += a.heard[i]
-		after += a.heard[i] * float32(real(answer)*real(answer)+imag(answer)*imag(answer))
+// evenness makes up for what filters add to a guitar, so that a knob for the tone is none
+// for the volume.
+type evenness struct {
+	ready       bool
+	bands       [len(guitarBands)]float32
+	band, stale int     // the next, and how many are out of date
+	level       float32 // in dB
+}
+
+// follow weighs one band in every block while the filters before the tubes of an amp or
+// those behind them glide, and all of them at first.
+func (e *evenness) follow(amplifier *amplifier, behind []section) {
+	count := 1
+	if !e.ready {
+		count, e.stale = len(e.bands), len(e.bands)
+		e.ready = true
+	} else if gliding(amplifier.front[:]) || gliding(behind) {
+		e.stale = len(e.bands)
 	}
-	return decibels(after/before) / 2
+	if e.stale == 0 {
+		return
+	}
+	for range count {
+		e.bands[e.band] = amplifier.heard(behind, e.band)
+		e.band = (e.band + 1) % len(e.bands)
+		e.stale--
+	}
+	var sum float32
+	for _, power := range e.bands {
+		sum += power
+	}
+	e.level = -decibels(sum) / 2
+}
+
+// heard is how loud a band comes out behind the filters.
+func (a *amplifier) heard(behind []section, band int) float32 {
+	frequency := float64(guitarBands[band].frequency)
+	first, last := answer(a.front[:], frequency), answer(behind, frequency)
+	if a.stack != nil {
+		first *= a.stack.answer(a.pots, frequency)
+	}
+	if a.clean {
+		first *= first
+	}
+	speaker := math.Pow(frequency/float64(a.high), 4)
+	return guitarBands[band].power * float32(first*last*last/(1+speaker))
+}
+
+// answer is how large sections make a steady wave.
+func answer(sections []section, frequency float64) float64 {
+	turn, whole := cmplx.Rect(1, 2*math.Pi*frequency/Rate), complex128(1)
+	for i := range sections {
+		if sections[i].ready {
+			whole *= signal.Answer(turn, []signal.Section{sections[i].Section})
+		}
+	}
+	return cmplx.Abs(whole)
 }
 
 func gliding(sections []section) bool {
@@ -213,7 +240,7 @@ func gliding(sections []section) bool {
 
 // runSections runs a block through those that are aimed.
 func runSections(all []section, samples []float32) {
-	var ready [10]*section
+	var ready [14]*section
 	count := 0
 	for i := range all {
 		if all[i].ready {
@@ -300,7 +327,7 @@ func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 			biased, rest = bias, bias/float32(math.Sqrt(float64(1+bias*bias)))
 		}
 		drive *= weak // it bends the sooner, the less there is
-		gap := w.gap.Next(settings.gap) + 0.02*(weak-1)
+		gap := w.gap.Next(settings.gap)
 		var sum float32
 		for j := i; j < i+4; j++ {
 			x := buffer[j]

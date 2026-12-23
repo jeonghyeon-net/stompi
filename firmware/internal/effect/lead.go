@@ -17,16 +17,16 @@ var leadAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 30, high: 14000, up: 1.2, down: 1.8, cathode: 0.5, below: 100},
 		{gain: 80, low: 90, high: 7000, up: 1, down: 1.5, cathode: 0.6, below: 200},
-		{gain: 20, low: 90, high: 7000, up: 1, down: 1.5, cathode: 0.5, below: 200},
+		{gain: 30, low: 90, high: 7000, up: 1, down: 1.5, cathode: 0.5, below: 200},
 		{gain: 2, low: 40, high: 10000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.01, recover: 0.12, low: 50, high: 3200, resonance: 95, voice: [3]float32{-10, 2.5, 2.5}, middle: 250, trim: -20.9,
-	face: [4]amplifierBell{{130, 1.2, 5.5}, {300, 1.5, -4.5}, {600, 0.5, 8}, {2400, 1.5, -7}},
+	sag: 0.01, recover: 0.12, low: 50, high: 3200, resonance: 95, voice: [3]float32{-10, 2.5, 2.5}, middle: 250, trim: -23.3,
+	face: [4]amplifierBell{{130, 1.2, 6}, {300, 1.5, -5}, {600, 0.5, 8}, {2400, 1.5, -7}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		amplifier.presence(0.3*(knobs[5]-35) + 6*knobs[1])
-		return amplifierSettings{gain: taper(knobs[0], -16, 24), bright: knobs[1] * taper(knobs[0], -4, 32), corner: 1500, drive: amplifier.master(knobs[6], -18, 16),
-			sag: 0.24, depth: 0.8, level: knobs[7] + levelled(knobs[0], 7.1, 0.2) + levelled(knobs[6], 13.5, -2.9)}
+		return amplifierSettings{gain: taper(knobs[0], -42, 32.2), bright: knobs[1] * taper(knobs[0], -4, 32), corner: 1500, drive: amplifier.master(knobs[6], -18, 16),
+			sag: 0.24, depth: 0.8, level: knobs[7] + levelled(knobs[0], 6.0, 1.4) + levelled(knobs[6], 13.4, -2.2)}
 	},
 }

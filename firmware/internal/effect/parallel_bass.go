@@ -19,10 +19,11 @@ func init() {
 // as each other, and the rest goes through a high gain amp and beside it.
 type parallelBass struct {
 	drive
-	gritty                      *amplifier
-	bass, lower, higher, treble section
-	steady                      detector
-	hold, dry                   ease
+	gritty    *amplifier
+	tone      [4]section
+	even      evenness
+	steady    detector
+	hold, dry ease
 }
 
 func newParallelBass() Block { return &parallelBass{gritty: newAmplifier(&grittyAmplifier)} }
@@ -33,8 +34,8 @@ var grittyAmplifier = amplifierCircuit{
 		{gain: 5, low: 80, high: 8000, up: 1, down: 1.4, cathode: 0.4, below: 150},
 		{gain: 4, low: 60, high: 8000, up: 1, down: 1.1},
 	},
-	sag: 0.005, recover: 0.05, low: 20, high: 2600, resonance: 100, trim: -23.0,
-	face: [4]amplifierBell{{170, 0.7, 10}, {590, 1.3, -10}, {1600, 1.5, 5.5}, {1800, 1.5, 5.5}},
+	sag: 0.005, recover: 0.05, low: 20, high: 2600, resonance: 100, trim: -16.1,
+	face: [4]amplifierBell{{130, 0.5, 10}, {610, 1.1, -10}, {1700, 1.5, 4.5}, {1800, 1.5, 3.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.back[0].aim(signal.HighPass, 700, 0.7071, 0)
 		return amplifierSettings{gain: taper(knobs[0], -16, 28), drive: 1.5}
@@ -42,18 +43,19 @@ var grittyAmplifier = amplifierCircuit{
 }
 
 func (p *parallelBass) Process(samples, knobs []float32, context *Context) {
-	p.bass.aim(signal.LowShelf, 100, 0.7071, 0.36*(knobs[4]-50))
-	p.lower.aim(signal.Bell, 400, 0.8, 0.24*(knobs[5]-50))
-	p.higher.aim(signal.Bell, 1500, 0.8, 0.24*(knobs[6]-50))
-	p.treble.aim(signal.HighShelf, 3500, 0.7071, 0.36*(knobs[7]-50))
+	p.tone[0].aim(signal.LowShelf, 100, 0.7071, 0.36*(knobs[4]-50))
+	p.tone[1].aim(signal.Bell, 400, 0.8, 0.2*(knobs[5]-50))
+	p.tone[2].aim(signal.Bell, 1500, 0.8, 0.2*(knobs[6]-50))
+	p.tone[3].aim(signal.HighShelf, 3500, 0.7071, 0.36*(knobs[7]-50))
+	p.even.follow(p.gritty, p.tone[:])
 	p.part(samples, []float32{0, knobs[2], 0})
 	p.gritty.Process(samples, knobs[:1], context)
 	attack, release := pace(2), pace(200)
-	level := signal.Gain(knobs[8])
+	level := signal.Gain(knobs[8] + p.even.level)
 	for i, v := range samples {
 		dry := p.dry.next(1 - knobs[1]/100)
 		low := pressed(p.low[i], &p.steady, p.hold.next(knobs[3]/100), attack, release)
 		samples[i] = p.level.Next(level) * (low + dry*p.high[i] - (1-dry)*v)
 	}
-	filtered(samples, &p.bass, &p.lower, &p.higher, &p.treble)
+	runSections(p.tone[:], samples)
 }

@@ -3,7 +3,10 @@ package effect
 import (
 	"math"
 	"math/cmplx"
+	"slices"
 	"testing"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // gains are the knobs that drive each built-in amp.
@@ -110,19 +113,17 @@ func harmonicsOf(kind *Kind, frequency, amplitude float64, values map[string]flo
 // Every amp is a little louder than the guitar, alone and into the cabinet. It is
 // clean with its gain down and breaks up with it all the way up.
 func TestAmplifiers(t *testing.T) {
-	in := recorded(guitar(4, 82.4, 110, 146.8, 196, 246.9, 329.6))
-	for i, louder := 0, float32(0.05/rootMeanSquare(in)); i < len(in); i++ {
-		in[i] *= louder // as a real one is
-	}
+	in := strummed(2, 1)
 	cabinet := Find("speaker-cabinet")
+	dry := play(cabinet.New(), cabinet, in, nil)
 	for name := range gains {
 		kind := Find(name)
 		out := play(kind.New(), kind, in, nil)
-		alone := 20 * math.Log10(rootMeanSquare(out)/rootMeanSquare(in))
-		both := 20 * math.Log10(rootMeanSquare(play(cabinet.New(), cabinet, out, nil))/rootMeanSquare(in))
+		alone := 20 * math.Log10(louderHalf(out)/louderHalf(in))
+		both := 20 * math.Log10(louderHalf(play(cabinet.New(), cabinet, out, nil))/louderHalf(dry))
 		clean, dirty := harmonicsOf(kind, 220, 0.1, driven(name, 0)), harmonicsOf(kind, 220, 0.1, driven(name, 100))
 		t.Logf("%-8s %5.1f dB, into the cabinet %5.1f; harmonics %6.1f to %5.1f dB", name, alone, both, clean, dirty)
-		if math.Abs(alone-1) > 6 || math.Abs(both-4) > 8 {
+		if math.Abs(alone-1) > 3.5 || math.Abs(both) > 5 {
 			t.Errorf("%s is %.1f dB louder than the guitar, and %.1f dB into the cabinet", name, alone, both)
 		}
 		if clean > -18 || dirty < -26 {
@@ -216,25 +217,148 @@ func TestAmplifierClicks(t *testing.T) {
 	}
 }
 
-// The supply of the tweed amp sags under a loud note, and comes back.
+// strummed is a chord struck again and again, as loud as a real guitar and with as much in
+// every octave.
+func strummed(seconds, every float64) []float32 {
+	in := make([]float32, int(seconds*Rate))
+	for i, frequency := range []float64{82.4, 110, 123.5, 164.8, 207.7, 246.9, 329.6} {
+		for n := range int(every * Rate) {
+			time, sum := float64(n)/Rate, 0.0
+			for overtone := 1.0; overtone < 40 && overtone*frequency < 9000; overtone++ {
+				sum += math.Pow(overtone, -0.8) * math.Exp(-time*(1+overtone/2)) * math.Sin(2*math.Pi*overtone*frequency*time)
+			}
+			for at := n + i*Rate/200; at < len(in); at += int(every * Rate) {
+				in[at] += float32(sum * min(1, time*1000))
+			}
+		}
+	}
+	louder := float32(0.055 / louderHalf(in))
+	for i := range in {
+		in[i] *= louder
+	}
+	return in
+}
+
+// louderHalf is the level of the louder half of a sound, in tenths of a second.
+func louderHalf(samples []float32) float64 {
+	var levels []float64
+	for part := range slices.Chunk(samples, Rate/10) {
+		levels = append(levels, rootMeanSquare(part))
+	}
+	slices.Sort(levels)
+	var sum mean
+	for _, level := range levels[len(levels)/2:] {
+		sum.add(level * level)
+	}
+	return math.Sqrt(sum.value())
+}
+
+// A knob of an amp changes its tone and its feel, and hardly its volume, and drives none into
+// the limiter.
+func TestAmplifiersStayAsLoud(t *testing.T) {
+	in := strummed(2, 0.5)
+	for name := range gains {
+		kind := Find(name)
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for i, parameter := range kind.Parameters {
+				if parameter.Name == "level" {
+					continue
+				}
+				steps := 5
+				if len(parameter.Choices) > 0 {
+					steps = len(parameter.Choices)
+				}
+				least, most, highest := math.Inf(1), math.Inf(-1), 0.0
+				for step := range steps {
+					part := float32(step) / float32(steps-1)
+					value := parameter.Min + part*(parameter.Max-parameter.Min)
+					if parameter.Log {
+						value = parameter.Min * float32(math.Pow(float64(parameter.Max/parameter.Min), float64(part)))
+					}
+					out := play(kind.New(), kind, in, func(_ int, knobs []float32) { knobs[i] = value })
+					loud := 20 * math.Log10(louderHalf(out))
+					least, most, highest = min(least, loud), max(most, loud), max(highest, peak(out))
+				}
+				t.Logf("%-16s %4.1f dB, peaks at %5.1f dB", parameter.Name, most-least, 20*math.Log10(highest))
+				if most-least > 8 {
+					t.Errorf("%s makes it %.1f dB louder", parameter.Name, most-least)
+				}
+				if highest > 0.89 {
+					t.Errorf("%s drives it to a peak of %.2f", parameter.Name, highest)
+				}
+			}
+		})
+	}
+}
+
+// An amp keeps the body of a chord, however bright it is.
+func TestAmplifiersKeepTheBody(t *testing.T) {
+	in := strummed(2, 1)
+	body := func(samples []float32) float64 {
+		low, filter := slices.Clone(samples), section{}
+		filter.aim(signal.LowPass, 280, 0.7071, 0)
+		filtered(low, &filter)
+		return 20 * math.Log10(rootMeanSquare(low)/rootMeanSquare(samples))
+	}
+	for name := range gains {
+		kind := Find(name)
+		if lost := body(in) - body(play(kind.New(), kind, in, nil)); lost > 8 {
+			t.Errorf("%s takes %.1f dB of the lows", name, lost)
+		}
+	}
+}
+
+// decline is how far a chord falls from its attack to a while later, in dB.
+func decline(samples []float32, start, end float64) float64 {
+	level := func(from, length float64) float64 {
+		return 20 * math.Log10(rootMeanSquare(samples[int(from*Rate):int((from+length)*Rate)]))
+	}
+	return level(start, 0.05) - level(end, 0.2)
+}
+
+// A chord sings on in the lead amp, longer than in any other for the guitar.
+func TestLeadSustains(t *testing.T) {
+	in := strummed(3, 3)
+	falls := map[string]float64{}
+	for _, name := range []string{"lead", "smooth-lead", "graphic-lead", "hard-rock", "modern", "dry", "scooped", "crunch", "fuzzy", "doom"} {
+		kind := Find(name)
+		falls[name] = decline(play(kind.New(), kind, in, nil), 0.02, 2)
+		t.Logf("%-14s falls by %5.1f dB in 2 s, of %.1f dB", name, falls[name], decline(in, 0.02, 2))
+	}
+	for name, fall := range falls {
+		if fall < falls["lead"] {
+			t.Errorf("%s sustains longer: a chord falls by %.1f dB, and by %.1f dB in the lead amp", name, fall, falls["lead"])
+		}
+	}
+	if falls["lead"] > 3 {
+		t.Errorf("a chord falls by %.1f dB", falls["lead"])
+	}
+}
+
+// The supply of an amp sags under a hard chord and comes back while it rings, the more the
+// further its knob is up, and not at all with the knob down.
 func TestSag(t *testing.T) {
-	kind := Find("tweed")
-	in := sine(220, 0.02, 2*Rate)
-	for i := Rate / 2; i < Rate; i++ {
-		in[i] *= 20
-	}
-	out := play(kind.New(), kind, in, with(kind, map[string]float32{"sag": 100}))
-	level := func(from float64) float64 {
-		n := int(from * Rate)
-		return 20 * math.Log10(rootMeanSquare(out[n:n+Rate/50]))
-	}
-	if d := level(0.505) - level(0.9); d < 2 {
-		t.Errorf("a loud note falls by only %.1f dB", d)
-	}
-	if d := level(0.4) - level(1.02); d < 3 {
-		t.Errorf("after it a quiet one is only %.1f dB down", d)
-	}
-	if d := level(0.4) - level(1.9); math.Abs(d) > 1.5 {
-		t.Errorf("and it stays %.1f dB down", d)
+	in := strummed(3, 3)
+	for _, name := range []string{"tweed", "black-panel", "vintage", "flip-top"} {
+		kind := Find(name)
+		var attacks, swells []float64
+		for _, sag := range []float32{0, 25, 50, 75, 100} {
+			out := play(kind.New(), kind, in, with(kind, map[string]float32{"sag": sag}))
+			attacks = append(attacks, decline(out, 0.02, 0.15))
+			swells = append(swells, decline(out, 0.15, 0.9))
+			t.Logf("%-12s %3v: an attack falls by %4.1f dB, and the note then by %5.1f dB", name, sag, attacks[len(attacks)-1], swells[len(swells)-1])
+		}
+		for i := range 4 {
+			if swells[i]-swells[i+1] < 1 {
+				t.Errorf("%s: between %d and %d a note swells by only %.1f dB more", name, 25*i, 25*i+25, swells[i]-swells[i+1])
+			}
+		}
+		if swells[0] < 2 || swells[4] > -5 {
+			t.Errorf("%s: a note falls by %.1f dB with the knob down, and by %.1f dB with it up", name, swells[0], swells[4])
+		}
+		if attacks[4]-attacks[0] < 3 {
+			t.Errorf("%s: the knob squashes an attack by only %.1f dB", name, attacks[4]-attacks[0])
+		}
 	}
 }

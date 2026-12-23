@@ -22,7 +22,7 @@ var fuzzyAmplifier = amplifierCircuit{
 		{gain: 5, low: 20, high: 6000, up: 0.6, down: 1.5, cathode: 0.1, below: 60, charge: 6},
 		{gain: 2, low: 30, high: 8000, up: 1, down: 1},
 	},
-	sag: 0.012, recover: 0.15, low: 50, high: 2600, resonance: 95, voice: [3]float32{-10, -4.5, -1}, middle: 910, trim: -20.6,
+	sag: 0.012, recover: 0.15, low: 50, high: 2600, resonance: 95, voice: [3]float32{-10, -4.5, -1}, middle: 910, trim: -15.1,
 	face: [4]amplifierBell{{260, 0.7, 5}, {320, 0.9, 5.5}, {2100, 0.9, 7}, {3700, 1.5, 8}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, knobs[1], 0.5, 0)
@@ -30,6 +30,6 @@ var fuzzyAmplifier = amplifierCircuit{
 		amplifier.equalizer(knobs[2], 50, knobs[3])
 		amplifier.presence(0.2 * (knobs[3] - 50))
 		return amplifierSettings{gain: taper(knobs[0], -26, 24), corner: 1000, drive: amplifier.master(knobs[4], -14, 18),
-			bias: 0.2, sag: 0.38, depth: 1, level: knobs[5] + levelled(knobs[0], 12.8, -0.3) + levelled(knobs[4], 11.3, -1.8)}
+			bias: 0.2, sag: 0.38, depth: 1, level: knobs[5] + levelled(knobs[0], 14.7, -1.3) + levelled(knobs[4], 12.5, -2.0)}
 	},
 }

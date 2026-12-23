@@ -87,7 +87,7 @@ func (s *section) glide(frames int) {
 // filtered runs a block through sections, whose curves go on in a straight line
 // for at most a slab.
 func filtered(samples []float32, sections ...*section) {
-	var all [12]*signal.Section
+	var all [14]*signal.Section
 	for i, section := range sections {
 		all[i] = &section.Section
 	}

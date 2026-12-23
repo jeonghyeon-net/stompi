@@ -25,7 +25,7 @@ var modernAmplifier = amplifierCircuit{
 		{gain: 4, low: 30, high: 14000, up: 1.2, down: 1.2},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 47e3, 500e-12, 20e-9, 20e-9}, after: 3,
-	sag: 0.005, recover: 0.05, low: 45, high: 3100, resonance: 85, voice: [3]float32{2, -6, -4}, middle: 310, trim: -20.8,
+	sag: 0.005, recover: 0.05, low: 45, high: 3100, resonance: 85, voice: [3]float32{2, -6, -4}, middle: 310, trim: -19.5,
 	face: [4]amplifierBell{{86, 1.5, 8.5}, {660, 1.1, 5}, {1100, 1.5, 5.5}, {4100, 1.5, 9}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, knobs[1], 0.7071, 0)
@@ -34,6 +34,6 @@ var modernAmplifier = amplifierCircuit{
 		amplifier.presence(0.3 * (knobs[5] - 50))
 		gain := taper(knobs[0], -18, 30)
 		return amplifierSettings{gain: gain, bright: 0.4 * gain, corner: 1000, drive: amplifier.master(knobs[7], -16, 18),
-			sag: 0.05, depth: 8 * knobs[6] * knobs[6] / 1e4, level: knobs[8] + levelled(knobs[0], 5.2, 0.5) + levelled(knobs[7], 10.0, -6.5)}
+			sag: 0.05, depth: 8 * knobs[6] * knobs[6] / 1e4, level: knobs[8] - 4*knobs[6]*knobs[6]/1e4 + levelled(knobs[0], 2.3, 0.3) + levelled(knobs[7], 12.1, -3.7)}
 	},
 }
