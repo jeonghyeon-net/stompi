@@ -16,7 +16,7 @@ func init() {
 			percentKnob("depth", "Depth", 0, 60),
 			percentKnob("center", "Center", 0, 45),
 			percentKnob("sides", "Sides", 0, 65),
-			percentKnob("gloss", "Gloss", 0, 25),
+			percentKnob("gloss", "Gloss", 0, 35),
 			percentKnob("dry", "Dry", 0, 25),
 		}})
 }
@@ -24,7 +24,7 @@ func init() {
 // studioChorus is the chorus of the racks of the eighties: three delays, on the
 // left, in the middle and on the right, each with a sweep of its own, on which it
 // also drifts from one side to the other: in either output they come and go one
-// after another. Gloss lifts the highs of the voices.
+// after another, but together they stay as loud. Gloss lifts the highs of the voices.
 type studioChorus struct {
 	oscillator oscillator
 	knobs      eased
@@ -32,11 +32,13 @@ type studioChorus struct {
 	voices     [3]struct {
 		slow signal.Oscillator
 		at   slide
+		now  [2]float32 // how loud it is on each side, against the others
 		gain [2]slide
 		low  signal.OnePole
 	}
-	split      [2]signal.StateVariable
-	dry, gloss slide
+	split [2]signal.StateVariable
+	dry   [2]slide
+	gloss slide
 }
 
 func newStudioChorus() *studioChorus {
@@ -66,23 +68,30 @@ func (c *studioChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 		swing := depth * min(0.0085, 0.009/rate) * Rate
 		center, sides, dry := 2.2*smoothed[3]/100, 1.5*smoothed[4]/100, 0.01*smoothed[6]*(0.6+0.029*smoothed[6])
 		gloss := 0.01 * smoothed[5] * (4 + 0.02*smoothed[5])
-		// as loud whichever of them one hears
-		level := 1.05 / float32(math.Sqrt(float64((0.3+center*center+sides*sides+dry*dry)*(1+0.12*gloss*gloss))))
+		powers := [2]float32{0.3 + dry*dry, 0.3 + dry*dry}
 		for v := range c.voices {
 			voice := &c.voices[v]
 			own := voice.slow.Next(studioRates[v] * rate * float32(count))
 			voice.at.to(studioTimes[v]*Rate/1000+swing*(0.6*signal.Sine(own)+0.4*signal.Sine(phase+float32(v)/3)), count)
-			loud := level * sides
+			loud := sides
 			if v == 1 {
-				loud = level * center
+				loud = center
 			}
 			for s := range voice.gain {
 				side := 2*float32(s) - 1
-				drift := min(1.4*depth, 1) * signal.Sine(own+0.25) * side
-				voice.gain[s].to(loud*(1+drift)*(1+side*0.5*float32(v-1)), count)
+				drift := min(2*depth, 1) * signal.Sine(own+0.25) * side
+				voice.now[s] = loud * (1 + drift) * (1 + side*0.5*float32(v-1))
+				powers[s] += voice.now[s] * voice.now[s]
 			}
 		}
-		c.dry.to(level*dry, count)
+		// as loud whichever of them one hears
+		for s, power := range powers {
+			level := 1.65 / float32(math.Sqrt(float64(power*(1+0.12*gloss*gloss))))
+			for v := range c.voices {
+				c.voices[v].gain[s].to(level*c.voices[v].now[s], count)
+			}
+			c.dry[s].to(level*dry, count)
+		}
 		c.gloss.to(gloss, count)
 		output := right[:count]
 		for i, a := range left[:count] {
@@ -93,9 +102,9 @@ func (c *studioChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 			second, _, high := c.split[1].Process(b)
 			b = -high
 			c.line[1].Write(b)
-			dry, gloss := c.dry.next(), c.gloss.next()
+			gloss := c.gloss.next()
 			// the lowest notes stay where they are
-			a, b = first+dry*a, second+dry*b
+			a, b = first+c.dry[0].next()*a, second+c.dry[1].next()*b
 			for v := range c.voices {
 				voice := &c.voices[v]
 				at := voice.at.next()

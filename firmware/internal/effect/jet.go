@@ -11,10 +11,10 @@ func init() {
 		About: "Two tapes that swallow the sound as they pass",
 		New:   func() Block { return wide(newJet()) },
 		Parameters: []Parameter{
-			sweepRate(0.02, 5, 0.3),
+			sweepRate(0.02, 5, 0.5),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 55),
-			{Name: "offset", Title: "Offset", Unit: "%", Min: 0, Max: 100, Default: 2},
+			percentKnob("depth", "Depth", 0, 60),
+			{Name: "offset", Title: "Offset", Unit: "%", Min: 0, Max: 100, Default: 1},
 			switchKnob("polarity", "Polarity", 1, "plus", "minus"),
 			toneKnob(14000),
 			spreadKnob(10),
@@ -41,7 +41,7 @@ type jet struct {
 }
 
 func newJet() *jet {
-	jet := &jet{oscillator: newOscillator(0.3)}
+	jet := &jet{oscillator: newOscillator(0.5)}
 	for s := range jet.sides {
 		jet.sides[s].line = signal.NewDelay(Rate / 50)
 		jet.sides[s].split.Tune(40)

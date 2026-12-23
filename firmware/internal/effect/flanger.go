@@ -63,6 +63,8 @@ func (f *flanger) ProcessStereo(left, right, knobs []float32, context *Context) 
 		feedback := smoothed[4] / 100
 		mix := smoothed[8] / 100
 		level := combLevel(mix, feedback) * (1 - 0.2*mix)
+		// so near to each other the lows of both add up
+		level *= 1 - 0.18*mix*(1-smoothed[6])*max(5.8-octave, 0)
 		dry, wet := level*(1-mix), level*mix*(1-2*smoothed[6])
 		// a full sweep spans three octaves each way, less when it is fast, which would bend the pitch
 		swing := 3 * smoothed[2] / 100 / float32(math.Sqrt(float64(max(f.oscillator.frequency.Value, 1))))

@@ -21,6 +21,9 @@ func (n *sweeping) aim(octave, feedback, mix float32, count int) {
 	n.gain.to(signal.AllpassGain(min(signal.Exp2(octave), 20000)), count)
 	n.feedback.to(feedback, count)
 	level := 1.1 * combLevel(mix, 0.8*feedback)
+	if feedback < 0 { // the peaks lie where a guitar is loudest
+		level *= 1 - 0.3*feedback*feedback*feedback*feedback
+	}
 	n.mix.to(level*(1-mix), level*mix, count)
 }
 

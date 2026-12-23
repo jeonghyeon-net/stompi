@@ -32,8 +32,10 @@ func init() {
 // Doppler effect, DAFx-02.
 type rotary struct {
 	knobs  eased
-	drive  [2]signal.Twice
-	gain   [2]mixer // before and after the drive
+	drive  [2]signal.Quad
+	gain   [2]mixer   // before and after the drive
+	power  [2]float32 // there, too
+	four   [4 * span]float32
 	split  [2]signal.StateVariable
 	rotors [2]struct { // the horn and the drum
 		signal.Oscillator
@@ -76,7 +78,10 @@ func (t *rotary) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		frequency := [3]float32{smoothed[1], smoothed[2], 0}[choice(knobs[0], 3)]
 		push := smoothed[7] / 100
 		drive := signal.Gain(36 * float32(math.Pow(float64(push), 0.4)))
-		level := 1.18 * makeup(drive)
+		// as loud as it came, however hard one plays
+		level := 1.18 * float32(math.Sqrt(float64((t.power[0]+1e-9)/(t.power[1]+1e-9*drive*drive))))
+		t.power[0] *= 1 - float32(count)/(0.4*Rate)
+		t.power[1] *= 1 - float32(count)/(0.4*Rate)
 		for i := range t.rotors {
 			rotor := &t.rotors[i]
 			to, pace := frequency*[2]float32{1, 0.86}[i], [2]float32{1, 0.25}[i]/(0.4*smoothed[3])
@@ -115,16 +120,18 @@ func (t *rotary) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			horn, drum := &t.rotors[0].sides[s], &t.rotors[1].sides[s]
 			gain := &t.gain[s]
 			gain.to(drive, level, count)
-			var doubled [2 * span]float32
-			for i := range samples {
-				samples[i] *= gain.dry.next()
-			}
-			t.drive[s].Up(doubled[:], samples)
-			for i, v := range doubled[:2*count] {
-				doubled[i] = signal.Tanh(v)
-			}
-			t.drive[s].Down(samples, doubled[:])
 			for i, v := range samples {
+				t.power[0] += v * v
+				samples[i] = v * gain.dry.next()
+			}
+			four := t.four[:4*count]
+			t.drive[s].Up(four, samples)
+			for i, v := range four {
+				four[i] = signal.Tanh(v)
+			}
+			t.drive[s].Down(samples, four)
+			for i, v := range samples {
+				t.power[1] += v * v
 				v *= gain.wet.next()
 				low, _, high := t.split[s].Process(v)
 				horn.line.Write(-high)

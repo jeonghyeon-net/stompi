@@ -126,6 +126,39 @@ func TestTubeTremoloGrowls(t *testing.T) {
 	}
 }
 
+// The crowd plays with the hand, wherever it is in its turn: the first tenth of the energy
+// of a pick comes at once, and little is left soon after the end of a short note.
+func TestWideChorusPlaysWithTheHand(t *testing.T) {
+	const turns = 16
+	energy := func(samples []float32) float64 {
+		return rootMeanSquare(samples) * rootMeanSquare(samples) * float64(len(samples))
+	}
+	note := sine(330, 0.3, Rate/8)
+	for mode := range 4 {
+		before, behind, whole := 0.0, math.Inf(-1), 0.0
+		for turn := range turns {
+			at := Rate + turn*Rate*2/turns
+			click, short := make([]float32, at+Rate/2), make([]float32, at+Rate/2)
+			click[at] = 0.5
+			copy(short[at:], note)
+			knobs := map[string]float32{"mode": float32(mode)}
+			left, _ := sidesOf(t, "dimension", click, click, Frames, knobs)
+			if part := energy(left[at:at+3*Rate/1000]) / energy(left[at:]); part < 0.1 {
+				t.Errorf("mode %d: only %.0f %% of a pick are there after 3 ms", mode+1, 100*part)
+			}
+			before += energy(left[at:at+Rate/50]) / turns
+			whole += energy(left[at:]) / turns
+			left, _ = sidesOf(t, "dimension", short, short, Frames, knobs)
+			end := at + len(note)
+			behind = max(behind, 10*math.Log10(energy(left[end+Rate*6/100:])/energy(left[at:end])))
+		}
+		t.Logf("mode %d: %.0f %% within 20 ms, and %.1f dB from 60 ms after a note on", mode+1, 100*before/whole, behind)
+		if before/whole < 0.7 || behind > -25 {
+			t.Errorf("mode %d: %.0f %% within 20 ms, and %.1f dB from 60 ms after a note on", mode+1, 100*before/whole, behind)
+		}
+	}
+}
+
 // sidesOf plays a sound through a new block and returns its two sides.
 func sidesOf(t *testing.T, name string, left, right []float32, size int, set map[string]float32) ([]float32, []float32) {
 	kind := Find(name)

@@ -49,13 +49,20 @@ func (t *tremolo) ProcessStereo(left, right, knobs []float32, context *Context) 
 	for len(left) > 0 {
 		count := min(len(left), span)
 		phase, smoothed := t.oscillator.span(frequency, count), t.knobs.span(knobs)
+		// the shorter the pulse, the louder
+		mode, short := choice(knobs[3], 6), 0.5-smoothed[4]/100
+		loud := 1 + 0.0055*smoothed[2]
+		if mode >= 4 {
+			loud *= 1 + 0.0033*smoothed[2]
+		}
+		loud *= 1 + 0.01*smoothed[2]*max(short*[6]float32{1, 0, 0, 1.3, -1.2, 1.2}[mode], 0)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &t.sides[s]
 			for j := range side.edge {
 				// the more the sides are apart, the later are the lows on each
 				at := bent(phase+float32(s)*smoothed[5]/200+float32(1-j)*smoothed[5]/400, smoothed[4]/100)
 				level := signal.Sine(at)
-				switch choice(knobs[3], 6) {
+				switch mode {
 				case 1:
 					level *= 2*float32(j) - 1
 				case 2:
@@ -76,9 +83,9 @@ func (t *tremolo) ProcessStereo(left, right, knobs []float32, context *Context) 
 					level = 2*(1-at)*(1-at)*(1-at) - 1
 				}
 				edge := &side.edge[j]
-				edge[0] += 0.2 * (level - edge[0])
+				edge[0] += 0.2 * (loud*swell(level, smoothed[2]/100) - edge[0])
 				edge[1] += 0.2 * (edge[0] - edge[1])
-				side.halves.gain[j].to((1+0.0055*smoothed[2])*swell(edge[1], smoothed[2]/100), count)
+				side.halves.gain[j].to(edge[1], count)
 			}
 			side.halves.process(samples, 800)
 		}
