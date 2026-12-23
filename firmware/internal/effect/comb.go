@@ -9,24 +9,25 @@ import (
 
 func init() {
 	register(&Kind{Name: "comb", Title: "Chord Resonator", Group: "filter",
-		About: "Strings that ring along in a chord you choose",
+		About: "A harp that strums a chord along with every stroke",
 		New:   func() Block { return wide(newComb()) },
 		Parameters: []Parameter{
 			switchKnob("note", "Note", 12, append(slices.Clone(noteNames), "as played")...),
 			switchKnob("octave", "Octave", 1, "low", "middle", "high"),
 			switchKnob("chord", "Chord", 2, "unison", "octaves", "fifths", "major", "minor", "fourths"),
 			switchKnob("shape", "Shape", 0, "full", "hollow"),
-			{Name: "decay", Title: "Decay", Unit: "s", Min: 0.1, Max: 10, Default: 2, Log: true},
-			frequencyKnob("damping", "Damping", 1200, 16000, 6000),
-			percentKnob("mix", "Mix", 0, 50),
+			{Name: "decay", Title: "Decay", Unit: "s", Min: 0.1, Max: 12, Default: 4, Log: true},
+			frequencyKnob("damping", "Damping", 1000, 16000, 9000),
+			percentKnob("mix", "Mix", 0, 70),
 		}})
 }
 
 // chords are the half steps of the four strings above the note.
 var chords = [6][4]float32{{0, 0.08, -0.08, 0}, {-12, 0, 12, 24}, {-12, 0, 7, 19}, {0, 4, 7, 16}, {0, 3, 7, 15}, {0, 5, 10, 15}}
 
-// comb plays the guitar into four tuned pipes of metal, which hum a chord:
-// comb filters whose feedback goes through a low pass. Hollow turns the feedback
+// comb plays the guitar into four tuned strings, which hum a chord: comb filters whose
+// feedback goes through a low pass. Every stroke also plucks them, one after the other
+// from the lowest, as after K. Karplus and A. Strong (1983), with a wave of noise. Hollow turns the feedback
 // over, which leaves the odd harmonics only, as in a pipe closed at one end.
 // The chord stands on a note of choice or on the one played, and then the pipes
 // of the last note ring on while others take the next.
@@ -35,9 +36,15 @@ type comb struct {
 	at      int // which of them the guitar plays into
 	picks   picks
 	melody  melody
-	before  float32 // the note it heard 10 ms ago
+	other   int // how often in a row it heard another note, every 10 ms
 	frames  int
 	low     signal.OnePole
+	struck  struck
+	loud    follower
+	waits   bool   // a stroke whose note is not known yet
+	strum   int    // frames since the strings were plucked
+	noise   drift
+	soft    signal.OnePole
 	wet, in signal.Smooth
 }
 
@@ -51,8 +58,10 @@ type pipes struct {
 }
 
 func newComb() *comb {
-	comb := &comb{wet: signal.Smooth{Value: 0.5}, melody: newMelody()}
+	comb := &comb{wet: signal.Smooth{Value: 0.7}, melody: newMelody(), struck: newStruck(), loud: newFollower(), strum: Rate, noise: drift{seed: 5}}
 	comb.low.Tune(60)
+	comb.soft.Tune(2500)
+	comb.loud.times(2, 150)
 	for i := range comb.pipes {
 		for j := range comb.pipes[i].strings {
 			comb.pipes[i].strings[j] = newResonator()
@@ -70,17 +79,23 @@ func cents(frequency float32) int {
 	return lowestRoot + (int(1200*octaves(frequency)+0.5)-lowestRoot+6000)%1200
 }
 
-// follow lets the other pipes take over once the guitar holds another note.
+// follow lets the other pipes take over once the guitar holds another note: soon after a
+// pick, but late in a chord that rings, whose strings are heard in turn.
 func (b *comb) follow() {
-	note := b.melody.note
-	if !b.melody.fresh && near(note, b.before, 0.01) {
-		root := cents(note)
-		if way := (root - b.pipes[b.at].root + 1200) % 1200; way > 40 && way < 1160 {
-			b.at = 1 - b.at
-			b.pipes[b.at].root = root
-		}
+	root := cents(b.melody.note)
+	way := (root - b.pipes[b.at].root + 1200) % 1200
+	if b.melody.fresh || way <= 40 || way >= 1160 {
+		b.other = 0
+		return
 	}
-	b.before = note
+	patience := 40
+	if b.melody.since < Rate/4 {
+		patience = 3
+	}
+	if b.other++; b.other > patience {
+		b.at, b.other = 1-b.at, 0
+		b.pipes[b.at].root = root
+	}
 }
 
 func (p *pipes) aim(knobs []float32) {
@@ -127,6 +142,16 @@ func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			}
 		}
 		_, x := b.low.Process(sample * b.in.Next(in))
+		level := b.loud.next(sample)
+		if b.struck.next(sample) == 0 {
+			b.waits = true
+		}
+		b.strum++
+		if b.waits && (note < 12 || b.struck.since > Rate/20 && b.other == 0 && !b.melody.fresh) {
+			b.waits, b.strum = false, 0
+		}
+		pluck, _ := b.soft.Process(2*b.noise.random() - 1)
+		pluck *= 2.5 * level
 		var out [2]float32
 		for j := range b.pipes {
 			pipes := &b.pipes[j]
@@ -141,8 +166,13 @@ func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			} else if pipes.rest = max(pipes.rest-1, 0); pipes.rest == 0 {
 				continue
 			}
+			level = curve(level)
 			for k := range pipes.strings {
-				out[k&1] += level * pipes.strings[k].next(into, pipes.sign)
+				in := into
+				if since := b.strum - k*Rate/40; j == b.at && since >= 0 && float32(since) < pipes.strings[k].period {
+					in += pluck
+				}
+				out[k&1] += level * pipes.strings[k].next(in, pipes.sign)
 			}
 		}
 		a, z := out[0]+0.3*out[1], out[1]+0.3*out[0]

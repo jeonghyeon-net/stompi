@@ -11,22 +11,25 @@ func init() {
 		About: "Gives an electric the body of an acoustic",
 		New:   func() Block { return newAcoustic() },
 		Parameters: []Parameter{
-			percentKnob("body", "Body", 0, 50),
+			percentKnob("body", "Body", 0, 75),
 			{Name: "size", Title: "Size", Unit: "%", Min: 40, Max: 200, Default: 100, Log: true},
-			percentKnob("scoop", "Scoop", 0, 50),
-			{Name: "top", Title: "Top", Unit: "dB", Min: -6, Max: 12, Default: 4},
-			percentKnob("enhance", "Enhance", 0, 35),
+			percentKnob("scoop", "Scoop", 0, 60),
+			{Name: "top", Title: "Top", Unit: "dB", Min: -12, Max: 15, Default: 7},
+			percentKnob("enhance", "Enhance", 0, 60),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
 
 // acoustic plays an electric guitar into a wooden body, with a glassy top and
 // the highs of a fresh string, which it makes from the ones below them, most
-// of all as the string is plucked.
+// of all as the string is plucked. Its strings die sooner than electric ones, since
+// the top takes from them what it sounds with: the more body, the sooner.
 type acoustic struct {
 	responses
 	follower
 	slow               signal.Envelope
+	struck             struck
+	gone               float32 // how far a note is turned down since, in dB
 	sides              [2]acousticSide
 	body, enhance, wet ease
 	woods              [2][MaxFrames]float32
@@ -76,7 +79,7 @@ var woodRecipe = &recipe{
 }
 
 func newAcoustic() *acoustic {
-	acoustic := &acoustic{follower: newFollower()}
+	acoustic := &acoustic{follower: newFollower(), struck: newStruck()}
 	acoustic.hold(&impulse{channels: [][]float32{wood()}}, woodRecipe)
 	acoustic.times(1, 60)
 	acoustic.slow.Times(0.03, 0.06)
@@ -103,13 +106,21 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		copy(woods[j], samples)
 	}
 	a.convolve(woods[:len(sides)]...)
+	down, up := pace(5), pace(0.5)
 	for i := range count {
 		heard := center(sides, i)
+		// 9 dB a second at most, and 12 in all
+		gone := 0.09 * knobs[0] * min(float32(a.struck.next(heard))/Rate, 1.3)
+		if gone < a.gone {
+			a.gone += up * (gone - a.gone)
+		} else {
+			a.gone += down * (gone - a.gone)
+		}
 		level := a.next(heard)
 		pluck := max(level-a.slow.Next(heard), 0) / (level + 0.001)
 		body := a.body.next(wooden)
-		a.enhanced[i], a.wets[i] = a.enhance.next(knobs[4]/100)*(3.2+4.8*pluck), a.wet.next(knobs[5]/100)
-		loud := 0.82 / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
+		a.enhanced[i], a.wets[i] = a.enhance.next(knobs[4]/100)*(2.3+3.5*pluck), a.wet.next(knobs[5]/100)
+		loud := 1.35 * fromDecibels(-a.gone) / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
 		for j, samples := range sides {
 			side := &a.sides[j]
 			_, side.high[i] = side.bright.Process(samples[i])
@@ -122,9 +133,8 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		side.low.aim(signal.HighPass, 90/size, 0.9, 0)
 		side.air.aim(signal.Bell, 102/size, 4, 0.08*knobs[0])
 		side.chest.aim(signal.Bell, 190/size, 2.5, 0.16*knobs[0])
-		side.scoop.aim(signal.Bell, 540/size, 0.8, -0.11*knobs[2])
-		side.top.aim(signal.HighShelf, 2500, 0.5, knobs[3])
-		filtered(mixed, &side.low, &side.air, &side.chest, &side.scoop, &side.top)
+		side.scoop.aim(signal.Bell, 540/size, 0.8, -0.17*knobs[2])
+		side.top.aim(signal.HighShelf, 2200, 0.5, knobs[3])
 		// the size of a wave has twice its pitch
 		side.over.Up(doubled, high)
 		for i, v := range doubled {
@@ -132,8 +142,12 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		}
 		side.over.Down(high, doubled)
 		side.glass.HighPass(high)
+		for i := range mixed {
+			mixed[i] += a.enhanced[i] * high[i]
+		}
+		filtered(mixed, &side.low, &side.air, &side.chest, &side.scoop, &side.top)
 		for i := range samples {
-			samples[i] = blend(samples[i], mixed[i]+a.enhanced[i]*high[i], a.wets[i])
+			samples[i] = blend(samples[i], mixed[i], a.wets[i])
 		}
 	}
 }

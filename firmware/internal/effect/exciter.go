@@ -38,7 +38,7 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 	e.to.aim(knobs[3])
 	release, slow, smooth := pace(20), pace(60), pace(0.7)
 	highs, lows := 9*knobs[0]/100, 4*knobs[2]/100
-	level := signal.Gain(knobs[4]-0.07*knobs[2])
+	level := signal.Gain(knobs[4] - 0.07*knobs[2])
 	for i, dry := range samples {
 		if e.from.next() || first {
 			e.high.Tune(e.from.frequency(), math.Sqrt2/2)
