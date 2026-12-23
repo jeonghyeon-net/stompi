@@ -7,13 +7,13 @@ func init() {
 		About: "Three glossy voices, very wide around your guitar",
 		New:   func() Block { return wide(newStudioChorus()) },
 		Parameters: []Parameter{
-			sweepRate(0.05, 5, 0.35),
+			sweepRate(0.05, 5, 0.45),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 70),
-			percentKnob("center", "Center", 0, 60),
-			percentKnob("sides", "Sides", 0, 90),
+			percentKnob("depth", "Depth", 0, 60),
+			percentKnob("center", "Center", 0, 45),
+			percentKnob("sides", "Sides", 0, 65),
 			percentKnob("gloss", "Gloss", 0, 75),
-			percentKnob("dry", "Dry", 0, 25),
+			percentKnob("dry", "Dry", 0, 15),
 		}})
 }
 
@@ -36,7 +36,7 @@ type studioChorus struct {
 }
 
 func newStudioChorus() *studioChorus {
-	chorus := &studioChorus{oscillator: newOscillator(0.5)}
+	chorus := &studioChorus{oscillator: newOscillator(0.45)}
 	for s := range chorus.line {
 		chorus.line[s] = signal.NewDelay(Rate / 25)
 		chorus.split[s].Tune(190, 0.5)
@@ -59,21 +59,21 @@ func (c *studioChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 		phase, smoothed := c.oscillator.span(frequency, count), c.knobs.span(knobs)
 		rate := c.oscillator.frequency.Value
 		// at most some 60 cents each way, however fast
-		swing := smoothed[2] / 100 * min(0.0065, 0.009/rate) * Rate
+		swing := smoothed[2] / 100 * min(0.0085, 0.009/rate) * Rate
 		for v := range c.voices {
 			voice := &c.voices[v]
 			own := voice.slow.Next(studioRates[v] * rate * float32(count))
 			voice.at.to(studioTimes[v]*Rate/1000+swing*(0.6*signal.Sine(own)+0.4*signal.Sine(phase+float32(v)/3)), count)
-			level := smoothed[4] / 100
+			level := 1.4 * smoothed[4] / 100
 			if v == 1 {
-				level = 4 * smoothed[3] / 100
+				level = 5.5 * smoothed[3] / 100
 			}
 			// far to one side it is upside down on the other, and quiet where both are heard as one
 			for s := range voice.gain {
 				voice.gain[s].to(level*(0.3+(float32(s)-0.5)*1.4*float32(v-1)), count)
 			}
 		}
-		c.dry.to(1.4*smoothed[6]/100, count)
+		c.dry.to(2.2*smoothed[6]/100, count)
 		c.gloss.to(3.5*smoothed[5]/100, count)
 		output := right[:count]
 		for i, a := range left[:count] {

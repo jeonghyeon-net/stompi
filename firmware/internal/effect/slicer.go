@@ -5,7 +5,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "slicer", Title: "Slicer", Group: "modulation",
 		About: "Chops the sound into a rhythm",
-		New:   func() Block { return wide(&slicer{oscillator: newOscillator(7)}) },
+		New:   func() Block { return wide(newSlicer()) },
 		Parameters: []Parameter{
 			{Name: "rate", Title: "Steps", Unit: "Hz", Min: 1, Max: 25, Default: 7, Log: true},
 			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 0},
@@ -45,6 +45,14 @@ type slicer struct {
 	}
 }
 
+func newSlicer() *slicer {
+	slicer := &slicer{oscillator: newOscillator(7)}
+	for s := range slicer.sides {
+		slicer.sides[s].low.Tune(1200)
+	}
+	return slicer
+}
+
 func (z *slicer) ProcessStereo(left, right, knobs []float32, context *Context) {
 	frequency := sweepTarget(knobs[0], knobs[1], context)
 	pattern := rhythms[choice(knobs[2], len(rhythms))]
@@ -74,7 +82,6 @@ func (z *slicer) ProcessStereo(left, right, knobs []float32, context *Context) {
 			depth := smoothed[4] / 100
 			side.gain.to((1+0.3*depth)*(1-depth*(1-side.edge[1])), count)
 			side.thin.to(0.007*smoothed[7]*depth*(1-side.edge[1]), count)
-			side.low.Tune(1200)
 			for i, v := range samples {
 				_, high := side.low.Process(v)
 				samples[i] = v*side.gain.next() + high*side.thin.next()

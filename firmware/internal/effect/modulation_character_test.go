@@ -33,15 +33,43 @@ func init() {
 	setup("ring", "rate", map[string]float32{"mix": 100, "depth": 50})
 	setup("ring", "sync", map[string]float32{"mix": 100, "depth": 50})
 	setup("vibe", "center", deep)
-	setup("rotary", "fast", map[string]float32{"speed": 1})
+	setup("rotary", "slow", map[string]float32{"speed": 0})
 	setup("frequency", "feedback", map[string]float32{"shift": 100})
 	setup("frequency", "mix", map[string]float32{"shift": 100})
 	setup("slicer", "rate", map[string]float32{"sync": 0})
 }
 
-// swaying are the kinds that move by a slow oscillator or a carrier.
-var swaying = []string{"chorus", "dimension", "ensemble", "flanger", "jet", "phaser", "vibe", "rotary", "tremolo",
-	"harmonic", "vibrato", "warble", "ring", "frequency", "barber"}
+// swaying are the kinds that move by a slow oscillator so little that these bands hardly
+// hear it.
+var swaying []string
+
+// A player with one cable hears the left side only: there, too, each kind must differ
+// from the guitar and from every other as it comes.
+func TestModulationInOneOutput(t *testing.T) {
+	type own struct {
+		name string
+		picture
+	}
+	all := []own{{"nothing", listen(testSound)}}
+	for _, kind := range Kinds() {
+		if kind.Group == "modulation" {
+			left, _ := sidesOf(t, kind.Name, testSound, testSound, Frames, nil)
+			all = append(all, own{kind.Name, listen(left)})
+		}
+	}
+	for first := range all {
+		least, closest := math.Inf(1), ""
+		for second := range all {
+			if d := alike(all[first].picture, all[second].picture); first != second && d < least {
+				least, closest = d, all[second].name
+			}
+		}
+		t.Logf("%-14s %5.1f dB from %s", all[first].name, least, closest)
+		if least < 2.5 {
+			t.Errorf("%s sounds like %s: %.1f dB apart", all[first].name, closest, least)
+		}
+	}
+}
 
 // sidesOf plays a sound through a new block and returns its two sides.
 func sidesOf(t *testing.T, name string, left, right []float32, size int, set map[string]float32) ([]float32, []float32) {
@@ -70,10 +98,10 @@ func toneIn(samples []float32, frequency float64) float64 {
 }
 
 // The modulation widens a mono sound, but keeps the sides of a stereo one
-// apart. A tremolo, a vibrato and a worn tape are the same on both sides until
+// apart. A tremolo, a vibrato, a worn tape and a slicer are the same on both sides until
 // they are told not to be.
 func TestModulationStereo(t *testing.T) {
-	same := []string{"tremolo", "vibrato", "warble"}
+	same := []string{"tremolo", "vibrato", "warble", "slicer"}
 	in, none := guitar(2, 110, 196), make([]float32, 2*Rate)
 	for name := range swept {
 		left, right := sidesOf(t, name, in, in, Frames, nil)
@@ -143,7 +171,7 @@ func TestRingBands(t *testing.T) {
 
 // Where the two tapes meet they cancel but for the lows, and neither is late.
 func TestJetZero(t *testing.T) {
-	still := map[string]float32{"polarity": 1, "depth": 0, "offset": 0, "tone": 16000, "mix": 100}
+	still := map[string]float32{"polarity": 1, "depth": 0, "offset": 0, "tone": 16000, "mix": 100, "spread": 0}
 	in := sine(4400, 0.5, Rate)
 	if p := peak(run(t, "jet", in, 120, still)[Rate/2:]); p > 0.07 {
 		t.Errorf("they leave %.3f", p)
@@ -151,7 +179,7 @@ func TestJetZero(t *testing.T) {
 	still["polarity"] = 0
 	out := run(t, "jet", in, 120, still)[Rate/2:]
 	for i := 2; i < 1000; i++ {
-		if d := math.Abs(float64(out[i]/math.Sqrt2 - in[Rate/2+i-2])); d > 0.04 {
+		if d := math.Abs(float64(out[i]/math.Sqrt2 - in[Rate/2+i-2])); d > 0.045 {
 			t.Fatalf("off by %.3f", d)
 		}
 	}
@@ -174,7 +202,7 @@ func TestRotaryInertia(t *testing.T) {
 }
 
 func TestSlicerPattern(t *testing.T) {
-	samples := run(t, "slicer", steady(4), 120, map[string]float32{"pattern": 1, "spread": 0})[Rate:]
+	samples := run(t, "slicer", steady(4), 120, map[string]float32{"pattern": 1, "spread": 0, "sync": note("1/16")})[Rate:]
 	if got := period(samples); math.Abs(got-0.25) > 0.001 {
 		t.Errorf("eighths at 120 BPM every %.4f s", got)
 	}

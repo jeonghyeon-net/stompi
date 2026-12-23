@@ -17,7 +17,7 @@ func init() {
 			{Name: "offset", Title: "Offset", Unit: "%", Min: 0, Max: 100, Default: 2},
 			switchKnob("polarity", "Polarity", 1, "plus", "minus"),
 			toneKnob(14000),
-			spreadKnob(15),
+			spreadKnob(10),
 			percentKnob("mix", "Mix", 0, 95),
 		}})
 }

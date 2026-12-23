@@ -13,8 +13,8 @@ func init() {
 		Parameters: []Parameter{
 			{Name: "shift", Title: "Shift", Unit: "Hz", Min: 0.1, Max: 1500, Default: 90, Log: true},
 			switchKnob("direction", "Direction", 0, "up", "down", "apart"),
-			percentKnob("feedback", "Feedback", 0, 60),
-			{Name: "time", Title: "Time", Unit: "ms", Min: 1, Max: 1000, Default: 260, Log: true},
+			percentKnob("feedback", "Feedback", 0, 70),
+			{Name: "time", Title: "Time", Unit: "ms", Min: 1, Max: 500, Default: 260, Log: true},
 			sweepSync,
 			toneKnob(8000),
 			percentKnob("mix", "Mix", 0, 50),
@@ -53,7 +53,7 @@ func newFrequency() *frequency {
 	for s := range frequency.sides {
 		frequency.sides[s].line = signal.NewDelay(2*Rate + 4)
 		frequency.sides[s].late = signal.NewDelay(latest + 4)
-		frequency.sides[s].middle.Tune(500)
+		frequency.sides[s].middle.Tune(900)
 	}
 	return frequency
 }

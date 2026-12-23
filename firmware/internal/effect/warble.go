@@ -11,10 +11,10 @@ func init() {
 		About: "A tired tape machine that drops out",
 		New:   func() Block { return wide(newWarble()) },
 		Parameters: []Parameter{
-			sweepRate(0.1, 4, 0.6),
+			sweepRate(0.1, 4, 1.3),
 			sweepSync,
-			percentKnob("wow", "Wow", 0, 70),
-			percentKnob("flutter", "Flutter", 0, 45),
+			percentKnob("wow", "Wow", 0, 50),
+			percentKnob("flutter", "Flutter", 0, 40),
 			percentKnob("drops", "Dropouts", 0, 60),
 			percentKnob("age", "Age", 0, 70),
 			spreadKnob(0),
@@ -42,7 +42,7 @@ type warble struct {
 }
 
 func newWarble() *warble {
-	warble := &warble{oscillator: newOscillator(0.6)}
+	warble := &warble{oscillator: newOscillator(1.3)}
 	for s := range warble.sides {
 		warble.sides[s].line = signal.NewDelay(Rate / 20)
 	}
@@ -56,10 +56,10 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 		phase, smoothed := w.oscillator.span(frequency, count), w.knobs.span(knobs)
 		first, second := w.flutter[0].Next(6.3*float32(count)), w.flutter[1].Next(9.7*float32(count))
 		// at most a semitone, whatever the rate
-		wow := (smoothed[2]/100 + beyond(smoothed[2]/100, 0.3)) * min(0.012, 0.009/w.oscillator.frequency.Value) * Rate
-		flutter := smoothed[3] / 100 * 0.0009 * Rate
+		wow := (smoothed[2]/100 + beyond(smoothed[2]/100, 0.3)) * min(0.007, 0.0065/w.oscillator.frequency.Value) * Rate
+		flutter := smoothed[3] / 100 * 0.0012 * Rate
 		age := smoothed[5] / 100
-		slack := Rate * float32(math.Sqrt(float64(0.6/w.oscillator.frequency.Value))) // a slow tape drops out for longer
+		slack := Rate * float32(math.Sqrt(float64(1.3/w.oscillator.frequency.Value))) // a slow tape drops out for longer
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &w.sides[s]
 			turn := float32(s) * smoothed[6] / 200
@@ -70,7 +70,7 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 				dip = blend(w.sides[0].dip, dip, smoothed[6]/100)
 			}
 			side.at.to(2+wow*(1+signal.Sine(phase+turn))+
-				flutter*(3+signal.Sine(first+turn)+0.6*signal.Sine(second-turn)+12*wander), count)
+				flutter*(1.8+signal.Sine(first+turn)+0.6*signal.Sine(second-turn)+7*wander), count)
 			side.skew.to((smoothed[6]/100)*(30+15*wander), count)
 			if side.wait -= count; side.wait <= 0 {
 				// a while of sound, then a shorter one of less
@@ -82,7 +82,7 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 				}
 			}
 			side.dip += 0.025 * (side.drop*smoothed[4]/100 - side.dip)
-			side.level.to((1+0.7*age+0.003*smoothed[4])*(1-dip)*(1-0.003*smoothed[3]*(1+signal.Sine(first+turn+0.25))), count)
+			side.level.to((1.2+0.8*age+0.003*smoothed[4])*(1-dip)*(1-0.003*smoothed[3]*(1+signal.Sine(first+turn+0.25))), count)
 			side.tint.tune(20*signal.Exp2(3.8*age), 18000*signal.Exp2(-3.9*age-4*dip-0.01*smoothed[2]*(1+signal.Sine(phase+turn+0.25))))
 			for i, v := range samples {
 				side.line.Write(v)

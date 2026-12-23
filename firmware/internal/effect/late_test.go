@@ -13,8 +13,9 @@ const soonest = 1.0 // ms
 
 var byNature = map[string]float64{
 	"swell":       14,  // fades the pick in
-	"slicer":      30,  // begins between two slices
-	"warble":      5,   // the pitch can only bend around a delay
+	"slicer":      190, // waits for the next slice
+	"warble":      9,   // the pitch can only bend around a delay
+	"vibrato":     2,
 	"synthesizer": 32,  // has to hear the pitch first
 	"shifter":     1.5, // reads slower than it writes, so a pick takes longer to come
 }

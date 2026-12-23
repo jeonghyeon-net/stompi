@@ -7,7 +7,6 @@ import (
 )
 
 func init() {
-	swaying = append(swaying, "bucket-chorus", "studio-chorus")
 	// what is loud gets through a pushed tremolo
 	for _, knob := range []string{"rate", "depth", "lag"} {
 		setup("tube-tremolo", knob, map[string]float32{"depth": 100, "drive": 9})

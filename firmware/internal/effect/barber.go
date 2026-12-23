@@ -15,7 +15,7 @@ func init() {
 			sweepSync,
 			switchKnob("direction", "Direction", 0, "up", "down", "apart"),
 			percentKnob("depth", "Depth", 0, 100),
-			percentKnob("resonance", "Resonance", 0, 60),
+			percentKnob("resonance", "Resonance", 0, 70),
 			{Name: "width", Title: "Width", Unit: "octaves", Min: 1, Max: 9, Default: 5, Log: true},
 			spreadKnob(10),
 		}})
@@ -32,14 +32,16 @@ type barber struct {
 	knobs      eased
 	sides      [2]struct {
 		chain     [8]signal.Allpass
-		gains     [8]slide
+		gains     [8]float32
 		hilbert   signal.Hilbert
 		middle    signal.OnePole
 		cosine    slide
 		low, high slide    // the sine of what is below and above the middle
 		way       [2]slide // where these two go: 1 is up, -1 is down
 		mix       mixer
-		last      float32
+		tuned     [2]float32 // the middle and the width that the gains are for
+		past      [8]float32 // to feed back, a little late, which is quicker
+		at        int
 	}
 }
 
@@ -58,31 +60,35 @@ func (b *barber) ProcessStereo(left, right, knobs []float32, context *Context) {
 		count := min(len(left), span)
 		phase, smoothed := b.oscillator.span(frequency, count), b.knobs.span(knobs)
 		depth, resonance := smoothed[3]/100, 0.88*smoothed[4]/100
-		level := 1.15 / float32(math.Sqrt(float64(1+depth*depth/(1-0.6*resonance*resonance))))
+		level := 1.15 / float32(math.Sqrt(float64(1+depth*depth/(1-0.75*resonance*resonance))))
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &b.sides[s]
 			turn, center := phase+float32(s)*smoothed[6]/200, 700*signal.Exp2((float32(s)-0.5)*smoothed[6]/50)
-			for i := range side.gains {
-				side.gains[i].to(signal.AllpassGain(min(center*signal.Exp2(smoothed[5]*(float32(i)-3.5)/8), 20000)), count)
+			if at := [2]float32{center, smoothed[5]}; at != side.tuned {
+				side.tuned = at
+				for i := range side.gains {
+					side.gains[i] = signal.AllpassGain(min(center*signal.Exp2(smoothed[5]*(float32(i)-3.5)/8), 20000))
+				}
 			}
 			side.cosine.to(signal.Sine(turn+0.25), count)
 			for i, slide := range []*slide{&side.low, &side.high} {
-				side.way[i].now += 0.08 * (ways[s][i] - side.way[i].now)
+				side.way[i].now += 0.03 * (ways[s][i] - side.way[i].now)
 				slide.to(side.way[i].now*signal.Sine(turn), count)
 			}
 			side.mix.to(level, level*depth, count)
-			gains := side.gains
+			chain, gains := &side.chain, &side.gains
 			for i, value := range samples {
-				output := value + resonance*signal.Tanh(side.last)
-				for j := range side.chain {
-					output = side.chain[j].Process(output, gains[j].next())
+				side.at = (side.at + 1) % len(side.past)
+				output := value + resonance*signal.Tanh(side.past[side.at])
+				for j := range chain {
+					output = chain[j].Process(output, gains[j])
 				}
 				cosine, sine := side.hilbert.Process(output)
 				low, high := side.middle.Process(sine)
-				side.last = cosine*side.cosine.next() - low*side.low.next() - high*side.high.next()
-				samples[i] = side.mix.next(value, side.last)
+				output = cosine*side.cosine.next() - low*side.low.next() - high*side.high.next()
+				side.past[side.at] = output
+				samples[i] = side.mix.next(value, output)
 			}
-			side.gains = gains
 		}
 		left, right = left[count:], right[count:]
 	}

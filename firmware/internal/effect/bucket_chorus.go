@@ -12,12 +12,13 @@ func init() {
 			percentKnob("depth", "Depth", 0, 70),
 			switchKnob("mode", "Mode", 0, "chorus", "vibrato"),
 			{Name: "drive", Title: "Preamp", Unit: "dB", Max: 30, Default: 18},
-			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 800, Max: 12000, Default: 1300, Log: true},
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 800, Max: 12000, Default: 1150, Log: true},
 			spreadKnob(15).with("mode", 0),
 		}})
 }
 
-// bucketChorus is the chorus of the first pedals: a preamp that colors everything,
+// bucketChorus is the chorus of the first pedals: a preamp that colors everything, the
+// brighter the harder it is driven,
 // and one delay made of a chain of capacitors, which a triangle sweeps with
 // nothing left out, so that the lows sway too. The slower its clock, the later
 // and the darker the voice: "Practical Modeling of Bucket-Brigade
@@ -70,14 +71,14 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &c.sides[s]
 			spread := smoothed[6] / 100 * (1 - smoothed[3])
-			side.at.to(delay, count)
+			side.at.to(delay*(1+spread*(1.2*float32(s)-0.5)), count)
 			side.in.Tune(tone, 0.6)
 			side.out.Tune(1.3*tone, 0.8)
 			side.preamp.to(drive, makeup(drive), count)
-			voice := 0.9 + spread*(0.7-2.5*float32(s))
+			voice := 0.9 + spread*(1-2.8*float32(s))
 			side.mix.to(0.8*(1-smoothed[3])*(1+0.2*spread*float32(s)), (0.95+0.05*smoothed[3])*voice, count)
 			side.lows.to(1-smoothed[3], count)
-			side.dark.Tune(min(1.7*smoothed[5], 20000))
+			side.dark.Tune(min(smoothed[5]*signal.Exp2(smoothed[4]/15), 20000))
 			var doubled [2 * span]float32
 			for i, v := range samples {
 				samples[i] = v * side.preamp.dry.next()

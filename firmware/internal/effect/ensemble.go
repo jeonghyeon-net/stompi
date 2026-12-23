@@ -61,7 +61,7 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 		for i, v := range left[:count] {
 			loud := max(v, -v, right[i], -right[i])
 			quick, slow := e.bow[0].Next(loud), e.bow[1].Next(loud)
-			bowed[i] = min(2.8*(slow+1e-5)/(quick+1e-5), 4)
+			bowed[i] = min(2.4*(slow+1e-5)/(quick+1e-5), 3.5)
 		}
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &e.sides[s]
