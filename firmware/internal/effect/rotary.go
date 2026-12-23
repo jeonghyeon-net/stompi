@@ -82,7 +82,7 @@ func (t *rotary) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			to, pace := frequency*[2]float32{1, 0.86}[i], [2]float32{1, 0.25}[i]/(0.4*smoothed[3])
 			if choice(knobs[0], 3) == 2 {
 				// it comes to rest partly turned away
-				pace = max(pace, 1.5)
+				pace = [2]float32{2.5, 1.5}[i]
 				to = 0.25 * pace * signal.Sine(0.3-rotor.Phase) / 6.2831853
 			}
 			rotor.parked += min(1, float32(count)/Rate*pace) * (float32(choice(knobs[0], 3)/2) - rotor.parked)
