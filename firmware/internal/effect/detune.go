@@ -58,7 +58,7 @@ func newDetune() *detune {
 	for i := range detune.players {
 		detune.players[i] = player{tape: newPitchTape(), line: signal.NewDelay(Rate * 310 / 1000), dice: dice(5 + i), last: 1, now: 1, turn: 1, tune: 1, loud: 1, force: 1}
 	}
-	detune.players[0].soft, detune.players[1].soft = 0.35, 0.2
+	detune.players[0].soft, detune.players[1].soft = 0.42, 0.3
 	detune.players[0].pickup.Tune(850, 0.7)
 	detune.players[1].pickup.Tune(600, 0.7)
 	return detune
@@ -102,6 +102,6 @@ func (d *detune) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		bright := d.players[1].next(right[i], knobs[1], knobs[3]*Rate/1000)
 		_, _, bright = d.players[1].pickup.Process(bright)
 		left[i] = n*left[i] + w*(1.2*dark+1.1*bright)
-		right[i] = n*right[i] + w*(1.7*bright+0.65*dark)
+		right[i] = n*right[i] + w*(1.65*bright+0.65*dark)
 	}
 }
