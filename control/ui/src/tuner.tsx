@@ -1,4 +1,4 @@
-import { createMemo, For } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { Stepper } from "./controls";
 import { Icon } from "./icons";
 import { farewell, layer, setTuning, stayAwake } from "./layers";
@@ -50,6 +50,11 @@ export function Tuner() {
     <section ref={whole} class={`page over tuner ${tune()}`} role="dialog" aria-label="Tuner" tabindex="-1">
       <header>
         <h1>Tuner</h1>
+        <Show when={tunerState() && settings.now().reference !== reference.defaultValue}>
+          <button type="button" class="pill" onClick={() => settings.set({ reference: reference.defaultValue })}>
+            Back to 440 Hz
+          </button>
+        </Show>
         <button type="button" class="tool" aria-label="Close" onClick={() => setTuning(false)}>
           <Icon name="close" />
         </button>
