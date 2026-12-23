@@ -60,8 +60,8 @@ func (a *autoWah) play(sides [][]float32, knobs []float32) {
 	for i := range sides[0] {
 		heard := center(sides, i)
 		// over 60 dB up to full scale
-		loud := a.next(heard)
-		level := min(max(1+signal.Log2(loud)/10+a.sensitivity.Next(knobs[2]/60), 0), 1)
+		loud := audible(a.next(heard))
+		level := min(max(1+loud/10+a.sensitivity.Next(knobs[2]/60), 0), 1)
 		swing := a.gesture.next(heard)
 		if a.gesture.since == 0 {
 			a.hard = 0
@@ -70,9 +70,11 @@ func (a *autoWah) play(sides [][]float32, knobs []float32) {
 		a.reach += 0.01 * (a.hard - a.reach)
 		t := 0.25*level + (a.reach-0.25*level)*swing
 		t += a.direction.Next(knobs[1]) * (1 - 2*t)
-		a.frequency = min(signal.Exp2(a.base.Next(base)+t*a.span.Next(knobs[4])), 12000)
-		// at twice the rate, half the frequency
-		a.filter.tune(0.5*a.frequency, knobs[5], kind)
+		if i%2 == 0 { // often enough
+			a.frequency = min(signal.Exp2(a.base.Next(base)+t*a.span.Next(knobs[4])), 12000)
+			// at twice the rate, half the frequency
+			a.filter.tune(0.5*a.frequency, knobs[5], kind)
+		}
 		in := a.in.Next(drive)
 		out := 1.2 * makeup(in) * lifelike(loud)
 		for s := range sides {

@@ -149,7 +149,7 @@ func (b *waveSynthesizer) strand(s *strands, sample, part, sub float32, heard bo
 }
 
 func (b *waveSynthesizer) play(sides [][]float32, knobs []float32) {
-	b.times(2, 150)
+	b.times(0.5, 150)
 	b.gesture.times(knobs[5], knobs[6])
 	b.mode.set(knobs[0])
 	cutoff, feedback := signal.Log2(knobs[2]), 3.9*knobs[3]/100

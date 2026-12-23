@@ -49,7 +49,7 @@ func (f *ladderFilter) play(sides [][]float32, knobs []float32, context *Context
 		heard := center(sides, i)
 		at := f.cutoff.Next(cutoff) + 4*f.next(heard, knobs[4:], rate)
 		tuned := tuneLadder(signal.Exp2(at), f.feedback.Next(feedback))
-		in, out := f.drive.Next(drive), 1.8*f.out.Next(level)*lifelike(f.loud.next(heard))
+		in, out := f.drive.Next(drive), 1.8*f.out.Next(level)*lifelike(audible(f.loud.next(heard)))
 		for s := range sides {
 			pair := f.doubled[s][2*i : 2*i+2]
 			for j, v := range pair {

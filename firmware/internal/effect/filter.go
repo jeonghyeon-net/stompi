@@ -141,9 +141,12 @@ func (m *motion) next(sample float32, knobs []float32, frequency float32) float3
 		0.5*m.depth.Next(knobs[3]/100)*signal.Sine(m.oscillator.next(frequency))
 }
 
+// audible returns how loud a level is, in octaves, down to what is hardly heard.
+func audible(level float32) float32 { return signal.Log2(level + 0.004) }
+
 // lifelike returns how much louder or softer a sound becomes that a drive has evened out, so
 // that some of what the hand did comes back: 1 at the level of usual playing.
-func lifelike(level float32) float32 { return signal.Exp2(0.4 * (signal.Log2(level+0.005) + 3.3)) }
+func lifelike(audible float32) float32 { return signal.Exp2(0.4 * (audible + 3.3)) }
 
 var filterTypes = []string{"low pass", "band pass", "high pass"}
 

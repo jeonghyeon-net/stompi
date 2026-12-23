@@ -72,6 +72,7 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 	for i := range from {
 		from[i], to[i] = signal.Log2(vowels[first][i]), signal.Log2(vowels[last][i])
 	}
+	var loud [4]float32
 	for i := range sides[0] {
 		heard := center(sides, i)
 		moved, morph := t.next(heard, knobs[7:], rate), t.morph.Next(knobs[2]/100)
@@ -89,22 +90,23 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 		}
 		var sum [2]float32
 		for f := range from {
-			a := t.from[f].Next(from[f])
-			frequency := signal.Exp2(a + at*(t.to[f].Next(to[f])-a) + voice)
-			t.mouth[0][f].Tune(frequency, quality)
-			t.mouth[1][f].Follow(&t.mouth[0][f])
-			a = t.closed[f].Next(vowelPeaks[first][f])
-			loud := a + at*(t.open[f].Next(vowelPeaks[last][f])-a)
+			if i%2 == 0 { // often enough
+				a := t.from[f].Next(from[f])
+				t.mouth[0][f].Tune(signal.Exp2(a+at*(t.to[f].Next(to[f])-a)+voice), quality)
+				t.mouth[1][f].Follow(&t.mouth[0][f])
+				a = t.closed[f].Next(vowelPeaks[first][f])
+				loud[f] = a + at*(t.open[f].Next(vowelPeaks[last][f])-a)
+			}
 			for s := range sides {
 				low, band, _ := t.mouth[s][f].Process(driven[s])
-				sum[s] += loud * band
+				sum[s] += loud[f] * band
 				if f == 0 { // the chest sounds below the mouth
 					sum[s] += 3.5 * low
 				}
 			}
 		}
 		// the band is as loud at its middle as its quality is high
-		level := 0.67 / (2 + 0.4*quality) * makeup(in) * lifelike(t.loud.next(heard))
+		level := 0.67 / (2 + 0.4*quality) * makeup(in) * lifelike(audible(t.loud.next(heard)))
 		for s, samples := range sides {
 			samples[i] = blend(samples[i], level*sum[s], wet)
 		}
