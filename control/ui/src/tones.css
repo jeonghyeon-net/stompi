@@ -530,14 +530,6 @@
 
 /* The list, and what was opened from it at the right */
 @media (width >= 700px) {
-  .tones {
-    --beside: clamp(360px, 52%, 640px);
-  }
-
-  .tones.both > :is(header, main, .wanted) {
-    margin-right: var(--beside);
-  }
-
   .tones > main > .search {
     max-width: 640px;
   }

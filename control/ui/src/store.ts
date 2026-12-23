@@ -10,7 +10,7 @@ import { bare, parted, player, shelf } from "./packs";
 import { until } from "./sorting";
 import { act, group, kind, library, parting, partNow, rig, rigState, say, told, wifiState } from "./state";
 import { type Creator, getModel, type Model, type Tone, token } from "./tone3000";
-import { chain, turn, value } from "./turn";
+import { chain, darkly, turn, value } from "./turn";
 
 /** What TONE3000 has: how people call it, where the pedal keeps it, and how its files end. */
 export const formats: Record<string, { title: string; folder?: string; end?: string }> = {
@@ -59,6 +59,9 @@ function fitting(it: string) {
 /** The block under the hand, and whether its page is open. */
 export const [chosen, setChosen] = createSignal<number>();
 export const [editing, setEditing] = createSignal(false);
+/** The block that just came: it is marked until the next touch, so that people see where it went. */
+export const [fresh, setFresh] = createSignal<number>();
+addEventListener("pointerdown", () => setFresh(), true);
 /** The list of what can be added is open: for another in place of a block, for a place, or to show a tone. */
 export const [picking, setPicking] = createSignal<{ replace?: Block; place?: number; show?: string }>();
 /** Leads to where a tone can be put on the board. */
@@ -97,6 +100,7 @@ async function bring(kind: string, where: Where, file: string, box: number | und
   if (!done) return;
   const block = arrived();
   if (before || block) setChosen(block?.id);
+  setFresh(before ? undefined : block?.id);
   if (block && box !== undefined) turn(block, boxPlace(), box);
   return block;
 }
@@ -111,49 +115,86 @@ export async function add(kind: string, where: Where, file = "", box?: number, a
   const block = await quietly(() => bring(kind, where, file, box, as));
   if (!block) return;
   const { id } = block;
-  note(async () => {
-    if (!before || !was) return drop(heir(id));
-    if (id !== before.id) return !!(await put(was, { replace: heir(id) }, before.id));
-    if (was.file !== chain.find((block) => block.id === id)?.file) return act(() => rig.choose({ id, file: was.file }));
-    turn(before, boxPlace(), was.values[boxPlace()]);
-  });
+  if (!before || !was) noteNew(id);
+  else if (id !== before.id) {
+    let now = kept(block);
+    const back = async () => {
+      const block = find(id);
+      if (block) now = kept(block);
+      return !!(await put(was, { replace: heir(id) }, before.id));
+    };
+    note(back, async () => !!(await put(now, { replace: heir(before.id) }, id)));
+  } else if (file && was.file !== file) noteFile(id, was.file, file);
+  else {
+    const go = (to: number) => () => turn({ id: heir(id) }, boxPlace(), to);
+    note(go(was.values[boxPlace()]), go(box ?? 0));
+  }
   return block;
 }
 
+const find = (id: number) => chain.find((block) => block.id === heir(id));
+/** What was put on the board goes off it, and comes back as it was then. */
+function noteNew(id: number) {
+  let last: { was: Settled; place: number } | undefined;
+  const back = () => {
+    const block = find(id);
+    if (block) last = { was: kept(block), place: chain.indexOf(block) };
+    return drop(heir(id));
+  };
+  note(back, async () => last && !!(await put(last.was, { place: last.place }, id)));
+}
+const noteFile = (id: number, was: string, now: string) =>
+  note(
+    () => act(() => rig.choose({ id: heir(id), file: was })),
+    () => act(() => rig.choose({ id: heir(id), file: now })),
+  );
+
 /** Puts a block on the board as it was: with its file, its settings, and on or off. It may be one that was there. */
 export async function put({ kind, file, values, on }: Settled, where: Where, before?: number) {
-  return quietly(async () => {
+  const come = async () => {
     const twin = await bring(kind, where, file, undefined, "");
     if (!twin) return;
     if (before !== undefined) inherits(before, twin.id);
     values.forEach((to, index) => {
       if (to !== value(twin, index)) turn(twin, index, to);
     });
-    if (!on && (await act(() => rig.switch({ id: twin.id, on }))))
-      await until(rigState, () => !chain.find(({ id }) => id === twin.id)?.on);
+    if (!on) await act(() => rig.switch({ id: twin.id, on }));
     return twin;
-  });
+  };
+  return quietly(() => (on ? come() : darkly(come)));
 }
 
 /** Has a block play another file of its tone. */
 export async function choose({ id, file: was }: Block, file: string) {
-  if (await act(() => rig.choose({ id, file }))) note(() => act(() => rig.choose({ id: heir(id), file: was })));
+  if (await act(() => rig.choose({ id, file }))) noteFile(id, was, file);
 }
 
 /** Puts a block at another place among the others. */
 export async function move(id: number, to: number) {
   const from = chain.findIndex((block) => block.id === id);
   if (from === to || !(await act(() => rig.move({ id, place: to })))) return false;
-  note(() => act(() => rig.move({ id: heir(id), place: from })));
+  const go = (place: number) => () => act(() => rig.move({ id: heir(id), place }));
+  note(go(from), go(to));
   return true;
 }
 
-export async function duplicate(block: Block) {
-  const twin = await put(kept(block), { place: chain.indexOf(block) + 1 });
+/** What was copied, for this board or another one. */
+export const [copied, setCopied] = createSignal<{ block: Settled; title: string }>();
+export function copy(block: Block) {
+  setCopied({ block: kept(block), title: called(block) });
+  say(`${called(block)} is copied.`);
+}
+async function another(block: Settled, place: number) {
+  const twin = await put(block, { place });
   if (!twin) return;
   setChosen(twin.id);
-  note(() => drop(heir(twin.id)));
+  noteNew(twin.id);
 }
+export const paste = (place: number) => {
+  const what = copied();
+  return what && another(what.block, place);
+};
+export const duplicate = (block: Block) => another(kept(block), chain.indexOf(block) + 1);
 
 const sorted = "sorted the board";
 /** Whether somebody knows how to move and remove a block, because it was done. */
@@ -184,7 +225,10 @@ export async function remove(block: Block) {
   setKnown();
   told(
     `${title} is off the board.`,
-    note(async () => !!(await put(was, { place }, block.id))),
+    note(
+      async () => !!(await put(was, { place }, block.id)),
+      () => drop(heir(block.id)),
+    ),
   );
 }
 

@@ -2,12 +2,10 @@
   z-index: 7;
   align-items: center;
   padding-bottom: calc(16px + var(--bottom));
-  transition: background-color var(--quick);
 }
 
-.tuner.ok {
-  background: #6fe06f;
-  color: #06210a;
+.ok :is(.says, .note) b {
+  color: var(--on);
 }
 
 .tuner header {
@@ -35,6 +33,14 @@
 .meter .scale {
   fill: none;
   stroke: #2c2618;
+}
+
+.meter .lamp {
+  fill: #33383d;
+}
+
+.ok .meter .lamp {
+  fill: var(--on);
 }
 
 .meter .good {
@@ -129,7 +135,7 @@
 }
 
 .ok .arrow {
-  fill: #06210a;
+  fill: var(--on);
 }
 
 .low .arrow:first-child,
@@ -145,11 +151,6 @@
 
 .says p {
   color: var(--soft);
-}
-
-.ok :is(.says p, .note sub) {
-  color: inherit;
-  opacity: 1;
 }
 
 .low .says b,

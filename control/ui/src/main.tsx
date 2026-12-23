@@ -117,6 +117,9 @@ const App = () => (
       <Safe page="presets">
         <Presets />
       </Safe>
+      <Show when={wide() && !broad()}>
+        <button type="button" class="aside" tabindex="-1" aria-label="Close" onClick={() => setTab("board")} />
+      </Show>
     </Show>
     <Switch>
       <Match when={playing()}>
@@ -137,7 +140,11 @@ const App = () => (
       <nav>
         <For each={tabs.filter(([name]) => name !== "presets" || !broad())}>
           {([name, title]) => (
-            <button type="button" aria-current={shows(name) ? "page" : undefined} onClick={() => setTab(name)}>
+            <button
+              type="button"
+              aria-current={shows(name) ? "page" : undefined}
+              onClick={() => setTab(name === "presets" && wide() && tab() === name ? "board" : name)}
+            >
               <Icon name={name} />
               {title}
               <Show when={name === "pedal" && !rigState()}>

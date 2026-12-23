@@ -72,6 +72,7 @@ export function Files(properties: {
   close: () => void;
   leave?: () => void; // closes what it was opened from, when it leads elsewhere
   choose?: (file: File) => void;
+  clear?: string; // what has to stay in sight beside it
 }) {
   const files = () => properties.pack.files;
   const source = () => properties.pack.source;
@@ -92,7 +93,7 @@ export function Files(properties: {
   };
   const add = (run: () => void) => ({ label: "Add it to the board", icon: "plus", run: () => away(run) });
   return (
-    <PedalSheet title={properties.pack.title} close={properties.close} full={!alone()}>
+    <PedalSheet title={properties.pack.title} close={properties.close} clear={properties.clear} full={!alone()}>
       <p class="dim">
         {[source()?.creator, gears[source()?.gear ?? ""], alone() && facts(files()[0])].filter(Boolean).join(" · ")}
       </p>

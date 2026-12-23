@@ -41,7 +41,7 @@ export function Tuner() {
   const tune = createMemo<"away" | "quiet" | "ok" | "low" | "high">((before) => {
     if (!tunerState()) return "away";
     if (!heard()) return "quiet";
-    if (Math.abs(cents()) <= (before === "ok" ? close + 1 : close)) return "ok";
+    if (Math.abs(cents()) <= (before === "ok" ? 2 * close : close)) return "ok";
     return cents() < 0 ? "low" : "high";
   });
   const name = () => notes[(tunerState()?.note ?? 0) % 12];
@@ -187,6 +187,7 @@ function Meter(properties: { cents: number }) {
         </g>
         <path d="M14 200v-26h332v26z" fill="#141618" />
         <circle cx="180" cy="190" r="26" fill="#1d2023" />
+        <circle class="lamp" cx="180" cy="180" r="7" />
         <rect x="14" y="14" width="332" height="172" fill="url(#glass)" />
       </g>
     </svg>

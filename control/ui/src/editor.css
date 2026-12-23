@@ -221,6 +221,15 @@
   padding: 0 4px;
 }
 
+/* All of them in one row */
+.panel .bands {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.panel .words {
+  padding: 7px 14px;
+}
+
 .panel .named .tool {
   margin: 0;
 }
@@ -229,7 +238,7 @@
   min-height: 0;
   display: grid;
   align-content: safe center;
-  padding: 0 var(--edge) 16px;
+  padding: 0 var(--edge) 14px;
   overflow: hidden auto;
   overscroll-behavior: contain;
 }
@@ -247,7 +256,7 @@
 }
 
 .panel .cell {
-  padding-block: var(--pad, 10px);
+  padding: var(--pad, 10px) 1px;
 }
 
 .panel .words {
@@ -272,7 +281,7 @@
 
 /* What is drawn takes all the room that there is. */
 .panel :is(.split, .filled) {
-  height: min(100cqh, 560px);
+  min-height: min(100cqh, 560px);
 }
 
 .panel .sound:has(.split, .filled) {
@@ -289,7 +298,7 @@
 
 /* The microphones and what a second one has stand side by side. */
 .panel .filled.cabinets {
-  height: auto;
+  min-height: 0;
   grid-template-rows: 220px auto;
 }
 
@@ -327,9 +336,13 @@
   display: none;
 }
 
-/* The speaker beside the knobs, and the microphones beside what a second one has */
-.split.cabinets {
-  grid-template-rows: minmax(auto, 1fr) auto;
+/* The speaker and the microphones at the left, the knobs and what a second one has at the right */
+.panel .split.cabinets {
+  grid-template-rows: minmax(auto, 560px) auto auto; /* what spans a fraction would not count */
+}
+
+.panel .split.cabinets > .knobs {
+  grid-row: 1 / span 2;
 }
 
 .split.cabinets > .machine {
@@ -340,8 +353,12 @@
   grid-column: 1;
 }
 
+.panel .split.cabinets > .machine > .microphones {
+  grid-row: span 2;
+}
+
 .panel .split.cabinets > .machine > :is(.another, .couple) {
-  grid-area: 2 / 2;
+  grid-area: 3 / 2;
 }
 
 .panel .cabinets :is(.another, .couple) {
@@ -365,17 +382,6 @@
   margin: auto;
 }
 
-/* Beside the presets on a tablet the microphones take a line of their own. */
-@container board (width < 560px) {
-  .panel .filled.cabinets {
-    grid-template-rows: 200px;
-  }
-
-  .panel .filled.cabinets > .machine > :is(.microphones, .another, .couple) {
-    grid-area: auto / 1 / auto / -1;
-  }
-}
-
 /* Words only where they fit */
 @container board (width < 720px) {
   .panel .pill:not(.stomp) {
@@ -384,21 +390,5 @@
 
   .panel .pill:not(.stomp) .icon {
     display: none;
-  }
-}
-
-/* The name over what can be done with it */
-@container board (width < 560px) {
-  .panel .named {
-    flex-wrap: wrap;
-  }
-
-  .panel .named > .name {
-    flex: 1 0 calc(100% - 160px);
-  }
-
-  .panel .named > .pill:not(.stomp) {
-    flex: 1 0 auto;
-    order: 1;
   }
 }

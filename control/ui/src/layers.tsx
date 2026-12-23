@@ -57,7 +57,8 @@ export function layer(close: () => void, element?: () => HTMLElement, first = el
   layers.push(mine);
   onMount(() => {
     cover();
-    first?.().focus({ preventScroll: true });
+    const main = first?.();
+    (main?.querySelector<HTMLElement>("[data-first=true]") ?? main)?.focus({ preventScroll: true });
   });
   onCleanup(() => {
     layers.splice(layers.indexOf(mine), 1);
@@ -89,10 +90,16 @@ export function farewell(gone: () => HTMLElement) {
     const lists = [...element.querySelectorAll("*")].flatMap((list) =>
       list.scrollTop ? { list, at: list.scrollTop } : [],
     );
+    const near = [...element.querySelectorAll<HTMLElement>(".long > .row")].filter((row) => {
+      const { top, bottom } = row.getBoundingClientRect();
+      return bottom > 0 && top < innerHeight;
+    });
     queueMicrotask(() => {
       if (!home?.isConnected || element.isConnected) return;
       element.inert = true;
       element.classList.add("leaving");
+      // put back, a row that was in sight would be drawn a moment late
+      for (const row of near) row.style.contentVisibility = "visible";
       home.append(element);
       for (const { list, at } of lists) list.scrollTop = at;
       setTimeout(() => element.remove(), 180);
@@ -103,13 +110,17 @@ export function farewell(gone: () => HTMLElement) {
 /** What was pressed last, and where it is: a small panel opens beside it. */
 let pressed: { element: Element; box: DOMRect } | undefined;
 let finger = false;
+export const touched = () => pressed;
 /** Whether that was a finger, which a keyboard on the screen would cover more for than it helps. */
 export const byFinger = () => finger;
+/** Has the next panel open beside something, although a key opens it. */
+export const point = (element?: Element | null) => {
+  pressed = element ? { element, box: element.getBoundingClientRect() } : undefined;
+};
 const press = (event: Event) => {
   const { target } = event;
   finger = event instanceof PointerEvent && event.pointerType === "touch";
-  const element = target instanceof Element && target.closest("button, a, label, [role=slider]");
-  pressed = element ? { element, box: element.getBoundingClientRect() } : undefined;
+  point(target instanceof Element ? target.closest("button, a, label, [role=slider]") : undefined);
 };
 addEventListener("pointerdown", press, true);
 addEventListener("keydown", press, true);
@@ -216,7 +227,8 @@ export function Sheet(properties: {
   close: () => void;
   children: JSX.Element;
   full?: boolean;
-  side?: boolean; // at the right edge, though it may be short
+  side?: boolean; // at an edge, though it may be short
+  clear?: string; // what has to stay in sight beside it
   at?: DOMRect;
 }) {
   const [pulled, setPulled] = createSignal(0);
@@ -230,6 +242,8 @@ export function Sheet(properties: {
   };
   const small = () => !!properties.at || (wide() && !properties.full && !properties.side);
   const leave = () => properties.close();
+  const about = properties.clear && document.querySelector(properties.clear)?.getBoundingClientRect();
+  const left = !!about && about.left + about.width / 2 > innerWidth / 2;
   const opened = performance.now();
   /** Not with what is left of the press that opened it, nor with the second of two clicks. */
   const once = (event: MouseEvent) => event.detail < 2 && event.timeStamp - opened > 40 && leave();
@@ -245,12 +259,21 @@ export function Sheet(properties: {
     () => panel,
   );
   farewell(() => whole);
+  if (properties.at) {
+    // what it stands beside is somewhere else then
+    addEventListener("resize", leave);
+    onCleanup(() => removeEventListener("resize", leave));
+  }
   createEffect(() => {
     if (small()) stand(panel, place);
     else panel.style.left = panel.style.top = "";
   });
   return (
-    <div class="scrim" classList={{ menu: !!properties.at, small: small(), side: wide() && !small() }} ref={whole}>
+    <div
+      class="scrim"
+      classList={{ menu: !!properties.at, small: small(), side: wide() && !small(), left }}
+      ref={whole}
+    >
       <button
         type="button"
         class="back"

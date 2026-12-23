@@ -19,8 +19,16 @@ export function turn({ id }: { id: number }, parameter: number, to: number) {
   const key = `${id}:${parameter}`;
   const block = find(id);
   const was = block && value(block, parameter);
-  if (was !== undefined && was !== to)
-    noteTurn(id, parameter, () => void (find(heir(id)) && turn({ id: heir(id) }, parameter, was)));
+  if (was !== undefined && was !== to) {
+    let last = to;
+    const go = (to: number) => void (find(heir(id)) && turn({ id: heir(id) }, parameter, to));
+    const back = () => {
+      const now = find(heir(id));
+      if (now) last = value(now, parameter);
+      go(was);
+    };
+    noteTurn(id, parameter, back, () => go(last));
+  }
   latest.set(key, performance.now());
   setTurned(key, to);
   if (!senders.has(key))
@@ -49,10 +57,11 @@ export async function flip({ id, on }: Block) {
   knock(12);
   show(!on);
   if (!(await act(() => rig.switch({ id, on: !on })))) return show(on);
-  note(() => {
+  const again = () => {
     const block = find(heir(id));
     if (block) return flip(block);
-  });
+  };
+  note(again, again);
 }
 
 /** Something that a hand can turn: of a block, or of the pedal. */
@@ -79,6 +88,24 @@ export const knob = (id: number, parameter: number, range: Range): Hold => ({
   set: (to) => void (find(id) && turn({ id }, parameter, to)),
 });
 
+/** Blocks that come back off: they are so from the start, although the pedal turns them off only a moment later. */
+const dark = new Set<number>();
+let coming: Set<number> | undefined;
+/** Has the next new block show as one that is off, until the pedal says so. */
+export async function darkly<Result>(go: () => Promise<Result>) {
+  coming = new Set(chain.map(({ id }) => id));
+  try {
+    return await go();
+  } finally {
+    coming = undefined;
+  }
+}
+function shown(block: Block) {
+  if (coming && !coming.has(block.id)) dark.add(block.id);
+  if (!block.on) dark.delete(block.id);
+  return dark.has(block.id) ? { ...block, on: false } : block;
+}
+
 /** What is open to be set precisely, or chosen from a list. */
 export const [asked, setAsked] = createSignal<Hold>();
 
@@ -86,7 +113,7 @@ createRoot(() =>
   createEffect(
     on(rigState, (state) => {
       if (!state) return;
-      setChain(reconcile(state.chain, { key: "id" }));
+      setChain(reconcile(state.chain.map(shown), { key: "id" }));
       const block = untrack(asked)?.block;
       if (block !== undefined && !find(block)) setAsked();
       // a value on its way to the pedal is newer than the state

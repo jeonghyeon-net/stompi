@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from
 import { Accounts, Me, short, Who } from "./account";
 import { chosen, Filters } from "./filters";
 import { Icon } from "./icons";
-import { setTab, tab, wide } from "./layers";
+import { setTab, tab, touched, wide } from "./layers";
 import { Saved } from "./library";
 import { Closed, Maker } from "./maker";
 import { Match } from "./match";
@@ -40,18 +40,24 @@ export function Tones() {
     setFiltering(false);
     setMatching(false);
   });
-  let list!: HTMLElement;
-  // the tone that was opened stays in sight while the list makes room for it
+  let page!: HTMLElement;
+  const [left, setLeft] = createSignal(false);
+  // what was opened lies over the side where the list was not pressed, so that nothing moves under the hand
   createEffect(
     on(
       () => trail()[0],
-      () =>
-        wide() && queueMicrotask(() => list.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest" })),
-      { defer: true },
+      (one, before) => {
+        const [from, over] = [touched(), page.querySelector<HTMLElement>(".over")];
+        if (!one || !over || !from || !page.contains(from.element)) return;
+        const { left: start, right: end } = page.getBoundingClientRect();
+        const covered = [start + over.offsetWidth - from.box.left, from.box.right - end + over.offsetWidth];
+        const [atLeft, atRight] = covered.map((part) => Math.max(0, part));
+        setLeft(atLeft < atRight || (atLeft === atRight && !!before && left()));
+      },
     ),
   );
   return (
-    <section class="page tones" classList={{ both: wide() && trail().length > 0 }} hidden={tab() !== "tones"}>
+    <section class="page tones" classList={{ left: left() }} hidden={tab() !== "tones"} ref={page}>
       <header>
         <h1 class="ways">
           <button type="button" aria-pressed={store()} onClick={() => look(true)}>
@@ -69,7 +75,7 @@ export function Tones() {
           <Chip choose={() => setTab("board")}>Cancel</Chip>
         </div>
       </Show>
-      <main hidden={!store()} ref={list}>
+      <main hidden={!store()}>
         <Browse />
       </main>
       <Show when={!store()}>

@@ -4,7 +4,7 @@ import { called } from "./look";
 import { response, responseReverb } from "./names";
 import type { Action } from "./parts";
 import { kind, told } from "./state";
-import { add, duplicate, kept, remove, setPicking } from "./store";
+import { add, copied, copy, duplicate, kept, paste, remove, setPicking } from "./store";
 import { chain, flip, turn } from "./turn";
 
 /** Where another block can be put beside one. */
@@ -20,16 +20,24 @@ export const blockMenu = (block: Block): Action[] => [
   { label: block.on ? "Turn off" : "Turn on", icon: "power", run: () => flip(block) },
   { label: "Replace", icon: "swap", run: () => setPicking({ replace: block }) },
   { label: "Duplicate", icon: "copy", run: () => duplicate(block) },
+  { label: "Copy", icon: "copy", run: () => copy(block) },
+  ...(copied()
+    ? [{ label: `Paste “${copied()?.title}” after`, icon: "download", run: () => paste(chain.indexOf(block) + 1) }]
+    : []),
   ...beside(block),
   { label: "Remove", icon: "trash", danger: true, run: () => remove(block) },
 ];
 
 function reset(block: Block) {
   const { values } = kept(block);
-  quietly(() => kind(block.kind)?.params.forEach(({ defaultValue }, index) => void turn(block, index, defaultValue)));
+  const first = () =>
+    kind(block.kind)?.params.forEach(({ defaultValue }, index) => {
+      if (chain.some(({ id }) => id === heir(block.id))) turn({ id: heir(block.id) }, index, defaultValue);
+    });
+  quietly(first);
   told(
     `${called(block)} is back to its first settings.`,
-    note(() => values.forEach((value, index) => void turn({ id: heir(block.id) }, index, value))),
+    note(() => values.forEach((value, index) => void turn({ id: heir(block.id) }, index, value)), first),
   );
 }
 

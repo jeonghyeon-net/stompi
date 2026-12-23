@@ -23,7 +23,7 @@ import {
 } from "./names";
 import { Files } from "./pack";
 import { bare } from "./packs";
-import { Away, ask, forget } from "./parts";
+import { Away, ask, forget, Undo } from "./parts";
 import { Bypassed } from "./pedal";
 import { holding } from "./sorting";
 import { kind, rigState, soundState } from "./state";
@@ -34,7 +34,7 @@ import "./editor.css";
 /** The sizes of knobs: the largest that fit are taken. A page that scrolls anyway does not have to save room. */
 const sizes = {
   page: { fitting: [96, 80, 72, 60, 56, 52], scrolling: 72 },
-  panel: { fitting: [220, 200, 184, 168, 154, 140, 126, 112, 98, 84, 76, 68, 60, 52, 44, 40], scrolling: 52 },
+  panel: { fitting: [168, 154, 140, 126, 112, 98, 84, 76, 68, 60, 52, 44, 40], scrolling: 52 },
 };
 
 const about = (block: Block) => kind(block.kind);
@@ -46,14 +46,21 @@ const told = (block: Block) => {
 
 /** Makes the knobs as large as there is room for, and then the ground of each. */
 function fit(page: HTMLElement) {
+  const all = page.querySelector<HTMLElement>(".controls");
+  const { paddingTop, paddingBottom } = getComputedStyle(page);
+  const free = page.clientHeight - Number.parseFloat(paddingTop) - Number.parseFloat(paddingBottom);
   const fits = (name: string) => (size: number) => {
     page.style.setProperty(name, `${size}px`);
-    return page.scrollHeight <= page.clientHeight;
+    return page.scrollHeight <= page.clientHeight && !(roomy() && all && all.scrollHeight > free + 1);
   };
   const { fitting, scrolling } = sizes[roomy() ? "panel" : "page"];
   page.style.removeProperty("--pad");
   if (!fitting.some(fits("--knob"))) fits("--knob")(scrolling);
-  else if (roomy()) [40, 32, 24, 16, 10].some(fits("--pad"));
+  // no higher than wide, so that it stays right under its value
+  const widths = [...page.querySelectorAll(".knob svg")].map((knob) => knob.clientWidth || Number.POSITIVE_INFINITY);
+  const knob = Number.parseFloat(page.style.getPropertyValue("--knob"));
+  page.style.setProperty("--knob", `${Math.min(knob, ...widths)}px`);
+  if (roomy()) [32, 24, 16, 10].some(fits("--pad"));
   hint(page);
 }
 const widest = 1400; // points of the controls
@@ -163,8 +170,9 @@ function Sound(properties: { block: Block }) {
             pack={pack()}
             playing={properties.block.file}
             close={() => setListing(false)}
+            clear=".tile[aria-current=true]"
             choose={(file) => {
-              setListing(false);
+              if (!roomy()) setListing(false); // where it lies beside the board it stays, to try one after the other
               choose(properties.block, file.name);
             }}
           />
@@ -218,23 +226,26 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
       back={() => properties.close()}
       to="the board"
       end={
-        <button
-          type="button"
-          class="tool"
-          aria-label="More"
-          onClick={() =>
-            ask(
-              called(properties.block),
-              [
-                { label: "Duplicate", icon: "copy", run: () => duplicate(properties.block) },
-                ...moreMenu(properties.block),
-              ],
-              told(properties.block),
-            )
-          }
-        >
-          <Icon name="more" />
-        </button>
+        <>
+          <Undo />
+          <button
+            type="button"
+            class="tool"
+            aria-label="More"
+            onClick={() =>
+              ask(
+                called(properties.block),
+                [
+                  { label: "Duplicate", icon: "copy", run: () => duplicate(properties.block) },
+                  ...moreMenu(properties.block),
+                ],
+                told(properties.block),
+              )
+            }
+          >
+            <Icon name="more" />
+          </button>
+        </>
       }
       foot={
         <footer>
@@ -413,7 +424,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     };
     page.addEventListener("scroll", release, { passive: true });
     onCleanup(() => page.removeEventListener("scroll", release));
-    createEffect(on(spots, () => roomy() && page.scrollHeight > page.clientHeight && fit(page), { defer: true }));
+    createEffect(on(spots, () => roomy() && fit(page), { defer: true }));
   });
   /** Whether what it has besides knobs stands beside them. */
   const split = () => roomy() && machine && (curve || works().length > 1) && room().width > 700;
@@ -431,7 +442,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     );
     const size = (line: number) =>
       Math.min(across() / line - 24, (room().height - taken) / Math.ceil(count / line) - 76, 220);
-    const tries = Array.from({ length: count }, (_, index) => count - index).filter((line) => across() / line > 84);
+    const tries = Array.from({ length: count }, (_, index) => count - index).filter((line) => across() / line > 76);
     return tries.reduce((best, line) => (size(line) > 1.05 * size(best) ? line : best), tries[0] ?? 3);
   };
   const cells = (names: string[]) => lines(names.filter((name) => !wide(name)).length, most());

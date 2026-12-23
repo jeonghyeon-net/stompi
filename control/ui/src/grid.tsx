@@ -6,79 +6,20 @@ import { Icon } from "./icons";
 import { bound, live, wide } from "./layers";
 import { appearance, called, face, Look, silent, titled } from "./look";
 import { type Action, ask, Menu } from "./parts";
+import { clear, type Level, levels, over, side } from "./sizes";
 import { createSorting, news } from "./sorting";
 import { rigState } from "./state";
-import { chosen, coming, going, move, remove, setChosen, setKnown } from "./store";
+import { chosen, coming, fresh, going, move, remove, setChosen, setKnown } from "./store";
 import { chain, limit } from "./turn";
 import "./grid.css";
 
-const touch = 44;
-const usual = 1.2; // times as high as wide is most of the gear
-const largest = 380; // points that the gear is high
-const legible = 30; // points of gear that make room for its name
-const [over, most] = [0.44, 0.875]; // of the room for the gear: what is over the cable, and how high the gear is
 const margin = 8; // around the chain
 
-type Room = { width: number; height: number; line: number };
-type Level = {
-  rows: number;
-  across: number;
-  wide: number; // of the place of a block
-  tall: number; // the gear at most
-  room: number; // for the gear, over the names
-  named: boolean;
-  big: boolean;
-  lines: number; // of a name
-  lane: number; // between two rows, for the cable
-  high: number; // from one row to the next
-};
-const side = (width: number) => (width < 360 ? 6 : 16); // left and right of the places, for the cable
-const places = ({ rows, across }: Level) => rows * across;
-
-/**
- * The sizes that the gear has in this window, from the largest, each for as many blocks as have a place in it. They
- * depend on nothing else, so nothing grows or shrinks when a block comes or goes, until all the places are taken.
- */
-function levels({ width, height, line }: Room, lamp: number, framed: boolean) {
-  const inner = width - 2 * side(width);
-  const tries = (named: boolean, count: number, before: number) => {
-    const all: Level[] = [];
-    for (let rows = 1; rows <= 12; rows++)
-      for (let across = 2; across <= inner / touch; across++) {
-        if (rows * across < count) continue;
-        const wide = inner / across;
-        const big = wide > 150;
-        const lines = wide > 118 ? 1 : wide > 84 ? 2 : 3;
-        const label = (named ? lines * line * (big ? 1.25 : 1) + 8 : 0) + lamp;
-        const lane = framed ? 22 : 14;
-        const free = (height - lane * (rows - 1)) / rows - label;
-        const tall = Math.min(most * free, usual * (wide - 8), before);
-        if (named ? tall < legible || wide < 4.6 * line : tall < 12) continue;
-        const room = tall / most;
-        const loose = lane + limit(((free - room) * rows) / (rows + 1), 0, 24);
-        all.push({ rows, across, wide, tall, room, named, big, lines, lane: loose, high: room + label + loose });
-      }
-    const best = Math.max(...all.map(({ tall }) => tall));
-    // of nearly the same size, the one with the most room for the next block
-    return all.filter(({ tall }) => tall > 0.96 * best).sort((one, other) => places(other) - places(one))[0];
-  };
-  const found: Level[] = [];
-  for (const count of [8, 12, 16, 24, 32, 48, 64, 96, 128]) {
-    if (found.some((level) => places(level) >= count)) continue;
-    const before = found.at(-1)?.tall ?? largest; // more blocks are never larger
-    const [named, bare] = [tries(true, count, before), tries(false, count, before)];
-    // names give way where they would cost too much of the gear
-    const level = named && named.tall * 1.4 > bare.tall ? named : bare;
-    if (level) found.push(level);
-  }
-  return found;
-}
-
 /** Where a piece of gear hangs on the cable by its jacks, whatever hangs beside it. */
-function hung(face: Face, { wide, tall, room }: Level, frame: number) {
+function hung(face: Face, { broad, tall, room }: Level) {
   const { width, height, jack = height / 2 } = front(face);
   const [cable, at] = [over * room, jack / height];
-  const high = Math.min(tall, ((wide - frame) * height) / width, cable / at, (room - cable) / (1 - at));
+  const high = Math.min(tall, (broad * height) / width, cable / at, (room - cable) / (1 - at));
   return { high, wide: (high * width) / height, down: cable - high * at };
 }
 
@@ -89,7 +30,7 @@ function hung(face: Face, { wide, tall, room }: Level, frame: number) {
 export function Grid(properties: { choose: (block: Block) => void; menu: (block: Block) => Action[] }) {
   /** Whether the page has the controls of a block below the chain. */
   const shared = () => wide() && !live();
-  const [room, setRoom] = createSignal<Room>({ width: 0, height: 0, line: 13 }); // more with large text
+  const [room, setRoom] = createSignal({ width: 0, height: 0, line: 13 }); // more with large text
   let area!: HTMLDivElement;
   let sample!: HTMLSpanElement;
   onMount(() => {
@@ -118,17 +59,14 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     if (place !== undefined) all.splice(place, 0, ghost);
     return all;
   });
-  const sizes = createMemo(() => levels(room(), live() ? 8 : 0, shared()));
-  const layout = createMemo<Level>(() => {
-    const all = sizes();
-    return (
-      all.find((level) => places(level) >= items().length) ??
-      all.at(-1) ?? {
-        ...{ rows: 1, across: 8, wide: touch, tall: touch, room: touch },
-        ...{ named: false, big: false, lines: 1, lane: 14, high: 60 },
-      }
-    );
-  });
+  const sizes = createMemo(() => levels({ ...room(), lamp: live() ? 11 : 0, framed: shared() }));
+  const layout = createMemo<Level>(
+    () =>
+      sizes()(items().length) ?? {
+        ...{ rows: 1, across: 8, wide: 44, tall: 44, broad: 44, room: 44 },
+        ...{ lines: 0, letters: 1, lane: 14, top: 0, high: 60 },
+      },
+  );
   // with another size everything is at its new place at once, instead of sliding over each other
   const [settled, setSettled] = createSignal(true);
   createComputed(
@@ -142,6 +80,16 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     ),
   );
   const rows = () => Math.max(1, Math.ceil(items().length / layout().across));
+  /**
+   * The first row keeps its place at the top, and more of them come below it. Only in a low and wide room a single one
+   * stands in the middle.
+   */
+  const top = () => {
+    const { width, height } = room();
+    const { top, high, lane } = layout();
+    const low = rows() === 1 && width > 2 * height;
+    return (low ? Math.max(top, (height - high + lane) / 2) : top) + (shared() ? margin : 0);
+  };
   /** A single row stands in the middle. Of several each begins at the left, and all but the last are full. */
   const start = () => (rows() > 1 ? side(room().width) : (room().width - items().length * layout().wide) / 2);
   const at = (place: number) => {
@@ -149,14 +97,15 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     return { x: start() + (place % across) * wide, y: Math.floor(place / across) * high };
   };
   const pen = document.createElement("canvas").getContext("2d");
-  const label = () => layout().wide - (shared() ? 9 : 5);
-  /** A name whose longest word has no room is a little smaller, or all of it on the only line. */
-  const fit = (name: string) => {
-    if (!pen || !room().width) return 1;
+  const label = () => layout().wide - clear(shared());
+  /** How large the letters of a name are: smaller where its longest word has no room, or all of it on the only line. */
+  const letters = (name: string) => {
+    const usual = layout().letters;
+    if (!pen || !room().width) return usual;
     pen.font = getComputedStyle(sample).font;
-    const size = (text: string) => label() / (pen.measureText(text).width * (layout().big ? 1.25 : 1) + 2);
+    const size = (text: string) => label() / (pen.measureText(text).width * usual + 2);
     const whole = layout().lines === 1 ? size(name) : 0;
-    return Math.min(1, whole > 0.8 ? whole : Math.max(0.7, Math.min(...name.split(" ").map(size))));
+    return usual * Math.min(1, whole > 0.72 ? whole : Math.max(0.7, Math.min(...name.split(" ").map(size))));
   };
   const find = (id: number) => chain.find((block) => block.id === id);
   const sorting = createSorting({
@@ -221,11 +170,9 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     const { kind = "", file = "", box } = coming() ?? {};
     return appearance({ kind, file, box });
   };
-  /** How far the gear is from its neighbors, with room for the frame of the chosen one. */
-  const apart = () => (shared() ? 14 : 8);
   const place = (item: number, look: Face) => {
     const { wide, high, lane } = layout();
-    const { high: tall, wide: across, down } = hung(look, layout(), apart());
+    const { high: tall, wide: across, down } = hung(look, layout());
     return {
       width: `${wide}px`,
       height: `${high - lane}px`,
@@ -236,20 +183,23 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
       "--rest": `${layout().room - down - tall}px`,
     };
   };
+  /** The name under the gear. Where there is no room for it, it shows while a mouse is over the gear. */
   const Name = (properties: { text: string }) => (
-    <Show when={layout().named}>
-      <span
-        class="short"
-        classList={{ big: layout().big }}
-        style={{
-          "--lines": layout().lines,
-          "max-width": `${label() / fit(properties.text)}px`,
-          zoom: fit(properties.text),
-        }}
-      >
-        {bound(properties.text)}
-      </span>
-    </Show>
+    <span
+      class="short"
+      classList={{ peek: !layout().lines }}
+      style={
+        layout().lines
+          ? {
+              "--lines": layout().lines,
+              "max-width": `${label() / letters(properties.text)}px`,
+              zoom: letters(properties.text),
+            }
+          : undefined
+      }
+    >
+      {bound(properties.text)}
+    </span>
   );
   let touched = false;
   const tile = (block: Block) => {
@@ -273,7 +223,13 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
         <span class="sample" ref={sample} aria-hidden="true">
           A
         </span>
-        <div class="run" style={{ height: `${rows() * layout().high - layout().lane}px` }}>
+        <div
+          class="run"
+          style={{
+            height: `${rows() * layout().high - layout().lane}px`,
+            "margin-top": `${top()}px`,
+          }}
+        >
           <svg aria-hidden="true">
             <path d={cable()} />
           </svg>
@@ -290,7 +246,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
                 style={place(block.id, face(block))}
                 aria-label={called(block)}
                 aria-pressed={live() ? block.on : undefined}
-                aria-current={shared() && chosen() === block.id}
+                aria-current={(shared() ? chosen() : live() ? undefined : fresh()) === block.id}
                 on:touchmove={{ passive: false, handleEvent: sorting.guard }}
                 {...tile(block)}
               >
@@ -301,8 +257,8 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
                     <i class="lamp" />
                   </Show>
                   <Name text={called(block)} />
-                  <Show when={layout().named && silent(block)}>
-                    <small>No tone</small>
+                  <Show when={silent(block)}>
+                    <small>{layout().wide > 66 ? "No tone" : "!"}</small>
                   </Show>
                 </span>
               </button>

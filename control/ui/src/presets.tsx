@@ -2,7 +2,7 @@ import { createEffect, createMemo, createRoot, createSignal, For, on, onCleanup,
 import { Strip } from "./gear";
 import { forgetSteps } from "./history";
 import { Icon } from "./icons";
-import { setTab } from "./layers";
+import { broad, byFinger, farewell, point, setTab, wide } from "./layers";
 import { called, face, faces } from "./look";
 import { type Action, Away, askOf, Missing, name, PedalSheet, Search } from "./parts";
 import { createSorting, news, until } from "./sorting";
@@ -61,6 +61,16 @@ createRoot(() =>
 
 const [saving, setSaving] = createSignal(false);
 export const save = () => setSaving(true);
+/** Saves at once, over the preset that the board came from. A new board has to get a name first. */
+export async function saveNow() {
+  if (!chain.length || next() !== undefined) return;
+  const place = current();
+  if (place < 0) {
+    point(document.querySelector(".save"));
+    return save();
+  }
+  if (await keep(place, presetName(place))) say(`“${presetName(place)}” is saved.`);
+}
 
 let own: number | undefined; // the place that the board was saved to: it is still the same board
 createRoot(() =>
@@ -268,7 +278,13 @@ export function Saving() {
       <PedalSheet title="Save preset" close={() => setSaving(false)}>
         <Strip gear={chain.map(face)} lit />
         <Show when={current() >= 0}>
-          <button type="button" class="wide strong" disabled={busy()} onClick={() => done(current(), presetName())}>
+          <button
+            type="button"
+            class="wide strong"
+            data-first={!byFinger()}
+            disabled={busy()}
+            onClick={() => done(current(), presetName())}
+          >
             Save “{presetName()}”
           </button>
           <p class="or">or keep it as another one</p>
@@ -283,6 +299,7 @@ export function Saving() {
           <input
             placeholder="Name"
             aria-label="Name"
+            data-first={current() < 0 && !byFinger()}
             maxLength={60}
             enterkeyhint="done"
             value={text()}
@@ -323,14 +340,14 @@ export function Presets() {
   let list!: HTMLDivElement;
   const shown = () => places().filter((place) => names()[place].toLowerCase().includes(words().toLowerCase().trim()));
   const across = () => 1;
-  const wide = () => (list.firstElementChild?.clientWidth ?? 0) + gap;
+  const width = () => (list.firstElementChild?.clientWidth ?? 0) + gap;
   const high = () => (list.firstElementChild?.clientHeight ?? 0) + gap;
-  const at = (index: number) => ({ x: (index % across()) * wide(), y: Math.floor(index / across()) * high() });
+  const at = (index: number) => ({ x: (index % across()) * width(), y: Math.floor(index / across()) * high() });
   const sorting = createSorting({
     items: shown,
     at,
     nearest: ({ x, y }) => {
-      const column = limit(Math.round(x / wide()), 0, across() - 1);
+      const column = limit(Math.round(x / width()), 0, across() - 1);
       return limit(Math.round(y / high()) * across() + column, 0, shown().length - 1);
     },
     drop: async (from, to) => {
@@ -340,6 +357,8 @@ export function Presets() {
     page: () => page,
     menu,
   });
+  let whole!: HTMLElement;
+  if (wide() && !broad()) farewell(() => whole);
   onMount(() => page.scrollTo(0, seenTo));
   onCleanup(() => {
     seenTo = page.scrollTop;
@@ -350,7 +369,7 @@ export function Presets() {
     return `translate(${now.x - home.x}px, ${now.y - home.y}px)`;
   };
   return (
-    <section class="page listing">
+    <section class="page listing" ref={whole}>
       <header>
         <h1>Presets</h1>
         <Show when={rigState()}>

@@ -7,27 +7,30 @@ import { Editor, Panel } from "./editor";
 import { Strip } from "./gear";
 import { type Block, BlockSchema } from "./gen/rig_pb";
 import { Grid } from "./grid";
-import { undoable } from "./history";
+import { repeatable, stepAgain } from "./history";
 import { Icon } from "./icons";
 import { broad, covering, layer, live, mouse, setLive, setTab, setTuning, stayAwake, tab, wide } from "./layers";
 import { cased } from "./look";
 import { blockMenu } from "./menu";
 import { starters } from "./names";
-import { Away, PedalSheet } from "./parts";
+import { Away, PedalSheet, Undo } from "./parts";
 import { Bypassed, Levels, levels } from "./pedal";
 import { Picker } from "./picker";
 import { power, tooMuch } from "./power";
-import { loading, near, next, playing, save, step } from "./presets";
+import { loading, near, next, playing, save, saveNow, step } from "./presets";
 import { find } from "./search";
 import { act, presetName, rig, rigState, soundState, takeBack, throttle } from "./state";
 import {
   add,
   chosen,
   coming,
+  copied,
+  copy,
   duplicate,
   editing,
   known,
   move,
+  paste,
   picking,
   remove,
   setChosen,
@@ -58,7 +61,14 @@ function keyboard(open: (block: Block) => void) {
     const block = chain[place()];
     const go = () => {
       if (event.metaKey || event.ctrlKey)
-        return { z: event.shiftKey ? undefined : takeBack, s: save, d: block && (() => duplicate(block)) }[key];
+        return {
+          z: event.shiftKey ? stepAgain : takeBack,
+          y: stepAgain,
+          s: saveNow,
+          d: block && (() => duplicate(block)),
+          c: block && !getSelection()?.toString() ? () => copy(block) : undefined,
+          v: copied() && (() => paste(place() + 1)),
+        }[key];
       // another button takes these for itself
       if (!block || target.closest("button:not(.tile), a")) return;
       const by = arrows[key];
@@ -108,13 +118,23 @@ export function Board() {
     setChosen(block.id);
     setEditing(!wide());
   };
+  let last: Promise<unknown> = Promise.resolve();
+  /** Puts something in place of the block that is about to be replaced, once the one before has come. */
+  const attempt = (...[kind, file, box]: [kind: string, file?: string, box?: number]) => {
+    last = last.then(async () => {
+      const replace = picking()?.replace?.id;
+      if (replace === undefined) return;
+      const block = await add(kind, { replace }, file, box);
+      if (block) setPicking((now) => now && { ...now, replace: block });
+    });
+  };
   keyboard((block) => {
     choose(block);
     document.querySelector<HTMLElement>(".panel [role=slider], .panel .sound button")?.focus();
   });
   return (
     <>
-      <section class="page board" classList={{ crowded: chain.length > 20, loading: loading() !== undefined }}>
+      <section class="page board" classList={{ loading: loading() !== undefined }}>
         <Show when={live()}>
           <Playing />
         </Show>
@@ -151,17 +171,21 @@ export function Board() {
       <Show when={editing() && !wide() && place() >= 0}>
         <Editor block={block()} close={() => setEditing(false)} choose={setChosen} />
       </Show>
-      <Show when={picking()} keyed>
-        {({ replace, place, show }) => (
+      <Show when={picking()}>
+        {(picking) => (
           <Picker
-            replace={replace}
-            show={show}
+            replace={picking().replace}
+            show={picking().show}
             close={() => setPicking()}
             choose={(kind, file, box) => {
+              const { replace, place } = picking();
+              // where it lies beside the board it stays, to try one after the other
+              if (replace && wide()) return attempt(kind, file, box);
               setPicking();
               add(kind, { replace: replace?.id, place }, file, box);
             }}
             explore={(gears, query) => {
+              const { replace, place } = picking();
               setPicking();
               find({ replace: replace?.id, place }, gears, query);
             }}
@@ -206,15 +230,14 @@ function Head() {
         aria-expanded={broad() || !wide() ? undefined : tab() === "presets"}
         onClick={() => broad() || setTab(tab() === "board" ? "presets" : "board")}
       >
-        <h1 class="short" classList={{ long: presetName(at()).length > 20 }}>
-          {presetName(at())}
-        </h1>
+        <Whole text={presetName(at())} />
         <small class="short" classList={{ late: rigState()?.late && !!chain.length }}>
           {state()}
         </small>
       </Dynamic>
-      <button type="button" class="tool undo" aria-label="Undo" disabled={!undoable()} onClick={takeBack}>
-        <Icon name="undo" />
+      <Undo />
+      <button type="button" class="tool undo" aria-label="Redo" disabled={!repeatable()} onClick={stepAgain}>
+        <Icon name="redo" />
       </button>
       <button
         type="button"
@@ -227,6 +250,26 @@ function Head() {
       </button>
     </header>
   );
+}
+
+const sizes = ["", "long", "longer", "longest"];
+/** The name of a preset, as large as it can be and still be read to its end. */
+function Whole(properties: { text: string }) {
+  let name!: HTMLHeadingElement;
+  const fit = () => {
+    for (const size of sizes) {
+      name.className = `short ${size}`;
+      if (name.scrollHeight < name.clientHeight + 4 && name.scrollWidth < name.clientWidth + 1) return;
+    }
+  };
+  onMount(() => {
+    createEffect(on(() => properties.text, fit));
+    const watch = new ResizeObserver(fit);
+    watch.observe(name.parentElement as HTMLElement);
+    onCleanup(() => watch.disconnect());
+    document.fonts.ready.then(fit);
+  });
+  return <h1 ref={name}>{properties.text}</h1>;
 }
 
 /** What holds while the feet play, also when the pedal is away. */
@@ -246,6 +289,7 @@ function Live() {
     let sample!: HTMLSpanElement;
     onMount(() => {
       const measure = () => setFit(Math.min(1, name.clientWidth / (sample.offsetWidth + 1)));
+      createEffect(on(() => presetName(playing()), measure));
       const watch = new ResizeObserver(() => requestAnimationFrame(measure));
       watch.observe(name);
       watch.observe(sample);
@@ -386,7 +430,7 @@ function Dock() {
       >
         <i style={beat(rigState()?.tempo || 120)} />
         {(rigState()?.tempo ?? 120).toFixed(0)}
-        <small>{live() ? "Tap" : "BPM"}</small>
+        <small class="unit">{live() ? "Tap" : "BPM"}</small>
       </button>
       <Show
         when={!live()}
@@ -454,6 +498,13 @@ function Empty() {
     <div class="empty">
       <h2>Nothing on the board</h2>
       <p>The guitar goes straight through.{live() ? "" : " Add something, or start with one of these."}</p>
+      <Show when={!live() && copied()}>
+        {(copied) => (
+          <button type="button" class="pill" onClick={() => paste(0)}>
+            Paste “{copied().title}”
+          </button>
+        )}
+      </Show>
       <Show when={!live()}>
         <div class="starters">
           <For each={starters}>

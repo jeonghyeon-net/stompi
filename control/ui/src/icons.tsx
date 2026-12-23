@@ -39,6 +39,7 @@ const paths: Record<string, string> = {
   restart: "M20 12a8 8 0 1 1-2.5-5.8M20 4v4.5h-4.5",
   up: "M7 14l5-5 5 5",
   undo: "M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4",
+  redo: "M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h4",
   timer: `${circle(12, 13.5, 7)}M12 13.5V9.5M10 3h4M12 3v3.5`,
   bypass: `${circle(12, 12, 8)}M6.3 6.3l11.4 11.4`,
   log: "M5 6h14M5 10h14M5 14h9M5 18h6",

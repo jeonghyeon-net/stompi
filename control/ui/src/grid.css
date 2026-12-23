@@ -10,7 +10,6 @@
 .run {
   position: relative;
   flex: 1;
-  margin: auto 0;
 }
 
 .run > svg {
@@ -27,10 +26,13 @@
   opacity: 0.55;
 }
 
+/* A button puts what is in it in its middle: the gear begins at the top, however long its name is. */
 .tile {
   position: absolute;
   top: 0;
   left: 0;
+  display: flex;
+  align-items: flex-start;
 }
 
 .settled .tile {
@@ -84,8 +86,26 @@
   text-wrap: balance;
 }
 
-.hold > .big {
-  font-size: var(--body);
+.hold > .peek {
+  display: none;
+}
+
+/* A name without a room of its own */
+@media (hover: hover) {
+  .tile:hover {
+    z-index: 1;
+  }
+
+  .tile:hover .peek {
+    position: absolute;
+    top: 100%;
+    display: block;
+    margin: 0;
+    padding: 3px 8px;
+    border-radius: var(--corner);
+    background: var(--over);
+    white-space: nowrap;
+  }
 }
 
 .sample {

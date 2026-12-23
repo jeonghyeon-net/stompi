@@ -12,9 +12,10 @@ import {
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Gear } from "./gear";
+import { undoable } from "./history";
 import { Icon } from "./icons";
 import { bound, Sheet, stand } from "./layers";
-import { rigState, unknown } from "./state";
+import { rigState, takeBack, unknown } from "./state";
 
 /** A line of a list. What is in it opens something, and what stands after that does more. */
 export const Row = (properties: {
@@ -184,6 +185,13 @@ export function Questions() {
   );
 }
 
+/** Takes back what was done last to the board. */
+export const Undo = () => (
+  <button type="button" class="tool undo" aria-label="Undo" disabled={!undoable()} onClick={takeBack}>
+    <Icon name="undo" />
+  </button>
+);
+
 export const Switch = (properties: { on: boolean; title: string; set: (on: boolean) => void }) => (
   <button
     type="button"
@@ -303,6 +311,7 @@ export function PedalSheet(properties: ComponentProps<typeof Sheet> & { here?: b
       close={properties.close}
       full={properties.full && there()}
       side={properties.side}
+      clear={properties.clear}
       at={properties.at}
     >
       <Show when={met()}>

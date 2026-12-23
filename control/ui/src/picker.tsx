@@ -17,6 +17,13 @@ import "./picker.css";
 const recentKinds = "recent kinds";
 const [recent, setRecent] = createSignal<string[]>(JSON.parse(localStorage.getItem(recentKinds) ?? "[]"));
 const [last, setLast] = createSignal("drive");
+/** Keeps what was chosen for the next time. The list that is open stays as it is, also while it leaves. */
+let used: string[] = [];
+function remember() {
+  const now = used;
+  used = [];
+  if (now.length) setTimeout(() => setRecent([...new Set([...now, ...recent()])].slice(0, 12)), 250);
+}
 const initials = (title: string) => title.replace(/\B\w|\W/g, "").toLowerCase();
 
 const yours = "Your tones";
@@ -35,11 +42,17 @@ export function Picker(properties: {
   explore: (gears: string[], query: string) => void;
 }) {
   const [words, setWords] = createSignal("");
-  const { replace, show } = properties;
-  const now = plays(replace)?.pack;
+  const { show } = properties;
+  const start = plays(properties.replace)?.pack;
   const sought = packs().find(({ key }) => key === show);
-  const present = now?.key ?? (replace && cased(replace.kind, box(replace)));
-  const [chosen, setChosen] = createSignal((sought ?? now)?.group ?? kind(replace?.kind ?? "")?.group ?? last());
+  /** What is there now: another one after each that was tried. */
+  const present = createMemo(() => {
+    const { replace } = properties;
+    return plays(replace)?.pack.key ?? (replace && cased(replace.kind, box(replace)));
+  });
+  const [chosen, setChosen] = createSignal(
+    (sought ?? start)?.group ?? kind(properties.replace?.kind ?? "")?.group ?? last(),
+  );
   const [opened, setOpened] = createSignal<Pack>();
   // what plays a file is not there without one: the tones are
   const all = createMemo((): Thing[] => [
@@ -99,7 +112,7 @@ export function Picker(properties: {
   });
   const pick = (thing: Thing) => {
     // its models are in the editor, one tap away
-    if (thing.key === present) return properties.close();
+    if (thing.key === present()) return properties.close();
     if (thing.pack) {
       const [file, more] = thing.pack.files;
       if (more) return setOpened(thing.pack);
@@ -107,8 +120,8 @@ export function Picker(properties: {
       return properties.choose(player(file), file.name);
     }
     setLast(thing.group);
-    setRecent([thing.key, ...recent().filter((other) => other !== thing.key)].slice(0, 12));
-    localStorage.setItem(recentKinds, JSON.stringify(recent()));
+    used = [thing.key, ...used];
+    localStorage.setItem(recentKinds, JSON.stringify([...new Set([...used, ...recent()])].slice(0, 12)));
     properties.choose(thing.kind, undefined, thing.box);
   };
   const tabs = () => [
@@ -144,6 +157,7 @@ export function Picker(properties: {
     );
   };
   onCleanup(() => sight?.disconnect());
+  onCleanup(remember);
   /** The one that plays or is looked for comes near the middle, and a whole row under the heading. */
   const settle = () => {
     const rows = [...list.querySelectorAll(".row")];
@@ -174,9 +188,9 @@ export function Picker(properties: {
           }
           title={thing.title}
           lines={[thing.about]}
-          current={thing.key === present}
+          current={thing.key === present()}
           sought={thing.key === show}
-          end={thing.key === present && <Icon name="sound" />}
+          end={thing.key === present() && <Icon name="sound" />}
           open={() => pick(thing)}
         >
           <Star of={thing.key} title={thing.title} />
@@ -199,7 +213,12 @@ export function Picker(properties: {
     />
   );
   return (
-    <PedalSheet title={replace ? "Replace" : "Add"} close={properties.close} full>
+    <PedalSheet
+      title={properties.replace ? "Replace" : "Add"}
+      close={properties.close}
+      clear={properties.replace && ".tile[aria-current=true]"}
+      full
+    >
       <div class="picker">
         <Search
           title={`Search ${all().length} sounds`}
@@ -269,7 +288,8 @@ export function Picker(properties: {
         {(pack) => (
           <Files
             pack={pack}
-            playing={replace?.file}
+            playing={properties.replace?.file}
+            clear={properties.replace && ".tile[aria-current=true]"}
             close={() => setOpened()}
             choose={(file) => {
               setLast(pack.group);

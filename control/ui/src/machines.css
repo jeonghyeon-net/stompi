@@ -468,6 +468,10 @@
   min-height: 180px;
 }
 
+.panel .cabinet {
+  min-height: 160px;
+}
+
 .panel .field > svg {
   position: absolute;
 }

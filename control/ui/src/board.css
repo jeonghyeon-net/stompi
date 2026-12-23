@@ -1,12 +1,13 @@
+/* As high for every name */
 .board header {
-  min-height: calc(64px + var(--top));
-  padding: calc(8px + var(--top)) var(--edge) 2px;
-  gap: 12px;
+  height: calc(66px + var(--top));
+  padding: calc(6px + var(--top)) var(--edge) 2px;
 }
 
 .preset-name {
   flex: 1;
   align-self: stretch;
+  align-content: center;
   text-align: left;
 }
 
@@ -26,17 +27,29 @@
   color: var(--danger);
 }
 
-.preset-name .long {
+.preset-name :is(.long, .longer, .longest) {
   --lines: 2;
   font-size: var(--strong);
 }
 
+.preset-name .longer {
+  font-size: var(--body);
+}
+
+.preset-name .longest {
+  font-size: var(--small);
+}
+
+.preset-name :is(.long, .longer, .longest) + small {
+  font-size: var(--small);
+}
+
 .save {
+  margin-left: 6px;
   color: var(--dim);
 }
 
 .undo {
-  margin-right: -8px;
   color: var(--soft);
 }
 
@@ -56,7 +69,6 @@
 /* As high for every name, so that nothing moves under the foot */
 .board header.live {
   height: calc(4.8em + var(--top));
-  min-height: 0;
   padding-block: var(--top) 0;
   gap: 16px;
 }
@@ -171,7 +183,7 @@
 
 .level,
 .tempo {
-  padding: 0;
+  padding: 0 10px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -306,28 +318,6 @@
   margin: 0;
 }
 
-/* What the feet need least gives way to a long chain, and on a small phone. */
-.board.crowded header.live {
-  height: calc(3.8em + var(--top));
-}
-
-.crowded .played {
-  --lines: 1;
-  --most: var(--headline);
-  --least: var(--title);
-}
-
-.crowded .live .steps button {
-  min-height: 60px;
-  padding-block: 6px;
-  gap: 0;
-}
-
-.crowded .live .steps button > .icon {
-  width: 24px;
-  height: 24px;
-}
-
 /* The lamp of the tempo, where a finger taps it */
 .tempo i,
 .beat-pad i {
@@ -432,13 +422,23 @@
   }
 }
 
+/* A small phone keeps its room for the chain. */
 @media (width < 700px) and (height < 640px) {
   .hint {
     height: 36px;
   }
 
+  .board header:not(.live) {
+    height: calc(54px + var(--top));
+    padding-block: var(--top) 0;
+  }
+
   .board header.live {
     height: calc(4em + var(--top));
+  }
+
+  .preset-name .long {
+    font-size: var(--body);
   }
 
   .played {
@@ -446,36 +446,21 @@
     --least: var(--title);
   }
 
-  /* The last rows of a long chain are as high as a finger. */
-  .crowded header:not(.live) {
-    min-height: calc(52px + var(--top));
-    padding-bottom: 0;
-  }
-
-  .crowded .preset-name .long {
-    --lines: 1;
-  }
-
-  .crowded .dock {
+  .dock {
     gap: 6px;
     padding-block: 2px 6px;
   }
 
-  .crowded .dock.live {
+  .dock.live {
     padding-bottom: calc(6px + var(--bottom));
   }
 
-  .crowded .dock > * {
+  .dock > * {
     min-height: 48px;
   }
 
   .live .steps button {
     min-height: 76px;
-  }
-
-  .crowded .live .steps button {
-    min-height: 52px;
-    padding-block: 2px;
   }
 
   .starters {
@@ -509,10 +494,10 @@
     container: board / size;
     display: grid;
     grid-template:
-      "name name undo save" auto
-      "tools tools tools tools" auto
-      "chain chain chain chain" auto
-      "panel panel panel panel" minmax(0, 1fr) / minmax(0, 1fr) auto auto auto;
+      "name name undo redo save" auto
+      "tools tools tools tools tools" auto
+      "chain chain chain chain chain" auto
+      "panel panel panel panel panel" minmax(0, 1fr) / minmax(0, 1fr) auto auto auto auto;
   }
 
   .board > .missing,
@@ -526,27 +511,29 @@
 
   .preset-name {
     grid-area: name;
-    align-self: center;
-    align-content: center;
-    min-height: 59px; /* as high for every name */
+    height: 59px; /* for every name */
     margin: calc(4px + var(--top)) 0 0 var(--edge);
+    padding-right: 12px;
   }
 
   button.preset-name {
     justify-self: start;
-    padding-right: 12px;
   }
 
-  .undo {
+  .board > header > .undo {
     grid-area: undo;
     align-self: center;
-    margin: calc(10px + var(--top)) 0 6px 12px;
+    margin: calc(10px + var(--top)) 0 6px;
+  }
+
+  .board > header > .undo + .undo {
+    grid-area: redo;
   }
 
   .save {
     grid-area: save;
     align-self: center;
-    margin: calc(10px + var(--top)) var(--edge) 6px 12px;
+    margin: calc(10px + var(--top)) var(--edge) 6px 8px;
   }
 
   .board > .dock:not(.live) {
@@ -569,9 +556,17 @@
     flex: 1.5;
   }
 
+  .dock:not(.live) > .word {
+    min-width: 46px;
+  }
+
+  .dock:not(.live) > .steps {
+    min-width: 92px;
+  }
+
   /* As high for every chain, so that nothing below it moves */
   .board:not(:has(> header.live)) > .blocks {
-    height: min(37cqh, 45cqh - 72px);
+    height: 43cqh;
   }
 
   .blocks {
@@ -623,49 +618,33 @@
   }
 }
 
-/* Beside the presets on a tablet that stands */
-@container board (width < 560px) {
-  .board > .dock:not(.live) {
-    display: grid;
-    grid-template-columns: repeat(10, 1fr);
-  }
-
-  .dock:not(.live) > * {
-    grid-column: span 2;
-  }
-
-  .dock:not(.live) > .level {
-    grid-column: span 6;
-  }
-
-  .dock:not(.live) > :is(.tempo, .steps) {
-    grid-column: span 4;
+@container board (orientation: portrait) or (height < 760px) {
+  .board:not(:has(> header.live)) > .blocks {
+    height: 40cqh;
   }
 }
 
-@container board (width < 440px) {
-  .starters {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* One line for all of it */
+/* One line for all of it. The name comes first, and gets what is left. */
 @container board (width >= 800px) {
   .board > .dock:not(.live) {
     grid-area: 1 / 2;
     align-self: center;
-    width: 464px;
+    width: 418px;
     gap: 6px;
     margin-top: var(--top);
-    padding: 10px 0 6px;
+    padding: 10px 4px 6px 0;
   }
 
-  .board > .undo {
+  .board > header > .undo {
     grid-area: 1 / 3;
   }
 
-  .board > .save {
+  .board > header > .undo + .undo {
     grid-area: 1 / 4;
+  }
+
+  .board > header > .save {
+    grid-area: 1 / 5;
   }
 
   .preset-name {
@@ -673,18 +652,25 @@
   }
 }
 
-@container board (800px <= width < 940px) {
+@container board (800px <= width < 1060px) {
   .dock:not(.live) > .level {
-    flex: 2;
-    gap: 6px;
+    flex: 1.7;
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.3;
   }
 
-  .dock:not(.live) > .level .icon {
+  .dock:not(.live) > .level .icon,
+  .dock:not(.live) .unit {
     display: none;
+  }
+
+  .dock:not(.live) > .tempo {
+    flex: 0 0 72px;
   }
 }
 
-@container board (width >= 940px) {
+@container board (width >= 1060px) {
   .board > .dock:not(.live) {
     width: 560px;
     gap: 8px;
