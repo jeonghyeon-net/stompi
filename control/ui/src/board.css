@@ -633,6 +633,12 @@
   }
 }
 
+@container board (width < 440px) {
+  .starters {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* One line for all of it */
 @container board (width >= 940px) {
   .board > .dock:not(.live) {

@@ -11,7 +11,7 @@ import { Pages } from "./pages";
 import { Chip, Chosen, Link, Row, Search } from "./parts";
 import { change, feed, feeds, filter, setFeed, unseen } from "./search";
 import { wifiState } from "./state";
-import { open, setStore, store, trail, waiting } from "./store";
+import { open, setStore, setTrail, store, trail, waiting } from "./store";
 import { Bone, Card, Detail } from "./tone";
 import { type Creator, creators, mine, search, signedIn, type Tone, trending } from "./tone3000";
 import "./tones.css";
@@ -27,6 +27,12 @@ const creatorSorts = {
 };
 /** Without a wish, what was typed counts, and else what others play. */
 const sort = () => filter().sort || (filter().query ? "" : "trending");
+
+/** Shows the tones of the world or of the pedal, without the one that was open beside the others. */
+function look(explore: boolean) {
+  setTrail([]);
+  setStore(explore);
+}
 
 export function Tones() {
   createEffect(() => {
@@ -48,10 +54,10 @@ export function Tones() {
     <section class="page tones" classList={{ both: wide() && trail().length > 0 }} hidden={tab() !== "tones"}>
       <header>
         <h1 class="ways">
-          <button type="button" aria-pressed={store()} onClick={() => setStore(true)}>
+          <button type="button" aria-pressed={store()} onClick={() => look(true)}>
             Explore
           </button>
-          <button type="button" aria-pressed={!store()} onClick={() => setStore(false)}>
+          <button type="button" aria-pressed={!store()} onClick={() => look(false)}>
             On the pedal
           </button>
         </h1>
@@ -130,6 +136,7 @@ function Browse() {
   const show = (name: string) => {
     forget();
     setSomebody("");
+    setTrail([]);
     setFeed(name);
   };
   const load = unseen((page) => {
