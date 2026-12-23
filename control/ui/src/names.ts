@@ -86,11 +86,3 @@ export const captured: Record<string, { title: string; gears: string[] }> = {
   reverb: { title: "rooms", gears: ["space"] },
   dynamics: { title: "studio gear", gears: ["outboard"] },
 };
-
-/** Boards to begin with. */
-export const starters = [
-  { title: "Clean", kinds: ["compressor", "clean", "speaker-cabinet", "room"] },
-  { title: "Crunch", kinds: ["crunch", "speaker-cabinet", "spring"] },
-  { title: "Lead", kinds: ["noise-gate", "lead", "speaker-cabinet", "tape", "plate"] },
-  { title: "Ambient", kinds: ["clean", "speaker-cabinet", "chorus", "dream", "shimmer"] },
-];

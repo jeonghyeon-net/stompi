@@ -13,21 +13,21 @@ import {
   untrack,
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { box, firstBox } from "./boxes";
+import { box } from "./boxes";
 import { prepare } from "./cabinet";
 import { Stepper } from "./controls";
 import { Editor, Panel } from "./editor";
 import { afoot, severalScenes } from "./feet";
-import { ready, Strip } from "./gear";
+import { ready } from "./gear";
 import { type Block, BlockSchema } from "./gen/rig_pb";
 import { Grid } from "./grid";
 import { Heading } from "./heading";
 import { repeatable, stepAgain } from "./history";
 import { Icon } from "./icons";
 import { broad, covering, layer, live, mouse, setLive, setTab, setTuning, stayAwake, tab, wide } from "./layers";
-import { cased, faces } from "./look";
+import { faces } from "./look";
 import { blockMenu } from "./menu";
-import { speakerCabinet, starters } from "./names";
+import { speakerCabinet } from "./names";
 import { Away, PedalSheet, Undo } from "./parts";
 import { Levels, levels } from "./pedal";
 import { Picker } from "./picker";
@@ -523,36 +523,21 @@ function Tempo() {
   );
 }
 
-function Empty() {
-  const [busy, setBusy] = createSignal(false);
-  const start = async (kinds: string[]) => {
-    setBusy(true);
-    for (const [place, kind] of kinds.entries()) if (!(await act(() => rig.add({ kind, place })))) break;
-    setBusy(false);
-  };
-  return (
-    <div class="empty">
-      <h2>Nothing on the board</h2>
-      <p>The guitar goes straight through.{live() ? "" : " Add something, or start with one of these."}</p>
-      <Show when={!live() && copied()}>
+const Empty = () => (
+  <div class="empty">
+    <h2>Nothing on the board</h2>
+    <p>The guitar goes straight through.</p>
+    <Show when={!live()}>
+      <button type="button" class="pill lit" onClick={() => setPicking({})}>
+        <Icon name="plus" /> Add a block
+      </button>
+      <Show when={copied()}>
         {(copied) => (
           <button type="button" class="pill" onClick={() => paste(0)}>
             Paste “{copied().title}”
           </button>
         )}
       </Show>
-      <Show when={!live()}>
-        <div class="starters">
-          <For each={starters}>
-            {({ title, kinds }) => (
-              <button type="button" disabled={busy()} onClick={() => start(kinds)}>
-                <b>{title}</b>
-                <Strip gear={kinds.map((kind) => ({ kind, look: cased(kind, firstBox()) }))} />
-              </button>
-            )}
-          </For>
-        </div>
-      </Show>
-    </div>
-  );
-}
+    </Show>
+  </div>
+);

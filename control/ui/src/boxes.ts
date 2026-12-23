@@ -61,6 +61,3 @@ export function boxNamed(name: string) {
 /** Which cabinet a block is. */
 export const box = (block?: Block) =>
   block?.kind === speakerCabinet && type() ? Math.round(value(block, boxPlace())) : undefined;
-
-/** The one that a new block is. */
-export const firstBox = () => type()?.defaultValue;
