@@ -7,7 +7,7 @@ import { plays } from "./look";
 import { bands, ofSecond, parameters } from "./names";
 import { type } from "./pack";
 import { own } from "./packs";
-import { act, position, rig, rigState, valueAt } from "./state";
+import { act, position, rig, rigState, say, valueAt } from "./state";
 import { describe, draw, type Finger, type Hold, keys, knock, limit, portion, said, setAsked, spoken } from "./turn";
 import "./machines.css";
 
@@ -375,8 +375,13 @@ export function Microphone(properties: {
     properties.choose(true);
   };
   const remove = () => {
+    const was = models[1].value();
     properties.choose(false);
     models[1].set(0);
+    say("The second microphone is gone.", () => {
+      models[1].set(was);
+      properties.choose(true);
+    });
   };
   return (
     <>
