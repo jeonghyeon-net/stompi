@@ -50,16 +50,25 @@ func (g *gig) like(change func(*proto.LooperSettings)) {
 
 // play has a note sound for a while.
 func (g *gig) play(seconds, level float64) {
+	g.pass(seconds, func(frame int) float64 { return level * math.Sin(float64(frame)*0.05) })
+}
+
+// pass has a guitar play for a while, and gives what comes out at the left.
+func (g *gig) pass(seconds float64, guitar func(frame int) float64) (heard []float64) {
 	g.loud = [2]float64{}
 	block := make([]int32, 2*effect.Frames)
 	for range int(math.Round(seconds * effect.Rate / effect.Frames)) {
 		for i := range effect.Frames {
-			block[2*i] = int32(level * math.Sin(float64(g.frame)*0.05) * (1 << 31))
+			block[2*i] = int32(guitar(g.frame) * (1 << 31))
 			g.frame++
 		}
 		g.engine.Run(block, func([]float32) {})
 		for i, v := range block {
-			g.loud[i%2] = max(g.loud[i%2], math.Abs(float64(v)/(1<<31)))
+			v := float64(v) / (1 << 31)
+			g.loud[i%2] = max(g.loud[i%2], math.Abs(v))
+			if i%2 == 0 {
+				heard = append(heard, v)
+			}
 		}
 		g.now = g.now.Add(effect.Frames * time.Second / effect.Rate)
 		waiting := g.timers
@@ -76,6 +85,7 @@ func (g *gig) play(seconds, level float64) {
 	g.mu.Lock()
 	g.lookAtLoopers()
 	g.mu.Unlock()
+	return heard
 }
 
 func (g *gig) send(source string, bytes ...byte) {
