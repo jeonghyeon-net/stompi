@@ -7,7 +7,7 @@ func init() {
 		About: "Clean guitars under water: bright, wet and swirling",
 		New:   func() Block { return wide(newChorus()) },
 		Parameters: []Parameter{
-			sweepRate(0.05, 10, 1.5),
+			sweepRate(0.05, 10, 1.4),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 60),
 			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 4, Log: true},
@@ -41,7 +41,7 @@ type chorus struct {
 }
 
 func newChorus() *chorus {
-	chorus := &chorus{oscillator: newOscillator(1.5)}
+	chorus := &chorus{oscillator: newOscillator(1.4)}
 	for s := range chorus.sides {
 		chorus.sides[s].line = signal.NewDelay(Rate * 95 / 1000)
 		chorus.sides[s].bright.Tune(3000)
