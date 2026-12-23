@@ -123,7 +123,7 @@
   padding-bottom: 80px;
 }
 
-/* The power, which has more to say, and one beside it. Three under them */
+/* The power is wide, with one beside it and three under them. */
 .vitals {
   grid-auto-flow: row;
   grid-template-columns: repeat(3, 1fr);
