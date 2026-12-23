@@ -181,6 +181,7 @@ func TestAmplifierAliasing(t *testing.T) {
 // Turning a knob makes no step larger than the sound has by itself.
 func TestAmplifierClicks(t *testing.T) {
 	names := []string{"speaker-cabinet"}
+	settings := map[string]float32{"second": 3, "room": 0} // whose walls swell for a while
 	for name := range gains {
 		names = append(names, name)
 	}
@@ -189,7 +190,7 @@ func TestAmplifierClicks(t *testing.T) {
 		for i, parameter := range kind.Parameters {
 			for _, ends := range [][2]float32{{parameter.Min, parameter.Max}, {parameter.Max, parameter.Min}} {
 				out := play(kind.New(), kind, sine(220, 0.1, int(1.5*Rate)), func(frame int, knobs []float32) {
-					with(kind, map[string]float32{"second": 3})(0, knobs)
+					with(kind, settings)(0, knobs)
 					knobs[i] = ends[0]
 					if frame >= Rate/2 {
 						knobs[i] = ends[1]
@@ -201,11 +202,11 @@ func TestAmplifierClicks(t *testing.T) {
 					if parameter.Log {
 						value = parameter.Min * float32(math.Pow(float64(parameter.Max/parameter.Min), float64(part)))
 					}
-					still := play(kind.New(), kind, sine(220, 0.1, Rate/2), func(_ int, knobs []float32) {
-						with(kind, map[string]float32{"second": 3})(0, knobs)
+					resting := play(kind.New(), kind, sine(220, 0.1, Rate/2), func(_ int, knobs []float32) {
+						with(kind, settings)(0, knobs)
 						knobs[i] = value
 					})
-					rest = max(rest, steps(still[Rate/4:]))
+					rest = max(rest, steps(resting[Rate/4:]))
 				}
 				if during := steps(out[Rate/2 : Rate/2+Rate/5]); during > 1.3*rest+1e-3 {
 					t.Errorf("%s: turning %s from %v to %v makes a step of %.4f, against %.4f at rest", name, parameter.Name, ends[0], ends[1], during, rest)
