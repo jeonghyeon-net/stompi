@@ -110,8 +110,8 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 	signal.Filter(wetRight[:len(left)], &r.air[1])
 	for i := range left {
 		over := r.over.Next(spread)
-		own, other := 0.95-0.2*over, 0.5*over
-		left[i], right[i] = r.mixStereo(left[i], right[i], own*wetLeft[i]+other*wetRight[i], own*wetRight[i]+other*wetLeft[i])
+		own, other := 0.95-0.2*over, 0.65*over
+		left[i], right[i] = r.mixStereo(left[i], right[i], own*wetLeft[i]+other*wetRight[i], own*wetRight[i]-other*wetLeft[i]) // turned over, so that the jacks stay apart
 	}
 	r.update(len(left))
 }
