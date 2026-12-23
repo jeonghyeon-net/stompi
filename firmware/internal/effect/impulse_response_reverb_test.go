@@ -138,6 +138,41 @@ func TestLongImpulse(t *testing.T) {
 	}
 }
 
+// A new block plays its file as it is, lows and highs too, and up to a mix of half
+// the guitar stays as loud as it was.
+func TestImpulseWhole(t *testing.T) {
+	response := make([]float64, 4800)
+	response[1000] = 0.5
+	file := encode(response, 48000, 3, 32, 1, false)
+	for name, mixes := range map[string][]float32{"impulse-response": {100}, "impulse-response-reverb": {0, 25, 50, 75, 100}} {
+		for _, mix := range mixes {
+			kind := Find(name)
+			block, knobs, sound := load(t, name, file), kind.Defaults(), make([]float32, 4*Rate/10)
+			knobs[kind.index("mix")] = mix
+			if name == "impulse-response-reverb" {
+				knobs[kind.index("pre-delay")] = 100
+			}
+			sound[0] = 1
+			for at := 0; at+Frames <= len(sound); at += Frames {
+				block.Process(sound[at:at+Frames], knobs, &Context{Tempo: 120})
+			}
+			wet, dry := min(mix/50, 1), min(2-mix/50, 1)
+			for i, v := range sound {
+				want := float32(0)
+				switch {
+				case name == "impulse-response" && i == 4, name != "impulse-response" && i == Rate/10+4:
+					want = wet
+				case name != "impulse-response" && i == 0:
+					want = dry
+				}
+				if d := v - want; d > 1e-3 || d < -1e-3 {
+					t.Fatalf("%s at a mix of %v: frame %d is %v, not %v", name, mix, i, v, want)
+				}
+			}
+		}
+	}
+}
+
 // Silence stays silent, and what rings on ends.
 func TestImpulseQuiet(t *testing.T) {
 	for _, name := range []string{"impulse-response", "impulse-response-reverb"} {

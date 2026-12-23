@@ -18,7 +18,7 @@ func init() {
 			Parameter{Name: "size", Title: "Size", Unit: "%", Min: 50, Max: 200, Default: 100, Log: true}.heavy(),
 			Parameter{Name: "decay", Title: "Decay", Unit: "%", Min: 10, Max: 150, Default: 100, Log: true}.heavy(),
 			Parameter{Name: "attack", Title: "Attack", Unit: "ms", Max: 500}.heavy(),
-			lowKnob(100),
+			lowKnob(30),
 			{Name: "high", Title: "High cut", Unit: "Hz", Min: 1000, Max: 16000, Default: 16000, Log: true},
 			{Name: "width", Title: "Width", Unit: "%", Max: 200, Default: 100},
 			percentKnob("duck", "Duck", 0, 0),
@@ -168,10 +168,11 @@ func (s *impulseResponseReverb) ProcessStereo(left, right, knobs []float32, _ *C
 		out := s.out[i][:count]
 		s.low[i].aim(signal.HighPass, knobs[5], math.Sqrt2/2, 0)
 		s.high[i].aim(signal.LowPass, knobs[6], math.Sqrt2/2, 0)
-		s.low[i].filter(out, true)
-		s.high[i].filter(out, true)
+		s.low[i].filter(out, knobs[5] > 30)
+		s.high[i].filter(out, knobs[6] < 16000)
 	}
-	wet, dry := blendOf(knobs[0])
+	// up to the middle the room comes to the guitar, and from there on the guitar goes
+	wet, dry := min(knobs[0]/50, 1), min(2-knobs[0]/50, 1)
 	wet *= signal.Gain(knobs[9])
 	width, duck := knobs[7]/100, knobs[8]/100*12
 	for i := range left {
