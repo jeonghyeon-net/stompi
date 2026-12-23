@@ -3,12 +3,12 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("plate", "Plate", "Bright, dense and smooth", -6.3, newPlate,
+	registerSpace("plate", "Plate", "Bright, dense and smooth", -3.3, newPlate,
 		secondsKnob("decay", "Decay", 0.3, 12, 3.5),
 		percentKnob("damping", "Damping", 0, 6),
 		percentKnob("diffusion", "Diffusion", 0, 90),
 		percentKnob("modulation", "Modulation", 0, 30),
-		preDelayKnob(0), lowKnob(250), highKnob(15000), mixKnob(52))
+		preDelayKnob(0), lowKnob(250), highKnob(12000, 12000), mixKnob(58))
 }
 
 // A plate is a sheet of steel: dense at once, bright, with no walls to be
@@ -21,6 +21,7 @@ type plate struct {
 	first  *diffuser
 	halves [2]plateHalf
 	sweep  float32
+	soft   [2]float32
 }
 
 type plateHalf struct {
@@ -61,9 +62,16 @@ func (s *plate) color() [2]signal.Curve {
 
 func (s *plate) play(left, right, knobs []float32, _ *Context) {
 	count := len(left)
+	soft := smoothing(damping(knobs[1]))
+	for side, samples := range [2][]float32{left, right} {
+		for i, v := range samples {
+			s.soft[side] += soft * (v - s.soft[side])
+			samples[i] = s.soft[side]
+		}
+	}
 	s.first.play(left, right, 0.0082*knobs[2], knobs[0])
 	s.sweep = cycle(s.sweep, 0.9*float32(count)/Rate)
-	depth, damp := 2.3*moving(knobs[3]), smoothing(damping(1.2*knobs[1]))
+	depth, damp := 2.4*moving(knobs[3]), smoothing(damping(1.3*knobs[1]))
 	loop := pass(Rate*0.36, knobs[0])
 	var back [2][slab]float32
 	for i := range s.halves {

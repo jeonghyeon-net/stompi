@@ -3,14 +3,14 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("snowfall", "Snowfall", "A soft tail that breaks up into glittering flakes", -3, newSnowfall,
+	registerSpace("snowfall", "Snowfall", "A soft tail that breaks up into glittering flakes", -1, newSnowfall,
 		percentKnob("flakes", "Flakes", 0, 80),
 		Parameter{Name: "density", Title: "Density", Unit: "Hz", Min: 4, Max: 160, Default: 20, Log: true},
 		Parameter{Name: "size", Title: "Flake size", Unit: "ms", Min: 12, Max: 150, Default: 50, Log: true},
 		percentKnob("glitter", "Glitter", 0, 65),
 		secondsKnob("decay", "Decay", 0.6, 10, 4),
 		percentKnob("damping", "Damping", 0, 40),
-		preDelayKnob(0), lowKnob(300), highKnob(12000), mixKnob(55))
+		preDelayKnob(0), lowKnob(300), highKnob(12000, 12000), mixKnob(60))
 }
 
 // snowfall is a dark tail out of which flakes fall: moments of it, most an octave
@@ -50,7 +50,7 @@ func (s *snowfall) play(left, right, knobs []float32, _ *Context) {
 	count := len(left)
 	frames := float32(count)
 	s.first.play(left, right, 0.7, knobs[4])
-	s.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 1, damp: 16000, depth: 0.0006 * Rate, rate: 0.7, blur: 0.6})
+	s.tank.play(left, right, tuning{size: 1, decay: knobs[4], bass: 1, damp: damping(0.7 * knobs[5]), depth: 0.0006 * Rate, rate: 0.7, blur: 0.6})
 	for side, samples := range [2][]float32{left, right} {
 		var below [slab]float32
 		copy(below[:], samples)

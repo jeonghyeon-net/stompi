@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("room", "Room", "Real walls around your amp", -6, newRoom,
+	registerSpace("room", "Room", "Real walls around your amp", -7.5, newRoom,
 		percentKnob("size", "Size", 0, 30),
 		secondsKnob("decay", "Decay", 0.1, 3, 0.4),
-		percentKnob("walls", "Hard walls", 0, 50),
+		percentKnob("walls", "Hard walls", 0, 40),
 		percentKnob("balance", "Early to late", 0, 40),
 		percentKnob("diffusion", "Diffusion", 0, 50),
-		preDelayKnob(0), lowKnob(90), highKnob(5000), mixKnob(60))
+		preDelayKnob(0), lowKnob(90), highKnob(8000, 7000), mixKnob(65))
 }
 
 // A room is heard by its walls: single reflections first, from another place
@@ -42,7 +42,7 @@ func (r *room) play(left, right, knobs []float32, _ *Context) {
 	r.walls.write(left, right, 0)
 	r.walls.play(early[0], early[1], func(at float32) float32 { return (0.35 + 0.65*hard) * (1.1 - 0.8*at) })
 
-	damp := 500 + 15000*hard*hard
+	damp := 250 * signal.Exp2(6*hard)
 	r.tank.play(left, right, tuning{size: 0.35 + 0.65*size, decay: knobs[1], bass: 1, damp: damp,
 		depth: 0.0002 * Rate, rate: 0.5, blur: 0.0065 * knobs[4]})
 	near, far, pace := min(1, 2-knobs[3]/50), min(1, knobs[3]/50), smoothing(damp)

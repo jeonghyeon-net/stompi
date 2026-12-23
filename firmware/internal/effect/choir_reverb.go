@@ -7,21 +7,21 @@ import (
 )
 
 func init() {
-	registerSpace("choir-reverb", "Choir Reverb", "A cathedral that sings your chords back", -4.6, newChoirReverb,
+	registerSpace("choir-reverb", "Choir Reverb", "A cathedral that sings your chords back", -4, newChoirReverb,
 		percentKnob("vowel", "Ooh to aah", 0, 60),
 		percentKnob("movement", "Movement", 0, 60),
-		Parameter{Name: "size", Title: "Voice", Unit: "%", Min: 70, Max: 150, Default: 100, Log: true},
+		Parameter{Name: "size", Title: "Voice", Unit: "%", Min: 55, Max: 180, Default: 100, Log: true},
 		percentKnob("vibrato", "Vibrato", 0, 40),
 		secondsKnob("decay", "Decay", 0.8, 12, 5),
 		percentKnob("damping", "Damping", 0, 25),
-		preDelayKnob(20), lowKnob(90), highKnob(8000), mixKnob(58))
+		preDelayKnob(20), lowKnob(90), highKnob(8000, 8000), mixKnob(62))
 }
 
 // choirVowels are the resonances of singing tenors on "ooh", "oh" and "aah" in
 // Hz, how loud each is in dB, and how sharp, after the table in the manual of
-// Csound, "Formant Values".
+// Csound, "Formant Values", but for an "ooh" with rounder lips.
 var choirVowels = [3][5]formant{
-	{{350, 0, 7}, {600, -10, 8}, {2700, -17, 20}, {2900, -14, 20}, {3300, -26, 20}},
+	{{350, 0, 7}, {600, -12, 8}, {2700, -30, 20}, {2900, -28, 20}, {3300, -40, 20}},
 	{{400, 0, 6}, {800, -6, 8}, {2600, -12, 20}, {2800, -12, 18}, {3000, -26, 20}},
 	{{650, 0, 7}, {1080, -3, 9}, {2650, -7, 18}, {2900, -8, 18}, {3250, -22, 20}},
 }
@@ -109,7 +109,7 @@ func (c *choirReverb) play(left, right, knobs []float32, _ *Context) {
 			a, b := choirVowels[from][f], choirVowels[from+1][f]
 			frequency := signal.Exp2(blend(signal.Log2(a.frequency), signal.Log2(b.frequency), part) + size)
 			quality := blend(a.quality, b.quality, part)
-			quality *= [5]float32{0.24, 0.7, 0.5, 0.5, 0.5}[f]
+			quality *= [5]float32{0.5, 1, 0.8, 0.8, 0.8}[f]
 			c.mouths[side][f].Tune(frequency, quality)
 			// the band of the filter is as high as its quality; a tail has less on top
 			level := signal.Gain(blend(a.decibels, b.decibels, part)) / quality * (1 + 0.009*knobs[1]*sway) // wide open is louder

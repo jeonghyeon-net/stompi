@@ -8,7 +8,7 @@ func init() {
 		secondsKnob("decay", "Decay", 0.4, 12, 5),
 		percentKnob("damping", "Damping", 0, 20),
 		percentKnob("modulation", "Modulation", 0, 35),
-		preDelayKnob(0), lowKnob(100), highKnob(12000), mixKnob(58))
+		preDelayKnob(0), lowKnob(100), highKnob(12000, 12000), mixKnob(60))
 }
 
 // bloom opens slowly behind the note, from a dark bud to a bright flower: a swell of

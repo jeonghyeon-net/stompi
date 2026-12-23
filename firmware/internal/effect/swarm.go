@@ -8,9 +8,9 @@ func init() {
 		sweepSync,
 		switchKnob("heads", "Heads", 1, "even", "uneven", "near", "far"),
 		Parameter{Name: "feedback", Title: "Repeats", Unit: "%", Max: 95, Default: 65},
-		percentKnob("smear", "Smear", 0, 35),
+		percentKnob("smear", "Smear", 0, 25),
 		percentKnob("wobble", "Wobble", 0, 45),
-		lowKnob(200), highKnob(3200), mixKnob(52))
+		lowKnob(200), highKnob(12000, 3200), mixKnob(60))
 }
 
 // swarm is a tape with four playing heads, spread over both sides, whose
@@ -52,7 +52,7 @@ func (s *swarm) play(left, right, knobs []float32, context *Context) {
 	s.time += min(max(0.01*(seconds*Rate-s.time), -fastest), fastest)
 	s.sweep[0] = cycle(s.sweep[0], 0.6*float32(count)/Rate)
 	s.sweep[1] = cycle(s.sweep[1], 5.3*float32(count)/Rate)
-	deep := knobs[5] * knobs[5] / 10000 * Rate
+	deep := knobs[5] * knobs[5] / 10000 * 1.6 * Rate
 
 	var first, second, back, sharp [slab]float32
 	out := [2][]float32{first[:count], second[:count]}

@@ -7,12 +7,12 @@ import (
 )
 
 func init() {
-	registerSpace("open-piano", "Open Piano", "The strings of a grand piano ring along, with the pedal down", -4.5, newOpenPiano,
+	registerSpace("open-piano", "Open Piano", "The strings of a grand piano ring along, with the pedal down", -2.5, newOpenPiano,
 		secondsKnob("decay", "Decay", 0.5, 14, 8),
 		percentKnob("bright", "Bright", 0, 60),
 		Parameter{Name: "detune", Title: "Detune", Unit: "cents", Max: 60, Default: 7},
-		percentKnob("board", "Soundboard", 0, 25),
-		preDelayKnob(0), lowKnob(100), highKnob(9000), mixKnob(58))
+		percentKnob("board", "Soundboard", 0, 15),
+		preDelayKnob(0), lowKnob(100), highKnob(12000, 9000), mixKnob(65))
 }
 
 const (
@@ -104,7 +104,7 @@ func (p *openPiano) play(left, right, knobs []float32, _ *Context) {
 		middle[i] = 0.5 * (left[i] + right[i])
 	}
 	p.tank.play(left, right, tuning{size: 1, decay: 0.45, bass: 1.3, damp: 3500, depth: 0.0002 * Rate, rate: 0.5, blur: 0.6})
-	board := 0.012 * knobs[3]
+	board := 0.03 * knobs[3]
 	ramp(left, right, p.level, board)
 	p.level = board
 

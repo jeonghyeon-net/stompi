@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("slap-room", "Slap Room", "A hard slap off the far wall that flutters between the tiles", -6.3, newSlapRoom,
-		Parameter{Name: "time", Title: "Back wall", Unit: "ms", Min: 50, Max: 250, Default: 150, Log: true},
+	registerSpace("slap-room", "Slap Room", "A hard slap off the far wall that flutters between the tiles", -6.5, newSlapRoom,
+		Parameter{Name: "time", Title: "Back wall", Unit: "ms", Min: 40, Max: 320, Default: 150, Log: true},
 		percentKnob("slap", "Slap", 0, 90),
 		percentKnob("again", "Second slap", 0, 40),
 		percentKnob("tiles", "Tiles", 0, 75),
-		secondsKnob("decay", "Decay", 0.1, 3, 0.4),
-		lowKnob(250), highKnob(7000), mixKnob(58))
+		secondsKnob("decay", "Decay", 0.1, 4, 0.4),
+		lowKnob(250), highKnob(12000, 7000), mixKnob(60))
 }
 
 // slapRoom is a hallway or a tiled room with a loudspeaker at one end and a
@@ -59,7 +59,7 @@ func (r *slapRoom) play(left, right, knobs []float32, _ *Context) {
 	var slaps [2][slab]float32
 	pace := smoothing(3200 + 4000*tiles)
 	// the second one runs the room to and fro once more
-	for i, level := range [2]float32{0.021 * knobs[1], 0.017 * knobs[2]} {
+	for i, level := range [2]float32{0.027 * knobs[1], 0.032 * knobs[2]} {
 		way, last := float32(1+i), r.levels[i]
 		for side := range slaps {
 			var slap [slab]float32

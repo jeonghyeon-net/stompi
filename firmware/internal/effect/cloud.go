@@ -7,14 +7,14 @@ import (
 )
 
 func init() {
-	registerSpace("cloud-reverb", "Cloud", "Drifting grains of your sound, half of them backwards", -1.2, newCloud,
+	registerSpace("cloud-reverb", "Cloud", "Drifting grains of your sound, half of them backwards", -2.2, newCloud,
 		Parameter{Name: "size", Title: "Grain size", Unit: "ms", Min: 30, Max: 1000, Default: 450, Log: true},
 		percentKnob("density", "Density", 0, 70),
 		percentKnob("scatter", "Scatter", 0, 60),
 		percentKnob("octaves", "Octaves", 0, 60),
 		secondsKnob("decay", "Decay", 0.4, 12, 5),
 		switchKnob("freeze", "Freeze", 0, "off", "on"),
-		lowKnob(60), highKnob(5000), mixKnob(55))
+		lowKnob(60), highKnob(12000, 5000), mixKnob(58))
 }
 
 // cloud is made of grains: pieces of the last seconds, each played again from

@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", -2.5, newGated,
-		Parameter{Name: "hold", Title: "Gate", Unit: "ms", Min: 60, Max: 1000, Default: 350, Log: true},
+	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", 0, newGated,
+		Parameter{Name: "hold", Title: "Gate", Unit: "ms", Min: 60, Max: 1000, Default: 420, Log: true},
 		Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 25, Max: 1500, Default: 25, Log: true},
-		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -50, Max: -6, Default: -42},
+		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -40, Max: -6, Default: -34},
 		Parameter{Name: "shape", Title: "Fall to rise", Unit: "%", Min: -100, Max: 100},
 		percentKnob("damping", "Damping", 0, 15),
-		preDelayKnob(0), lowKnob(80), highKnob(12000), mixKnob(60))
+		preDelayKnob(0), lowKnob(80), highKnob(12000, 12000), mixKnob(64))
 }
 
 // gated is the burst of the eighties: every attack opens a dense, bright wall
@@ -22,6 +22,7 @@ type gated struct {
 	loud    float32
 	open    float32 // seconds since the last attack
 	level   float32
+	soft    [2]float32
 }
 
 func newGated() space {
@@ -46,6 +47,13 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 			g.open = 0
 		}
 	}
+	soft := smoothing(damping(knobs[4]))
+	for side, samples := range [2][]float32{left, right} {
+		for i, v := range samples {
+			g.soft[side] += soft * (v - g.soft[side])
+			samples[i] = g.soft[side]
+		}
+	}
 	g.first.play(left, right, 0.7, 1.5)
 	g.tank.play(left, right, tuning{size: 1, decay: 1.5, bass: 1.2, damp: damping(knobs[4]), depth: 0.0003 * Rate, rate: 1, blur: 0.6})
 	level := float32(0)
@@ -53,7 +61,7 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 		// what the tank loses meanwhile is made up for, so that a flat
 		// burst is flat
 		// as loud as a whole, however it falls or rises
-		steep := 0.3 * knobs[3]
+		steep := 0.42 * knobs[3]
 		decibels := 40*g.open + steep*(along-0.5) - 0.007*steep*steep
 		level = 0.9 * signal.Gain(min(decibels, 15))
 	}

@@ -36,8 +36,8 @@ func lowKnob(normal float32) Parameter {
 	return Parameter{Name: "low", Title: "Low cut", Unit: "Hz", Min: 30, Max: 1500, Default: normal, Log: true}
 }
 
-func highKnob(normal float32) Parameter {
-	return Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 300, Max: 16000, Default: normal, Log: true}
+func highKnob(most, normal float32) Parameter {
+	return Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 300, Max: most, Default: normal, Log: true}
 }
 
 func mixKnob(normal float32) Parameter { return percentKnob("mix", "Mix", 0, normal) }
@@ -169,7 +169,7 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 }
 
 func init() {
-	registerSpace("reverb", "Hall", "A long, warm concert hall", -3.4, newHall,
+	registerSpace("reverb", "Hall", "A long, warm concert hall", -5.5, newHall,
 		percentKnob("size", "Size", 0, 80),
 		// longer would still ring after the 30 s that a tail may take
 		secondsKnob("decay", "Decay", 0.3, 12, 4),
@@ -177,7 +177,7 @@ func init() {
 		percentKnob("damping", "Damping", 0, 40),
 		percentKnob("diffusion", "Diffusion", 0, 80),
 		percentKnob("modulation", "Modulation", 0, 50),
-		preDelayKnob(30), lowKnob(70), highKnob(6000), mixKnob(52))
+		preDelayKnob(30), lowKnob(70), highKnob(7000, 6000), mixKnob(60))
 }
 
 // A hall is long, warm and slow to build: its lines are long, its lows ring

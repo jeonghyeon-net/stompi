@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("church", "Church", "Stone walls, far away and long", -5.2, newChurch,
+	registerSpace("church", "Church", "Stone walls, far away and long", -9.5, newChurch,
 		percentKnob("size", "Size", 0, 80),
 		secondsKnob("decay", "Decay", 0.5, 14, 9),
 		percentKnob("flutter", "Flutter", 0, 50),
 		percentKnob("distance", "Distance", 0, 60),
 		percentKnob("damping", "Damping", 0, 55),
-		preDelayKnob(80), lowKnob(50), highKnob(2600), mixKnob(55))
+		preDelayKnob(80), lowKnob(50), highKnob(4000, 2600), mixKnob(58))
 }
 
 // A church is stone, tall and far away: the sound flutters between two walls,
@@ -25,7 +25,7 @@ type church struct {
 }
 
 func newChurch() space {
-	return &church{first: newDiffuser(47), arrival: newCrowd(16, 0.7), tank: newTank(80, 290),
+	return &church{first: newDiffuser(47), arrival: newCrowd(16, 1.1), tank: newTank(80, 290),
 		walls: [2]*signal.Ring{signal.NewRing(0.1 * Rate), signal.NewRing(0.1 * Rate)}}
 }
 
@@ -64,13 +64,13 @@ func (h *church) play(left, right, knobs []float32, _ *Context) {
 		h.dull[i] = dull
 		h.walls[i].Write(next[:count])
 	}
-	h.arrival.turn((0.05 + 0.6*distance) * size * Rate)
+	h.arrival.turn((0.03 + distance) * size * Rate)
 	h.arrival.write(left, right, 0)
 	h.arrival.play(left, right, func(float32) float32 { return 0.28 })
 	h.tank.play(left, right, tuning{size: size, decay: knobs[1], bass: 1.4, damp: damping(knobs[4]), depth: 0.0005 * Rate, rate: 0.5, blur: 0.5})
 	for i, samples := range [2][]float32{left, right} {
 		for j := range samples {
-			samples[j] += 2.4 * flutter * walls[i][j]
+			samples[j] += 3.2 * flutter * walls[i][j]
 		}
 	}
 }

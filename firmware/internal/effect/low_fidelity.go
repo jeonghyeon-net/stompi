@@ -8,14 +8,14 @@ import (
 
 func init() {
 	registerSpace("low-fidelity-reverb", "Low-Fidelity Reverb", "Grainy and dark, as from an old chip", -0.2, newLowFidelityReverb,
-		Parameter{Name: "clock", Title: "Clock", Unit: "Hz", Min: 2500, Max: 24000, Default: 7000, Log: true},
+		Parameter{Name: "clock", Title: "Clock", Unit: "Hz", Min: 2500, Max: 24000, Default: 6000, Log: true},
 		percentKnob("crush", "Crush", 0, 45),
 		secondsKnob("decay", "Decay", 0.3, 8, 2.5),
 		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 40, Default: 12},
 		percentKnob("warble", "Warble", 0, 55),
 		lowKnob(300),
-		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 400, Max: 8000, Default: 3000, Log: true},
-		mixKnob(55))
+		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 400, Max: 8000, Default: 2600, Log: true},
+		mixKnob(62))
 }
 
 // lowFidelityReverb is an early digital reverb with a clock of its own: slowed
@@ -82,7 +82,7 @@ func (s *lowFidelityReverb) color() [2]signal.Curve {
 func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 	frames := float32(len(left))
 	s.slow, s.middle = cycle(s.slow, 0.55*frames/Rate), cycle(s.middle, 4.7*frames/Rate)
-	bend := knobs[4] * knobs[4] / 10000 * (0.08*signal.Sine(s.slow) + 0.02*signal.Sine(s.middle))
+	bend := knobs[4] * knobs[4] / 10000 * (0.14*signal.Sine(s.slow) + 0.03*signal.Sine(s.middle))
 	clock := knobs[0] * (1 + bend)
 	for i := range s.filter {
 		s.filter[i].Tune(0.4*clock, 0.707)

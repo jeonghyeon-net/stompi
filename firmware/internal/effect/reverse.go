@@ -3,13 +3,13 @@ package effect
 import "math"
 
 func init() {
-	registerSpace("reverse-reverb", "Reverse Reverb", "Swells up backwards into each note", -6.4, newReverseReverb,
+	registerSpace("reverse-reverb", "Reverse Reverb", "Swells up backwards into each note", -5.4, newReverseReverb,
 		secondsKnob("time", "Time", 0.15, 2, 0.9),
 		sweepSync,
 		Parameter{Name: "rise", Title: "Rise", Unit: "dB", Min: 3, Max: 60, Default: 26},
 		percentKnob("diffusion", "Diffusion", 0, 70),
 		Parameter{Name: "feedback", Title: "Repeats", Unit: "%", Max: 90, Default: 0},
-		lowKnob(100), highKnob(12000), mixKnob(58))
+		lowKnob(100), highKnob(12000, 12000), mixKnob(60))
 }
 
 // reverseReverb is a tail played backwards: a crowd of echoes that swells after
@@ -21,7 +21,7 @@ type reverseReverb struct {
 }
 
 func newReverseReverb() space {
-	return &reverseReverb{newDiffuser(13), newCrowd(24, 2), newDiffuser(37)}
+	return &reverseReverb{newDiffuser(13), newCrowd(24, 2), newDiffuser(53)}
 }
 
 func (s *reverseReverb) play(left, right, knobs []float32, context *Context) {
@@ -32,7 +32,7 @@ func (s *reverseReverb) play(left, right, knobs []float32, context *Context) {
 		}
 	}
 	s.echoes.turn(seconds * Rate)
-	s.first.play(left, right, 0.6, 14)
+	s.first.play(left, right, 0.009*knobs[3], 14)
 	s.echoes.write(left, right, again(knobs[4]/90, seconds*Rate, 14))
 	// the steeper it is, the fewer echoes make up the sound
 	swell, loud := rising(knobs[2]), 1.3*float32(math.Sqrt(float64(0.2+knobs[2]/40)))

@@ -7,15 +7,15 @@ import (
 )
 
 func init() {
-	registerSpace("spring", "Spring", "The splash and drip of an amp's springs", -3, newSpring,
+	registerSpace("spring", "Spring", "The splash and drip of an amp's springs", -1.5, newSpring,
 		percentKnob("tension", "Tension", 0, 50),
 		secondsKnob("decay", "Decay", 0.4, 6, 3.5),
 		percentKnob("drip", "Drip", 0, 90),
 		switchKnob("springs", "Springs", 1, "one", "two", "three"),
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 30, Default: 6},
+		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 36, Default: 8},
 		lowKnob(180),
-		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 500, Max: 6000, Default: 5000, Log: true},
-		mixKnob(55))
+		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 500, Max: 5000, Default: 5000, Log: true},
+		mixKnob(60))
 }
 
 // A spring is played as the sum of its modes, as in modal synthesis. A row of

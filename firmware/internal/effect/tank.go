@@ -37,7 +37,7 @@ type tuning struct {
 	blur  float32 // gain of the allpasses
 }
 
-const deepest = 0.00425 * Rate // of the tuning's depth
+const deepest = 0.006 * Rate // of the tuning's depth
 
 // scatter returns so many numbers from least to most, spread evenly in ratio with
 // some chance, always the same for a seed.
