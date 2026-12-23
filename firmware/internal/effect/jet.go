@@ -54,8 +54,8 @@ func (j *jet) ProcessStereo(left, right, knobs []float32, context *Context) {
 	for len(left) > 0 {
 		count := min(len(left), span)
 		phase, smoothed := j.oscillator.span(frequency, count), j.knobs.span(knobs)
-		// no more than half a semitone, however fast
-		swing := min(0.0035*Rate, 0.005*Rate/j.oscillator.frequency.Value) * smoothed[2] / 100
+		// no more than some 80 cents, however fast
+		swing := min(0.0035*Rate, 0.008*Rate/j.oscillator.frequency.Value) * smoothed[2] / 100
 		mix := smoothed[7] / 100 * (1 - 2*smoothed[4])
 		spread := smoothed[6] / 100
 		level := 1 / float32(math.Sqrt(float64(1+mix*mix)))

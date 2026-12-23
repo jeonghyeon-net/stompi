@@ -17,7 +17,7 @@ func init() {
 			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 4, Log: true},
 			toneKnob(12000),
 			lowCutKnob(25),
-			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 76},
+			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 80},
 			spreadKnob(50),
 			percentKnob("mix", "Mix", 0, 65),
 		}})

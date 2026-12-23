@@ -76,7 +76,7 @@ func (t *rotary) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		frequency := [3]float32{smoothed[1], smoothed[2], 0}[choice(knobs[0], 3)]
 		push := smoothed[7] / 100
 		drive := signal.Gain(push * (48 - 14*push))
-		level := 1.25 * makeup(drive)
+		level := 1.18 * makeup(drive)
 		for i := range t.rotors {
 			rotor := &t.rotors[i]
 			to, pace := frequency*[2]float32{1, 0.86}[i], [2]float32{1, 0.25}[i]/(0.4*smoothed[3])
