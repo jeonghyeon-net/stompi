@@ -28,7 +28,7 @@ type ladderFilter struct {
 
 func newLadderFilter() *ladderFilter {
 	return &ladderFilter{motion: newMotion(), cutoff: signal.Smooth{Value: signal.Log2(250)},
-		feedback: signal.Smooth{Value: 3.3}, drive: signal.Smooth{Value: 4}, out: signal.Smooth{Value: makeup(4)}, wet: signal.Smooth{Value: 1}}
+		feedback: signal.Smooth{Value: 3.3}, drive: signal.Smooth{Value: 12.6}, out: signal.Smooth{Value: makeup(12.6)}, wet: signal.Smooth{Value: 1}}
 }
 
 func (f *ladderFilter) Process(samples, knobs []float32, context *Context) {

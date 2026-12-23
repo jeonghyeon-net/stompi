@@ -26,10 +26,10 @@ func init() {
 }
 
 // wah sweeps the filter of the old pedals with a coil between the low and the
-// high frequency: once with every stroke, as a foot rocks to the picking and the further
-// the harder it is, with a slow oscillator, or held where the pedal knob puts it. Theirs is a low pass with a
-// peak of some 20 dB, wider the higher it is, that keeps a share of the highs. A
-// small capacitor before it thins the lows, here a little less than there. The
+// high frequency: once with every stroke, as a foot rocks to the picking, the further
+// the harder it is; with a slow oscillator; or held where the pedal knob puts it.
+// Theirs is a low pass with a peak of some 20 dB, wider the higher it is, that keeps
+// a share of the highs. A small capacitor before it thins the lows, here a little less than there. The
 // filter is the state variable filter of V. Zavalishin, "The Art of VA Filter
 // Design", tuned anew for every frame. Each mode makes a position from 0 to 1; a
 // switch of mode crossfades the positions, so the filter glides and does not

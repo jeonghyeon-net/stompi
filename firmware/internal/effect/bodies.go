@@ -169,12 +169,12 @@ type strungBody struct {
 	gone        float32 // how far a note is turned down since, in dB
 	amount, wet ease
 	level       ease
-	size        float32 // of the waves of late
 	woods       [2][MaxFrames]float32
 	gains, wets [MaxFrames]float32
 	sides       [2]struct {
 		low, first, second, twang, high section
 		bright                          signal.OnePole
+		size                            float32 // of the waves of late
 	}
 }
 
@@ -201,11 +201,11 @@ func (s *strungBody) process(knobs []float32, sides ...[]float32) {
 		woods[j] = s.woods[j][:count]
 		copy(woods[j], samples)
 		if s.rasp > 0 {
-			fall := pace(30)
+			side, fall := &s.sides[j], pace(30)
 			for i, v := range woods[j] {
-				_, v = s.sides[j].bright.Process(v)
-				s.size = max(v, -v, s.size-fall*s.size)
-				woods[j][i] += s.rasp * v * v / (s.size + 0.003)
+				_, v = side.bright.Process(v)
+				side.size = max(v, -v, side.size-fall*side.size)
+				woods[j][i] += s.rasp * v * v / (side.size + 0.003)
 			}
 		}
 	}

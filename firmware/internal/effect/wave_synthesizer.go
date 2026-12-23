@@ -27,8 +27,8 @@ func init() {
 // it bends, slides and plays chords as the string does, and never misses a
 // note. The strings of a chord would blur each other in one wave, so there it
 // bends narrow bands, each of its own. A sub octave turns over at every other
-// period, as in the old analog dividers, in a chord under every string. All go through a ladder that the playing
-// opens.
+// period, as in the old analog dividers, in a chord under every string.
+// All go through a ladder that the playing opens.
 type waveSynthesizer struct {
 	follower
 	fall                                           signal.Envelope

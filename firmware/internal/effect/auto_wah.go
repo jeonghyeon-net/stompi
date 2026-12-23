@@ -37,7 +37,7 @@ type autoWah struct {
 
 func newAutoWah() *autoWah {
 	return &autoWah{follower: newFollower(), filter: newTyped(1, 6), sensitivity: 3 * signal.Gain(7),
-		base: signal.Smooth{Value: signal.Log2(160)}, span: signal.Smooth{Value: 4.5}, in: signal.Smooth{Value: 4}, wet: signal.Smooth{Value: 1}}
+		base: signal.Smooth{Value: signal.Log2(200)}, span: signal.Smooth{Value: 4}, in: signal.Smooth{Value: 5.6}, wet: signal.Smooth{Value: 1}}
 }
 
 func (a *autoWah) Process(samples, knobs []float32, context *Context) {
