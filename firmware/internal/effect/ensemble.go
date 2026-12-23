@@ -13,7 +13,7 @@ func init() {
 			{Name: "fast", Title: "Shimmer rate", Unit: "Hz", Min: 2, Max: 18, Default: 6.5, Log: true},
 			percentKnob("shimmer", "Shimmer", 0, 65),
 			toneKnob(9000),
-			spreadKnob(25),
+			spreadKnob(80),
 			percentKnob("mix", "Mix", 0, 90),
 		}})
 }
@@ -65,11 +65,12 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &e.sides[s]
 			for i := range side.at {
-				at := float32(i)/3 + 0.5*float32(s)*spread
-				side.at[i].to(0.0042*Rate*(1+float32(s)*spread/1.5)+slowly*signal.Sine(phase+at)+quickly*signal.Sine(fast+at), count)
+				at := (float32(i)/3 + 0.5*float32(s)) * spread
+				side.at[i].to(0.0042*Rate*(1+float32(s)*spread/1.5+0.2*spread*float32(i))+slowly*signal.Sine(phase+at)+quickly*signal.Sine(fast+at), count)
 			}
 			side.low.Tune(smoothed[5])
-			side.mix.to(dry, wet, count)
+			// alike they add up to more
+			side.mix.to(dry, wet*(0.6+0.4*spread), count)
 			// copies are quicker
 			line, at, split, tone, mix := side.line, side.at, side.split, side.low, side.mix
 			for i, value := range samples {
@@ -80,7 +81,7 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 			}
 			side.at, side.split, side.low, side.mix = at, split, tone, mix
 		}
-		e.distance.process(left[:count], right[:count], 1.5*beyond(spread, 0.25))
+		e.distance.process(left[:count], right[:count], 1.5*beyond(spread, 0.8))
 		left, right = left[count:], right[count:]
 	}
 }

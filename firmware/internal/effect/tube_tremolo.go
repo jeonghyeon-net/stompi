@@ -14,10 +14,10 @@ func init() {
 			sweepRate(0.5, 15, 3.8),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 100),
-			{Name: "drive", Title: "Push", Unit: "dB", Max: 30, Default: 24},
+			{Name: "drive", Title: "Push", Unit: "dB", Max: 30, Default: 17},
 			percentKnob("lag", "Drag", 0, 65),
 			toneKnob(7000),
-			percentKnob("sag", "Sag", 0, 20),
+			percentKnob("sag", "Sag", 0, 25),
 		}})
 }
 
@@ -65,7 +65,7 @@ func (t *tubeTremolo) ProcessStereo(left, right, knobs []float32, context *Conte
 		}
 		depth, drive := smoothed[2]/100, 1.5*signal.Exp2(smoothed[3]/6.0206)
 		wave := 0.5 - 0.5*signal.Sine(bent(phase, 0.5-0.45*smoothed[4]/100)+0.25)
-		bias := 0.5 * (1 - 0.97*depth*wave)
+		bias := 0.5 * (1 - 1.35*depth*wave)
 		sag := 1 / (1 + 4*smoothed[6]/100*drive*loud)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &t.sides[s]

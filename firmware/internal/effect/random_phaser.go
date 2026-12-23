@@ -66,7 +66,7 @@ func (r *randomPhaser) ProcessStereo(left, right, knobs []float32, context *Cont
 			aim := blend(r.sides[0].aim, side.aim, spread)
 			side.at[0] += pace * (aim - side.at[0])
 			side.at[1] += pace * (side.at[0] - side.at[1])
-			side.sweeping.aim(signal.Log2(smoothed[3])+wide*side.at[1]+0.5*spread, smoothed[5]/100, smoothed[7]/100, count)
+			side.sweeping.aim(signal.Log2(smoothed[3])+wide*side.at[1]+(2*float32(s)-1)*0.01*smoothed[6], smoothed[5]/100, smoothed[7]/100, count)
 			side.process(samples)
 		}
 		left, right = left[count:], right[count:]

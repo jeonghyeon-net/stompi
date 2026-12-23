@@ -66,7 +66,7 @@ func (d *dimension) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			side.split.Tune(smoothed[2])
 			side.low.Tune(smoothed[1])
 		}
-		samples, output, cross := left[:count], right[:count], 0.002*smoothed[3]
+		samples, output, cross := left[:count], right[:count], 0.008*smoothed[3]
 		for i := range samples {
 			var low, high, wet [2]float32
 			for s, v := range [2]float32{samples[i], output[i]} {

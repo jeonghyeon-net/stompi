@@ -50,7 +50,7 @@ func (g *ring) ProcessStereo(left, right, knobs []float32, context *Context) {
 		hard := 2 + min(10, 4000/carrier)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &g.sides[s]
-			side.carrier.Tune(carrier * (1 + float32(s)*smoothed[7]/200))
+			side.carrier.Tune(carrier * signal.Exp2((float32(s)-0.5)*smoothed[7]/50))
 			side.low.Tune(smoothed[6])
 			side.mix.to(dry, wet, count)
 			side.square.to(smoothed[2], count)

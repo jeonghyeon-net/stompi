@@ -70,7 +70,7 @@ func (f *flanger) ProcessStereo(left, right, knobs []float32, context *Context) 
 		spread := smoothed[7] / 100
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &f.sides[s]
-			d := signal.Exp2(octave + float32(s)*spread/1.4 + swing*signal.Triangle(phase+0.5*float32(s)*spread))
+			d := signal.Exp2(octave + (float32(s)-0.5)*spread*1.6 + swing*signal.Triangle(phase+0.5*float32(s)*spread))
 			// the line holds frames up to the last, one before this
 			side.at.to(min(d, longest)-1, count)
 			side.feedback.to(feedback, count)

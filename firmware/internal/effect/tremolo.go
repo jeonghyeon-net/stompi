@@ -36,7 +36,7 @@ type tremolo struct {
 	oscillator oscillator
 	knobs      eased
 	sides      [2]struct {
-		lamp   lamp
+		lamps  [2]lamp
 		edge   [2][2]float32
 		halves halves
 	}
@@ -51,33 +51,32 @@ func (t *tremolo) ProcessStereo(left, right, knobs []float32, context *Context) 
 		phase, smoothed := t.oscillator.span(frequency, count), t.knobs.span(knobs)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &t.sides[s]
-			at := bent(phase+float32(s)*smoothed[5]/200, smoothed[4]/100)
-			wave := signal.Sine(at)
-			low := wave
-			high := low
-			switch choice(knobs[3], 6) {
-			case 1:
-				high = -low
-			case 2:
-				// a flash shuts the light resistor at once, and it opens again slowly
-				low = 1 - 2*side.lamp.next(squareOf(at), t.oscillator.frequency.Value*float32(count))
-				high = low
-			case 3:
-				low = 1
-				if at >= 0.4 {
-					low = -1
+			for j := range side.edge {
+				// the more the sides are apart, the later are the lows on each
+				at := bent(phase+float32(s)*smoothed[5]/200+float32(1-j)*smoothed[5]/400, smoothed[4]/100)
+				level := signal.Sine(at)
+				switch choice(knobs[3], 6) {
+				case 1:
+					level *= 2*float32(j) - 1
+				case 2:
+					// a flash shuts the photo resistor at once, and it opens again slowly
+					flash := float32(0)
+					if at < 0.15 {
+						flash = 1
+					}
+					level = 1 - 2*side.lamps[j].next(flash, t.oscillator.frequency.Value*float32(count))
+				case 3:
+					level = 1
+					if at >= 0.4 {
+						level = -1
+					}
+				case 4:
+					level = 2*at*at*at - 1
+				case 5:
+					level = 2*(1-at)*(1-at)*(1-at) - 1
 				}
-				high = low
-			case 4:
-				low = 2*at*at*at - 1
-				high = low
-			case 5:
-				low = 2*(1-at)*(1-at)*(1-at) - 1
-				high = low
-			}
-			for j, m := range [2]float32{low, high} {
 				edge := &side.edge[j]
-				edge[0] += 0.2 * (m - edge[0])
+				edge[0] += 0.2 * (level - edge[0])
 				edge[1] += 0.2 * (edge[0] - edge[1])
 				side.halves.gain[j].to((1+0.0045*smoothed[2])*swell(edge[1], smoothed[2]/100), count)
 			}
@@ -85,14 +84,6 @@ func (t *tremolo) ProcessStereo(left, right, knobs []float32, context *Context) 
 		}
 		left, right = left[count:], right[count:]
 	}
-}
-
-// squareOf is a flash at the start of a period.
-func squareOf(phase float32) float32 {
-	if phase < 0.15 {
-		return 1
-	}
-	return 0
 }
 
 // halves turns the lows and the highs of a side.
@@ -110,8 +101,8 @@ func (b *halves) process(samples []float32, frequency float32) {
 	}
 }
 
-// squash bends a sine towards a square, as tanh(s) / tanh(1).
-func squash(sample float32) float32 { return signal.Tanh(sample) * 1.31304 }
+// squash bends a sine towards a square, as tanh(2.5 s) / tanh(2.5).
+func squash(sample float32) float32 { return signal.Tanh(2.5*sample) * 1.01357 }
 
 // swell is the gain of an oscillator from -1 to 1: 1 at the top and 1 - depth at the
 // bottom.
@@ -133,10 +124,13 @@ func (h *harmonic) ProcessStereo(left, right, knobs []float32, context *Context)
 		phase, smoothed := h.oscillator.span(frequency, count), h.knobs.span(knobs)
 		balance := smoothed[5] / 100
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
-			wave := squash(signal.Sine(bent(phase+float32(s)*smoothed[6]/200, smoothed[4]/100)))
 			halves := &h.sides[s]
-			halves.gain[0].to((1+0.004*smoothed[2])*swell(wave, smoothed[2]/100)*min(1, 1-balance), count)
-			halves.gain[1].to((1+0.004*smoothed[2])*swell(-wave, smoothed[2]/100)*min(1, 1+balance), count)
+			for j := range halves.gain {
+				// far apart, the highs lag behind the lows as well
+				wave := squash(signal.Sine(bent(phase+float32(s)*smoothed[6]/200+float32(j)*smoothed[6]/400, smoothed[4]/100)))
+				wave *= 1 - 2*float32(j)
+				halves.gain[j].to((1+0.004*smoothed[2])*swell(wave, smoothed[2]/100)*min(1, 1+(2*float32(j)-1)*balance), count)
+			}
 			halves.process(samples, smoothed[3])
 		}
 		h.distance.process(left[:count], right[:count], beyond(smoothed[6]/100, 0.25))

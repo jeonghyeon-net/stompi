@@ -20,7 +20,8 @@ func init() {
 // warble is a tape or a record that has been played too often: the hole is off
 // its middle, which makes a slow wow; the capstan flutters; now and then the
 // sound drops out for a moment; and age has taken the highs and the lows. It
-// adds no hiss.
+// adds no hiss. Spread turns the head askew: the tracks part, and the highs of each go
+// hollow.
 type warble struct {
 	oscillator oscillator
 	flutter    [2]signal.Oscillator
@@ -30,7 +31,8 @@ type warble struct {
 		line              *signal.Delay
 		wander, drop, dip float32
 		at, level         slide
-		wait              int // frames to the next change of a drop
+		skew              slide // of the head, in frames
+		wait              int   // frames to the next change of a drop
 		tint              tint
 	}
 }
@@ -64,6 +66,7 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 			}
 			side.at.to(2+wow*(1+signal.Sine(phase+turn))+
 				flutter*(3+signal.Sine(first+turn)+0.6*signal.Sine(second-turn)+12*wander), count)
+			side.skew.to((smoothed[6]/100)*(16+10*wander), count)
 			if side.wait -= count; side.wait <= 0 {
 				// a while of sound, then a shorter one of less
 				v := 0.5 + 0.5*w.dice.next()
@@ -78,7 +81,12 @@ func (w *warble) ProcessStereo(left, right, knobs []float32, context *Context) {
 			side.tint.tune(20*signal.Exp2(3*age), 18000*signal.Exp2(-3.5*age-4*dip-0.01*smoothed[2]*(1+signal.Sine(phase+turn+0.25))))
 			for i, v := range samples {
 				side.line.Write(v)
-				samples[i] = side.tint.process(side.line.Read(side.at.next())) * side.level.next()
+				at, skew := side.at.next(), side.skew.next()
+				v = side.line.Read(at)
+				if skew > 0.01 {
+					v = 0.5 * (v + side.line.Read(at+skew))
+				}
+				samples[i] = side.tint.process(v) * side.level.next()
 			}
 		}
 		left, right = left[count:], right[count:]

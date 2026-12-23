@@ -65,7 +65,9 @@ func (c *chorus) ProcessStereo(left, right, knobs []float32, context *Context) {
 			delay := delay * (1 + float32(s)*smoothed[7]/100)
 			turn := swing * signal.Sine(phase+float32(s)*smoothed[7]/200)
 			side.at[0].to(delay+turn, count)
-			side.at[1].to(1.45*delay-turn, count)
+			// the farther they spread, the more the second voice goes its own way
+			second := swing * signal.Sine(phase+float32(s)*smoothed[7]/200+smoothed[7]/200)
+			side.at[1].to(delay*(1+smoothed[7]/110)+second, count)
 			side.split.Tune(smoothed[5])
 			side.low.Tune(smoothed[4])
 			side.feedback.to(smoothed[6]/140, count) // the voices add up to twice the sound

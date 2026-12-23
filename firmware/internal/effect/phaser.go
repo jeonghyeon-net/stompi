@@ -56,7 +56,7 @@ func (ph *phaser) ProcessStereo(left, right, knobs []float32, context *Context) 
 			side := &ph.sides[s]
 			ph.stages.part = fade
 			// a full sweep spans three octaves each way
-			octave := center + float32(s)*smoothed[6]/80 + 3*smoothed[2]/100*signal.Triangle(phase+float32(s)*smoothed[6]/200)
+			octave := center + (float32(s)-0.5)*smoothed[6]/50 + 3*smoothed[2]/100*signal.Triangle(phase+float32(s)*smoothed[6]/200)
 			side.gain.to(signal.AllpassGain(min(signal.Exp2(octave), 20000)), count)
 			side.feedback.to(feedback, count)
 			side.mix.to(level*(1-mix), level*mix, count)

@@ -31,9 +31,9 @@ type barber struct {
 	oscillator oscillator
 	knobs      eased
 	distance   distance
-	gains      [8]slide
 	sides      [2]struct {
 		chain     [8]signal.Allpass
+		gains     [8]slide
 		hilbert   signal.Hilbert
 		middle    signal.OnePole
 		cosine    slide
@@ -59,20 +59,20 @@ func (b *barber) ProcessStereo(left, right, knobs []float32, context *Context) {
 		count := min(len(left), span)
 		phase, smoothed := b.oscillator.span(frequency, count), b.knobs.span(knobs)
 		depth, resonance := smoothed[3]/100, 0.88*smoothed[4]/100
-		for i := range b.gains {
-			b.gains[i].to(signal.AllpassGain(min(700*signal.Exp2(smoothed[5]*(float32(i)-3.5)/8), 20000)), count)
-		}
 		level := 1.15 / float32(math.Sqrt(float64(1+depth*depth/(1-0.6*resonance*resonance))))
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &b.sides[s]
-			turn := phase + float32(s)*smoothed[6]/200
+			turn, center := phase+float32(s)*smoothed[6]/200, 700*signal.Exp2((float32(s)-0.5)*smoothed[6]/50)
+			for i := range side.gains {
+				side.gains[i].to(signal.AllpassGain(min(center*signal.Exp2(smoothed[5]*(float32(i)-3.5)/8), 20000)), count)
+			}
 			side.cosine.to(signal.Sine(turn+0.25), count)
 			for i, slide := range []*slide{&side.low, &side.high} {
 				side.way[i].now += 0.08 * (ways[s][i] - side.way[i].now)
 				slide.to(side.way[i].now*signal.Sine(turn), count)
 			}
 			side.mix.to(level, level*depth, count)
-			gains := b.gains
+			gains := side.gains
 			for i, value := range samples {
 				output := value + resonance*signal.Tanh(side.last)
 				for j := range side.chain {
@@ -83,9 +83,7 @@ func (b *barber) ProcessStereo(left, right, knobs []float32, context *Context) {
 				side.last = cosine*side.cosine.next() - low*side.low.next() - high*side.high.next()
 				samples[i] = side.mix.next(value, side.last)
 			}
-			if s == 1 {
-				b.gains = gains
-			}
+			side.gains = gains
 		}
 		b.distance.process(left[:count], right[:count], beyond(smoothed[6]/100, 0.3))
 		left, right = left[count:], right[count:]

@@ -37,7 +37,7 @@ type frequency struct {
 		at, after slide
 		hilbert   signal.Hilbert
 		middle    signal.OnePole
-		way       [2]slide // of the lows and the highs
+		way       [2]slide          // of the lows and the highs
 		low       [2]signal.OnePole // of the dry sound, which is brighter, and the wet
 		block     signal.OffsetBlocker
 		mix       mixer

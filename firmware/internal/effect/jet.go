@@ -13,8 +13,8 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.02, 5, 0.3),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 70),
-			{Name: "offset", Title: "Offset", Unit: "%", Min: 0, Max: 100, Default: 5},
+			percentKnob("depth", "Depth", 0, 55),
+			{Name: "offset", Title: "Offset", Unit: "%", Min: 0, Max: 100, Default: 2},
 			switchKnob("polarity", "Polarity", 1, "plus", "minus"),
 			toneKnob(14000),
 			spreadKnob(15),
@@ -44,7 +44,7 @@ func newJet() *jet {
 	jet := &jet{oscillator: newOscillator(0.3)}
 	for s := range jet.sides {
 		jet.sides[s].line = signal.NewDelay(Rate / 50)
-		jet.sides[s].split.Tune(90)
+		jet.sides[s].split.Tune(40)
 	}
 	return jet
 }
@@ -63,7 +63,7 @@ func (j *jet) ProcessStereo(left, right, knobs []float32, context *Context) {
 			side := &j.sides[s]
 			wave := signal.Sine(phase + 0.5*float32(s)*spread)
 			// they pass each other slowly
-			apart := swing*wave*max(wave, -wave) + 0.00175*Rate*smoothed[3]/100
+			apart := swing*wave*max(wave, -wave) + 0.00175*Rate*smoothed[3]/100 + (0.5-float32(s))*0.002*Rate*spread*spread
 			// a round corner, where one takes over from the other
 			first := 0.5 * (apart + float32(math.Sqrt(float64(apart*apart+4))))
 			side.at[0].to(1+first, count)

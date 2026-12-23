@@ -1,5 +1,7 @@
 package effect
 
+import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+
 func init() {
 	register(&Kind{Name: "slicer", Title: "Slicer", Group: "modulation",
 		About: "Chops the sound into a rhythm",
@@ -30,7 +32,7 @@ var rhythms = [...]uint16{
 
 // slicer opens and shuts a gate in a pattern of sixteen steps, at a step a
 // note of the tempo. Swing lengthens every other step; spread lets the right
-// side play what the left leaves out.
+// side play what the left leaves out, and the highs of each fill its own gaps.
 type slicer struct {
 	oscillator oscillator
 	knobs      eased
@@ -38,6 +40,8 @@ type slicer struct {
 	sides      [2]struct {
 		edge [2]float32
 		gain slide
+		low  signal.OnePole
+		thin slide // the highs that fill the gaps
 	}
 }
 
@@ -69,8 +73,11 @@ func (z *slicer) ProcessStereo(left, right, knobs []float32, context *Context) {
 			// what is left is louder, to make up for the rest
 			depth := smoothed[4] / 100
 			side.gain.to((1+0.3*depth)*(1-depth*(1-side.edge[1])), count)
-			for i := range samples {
-				samples[i] *= side.gain.next()
+			side.thin.to(0.007*smoothed[7]*depth*(1-side.edge[1]), count)
+			side.low.Tune(1200)
+			for i, v := range samples {
+				_, high := side.low.Process(v)
+				samples[i] = v*side.gain.next() + high*side.thin.next()
 			}
 		}
 		left, right = left[count:], right[count:]

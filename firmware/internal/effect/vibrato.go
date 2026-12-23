@@ -9,8 +9,8 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.1, 12, 5.5),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 60),
-			percentKnob("throb", "Throb", 0, 45),
+			percentKnob("depth", "Depth", 0, 70),
+			percentKnob("throb", "Throb", 0, 65),
 			toneKnob(9000),
 			spreadKnob(0),
 			percentKnob("mix", "Mix", 0, 100),
@@ -24,7 +24,8 @@ func init() {
 // semitones each way at any rate. Throb makes the flat side darker and
 // quieter, as the slower clock of a bucket brigade and a hand on a string do. With a
 // wait each note is straight when it is picked and begins to sway when it is held, as a
-// singer's does; human makes no two turns alike.
+// singer's does; human makes no two turns alike. The more the sides are apart, the more
+// each also hears a second voice that sways the other way.
 type vibrato struct {
 	oscillator oscillator
 	knobs      eased
@@ -39,6 +40,7 @@ type vibrato struct {
 		line            *signal.Delay
 		low             signal.Allpass
 		at, tone, level slide
+		other, second   slide // where the second voice is, and how loud
 		mix             mixer
 	}
 }
@@ -75,6 +77,9 @@ func (v *vibrato) ProcessStereo(left, right, knobs []float32, context *Context) 
 			side := &v.sides[s]
 			at := phase + float32(s)*smoothed[5]/200
 			side.at.to(1+swing*(1+signal.Sine(at)), count)
+			apart := smoothed[5] / 100
+			side.other.to(1+swing*(1-signal.Sine(at)), count)
+			side.second.to(0.45*apart, count)
 			// the pitch is a quarter of a turn from the delay
 			flat := 0.5 + 0.5*signal.Sine(at+0.25)
 			side.tone.to(signal.AllpassGain(smoothed[4]*signal.Exp2(-3.5*throb*flat)), count)
@@ -82,7 +87,11 @@ func (v *vibrato) ProcessStereo(left, right, knobs []float32, context *Context) 
 			side.mix.to(1-smoothed[6]/100, smoothed[6]/100, count)
 			for i, dry := range samples {
 				side.line.Write(dry)
-				y := side.line.Read(side.at.next())
+				second := side.second.next()
+				y := (1 - second) * side.line.Read(side.at.next())
+				if second > 0 {
+					y += second * side.line.Read(side.other.next())
+				}
 				// half of a sound and its allpass is its low pass
 				y = 0.5 * (y + side.low.Process(y, side.tone.next())) * side.level.next()
 				samples[i] = side.mix.next(dry, y)

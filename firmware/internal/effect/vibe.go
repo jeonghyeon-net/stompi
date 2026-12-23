@@ -47,7 +47,7 @@ func (v *vibe) ProcessStereo(left, right, knobs []float32, context *Context) {
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &v.sides[s]
 			light := side.lamp.next(0.5+0.5*signal.Sine(phase+0.5*float32(s)*spread), v.oscillator.frequency.Value*float32(count))
-			at := smoothed[4] * signal.Exp2(2.6*depth*(2*light-1))
+			at := smoothed[4] * signal.Exp2(2.6*depth*(2*light-1)+(2*float32(s)-1)*spread)
 			for i := range side.gains {
 				side.gains[i].to(signal.AllpassGain(at*photocells[i]), count)
 			}

@@ -13,7 +13,7 @@ func init() {
 			timeKnob("attack", "Attack", 1, 500, 12),
 			timeKnob("release", "Release", 30, 3000, 220),
 			switchKnob("stages", "Stages", 1, "4", "6", "8"),
-			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 75},
+			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 85},
 			{Name: "mix", Title: "Mix", Unit: "%", Max: 50, Default: 50},
 		}})
 }
@@ -63,7 +63,7 @@ func (t *touchPhaser) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		octave := signal.Log2(smoothed[2]) + smoothed[1]*hard*(0.2+0.8*t.swept)
 		// notches far above the notes, or a high feedback, make them louder
 		feedback := smoothed[6] * smoothed[6] / 10000
-		t.level.to((1-0.45*feedback*feedback)/(1+0.3*max(signal.Log2(smoothed[2]/800), 0)), count)
+		t.level.to((1.15-0.3*feedback*feedback)/(1+0.3*max(signal.Log2(smoothed[2]/800), 0)), count)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			t.sides[s].aim(octave, smoothed[6]/100, smoothed[7]/100, count)
 			t.sides[s].stages.set(4 + 2*knobs[5])
