@@ -22,6 +22,9 @@ func loopWith(in []float32, set map[string]float32, steps ...press) []float32 {
 	for name, v := range set {
 		knobs[knobIndex(kind, name)] = v
 	}
+	for i := range block.(*looper).tape {
+		block.(*looper).tape[i], block.(*looper).other[i] = float32(math.NaN()), float32(math.NaN())
+	}
 	block.Process(make([]float32, Frames), knobs, &context)
 	out := slices.Clone(in)
 	frame := 0
@@ -251,6 +254,20 @@ func TestLooperKnobsAreHeard(t *testing.T) {
 		}
 		if difference < 3 {
 			t.Errorf("%s: only %.1f dB from end to end", parameter.Name, difference)
+		}
+	}
+}
+
+// The tapes hold anything until something is recorded, and nothing of that is heard.
+func TestLooperPlaysOnlyWhatWasRecorded(t *testing.T) {
+	in := sine(300, 0.2, 30*Rate)
+	for _, set := range []map[string]float32{{}, {"direction": 1}, {"speed": 1}, {"quantize": 2}} {
+		out := loopWith(in, set, press{loopRecord, 1}, press{loopOverdub, 0.3}, press{loopUndo, 1}, press{loopRedo, 1}, press{loopRecord, 2.5},
+			press{loopPlay, 3}, press{loopRecord, 0.2}, press{loopOverdub, 2}, press{loopUndo, 2}, press{loopClear, 1}, press{loopOverdub, 1}, press{loopPlay, 2})
+		for i, v := range out {
+			if v != v {
+				t.Fatalf("%v: something else after %.2f s", set, float64(i)/Rate)
+			}
 		}
 	}
 }

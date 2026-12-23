@@ -77,7 +77,8 @@ type loopState struct {
 
 func newLooper() Block {
 	const size = longestLoop + fade
-	return &looper{tape: gentle.Make[float32](size), other: gentle.Make[float32](size), loopState: loopState{turned: 1}}
+	// nothing plays from a tape that was not recorded there before
+	return &looper{tape: gentle.Blank[float32](size), other: gentle.Blank[float32](size), loopState: loopState{turned: 1}}
 }
 
 func (k *looper) Process(samples, knobs []float32, context *Context) {

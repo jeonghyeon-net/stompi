@@ -36,7 +36,7 @@ func Rest() { time.Sleep(pause) }
 
 // Make is make, which would clear all of a long slice at once.
 func Make[T byte | float32](count int) []T {
-	values := blank[T](count)
+	values := Blank[T](count)
 	for part := range Pieces(values) {
 		clear(part)
 	}
@@ -45,7 +45,7 @@ func Make[T byte | float32](count int) []T {
 
 // Clone is slices.Clone.
 func Clone[T byte | float32](from []T) []T {
-	values := blank[T](len(from))
+	values := Blank[T](len(from))
 	at := 0
 	for part := range Pieces(values) {
 		at += copy(part, from[at:])
@@ -53,9 +53,9 @@ func Clone[T byte | float32](from []T) []T {
 	return values
 }
 
-// blank returns a slice that holds anything. A strings.Builder is how Go gives
+// Blank returns a slice that holds anything. A strings.Builder is how Go gives
 // memory that it has not cleared.
-func blank[T byte | float32](count int) []T {
+func Blank[T byte | float32](count int) []T {
 	size := count * int(unsafe.Sizeof(*new(T)))
 	if size <= piece {
 		return make([]T, count)
