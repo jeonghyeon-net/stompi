@@ -79,6 +79,42 @@ TEXT ·convolve(SB), NOSPLIT, $0-40
 	MOVD taps+32(FP), R4
 	MOVD $-4, R9
 
+	// as many sums at a time as keep both multipliers busy
+thirtyTwo:
+	SUBS $32, R3
+	BLT  less
+	ADD  $64, R0, R8
+	VLD1 (R0), [V0.S4, V1.S4, V2.S4, V3.S4]
+	VLD1 (R8), [V20.S4, V21.S4, V22.S4, V23.S4]
+	MOVD R1, R5
+	ADD  $64, R1, R10
+	MOVD R2, R6
+	MOVD R4, R7
+
+both:
+	VLD1    (R5), [V4.S4, V5.S4, V6.S4, V7.S4]
+	VLD1    (R10), [V24.S4, V25.S4, V26.S4, V27.S4]
+	ADD     R9, R5
+	ADD     R9, R10
+	VLD1R.P 4(R6), [V16.S4]
+	VFMLA   V4.S4, V16.S4, V0.S4
+	VFMLA   V5.S4, V16.S4, V1.S4
+	VFMLA   V6.S4, V16.S4, V2.S4
+	VFMLA   V7.S4, V16.S4, V3.S4
+	VFMLA   V24.S4, V16.S4, V20.S4
+	VFMLA   V25.S4, V16.S4, V21.S4
+	VFMLA   V26.S4, V16.S4, V22.S4
+	VFMLA   V27.S4, V16.S4, V23.S4
+	SUBS    $1, R7
+	BNE     both
+	VST1.P  [V0.S4, V1.S4, V2.S4, V3.S4], 64(R0)
+	VST1.P  [V20.S4, V21.S4, V22.S4, V23.S4], 64(R0)
+	ADD     $128, R1
+	B       thirtyTwo
+
+less:
+	ADD $32, R3
+
 sixteen:
 	SUBS $16, R3
 	BLT  rest
