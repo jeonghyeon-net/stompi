@@ -36,6 +36,7 @@ type lowFidelity struct {
 
 func newLowFidelity() Block {
 	lowFidelity := &lowFidelity{line: newLine(1), drift: drift{seed: 3}}
+	lowFidelity.allowed = 0.7
 	lowFidelity.level.Times(0.0005, 0.05)
 	return lowFidelity
 }

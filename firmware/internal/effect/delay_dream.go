@@ -8,7 +8,7 @@ func init() {
 		New:   func() Block { return wide(newDream()) }, Parameters: echoKnobs(620, 70, 60, cutKnobs(150, 3500,
 			percentKnob("diffusion", "Diffusion", 0, 85),
 			sweepRate(0.05, 6, 0.4),
-			percentKnob("depth", "Depth", 0, 48),
+			percentKnob("depth", "Depth", 0, 56),
 		)...)})
 }
 

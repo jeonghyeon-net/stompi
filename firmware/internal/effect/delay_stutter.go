@@ -13,14 +13,14 @@ func init() {
 			{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 90, Log: true},
 			sweepSync,
 			switchKnob("mode", "Mode", 0, "repeat", "reverse", "ratchet", "fall"),
-			switchKnob("repeats", "Repeats", 3, "1", "2", "4", "8", "20", "50"),
+			switchKnob("repeats", "Repeats", 3, "1", "2", "4", "8", "12", "50"),
 			percentKnob("gate", "Gate", 10, 75),
 			percentKnob("fade", "Fade", 0, 3),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
 
-var repeats = [6]int{1, 2, 4, 8, 20, 50}
+var repeats = [6]int{1, 2, 4, 8, 12, 50} // a stroke ends them, so the most are for what rings long
 
 // stutter lets a slice of the sound through and then plays it again a number of
 // times in place of what comes in, over and over. Each stroke starts a slice of its own

@@ -331,20 +331,27 @@ func TestStutterFiresAfterChokes(t *testing.T) {
 }
 
 // While someone plays one note after the other, the repeats of the ducking delay stay
-// under them, but are heard; with the knob all the way up they are gone.
+// under them, but are heard, and flood in after the last one; with the knob all the way
+// up they are gone.
 func TestDuckingInARiff(t *testing.T) {
 	for _, length := range []int{Rate / 8, Rate / 4, Rate / 2} {
 		var in []float32
 		for i := range 4 * Rate / length {
 			in = append(in, strum(0.5, 196*math.Exp2(float64(i*5%12)/12))[:length]...)
 		}
-		level := func(duck float32) float64 {
+		in = append(in, make([]float32, Rate)...)
+		levels := func(duck float32) (playing, after float64) {
 			out := playWith(Find("ducking"), newDucking(), in, 120, map[string]float32{"mix": 100, "duck": duck})
-			return energy(out, 1, 4)
+			return energy(out, 1, 4), energy(out, 4, 4.3) * 10
 		}
+		level := func(duck float32) float64 { playing, _ := levels(duck); return playing }
 		own := Find("ducking").Defaults()[knobIndex(Find("ducking"), "duck")]
-		if down := 10 * math.Log10(level(own)/level(0)); down < -12 || down > -1 {
+		if down := 10 * math.Log10(level(own)/level(0)); down < -14 || down > -4 {
 			t.Errorf("with a note every %d ms the repeats are %.1f dB louder", 1000*length/Rate, down)
+		}
+		playing, after := levels(own)
+		if rise := 10 * math.Log10(after/playing); rise < 12 {
+			t.Errorf("after notes of %d ms the repeats rise by %.1f dB only", 1000*length/Rate, rise)
 		}
 		if down := 10 * math.Log10(level(100)/level(0)); down > -12 {
 			t.Errorf("with a note every %d ms and all of the duck the repeats are %.1f dB louder", 1000*length/Rate, down)
@@ -360,7 +367,7 @@ func TestDuckingFollowsTheGuitar(t *testing.T) {
 			out := playWith(Find("ducking"), newDucking(), in, 120, map[string]float32{"mix": 100, "duck": duck})
 			return energy(out, 0.5, 1)
 		}
-		if down := 10 * math.Log10(level(65)/level(0)); down < -12 || down > -8 {
+		if down := 10 * math.Log10(level(58)/level(0)); down < -18 || down > -13 {
 			t.Errorf("with a gain of %v the repeats are %.1f dB louder while someone plays", gain, down)
 		}
 	}
