@@ -11,7 +11,20 @@ import { packs, without } from "./packs";
 import { Chip, Failed, Link, Numbers, Photo, Row } from "./parts";
 import { showNamed } from "./search";
 import { act, say } from "./state";
-import { arriving, back, download, formats, glimpses, open, play, saved, sort, unplayable, waiting } from "./store";
+import {
+  arriving,
+  back,
+  download,
+  formats,
+  glimpses,
+  offer,
+  open,
+  play,
+  saved,
+  sort,
+  unplayable,
+  waiting,
+} from "./store";
 import {
   favorite,
   getTone,
@@ -212,7 +225,9 @@ function Whole(properties: { tone: Tone }) {
   const description = () =>
     tone()
       .description?.trim()
-      .replace(/\s*\n\s*\n\s*/g, "\n\n");
+      .replace(/([*_=#~-])\1+|^\s*[#>*•-]\s*/gm, "") // the signs of a text that was written for another page
+      .replace(/\s*\n\s*\n\s*/g, "\n\n")
+      .trim();
   const long = () => (description()?.length ?? 0) > 280;
   const [others] = createResource(
     () => all()[0]?.content_hash,
@@ -230,7 +245,7 @@ function Whole(properties: { tone: Tone }) {
   return (
     <>
       <Gallery tone={tone()} />
-      <h1 class="headline">{bound(tone().title).replace(/\b-\b/g, "\u2060-\u2060")}</h1>
+      <h1 class="headline">{bound(tone().title)}</h1>
       <Who who={tone().user} line={`@${tone().user.username}`} />
       <Numbers
         of={[
@@ -313,6 +328,11 @@ function Models(properties: { tone: Tone; found: (all: Model[]) => void }) {
   const versions = () => [...new Set(all().map((model) => model.architecture_version ?? ""))];
   const chosen = () => version() ?? versions()[0];
   const shown = () => all().filter((model) => (model.architecture_version ?? "") === chosen());
+  /** What each of them is, when that is the same: to say it once is enough. */
+  const alike = () => {
+    const [one, other] = new Set(shown().map((model) => size(tone(), model)));
+    return other === undefined ? one : undefined;
+  };
   const [getting, setGetting] = createSignal<{ at: number; of: number }>();
   onCleanup(() => setGetting());
   const get = async (wanted: Model[]) => {
@@ -367,6 +387,9 @@ function Models(properties: { tone: Tone; found: (all: Model[]) => void }) {
       <Show when={versions().includes("1") && versions().includes("2")}>
         <p class="dim">A2 is the newer kind of model, A1 the one before. The pedal plays both.</p>
       </Show>
+      <Show when={shown().length > 1 && tone().format === "nam" && alike()}>
+        <p class="dim">Each one comes as {alike()}.</p>
+      </Show>
       <Show when={!formats[tone().format]?.folder}>
         <p class="dim">{unplayable(tone())}</p>
       </Show>
@@ -380,7 +403,7 @@ function Models(properties: { tone: Tone; found: (all: Model[]) => void }) {
                 title={tone().format === "ir" ? "responses" : "models"}
                 foot={(narrowed) => <All of={narrowed} />}
               >
-                {(model) => <One tone={tone()} model={model} />}
+                {(model) => <One tone={tone()} model={model} about={alike() ? undefined : size(tone(), model)} />}
               </Narrow>
             </Show>
           </Show>
@@ -390,18 +413,18 @@ function Models(properties: { tone: Tone; found: (all: Model[]) => void }) {
   );
 }
 
-function One(properties: { tone: Tone; model: Model }) {
+function One(properties: { tone: Tone; model: Model; about?: string }) {
   const model = () => properties.model;
   const file = createMemo(() => saved(model().id));
   const get = () => {
     const known = file();
     if (!known) return download(properties.tone, model());
-    return waiting() ? play(known) : say("It is on the pedal. Add it with + on the board.");
+    return waiting() ? play(known) : offer("It is on the pedal.", `${known.folder}/${properties.tone.id}`);
   };
   return (
     <Row
       title={without(properties.tone.title, model().name)}
-      lines={[size(properties.tone, model())]}
+      lines={[properties.about ?? false]}
       open={formats[properties.tone.format]?.folder ? get : undefined}
       end={
         <Show

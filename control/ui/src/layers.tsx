@@ -1,6 +1,6 @@
 import { createSignal, type JSX, onCleanup, onMount } from "solid-js";
 import { Icon } from "./icons";
-import { setToast } from "./state";
+import { hush } from "./state";
 
 export type Tab = "board" | "presets" | "tones" | "pedal";
 export const [tab, setTab] = createSignal<Tab>("board");
@@ -84,9 +84,9 @@ export function farewell(gone: () => HTMLElement) {
   });
 }
 
-/** A name ends no line with a lonely dash. */
+/** A name begins no line with a dash, and breaks at none inside of a word. */
 export const bound = <Text,>(text: Text) =>
-  typeof text === "string" ? text.replaceAll(" - ", " -\u2060\u00a0") : text;
+  typeof text === "string" ? text.replaceAll(" - ", "\u00a0- ").replace(/\b-\b/g, "\u2060-\u2060") : text;
 
 /**
  * A page over the others: the way back, its name once the large one is under the bar, and what else can be done. The
@@ -156,7 +156,7 @@ export function Sheet(properties: { title: string; close: () => void; children: 
   let panel!: HTMLDivElement;
   let start: number | undefined;
   const leave = () => properties.close();
-  setToast((last) => (last?.undo ? last : undefined)); // it would lie on the title
+  hush(); // it would lie on the title
   const end = () => {
     start = undefined;
     if (pulled() > 90) leave();

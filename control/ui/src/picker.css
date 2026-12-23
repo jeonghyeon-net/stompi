@@ -99,24 +99,15 @@
   font-size: var(--small);
 }
 
-/* The way to more is always in sight. */
-.kinds > .row {
-  flex: none;
-  min-height: 60px;
-  padding: 0 12px var(--bottom) 0;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+/* As far from the edge as the stars below it */
+.kinds .open:last-child {
+  padding-right: 13px;
 }
 
-.kinds > .row .photo {
-  height: 44px;
-  place-items: center;
-  background: none;
-}
-
-.kinds > .row .photo .icon {
-  width: 30px;
-  height: 30px;
+.kinds .more .icon {
+  width: 34px;
+  height: 34px;
+  place-self: center;
   color: var(--accent);
 }
 
@@ -140,6 +131,10 @@
   .kinds .open {
     gap: 8px;
     padding-left: 6px;
+  }
+
+  .kinds b {
+    --lines: 2;
   }
 
   .kinds .gear,

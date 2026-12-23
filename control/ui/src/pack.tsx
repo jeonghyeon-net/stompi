@@ -6,7 +6,7 @@ import { Narrow } from "./narrow";
 import { bare, own, type Pack } from "./packs";
 import { type Action, ask, name, PedalSheet, Row } from "./parts";
 import { act, presetName, rig, rigState } from "./state";
-import { again, formats, open, sort } from "./store";
+import { again, formats, lead, open, sort } from "./store";
 
 export const amount = (bytes: number) =>
   bytes < 1e6
@@ -87,10 +87,17 @@ export function Files(properties: { pack: Pack; playing?: string; close: () => v
         {[source()?.creator, gears[source()?.gear ?? ""], alone() && facts(files()[0])].filter(Boolean).join(" · ")}
       </p>
       <Show when={!properties.choose}>
-        <p class="dim">To play it, tap + on the board.</p>
-      </Show>
-      <Show when={mine().length}>
         <div class="box">
+          <Row
+            picture={<Icon name="plus" />}
+            title="Add it to the board"
+            end={<Icon name="next" />}
+            open={() => {
+              const { key } = properties.pack;
+              properties.close();
+              lead(key);
+            }}
+          />
           <For each={mine()}>
             {(action) => (
               <Row

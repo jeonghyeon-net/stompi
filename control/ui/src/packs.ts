@@ -17,7 +17,8 @@ export const player = (file: About) =>
   file.folder === "models" ? neuralAmpModeler : isRoom(file) ? responseReverb : response;
 
 const shelves: Record<string, string> = { pedal: "drive", outboard: "dynamics" };
-const shelf = (file: File) =>
+/** The group where people look for a file: of what was captured, whatever plays it. */
+export const shelf = (file: About) =>
   file.folder === "models" ? (shelves[file.source?.gear ?? ""] ?? "amplifier") : isRoom(file) ? "reverb" : "cabinet";
 
 const order = new Intl.Collator("en", { numeric: true });

@@ -17,13 +17,10 @@ import { power, tooMuch } from "./power";
 import { near, playing, save, step } from "./presets";
 import { find } from "./search";
 import { act, presetName, rig, rigState, soundState, throttle } from "./state";
-import { add, coming, kept, put } from "./store";
+import { add, chosen, coming, editing, kept, picking, put, setChosen, setEditing, setPicking } from "./store";
 import { chain, describe, flip, type Hold, limit } from "./turn";
 import "./board.css";
 
-const [chosen, setChosen] = createSignal<number>();
-const [editing, setEditing] = createSignal(false);
-const [picking, setPicking] = createSignal<{ replace?: Block }>();
 const [open, setOpen] = createSignal<"tempo" | "levels">();
 const place = () => chain.findIndex((block) => block.id === chosen());
 
@@ -111,9 +108,10 @@ export function Board() {
         />
       </Show>
       <Show when={picking()} keyed>
-        {({ replace }) => (
+        {({ replace, show }) => (
           <Picker
             replace={replace}
+            show={show}
             close={() => setPicking()}
             choose={(kind, file, box) => {
               setPicking();
@@ -211,28 +209,22 @@ function Live() {
     // always as high, so that nothing moves under the foot
     <header class="live" aria-live="polite">
       <div class="played" style={{ "--fit": fit() }}>
-        <Show
-          when={playing() >= 0}
-          fallback={
-            <div class="unsaved">
-              <Name />
-              <small>{chain.length ? "Not saved yet" : ""}</small>
-            </div>
-          }
-        >
-          <div>
-            <b>{playing() + 1}</b>
-            <small classList={{ saved: !rigState()?.changed }}>Edited</small>
-          </div>
-          <Name />
+        <Show when={playing() >= 0}>
+          <b>{playing() + 1}</b>
         </Show>
+        <div>
+          <Name />
+          <small classList={{ saved: playing() >= 0 ? !rigState()?.changed : !chain.length }}>
+            {playing() >= 0 ? "Edited" : "Not saved yet"}
+          </small>
+        </div>
       </div>
       <Show
         when={soundState()?.bypass}
         fallback={
           <Show when={tooLate()}>
             <p class="pill late">
-              <span>Too much.</span> <span>Turn one off</span>
+              <For each={tooMuch.split(/(?<=:) /)}>{(part) => <span>{part} </span>}</For>
             </p>
           </Show>
         }
@@ -284,19 +276,14 @@ function Dock() {
     </button>
   );
   const Tune = () => <Word icon="tuner" title="Tuner" off={!rigState()} press={() => setTuning(true)} />;
-  /** While the feet play a finger taps the tempo at once, and holds it for the number. */
-  let held = 0;
+  const tap = () => act(() => rig.tap({}));
+  /** While the feet play, a finger taps the tempo at once. */
   const hand = () =>
     live()
       ? {
-          onPointerDown: () => {
-            act(() => rig.tap({}));
-            held = setTimeout(() => setOpen("tempo"), 500);
-          },
-          onPointerUp: () => clearTimeout(held),
-          onPointerCancel: () => clearTimeout(held),
+          onPointerDown: tap,
           onContextMenu: (event: Event) => event.preventDefault(),
-          onKeyDown: (event: KeyboardEvent) => event.key === "Enter" && act(() => rig.tap({})),
+          onKeyDown: (event: KeyboardEvent) => event.key === "Enter" && tap(),
         }
       : { onClick: () => setOpen("tempo") };
   let dock!: HTMLDivElement;

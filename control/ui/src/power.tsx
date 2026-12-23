@@ -4,7 +4,7 @@ import "./power.css";
 
 export const power = () => Math.min(1, rigState()?.full ?? 0);
 
-export const tooMuch = "Too much: remove something";
+export const tooMuch = "Too much: turn one off";
 
 /** Warns before the board is too much for the pedal. */
 export const Power = () => (

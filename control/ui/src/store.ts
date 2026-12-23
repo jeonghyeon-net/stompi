@@ -3,10 +3,10 @@ import { boxPlace } from "./boxes";
 import { prefer } from "./favorites";
 import type { Block, File } from "./gen/rig_pb";
 import { setJoining, setTab } from "./layers";
-import { called } from "./look";
+import { called, plays } from "./look";
 import { flow } from "./names";
-import { bare, player } from "./packs";
-import { news } from "./sorting";
+import { bare, player, shelf } from "./packs";
+import { until } from "./sorting";
 import { act, group, kind, library, rig, rigState, say, wifiState } from "./state";
 import { type Creator, getModel, type Model, type Tone, token } from "./tone3000";
 import { chain, turn, value } from "./turn";
@@ -23,6 +23,12 @@ export const formats: Record<string, { title: string; folder?: string; end?: str
 export const sort = (of: string) =>
   ({ "1": "A1", "2": "A2", custom: "Custom" })[of] ?? formats[of]?.title ?? formats.nam.title;
 
+/** The format of a file on the pedal. */
+export const formatOf = ({ folder, source }: File) => {
+  const known = source?.architecture ?? "";
+  return folder === "impulses" ? "ir" : known in formats ? known : "nam";
+};
+
 /** Where on the board something is wanted: in place of a block, at a place, or where it usually goes. */
 export type Where = { place?: number; replace?: number };
 export const [waiting, setWaiting] = createSignal<Where>();
@@ -34,16 +40,31 @@ export const glimpses = new Map<number, Tone>();
 export const [store, setStore] = createSignal(true); // or what the pedal has
 export const [arriving, setArriving] = createSignal<number[]>([]);
 
-const rank = (name: string) => flow.indexOf(group(kind(name)?.group ?? ""));
+type Playing = { kind: string; file: string };
+/** What a block is for a player: a captured pedal is a pedal, whatever plays it. */
+const role = (block: Playing) => plays(block)?.pack.group ?? kind(block.kind)?.group ?? "";
+const rank = (role: string) => flow.indexOf(group(role));
 
-/** Where players put a kind: with the fewest blocks on the wrong side of it, and as late as that allows. */
-function fitting(name: string) {
-  const mine = rank(name);
+/** Where players put something: with the fewest blocks on the wrong side of it, and as late as that allows. */
+function fitting(it: string) {
+  const mine = rank(it);
   const wrong = (place: number) =>
-    chain.filter(({ kind }, index) => (index < place ? rank(kind) > mine : rank(kind) < mine)).length;
+    chain.filter((block, index) => (index < place ? rank(role(block)) > mine : rank(role(block)) < mine)).length;
   return Array.from({ length: chain.length + 1 }, (_, place) => place).reduce((best, place) =>
     wrong(place) <= wrong(best) ? place : best,
   );
+}
+
+/** The block under the hand, and whether its page is open. */
+export const [chosen, setChosen] = createSignal<number>();
+export const [editing, setEditing] = createSignal(false);
+/** The list of what can be added is open: for another in place of a block, or to show a tone. */
+export const [picking, setPicking] = createSignal<{ replace?: Block; show?: string }>();
+/** Leads to where a tone can be put on the board. */
+export function lead(tone: string) {
+  setEditing(false);
+  setTab("board");
+  setPicking({ show: tone });
 }
 
 /** The block that a hand just put on the board. */
@@ -56,25 +77,26 @@ export const [coming, setComing] = createSignal<Where & { kind: string; file: st
  * Puts something on the board, and returns its block. One that only plays another file keeps its settings, and
  * another cabinet its microphone.
  */
-export async function add(kind: string, where: Where, file = "", box?: number) {
+export async function add(kind: string, where: Where, file = "", box?: number, as = role({ kind, file })) {
   const known = new Set(chain.map(({ id }) => id));
   const before = chain.find(({ id }) => id === where.replace);
   if (before?.kind === kind && box !== undefined) {
     turn(before, boxPlace(), box);
     return before;
   }
-  const to = before ? { replace: before.id } : { place: where.place ?? fitting(kind) };
+  const to = before ? { replace: before.id } : { place: where.place ?? fitting(as) };
+  const again = before?.kind === kind && !!file;
   const late = setTimeout(() => setComing({ kind, file, box, ...to }), 300);
-  const done = await act(() =>
-    before?.kind === kind && file ? rig.choose({ id: before.id, file }) : rig.add({ kind, file, ...to }),
-  );
-  const arrived = () => chain.find(({ id }) => !known.has(id));
-  if (done && !arrived()) await news(rigState); // which may come after the answer
+  const done = await act(() => (again ? rig.choose({ id: before.id, file }) : rig.add({ kind, file, ...to })));
+  const arrived = () =>
+    chain.find((block) => (again ? block.id === before.id && block.file === file : !known.has(block.id)));
+  if (done) await until(rigState, arrived); // which may come after the answer
   clearTimeout(late);
   setComing();
   if (!done) return;
-  const block = arrived() ?? chain.find(({ id }) => id === before?.id);
+  const block = arrived();
   setFresh(block?.id);
+  if (before) setChosen(block?.id);
   if (block && box !== undefined) turn(block, boxPlace(), box);
   return block;
 }
@@ -86,7 +108,8 @@ export async function put({ kind, file, values, on }: Pick<Block, "kind" | "file
   values.forEach((to, index) => {
     if (to !== value(twin, index)) turn(twin, index, to);
   });
-  if (!on) act(() => rig.switch({ id: twin.id, on }));
+  if (!on && (await act(() => rig.switch({ id: twin.id, on }))))
+    await until(rigState, () => !chain.find(({ id }) => id === twin.id)?.on);
   return twin;
 }
 
@@ -103,7 +126,7 @@ export const [going, setGoing] = createSignal<number[]>([]);
 export async function drop(id: number) {
   setGoing([...going(), id]);
   const done = await act(() => rig.remove({ id }));
-  if (done && chain.some((block) => block.id === id)) await news(rigState); // which may come after the answer
+  if (done) await until(rigState, () => !chain.some((block) => block.id === id));
   setGoing(going().filter((one) => one !== id));
   return done;
 }
@@ -144,10 +167,14 @@ function fileName(tone: Tone, model: Model) {
   return bare(name) + (taken ? ` ${model.id}` : "") + end;
 }
 
-/** Has the pedal get a model from TONE3000, and plays it if a block waits for it. */
+/** Says that a tone is there, and leads to where it can be played. */
+export const offer = (text: string, tone: string) => say(text, () => lead(tone), "Add it");
+
+/** Has the pedal get a model from TONE3000, and plays it if the place that waited for it still does. */
 export async function download(tone: Tone, model: Model, now = true) {
   const folder = formats[tone.format]?.folder;
   if (!folder) return say(unplayable(tone));
+  const where = waiting();
   if (!wifiState()?.name && !(await new Promise<boolean>((done) => setJoining({ done })))) return;
   if (arriving().includes(model.id)) return;
   setArriving([...arriving(), model.id]);
@@ -172,8 +199,8 @@ export async function download(tone: Tone, model: Model, now = true) {
   setArriving(arriving().filter((id) => id !== model.id));
   if (done && tone.is_favorite) prefer(`${folder}/${tone.id}`);
   if (!done || !now) return done;
-  if (waiting()) await play(saved(model.id) ?? { ...file, size: 0 });
-  else say("Now on the pedal. Add it with + on the board.");
+  if (where && where === waiting()) await play(saved(model.id) ?? { ...file, size: 0 });
+  else offer("Now on the pedal.", `${folder}/${tone.id}`);
   return done;
 }
 
@@ -188,10 +215,10 @@ export const again = (file: File) =>
 
 type Playable = Parameters<typeof player>[0] & { name: string };
 
-/** Plays a file in the place that waits for it. */
+/** Plays a file in the place that waits for it. In place of a block, its page opens again. */
 export async function play(file: Playable) {
   const where = waiting();
   if (!where) return;
   setWaiting();
-  if (await add(player(file), where, file.name)) setTab("board");
+  if (await add(player(file), where, file.name, undefined, shelf(file))) setTab("board");
 }

@@ -19,6 +19,7 @@ const [recent, setRecent] = createSignal<string[]>(JSON.parse(localStorage.getIt
 const [last, setLast] = createSignal("drive");
 const initials = (title: string) => title.replace(/\B\w|\W/g, "").toLowerCase();
 
+const yours = "Your tones";
 /** What can be chosen: gear of the pedal, one of its cabinets, or a tone. */
 type Thing = { key: string; title: string; about: string; group: string; part: string; names: string } & (
   | { kind: string; box?: number; pack?: undefined }
@@ -28,15 +29,17 @@ type Thing = { key: string; title: string; about: string; group: string; part: s
 /** Chooses gear or a tone on the pedal: groups at the left, what they have beside them. */
 export function Picker(properties: {
   replace?: Block;
+  show?: string; // the key of a tone, to begin with it in sight
   close: () => void;
   choose: (kind: string, file?: string, box?: number) => void;
   explore: (gears: string[], query: string) => void;
 }) {
   const [words, setWords] = createSignal("");
-  const { replace } = properties;
+  const { replace, show } = properties;
   const now = plays(replace)?.pack;
+  const sought = packs().find(({ key }) => key === show);
   const present = now?.key ?? (replace && cased(replace.kind, box(replace)));
-  const [chosen, setChosen] = createSignal(now?.group ?? kind(replace?.kind ?? "")?.group ?? last());
+  const [chosen, setChosen] = createSignal((sought ?? now)?.group ?? kind(replace?.kind ?? "")?.group ?? last());
   const [opened, setOpened] = createSignal<Pack>();
   // what plays a file is not there without one: the tones are
   const all = createMemo((): Thing[] => [
@@ -45,7 +48,7 @@ export function Picker(properties: {
       title: pack.title,
       about: about(pack),
       group: pack.group,
-      part: "Your tones",
+      part: yours,
       names: [pack.group, pack.source?.creator, ...pack.files.map((file) => file.name)].join(" "),
       pack,
     })),
@@ -85,9 +88,10 @@ export function Picker(properties: {
       others: found.filter((thing) => !own.includes(thing)),
     };
   });
-  /** The parts of the group, if it has more than one. */
+  /** The parts of the group, if it has more than one. The first has what was captured of it. */
   const parts = createMemo(() => {
-    const titles = [...new Set(shown().own.map((thing) => thing.part))];
+    const more = captured[chosen()] ? [yours] : [];
+    const titles = [...new Set([...more, ...shown().own.map((thing) => thing.part)])];
     const listed = !text() && groups.includes(chosen());
     return listed && titles.length > 1
       ? titles.map((title) => ({ title, of: shown().own.filter((thing) => thing.part === title) }))
@@ -140,11 +144,11 @@ export function Picker(properties: {
     );
   };
   onCleanup(() => sight?.disconnect());
-  /** The one that plays comes near the middle, and a whole row under the heading. */
+  /** The one that plays or is looked for comes near the middle, and a whole row under the heading. */
   const settle = () => {
     const rows = [...list.querySelectorAll(".row")];
     const top = (row: Element) => row.getBoundingClientRect().top;
-    const now = rows.findIndex((row) => row.matches(".now"));
+    const now = rows.findIndex((row) => row.matches(".now, .sought"));
     if (now < 0) return;
     const first = rows.findIndex((row) => top(rows[now]) - top(row) < list.clientHeight / 2 - 90);
     const heading = list.querySelector("h3")?.offsetHeight ?? 0;
@@ -171,6 +175,7 @@ export function Picker(properties: {
           title={thing.title}
           lines={[thing.about]}
           current={thing.key === present}
+          sought={thing.key === show}
           end={thing.key === present && <Icon name="sound" />}
           open={() => pick(thing)}
         >
@@ -178,6 +183,20 @@ export function Picker(properties: {
         </Row>
       )}
     </For>
+  );
+  /** The way to what TONE3000 has of the group, or of the words. */
+  const More = () => (
+    <Row
+      picture={
+        <span class="gear more">
+          <Icon name="tones" />
+        </span>
+      }
+      title={`${text() ? `“${words().trim()}”` : "More"} ${captured[chosen()]?.title ?? ""}`}
+      lines={["On TONE3000"]}
+      end={<Icon name="next" />}
+      open={() => properties.explore(captured[chosen()]?.gears ?? [], words().trim())}
+    />
   );
   return (
     <PedalSheet title={replace ? "Replace" : "Add"} close={properties.close} full>
@@ -210,10 +229,23 @@ export function Picker(properties: {
           </div>
           <div class="kinds">
             <div class="long" ref={list}>
-              <For each={parts()} fallback={<Things of={shown().own} />}>
+              <For
+                each={parts()}
+                fallback={
+                  <>
+                    <Things of={shown().own} />
+                    <Show when={text()}>
+                      <More />
+                    </Show>
+                  </>
+                }
+              >
                 {({ title, of }) => (
                   <>
                     <h3>{title}</h3>
+                    <Show when={title === yours}>
+                      <More />
+                    </Show>
                     <Things of={of} />
                   </>
                 )}
@@ -237,19 +269,6 @@ export function Picker(properties: {
                 </Show>
               </Show>
             </div>
-            <Show when={text() || captured[chosen()]}>
-              <Row
-                picture={
-                  <span class="photo">
-                    <Icon name="tones" />
-                  </span>
-                }
-                title={`${text() ? `“${words().trim()}”` : "More"} ${captured[chosen()]?.title ?? ""}`}
-                lines={["On TONE3000"]}
-                end={<Icon name="next" />}
-                open={() => properties.explore(captured[chosen()]?.gears ?? [], words().trim())}
-              />
-            </Show>
           </div>
         </div>
       </div>

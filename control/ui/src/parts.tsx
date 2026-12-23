@@ -24,10 +24,11 @@ export const Row = (properties: {
   open?: () => void;
   label?: boolean; // of a field inside
   current?: boolean;
+  sought?: boolean;
   danger?: boolean;
   children?: JSX.Element;
 }) => (
-  <div class="row" classList={{ now: properties.current }}>
+  <div class="row" classList={{ now: properties.current, sought: properties.sought }}>
     <Dynamic
       component={properties.label ? "label" : properties.open ? "button" : "div"}
       type={properties.open && "button"}
@@ -163,7 +164,7 @@ export const Switch = (properties: { on: boolean; title: string; set: (on: boole
 export const Chip = (properties: { on?: boolean; choose: () => void; label?: string; children: JSX.Element }) => (
   <button
     type="button"
-    class="chip"
+    class="chip option"
     aria-label={properties.label}
     aria-pressed={properties.on}
     onClick={() => properties.choose()}
