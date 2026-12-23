@@ -18,6 +18,7 @@ func init() {
 // Both filters give back the level that they take, or notes up the neck would drown.
 type doomFuzz struct {
 	drive
+	hush                      hush
 	coupling, between, dull   signal.OnePole
 	neck, notch, weight, tone section
 	below, under              section
@@ -55,7 +56,7 @@ func (k *kept) keep(samples []float32, most float32) {
 }
 
 func newDoomFuzz() Block {
-	return &doomFuzz{coupling: pole(30, 1), between: pole(150, 4), dull: pole(8000, 4), round: newKept(), hollow: newKept()}
+	return &doomFuzz{hush: newHush(), coupling: pole(30, 1), between: pole(150, 4), dull: pole(8000, 4), round: newKept(), hollow: newKept()}
 }
 
 func (d *doomFuzz) Process(samples, knobs []float32, _ *Context) {
@@ -67,6 +68,7 @@ func (d *doomFuzz) Process(samples, knobs []float32, _ *Context) {
 	d.notch.aim(signal.Bell, 1000, 1.8, voice[0])
 	d.weight.aim(signal.LowShelf, 150, 0.7071, voice[1])
 	d.tone.aim(signal.LowPass, turned(knobs[3], 1200, 10000), 0.7071, 0)
+	d.hush.hear(samples)
 	d.part(samples, knobs)
 	d.coupling.HighPass(samples)
 	lows := d.lows[:len(samples)]
@@ -90,6 +92,7 @@ func (d *doomFuzz) Process(samples, knobs []float32, _ *Context) {
 		samples[i] += 0.7 * signal.Bent(30*low)
 	}
 	d.swap.fade(samples, want, voice[2])
+	d.hush.fade(samples)
 	d.hollow.hear(samples)
 	filtered(samples, &d.notch, &d.weight, &d.tone)
 	d.hollow.keep(samples, 3)

@@ -79,7 +79,7 @@ func TestLoudness(t *testing.T) {
 			least, most := -3.0, 3.0
 			if kind.Group == "drive" {
 				least, most = -0.5, 5.5
-				if slices.Contains([]string{"reed-fuzz", "chainsaw", "biting-fuzz", "growl"}, name) {
+				if name == "chainsaw" {
 					most = 7.5 // so thin that an amp takes that away again
 				}
 			}
@@ -109,13 +109,9 @@ func loudHalf(samples []float32) float64 {
 // quietened are the knobs of the drives that add sounds of their own, without them.
 var quietened = map[string]map[string]float32{"plasma": {"crackle": 0}, "feedback-drive": {"feedback": 0}}
 
-// folding are the drives that take the highs of the note down, against which what folds
-// back is measured here, or lift the band that it falls into.
-var folding = map[string]float64{"rodent": 53, "biting-fuzz": 46, "octave-fuzz": 45, "doom-fuzz": 51}
-
 // A drive at 5 kHz makes harmonics at 10, 15 and 20 kHz; what folds back
-// lands on the other thousands. Above 20 kHz, which nobody hears,
-// the oversampling lets some through.
+// lands on the other thousands, and that of the highest note of a guitar on the other
+// hundreds. Above 20 kHz, which nobody hears, the oversampling lets some through.
 func TestAliasing(t *testing.T) {
 	for _, name := range drives {
 		if name == "crusher" {
@@ -133,25 +129,33 @@ func TestAliasing(t *testing.T) {
 		for _, values := range []map[string]float32{{}, most} {
 			values = maps.Clone(values)
 			maps.Copy(values, quietened[name])
-			out := settled(kind, 5000, 0.25, values)
-			top := max(at(out, 5000), at(out, 10000))
-			worst, where := -200.0, 0
-			for frequency := 1000; frequency < 20000; frequency += 1000 {
-				if frequency%5000 != 0 {
-					if l := at(out, float64(frequency)); l > worst {
-						worst, where = l, frequency
+			for _, note := range []int{5000, 1300} {
+				out, step := settled(kind, float64(note), 0.25, values), note%1000
+				if step == 0 {
+					step = 1000
+				} else {
+					step = 100
+				}
+				top := max(at(out, float64(note)), at(out, float64(2*note)))
+				worst, where := -200.0, 0
+				for frequency := step; frequency < 20000; frequency += step {
+					if frequency%note != 0 {
+						if l := at(out, float64(frequency)); l > worst {
+							worst, where = l, frequency
+						}
 					}
 				}
-			}
-			if *table {
-				t.Logf("%s: an alias at %d Hz is %.1f dB under the note", name, where, top-worst)
-			}
-			least := 60.0
-			if limit, ok := folding[name]; ok {
-				least = limit
-			}
-			if top-worst < least {
-				t.Errorf("%s %v: an alias at %d Hz is %.1f dB under the note", name, values, where, top-worst)
+				if *table {
+					t.Logf("%s: at %d Hz an alias at %d Hz is %.1f dB under the note, at %.1f dB", name, note, where, top-worst, worst)
+				}
+				least := 60.0
+				if name == "biting-fuzz" && note == 5000 {
+					least = 46 // whose snarl lifts the band that it folds into by 26 dB
+				}
+				// the octave-fuzz leaves nothing of a note so high, nor an alias that is heard
+				if top-worst < least && worst > -110 {
+					t.Errorf("%s %v: at %d Hz an alias at %d Hz is %.1f dB under the note", name, values, note, where, top-worst)
+				}
 			}
 		}
 	}
@@ -239,6 +243,33 @@ func pickedString(frequency, seconds float64, bright bool) []float32 {
 	return samples
 }
 
+// A chord whose strings beat against each other only dies: no note of it opens again by itself.
+func TestPulseFuzzOpensForPicks(t *testing.T) {
+	kind := Find("pulse-fuzz")
+	for _, strings := range [][]float64{{82.4, 123.6}, {110, 164.6, 220.7}, {82.2, 110, 147.1, 196, 247.2, 330.2}, {110.3, 164.8, 220, 277.5, 329}, {98, 123.2, 146.9, 196.4, 247.5, 391}} {
+		in := ringing(7, strings...)
+		loud := float32(0.057 / loudHalf(in[:2*Rate]))
+		for i := range in {
+			in[i] *= loud
+		}
+		rise := func(samples []float32, at int) float64 {
+			return 20 * math.Log10(rootMeanSquare(samples[at+Rate/10:at+Rate/5])/rootMeanSquare(samples[at:at+Rate/10]))
+		}
+		out, most, where := play(kind.New(), kind, in, nil), 0.0, 0
+		for at := Rate / 2; at+Rate/5 <= len(out); at += Rate / 20 {
+			if more := rise(out, at) - max(rise(in, at), 0); more > most {
+				most, where = more, at
+			}
+		}
+		if *table {
+			t.Logf("%v: it rises by %.1f dB more than the guitar after %.2f s", strings, most, float64(where)/Rate)
+		}
+		if most > 1 {
+			t.Errorf("%v: it rises by %.1f dB more than the guitar after %.2f s, without a pick", strings, most, float64(where)/Rate)
+		}
+	}
+}
+
 // The octave is far over the note with any pickup, and rises with its knob all the way.
 func TestOctaveFuzz(t *testing.T) {
 	kind := Find("octave-fuzz")
@@ -269,6 +300,28 @@ func stop(samples []float32, at int) {
 	for i := range samples {
 		samples[i] *= min(max(1-float32(i-at)/(0.01*Rate), 0), 1)
 		samples[i] += float32(0.00018*random.NormFloat64() + 0.0008*math.Sin(2*math.Pi*60*float64(i)/Rate))
+	}
+}
+
+// At rest the hiss and the hum of a guitar stay far under its playing, however large the gain.
+func TestDrivesRest(t *testing.T) {
+	random := rand.New(rand.NewPCG(5, 6))
+	in := pickedString(110, 4, true)
+	loud := float32(0.057 / loudHalf(in[:Rate]))
+	for i := range in {
+		in[i] *= loud * min(max(1-float32(i-Rate)/(0.01*Rate), 0), 1)
+		in[i] += float32(0.0002*random.NormFloat64() + 0.0002*math.Sin(2*math.Pi*60*float64(i)/Rate))
+	}
+	for _, name := range drives {
+		kind := Find(name)
+		out := play(kind.New(), kind, in, nil)
+		under := 20 * math.Log10(loudHalf(out[:Rate])/rootMeanSquare(out[3*Rate:]))
+		if *table {
+			t.Logf("%s rests %.1f dB under the playing", name, under)
+		}
+		if under < 25 {
+			t.Errorf("%s rests only %.1f dB under the playing", name, under)
+		}
 	}
 }
 

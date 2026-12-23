@@ -128,6 +128,29 @@ func (f *touch) next(sample float32) float32 {
 	return y
 }
 
+// hush lets the hiss and the hum of a guitar at rest fall, which the gain of a drive lifts
+// nearly to the level of the playing. No note that is heard is as quiet.
+type hush struct {
+	loud  touch
+	gains [MaxFrames]float32
+}
+
+func newHush() hush { return hush{loud: newTouch(0.002, 0.1)} }
+
+// hear takes the guitar before the drive.
+func (h *hush) hear(samples []float32) {
+	for i, v := range samples {
+		loud := h.loud.next(v)
+		h.gains[i] = loud * loud / (loud*loud + 0.0008*0.0008)
+	}
+}
+
+func (h *hush) fade(samples []float32) {
+	for i := range samples {
+		samples[i] *= h.gains[i]
+	}
+}
+
 // pole returns a filter at a frequency, for a sound at times the rate.
 func pole(frequency, times float32) (onePole signal.OnePole) {
 	onePole.Tune(frequency / times)

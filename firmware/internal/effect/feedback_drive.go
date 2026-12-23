@@ -77,7 +77,7 @@ func (f *feedbackDrive) Process(samples, knobs []float32, _ *Context) {
 	f.bend.process(values, 0.8)
 	f.down(samples, values)
 	filtered(samples, &f.bite, &f.body, &f.tone)
-	f.join(samples, knobs, -22.3)
+	f.join(samples, knobs, -23.8)
 }
 
 // follow hears a pick, and whether the strings ring on.

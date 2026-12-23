@@ -18,33 +18,36 @@ type pulseFuzz struct {
 	rumble, dull, tilt signal.OnePole
 	loud               touch
 	picks              picks
-	onsets             int
+	quick              signal.Envelope
+	onsets, since      int     // the picks so far, and frames since the last
+	lately             float32 // how loud it was within the last tenth of a second
+	before, highs      float32 // that, and the power of the highs, before the last pick
+	open               bool    // while it goes back to fat
 	closed             float32 // how far a note is pinched already, from 0 to 1
+	points             [MaxFrames]float32
 	gain, pinch, tone  signal.Smooth
 	first              signal.Bend
 	last               signal.Clip
 }
 
 func newPulseFuzz() Block {
-	return &pulseFuzz{rumble: pole(15, 1), dull: pole(1200, 1), tilt: pole(500, 1), loud: newTouch(0.002, 0.08)}
+	pulse := &pulseFuzz{rumble: pole(15, 1), dull: pole(1200, 1), tilt: pole(500, 1), loud: newTouch(0.002, 0.03)}
+	pulse.quick.Times(0.001, 0.02)
+	return pulse
 }
 
 func (p *pulseFuzz) Process(samples, knobs []float32, _ *Context) {
+	for i, value := range samples {
+		p.points[i] = 0.9 * (0.15 + 0.85*p.pinched(value))
+	}
 	p.part(samples, knobs)
 	p.rumble.HighPass(samples)
 	p.dull.LowPass(samples)
 	gain := turned(knobs[0], 6, 150)
 	for i, value := range samples {
-		p.picks.next(value)
-		if p.onsets != p.picks.onsets && p.closed > 0 {
-			p.closed = max(p.closed-0.004, 0)
-		} else {
-			p.onsets = p.picks.onsets
-			p.closed += (1 - p.closed) / (0.25 * Rate)
-		}
 		// a part of the loudness, and a little more that a dying note does not reach
 		point := p.pinch.Next(knobs[1] / 100)
-		samples[i] = p.gain.Next(gain) * (value - point*(0.9*(0.15+0.85*p.closed)*p.loud.next(value)+0.004))
+		samples[i] = p.gain.Next(gain) * (value - point*(p.points[i]*p.loud.next(value)+0.004))
 	}
 	values := p.up(samples)
 	p.first.Process(values)
@@ -59,4 +62,26 @@ func (p *pulseFuzz) Process(samples, knobs []float32, _ *Context) {
 		samples[i] = 1.5*(1-tone)*low + 2.2*tone*high
 	}
 	p.join(samples, knobs, -19.2)
+}
+
+// pinched returns how far a note is pinched. It hears the whole guitar, and opens for a pick
+// that is louder than what rang before, or far brighter: strings that beat against each
+// other are neither.
+func (p *pulseFuzz) pinched(sample float32) float32 {
+	p.picks.next(sample)
+	quick := p.quick.Next(sample)
+	if p.since++; p.onsets != p.picks.onsets {
+		p.onsets, p.since, p.before, p.highs = p.picks.onsets, 0, p.lately, p.picks.slow
+	}
+	if p.since < Rate/33 && (quick > 1.4*p.before || p.picks.fast > 9*p.highs) {
+		p.open = true
+	}
+	p.lately = max(quick, p.lately*(1-1/(0.1*Rate)))
+	if p.open {
+		p.closed = max(p.closed-0.004, 0)
+		p.open = p.closed > 0
+	} else {
+		p.closed += (1 - p.closed) / (0.25 * Rate)
+	}
+	return p.closed
 }

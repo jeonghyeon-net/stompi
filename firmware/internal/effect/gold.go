@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "gold", Title: "Clear Drive", Group: "drive",
 		About: "Adds some grit and keeps every note clear",
 		New:   newGold,
-		Parameters: []Parameter{percentKnob("gain", "Gain", 0, 65), {Name: "treble", Title: "Treble", Unit: "dB", Min: -12, Max: 12, Default: 7},
+		Parameters: []Parameter{percentKnob("gain", "Gain", 0, 80), {Name: "treble", Title: "Treble", Unit: "dB", Min: -12, Max: 12, Default: 4},
 			percentKnob("clean", "Clean", 0, 50), levelParameter}})
 }
 

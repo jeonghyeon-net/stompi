@@ -31,7 +31,7 @@ type growl struct {
 // gates and from what frequency after them, and how loud the clean lows are, and
 // attacks those of the highs. The trims make each as loud as the others.
 var (
-	grunts  = [3]struct{ shelf, from, clean, trim float32 }{{-24, 500, -2.4, -0.2}, {0, 120, 21.6, 0}, {20, 80, 29.6, -4}}
+	grunts  = [3]struct{ shelf, from, clean, trim float32 }{{-24, 500, -2.4, -0.8}, {0, 120, 33, -2.5}, {20, 80, 29.6, -4}}
 	attacks = [3]struct{ shelf, trim float32 }{{-24, 4.5}, {3, 0}, {18, -5}}
 )
 
@@ -43,8 +43,8 @@ func (g *growl) Process(samples, knobs []float32, _ *Context) {
 	g.weight.aim(signal.LowShelf, 150, 0.6, 4+0.4*grunt.shelf)
 	g.attack.aim(signal.HighShelf, 1500, 0.6, 0.3*attack.shelf)
 	g.edge.aim(signal.HighShelf, 2500, 0.6, 0.8*attack.shelf)
-	g.below.aim(signal.LowPass, 150, 0.7071, 0)
-	g.under.aim(signal.LowPass, 150, 0.7071, 0)
+	g.below.aim(signal.LowPass, 145, 0.7071, 0)
+	g.under.aim(signal.LowPass, 145, 0.7071, 0)
 	g.thin.aim(signal.HighPass, grunt.from, 0.7071, 0)
 	g.hollow.aim(signal.Bell, 500, 0.7, -16)
 	g.voice.aim(signal.Bell, 2300, 1.4, 16)

@@ -20,6 +20,7 @@ func init() {
 // folds what the one before has folded.
 type folder struct {
 	drive
+	hush            hush
 	gain            signal.Smooth
 	loud            signal.Envelope
 	note            touch
@@ -30,7 +31,7 @@ type folder struct {
 }
 
 func newFolder() Block {
-	folder := &folder{note: newTouch(0.003, 0.1)}
+	folder := &folder{hush: newHush(), note: newTouch(0.003, 0.1)}
 	folder.loud.Times(0.001, 5)
 	return folder
 }
@@ -39,6 +40,7 @@ func (f *folder) Process(samples, knobs []float32, _ *Context) {
 	f.tone.aim(signal.HighShelf, 2500, 0.6, 0.36*knobs[3]-24)
 	f.pure.aim(signal.LowPass, 1500, 0.7071, 0)
 	f.air.aim(signal.LowPass, 8500, 0.7071, 0)
+	f.hush.hear(samples)
 	f.part(samples, knobs)
 	gain := turned(knobs[0], 3, 24)
 	for i, v := range samples {
@@ -58,6 +60,7 @@ func (f *folder) Process(samples, knobs []float32, _ *Context) {
 		f.folds[i+1].Process(values)
 	}
 	f.down(samples, values)
+	f.hush.fade(samples)
 	f.swap.fade(samples, want, [3]float32{-15.5, -18.5, -20}[f.swap.now])
 	filtered(samples, &f.tone, &f.air)
 	f.join(samples, knobs, -2.3)

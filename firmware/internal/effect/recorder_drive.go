@@ -17,6 +17,7 @@ func init() {
 // the middles.
 type recorderDrive struct {
 	drive
+	hush                           hush
 	coupling, between, crisp, dull signal.OnePole
 	low, bump, box, high           section
 	smooth                         section
@@ -29,7 +30,7 @@ type recorderDrive struct {
 }
 
 func newRecorderDrive() Block {
-	recorder := &recorderDrive{coupling: pole(60, 1), between: pole(90, 4), crisp: pole(3000, 4), dull: pole(6000, 4), hiss: pole(2000, 1), strike: newStrike(0.2)}
+	recorder := &recorderDrive{hush: newHush(), coupling: pole(60, 1), between: pole(90, 4), crisp: pole(3000, 4), dull: pole(6000, 4), hiss: pole(2000, 1), strike: newStrike(0.2)}
 	recorder.pick.Times(0.004, 0.4)
 	return recorder
 }
@@ -40,6 +41,7 @@ func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
 	r.box.aim(signal.Bell, 1300, 1, 4+0.12*knobs[2])
 	r.smooth.aim(signal.HighShelf, 2500, 0.7071, 0.2*(knobs[3]-50-knobs[2]))
 	r.high.aim(signal.LowPass, turned(knobs[3], 700, 10000), 0.9, 0)
+	r.hush.hear(samples)
 	r.part(samples, knobs)
 	r.coupling.HighPass(samples)
 	// which does most in its last bit
@@ -64,6 +66,7 @@ func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
 	r.dull.LowPass(values)
 	r.last.process(values, 0.5)
 	r.down(samples, values)
+	r.hush.fade(samples)
 	for i, duck := range r.ducks[:len(samples)] {
 		samples[i] *= duck
 	}

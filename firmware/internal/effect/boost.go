@@ -17,7 +17,7 @@ func init() {
 // wide bell at 420 Hz, of a low shelf to 130 Hz and of all, so that each is as loud as
 // the guitar at 0 dB, how much closer to its bend each is played, and how far off the
 // middle of it; they glide from one to another.
-var boosts = [3][6]float32{{0, 0, 0, 0, 12, 0.65}, {18, 0, 0, -3.5, 6.5, 0.3}, {-8, 14, 5.5, -8, 4.8, 0.3}}
+var boosts = [3][6]float32{{0, 0, 0, 0, 12, 0.65}, {18, 0, 0, -3.5, 6.5, 0.3}, {3, 16.5, 2.5, -10.6, 15.1, 0.6}}
 
 // boost makes the sound louder, to push what follows: every dB of gain is one, until it
 // comes near full scale, which it bends to on one side first.

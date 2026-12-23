@@ -48,5 +48,5 @@ func (b *bitingFuzz) Process(samples, knobs []float32, _ *Context) {
 	b.last.process(values, -0.05*knobs[1]*min(0.3+loud/0.03, 1))
 	b.down(samples, values)
 	filtered(samples, &b.snarl, &b.body, &b.tone)
-	b.join(samples, knobs, -23.5-0.05*(knobs[2]-38)-0.04*(knobs[0]-62))
+	b.join(samples, knobs, -24-0.05*(knobs[2]-38)-0.04*(knobs[0]-62))
 }

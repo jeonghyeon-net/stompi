@@ -15,6 +15,7 @@ func init() {
 // holds the pick down after them, so that the note rises behind it.
 type warmDrive struct {
 	drive
+	hush                    hush
 	coupling, between, dull signal.OnePole
 	low, high, body, top    section
 	gain, squash            signal.Smooth
@@ -25,7 +26,7 @@ type warmDrive struct {
 }
 
 func newWarmDrive() Block {
-	warm := &warmDrive{coupling: pole(70, 1), between: pole(60, 4), dull: pole(2200, 4), strike: newStrike(0.05)}
+	warm := &warmDrive{hush: newHush(), coupling: pole(70, 1), between: pole(60, 4), dull: pole(2200, 4), strike: newStrike(0.05)}
 	warm.load.Times(0.004, 0.15)
 	return warm
 }
@@ -35,6 +36,7 @@ func (w *warmDrive) Process(samples, knobs []float32, _ *Context) {
 	w.high.aim(signal.HighShelf, 1500, 0.6, knobs[2]-2)
 	w.body.aim(signal.Bell, 520, 0.9, 9)
 	w.top.aim(signal.LowPass, turned(knobs[3], 4800, 1900), 0.7071, 0)
+	w.hush.hear(samples)
 	w.part(samples, knobs)
 	w.coupling.HighPass(samples)
 	gain := turned(knobs[0], 5, 90)
@@ -54,6 +56,7 @@ func (w *warmDrive) Process(samples, knobs []float32, _ *Context) {
 	}
 	w.last.process(values, 0.25)
 	w.down(samples, values)
+	w.hush.fade(samples)
 	for i, push := range w.pushes[:len(samples)] {
 		samples[i] *= push
 	}
