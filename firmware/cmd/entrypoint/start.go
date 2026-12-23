@@ -7,6 +7,7 @@ import (
 
 	"github.com/jeonghyeon-net/go-raspi5/board"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/clock"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/debug"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/identity"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/rig"
@@ -59,6 +60,7 @@ func start(sound *sound.Sound, rig *rig.Rig, debug *debug.Debug, bluetooth *blue
 	if err != nil {
 		return err
 	}
+	go clock.Set(link)
 	return update.Daily(link, sound.Silence)
 }
 

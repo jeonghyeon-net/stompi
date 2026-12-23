@@ -9,7 +9,7 @@ import { called, plays } from "./look";
 import { flow } from "./names";
 import { bare, parted, player, shelf } from "./packs";
 import { until } from "./sorting";
-import { act, group, kind, library, parting, partNow, rig, rigState, say, toast, told, wifiState } from "./state";
+import { act, group, kind, library, parting, partNow, rig, rigState, say, time, toast, told, wifiState } from "./state";
 import { type Creator, getModel, type Model, type Tone, token } from "./tone3000";
 import { chain, darkly, turn, value } from "./turn";
 
@@ -388,7 +388,7 @@ export async function download(tone: Tone, model: Model, now = true) {
       url: tone.url,
     },
   };
-  const done = await act(async () => rig.fetch({ file, url: model.model_url, token: await token() }));
+  const done = await act(async () => rig.fetch({ file, url: model.model_url, token: await token(), time: time() }));
   setArriving(arriving().filter((id) => id !== model.id));
   if (done && tone.is_favorite) prefer(`${folder}/${tone.id}`);
   if (!done || !now) return done;
@@ -402,7 +402,7 @@ export const again = (file: File) =>
   act(async () => {
     if (!file.source) return;
     const model = await getModel(file.source.model);
-    await rig.fetch({ file, url: model.model_url, token: await token() });
+    await rig.fetch({ file, url: model.model_url, token: await token(), time: time() });
     say(`“${file.name}” is up to date.`);
   });
 

@@ -40,9 +40,6 @@ func (u *Update) Daily(link *network.Interface, silence func() time.Duration) er
 
 // latest downloads the newest release, unless it runs already or did not work.
 func (u *Update) latest() error {
-	if err := network.SetClock("pool.ntp.org"); err != nil {
-		return err
-	}
 	response, err := web.Head(releases + "latest")
 	if err != nil {
 		return err

@@ -16,6 +16,7 @@ import {
   say,
   sound,
   soundState,
+  time,
   update,
   updateState,
   wifi,
@@ -364,7 +365,7 @@ function Updates() {
   const [busy, setBusy] = createSignal(false);
   const look = async () => {
     setBusy(true);
-    const done = await act(() => update.download({ url: "" }));
+    const done = await act(() => update.download({ time: time() }));
     // the news that it is ready may come just after the answer
     setTimeout(() => {
       setBusy(false);

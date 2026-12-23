@@ -22,4 +22,5 @@ message UpdateState {
 
 message DownloadRequest {
   string url = 1; // empty for GitHub
+  uint32 time = 2; // the phone's, as in FetchRequest
 }

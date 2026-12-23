@@ -856,6 +856,7 @@ type FetchRequest struct {
 	File          *File                  `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
 	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
 	Token         string                 `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"` // for the Authorization header
+	Time          uint32                 `protobuf:"varint,4,opt,name=time,proto3" json:"time,omitempty"`  // the phone's, in seconds since 1970, for a pedal that cannot find it out
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -909,6 +910,13 @@ func (x *FetchRequest) GetToken() string {
 		return x.Token
 	}
 	return ""
+}
+
+func (x *FetchRequest) GetTime() uint32 {
+	if x != nil {
+		return x.Time
+	}
+	return 0
 }
 
 type RenameFileRequest struct {
@@ -1923,11 +1931,12 @@ const file_rig_proto_rawDesc = "" +
 	"\alicense\x18\t \x01(\tR\alicense\x12\x14\n" +
 	"\x05image\x18\n" +
 	" \x01(\tR\x05image\x12\x10\n" +
-	"\x03url\x18\v \x01(\tR\x03url\"X\n" +
+	"\x03url\x18\v \x01(\tR\x03url\"l\n" +
 	"\fFetchRequest\x12 \n" +
 	"\x04file\x18\x01 \x01(\v2\f.stompi.FileR\x04file\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x14\n" +
-	"\x05token\x18\x03 \x01(\tR\x05token\"I\n" +
+	"\x05token\x18\x03 \x01(\tR\x05token\x12\x12\n" +
+	"\x04time\x18\x04 \x01(\rR\x04time\"I\n" +
 	"\x11RenameFileRequest\x12 \n" +
 	"\x04file\x18\x01 \x01(\v2\f.stompi.FileR\x04file\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"-\n" +

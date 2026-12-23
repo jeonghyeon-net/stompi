@@ -76,7 +76,8 @@ func (x *UpdateState) GetReady() bool {
 
 type DownloadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"` // empty for GitHub
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`    // empty for GitHub
+	Time          uint32                 `protobuf:"varint,2,opt,name=time,proto3" json:"time,omitempty"` // the phone's, as in FetchRequest
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -118,6 +119,13 @@ func (x *DownloadRequest) GetUrl() string {
 	return ""
 }
 
+func (x *DownloadRequest) GetTime() uint32 {
+	if x != nil {
+		return x.Time
+	}
+	return 0
+}
+
 var File_update_proto protoreflect.FileDescriptor
 
 const file_update_proto_rawDesc = "" +
@@ -125,9 +133,10 @@ const file_update_proto_rawDesc = "" +
 	"\fupdate.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"=\n" +
 	"\vUpdateState\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x14\n" +
-	"\x05ready\x18\x02 \x01(\bR\x05ready\"#\n" +
+	"\x05ready\x18\x02 \x01(\bR\x05ready\"7\n" +
 	"\x0fDownloadRequest\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url2\xb8\x01\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x12\n" +
+	"\x04time\x18\x02 \x01(\rR\x04time2\xb8\x01\n" +
 	"\x06Update\x126\n" +
 	"\x05Watch\x12\x16.google.protobuf.Empty\x1a\x13.stompi.UpdateState0\x01\x12;\n" +
 	"\bDownload\x12\x17.stompi.DownloadRequest\x1a\x16.google.protobuf.Empty\x129\n" +

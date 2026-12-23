@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file update.proto.
  */
 export const file_update: GenFile = /*@__PURE__*/
-  fileDesc("Cgx1cGRhdGUucHJvdG8SBnN0b21waSItCgtVcGRhdGVTdGF0ZRIPCgd2ZXJzaW9uGAEgASgJEg0KBXJlYWR5GAIgASgIIh4KD0Rvd25sb2FkUmVxdWVzdBILCgN1cmwYASABKAkyuAEKBlVwZGF0ZRI2CgVXYXRjaBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoTLnN0b21waS5VcGRhdGVTdGF0ZTABEjsKCERvd25sb2FkEhcuc3RvbXBpLkRvd25sb2FkUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI5CgdSZXN0YXJ0EhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5QqABCgpjb20uc3RvbXBpQgtVcGRhdGVQcm90b1ABWk1naXRodWIuY29tL2plb25naHllb24tbmV0L3N0b21waS9maXJtd2FyZS9pbnRlcm5hbC9ibHVldG9vdGgtbG93LWVuZXJneS9wcm90b6ICA1NYWKoCBlN0b21wacoCBlN0b21waeICElN0b21waVxHUEJNZXRhZGF0YeoCBlN0b21waWIGcHJvdG8z", [file_google_protobuf_empty]);
+  fileDesc("Cgx1cGRhdGUucHJvdG8SBnN0b21waSItCgtVcGRhdGVTdGF0ZRIPCgd2ZXJzaW9uGAEgASgJEg0KBXJlYWR5GAIgASgIIiwKD0Rvd25sb2FkUmVxdWVzdBILCgN1cmwYASABKAkSDAoEdGltZRgCIAEoDTK4AQoGVXBkYXRlEjYKBVdhdGNoEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhMuc3RvbXBpLlVwZGF0ZVN0YXRlMAESOwoIRG93bmxvYWQSFy5zdG9tcGkuRG93bmxvYWRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjkKB1Jlc3RhcnQSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdHlCoAEKCmNvbS5zdG9tcGlCC1VwZGF0ZVByb3RvUAFaTWdpdGh1Yi5jb20vamVvbmdoeWVvbi1uZXQvc3RvbXBpL2Zpcm13YXJlL2ludGVybmFsL2JsdWV0b290aC1sb3ctZW5lcmd5L3Byb3RvogIDU1hYqgIGU3RvbXBpygIGU3RvbXBp4gISU3RvbXBpXEdQQk1ldGFkYXRh6gIGU3RvbXBpYgZwcm90bzM", [file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.UpdateState
@@ -48,6 +48,13 @@ export type DownloadRequest = Message<"stompi.DownloadRequest"> & {
    * @generated from field: string url = 1;
    */
   url: string;
+
+  /**
+   * the phone's, as in FetchRequest
+   *
+   * @generated from field: uint32 time = 2;
+   */
+  time: number;
 };
 
 /**

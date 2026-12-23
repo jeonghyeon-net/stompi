@@ -147,6 +147,7 @@ message FetchRequest {
   File file = 1;
   string url = 2;
   string token = 3; // for the Authorization header
+  uint32 time = 4; // the phone's, in seconds since 1970, for a pedal that cannot find it out
 }
 
 message RenameFileRequest {

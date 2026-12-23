@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log"
 	"maps"
 	"net/http"
 	"path"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/clock"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/service"
 	protobuf "google.golang.org/protobuf/proto"
@@ -45,6 +47,9 @@ func (g gently) Read(data []byte) (int, error) {
 // Fetch takes a file from the internet, once a block can play it. The sound
 // plays on, and so may the app do other things meanwhile.
 func (r *Rig) Fetch(context context.Context, request *proto.FetchRequest) (*emptypb.Empty, error) {
+	if err := clock.Wait(context, request.Time); err != nil {
+		return service.Answer(err)
+	}
 	r.filing.RLock()
 	defer r.filing.RUnlock()
 	r.mu.Lock()
@@ -60,7 +65,8 @@ func (r *Rig) Fetch(context context.Context, request *proto.FetchRequest) (*empt
 	get.Header.Set("Authorization", "Bearer "+request.Token)
 	answer, err := web.Do(get)
 	if err != nil {
-		return service.Answer(err)
+		log.Print(err)
+		return service.Answer(errors.New("the pedal could not get it from the internet"))
 	}
 	defer answer.Body.Close()
 	if answer.StatusCode != http.StatusOK {

@@ -254,6 +254,9 @@ createRoot(() =>
 );
 addEventListener("pagehide", () => void partNow());
 
+/** The time for a pedal that cannot find it out, as TLS needs it. */
+export const time = () => Math.floor(Date.now() / 1000);
+
 /** What went wrong, for somebody who plays the guitar. */
 export function reason(problem: unknown) {
   if (problem instanceof Error && !(problem instanceof ConnectError)) return problem.message;
