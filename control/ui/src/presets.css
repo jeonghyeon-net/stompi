@@ -28,7 +28,7 @@
 }
 
 .preset.loading .strip {
-  animation: wait 0.6s ease-in-out infinite alternate;
+  opacity: 0.6;
 }
 
 .sorting .preset {

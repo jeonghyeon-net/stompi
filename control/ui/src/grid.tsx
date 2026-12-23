@@ -5,7 +5,7 @@ import { bound, live } from "./layers";
 import { appearance, called, face, Look } from "./look";
 import { createSorting, news } from "./sorting";
 import { act, rig, rigState } from "./state";
-import { coming, fresh, going } from "./store";
+import { coming, going } from "./store";
 import { chain, limit } from "./turn";
 import "./grid.css";
 
@@ -203,7 +203,6 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
               classList={{
                 off: !block.on,
                 loose: sorting.lifted()?.item === block.id && sorting.lifted()?.loose,
-                fresh: fresh() === block.id,
                 coming: coming()?.replace === block.id || going().includes(block.id),
               }}
               style={place(block.id)}

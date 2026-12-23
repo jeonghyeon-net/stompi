@@ -67,9 +67,6 @@ export function lead(tone: string) {
   setPicking({ show: tone });
 }
 
-/** The block that a hand just put on the board. */
-export const [fresh, setFresh] = createSignal<number>();
-
 /** What is on its way to the board, when the pedal takes its time. */
 export const [coming, setComing] = createSignal<Where & { kind: string; file: string; box?: number }>();
 
@@ -95,7 +92,6 @@ export async function add(kind: string, where: Where, file = "", box?: number, a
   setComing();
   if (!done) return;
   const block = arrived();
-  setFresh(block?.id);
   if (before) setChosen(block?.id);
   if (block && box !== undefined) turn(block, boxPlace(), box);
   return block;

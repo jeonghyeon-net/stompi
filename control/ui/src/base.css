@@ -424,11 +424,6 @@ nav .dot {
   padding: 10px 24px;
   font-size: var(--strong);
   text-align: center;
-  transition: transform var(--quick);
-}
-
-.wide:active {
-  transform: scale(0.98);
 }
 
 .wide.strong {
