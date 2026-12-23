@@ -1153,7 +1153,8 @@ body:has(.scrim.small:not(.leaving)) .toast:not(.fresh):has(button) {
   :is(.tool, .pill, .wide, .chip, .round, .word, .open, .choices button, .words button, .groups button):not(
     [aria-pressed="true"],
     [aria-checked="true"],
-    :disabled
+    :disabled,
+    div
   ):hover {
     background-color: var(--over);
   }
@@ -1214,6 +1215,12 @@ body:has(.scrim.small:not(.leaving)) .toast:not(.fresh):has(button) {
 
   body:has(.board > :is(.empty, .missing)) .toast {
     bottom: calc(24px + var(--bottom));
+  }
+
+  /* Its buttons are at the end. */
+  body:has(.tuner) .toast {
+    top: calc(16px + var(--top));
+    bottom: auto;
   }
 
   /* While the feet play */

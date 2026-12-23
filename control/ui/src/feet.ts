@@ -71,8 +71,8 @@ export const knobOf = (one: Pick<Aim, "action" | "block" | "knob">): Param | und
 /** What a target is called, and what else there is to say about it. */
 export function told(one: Aim): { title: string; line: string; icon: string; block?: Block } {
   const block = blockOf(one);
-  if (one.action === Action.BLOCK)
-    return { title: called(block) || "A block that is gone", line: "On and off", icon: "power", block };
+  if (one.action === Action.BLOCK || (one.action === Action.KNOB && !block))
+    return { title: called(block) || "A block that is gone", line: block ? "On and off" : "", icon: "power", block };
   if (one.action === Action.KNOB)
     return { title: knobOf(one)?.title ?? "A knob that is gone", line: called(block), icon: "adjust", block };
   if (one.action === Action.CHOOSE_SCENE)
@@ -90,7 +90,7 @@ export const inShort = (what?: Deed) =>
   what?.targets
     .map((one) => {
       const { title, line } = told(one);
-      return one.action === Action.KNOB ? `${title} of ${line}` : title;
+      return one.action === Action.KNOB && line ? `${title} of ${line}` : title;
     })
     .join(", ") || "Nothing";
 

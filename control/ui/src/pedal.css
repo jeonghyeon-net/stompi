@@ -103,6 +103,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+@media (width < 360px) {
+  .turned .open > .icon {
+    display: none;
+  }
+}
+
 .turned .pill[inert] {
   visibility: hidden;
 }
@@ -170,4 +176,9 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+/* What stands after a name gives way, not the name. */
+.pedal > main > .box .text {
+  flex: 1 0 auto;
 }
