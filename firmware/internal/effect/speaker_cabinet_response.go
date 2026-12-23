@@ -12,7 +12,7 @@ import (
 // Dyne Productions (CC0) or Adventure Kid (adventurekid.se, CC BY 4.0). A program then
 // moved them apart by 1 to 4 dB, and within 3.5 dB of what most of 234 other real ones
 // do. Three go further, as those have few of their kind: the 1x8 and the 1x10, by up to
-// 7 dB less of the lows, and the tweeter, by 6 dB more of the highs. What the rim of a
+// 9 dB less of the lows, and the tweeter, by 6 dB more of the highs. What the rim of a
 // cone takes away was measured by jesterdyne between 1 and 5 kHz, and is made about 2.4
 // times as strong; the rest of it, and the microphones, are drawn.
 
