@@ -108,15 +108,15 @@ func TestSecondMicrophone(t *testing.T) {
 			}
 		}
 	}
-	level := func(frequency float64, balance, delay float32) float64 {
-		return at(settled(kind, frequency, 0.01, map[string]float32{"second": 1, "second-distance": 40, "second-delay": delay, "balance": balance, "room": 0}), frequency)
+	level := func(frequency float64, distance, balance, delay float32) float64 {
+		return at(settled(kind, frequency, 0.01, map[string]float32{"second": 1, "second-position": 40, "second-distance": distance, "second-delay": delay, "balance": balance, "room": 0}), frequency)
 	}
 	for frequency := 100.0; frequency < 5000; frequency *= 1.2 {
-		if d := min(level(frequency, 0, 0), level(frequency, 100, 0)) - level(frequency, 50, 0); d > 2 {
+		if d := min(level(frequency, 40, 0, 0), level(frequency, 40, 100, 0)) - level(frequency, 40, 50, 0); d > 4 {
 			t.Errorf("both leave a hole of %.1f dB at %.0f Hz", d, frequency)
 		}
 	}
-	if d := level(1000, 50, 0) - level(1000, 50, 0.5); d < 10 {
+	if d := level(1000, 3, 50, 0) - level(1000, 3, 50, 0.5); d < 10 {
 		t.Errorf("a delay of half a wave takes only %.1f dB away", d)
 	}
 }

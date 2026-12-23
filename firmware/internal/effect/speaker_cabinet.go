@@ -29,7 +29,7 @@ func init() {
 			{Name: "high", Title: "High cut", Unit: "Hz", Min: 1000, Max: 16000, Default: 9000, Log: true},
 			levelParameter,
 			switchKnob("second", "Second microphone", 0, append([]string{"off"}, microphoneNames...)...),
-			percentKnob("second-position", "Second position", 0, 60).with("second", 1, 2, 3, 4, 5),
+			percentKnob("second-position", "Second position", 0, 65).with("second", 1, 2, 3, 4, 5),
 			Parameter{Name: "second-distance", Title: "Second distance", Unit: "cm", Min: 1, Max: 100, Default: 2.5, Log: true}.with("second", 1, 2, 3, 4, 5),
 			Parameter{Name: "second-angle", Title: "Second angle", Unit: "°", Min: 0, Max: 60}.with("second", 1, 2, 3, 4, 5),
 			Parameter{Name: "second-delay", Title: "Second delay", Unit: "ms", Min: 0, Max: 1}.with("second", 1, 2, 3, 4, 5),
@@ -124,6 +124,8 @@ func (d *speakerDesign) blend(from int) {
 // speakerCone is a speaker driven hard: as the lows push it out of its magnet, it
 // gives less, so that they growl through all it plays, and its paper bends and barks.
 type speakerCone struct {
+	twice      signal.Twice
+	wide       [2 * MaxFrames]float32
 	low1, low2 signal.OnePole
 	drive      signal.Smooth
 	paper      signal.SoftClip
@@ -133,19 +135,21 @@ type speakerCone struct {
 func (c *speakerCone) run(samples []float32, percent float32) {
 	drive := percent / 100
 	if !c.ready {
-		*c = speakerCone{low1: pole(160, 1), low2: pole(160, 1), drive: signal.Smooth{Value: drive}, paper: signal.SoftClip{Up: 1, Down: 0.6}, ready: true}
+		c.low1, c.low2, c.ready = pole(160, 2), pole(160, 2), true
+		c.drive.Value, c.paper = drive, signal.SoftClip{Up: 1, Down: 0.6}
 	}
-	if drive == 0 && c.drive.Value < 1e-4 {
-		return
-	}
-	for i, v := range samples {
-		low, _ := c.low1.Process(v)
-		low, _ = c.low2.Process(low)
+	c.twice.Up(c.wide[:], samples)
+	for i := range samples {
 		part := c.drive.Next(drive)
-		push := signal.Exp2(part * (8.5 - 2.5*part))
-		bent := c.paper.Process(push*v/signal.Root(3*push*part*low)) * signal.Exp2(-part*(7.2-4.4*part))
-		samples[i] += min(20*part, 1) * (bent - v)
+		push, level := signal.Exp2(part*(8.5-2.5*part)), signal.Exp2(-part*(7.4-4.2*part))
+		for j, v := range c.wide[2*i : 2*i+2] {
+			low, _ := c.low1.Process(v)
+			low, _ = c.low2.Process(low)
+			bent := level * c.paper.Process(push*v/signal.Root(push*part*low))
+			c.wide[2*i+j] = v + min(20*part, 1)*(bent-v)
+		}
 	}
+	c.twice.Down(samples, c.wide[:])
 }
 
 // speakerRoom is the room that the cabinet stands in: its walls, one after another,

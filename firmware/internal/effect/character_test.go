@@ -233,8 +233,13 @@ func TestEveryKnobIsHeard(t *testing.T) {
 					if *table {
 						t.Logf("%-12s %5.1f dB between %s", parameter.Name, least, pair)
 					}
-					alike := musical[parameter.Name] || kind.Name == "speaker-cabinet" // as real boxes are
-					if limit := map[bool]float64{true: 1.5, false: 2.5}[alike]; least < limit {
+					limit := 2.5
+					if musical[parameter.Name] {
+						limit = 1.5
+					} else if kind.Name == "speaker-cabinet" {
+						limit = 2 // real boxes are more alike
+					}
+					if least < limit {
 						t.Errorf("%s: %s are only %.1f dB apart", parameter.Name, pair, least)
 					}
 					continue
