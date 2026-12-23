@@ -279,8 +279,11 @@ export function reseat(slot: Slot, go: () => unknown) {
     ...lost(before, after).map((block) => `${title(block)} has no switch now.`),
   ];
 }
-/** Whether the block of a switch would have none any more, if that did something else. */
-export const bereft = ({ number }: Slot, what: Deed) => lost(homes(), homes(given().with(number, what))).length > 0;
+/** The blocks that would have no switch any more if this one did something else. */
+export const bereft = ({ number }: Slot, what: Deed) =>
+  lost(homes(), homes(given().with(number, what)))
+    .map(title)
+    .join(", ");
 
 /** A block, or a knob of it, that somebody wants under the foot. */
 export type Thing = { block: Block; knob?: number };
@@ -347,8 +350,12 @@ export function clearFeet() {
   setPutting();
 }
 
+/** The expression pedals that have moved. */
+export const treads = () => stage()?.treads ?? [];
+/** Whether one shall move the volume, and has yet to reach it: nothing gets silent by itself. */
+export const waits = ({ pedal, number }: Slot) => pedal && treads().some((one) => one.number === number && one.waits);
 /** Whether an expression pedal is there: one has moved, or somebody taught it. */
-export const trod = () => !!stage()?.treads.length || !!taught({ pedal: true, number: 0 });
+export const trod = () => treads().length > 0 || !!taught({ pedal: true, number: 0 });
 /** What a block has for an expression pedal: which one moves it, or the choice that has it listen to one at all. */
 export function treadle(block: Block) {
   const all = kind(block.kind)?.params ?? [];

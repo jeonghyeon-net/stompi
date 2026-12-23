@@ -101,6 +101,7 @@ function Pad(properties: { slot: Slot; place: string; rank: ReturnType<typeof cr
     <button
       type="button"
       class="pad"
+      data-switch={slot.number}
       classList={{ chosen: chosen(), stomp: stomp(), on: stomp() && now().on, free: !now().name }}
       aria-label={now().name || free()?.title || `Switch ${slot.number + 1}: nothing`}
       aria-pressed={stomp() ? now().on : chosen()}

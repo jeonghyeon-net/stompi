@@ -10,12 +10,15 @@ import {
   known,
   pedals,
   type Slot,
+  setBinding,
   setListing,
   setWiring,
   slotName,
   stage,
   switches,
   told,
+  treads,
+  waits,
   wiring,
 } from "./feet";
 import {
@@ -157,7 +160,7 @@ function Arrivals() {
   const isSwitch = () => pressed()?.action === Target_Action.SWITCH;
   const said = () => {
     const now = pressed();
-    if (!now) return "Nothing has arrived yet.";
+    if (!now) return `${treads().length ? "No switch" : "Nothing"} has arrived yet.`;
     const more = times() > 1 ? ` ${times()} presses in all.` : "";
     const { action, number } = now;
     return `${isSwitch() ? slotName({ pedal: false, number }) : told(aim(action, { number })).title} arrived.${more}`;
@@ -186,15 +189,18 @@ function Arrivals() {
           {said()}
         </p>
       </Show>
-      <For each={stage()?.treads.map(({ number }) => number)}>
+      <For each={treads().map(({ number }) => number)}>
         {(number) => {
           const slot = { pedal: true, number };
-          const at = () => Math.round(100 * (stage()?.treads.find((one) => one.number === number)?.position ?? 0));
+          const at = () => Math.round(100 * (treads().find((one) => one.number === number)?.position ?? 0));
           return (
             <div class="position">
               <Icon name="treadle" />
               <span>
-                <b>{slotName(slot)}</b> moves {inShort(slot, doing(slot).what)}
+                <b>{slotName(slot)}</b>{" "}
+                {waits(slot)
+                  ? "is not the volume yet: move it to the toe once"
+                  : `moves ${inShort(slot, doing(slot).what)}`}
               </span>
               <b>{at()}%</b>
               <i>
@@ -204,7 +210,7 @@ function Arrivals() {
           );
         }}
       </For>
-      <Show when={!stage()?.treads.length && stage()?.presses !== undefined}>
+      <Show when={!treads().length && stage()?.presses !== undefined}>
         <p class="dim position">An expression pedal shows up here as soon as it moves.</p>
       </Show>
       <p class="dim">{careful[stage()?.mode ?? Mode.PRESET]}</p>
@@ -599,6 +605,7 @@ function Lesson(properties: {
 }) {
   const { one } = properties;
   const treadle = one.action === Target_Action.EXPRESSION;
+  const slot = { pedal: treadle, number: one.number };
   const [state, setState] = createSignal<Learning>();
   const [end, setEnd] = createSignal<"" | "kept" | "pedal" | "switch" | "over">("");
   const [replaced, setReplaced] = createSignal("");
@@ -652,6 +659,9 @@ function Lesson(properties: {
       <Icon name={treadle ? "treadle" : "switch"} />
       <div role="status">
         <h2>{words()[0]}</h2>
+        <Show when={end() === "kept" && treadle}>
+          <p>It moves {inShort(slot, doing(slot).what)}.</p>
+        </Show>
         <p class="dim">
           {words()[1] || heard() || (waited() ? "Nothing arrives. Is the controller in a MIDI mode?" : "")}
         </p>
@@ -674,6 +684,9 @@ function Lesson(properties: {
             Teach the next switch
           </Button>
         )}
+      </Show>
+      <Show when={end() === "kept" && treadle}>
+        <Button press={() => setBinding(slot)}>Change what it moves</Button>
       </Show>
       <Button strong={end() === "kept" && !properties.next} press={properties.done}>
         {end() ? "Done" : "Cancel"}

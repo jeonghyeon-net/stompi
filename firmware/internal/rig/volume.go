@@ -63,14 +63,10 @@ func (r *Rig) reaches(course *course, treadle *treadle, position, before, now fl
 	return false
 }
 
-// waits reports whether an expression pedal has yet to reach the volume that it shall move.
-func (r *Rig) waits() bool {
-	for number, course := range r.courses.Load().pedals {
-		if course.volume() && r.treadles[number].known.Load() && int(r.mover.Load()) != number+1 {
-			return true
-		}
-	}
-	return false
+// waits reports whether an expression pedal that has moved has yet to reach the volume that
+// it shall move.
+func (r *Rig) waits(number int) bool {
+	return r.courses.Load().pedals[number].volume() && int(r.mover.Load()) != number+1
 }
 
 // freeVolume brings the volume back when nothing moves it any more, such as after another

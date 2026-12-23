@@ -87,6 +87,18 @@ func TestVolumeOfNewPedal(t *testing.T) {
 	}
 }
 
+// Of two pedals for the volume only the one that has it moves it, and the app knows which.
+func TestVolumeOfTwoPedals(t *testing.T) {
+	rig, _, _ := board(t, "overdrive")
+	tread(rig, 90)
+	rig.obey(message(controlChange, 7, 50))
+	rig.obey(message(controlChange, 7, 60))
+	rig.sync(func(*proto.RigState) {})
+	if treads := rig.state.Get().Stage.Treads; len(treads) != 2 || !treads[0].Waits || treads[1].Waits {
+		t.Errorf("the pedals are %v", treads)
+	}
+}
+
 // A pedal at its heel trembles, and the block that it switches does not.
 func TestHeel(t *testing.T) {
 	rig, _, _ := board(t, "wah")

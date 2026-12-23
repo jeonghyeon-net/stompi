@@ -721,7 +721,7 @@ type Stage struct {
 	Bank          uint32                 `protobuf:"varint,6,opt,name=bank,proto3" json:"bank,omitempty"`              // that the switches have in the mode for presets
 	Tuner         bool                   `protobuf:"varint,7,opt,name=tuner,proto3" json:"tuner,omitempty"`            // a foot turned it on
 	Volume        float32                `protobuf:"fixed32,8,opt,name=volume,proto3" json:"volume,omitempty"`         // by foot, from 0, where nothing is heard, to 1
-	Waits         bool                   `protobuf:"varint,9,opt,name=waits,proto3" json:"waits,omitempty"`            // an expression pedal shall move the volume, and does once it passes where that is
+	Waits         bool                   `protobuf:"varint,9,opt,name=waits,proto3" json:"waits,omitempty"`            // one of the treads does
 	Pressed       *Target                `protobuf:"bytes,10,opt,name=pressed,proto3" json:"pressed,omitempty"`        // what a foot pressed last on a controller: a SWITCH by its number, or something else
 	Presses       *uint32                `protobuf:"varint,11,opt,name=presses,proto3,oneof" json:"presses,omitempty"` // since the start, so that the same switch again is news; an older pedal does not count
 	Treads        []*Tread               `protobuf:"bytes,12,rep,name=treads,proto3" json:"treads,omitempty"`          // the expression pedals that have moved
@@ -918,6 +918,7 @@ type Tread struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Number        uint32                 `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
 	Position      float32                `protobuf:"fixed32,2,opt,name=position,proto3" json:"position,omitempty"` // from 0 at the heel to 1 at the toe
+	Waits         bool                   `protobuf:"varint,3,opt,name=waits,proto3" json:"waits,omitempty"`        // it shall move the volume, and does once it passes where that is
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -964,6 +965,13 @@ func (x *Tread) GetPosition() float32 {
 		return x.Position
 	}
 	return 0
+}
+
+func (x *Tread) GetWaits() bool {
+	if x != nil {
+		return x.Waits
+	}
+	return false
 }
 
 type Knob struct {
@@ -1755,10 +1763,11 @@ const file_controllers_proto_rawDesc = "" +
 	"\x06Boards\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\rR\x05count\x12\x18\n" +
 	"\aunsaved\x18\x02 \x01(\rR\aunsaved\x12\x16\n" +
-	"\x06preset\x18\x03 \x01(\x05R\x06preset\";\n" +
+	"\x06preset\x18\x03 \x01(\x05R\x06preset\"Q\n" +
 	"\x05Tread\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\rR\x06number\x12\x1a\n" +
-	"\bposition\x18\x02 \x01(\x02R\bposition\"2\n" +
+	"\bposition\x18\x02 \x01(\x02R\bposition\x12\x14\n" +
+	"\x05waits\x18\x03 \x01(\bR\x05waits\"2\n" +
 	"\x04Knob\x12\x14\n" +
 	"\x05block\x18\x01 \x01(\rR\x05block\x12\x14\n" +
 	"\x05place\x18\x02 \x01(\rR\x05place\"T\n" +

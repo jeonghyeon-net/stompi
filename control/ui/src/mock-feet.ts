@@ -372,8 +372,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
     const one = all.some(({ slot, targets }) => slot.action === Action.SWITCH && targets.some(isVolume));
     if (mover !== undefined && !pedal && (mover !== "switch" || !one)) [mover, volume] = [undefined, 1];
   }
-  const waits = () =>
-    [...treads.keys()].some((number) => mover !== number && bound(Action.EXPRESSION, number)?.targets.some(isVolume));
+  const waits = (number: number) => mover !== number && !!bound(Action.EXPRESSION, number)?.targets.some(isVolume);
   /** How a block will be when no foot holds a switch any more. */
   function standing(block: Block) {
     const kept = { on: block.on, values: [...block.values] };
@@ -695,10 +694,10 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
           bank,
           tuner,
           volume,
-          waits: waits(),
+          waits: [...treads.keys()].some(waits),
           pressed,
           presses,
-          treads: [...treads].map(([number, { position }]) => ({ number, position })),
+          treads: [...treads].map(([number, { position }]) => ({ number, position, waits: waits(number) })),
           boards,
         },
         bindings: { bindings, blocks: seats.map((id) => (isStepped(id) ? id : 0)) },

@@ -1213,6 +1213,11 @@ main > :has(> .missing) {
     animation-name: exit;
   }
 
+  /* Nor does another panel lie on that */
+  body:has(.side.left:not(.leaving)) .side:not(.left) {
+    visibility: hidden;
+  }
+
   .side .top {
     padding-top: calc(8px + var(--top));
   }
@@ -1226,7 +1231,7 @@ main > :has(> .missing) {
   }
 
   /* Over the list of presets, and nothing else */
-  .side.left > .sheet {
+  body:has(> nav) .side.left > .sheet {
     width: calc(var(--rail) + var(--list) + env(safe-area-inset-left, 0px));
   }
 

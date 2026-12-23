@@ -172,11 +172,13 @@ func (r *Rig) does(number int) deed {
 // stage is what the feet have before them.
 func (r *Rig) stage(state *proto.RigState) *proto.Stage {
 	stage := &proto.Stage{Mode: r.mode, Scene: uint32(r.scene), Knobs: r.knobs, Bank: uint32(r.bank), Tuner: r.tuning,
-		Volume: float32frombits(&r.volume), Waits: r.waits(), Pressed: r.arrived, Presses: protobuf.Uint32(r.arrivals),
+		Volume: float32frombits(&r.volume), Pressed: r.arrived, Presses: protobuf.Uint32(r.arrivals),
 		Boards: &proto.Boards{Count: r.boards, Unsaved: r.unsaved.count, Preset: r.unsaved.state.GetPreset()}}
 	for number := range r.treadles {
 		if treadle := &r.treadles[number]; treadle.known.Load() {
-			stage.Treads = append(stage.Treads, &proto.Tread{Number: uint32(number), Position: float32frombits(&treadle.position)})
+			waits := r.waits(number)
+			stage.Treads = append(stage.Treads, &proto.Tread{Number: uint32(number), Position: float32frombits(&treadle.position), Waits: waits})
+			stage.Waits = stage.Waits || waits
 		}
 	}
 	for _, scene := range r.kept {

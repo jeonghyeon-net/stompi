@@ -36,6 +36,7 @@ import {
   switches,
   taught,
   told,
+  waits,
   wiring,
 } from "./feet";
 import { Mode, Target_Action } from "./gen/controllers_pb";
@@ -49,17 +50,20 @@ import { kind, say, told as tell } from "./state";
 import { chain, type Hold, said as spell, turn, value } from "./turn";
 import "./binding.css";
 
+/** Says what else a change did. It can only be taken back there for as long as nothing was done after it. */
+const announce = (moved: string[]) => moved.length && tell(moved.join(" "), lastStep(), lastStep);
+
 const Ring = (properties: { slot: Slot }) => (
   <Show when={!properties.slot.pedal} fallback={<Icon name="treadle" />}>
     <b class="ring">{properties.slot.number + 1}</b>
   </Show>
 );
 
-/** What a switch or a pedal does now, and whether the player said so. */
+/** What a switch or a pedal does now, and where that was said. */
 const about = (slot: Slot) => {
   const { what, where } = doing(slot);
   const [title, does] = [what?.name, inShort(slot, what)];
-  const source = { here: "", everywhere: "In every preset", usual: what ? "The usual" : "" }[where];
+  const source = { here: "", everywhere: "In every preset", usual: "" }[where];
   return {
     title: title || does,
     line: [title && does, what?.momentary && "While held", source].filter(Boolean).join(" · "),
@@ -94,6 +98,9 @@ const Slots = (properties: {
     </For>
   </div>
 );
+
+/** Where a switch is while the feet play: it stays in sight beside what is about it. */
+const padOf = ({ pedal, number }: Slot) => (pedal ? undefined : `.pad[data-switch="${number}"]`);
 
 /** All switches and pedals, and what each does. */
 function Listing() {
@@ -143,7 +150,7 @@ function Binding(properties: { slot: Slot }) {
   /** The same, where that may give other blocks another switch. */
   const arrange = (next: Partial<Deed>) => {
     const moved = reseat(slot, () => set(next));
-    if (moved.length) tell(moved.join(" "), lastStep());
+    announce(moved);
   };
   const place = (index: number, next: Partial<Aim>, turned = "") =>
     set({ targets: what().targets.with(index, { ...what().targets[index], ...next }) }, turned);
@@ -244,21 +251,20 @@ function Binding(properties: { slot: Slot }) {
     value: () => what().smoothing || 25,
     set: (to) => set({ smoothing: Math.round(to) }, "smoothing"),
   };
-  const moves = (action: Target_Action) => what().targets.some((one) => one.action === action);
   return (
     <>
-      <PedalSheet title={slotName(slot)} close={() => setBinding()} side full>
+      <PedalSheet title={slotName(slot)} close={() => setBinding()} clear={padOf(slot)} side full>
         <p class="dim">
           {now().where === "usual"
             ? what().targets.length
-              ? "It does the usual until you change it."
+              ? "It does this by itself until you change it."
               : "It does nothing yet."
             : now().where === "everywhere"
               ? "The same in every preset that says nothing else."
               : "In this preset."}
           {!slot.pedal && stage()?.mode !== Mode.STOMP ? " It works in the mode Stomps." : ""}
         </p>
-        <Show when={slot.pedal && stage()?.waits && moves(Target_Action.VOLUME)}>
+        <Show when={waits(slot)}>
           <p class="last">Move the expression pedal to the toe once. Then it is the volume.</p>
         </Show>
         <div class="targets gears">
@@ -309,7 +315,10 @@ function Binding(properties: { slot: Slot }) {
         </Show>
         <Show when={now().where !== "usual"}>
           <button type="button" class="wide" onClick={() => arrange({ targets: [] })}>
-            Back to {now().where === "here" && said(slot).everywhere ? "what it does in every preset" : "the usual"}
+            Back to{" "}
+            {now().where === "here" && said(slot).everywhere
+              ? "what it does in every preset"
+              : "what it does by itself"}
           </button>
         </Show>
       </PedalSheet>
@@ -409,6 +418,7 @@ function Choosing(properties: { slot: Slot; close: () => void; choose: (one: Aim
     <PedalSheet
       title={inside() ? called(inside()) : slot.pedal ? "What shall it move?" : "What shall it do?"}
       close={properties.close}
+      clear={padOf(slot)}
       side
       full
     >
@@ -519,7 +529,7 @@ function Putting(properties: { block: Block; knob?: number }) {
         `${title()} is on ${slotName(slot).toLowerCase()}${stage()?.mode === Mode.STOMP ? "" : " in Stomps"}.`,
       );
     if (volume) moved.push(`${slotName(slot)} is not the volume any more.`);
-    if (moved.length) tell(moved.join(" "), lastStep());
+    announce(moved);
   };
   const has = (slot: Slot) =>
     !!doing(slot).what?.targets.some(
@@ -543,12 +553,12 @@ function Putting(properties: { block: Block; knob?: number }) {
       { label: `Instead of ${inShort(slot, what)}`, icon: "swap", run: () => put(slot, false) },
     ]);
   };
-  /** Says before that what a switch does by itself would lose it. */
-  const after = (slot: Slot) =>
-    !has(slot) &&
-    doing(slot).where === "usual" &&
-    bereft(slot, deed([first({ block: block(), knob }, slot)])) &&
-    "Then it has no switch";
+  /** Says before what would have no switch any more. */
+  const after = (slot: Slot) => {
+    if (has(slot) || doing(slot).where !== "usual") return false;
+    const without = bereft(slot, deed([first({ block: block(), knob }, slot)]));
+    return without && `${without} then has no switch`;
+  };
   return (
     <PedalSheet
       title={knob === undefined ? `A switch for ${title()}` : `${title()} by foot`}

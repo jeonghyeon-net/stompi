@@ -1,5 +1,20 @@
 import { For, Show } from "solid-js";
-import { afoot, doing, footed, setBinding, setPutting, severalScenes, share, slotName, thing, under } from "./feet";
+import {
+  afoot,
+  blockOf,
+  deed,
+  doing,
+  footed,
+  inShort,
+  type Slot,
+  setBinding,
+  setPutting,
+  severalScenes,
+  share,
+  slotName,
+  thing,
+  under,
+} from "./feet";
 import { Icon } from "./icons";
 import { Row } from "./parts";
 import { differs, type Hold, setAsked } from "./turn";
@@ -31,6 +46,13 @@ export function Shared(properties: { hold: Hold }) {
     const one = mine();
     return one ? under(one) : [];
   };
+  /** What else a switch or a pedal does. */
+  const others = (slot: Slot) => {
+    const rest = doing(slot).what?.targets.filter(
+      (one) => one.knob !== hold.parameter || blockOf(one)?.id !== hold.block,
+    );
+    return !!rest?.length && `Together with ${inShort(slot, deed(rest))}`;
+  };
   return (
     <Show when={footed(hold)}>
       <Show when={severalScenes()}>
@@ -61,7 +83,7 @@ export function Shared(properties: { hold: Hold }) {
               <Row
                 picture={<Icon name={slot.pedal ? "treadle" : "switch"} />}
                 title={`On ${slotName(slot).toLowerCase()}`}
-                lines={[(doing(slot).what?.targets.length ?? 0) > 1 && "With something else"]}
+                lines={[others(slot)]}
                 end={<Icon name="next" />}
                 open={() => {
                   setAsked();

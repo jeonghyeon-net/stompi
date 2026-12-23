@@ -110,7 +110,7 @@ message Stage {
   uint32 bank = 6; // that the switches have in the mode for presets
   bool tuner = 7; // a foot turned it on
   float volume = 8; // by foot, from 0, where nothing is heard, to 1
-  bool waits = 9; // an expression pedal shall move the volume, and does once it passes where that is
+  bool waits = 9; // one of the treads does
   Target pressed = 10; // what a foot pressed last on a controller: a SWITCH by its number, or something else
   optional uint32 presses = 11; // since the start, so that the same switch again is news; an older pedal does not count
   repeated Tread treads = 12; // the expression pedals that have moved
@@ -129,6 +129,7 @@ message Boards {
 message Tread {
   uint32 number = 1;
   float position = 2; // from 0 at the heel to 1 at the toe
+  bool waits = 3; // it shall move the volume, and does once it passes where that is
 }
 
 message Knob {
