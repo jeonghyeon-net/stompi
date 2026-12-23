@@ -271,7 +271,7 @@
   .panel > .gear {
     grid-area: gear;
     display: grid;
-    place-items: center;
+    place-items: start center;
     margin: 16px 0;
   }
 

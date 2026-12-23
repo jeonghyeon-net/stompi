@@ -289,8 +289,8 @@ export const Failed = (properties: { text: string; again: () => void }) => (
 /** What to do when there is no pedal: the same words on every page. */
 export const away = () =>
   unknown()
-    ? { title: "This phone is new to the pedal", text: "Hold the pedal’s button until its light blinks." }
-    : { title: "Looking for the pedal…", text: "Turn StomPi on and keep the phone near it." };
+    ? { title: "This device is new to the pedal", text: "Hold the pedal’s button until its light blinks." }
+    : { title: "Looking for the pedal…", text: "Turn StomPi on, and keep this device near it." };
 export const Away = () => <Missing icon="pedal" {...away()} />;
 
 /** A sheet about the pedal. While that is away it waits, and what is in it stays as it is. */

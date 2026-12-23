@@ -534,7 +534,7 @@
     margin-right: var(--beside);
   }
 
-  .tones > main > :is(.search, .missing) {
+  .tones > main > .search {
     max-width: 640px;
   }
 
@@ -542,6 +542,10 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
     column-gap: 24px;
+  }
+
+  .rows > .missing {
+    grid-column: 1 / -1;
   }
 
   .over .grid {
@@ -557,11 +561,7 @@
   }
 
   .description,
-  .tones p.dim {
+  .tones p.dim:not(.credit) {
     max-width: 38rem;
-  }
-
-  .tones .credit {
-    max-width: none;
   }
 }

@@ -593,8 +593,8 @@
   }
 
   .starters {
-    max-width: 860px;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    max-width: 640px;
+    grid-template-columns: 1fr 1fr;
   }
 
   .bin {

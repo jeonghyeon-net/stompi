@@ -17,6 +17,14 @@
   display: contents;
 }
 
+.alone .device {
+  margin-top: auto;
+}
+
+.alone .state {
+  margin-bottom: auto;
+}
+
 /* The pedal, and beside it what it says */
 @media (width >= 700px) {
   .pedal > main {
@@ -54,6 +62,10 @@
   .alone .unit {
     grid-row: auto;
     align-content: center;
+  }
+
+  .alone .device {
+    max-width: 480px;
   }
 }
 

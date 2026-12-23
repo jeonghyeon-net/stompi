@@ -109,8 +109,9 @@
   inset: auto 0 0;
   z-index: 4;
   height: var(--dock);
+  padding-top: 16px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   gap: 10px;
   border: 2px dashed var(--track);

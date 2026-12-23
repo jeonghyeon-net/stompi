@@ -396,16 +396,22 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
 
   const machine = microphone || loop || curve || faders.length > 0;
   const [room, setRoom] = createSignal(0);
+  const [low, setLow] = createSignal(false); // with room for one row, more or less
   onMount(() => {
     const page = all.parentElement as HTMLElement;
-    const watch = new ResizeObserver(() => setRoom(page.clientWidth));
+    const measure = () => {
+      setRoom(page.clientWidth);
+      setLow(page.clientHeight < 260);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
     watch.observe(page);
     onCleanup(() => watch.disconnect());
   });
   /** Whether what it has besides knobs stands beside them. */
-  const split = () => roomy() && machine && room() > 700;
+  const split = () => roomy() && machine && works().length > 1 && room() > 700;
   /** How many knobs a row has room for. */
-  const most = () => (roomy() ? limit(Math.floor((room() / (split() ? 2 : 1) + 8) / 140), 3, 8) : 3);
+  const most = () => (roomy() ? limit(Math.floor((room() / (split() ? 2 : 1) + 8) / (low() ? 98 : 130)), 3, 8) : 3);
   /** How many columns the rows of knobs have in common, whether they have one more or less. */
   const columns = createMemo(() => {
     const counts = groups().map((names) => names.filter((name) => !wide(name)).length);
@@ -423,6 +429,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const full = () =>
     Math.max(
       kind.files ? 3 : 2,
+      machine ? 4 : 0,
       ...groups().map((names) => {
         const count = names.filter((name) => !wide(name)).length;
         return Math.ceil(count / Math.ceil(count / most()) || 0);

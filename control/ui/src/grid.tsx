@@ -200,16 +200,28 @@ export function Grid(properties: {
     const { kind = "", file = "", box } = coming() ?? {};
     return appearance({ kind, file, box });
   };
+  /** How far down the gear of each row reaches: the names stand right under that. */
+  const feet = createMemo(() => {
+    const { pieces } = layout().hung;
+    let from = 0;
+    return spots().flatMap((row) => {
+      const mine = pieces.slice(from, from + row.length);
+      from += row.length;
+      const foot = Math.max(0, ...mine.map(({ down, high }) => down + high));
+      return row.map(() => foot);
+    });
+  });
   const place = (item: number) => {
     const { hung, wide, high } = layout();
-    const piece = hung.pieces[items().indexOf(item)] ?? { high: 0, down: 0 };
+    const at = items().indexOf(item);
+    const piece = hung.pieces[at] ?? { high: 0, down: 0 };
     return {
       width: `${wide}px`,
       height: `${high}px`,
       transform: `translate(${sorting.spot(item).x}px, ${sorting.spot(item).y}px)`,
       "--down": `${piece.down}px`,
       "--tall": `${piece.high}px`,
-      "--rest": `${hung.high - piece.down - piece.high}px`,
+      "--rest": `${(feet()[at] ?? hung.high) - piece.down - piece.high}px`,
     };
   };
   let touched = false;

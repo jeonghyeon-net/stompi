@@ -339,7 +339,7 @@ function Dock() {
   let dock!: HTMLDivElement;
   // a message lies right above it
   onMount(() => {
-    if (live() || !wide()) reach(dock);
+    createEffect(() => (live() || !wide()) && reach(dock));
   });
   return (
     <div class="dock" classList={{ live: live() }} ref={dock}>
