@@ -68,8 +68,8 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 		// what the tank loses meanwhile is made up for, so that a flat
 		// burst is flat
 		// as loud as a whole, however it falls or rises
-		steep := 0.42 * knobs[3]
-		decibels := 40*g.open + steep*(along-0.5) - 0.007*steep*steep
+		steep := 0.5 * knobs[3]
+		decibels := 40*g.open + steep*(along-0.5) - 0.0055*steep*steep
 		level = 1.1 * signal.Gain(min(decibels, 15))
 	}
 	speed := seconds / 0.002
