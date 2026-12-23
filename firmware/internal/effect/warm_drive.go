@@ -18,15 +18,16 @@ type warmDrive struct {
 	coupling, between, dull signal.OnePole
 	low, high, body, top    section
 	gain, squash            signal.Smooth
-	load, late              signal.Envelope
+	load                    signal.Envelope
+	strike                  strike
 	pushes                  [MaxFrames]float32
 	first, last             uneven
 }
 
 func newWarmDrive() Block {
-	warm := &warmDrive{coupling: pole(70, 1), between: pole(60, 4), dull: pole(2200, 4)}
+	warm := &warmDrive{coupling: pole(70, 1), between: pole(60, 4), dull: pole(2200, 4), strike: newStrike(0.05)}
 	warm.load.Times(0.004, 0.15)
-	warm.late.Times(0.25, 0.15)
+
 	return warm
 }
 
@@ -34,16 +35,16 @@ func (w *warmDrive) Process(samples, knobs []float32, _ *Context) {
 	w.low.aim(signal.LowShelf, 220, 0.7071, knobs[1])
 	w.high.aim(signal.HighShelf, 1500, 0.6, knobs[2]-2)
 	w.body.aim(signal.Bell, 520, 0.9, 9)
-	w.top.aim(signal.LowPass, 2600, 0.7071, 0)
+	w.top.aim(signal.LowPass, turned(knobs[3], 4800, 1900), 0.7071, 0)
 	w.part(samples, knobs)
 	w.coupling.HighPass(samples)
 	gain := turned(knobs[0], 5, 90)
 	for i, v := range samples {
 		load := w.load.Next(v)
-		late := w.late.Next(load)
+
 		amount := w.squash.Next(0.0007 * knobs[3] * knobs[3])
 		samples[i] *= w.gain.Next(gain) * (1 + amount) / (1 + amount*load/0.02)
-		w.pushes[i] = 1 / (1 + 0.8*amount*max(load-late, 0)/(0.01+late))
+		w.pushes[i] = signal.Exp2(-0.0125 * knobs[3] * w.strike.next(v))
 	}
 	values := w.up(samples)
 	w.first.process(values, 0.35)

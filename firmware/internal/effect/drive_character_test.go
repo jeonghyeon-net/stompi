@@ -33,7 +33,11 @@ func TestFeedbackDrive(t *testing.T) {
 	in := append(ringing(2, 220), make([]float32, Rate)...)
 	level := func(feedback float32, from int) float64 {
 		out := play(kind.New(), kind, in, with(kind, map[string]float32{"feedback": feedback, "bloom": 300}))
-		if rest := 20 * math.Log10(peak(out[2*Rate+Rate/8:])); rest > -52 {
+		rest := 20 * math.Log10(peak(out[2*Rate+Rate/8:]))
+		if *table {
+			t.Logf("an eighth of a second after the string: %.1f dB", rest)
+		}
+		if rest > -52 {
 			t.Errorf("an eighth of a second after the string it is still at %.1f dB", rest)
 		}
 		part := out[from : from+Rate/10]
@@ -159,10 +163,12 @@ func TestRecorderDrive(t *testing.T) {
 		in[i] *= 0.2
 	}
 	out := play(kind.New(), kind, in, nil)
+	// against the guitar
 	level := func(from, to float64) float64 {
-		return 20 * math.Log10(rootMeanSquare(out[int(from*Rate):int(to*Rate)]))
+		part := func(samples []float32) float64 { return rootMeanSquare(samples[int(from*Rate):int(to*Rate)]) }
+		return 20 * math.Log10(part(out)/part(in))
 	}
-	if ducked, later := level(0.02, 0.1), level(0.8, 1); later-ducked < 4 {
-		t.Errorf("a pick ducks to %.1f dB and comes up to %.1f", ducked, later)
+	if ducked, later := level(0.02, 0.1), level(0.8, 1); later-ducked < 12 {
+		t.Errorf("against the guitar, a pick ducks to %.1f dB and comes up to %.1f", ducked, later)
 	}
 }

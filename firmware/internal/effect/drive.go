@@ -247,3 +247,72 @@ func (s *swap) fade(samples []float32, want int, trim float32) {
 
 // choice returns the switch of a knob.
 func choice(value float32, count int) int { return min(max(int(value+0.5), 0), count-1) }
+
+// strike tells how much louder a pick is than what rang before it, from 0 to 1 at
+// 12 dB, until the ear has got used to it. The beating of a chord does not count.
+type strike struct {
+	level  signal.Envelope
+	calm   signal.OnePole
+	before float32 // log2 of the level that the ear is used to
+	pace   float32
+}
+
+func newStrike(seconds float32) strike {
+	strike := strike{calm: pole(14, 1), before: -8, pace: 1 / (seconds * Rate)}
+	strike.level.Times(0.002, 0.3)
+	return strike
+}
+
+func (s *strike) next(sample float32) float32 {
+	rise := signal.Log2(s.level.Next(sample)+0.004) - s.before
+	s.before += s.pace * rise
+	y, _ := s.calm.Process(min(max(0.5*rise, 0), 1))
+	return y
+}
+
+// lowest leaves only the lowest note of what is played, nearly a sine, which folds
+// into a clean octave. Three low-passes follow the note, which they find by how fast
+// what they leave swings, and then it gets back the level of what was played.
+type lowest struct {
+	first, second, third signal.StateVariable
+	played, swing, speed float32 // the power of all, of what they leave, and of its slope
+	at, hertz            float32 // where they stand, also in log2
+	before, after        touch
+	frame                int
+}
+
+func newLowest() lowest {
+	lowest := lowest{at: signal.Log2(500), before: newTouch(0.003, 0.05), after: newTouch(0.003, 0.05)}
+
+	lowest.tune()
+	return lowest
+}
+
+func (l *lowest) tune() {
+	l.hertz = signal.Exp2(l.at)
+	l.first.Tune(l.hertz, 0.7071)
+	l.second.Follow(&l.first)
+	l.third.Follow(&l.first)
+}
+
+func (l *lowest) process(samples []float32) {
+	const pace = 1 / (0.012 * Rate)
+	for i, v := range samples {
+		before := l.before.next(v)
+		l.played += pace * (v*v - l.played)
+		low, _, _ := l.first.Process(v)
+		low, _, _ = l.second.Process(low)
+		low, slope, _ := l.third.Process(low)
+		l.swing += pace * (low*low - l.swing)
+		slope *= l.hertz
+		l.speed += pace * (slope*slope - l.speed)
+		if l.frame++; l.frame%8 == 0 {
+			// a little below the note; without one to 500 Hz, and up where one is that they miss
+			hush, missed := float32(3e-7), 1e-4*l.played
+			to := 0.5*signal.Log2((l.speed+hush*500*500+missed*1300*1300)/(l.swing+hush+missed)) - 0.3
+			l.at += 0.04 * (min(max(to, 5.7), 9.7) - l.at)
+			l.tune()
+		}
+		samples[i] = low * min((before+0.0005)/(l.after.next(low)+0.0005), 8)
+	}
+}

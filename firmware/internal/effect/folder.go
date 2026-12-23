@@ -1,12 +1,16 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "folder", Title: "Wave Folder", Group: "drive",
 		About: "Folds the wave back on itself, like a synthesizer",
-		New:   func() Block { return &folder{} },
-		Parameters: driveParameters(percentKnob("fold", "Fold", 0, 80), percentKnob("symmetry", "Symmetry", 0, 35),
+		New:   newFolder,
+		Parameters: driveParameters(percentKnob("fold", "Fold", 0, 75), percentKnob("symmetry", "Symmetry", 0, 35),
 			switchKnob("stages", "Stages", 1, "1", "2", "3"), percentKnob("tone", "Tone", 0, 84))})
 }
 
@@ -17,19 +21,31 @@ func init() {
 type folder struct {
 	drive
 	gain            signal.Smooth
+	loud            signal.Envelope
+	note            touch
 	off             offset
 	folds           [3]signal.Fold
 	swap            swap
 	pure, tone, air section
 }
 
+func newFolder() Block {
+	folder := &folder{note: newTouch(0.003, 0.1)}
+	folder.loud.Times(0.001, 5)
+	return folder
+}
+
 func (f *folder) Process(samples, knobs []float32, _ *Context) {
 	f.tone.aim(signal.HighShelf, 2500, 0.6, 0.36*knobs[3]-24)
-	f.pure.aim(signal.LowPass, 2600, 0.7071, 0)
+	f.pure.aim(signal.LowPass, 1500, 0.7071, 0)
 	f.air.aim(signal.LowPass, 8500, 0.7071, 0)
 	f.part(samples, knobs)
+	gain := turned(knobs[0], 3, 24)
+	for i, v := range samples {
+		loud, note := f.loud.Next(v), f.note.next(v)
+		samples[i] = v * f.gain.Next(gain) * 0.35 / (loud + 0.03) * float32(math.Sqrt(float64((note+0.001)/(loud+0.001))))
+	}
 	filtered(samples, &f.pure)
-	f.gain.Scale(samples, turned(knobs[0], 3, 24))
 	values := f.up(samples)
 	f.off.add(values, 0.015*knobs[1])
 	f.folds[0].Process(values)
@@ -42,7 +58,7 @@ func (f *folder) Process(samples, knobs []float32, _ *Context) {
 		f.folds[i+1].Process(values)
 	}
 	f.down(samples, values)
-	f.swap.fade(samples, want, [3]float32{-13, -18.5, -21}[f.swap.now])
+	f.swap.fade(samples, want, [3]float32{-15.5, -18.5, -20}[f.swap.now])
 	filtered(samples, &f.tone, &f.air)
 	f.join(samples, knobs, -2.3)
 }

@@ -3,6 +3,7 @@ package effect
 import (
 	"maps"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"testing"
 )
@@ -105,6 +106,10 @@ func loudHalf(samples []float32) float64 {
 // quietened are the knobs of the drives that add sounds of their own, without them.
 var quietened = map[string]map[string]float32{"plasma": {"crackle": 0}, "feedback-drive": {"feedback": 0}}
 
+// folding are the drives that take the highs of the note down, against which what folds
+// back is measured here, or lift the band that it falls into.
+var folding = map[string]float64{"rodent": 53, "biting-fuzz": 46, "recorder-drive": 60, "octave-fuzz": 44, "doom-fuzz": 51}
+
 // A drive at 5 kHz makes harmonics at 10, 15 and 20 kHz; what folds back
 // lands on the other thousands. Above 20 kHz, which nobody hears,
 // the oversampling lets some through.
@@ -139,8 +144,8 @@ func TestAliasing(t *testing.T) {
 				t.Logf("%s: an alias at %d Hz is %.1f dB under the note", name, where, top-worst)
 			}
 			least := 60.0
-			if name == "rodent" || name == "biting-fuzz" || name == "recorder-drive" {
-				least = 45 // their resonance lifts what folds back below, and they take the note down
+			if limit, ok := folding[name]; ok {
+				least = limit
 			}
 			if top-worst < least {
 				t.Errorf("%s %v: an alias at %d Hz is %.1f dB under the note", name, values, where, top-worst)
@@ -157,7 +162,7 @@ func harmonics(out []float32, frequency float64) (second, third float64) {
 func TestOverdrive(t *testing.T) {
 	kind := Find("overdrive")
 	// quietly, below the diodes, the lows pass at 1 and the middles rise: the
-	// // hump; the tone takes the highs down
+	// hump; the tone takes the highs down
 	gain := func(frequency float64) float64 {
 		return at(settled(kind, frequency, 0.001, nil), frequency) - at(sine(frequency, 0.001, Rate/2), frequency)
 	}
@@ -212,10 +217,154 @@ func TestFace(t *testing.T) {
 	}
 }
 
+// pickedString is a string that rings from a pick on, as a bright pickup at the bridge hears
+// it, whose harmonics are stronger than the note, or a dark one at the neck.
+func pickedString(frequency, seconds float64, bright bool) []float32 {
+	samples := make([]float32, int(seconds*Rate))
+	for n := 1.0; n*frequency < 7000 && n < 40; n++ {
+		level := math.Sin(math.Pi*0.28*n) / math.Pow(n, 1.3) / (1 + math.Pow(n*frequency/1800, 2))
+		if bright {
+			level = 3 * math.Sin(math.Pi*0.13*n) * math.Abs(math.Sin(math.Pi*0.12*n)) / n / (1 + math.Pow(n*frequency/2500, 2))
+		}
+		for i := range samples {
+			t := float64(i) / Rate
+			samples[i] += float32(0.15 * level * math.Exp(-t*(0.5+0.1*n)) * min(1, t/0.002) * math.Sin(2*math.Pi*n*frequency*t+n*n))
+		}
+	}
+	return samples
+}
+
+// The octave is far over the note with any pickup, and rises with its knob all the way.
 func TestOctaveFuzz(t *testing.T) {
-	out := settled(Find("octave-fuzz"), 200, 0.25, nil)
-	if d := at(out, 400) - at(out, 200); d < 20 {
-		t.Errorf("the octave is only %.1f dB over the note", d)
+	kind := Find("octave-fuzz")
+	for _, bright := range []bool{false, true} {
+		for _, frequency := range []float64{110, 146, 196, 246, 330, 440, 660} {
+			in, before := pickedString(frequency, 1, bright), math.Inf(-1)
+			for _, octave := range []float32{0, 25, 50, 75, 100} {
+				out := play(kind.New(), kind, in, with(kind, map[string]float32{"octave": octave}))[Rate/2:]
+				over := at(out, 2*frequency) - at(out, frequency)
+				if over < before+1 {
+					t.Errorf("bright %v: at %v the octave of %v Hz is %.1f dB over the note, and before that %.1f", bright, octave, frequency, over, before)
+				}
+				before = over
+			}
+			if *table {
+				t.Logf("bright %v: the octave of %v Hz is %.1f dB over the note", bright, frequency, before)
+			}
+			if before < 15 {
+				t.Errorf("bright %v: the octave of %v Hz is only %.1f dB over the note", bright, frequency, before)
+			}
+		}
+	}
+}
+
+// stop damps a sound within 10 ms, and adds the hiss and the hum of a pickup.
+func stop(samples []float32, at int) {
+	random := rand.New(rand.NewPCG(3, 4))
+	for i := range samples {
+		samples[i] *= min(max(1-float32(i-at)/(0.01*Rate), 0), 1)
+		samples[i] += float32(0.00018*random.NormFloat64() + 0.0008*math.Sin(2*math.Pi*60*float64(i)/Rate))
+	}
+}
+
+// The crusher falls silent with the strings, whatever the pickup hums.
+func TestCrusherIsSilent(t *testing.T) {
+	kind, in := Find("crusher"), pickedString(110, 2, true)
+	stop(in, Rate)
+	out := play(kind.New(), kind, in, nil)
+	note := rootMeanSquare(out[Rate/2 : Rate])
+	for from := Rate + Rate/20; from+Rate/50 <= len(out); from += Rate / 50 {
+		if under := 20 * math.Log10(note/rootMeanSquare(out[from:from+Rate/50])); under < 35 {
+			t.Errorf("%.2f s after the string it is only %.1f dB under the note", float64(from-Rate)/Rate, under)
+		}
+	}
+}
+
+// No drive swallows a pick, neither after a pause nor in a riff: after 20 ms, a note is hardly
+// quieter than the guitar, nor much quieter than it is later, but for those that sag on purpose.
+func TestPicksAreHeard(t *testing.T) {
+	one := pickedString(110, 1, true)
+	in := append(append(make([]float32, Rate/2), one...), one...)
+	loud := float32(0.057 / loudHalf(one)) // as a real one
+	for i := range in {
+		in[i] *= loud
+	}
+	level := func(samples []float32, start int, from, to float64) float64 {
+		return 20 * math.Log10(rootMeanSquare(samples[start+int(from*Rate):start+int(to*Rate)]))
+	}
+	for _, name := range drives {
+		kind := Find(name)
+		out := play(kind.New(), kind, in, nil)
+		for _, start := range []int{Rate / 2, 3 * Rate / 2} {
+			under := level(in, start, 0.02, 0.15) - level(out, start, 0.02, 0.15)
+			rise := level(out, start, 0.2, 0.4) - level(out, start, 0.02, 0.15)
+			if *table {
+				t.Logf("%s: %.1f dB under the guitar, and rises by %.1f", name, under, rise)
+			}
+			most := 3.5
+			if name == "recorder-drive" {
+				most = 5
+			}
+			if under > most || rise > 5 {
+				t.Errorf("%s: the pick is %.1f dB under the guitar, and the note rises by %.1f after it", name, under, rise)
+			}
+		}
+	}
+}
+
+// Every note runs down through the folds, however loud the guitar is.
+func TestFolder(t *testing.T) {
+	kind := Find("folder")
+	for _, decibels := range []float64{-9, 0, 9} {
+		in := pickedString(110, 2.5, true)
+		for i := range in {
+			in[i] *= float32(math.Pow(10, decibels/20))
+		}
+		if d := alike(listen(play(kind.New(), kind, in, nil)), listen(in)); d < 6 {
+			t.Errorf("at %v dB it is only %.1f dB from the guitar", decibels, d)
+		}
+		out, before := play(kind.New(), kind, in, nil), math.Inf(1)
+		for _, from := range []float64{0.1, 0.6, 1.2, 2} {
+			// how often the wave turns round in each period
+			var turns float64
+			const periods = 10
+			part := out[int(from*Rate) : int(from*Rate)+periods*Rate/110]
+			for i := 1; i+1 < len(part); i++ {
+				if part[i] > part[i-1] && part[i] >= part[i+1] {
+					turns += 1.0 / periods
+				}
+			}
+			if *table {
+				t.Logf("at %v dB, after %v s, %.1f turns", decibels, from, turns)
+			}
+			if turns > before-0.7 {
+				t.Errorf("at %v dB, after %v s, the wave turns %.1f times in a period, and before that %.1f times", decibels, from, turns, before)
+			}
+			before = turns
+		}
+	}
+}
+
+// The paper flaps with the lowest string, also under a chord.
+func TestTornSpeaker(t *testing.T) {
+	kind := Find("torn-speaker")
+	flap := func(tear float32) float64 {
+		in := ringing(1, 82, 123, 165, 206, 247, 330)
+		out := play(kind.New(), kind, in, with(kind, map[string]float32{"tear": tear}))[Rate/2:]
+		high := pole(1200, 1)
+		var sum float64
+		for range 3 {
+			high.Reset()
+			high.HighPass(out)
+		}
+		for i, v := range out {
+			out[i] = max(v, -v)
+			sum += float64(out[i])
+		}
+		return math.Pow(10, at(out, 82)/20) / (sum / float64(len(out)))
+	}
+	if whole, torn := flap(0), flap(76); torn < 0.4 || torn < 2*whole {
+		t.Errorf("what is above 1.2 kHz swings by %.2f with the string, and without the tear by %.2f", torn, whole)
 	}
 }
 
@@ -256,7 +405,7 @@ func TestCleanLows(t *testing.T) {
 	}
 }
 
-// Turning any knob from one end to the other makes no step larger than the//
+// Turning any knob from one end to the other makes no step larger than the
 // sound makes at either end.
 func TestNoClicks(t *testing.T) {
 	for _, name := range append([]string{"noise-gate", "compressor", "graphic-equalizer", "parametric-equalizer"}, drives...) {

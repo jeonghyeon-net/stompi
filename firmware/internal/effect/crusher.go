@@ -27,7 +27,7 @@ func init() {
 // Jitter makes the clock stumble, and the filter takes the edges off.
 type crusher struct {
 	held, clock, jitter float32
-	size                signal.Envelope
+	size, now           signal.Envelope
 	seed                uint32
 	filter              section
 	crushed             [MaxFrames]float32
@@ -37,6 +37,7 @@ type crusher struct {
 func newCrusher() Block {
 	crusher := &crusher{seed: 1, jitter: 1}
 	crusher.size.Times(0.001, 0.15)
+	crusher.now.Times(0.001, 0.012)
 	return crusher
 }
 
@@ -46,15 +47,17 @@ func (c *crusher) Process(samples, knobs []float32, _ *Context) {
 	level := signal.Gain(knobs[5] + 1.6)
 	crushed := c.crushed[:len(samples)]
 	for i, v := range samples {
-		size := c.size.Next(v)
+		size, now := c.size.Next(v), c.now.Next(v)
 		c.clock += knobs[1] / Rate * c.jitter
 		if c.clock >= 1 {
 			c.clock -= 1
-			// as large as the note at its loudest, more and more so as it dies, and silent for hiss
+			// silent for hiss, and as soon as the string is damped
+			quiet := min(now/0.002, 1)
+			ringing := min(max(now/(size+1e-6)-0.08, 0)/0.27, 1)
+			// as large as the note at its loudest, more and more so as it dies
 			size := 0.5*float32(math.Sqrt(float64(size))) + 0.0001
-			quiet := min(c.size.Level/0.002, 1)
 			v := min(max(v/size, -1.25), 1.25)
-			c.held = (float32(math.Floor(float64(v*steps))) + 0.5) / steps * size * quiet * quiet
+			c.held = (float32(math.Floor(float64(v*steps))) + 0.5) / steps * size * quiet * quiet * ringing
 			c.seed = c.seed*1664525 + 1013904223
 			c.jitter = signal.Exp2(knobs[2] / 100 * (float32(c.seed>>16)/65536 - 0.8) * 6)
 		}
