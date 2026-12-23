@@ -4,11 +4,11 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("melting-reverb", "Melting Reverb", "A tail that slides away, down or up", 3.8, newMelting,
-		Parameter{Name: "slide", Title: "Slide", Unit: "%", Min: -100, Max: 100, Default: -40},
-		secondsKnob("decay", "Decay", 1.2, 10, 4),
+		Parameter{Name: "slide", Title: "Slide", Unit: "%", Min: -100, Max: 100, Default: -60},
+		secondsKnob("decay", "Decay", 1.2, 12, 5),
 		percentKnob("damping", "Damping", 0, 20),
 		percentKnob("diffusion", "Diffusion", 0, 80),
-		preDelayKnob(0), lowKnob(130), highKnob(8000), mixKnob(32))
+		preDelayKnob(0), lowKnob(100), highKnob(7000), mixKnob(55))
 }
 
 // melting is a hall in which nothing stays in tune: each time that the sound comes

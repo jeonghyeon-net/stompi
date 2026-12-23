@@ -3,19 +3,19 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("slap-room", "Slap Room", "One hard echo off the back wall of a tiled room", -6.3, newSlapRoom,
-		Parameter{Name: "time", Title: "Back wall", Unit: "ms", Min: 50, Max: 250, Default: 118, Log: true},
-		percentKnob("slap", "Slap", 0, 75),
-		percentKnob("again", "Second slap", 0, 25),
-		percentKnob("tiles", "Tiles", 0, 60),
-		secondsKnob("decay", "Decay", 0.1, 2.5, 0.4),
-		lowKnob(130), highKnob(7000), mixKnob(28))
+	registerSpace("slap-room", "Slap Room", "A hard slap off the far wall that flutters between the tiles", -6.3, newSlapRoom,
+		Parameter{Name: "time", Title: "Back wall", Unit: "ms", Min: 50, Max: 250, Default: 150, Log: true},
+		percentKnob("slap", "Slap", 0, 90),
+		percentKnob("again", "Second slap", 0, 40),
+		percentKnob("tiles", "Tiles", 0, 75),
+		secondsKnob("decay", "Decay", 0.1, 3, 0.4),
+		lowKnob(250), highKnob(7000), mixKnob(58))
 }
 
 // slapRoom is a hallway or a tiled room with a loudspeaker at one end and a
 // microphone at the other, as studios used for the first echoes on records: the
 // far wall throws the sound back once, hard and a little dull, and a short, bright
-// room rings around it.
+// room rings around it. Between the tiles at its sides the slap flutters on.
 type slapRoom struct {
 	wall   [2]*signal.Ring
 	at     float32
@@ -24,11 +24,26 @@ type slapRoom struct {
 	first  *diffuser
 	tank   *tank
 	levels [3]float32
+	tiles  [2]*signal.Ring // between which it flutters
+	bright [2]signal.OnePole
+	thin   [2]signal.OnePole
 }
 
+var slapRoomTiles = [2]int{Rate * 21 / 1000, Rate * 25 / 1000}
+
 func newSlapRoom() space {
-	return &slapRoom{wall: [2]*signal.Ring{signal.NewRing(0.7 * Rate), signal.NewRing(0.7 * Rate)},
-		near: newDiffuser(2.4), first: newDiffuser(9), tank: newTank(7, 29)}
+	room := &slapRoom{near: newDiffuser(2.4), first: newDiffuser(9), tank: newTank(7, 29)}
+	for side := range room.wall {
+		room.wall[side], room.tiles[side] = signal.NewRing(0.7*Rate), signal.NewRing(slapRoomTiles[1])
+		room.bright[side].Tune(6000)
+		room.thin[side].Tune(700)
+	}
+	return room
+}
+
+// color is the glare of the tiles.
+func (r *slapRoom) color() [2]signal.Curve {
+	return [2]signal.Curve{signal.LowShelf.At(500, 0.7, -8), signal.Bell.At(1900, 1, 8)}
 }
 
 func (r *slapRoom) play(left, right, knobs []float32, _ *Context) {
@@ -65,6 +80,18 @@ func (r *slapRoom) play(left, right, knobs []float32, _ *Context) {
 			slaps[side][j] = dull
 		}
 		r.dull[side] = dull
+	}
+	// between two bare walls the slap goes on as a flutter
+	for side := range slaps {
+		var flutter [slab]float32
+		r.tiles[side].Tap(flutter[:count], slapRoomTiles[side]-count, 0.4+0.5*tiles)
+		r.bright[side].LowPass(flutter[:count])
+		r.thin[side].HighPass(flutter[:count])
+		for i, v := range flutter[:count] {
+			flutter[i] = v + slaps[side][i]
+			slaps[side][i] += 1.2 * tiles * v
+		}
+		r.tiles[side].Write(flutter[:count])
 	}
 	// the room hears the guitar and the wall
 	for i := range left {

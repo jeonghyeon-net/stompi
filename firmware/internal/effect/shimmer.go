@@ -8,12 +8,12 @@ import (
 
 func init() {
 	registerSpace("shimmer", "Shimmer", "A tail that climbs in octaves", -3.4, newShimmer,
-		percentKnob("shimmer", "Shimmer", 0, 25),
+		percentKnob("shimmer", "Shimmer", 0, 55),
 		switchKnob("interval", "Interval", 0, "octave", "fifth", "octave down", "up and down"),
-		secondsKnob("decay", "Decay", 0.8, 10, 4),
-		percentKnob("damping", "Damping", 0, 40),
+		secondsKnob("decay", "Decay", 0.8, 12, 6),
+		percentKnob("damping", "Damping", 0, 15),
 		percentKnob("modulation", "Modulation", 0, 30),
-		preDelayKnob(20), lowKnob(160), highKnob(8000), mixKnob(30))
+		preDelayKnob(20), lowKnob(200), highKnob(12000), mixKnob(52))
 }
 
 // shimmer is a hall whose tail climbs: half the lines of its tank play what

@@ -4,12 +4,12 @@ import "math"
 
 func init() {
 	registerSpace("reverse-reverb", "Reverse Reverb", "Swells up backwards into each note", -6.4, newReverseReverb,
-		secondsKnob("time", "Time", 0.15, 2, 0.8),
+		secondsKnob("time", "Time", 0.15, 2, 0.9),
 		sweepSync,
 		Parameter{Name: "rise", Title: "Rise", Unit: "dB", Min: 3, Max: 60, Default: 26},
 		percentKnob("diffusion", "Diffusion", 0, 70),
 		Parameter{Name: "feedback", Title: "Repeats", Unit: "%", Max: 90, Default: 0},
-		lowKnob(120), highKnob(9000), mixKnob(35))
+		lowKnob(100), highKnob(12000), mixKnob(58))
 }
 
 // reverseReverb is a tail played backwards: a crowd of echoes that swells after

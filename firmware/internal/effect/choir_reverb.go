@@ -8,13 +8,13 @@ import (
 
 func init() {
 	registerSpace("choir-reverb", "Choir Reverb", "A cathedral that sings your chords back", -4.6, newChoirReverb,
-		percentKnob("vowel", "Ooh to aah", 0, 50),
-		percentKnob("movement", "Movement", 0, 40),
+		percentKnob("vowel", "Ooh to aah", 0, 60),
+		percentKnob("movement", "Movement", 0, 60),
 		Parameter{Name: "size", Title: "Voice", Unit: "%", Min: 70, Max: 150, Default: 100, Log: true},
-		percentKnob("vibrato", "Vibrato", 0, 17),
-		secondsKnob("decay", "Decay", 0.8, 10, 4.5),
+		percentKnob("vibrato", "Vibrato", 0, 40),
+		secondsKnob("decay", "Decay", 0.8, 12, 5),
 		percentKnob("damping", "Damping", 0, 25),
-		preDelayKnob(35), lowKnob(110), highKnob(7000), mixKnob(32))
+		preDelayKnob(20), lowKnob(90), highKnob(8000), mixKnob(58))
 }
 
 // choirVowels are the resonances of singing tenors on "ooh", "oh" and "aah" in

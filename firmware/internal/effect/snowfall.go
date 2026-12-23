@@ -4,13 +4,13 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("snowfall", "Snowfall", "A soft tail that breaks up into glittering flakes", -3, newSnowfall,
-		percentKnob("flakes", "Flakes", 0, 55),
-		Parameter{Name: "density", Title: "Density", Unit: "Hz", Min: 4, Max: 160, Default: 32, Log: true},
-		Parameter{Name: "size", Title: "Flake size", Unit: "ms", Min: 12, Max: 150, Default: 36, Log: true},
-		percentKnob("glitter", "Glitter", 0, 50),
+		percentKnob("flakes", "Flakes", 0, 80),
+		Parameter{Name: "density", Title: "Density", Unit: "Hz", Min: 4, Max: 160, Default: 20, Log: true},
+		Parameter{Name: "size", Title: "Flake size", Unit: "ms", Min: 12, Max: 150, Default: 50, Log: true},
+		percentKnob("glitter", "Glitter", 0, 65),
 		secondsKnob("decay", "Decay", 0.6, 10, 4),
 		percentKnob("damping", "Damping", 0, 40),
-		preDelayKnob(0), lowKnob(150), highKnob(9000), mixKnob(32))
+		preDelayKnob(0), lowKnob(300), highKnob(12000), mixKnob(55))
 }
 
 // snowfall is a dark tail out of which flakes fall: moments of it, most an octave

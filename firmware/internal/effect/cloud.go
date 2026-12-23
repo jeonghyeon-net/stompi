@@ -7,18 +7,18 @@ import (
 )
 
 func init() {
-	registerSpace("cloud-reverb", "Cloud", "Grains of your sound, scattered and frozen", -1.2, newCloud,
-		Parameter{Name: "size", Title: "Grain size", Unit: "ms", Min: 30, Max: 1000, Default: 300, Log: true},
+	registerSpace("cloud-reverb", "Cloud", "Drifting grains of your sound, half of them backwards", -1.2, newCloud,
+		Parameter{Name: "size", Title: "Grain size", Unit: "ms", Min: 30, Max: 1000, Default: 450, Log: true},
 		percentKnob("density", "Density", 0, 70),
-		percentKnob("scatter", "Scatter", 0, 40),
-		percentKnob("octaves", "Octaves", 0, 25),
-		secondsKnob("decay", "Decay", 0.4, 10, 4),
+		percentKnob("scatter", "Scatter", 0, 60),
+		percentKnob("octaves", "Octaves", 0, 60),
+		secondsKnob("decay", "Decay", 0.4, 12, 5),
 		switchKnob("freeze", "Freeze", 0, "off", "on"),
-		lowKnob(150), highKnob(9000), mixKnob(30))
+		lowKnob(60), highKnob(5000), mixKnob(55))
 }
 
 // cloud is made of grains: pieces of the last seconds, each played again from
-// somewhere on the stage, some an octave up or down, that melt into a long
+// somewhere on the stage, half of them backwards and some an octave up or down, that melt into a long
 // tank. Frozen, it takes nothing new in, and its grains play what it holds
 // for ever.
 type cloud struct {
@@ -51,6 +51,11 @@ func newCloud() space {
 		cloud.grains[i].age = 1
 	}
 	return cloud
+}
+
+// color is dark and heavy, as before rain.
+func (s *cloud) color() [2]signal.Curve {
+	return [2]signal.Curve{signal.LowShelf.At(300, 0.7, 5), signal.HighShelf.At(1800, 0.7, -5)}
 }
 
 func (s *cloud) play(left, right, knobs []float32, _ *Context) {
@@ -115,11 +120,14 @@ func (s *cloud) spawn(size, scatter, octaves float32, frozen bool) {
 		*free = grainOfCloud{step: 1 + 0.004*(s.chance.random()-0.5), by: 1 / size}
 		if s.chance.random() < octaves {
 			free.step = 2
-			if s.chance.random() < 0.4 {
+			if s.chance.random() < 0.7 {
 				free.step = 0.5
 			}
 		}
-		eats := free.step
+		if free.step < 2 && s.chance.random() < 0.5 {
+			free.step = -free.step
+		}
+		eats := max(free.step, 0)
 		if !frozen {
 			eats = max(free.step-1, 0)
 		}

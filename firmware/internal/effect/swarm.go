@@ -4,13 +4,13 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("swarm", "Swarm", "Tape heads that pile up into a haze", -1.7, newSwarm,
-		Parameter{Name: "time", Title: "Time", Unit: "ms", Min: 80, Max: 1500, Default: 700, Log: true},
+		Parameter{Name: "time", Title: "Time", Unit: "ms", Min: 80, Max: 1500, Default: 600, Log: true},
 		sweepSync,
-		switchKnob("heads", "Heads", 0, "even", "uneven", "near", "far"),
-		Parameter{Name: "feedback", Title: "Repeats", Unit: "%", Max: 95, Default: 50},
-		percentKnob("smear", "Smear", 0, 45),
-		percentKnob("wobble", "Wobble", 0, 30),
-		lowKnob(120), highKnob(5000), mixKnob(30))
+		switchKnob("heads", "Heads", 1, "even", "uneven", "near", "far"),
+		Parameter{Name: "feedback", Title: "Repeats", Unit: "%", Max: 95, Default: 65},
+		percentKnob("smear", "Smear", 0, 35),
+		percentKnob("wobble", "Wobble", 0, 45),
+		lowKnob(200), highKnob(3200), mixKnob(52))
 }
 
 // swarm is a tape with four playing heads, spread over both sides, whose
@@ -30,6 +30,11 @@ var swarmHeads = [][4]float32{{0.25, 0.5, 0.75, 1}, {0.146, 0.382, 0.618, 1}, {0
 
 func newSwarm() space {
 	return &swarm{tape: [2]*signal.Ring{signal.NewRing(1.6 * Rate), signal.NewRing(1.6 * Rate)}, smear: newDiffuser(83)}
+}
+
+// color is that of worn tape.
+func (s *swarm) color() [2]signal.Curve {
+	return [2]signal.Curve{signal.LowShelf.At(350, 0.7, -5), signal.Bell.At(900, 1, 6)}
 }
 
 func (s *swarm) play(left, right, knobs []float32, context *Context) {

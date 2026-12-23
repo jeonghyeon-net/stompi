@@ -3,22 +3,25 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("pulse-reverb", "Pulse Reverb", "A tail that pulses in time", -4.4, newPulse,
+	registerSpace("pulse-reverb", "Pulse Reverb", "A tail chopped up in time, like a synthesizer", -4.4, newPulse,
 		sweepRate(0.3, 16, 4),
 		Parameter{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 8},
-		percentKnob("depth", "Depth", 0, 75),
-		switchKnob("shape", "Shape", 0, "sine", "square", "fall", "rise"),
+		percentKnob("depth", "Depth", 0, 100),
+		switchKnob("shape", "Shape", 1, "sine", "square", "fall", "rise"),
 		secondsKnob("decay", "Decay", 0.5, 10, 4),
 		percentKnob("damping", "Damping", 0, 20),
-		preDelayKnob(0), lowKnob(120), highKnob(10000), mixKnob(35))
+		preDelayKnob(0), lowKnob(100), highKnob(10000), mixKnob(55))
 }
 
-// pulse is a long tail that beats in time behind the clean guitar.
+// pulse is a long tail that beats in time behind the clean guitar, dark while it is
+// soft and bright while it is loud.
 type pulse struct {
 	first *diffuser
 	tank  *tank
 	phase float32
+	beat  float32
 	level float32
+	mouth [2]signal.StateVariable
 }
 
 func newPulse() space { return &pulse{first: newDiffuser(29), tank: newTank(30, 110)} }
@@ -32,15 +35,24 @@ func (s *pulse) play(left, right, knobs []float32, context *Context) {
 	case 0:
 		beat = 0.5 + 0.5*signal.Sine(s.phase)
 	case 1:
-		if s.phase < 0.35 {
+		if s.phase < 0.5 {
 			beat = 1
 		}
 	case 2:
-		beat = (1 - s.phase) * (1 - s.phase)
+		beat = 1 - s.phase
 	default:
 		beat = s.phase * s.phase
 	}
-	to := s.level + 0.35*(1.5*(1-knobs[2]/100*(1-beat))-s.level)
+	beat = 1 - knobs[2]/100*(1-beat)
+	s.beat += 0.35 * (beat - s.beat)
+	to := 1.7 * s.beat * s.beat
 	ramp(left, right, s.level, to)
 	s.level = to
+	// it opens and shuts like the filter of a synthesizer
+	for side, samples := range [2][]float32{left, right} {
+		s.mouth[side].Tune(200*signal.Exp2(6.4*s.beat), 1.1)
+		for i, v := range samples {
+			samples[i], _, _ = s.mouth[side].Process(v)
+		}
+	}
 }

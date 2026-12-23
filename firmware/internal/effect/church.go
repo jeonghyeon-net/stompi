@@ -4,12 +4,12 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("church", "Church", "Stone walls, far away and long", -5.2, newChurch,
-		percentKnob("size", "Size", 0, 60),
-		secondsKnob("decay", "Decay", 0.5, 12, 5),
+		percentKnob("size", "Size", 0, 80),
+		secondsKnob("decay", "Decay", 0.5, 14, 9),
 		percentKnob("flutter", "Flutter", 0, 50),
-		percentKnob("distance", "Distance", 0, 50),
-		percentKnob("damping", "Damping", 0, 54),
-		preDelayKnob(30), lowKnob(130), highKnob(6000), mixKnob(25))
+		percentKnob("distance", "Distance", 0, 60),
+		percentKnob("damping", "Damping", 0, 55),
+		preDelayKnob(80), lowKnob(50), highKnob(2600), mixKnob(55))
 }
 
 // A church is stone, tall and far away: the sound flutters between two walls,
@@ -27,6 +27,11 @@ type church struct {
 func newChurch() space {
 	return &church{first: newDiffuser(47), arrival: newCrowd(16, 0.7), tank: newTank(80, 290),
 		walls: [2]*signal.Ring{signal.NewRing(0.1 * Rate), signal.NewRing(0.1 * Rate)}}
+}
+
+// color is the boom of the vault.
+func (h *church) color() [2]signal.Curve {
+	return [2]signal.Curve{signal.LowShelf.At(200, 0.8, 7), signal.HighShelf.At(900, 0.7, -8)}
 }
 
 func (h *church) play(left, right, knobs []float32, _ *Context) {

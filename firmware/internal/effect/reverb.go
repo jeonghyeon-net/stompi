@@ -13,6 +13,9 @@ type space interface {
 	play(left, right, knobs []float32, context *Context)
 }
 
+// colored is a space whose tail goes through two filters of its own.
+type colored interface{ color() [2]signal.Curve }
+
 // registerSpace adds a reverb. Every one of them has the knobs mix, low and
 // high, and most have pre-delay, which are taken care of here. The level in dB
 // makes the reverb alone as loud as the guitar.
@@ -26,7 +29,7 @@ func secondsKnob(name, title string, least, most, normal float32) Parameter {
 }
 
 func preDelayKnob(normal float32) Parameter {
-	return Parameter{Name: "pre-delay", Title: "Pre-delay", Unit: "ms", Max: 250, Default: normal}
+	return Parameter{Name: "pre-delay", Title: "Pre-delay", Unit: "ms", Max: 400, Default: normal}
 }
 
 func lowKnob(normal float32) Parameter {
@@ -34,7 +37,7 @@ func lowKnob(normal float32) Parameter {
 }
 
 func highKnob(normal float32) Parameter {
-	return Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 1000, Max: 16000, Default: normal, Log: true}
+	return Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 300, Max: 16000, Default: normal, Log: true}
 }
 
 func mixKnob(normal float32) Parameter { return percentKnob("mix", "Mix", 0, normal) }
@@ -56,9 +59,9 @@ type reverb struct {
 	started                  bool
 
 	line     [2]*signal.Ring
-	at       float32 // frames of the pre-delay
-	cuts     [2][2]signal.Section
-	cut      [2]float32 // Hz
+	at       float32              // frames of the pre-delay
+	cuts     [2][4]signal.Section // the low and the high cut, and the color
+	cut      [2]float32           // Hz
 	wet, dry signal.Smooth
 	left     [slab]float32
 	right    [slab]float32
@@ -74,8 +77,16 @@ func newReverb(space space, level float32, parameters []Parameter) *reverb {
 		preDelay: index("pre-delay"), low: index("low"), high: index("high"), mix: index("mix")}
 	if reverb.preDelay >= 0 {
 		for i := range reverb.line {
-			reverb.line[i] = signal.NewRing(Rate / 4)
+			reverb.line[i] = signal.NewRing(0.4 * Rate)
 		}
+	}
+	colors := [2]signal.Curve{{1}, {1}}
+	if colored, ok := space.(colored); ok {
+		colors = colored.color()
+	}
+	for side := range reverb.cuts {
+		reverb.cuts[side][2].Set(colors[0])
+		reverb.cuts[side][3].Set(colors[1])
 	}
 	return reverb
 }
@@ -145,8 +156,10 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 		}
 		r.cut[i] = frequency
 	}
-	signal.Filter(wetLeft, &r.cuts[0][0], &r.cuts[0][1])
-	signal.Filter(wetRight, &r.cuts[1][0], &r.cuts[1][1])
+	for side, samples := range [2][]float32{wetLeft, wetRight} {
+		cuts := &r.cuts[side]
+		signal.Filter(samples, &cuts[0], &cuts[1], &cuts[2], &cuts[3])
+	}
 	for i := range wetLeft {
 		w, d := r.wet.Next(wet), r.dry.Next(dry)
 		r.last = max(r.last, wetLeft[i], -wetLeft[i], wetRight[i], -wetRight[i])
@@ -157,14 +170,14 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 
 func init() {
 	registerSpace("reverb", "Hall", "A long, warm concert hall", -3.4, newHall,
-		percentKnob("size", "Size", 0, 70),
+		percentKnob("size", "Size", 0, 80),
 		// longer would still ring after the 30 s that a tail may take
-		secondsKnob("decay", "Decay", 0.4, 10, 2.6),
-		Parameter{Name: "bass", Title: "Bass", Unit: "x", Min: 0.25, Max: 3, Default: 1.2, Log: true},
-		percentKnob("damping", "Damping", 0, 42),
+		secondsKnob("decay", "Decay", 0.3, 12, 4),
+		Parameter{Name: "bass", Title: "Bass", Unit: "x", Min: 0.2, Max: 4, Default: 1.7, Log: true},
+		percentKnob("damping", "Damping", 0, 40),
 		percentKnob("diffusion", "Diffusion", 0, 80),
-		percentKnob("modulation", "Modulation", 0, 30),
-		preDelayKnob(25), lowKnob(130), highKnob(7500), mixKnob(25))
+		percentKnob("modulation", "Modulation", 0, 50),
+		preDelayKnob(30), lowKnob(70), highKnob(6000), mixKnob(52))
 }
 
 // A hall is long, warm and slow to build: its lines are long, its lows ring
@@ -176,6 +189,11 @@ type hall struct {
 
 func newHall() space { return &hall{newDiffuser(47), newTank(38, 170)} }
 
+// color is the wood and the velvet of the hall.
+func (h *hall) color() [2]signal.Curve {
+	return [2]signal.Curve{signal.LowShelf.At(260, 0.7, 5), signal.HighShelf.At(3200, 0.7, -5)}
+}
+
 func (h *hall) play(left, right, knobs []float32, _ *Context) {
 	h.first.play(left, right, 0.0075*knobs[4], knobs[1])
 	h.tank.play(left, right, tuning{size: 0.15 + 0.0085*knobs[0], decay: knobs[1], bass: knobs[2], damp: damping(knobs[3]),
@@ -184,7 +202,7 @@ func (h *hall) play(left, right, knobs []float32, _ *Context) {
 
 // damping returns the frequency above which a tail dies sooner, for a knob in
 // percent.
-func damping(percent float32) float32 { return 16000 * signal.Exp2(-0.045*percent) }
+func damping(percent float32) float32 { return 16000 * signal.Exp2(-0.06*percent) }
 
 // moving returns how far the lines of a tank move, for a knob in percent.
 func moving(percent float32) float32 {

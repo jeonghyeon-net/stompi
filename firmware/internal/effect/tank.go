@@ -240,6 +240,9 @@ func (e *crowd) play(left, right []float32, shape func(at float32) float32) {
 		clear(out)
 		for i, at := range e.at[side] {
 			gain := e.sign[side][i] * shape(at)
+			if gain == 0 {
+				continue
+			}
 			e.in[side].Tap(out, int(at*float32(e.from)), (1-next)*gain)
 			if next > 0 {
 				e.in[side].Tap(out, int(at*float32(e.to)), next*gain)

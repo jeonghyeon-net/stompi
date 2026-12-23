@@ -4,11 +4,11 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("plate", "Plate", "Bright, dense and smooth", -6.3, newPlate,
-		secondsKnob("decay", "Decay", 0.3, 10, 2),
-		percentKnob("damping", "Damping", 0, 10),
+		secondsKnob("decay", "Decay", 0.3, 12, 3.5),
+		percentKnob("damping", "Damping", 0, 6),
 		percentKnob("diffusion", "Diffusion", 0, 90),
 		percentKnob("modulation", "Modulation", 0, 30),
-		preDelayKnob(0), lowKnob(180), highKnob(11000), mixKnob(25))
+		preDelayKnob(0), lowKnob(250), highKnob(15000), mixKnob(52))
 }
 
 // A plate is a sheet of steel: dense at once, bright, with no walls to be
@@ -52,6 +52,11 @@ func newPlate() space {
 		plate.halves[i] = plateHalf{signal.NewRing(lengths[0] + 5*deepest), signal.NewRing(lengths[1] + 3*deepest), signal.NewRing(lengths[2]), signal.NewRing(lengths[3]), float32(lengths[0]), float32(lengths[1]), 0}
 	}
 	return plate
+}
+
+// color is the sizzle of the steel, which swings little below.
+func (s *plate) color() [2]signal.Curve {
+	return [2]signal.Curve{signal.LowShelf.At(500, 0.7, -9), signal.HighShelf.At(2600, 0.7, 9)}
 }
 
 func (s *plate) play(left, right, knobs []float32, _ *Context) {

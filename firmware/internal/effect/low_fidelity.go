@@ -8,14 +8,14 @@ import (
 
 func init() {
 	registerSpace("low-fidelity-reverb", "Low-Fidelity Reverb", "Grainy and dark, as from an old chip", -0.2, newLowFidelityReverb,
-		Parameter{Name: "clock", Title: "Clock", Unit: "Hz", Min: 2500, Max: 24000, Default: 9000, Log: true},
-		percentKnob("crush", "Crush", 0, 10),
+		Parameter{Name: "clock", Title: "Clock", Unit: "Hz", Min: 2500, Max: 24000, Default: 7000, Log: true},
+		percentKnob("crush", "Crush", 0, 45),
 		secondsKnob("decay", "Decay", 0.3, 8, 2.5),
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 40, Default: 6},
-		percentKnob("warble", "Warble", 0, 35),
-		lowKnob(150),
-		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 400, Max: 8000, Default: 4500, Log: true},
-		mixKnob(25))
+		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 40, Default: 12},
+		percentKnob("warble", "Warble", 0, 55),
+		lowKnob(300),
+		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 400, Max: 8000, Default: 3000, Log: true},
+		mixKnob(55))
 }
 
 // lowFidelityReverb is an early digital reverb with a clock of its own: slowed
@@ -72,6 +72,11 @@ func newLowFidelityReverb() space {
 		lowFidelityReverb.smears[i%2][i/2].past = make([]float32, n)
 	}
 	return lowFidelityReverb
+}
+
+// color is that of a small, cheap speaker.
+func (s *lowFidelityReverb) color() [2]signal.Curve {
+	return [2]signal.Curve{signal.Bell.At(1200, 1, 9), {1}}
 }
 
 func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {

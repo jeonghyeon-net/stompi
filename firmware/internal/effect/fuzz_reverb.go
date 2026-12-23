@@ -4,13 +4,13 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	registerSpace("fuzz-reverb", "Fuzz Reverb", "Your clean guitar in front of a burning wall of sound", -2.5, newFuzzReverb,
-		Parameter{Name: "fuzz", Title: "Fuzz", Unit: "dB", Max: 48, Default: 30},
-		Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 500, Max: 9000, Default: 2800, Log: true},
-		percentKnob("scoop", "Scoop", 0, 35),
-		secondsKnob("decay", "Decay", 0.4, 8, 2.5),
+		Parameter{Name: "fuzz", Title: "Fuzz", Unit: "dB", Max: 48, Default: 36},
+		Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 500, Max: 9000, Default: 1900, Log: true},
+		percentKnob("scoop", "Scoop", 0, 45),
+		secondsKnob("decay", "Decay", 0.4, 10, 4),
 		percentKnob("damping", "Damping", 0, 35),
 		percentKnob("modulation", "Modulation", 0, 40),
-		preDelayKnob(0), lowKnob(140), highKnob(7000), mixKnob(26))
+		preDelayKnob(0), lowKnob(70), highKnob(5000), mixKnob(48))
 }
 
 // fuzzReverb puts the fuzz behind the reverb, where no chain can: the tail burns

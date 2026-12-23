@@ -8,11 +8,11 @@ import (
 
 func init() {
 	registerSpace("open-piano", "Open Piano", "The strings of a grand piano ring along, with the pedal down", -4.5, newOpenPiano,
-		secondsKnob("decay", "Decay", 0.5, 12, 5),
-		percentKnob("bright", "Bright", 0, 45),
-		Parameter{Name: "detune", Title: "Detune", Unit: "cents", Max: 60, Default: 4},
-		percentKnob("board", "Soundboard", 0, 40),
-		preDelayKnob(0), lowKnob(110), highKnob(6000), mixKnob(30))
+		secondsKnob("decay", "Decay", 0.5, 14, 8),
+		percentKnob("bright", "Bright", 0, 60),
+		Parameter{Name: "detune", Title: "Detune", Unit: "cents", Max: 60, Default: 7},
+		percentKnob("board", "Soundboard", 0, 25),
+		preDelayKnob(0), lowKnob(100), highKnob(9000), mixKnob(58))
 }
 
 const (
