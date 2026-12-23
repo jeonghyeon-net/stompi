@@ -267,7 +267,7 @@ export function Strip(properties: { gear: Face[]; lit?: boolean }) {
       style={{
         "--wide": wide(),
         "--gaps": shown().length - 1,
-        "--sign": more() ? "30px" : "0px",
+        "--sign": more() ? "1.9em" : "0px",
         "--gap": shown().length > 7 ? "4px" : undefined,
         "--share": line().high || 1,
         "--cable": line().cable,

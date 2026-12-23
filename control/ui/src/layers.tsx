@@ -136,8 +136,8 @@ addEventListener("keydown", press, true);
 
 const margin = 12;
 type Place = Pick<DOMRect, "left" | "top" | "right" | "bottom">;
-const meet = (one: Place, other?: Place) =>
-  !!other && one.left < other.right && one.right > other.left && one.top < other.bottom && one.bottom > other.top;
+const meet = (one: Place, other: Place) =>
+  one.left < other.right && one.right > other.left && one.top < other.bottom && one.bottom > other.top;
 /**
  * Keeps a panel beside a place on the screen: under it, over it, or next to it. It never covers the way around, and
  * nothing that has to stay in sight if there is another place.
@@ -146,7 +146,7 @@ export function stand(panel: HTMLElement, at: () => DOMRect | undefined, clear: 
   const put = () => {
     const [box, width, height] = [at(), panel.offsetWidth, panel.offsetHeight];
     const [right, bottom] = [innerWidth - width - margin, innerHeight - height - margin];
-    const first = margin + ((wide() && document.querySelector("nav")?.getBoundingClientRect().right) || 0);
+    const first = margin + ((wide() && document.querySelector(".tabs")?.getBoundingClientRect().right) || 0);
     const place = (x: number, y: number): Place => {
       const [left, top] = [limit(x, first, Math.max(first, right)), limit(y, margin, Math.max(margin, bottom))];
       return { left, top, right: left + width, bottom: top + height };
@@ -199,7 +199,7 @@ export function sideways(row: HTMLElement) {
     from = pointerType === "mouse" && !button ? { x, left: row.scrollLeft } : undefined;
   };
   const drag = ({ clientX, pointerId }: PointerEvent) => {
-    if (!from || (!dragged && Math.abs(clientX - from.x) < 6)) return;
+    if (!from || (!dragged && Math.abs(clientX - from.x) < 10)) return;
     if (!dragged) row.setPointerCapture(pointerId);
     dragged = true;
     row.scrollLeft = from.left + from.x - clientX;

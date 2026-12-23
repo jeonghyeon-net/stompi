@@ -137,7 +137,7 @@ const App = () => (
       <Tones />
     </Safe>
     <Show when={!live()}>
-      <nav>
+      <nav class="tabs">
         <For each={tabs.filter(([name]) => name !== "presets" || !broad())}>
           {([name, title]) => (
             <button
