@@ -274,6 +274,38 @@ func TestStutterHearsSoftNotes(t *testing.T) {
 	}
 }
 
+// A note that a hand chokes behind a drive is no soft stroke: the stutter goes on firing in
+// the pause.
+func TestStutterFiresAfterChokes(t *testing.T) {
+	for _, drive := range []string{"overdrive", "distortion", "fuzz"} {
+		for _, step := range []float64{60.0 / 2 / 120, 60.0 / 2 / 140} {
+			for _, choke := range []float64{0.05, 0.12} { // seconds down to -60 dB
+				var in []float32
+				length := int(step * Rate)
+				for i := range 16 {
+					note := strum(0.4, 98*math.Exp2(float64(i*5%12)/12))[:length]
+					for j := length / 2; j < length; j++ {
+						note[j] *= float32(math.Pow(10, -3*float64(j-length/2)/Rate/choke))
+					}
+					in = append(in, note...)
+				}
+				driven := playWith(Find(drive), Find(drive).New(), in, 120, nil)
+				out := playWith(Find("stutter"), newStutter(), driven, 120, nil)
+				fired := 0
+				for i := 2; i < 16; i++ {
+					at := float64(i*length) / Rate
+					if energy(out, at+0.75*step, at+step)/step*4 > 0.03*energy(driven, at, at+step/2)/step*2 {
+						fired++
+					}
+				}
+				if fired < 13 {
+					t.Errorf("%s, a note every %.0f ms, choked in %.0f: only %d of 14 pauses are filled", drive, 1000*step, 1000*choke, fired)
+				}
+			}
+		}
+	}
+}
+
 // While someone plays one note after the other, the repeats of the ducking delay stay
 // under them, but are heard; with the knob all the way up they are gone.
 func TestDuckingInARiff(t *testing.T) {

@@ -24,8 +24,10 @@ type strokes struct {
 	// in quick playing soft strokes between loud ones may count too
 	countsSoft bool
 	soft       ear
-	quick      int // milliseconds after a loud stroke in which they do
-	softGap    int // milliseconds since the last of any kind
+	quick      int     // milliseconds after a loud stroke in which they do
+	softGap    int     // milliseconds since the last of any kind
+	least      float32 // the level since it fell
+	stays      int     // milliseconds for which it has stayed there
 }
 
 // ear hears the means of the powers rise above what they were in the last 40 ms, or fall.
@@ -42,6 +44,9 @@ var strokeRises = [2]float32{2.8, 1.4}
 // strokeFall is by how much the first may fall, 6 dB: no string dies away so fast, so a
 // softer note took the place of a loud one.
 const strokeFall = 2
+
+// strokeStays is for how many milliseconds it then has to stay.
+const strokeStays = 8
 
 func newStrokes() (strokes strokes) {
 	frequency := float32(600)
@@ -92,8 +97,14 @@ func (s *strokes) listen() {
 	if !s.countsSoft {
 		return
 	}
+	// a softer note rings on after the fall, but one that is choked keeps falling
 	rises, falls := s.soft.hears(&powers, 0.00025*s.whole)
-	if (rises || falls && powers[8] > 0.01*s.whole) && s.softGap > 70 && s.gap < s.quick {
+	level := s.soft.means[s.soft.at%len(s.soft.means)][0]
+	if s.stays++; !falls || level < s.least-0.2 {
+		s.least, s.stays = level, 0
+	}
+	stays := s.stays >= strokeStays && powers[8] > 0.003*s.whole
+	if (rises || stays) && s.softGap > 70 && s.gap < s.quick {
 		s.softGap = 0
 		s.onsets++
 	}
