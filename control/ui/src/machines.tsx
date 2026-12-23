@@ -292,7 +292,7 @@ export function Microphone(properties: {
       setWide(area.clientWidth);
       setFree(roomy() ? area.clientHeight : 0);
       setWord(Math.max(...[...names.querySelectorAll("text")].map((name) => name.getComputedTextLength())));
-      setLarge(reading.offsetHeight > 18);
+      setLarge(!roomy() && reading.offsetHeight > 18);
     };
     measure();
     const watch = new ResizeObserver(measure);

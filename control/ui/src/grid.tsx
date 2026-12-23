@@ -149,7 +149,7 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
     return { x: start() + (place % across) * wide, y: Math.floor(place / across) * high };
   };
   const pen = document.createElement("canvas").getContext("2d");
-  const label = () => layout().wide - (shared() ? 9 : 2);
+  const label = () => layout().wide - (shared() ? 9 : 5);
   /** A name whose longest word has no room is a little smaller, or all of it on the only line. */
   const fit = (name: string) => {
     if (!pen || !room().width) return 1;
