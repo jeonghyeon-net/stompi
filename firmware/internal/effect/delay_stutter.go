@@ -10,7 +10,7 @@ func init() {
 	register(&Kind{Name: "stutter", Title: "Stutter", Group: "delay",
 		About: "Catches a moment and fires it like a machine gun",
 		New:   newStutter, Parameters: []Parameter{
-			{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 110, Log: true},
+			{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 90, Log: true},
 			sweepSync,
 			switchKnob("mode", "Mode", 0, "repeat", "reverse", "ratchet", "fall"),
 			switchKnob("repeats", "Repeats", 3, "1", "2", "4", "8", "20", "50"),

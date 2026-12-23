@@ -261,9 +261,9 @@ func TestStutterHearsSoftNotes(t *testing.T) {
 		}
 		out := playWith(Find("stutter"), newStutter(), in, 120, nil)
 		for i := 2; i < len(in)/length; i++ { // it has to hear that notes come quickly
-			from := i*length + 30*Rate/1000
+			from := i*length + 23*Rate/1000
 			var both, played, heard float64
-			for j := from; j < from+Rate/20; j++ {
+			for j := from; j < from+Rate/25; j++ {
 				a, b := float64(in[j]), float64(out[j])
 				both, played, heard = both+a*b, played+a*a, heard+b*b
 			}
