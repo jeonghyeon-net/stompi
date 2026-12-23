@@ -139,7 +139,7 @@ type speakerCone struct {
 func (c *speakerCone) run(samples []float32, percent float32) {
 	drive := percent / 100
 	if !c.ready {
-		c.low1, c.low2, c.body, c.air, c.rest, c.ready = pole(250, 1), pole(250, 1), pole(900, 1), pole(3000, 1), pole(30, 1), true
+		c.low1, c.low2, c.body, c.air, c.rest, c.ready = pole(250, 1), pole(250, 1), pole(900, 1), pole(2000, 1), pole(30, 1), true
 		c.heard.Times(0.02, 1.5)
 		c.moved.Times(0.02, 1.5)
 		c.before.Times(0.1, 0.1)
@@ -162,7 +162,7 @@ func (c *speakerCone) run(samples []float32, percent float32) {
 		_, bark := c.body.Process(v)
 		bark, _ = c.air.Process(bark)
 		c.wanted[i] = c.before.Next(v*v) + 1e-8
-		samples[i] = held * (v + part*(2+3*part)*bark) / (level * c.room)
+		samples[i] = held * (v + 2*part*(1+part)*bark) / (level * c.room)
 	}
 	c.twice.Up(c.wide[:], samples)
 	for i := range samples {
