@@ -14,6 +14,7 @@ import {
   doing,
   first,
   general,
+  hasLooper,
   have,
   holds,
   inShort,
@@ -393,6 +394,7 @@ const lasting = [
   Target_Action.BYPASS,
 ];
 const loops = [Target_Action.LOOP_RECORD, Target_Action.LOOP_PLAY, Target_Action.LOOP_UNDO, Target_Action.LOOP_CLEAR];
+const more = [Target_Action.LOOP_ONCE, Target_Action.LOOP_HALF, Target_Action.LOOP_REVERSE];
 
 /** What a switch or a pedal could do: a block, one of its knobs, a scene, or something of the whole pedal. */
 function Choosing(properties: { slot: Slot; close: () => void; choose: (one: Aim) => void }) {
@@ -471,10 +473,12 @@ function Choosing(properties: { slot: Slot; close: () => void; choose: (one: Aim
                   <Do action={Target_Action.NEXT_SCENE} />
                 </div>
               </Show>
-              <Show when={chain.some((block) => block.kind === looper)}>
+              <Show when={hasLooper() || chain.some((block) => block.kind === looper)}>
                 <h3>Looper</h3>
                 <div class="box gears">
-                  <For each={loops}>{(action) => <Do action={action} />}</For>
+                  <For each={hasLooper() ? [Target_Action.LOOP, ...loops, ...more] : loops}>
+                    {(action) => <Do action={action} />}
+                  </For>
                 </div>
               </Show>
               <h3>Everything else</h3>

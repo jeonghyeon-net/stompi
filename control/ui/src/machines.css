@@ -153,6 +153,12 @@
 }
 
 /* The looper */
+.to-looper {
+  align-self: start;
+  width: 100%;
+  height: var(--press);
+}
+
 
 .looper > * {
   flex: none;

@@ -2,6 +2,7 @@ import { Code, ConnectError, createRouterTransport, type Interceptor } from "@co
 import { Controllers } from "./gen/controllers_pb";
 import { Debug } from "./gen/debug_pb";
 import { Identity } from "./gen/identity_pb";
+import { Looper } from "./gen/looper_pb";
 import { Rig, type Source } from "./gen/rig_pb";
 import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
@@ -9,6 +10,7 @@ import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
 import { standInFeet, tape } from "./mock-feet";
 import all from "./mock-kinds.json";
+import { standInLooper } from "./mock-looper";
 import { me } from "./mock-pedals";
 import photograph from "./mock-photograph.webp";
 import { mode, much, sleep, states } from "./mock-states";
@@ -28,7 +30,7 @@ const block = (name: string, values: Values = {}, on = true, file = "", second =
   file,
   second,
   idle: [] as number[],
-  loop: undefined as { seconds: number; layered: boolean; undone: boolean } | undefined,
+  loop: name === "looper" ? { seconds: 0, layered: false, undone: false } : undefined,
   values:
     kinds
       .find((kind) => kind.name === name)
@@ -229,7 +231,12 @@ const tap = () =>
     rig.tempo = 60 + Math.round(Math.random() * 100);
   });
 let bypass = mode("bypass");
+const looper = standInLooper(
+  () => rig.tempo,
+  () => wake(),
+);
 const feet = standInFeet({
+  looper,
   rig,
   presets,
   load,
@@ -275,8 +282,15 @@ const rigNow = () => ({
   ...rig,
   full: mode("late") ? 1 : Math.min(1, rig.chain.length * 0.02),
   late: mode("late"),
+  looper: mode("before") ? undefined : looper.mode(),
   ...(mode("before") ? {} : feet.now({ ...came, preset: unsaved?.board.preset ?? 0 })),
-  chain: rig.chain.map((block) => ({ ...block, values: [...block.values], idle: rest(block) })),
+  chain: rig.chain.map((block) => ({
+    ...block,
+    values: [...block.values],
+    idle: rest(block),
+    // only the first one is the looper of the pedal
+    loop: block.loop && { ...block.loop, own: block !== rig.chain.find(({ kind }) => kind === "looper") },
+  })),
 });
 const find = (blockId: number) => {
   const place = rig.chain.findIndex((block) => block.id === blockId);
@@ -461,7 +475,10 @@ export const transport = createRouterTransport(
         return wake();
       },
     });
-    if (!mode("before")) router.service(Controllers, feet.answers);
+    if (!mode("before")) {
+      router.service(Controllers, feet.answers);
+      router.service(Looper, { ...looper.answers, watch: () => stream(looper.state) });
+    }
     router.service(Tuner, {
       watch: async function* () {
         tuner.on = ++watchers > 0;

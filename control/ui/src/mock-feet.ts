@@ -20,8 +20,10 @@ import {
 } from "./gen/controllers_pb";
 import { Reach } from "./gen/rig_pb";
 import kinds from "./mock-kinds.json";
+import type { standInLooper } from "./mock-looper";
 import { mode, sleep, states } from "./mock-states";
 
+type Looper = ReturnType<typeof standInLooper>;
 type Tape = { seconds: number; layered: boolean; undone: boolean };
 type Block = { id: number; kind: string; on: boolean; values: number[]; loop?: Tape };
 type Move = MessageInitShape<typeof TargetSchema> & { action: Action };
@@ -33,6 +35,7 @@ type Pedal = {
   tap: () => void;
   bypass: (on?: boolean) => boolean;
   wake: () => Record<string, never>;
+  looper: Looper;
 };
 type Knob = {
   name: string;
@@ -58,6 +61,10 @@ const names: Partial<Record<Action, string>> = {
   [Action.LOOP_PLAY]: "Play",
   [Action.LOOP_CLEAR]: "Clear",
   [Action.LOOP_UNDO]: "Undo",
+  [Action.LOOP]: "Looper",
+  [Action.LOOP_ONCE]: "Once",
+  [Action.LOOP_HALF]: "Half speed",
+  [Action.LOOP_REVERSE]: "Reverse",
   [Action.PREVIOUS]: "Previous",
   [Action.NEXT]: "Next",
   [Action.PREVIOUS_SCENE]: "Previous scene",
@@ -67,6 +74,18 @@ const names: Partial<Record<Action, string>> = {
   [Action.PREVIOUS_BANK]: "Previous bank",
   [Action.NEXT_BANK]: "Next bank",
   [Action.NEXT_MODE]: "Next mode",
+};
+
+/** What the looper does for a target, by its number. */
+const loops: Partial<Record<Action, Parameters<Looper["does"]>[0][]>> = {
+  [Action.LOOP]: ["one"],
+  [Action.LOOP_RECORD]: ["record"],
+  [Action.LOOP_PLAY]: ["play", "stop"],
+  [Action.LOOP_CLEAR]: ["clear"],
+  [Action.LOOP_UNDO]: ["undone", "undo", "redo"],
+  [Action.LOOP_ONCE]: ["once"],
+  [Action.LOOP_HALF]: ["half"],
+  [Action.LOOP_REVERSE]: ["reverse"],
 };
 
 let since = 0;
@@ -83,7 +102,7 @@ export function tape(looper: Block, to: number) {
   };
 }
 
-export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
+export function standInFeet({ rig, presets, load, tap, bypass, wake, looper }: Pedal) {
   const small = create(ControllerSchema, {
     id: "C4:00:00:00:00:01",
     name: "Four switches",
@@ -99,7 +118,13 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   let controllers = mode("barefoot") ? [] : mode("feet") ? [small, cable] : [small];
   let settings = { switches: mode("feet") ? 10 : 0, channel: 0, hold: false, controls: [] as Control[] };
   let everywhere: Bound[] = [];
-  let playing: Mode = mode("stomp") ? Mode.STOMP : mode("scene") ? Mode.SCENE : Mode.PRESET;
+  let playing: Mode = mode("stomp")
+    ? Mode.STOMP
+    : mode("scene")
+      ? Mode.SCENE
+      : mode("looper")
+        ? Mode.LOOPER
+        : Mode.PRESET;
   let bank = 0;
   let tuner = false;
   let volume = mode("silent") ? 0 : 1;
@@ -265,12 +290,17 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
     const at = bank * count() + number;
     if (playing === Mode.STOMP) return bound(Action.SWITCH, number);
     if (playing === Mode.SCENE) return scenes[number] && { slot, targets: [{ action: Action.CHOOSE_SCENE, number }] };
+    if (playing === Mode.LOOPER) {
+      const last = count() - 1;
+      const all = [Action.LOOP, Action.LOOP_PLAY, Action.LOOP_CLEAR, Action.LOOP_ONCE];
+      const action = number && number === last ? Action.LOOP_UNDO : all[number];
+      return action ? { slot, targets: [{ action }] } : undefined;
+    }
     return presets[at] ? { slot, targets: [{ action: Action.LOAD_PRESET, number: at }] } : undefined;
   }
   const nearer = (value: number, { from = 0, to = 0 }: Move) => Math.abs(value - to) < Math.abs(value - from);
   function lit(target: Move): boolean {
     const block = find(target.block);
-    const loop = of("looper")?.values[0] ?? 0;
     switch (target.action) {
       case Action.BLOCK:
         return !!block && block.on === (target.to ?? 1) >= 0.5;
@@ -288,12 +318,8 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
         return tuner;
       case Action.BYPASS:
         return bypass();
-      case Action.LOOP_RECORD:
-        return loop === 1 || loop === 3;
-      case Action.LOOP_PLAY:
-        return loop === 2 || loop === 3;
       default:
-        return false;
+        return looper.lit(loops[target.action]?.[0] ?? "stop");
     }
   }
   function called(target: Move): string {
@@ -426,19 +452,20 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
     if (target.action === Action.TUNER) tuner = asked;
     if (target.action === Action.BYPASS) bypass(asked);
     if (!down) return;
-    const by = { [Mode.PRESET]: showBank, [Mode.STOMP]: loadBeside, [Mode.SCENE]: besideScene }[playing];
+    const by = {
+      [Mode.PRESET]: showBank,
+      [Mode.STOMP]: loadBeside,
+      [Mode.SCENE]: besideScene,
+      [Mode.LOOPER]: loadBeside,
+    }[playing];
     const others: Partial<Record<Action, () => void>> = {
       [Action.LOAD_PRESET]: () => load(number),
       [Action.SET_MODE]: () => setMode(number),
-      [Action.NEXT_MODE]: () => setMode((playing + 1) % 3),
+      [Action.NEXT_MODE]: () => setMode((playing + 1) % 4),
       [Action.SHOW_BANK]: () => {
         bank = number;
       },
       [Action.TAP]: tap,
-      [Action.LOOP_RECORD]: () => loop([3, 2, 3, 2, 1, 3, 3]),
-      [Action.LOOP_PLAY]: () => loop([2, 2, 0, 0, 2, 0, 0]),
-      [Action.LOOP_UNDO]: () => loop(of("looper")?.loop?.undone ? [0, 1, 6, 6, 4, 6, 6] : [0, 1, 5, 5, 4, 5, 5]),
-      [Action.LOOP_CLEAR]: () => loop([4, 4, 4, 4, 4, 4, 4]),
       [Action.PREVIOUS]: () => by(-1),
       [Action.NEXT]: () => by(1),
       [Action.PREVIOUS_SCENE]: () => besideScene(-1),
@@ -449,17 +476,14 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
       [Action.NEXT_BANK]: () => showBank(1),
       [Action.SWITCH]: () => act(does(number), true, { momentary: false }),
     };
+    const loop = loops[target.action];
+    if (loop) return looper.does(loop[number] ?? loop[0]);
     others[target.action]?.();
   }
   const besideScene = (by: number) => choose((scene + by + scenes.length) % scenes.length);
   function setMode(next: Mode) {
     playing = next;
     bank = Math.max(0, Math.floor(rig.preset / count()));
-  }
-  function loop(next: number[]) {
-    const looper = of("looper");
-    if (!looper) throw refuse("there is no looper on the board");
-    tape(looper, next[looper.values[0]] ?? 0);
   }
   /** A scene comes before what else a switch does, which it would undo, and a preset after it. */
   function rank({ action }: Move) {

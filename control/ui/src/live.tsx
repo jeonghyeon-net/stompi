@@ -3,6 +3,7 @@ import {
   aim,
   blockOf,
   doing,
+  hasLooper,
   modes,
   type Slot,
   scenes,
@@ -20,7 +21,7 @@ import { Mode, Target_Action } from "./gen/controllers_pb";
 import type { Block } from "./gen/rig_pb";
 import { Heading } from "./heading";
 import { Icon } from "./icons";
-import { layer, lying, setLive, setTuning, stayAwake } from "./layers";
+import { layer, lying, setLive, setLooping, setTuning, stayAwake } from "./layers";
 import { called, Look } from "./look";
 import { Away } from "./parts";
 import { leap, near, playing, save, step } from "./presets";
@@ -32,6 +33,8 @@ import "./live.css";
 
 const mode = () => stage()?.mode ?? Mode.PRESET;
 const count = () => switches().length;
+/** Whether the switches for previous and next lead to another preset. */
+const presetsBeside = () => mode() === Mode.STOMP || mode() === Mode.LOOPER;
 
 /** The first and the last preset of the bank before or after, of those that have any. */
 function bank(by: 1 | -1) {
@@ -46,7 +49,7 @@ function bank(by: 1 | -1) {
 /** What the switches for previous and next lead to: as in firmware/internal/rig/presses.go. */
 const beside = (by: 1 | -1) => {
   if (mode() === Mode.PRESET) return bank(by);
-  if (mode() === Mode.STOMP) return near(by) === undefined ? undefined : presetName(near(by));
+  if (presetsBeside()) return near(by) === undefined ? undefined : presetName(near(by));
   return severalScenes() ? scenes().at((scene() + by) % scenes().length) : undefined;
 };
 
@@ -71,7 +74,8 @@ function Pad(properties: { slot: Slot; place: string; rank: ReturnType<typeof cr
   const { slot } = properties;
   const now = () => face(slot);
   const place = () => (stage()?.bank ?? 0) * count() + slot.number;
-  const stomp = () => mode() === Mode.STOMP;
+  const works = () => mode() === Mode.LOOPER;
+  const stomp = () => mode() === Mode.STOMP || works();
   /** One of several is filled, what is on has its lamp. */
   const chosen = () => {
     if (stomp() || !now().name) return false;
@@ -80,6 +84,7 @@ function Pad(properties: { slot: Slot; place: string; rank: ReturnType<typeof cr
   /** What a free one leads to: something to do for a switch, or the next scene. */
   const free = () => {
     if (now().name) return;
+    if (works()) return;
     if (stomp()) return { title: "", go: () => setBinding(slot) };
     if (mode() === Mode.SCENE && slot.number === scenes().length && room()) return { title: "Add a scene", go: add };
   };
@@ -89,7 +94,7 @@ function Pad(properties: { slot: Slot; place: string; rank: ReturnType<typeof cr
   const press = () => {
     if (!now().name) return free()?.go();
     if (mode() === Mode.PRESET) return leap(place());
-    down = stomp() && !!doing(slot).what?.momentary;
+    down = mode() === Mode.STOMP && !!doing(slot).what?.momentary;
     tread({ action: Target_Action.SWITCH, number: slot.number });
   };
   const leave = () => {
@@ -116,7 +121,7 @@ function Pad(properties: { slot: Slot; place: string; rank: ReturnType<typeof cr
       onPointerCancel={leave}
       onContextMenu={(event) => {
         event.preventDefault();
-        if (stomp()) setBinding(slot);
+        if (mode() === Mode.STOMP) setBinding(slot);
       }}
       onKeyDown={(event) => {
         if (event.repeat || !["Enter", " "].includes(event.key)) return;
@@ -198,7 +203,7 @@ function Playing() {
     <>
       <Heading />
       <div class="modes" role="radiogroup" aria-label="What the switches do">
-        <For each={modes}>
+        <For each={modes.filter(([one]) => one !== Mode.LOOPER || hasLooper())}>
           {([one, title]) => (
             // biome-ignore lint/a11y/useSemanticElements: a radio input cannot look like this
             <button
@@ -237,12 +242,12 @@ function Playing() {
                 aria-label={`${by < 0 ? "Previous" : "Next"}: ${beside(by) ?? "nothing"}`}
                 disabled={beside(by) === undefined}
                 onClick={() => {
-                  if (mode() === Mode.STOMP) return step(by, true);
+                  if (presetsBeside()) return step(by, true);
                   tread({ action: by < 0 ? Target_Action.PREVIOUS : Target_Action.NEXT });
                 }}
               >
                 <Icon name={by < 0 ? "back" : "next"} />
-                <span class="short">{beside(by) ?? `No other ${["bank", "preset", "scene"][mode()]}`}</span>
+                <span class="short">{beside(by) ?? `No other ${["bank", "preset", "scene", "preset"][mode()]}`}</span>
               </button>
             )}
           </For>
@@ -273,6 +278,12 @@ function Below() {
         <Icon name="tuner" />
         <small>Tuner</small>
       </button>
+      <Show when={hasLooper()}>
+        <button type="button" disabled={!rigState()} onClick={() => setLooping(true)}>
+          <Icon name="looper" />
+          <small>Looper</small>
+        </button>
+      </Show>
       <button type="button" disabled={!rigState()} onClick={() => setListing(true)}>
         <Icon name="adjust" />
         <small>Set up</small>

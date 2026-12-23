@@ -4,6 +4,7 @@ package stompi;
 
 import "controllers.proto";
 import "google/protobuf/empty.proto";
+import "looper.proto";
 
 // The blocks that the sound goes through, the presets that keep them, and
 // the files they play: models of amps and impulse responses of cabinets.
@@ -70,6 +71,7 @@ message RigState {
   Stage stage = 8;
   Bindings bindings = 9; // of the preset
   Controls controls = 10; // for all presets
+  optional LooperState.Mode looper = 11; // of the pedal; an older one has none
 }
 
 message Block {
@@ -88,6 +90,7 @@ message Loop {
   float seconds = 1; // 0 for nothing
   bool layered = 2; // there is an overdub to undo, or to bring back
   bool undone = 3;
+  bool own = 4; // not the one of the looper of the pedal, which is only one
 }
 
 message Library {

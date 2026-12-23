@@ -11,6 +11,8 @@ const paths: Record<string, string> = {
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
   copy: "M8 8h11v11H8zM5 15V5h10",
+  stop: "M7 7h10v10H7z",
+  looper: "M8 8a4 4 0 1 0 0 8c4 0 4-8 8-8a4 4 0 1 1 0 8c-4 0-4-8-8-8",
   live: "M9 13V5.5a2 2 0 0 1 4 0V11l4.5 1.2a2 2 0 0 1 1.5 2.3L18 20h-7l-4.5-5a1.6 1.6 0 0 1 2.5-2M3 5.5a8 8 0 0 1 3-3M19 5.5a8 8 0 0 0-3-3",
   switch: `${circle(12, 10, 5)}${circle(12, 10, 2)}M4 20h16`,
   treadle: "M4 19h16M5 16L19 9l1 3L6 19M9 14l1.5 3M13 12l1.5 3",

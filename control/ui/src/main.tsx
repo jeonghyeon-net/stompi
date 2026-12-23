@@ -6,8 +6,22 @@ import { Board, clearBoard } from "./board";
 import { Asked } from "./controls";
 import { afoot, clearFeet } from "./feet";
 import { Icon } from "./icons";
-import { broad, farewell, live, setJoining, setTab, setTuning, type Tab, tab, tuning, wide } from "./layers";
+import {
+  broad,
+  farewell,
+  live,
+  looping,
+  setJoining,
+  setLooping,
+  setTab,
+  setTuning,
+  type Tab,
+  tab,
+  tuning,
+  wide,
+} from "./layers";
 import { Floor } from "./live";
+import { Looping } from "./looper";
 import { forget, Missing, Questions } from "./parts";
 import { Network, Pedal } from "./pedal";
 import { Presets, Saving } from "./presets";
@@ -60,6 +74,7 @@ function clear() {
   setAsked();
   forget();
   setTuning(false);
+  setLooping(false);
   setJoining();
   setTrail([]);
   clearFeet();
@@ -170,6 +185,9 @@ const App = () => (
       </nav>
     </Show>
     <Over>
+      <Show when={looping()}>
+        <Looping />
+      </Show>
       <Show when={tuning()}>
         <Tuner />
       </Show>

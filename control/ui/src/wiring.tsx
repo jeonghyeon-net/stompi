@@ -170,6 +170,7 @@ function Arrivals() {
     [Mode.PRESET]: "Careful: a switch also loads its preset now.",
     [Mode.STOMP]: "Careful: a switch also turns its effect on or off now.",
     [Mode.SCENE]: "Careful: a switch also changes the scene now.",
+    [Mode.LOOPER]: "Careful: a switch also works the looper now.",
   };
   return (
     <>

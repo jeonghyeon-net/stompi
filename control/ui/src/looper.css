@@ -1,0 +1,243 @@
+/* The page of the looper: its colour and its word tell from afar what it does. Nothing on it blinks. */
+.looping {
+  --does: var(--track);
+  z-index: 7;
+  gap: 8px;
+  padding: 0 var(--edge) calc(12px + var(--bottom));
+}
+
+.looping[data-does="record"] {
+  --does: var(--danger);
+}
+
+.looping[data-does="play"] {
+  --does: var(--on);
+}
+
+.looping[data-does="overdub"] {
+  --does: var(--accent);
+}
+
+.looping > header {
+  margin-inline: calc(-1 * var(--edge));
+}
+
+.looping > header .pill {
+  font-variant-numeric: tabular-nums;
+}
+
+.surface {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container: surface / size;
+  display: grid;
+  place-items: center;
+  border-radius: var(--bend);
+  background: color-mix(in srgb, var(--does) 16%, var(--surface));
+  touch-action: none;
+}
+
+.surface:is(:active, :disabled) {
+  opacity: 1;
+}
+
+.surface:active {
+  background: color-mix(in srgb, var(--does) 30%, var(--surface));
+}
+
+.surface > * {
+  grid-area: 1 / 1;
+}
+
+.surface > svg {
+  width: min(94cqw, 94cqh);
+  height: min(94cqw, 94cqh);
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 12;
+}
+
+.surface .far {
+  stroke: var(--does);
+  transform: rotate(-90deg);
+  transform-origin: 100px 100px;
+}
+
+.surface path {
+  stroke: var(--soft);
+  stroke-width: 1.5;
+}
+
+.surface .first {
+  stroke: var(--text);
+  stroke-width: 3.5;
+}
+
+.surface .reads {
+  --size: min(100cqw, 100cqh);
+  width: calc(0.7 * var(--size));
+  display: grid;
+  justify-items: center;
+  gap: calc(0.015 * var(--size));
+  margin: 0;
+}
+
+.surface .reads b {
+  color: var(--text);
+  font-size: calc(0.13 * var(--size));
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.surface .reads .long {
+  font-size: calc(0.095 * var(--size));
+  white-space: normal;
+}
+
+.surface .counted b {
+  font-size: calc(0.42 * var(--size));
+  line-height: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.surface strong {
+  min-height: 1.2em;
+  font-size: calc(0.075 * var(--size));
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.surface small {
+  color: var(--soft);
+  font-size: max(var(--body), calc(0.044 * var(--size)));
+  text-wrap: balance;
+}
+
+.loud {
+  position: relative;
+  width: 70%;
+  height: 14px;
+  margin: 10px 0;
+  border-radius: var(--round);
+  background: var(--track);
+}
+
+.loud i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--round);
+  background: var(--on);
+}
+
+.loud .mark {
+  inset: -6px auto -6px 0;
+  width: 4px;
+  background: var(--text);
+}
+
+.plan {
+  flex: none;
+  display: grid;
+  gap: 8px;
+}
+
+.plan[inert] {
+  opacity: 0.4;
+}
+
+.plan .words > div {
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+}
+
+.plan .words button {
+  min-width: 0;
+  min-height: 48px;
+  font-size: var(--body);
+}
+
+.deeds {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.deeds button {
+  min-height: 88px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  font-weight: 600;
+}
+
+.deeds button:active {
+  opacity: 1;
+  background: var(--pressed);
+}
+
+/* The surface at the left, what else there is at the right */
+@media (width >= 700px) and (orientation: landscape) {
+  .looping {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 8px 16px;
+  }
+
+  .looping > header {
+    grid-column: 1 / -1;
+  }
+
+  .surface {
+    grid-row: 2 / 4;
+  }
+
+  .plan {
+    align-content: end;
+  }
+}
+
+@media (width >= 700px) and (height >= 560px) {
+  .looping {
+    gap: 16px;
+    padding: 0 24px calc(24px + var(--bottom));
+  }
+
+  .looping > header {
+    margin-inline: -24px;
+    padding-inline: 24px 14px;
+  }
+
+  .plan {
+    gap: 12px;
+  }
+
+  .plan .words button {
+    min-height: 72px;
+    font-size: var(--title);
+  }
+
+  .deeds {
+    gap: 12px;
+  }
+
+  .deeds button {
+    min-height: 128px;
+    font-size: var(--title);
+  }
+
+  .deeds .icon {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (width >= 1200px) {
+  .looping {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+}

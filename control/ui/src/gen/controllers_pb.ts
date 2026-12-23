@@ -153,7 +153,7 @@ export enum Target_Action {
   LOOP_RECORD = 11,
 
   /**
-   * plays or stops
+   * plays or stops; number: 1 only stops
    *
    * @generated from enum value: LOOP_PLAY = 12;
    */

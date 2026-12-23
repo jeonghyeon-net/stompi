@@ -11,7 +11,7 @@
  * picky: the pedal refuses a chorus. clock: it gets no tone, and says so in the words of its program. forbidden: TONE3000 gives it none.
  * several: more pedals than one. With offline none of them is connected, and one has to be chosen. mute: no Bluetooth.
  * used: another phone uses the pedal, with offline. strayed: the player chose another pedal last, which is off.
- * stomp, scene: what the switches of the controller do. feet: eight scenes, ten switches and every kind of binding.
+ * stomp, scene, looper: what the switches of the controller do. feet: eight scenes, ten switches and every kind of binding.
  * barefoot: no controller is known, and none is nearby. treadle: a pedal moves while the app learns, not a switch.
  * silent: a foot turned the volume down to nothing.
  * stand.press(2) and stand.release(2) are a foot on the third switch, and stand.tread(0.5) is one on the pedal.

@@ -14,7 +14,7 @@ func (r *Rig) Follow(context context.Context, _ *emptypb.Empty, stream proto.Rig
 	before := &proto.RigState{}
 	return r.state.Watch(context, func(now *proto.RigState) error {
 		message := &proto.RigState{Preset: now.Preset, Changed: now.Changed, Tempo: now.Tempo, Catalog: now.Catalog,
-			Full: now.Full, Late: now.Late}
+			Full: now.Full, Late: now.Late, Looper: now.Looper}
 		for _, block := range now.Chain {
 			if i := find(before.Chain, block.Id); i >= 0 && protobuf.Equal(before.Chain[i], block) {
 				block = &proto.Block{Id: block.Id}

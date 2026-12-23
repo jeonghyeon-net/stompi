@@ -17,14 +17,27 @@ import { box } from "./boxes";
 import { prepare } from "./cabinet";
 import { Stepper } from "./controls";
 import { Editor, Panel } from "./editor";
-import { afoot, severalScenes } from "./feet";
+import { afoot, hasLooper, severalScenes } from "./feet";
 import { ready } from "./gear";
 import { type Block, BlockSchema } from "./gen/rig_pb";
 import { Grid } from "./grid";
 import { Heading } from "./heading";
 import { repeatable, stepAgain } from "./history";
 import { Icon } from "./icons";
-import { broad, covering, layer, live, mouse, setLive, setTab, setTuning, stayAwake, tab, wide } from "./layers";
+import {
+  broad,
+  covering,
+  layer,
+  live,
+  mouse,
+  setLive,
+  setLooping,
+  setTab,
+  setTuning,
+  stayAwake,
+  tab,
+  wide,
+} from "./layers";
 import { faces } from "./look";
 import { blockMenu } from "./menu";
 import { speakerCabinet } from "./names";
@@ -413,6 +426,11 @@ function Dock() {
     </button>
   );
   const Tune = () => <Word icon="tuner" title="Tuner" off={!rigState()} press={() => setTuning(true)} />;
+  const Loops = () => (
+    <Show when={hasLooper()}>
+      <Word icon="looper" title="Looper" off={!rigState()} press={() => setLooping(true)} />
+    </Show>
+  );
   const tap = () => act(() => rig.tap({}));
   /** While the feet play, a finger taps the tempo at once. */
   const hand = () =>
@@ -475,12 +493,14 @@ function Dock() {
         fallback={
           <>
             <Tune />
+            <Loops />
             <Word icon="check" title="Done" class="done" press={() => setLive(false)} />
           </>
         }
       >
         <Steps />
         <Tune />
+        <Loops />
         <Word icon="live" title="Live" press={() => setLive(true)} />
         <Word icon="plus" title="Add" class="add" off={next() !== undefined} press={() => setPicking({})} />
       </Show>

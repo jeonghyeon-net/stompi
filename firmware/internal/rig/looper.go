@@ -39,7 +39,7 @@ type looping struct {
 
 func newLooping() looping {
 	return looping{loopState: service.NewState(&proto.LooperState{}), liked: &proto.LooperSettings{
-		Start: proto.LooperSettings_COUNTED, Count: 1, Beats: 4, Click: proto.LooperSettings_COUNT, ClickLevel: -12,
+		Start: proto.LooperSettings_COUNTED, Count: 1, Bars: 4, Beats: 4, Click: proto.LooperSettings_COUNT, ClickLevel: -12,
 		Threshold: -40, Fade: 3, Feedback: 100}}
 }
 
@@ -75,11 +75,12 @@ func (r *Rig) loop(target *proto.Target) {
 		r.turnLooper(knob, 1-r.looper().Get(knob))
 	case proto.Target_LOOP_UNDO:
 		r.pressLooper([]effect.LooperPress{effect.PressUndoSwitch, effect.PressUndo, effect.PressRedo}[min(target.Number, 2)], r.moment)
+	case proto.Target_LOOP_PLAY:
+		r.pressLooper([]effect.LooperPress{effect.PressPlaySwitch, effect.PressStop}[min(target.Number, 1)], r.moment)
 	default:
 		r.pressLooper(map[proto.Target_Action]effect.LooperPress{
 			proto.Target_LOOP:        effect.PressSwitch,
 			proto.Target_LOOP_RECORD: effect.PressRecordSwitch,
-			proto.Target_LOOP_PLAY:   effect.PressPlaySwitch,
 			proto.Target_LOOP_CLEAR:  effect.PressClear,
 			proto.Target_LOOP_ONCE:   effect.PressOnce,
 		}[target.Action], r.moment)

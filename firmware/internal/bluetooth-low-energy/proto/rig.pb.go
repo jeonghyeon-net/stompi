@@ -82,9 +82,10 @@ type RigState struct {
 	Full    float32                `protobuf:"fixed32,6,opt,name=full,proto3" json:"full,omitempty"`      // how much of the pedal the chain takes with all its blocks on, from 0 to 1
 	Late    bool                   `protobuf:"varint,7,opt,name=late,proto3" json:"late,omitempty"`       // the pedal cannot keep up with the chain, and the sound breaks off
 	// In Follow these three are left out while they are as they were sent before.
-	Stage         *Stage    `protobuf:"bytes,8,opt,name=stage,proto3" json:"stage,omitempty"`
-	Bindings      *Bindings `protobuf:"bytes,9,opt,name=bindings,proto3" json:"bindings,omitempty"`  // of the preset
-	Controls      *Controls `protobuf:"bytes,10,opt,name=controls,proto3" json:"controls,omitempty"` // for all presets
+	Stage         *Stage            `protobuf:"bytes,8,opt,name=stage,proto3" json:"stage,omitempty"`
+	Bindings      *Bindings         `protobuf:"bytes,9,opt,name=bindings,proto3" json:"bindings,omitempty"`                                  // of the preset
+	Controls      *Controls         `protobuf:"bytes,10,opt,name=controls,proto3" json:"controls,omitempty"`                                 // for all presets
+	Looper        *LooperState_Mode `protobuf:"varint,11,opt,name=looper,proto3,enum=stompi.LooperState_Mode,oneof" json:"looper,omitempty"` // of the pedal; an older one has none
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -187,6 +188,13 @@ func (x *RigState) GetControls() *Controls {
 		return x.Controls
 	}
 	return nil
+}
+
+func (x *RigState) GetLooper() LooperState_Mode {
+	if x != nil && x.Looper != nil {
+		return *x.Looper
+	}
+	return LooperState_EMPTY
 }
 
 type Block struct {
@@ -295,6 +303,7 @@ type Loop struct {
 	Seconds       float32                `protobuf:"fixed32,1,opt,name=seconds,proto3" json:"seconds,omitempty"` // 0 for nothing
 	Layered       bool                   `protobuf:"varint,2,opt,name=layered,proto3" json:"layered,omitempty"`  // there is an overdub to undo, or to bring back
 	Undone        bool                   `protobuf:"varint,3,opt,name=undone,proto3" json:"undone,omitempty"`
+	Own           bool                   `protobuf:"varint,4,opt,name=own,proto3" json:"own,omitempty"` // not the one of the looper of the pedal, which is only one
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -346,6 +355,13 @@ func (x *Loop) GetLayered() bool {
 func (x *Loop) GetUndone() bool {
 	if x != nil {
 		return x.Undone
+	}
+	return false
+}
+
+func (x *Loop) GetOwn() bool {
+	if x != nil {
+		return x.Own
 	}
 	return false
 }
@@ -1997,7 +2013,7 @@ var File_rig_proto protoreflect.FileDescriptor
 
 const file_rig_proto_rawDesc = "" +
 	"\n" +
-	"\trig.proto\x12\x06stompi\x1a\x11controllers.proto\x1a\x1bgoogle/protobuf/empty.proto\"\xba\x02\n" +
+	"\trig.proto\x12\x06stompi\x1a\x11controllers.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\flooper.proto\"\xfc\x02\n" +
 	"\bRigState\x12#\n" +
 	"\x05chain\x18\x01 \x03(\v2\r.stompi.BlockR\x05chain\x12\x16\n" +
 	"\x06preset\x18\x02 \x01(\x05R\x06preset\x12\x18\n" +
@@ -2009,7 +2025,9 @@ const file_rig_proto_rawDesc = "" +
 	"\x05stage\x18\b \x01(\v2\r.stompi.StageR\x05stage\x12,\n" +
 	"\bbindings\x18\t \x01(\v2\x10.stompi.BindingsR\bbindings\x12,\n" +
 	"\bcontrols\x18\n" +
-	" \x01(\v2\x10.stompi.ControlsR\bcontrols\"\xb5\x01\n" +
+	" \x01(\v2\x10.stompi.ControlsR\bcontrols\x125\n" +
+	"\x06looper\x18\v \x01(\x0e2\x18.stompi.LooperState.ModeH\x00R\x06looper\x88\x01\x01B\t\n" +
+	"\a_looper\"\xb5\x01\n" +
 	"\x05Block\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x0e\n" +
@@ -2018,11 +2036,12 @@ const file_rig_proto_rawDesc = "" +
 	"\x04file\x18\x05 \x01(\tR\x04file\x12\x12\n" +
 	"\x04idle\x18\x06 \x03(\rR\x04idle\x12 \n" +
 	"\x04loop\x18\a \x01(\v2\f.stompi.LoopR\x04loop\x12\x16\n" +
-	"\x06second\x18\b \x01(\tR\x06second\"R\n" +
+	"\x06second\x18\b \x01(\tR\x06second\"d\n" +
 	"\x04Loop\x12\x18\n" +
 	"\aseconds\x18\x01 \x01(\x02R\aseconds\x12\x18\n" +
 	"\alayered\x18\x02 \x01(\bR\alayered\x12\x16\n" +
-	"\x06undone\x18\x03 \x01(\bR\x06undone\"\x93\x01\n" +
+	"\x06undone\x18\x03 \x01(\bR\x06undone\x12\x10\n" +
+	"\x03own\x18\x04 \x01(\bR\x03own\"\x93\x01\n" +
 	"\aLibrary\x12\x18\n" +
 	"\apresets\x18\x01 \x03(\tR\apresets\x12\"\n" +
 	"\x05files\x18\x02 \x03(\v2\f.stompi.FileR\x05files\x12 \n" +
@@ -2232,85 +2251,87 @@ var file_rig_proto_goTypes = []any{
 	(*Stage)(nil),                // 29: stompi.Stage
 	(*Bindings)(nil),             // 30: stompi.Bindings
 	(*Controls)(nil),             // 31: stompi.Controls
-	(*Scene)(nil),                // 32: stompi.Scene
-	(*Knob)(nil),                 // 33: stompi.Knob
-	(*Binding)(nil),              // 34: stompi.Binding
-	(*emptypb.Empty)(nil),        // 35: google.protobuf.Empty
+	(LooperState_Mode)(0),        // 32: stompi.LooperState.Mode
+	(*Scene)(nil),                // 33: stompi.Scene
+	(*Knob)(nil),                 // 34: stompi.Knob
+	(*Binding)(nil),              // 35: stompi.Binding
+	(*emptypb.Empty)(nil),        // 36: google.protobuf.Empty
 }
 var file_rig_proto_depIdxs = []int32{
 	2,  // 0: stompi.RigState.chain:type_name -> stompi.Block
 	29, // 1: stompi.RigState.stage:type_name -> stompi.Stage
 	30, // 2: stompi.RigState.bindings:type_name -> stompi.Bindings
 	31, // 3: stompi.RigState.controls:type_name -> stompi.Controls
-	3,  // 4: stompi.Block.loop:type_name -> stompi.Loop
-	10, // 5: stompi.Library.files:type_name -> stompi.File
-	5,  // 6: stompi.Library.gear:type_name -> stompi.Gear
-	6,  // 7: stompi.Gear.looks:type_name -> stompi.Look
-	28, // 8: stompi.LibraryChange.presets:type_name -> stompi.LibraryChange.PresetsEntry
-	10, // 9: stompi.LibraryChange.files:type_name -> stompi.File
-	10, // 10: stompi.LibraryChange.gone:type_name -> stompi.File
-	5,  // 11: stompi.PresetSummary.gear:type_name -> stompi.Gear
-	11, // 12: stompi.File.source:type_name -> stompi.Source
-	10, // 13: stompi.FetchRequest.file:type_name -> stompi.File
-	10, // 14: stompi.RenameFileRequest.file:type_name -> stompi.File
-	15, // 15: stompi.Catalog.kinds:type_name -> stompi.Kind
-	16, // 16: stompi.Kind.params:type_name -> stompi.Param
-	0,  // 17: stompi.SwitchRequest.reach:type_name -> stompi.Reach
-	0,  // 18: stompi.SetRequest.reach:type_name -> stompi.Reach
-	2,  // 19: stompi.Preset.chain:type_name -> stompi.Block
-	32, // 20: stompi.Preset.scenes:type_name -> stompi.Scene
-	33, // 21: stompi.Preset.knobs:type_name -> stompi.Knob
-	34, // 22: stompi.Preset.bindings:type_name -> stompi.Binding
-	9,  // 23: stompi.LibraryChange.PresetsEntry.value:type_name -> stompi.PresetSummary
-	35, // 24: stompi.Rig.Watch:input_type -> google.protobuf.Empty
-	35, // 25: stompi.Rig.WatchLibrary:input_type -> google.protobuf.Empty
-	35, // 26: stompi.Rig.Follow:input_type -> google.protobuf.Empty
-	7,  // 27: stompi.Rig.FollowLibrary:input_type -> stompi.FollowLibraryRequest
-	35, // 28: stompi.Rig.Kinds:input_type -> google.protobuf.Empty
-	17, // 29: stompi.Rig.Add:input_type -> stompi.AddRequest
-	18, // 30: stompi.Rig.Remove:input_type -> stompi.BlockRequest
-	19, // 31: stompi.Rig.Move:input_type -> stompi.MoveRequest
-	20, // 32: stompi.Rig.Switch:input_type -> stompi.SwitchRequest
-	21, // 33: stompi.Rig.Set:input_type -> stompi.SetRequest
-	22, // 34: stompi.Rig.Choose:input_type -> stompi.ChooseRequest
-	23, // 35: stompi.Rig.Load:input_type -> stompi.PresetRequest
-	35, // 36: stompi.Rig.Recover:input_type -> google.protobuf.Empty
-	24, // 37: stompi.Rig.Save:input_type -> stompi.SaveRequest
-	23, // 38: stompi.Rig.Delete:input_type -> stompi.PresetRequest
-	24, // 39: stompi.Rig.RenamePreset:input_type -> stompi.SaveRequest
-	25, // 40: stompi.Rig.MovePreset:input_type -> stompi.MovePresetRequest
-	35, // 41: stompi.Rig.Tap:input_type -> google.protobuf.Empty
-	26, // 42: stompi.Rig.SetTempo:input_type -> stompi.SetTempoRequest
-	12, // 43: stompi.Rig.Fetch:input_type -> stompi.FetchRequest
-	13, // 44: stompi.Rig.RenameFile:input_type -> stompi.RenameFileRequest
-	10, // 45: stompi.Rig.DeleteFile:input_type -> stompi.File
-	1,  // 46: stompi.Rig.Watch:output_type -> stompi.RigState
-	4,  // 47: stompi.Rig.WatchLibrary:output_type -> stompi.Library
-	1,  // 48: stompi.Rig.Follow:output_type -> stompi.RigState
-	8,  // 49: stompi.Rig.FollowLibrary:output_type -> stompi.LibraryChange
-	14, // 50: stompi.Rig.Kinds:output_type -> stompi.Catalog
-	35, // 51: stompi.Rig.Add:output_type -> google.protobuf.Empty
-	35, // 52: stompi.Rig.Remove:output_type -> google.protobuf.Empty
-	35, // 53: stompi.Rig.Move:output_type -> google.protobuf.Empty
-	35, // 54: stompi.Rig.Switch:output_type -> google.protobuf.Empty
-	35, // 55: stompi.Rig.Set:output_type -> google.protobuf.Empty
-	35, // 56: stompi.Rig.Choose:output_type -> google.protobuf.Empty
-	35, // 57: stompi.Rig.Load:output_type -> google.protobuf.Empty
-	35, // 58: stompi.Rig.Recover:output_type -> google.protobuf.Empty
-	35, // 59: stompi.Rig.Save:output_type -> google.protobuf.Empty
-	35, // 60: stompi.Rig.Delete:output_type -> google.protobuf.Empty
-	35, // 61: stompi.Rig.RenamePreset:output_type -> google.protobuf.Empty
-	35, // 62: stompi.Rig.MovePreset:output_type -> google.protobuf.Empty
-	35, // 63: stompi.Rig.Tap:output_type -> google.protobuf.Empty
-	35, // 64: stompi.Rig.SetTempo:output_type -> google.protobuf.Empty
-	35, // 65: stompi.Rig.Fetch:output_type -> google.protobuf.Empty
-	35, // 66: stompi.Rig.RenameFile:output_type -> google.protobuf.Empty
-	35, // 67: stompi.Rig.DeleteFile:output_type -> google.protobuf.Empty
-	46, // [46:68] is the sub-list for method output_type
-	24, // [24:46] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	32, // 4: stompi.RigState.looper:type_name -> stompi.LooperState.Mode
+	3,  // 5: stompi.Block.loop:type_name -> stompi.Loop
+	10, // 6: stompi.Library.files:type_name -> stompi.File
+	5,  // 7: stompi.Library.gear:type_name -> stompi.Gear
+	6,  // 8: stompi.Gear.looks:type_name -> stompi.Look
+	28, // 9: stompi.LibraryChange.presets:type_name -> stompi.LibraryChange.PresetsEntry
+	10, // 10: stompi.LibraryChange.files:type_name -> stompi.File
+	10, // 11: stompi.LibraryChange.gone:type_name -> stompi.File
+	5,  // 12: stompi.PresetSummary.gear:type_name -> stompi.Gear
+	11, // 13: stompi.File.source:type_name -> stompi.Source
+	10, // 14: stompi.FetchRequest.file:type_name -> stompi.File
+	10, // 15: stompi.RenameFileRequest.file:type_name -> stompi.File
+	15, // 16: stompi.Catalog.kinds:type_name -> stompi.Kind
+	16, // 17: stompi.Kind.params:type_name -> stompi.Param
+	0,  // 18: stompi.SwitchRequest.reach:type_name -> stompi.Reach
+	0,  // 19: stompi.SetRequest.reach:type_name -> stompi.Reach
+	2,  // 20: stompi.Preset.chain:type_name -> stompi.Block
+	33, // 21: stompi.Preset.scenes:type_name -> stompi.Scene
+	34, // 22: stompi.Preset.knobs:type_name -> stompi.Knob
+	35, // 23: stompi.Preset.bindings:type_name -> stompi.Binding
+	9,  // 24: stompi.LibraryChange.PresetsEntry.value:type_name -> stompi.PresetSummary
+	36, // 25: stompi.Rig.Watch:input_type -> google.protobuf.Empty
+	36, // 26: stompi.Rig.WatchLibrary:input_type -> google.protobuf.Empty
+	36, // 27: stompi.Rig.Follow:input_type -> google.protobuf.Empty
+	7,  // 28: stompi.Rig.FollowLibrary:input_type -> stompi.FollowLibraryRequest
+	36, // 29: stompi.Rig.Kinds:input_type -> google.protobuf.Empty
+	17, // 30: stompi.Rig.Add:input_type -> stompi.AddRequest
+	18, // 31: stompi.Rig.Remove:input_type -> stompi.BlockRequest
+	19, // 32: stompi.Rig.Move:input_type -> stompi.MoveRequest
+	20, // 33: stompi.Rig.Switch:input_type -> stompi.SwitchRequest
+	21, // 34: stompi.Rig.Set:input_type -> stompi.SetRequest
+	22, // 35: stompi.Rig.Choose:input_type -> stompi.ChooseRequest
+	23, // 36: stompi.Rig.Load:input_type -> stompi.PresetRequest
+	36, // 37: stompi.Rig.Recover:input_type -> google.protobuf.Empty
+	24, // 38: stompi.Rig.Save:input_type -> stompi.SaveRequest
+	23, // 39: stompi.Rig.Delete:input_type -> stompi.PresetRequest
+	24, // 40: stompi.Rig.RenamePreset:input_type -> stompi.SaveRequest
+	25, // 41: stompi.Rig.MovePreset:input_type -> stompi.MovePresetRequest
+	36, // 42: stompi.Rig.Tap:input_type -> google.protobuf.Empty
+	26, // 43: stompi.Rig.SetTempo:input_type -> stompi.SetTempoRequest
+	12, // 44: stompi.Rig.Fetch:input_type -> stompi.FetchRequest
+	13, // 45: stompi.Rig.RenameFile:input_type -> stompi.RenameFileRequest
+	10, // 46: stompi.Rig.DeleteFile:input_type -> stompi.File
+	1,  // 47: stompi.Rig.Watch:output_type -> stompi.RigState
+	4,  // 48: stompi.Rig.WatchLibrary:output_type -> stompi.Library
+	1,  // 49: stompi.Rig.Follow:output_type -> stompi.RigState
+	8,  // 50: stompi.Rig.FollowLibrary:output_type -> stompi.LibraryChange
+	14, // 51: stompi.Rig.Kinds:output_type -> stompi.Catalog
+	36, // 52: stompi.Rig.Add:output_type -> google.protobuf.Empty
+	36, // 53: stompi.Rig.Remove:output_type -> google.protobuf.Empty
+	36, // 54: stompi.Rig.Move:output_type -> google.protobuf.Empty
+	36, // 55: stompi.Rig.Switch:output_type -> google.protobuf.Empty
+	36, // 56: stompi.Rig.Set:output_type -> google.protobuf.Empty
+	36, // 57: stompi.Rig.Choose:output_type -> google.protobuf.Empty
+	36, // 58: stompi.Rig.Load:output_type -> google.protobuf.Empty
+	36, // 59: stompi.Rig.Recover:output_type -> google.protobuf.Empty
+	36, // 60: stompi.Rig.Save:output_type -> google.protobuf.Empty
+	36, // 61: stompi.Rig.Delete:output_type -> google.protobuf.Empty
+	36, // 62: stompi.Rig.RenamePreset:output_type -> google.protobuf.Empty
+	36, // 63: stompi.Rig.MovePreset:output_type -> google.protobuf.Empty
+	36, // 64: stompi.Rig.Tap:output_type -> google.protobuf.Empty
+	36, // 65: stompi.Rig.SetTempo:output_type -> google.protobuf.Empty
+	36, // 66: stompi.Rig.Fetch:output_type -> google.protobuf.Empty
+	36, // 67: stompi.Rig.RenameFile:output_type -> google.protobuf.Empty
+	36, // 68: stompi.Rig.DeleteFile:output_type -> google.protobuf.Empty
+	47, // [47:69] is the sub-list for method output_type
+	25, // [25:47] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_rig_proto_init() }
@@ -2319,6 +2340,8 @@ func file_rig_proto_init() {
 		return
 	}
 	file_controllers_proto_init()
+	file_looper_proto_init()
+	file_rig_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

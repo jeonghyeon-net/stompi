@@ -20,6 +20,7 @@ type Entry = { depth: number; tab: Tab };
 const entry = (): Entry | null => history.state;
 export const [tab, setTab] = createSignal<Tab>(entry()?.tab ?? "board"); // after a reload the same page
 export const [tuning, setTuning] = createSignal(false);
+export const [looping, setLooping] = createSignal(false); // the page of the looper shows
 export const [live, setLive] = createSignal(false); // the blocks are foot switches
 /** The networks are asked for, and who waits to know whether the pedal is in one. */
 export const [joining, setJoining] = createSignal<{ done?: (joined: boolean) => void }>();

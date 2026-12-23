@@ -1,7 +1,8 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { hasLooper } from "./feet";
 import type { Block, Loop as Tape } from "./gen/rig_pb";
 import { Icon } from "./icons";
-import { wide as roomy } from "./layers";
+import { wide as roomy, setLooping } from "./layers";
 import { plays } from "./look";
 import { bands } from "./names";
 import { type } from "./pack";
@@ -280,8 +281,22 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
 
 const [stop, record, play, overdub, clear, undo, redo] = [0, 1, 2, 3, 4, 5, 6];
 
-/** The button of the looper: record, play, overdub. */
-export function Loop(properties: { hold: Hold; tape?: Tape; slow: boolean }) {
+/** Leads from the block to the page of the looper, of which the pedal has one. */
+const ToLooper = () => (
+  <button type="button" class="wide strong to-looper" onClick={() => setLooping(true)}>
+    <Icon name="looper" />
+    Open the looper
+  </button>
+);
+
+/** What works a looper: its page, or for one of its own the button to record, play and overdub. */
+export const Loop = (properties: { hold: Hold; tape?: Tape; slow: boolean }) => (
+  <Show when={hasLooper() && !properties.tape?.own} fallback={<OwnLoop {...properties} />}>
+    <ToLooper />
+  </Show>
+);
+
+function OwnLoop(properties: { hold: Hold; tape?: Tape; slow: boolean }) {
   const now = () => Math.round(properties.hold.value());
   const length = () => properties.tape?.seconds ?? 0;
   const resting = () => now() === stop || now() === clear;

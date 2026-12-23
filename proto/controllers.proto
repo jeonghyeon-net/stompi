@@ -52,7 +52,7 @@ message Target {
     TUNER = 9; // number: 0 for the other way, 1 for on, 2 for off
     BYPASS = 10; // the same
     LOOP_RECORD = 11; // the looper: records, then plays and layers in turn
-    LOOP_PLAY = 12; // plays or stops
+    LOOP_PLAY = 12; // plays or stops; number: 1 only stops
     LOOP_CLEAR = 13;
     PREVIOUS = 14; // bank, preset or scene, as the mode says
     NEXT = 15;

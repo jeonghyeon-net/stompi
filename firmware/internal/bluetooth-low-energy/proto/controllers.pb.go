@@ -90,7 +90,7 @@ const (
 	Target_TUNER           Target_Action = 9  // number: 0 for the other way, 1 for on, 2 for off
 	Target_BYPASS          Target_Action = 10 // the same
 	Target_LOOP_RECORD     Target_Action = 11 // the looper: records, then plays and layers in turn
-	Target_LOOP_PLAY       Target_Action = 12 // plays or stops
+	Target_LOOP_PLAY       Target_Action = 12 // plays or stops; number: 1 only stops
 	Target_LOOP_CLEAR      Target_Action = 13
 	Target_PREVIOUS        Target_Action = 14 // bank, preset or scene, as the mode says
 	Target_NEXT            Target_Action = 15

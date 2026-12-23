@@ -11,6 +11,8 @@ import { chain, type Hold, value } from "./turn";
 /** What the feet have before them. A pedal with an older program tells nothing of it: then all of this is hidden. */
 export const stage = () => rigState()?.stage;
 export const known = () => rigState()?.controls?.controllers ?? [];
+/** An older pedal has no looper of its own. */
+export const hasLooper = () => rigState()?.looper !== undefined;
 /** Whether there is a controller: without one nobody has to read about switches. */
 export const afoot = () => !!stage() && known().length > 0;
 export const scenes = () => stage()?.scenes ?? [];
@@ -41,6 +43,7 @@ export const modes: [Mode, string][] = [
   [Mode.PRESET, "Presets"],
   [Mode.STOMP, "Stomps"],
   [Mode.SCENE, "Scenes"],
+  [Mode.LOOPER, "Looper"],
 ];
 
 /** What a foot does with its button, and how it is called. */
@@ -49,10 +52,14 @@ export const actions: Partial<Record<Action, [title: string, line: string, icon:
   [Action.TAP]: ["Tap tempo", "Press it in time", "timer"],
   [Action.TUNER]: ["Tuner", "Opens and closes it", "tuner"],
   [Action.BYPASS]: ["Bypass", "Only the clean sound passes", "bypass"],
+  [Action.LOOP]: ["Looper", "One switch: records, plays, overdubs. Twice stops, held undoes", "looper"],
   [Action.LOOP_RECORD]: ["Record", "Records, then plays and layers", "microphone"],
   [Action.LOOP_PLAY]: ["Play", "Plays the loop, or stops it", "play"],
   [Action.LOOP_UNDO]: ["Undo", "Takes the last layer off, or puts it back", "undo"],
   [Action.LOOP_CLEAR]: ["Clear", "Empties the loop", "trash"],
+  [Action.LOOP_ONCE]: ["Play once", "From the start to the end", "play"],
+  [Action.LOOP_HALF]: ["Half speed", "Slower and lower, and back", "timer"],
+  [Action.LOOP_REVERSE]: ["Backwards", "The loop, and back", "swap"],
   [Action.PREVIOUS]: ["Previous", "The bank, preset or scene before", "back"],
   [Action.NEXT]: ["Next", "The bank, preset or scene after", "next"],
   [Action.PREVIOUS_SCENE]: ["Previous scene", "", "back"],
@@ -61,7 +68,7 @@ export const actions: Partial<Record<Action, [title: string, line: string, icon:
   [Action.NEXT_PRESET]: ["Next preset", "", "next"],
   [Action.PREVIOUS_BANK]: ["Previous bank", "", "back"],
   [Action.NEXT_BANK]: ["Next bank", "", "next"],
-  [Action.NEXT_MODE]: ["Next mode", "Presets, Stomps, Scenes", "switch"],
+  [Action.NEXT_MODE]: ["Next mode", "Presets, Stomps, Scenes, Looper", "switch"],
 };
 
 export const blockOf = ({ action, block }: Pick<Aim, "action" | "block">) =>

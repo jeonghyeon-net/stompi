@@ -5,6 +5,7 @@ import { createEffect, createMemo, createRoot, createSignal, on, onCleanup, untr
 import { Controllers } from "./gen/controllers_pb";
 import { Debug } from "./gen/debug_pb";
 import { Identity, IdentityStateSchema } from "./gen/identity_pb";
+import { Looper } from "./gen/looper_pb";
 import { type Block, type Catalog, CatalogSchema, LibrarySchema, type Param, Rig, type RigState } from "./gen/rig_pb";
 import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
@@ -23,6 +24,7 @@ export const rig = createClient(Rig, transport);
 export const controllers = createClient(Controllers, transport);
 export const tuner = createClient(Tuner, transport);
 export const sound = createClient(Sound, transport);
+export const looper = createClient(Looper, transport);
 export const wifi = createClient(Wifi, transport);
 export const update = createClient(Update, transport);
 export const debug = createClient(Debug, transport);
@@ -172,6 +174,7 @@ export const identityState = watch((signal) =>
 );
 export const soundState = watch((signal) => sound.watch({}, { signal }));
 export const wifiState = watch((signal) => wifi.watch({}, { signal }));
+export const looperState = watch((signal) => looper.watch({}, { signal }));
 export const tunerState = watch((signal) => tuner.watch({}, { signal }));
 export const updateState = watch((signal) => update.watch({}, { signal }));
 

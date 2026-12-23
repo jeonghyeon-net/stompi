@@ -96,7 +96,7 @@
 .dock {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 8px;
   padding: 4px var(--edge) 12px;
 }
@@ -150,7 +150,7 @@
 }
 
 .dock .tempo {
-  grid-column: span 2;
+  grid-column: span 3;
   font-size: var(--strong);
 }
 
@@ -218,7 +218,7 @@
 }
 
 .dock.live {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding-bottom: calc(12px + var(--bottom));
 }
 

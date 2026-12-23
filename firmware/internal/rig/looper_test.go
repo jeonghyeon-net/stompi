@@ -34,7 +34,7 @@ func play(t *testing.T, kinds ...string) *gig {
 	gig := &gig{T: t, Rig: rig, engine: engine, now: time.Now()}
 	engine.Clock = func() time.Time { return gig.now }
 	rig.after = func(wait time.Duration, do func()) { gig.timers = append(gig.timers, timer{gig.now.Add(wait), do}) }
-	gig.like(func(settings *proto.LooperSettings) { settings.Start = proto.LooperSettings_AT_ONCE })
+	gig.like(func(settings *proto.LooperSettings) { settings.Start, settings.Bars = proto.LooperSettings_AT_ONCE, 0 })
 	gig.play(0.5, 0)
 	return gig
 }
@@ -429,7 +429,7 @@ func TestLoop(t *testing.T) {
 func TestLooperSettings(t *testing.T) {
 	folder := t.TempDir()
 	rig, engine, _ := open(t, folder)
-	if liked := rig.liked; liked.Start != proto.LooperSettings_COUNTED || liked.Count != 1 || liked.Click != proto.LooperSettings_COUNT {
+	if liked := rig.liked; liked.Start != proto.LooperSettings_COUNTED || liked.Bars != 4 || liked.Count != 1 || liked.Click != proto.LooperSettings_COUNT {
 		t.Errorf("as delivered: %v", liked)
 	}
 	want := &proto.LooperSettings{Start: proto.LooperSettings_PLAYED, Count: 2, Bars: 4, Beats: 3, Overdubs: true, ClickLevel: -6, Threshold: -33, Fade: 2, Level: -3, Feedback: 90, Half: true}
