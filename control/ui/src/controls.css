@@ -29,16 +29,12 @@
 /* All that it can be lies on each other, and only one shows. */
 .cell b {
   display: grid;
-  align-items: end;
   max-width: 100%;
 }
 
+/* A unit without room goes below its number. */
 .cell b > span {
   grid-area: 1 / 1;
-  white-space: nowrap;
-}
-
-.cell :is(.said, .worded) > span {
   text-wrap: balance;
 }
 
@@ -162,11 +158,6 @@
   text-transform: uppercase;
 }
 
-.words [aria-checked="true"] {
-  background: var(--text);
-  color: var(--background);
-}
-
 /* Large text gives the words their own line. */
 .words.beside {
   display: flex;
@@ -182,19 +173,22 @@
   min-width: min-content;
 }
 
-/* A knob, a switch or a list: the values and the knobs of a row are as high, however long the names. */
+/* A knob, a switch or a list, in the lines of its row: the value right under the name. */
 .cell {
-  min-height: calc(var(--knob, 60px) + 64px);
-  padding: 10px 4px;
-  flex-direction: column;
-  justify-content: flex-end;
+  grid-row: 1 / -1;
+  display: grid;
+  grid-template-rows: subgrid;
+  align-items: start;
+  justify-content: stretch;
+  justify-items: center;
   gap: 2px;
+  padding: 10px 4px;
   text-align: center;
 }
 
 .cell > span {
+  align-self: end;
   max-width: 100%;
-  margin-bottom: auto;
   font-size: var(--small);
   line-height: 1.2;
   text-wrap: balance;
@@ -274,11 +268,6 @@
   line-height: 1.2;
 }
 
-.choices button[aria-pressed="true"] {
-  background: var(--text);
-  color: var(--background);
-}
-
 .exact {
   display: grid;
   grid-template-columns: var(--press) 1fr var(--press);
@@ -317,10 +306,6 @@
 }
 
 @media (width < 360px) {
-  .cell {
-    padding-inline: 2px;
-  }
-
   .cell :is(.said, .worded) {
     font-size: var(--body);
   }

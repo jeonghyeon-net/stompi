@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { Dynamic } from "solid-js/web";
 import { Bar, Choice, isRow, Knob } from "./controls";
 import { light } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
@@ -154,15 +155,18 @@ export function Editor(properties: {
                 <i class="lamp" classList={{ out: !properties.block.on }} />
                 {properties.block.on ? "On" : "Off"}
               </button>
-              <button
-                type="button"
+              {/* An empty one has a larger button below */}
+              <Dynamic
+                component={silent() ? "div" : "button"}
+                type={silent() ? undefined : "button"}
                 class="name"
-                aria-label={`Replace ${called(properties.block)}`}
-                onClick={() => properties.swap()}
+                classList={{ silent: silent() }}
+                aria-label={silent() ? undefined : `Replace ${called(properties.block)}`}
+                onClick={() => silent() || properties.swap()}
               >
-                <b class="short headline">{bound(called(properties.block))}</b>
+                <Title text={called(properties.block)} />
                 <Icon name="swap" />
-              </button>
+              </Dynamic>
               <button
                 type="button"
                 class="tool"
@@ -180,7 +184,7 @@ export function Editor(properties: {
             </Show>
           </div>
           <Show when={silent()}>
-            <div class="silent">
+            <div class="toneless">
               <p>
                 {properties.block.file && `“${bare(properties.block.file)}” is not on the pedal any more. `}
                 Without a tone it changes nothing.
@@ -213,6 +217,30 @@ export function Editor(properties: {
         )}
       </Show>
     </>
+  );
+}
+
+/** A name on as many lines as it needs, and smaller where its longest word has no room. */
+function Title(properties: { text: string }) {
+  const [fit, setFit] = createSignal(1);
+  let name!: HTMLElement;
+  const pen = document.createElement("canvas").getContext("2d");
+  const measure = () => {
+    if (!pen) return;
+    pen.font = getComputedStyle(name).font;
+    const longest = Math.max(...properties.text.split(" ").map((word) => pen.measureText(word).width));
+    setFit(Math.min(1, name.getBoundingClientRect().width / (longest + 2)));
+  };
+  onMount(() => {
+    const watch = new ResizeObserver(() => requestAnimationFrame(measure));
+    watch.observe(name);
+    onCleanup(() => watch.disconnect());
+    createEffect(on(() => properties.text, measure));
+  });
+  return (
+    <b class="short headline" ref={name} style={{ zoom: fit() }}>
+      {bound(properties.text)}
+    </b>
   );
 }
 
@@ -365,7 +393,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
         <div class="bands">
           <For each={bands}>
             {({ frequency }, index) => (
-              <button type="button" aria-pressed={band() === index()} onClick={() => setBand(index())}>
+              <button type="button" class="option" aria-pressed={band() === index()} onClick={() => setBand(index())}>
                 {hold(frequency).range.title}
               </button>
             )}

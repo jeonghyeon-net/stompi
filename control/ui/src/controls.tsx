@@ -121,6 +121,7 @@ export function Choice(properties: { hold: Hold }) {
     return (
       <div class="control cell">
         <span>{title}</span>
+        <Value hold={hold} steady />
         <Switch title={title} on={chosen(hold) === 1} set={(on) => choose(hold, +on)} />
       </div>
     );
@@ -145,6 +146,7 @@ export function Choice(properties: { hold: Hold }) {
               // biome-ignore lint/a11y/useSemanticElements: a radio input cannot look like this
               <button
                 type="button"
+                class="option"
                 role="radio"
                 aria-checked={index() === chosen(hold)}
                 onClick={() => choose(hold, index())}
@@ -179,6 +181,7 @@ export const Asked = () => (
               {(choice, index) => (
                 <button
                   type="button"
+                  class="option"
                   aria-pressed={index() === chosen(hold)}
                   onClick={() => {
                     choose(hold, index());

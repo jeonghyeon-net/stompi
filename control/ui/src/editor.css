@@ -45,6 +45,7 @@
 }
 
 .name b {
+  flex: 1;
   font-size: var(--title);
   font-weight: 600;
   line-height: 1.15;
@@ -52,6 +53,10 @@
 
 .name .icon {
   color: var(--dim);
+}
+
+.name.silent .icon {
+  visibility: hidden;
 }
 
 .named .headline {
@@ -82,10 +87,10 @@
   color: var(--accent);
 }
 
-.silent {
+.toneless {
   display: grid;
   gap: 16px;
-  padding: 16px 8px;
+  padding: 16px 0;
   color: var(--soft);
   text-align: center;
   text-wrap: balance;
@@ -102,6 +107,12 @@
 
 .slot {
   display: grid;
+}
+
+/* The names of a row stand on one line, and so do its values and its knobs, however many lines one of them needs. */
+.slot:has(> .cell) {
+  grid-row: span 3;
+  grid-template-rows: subgrid;
 }
 
 .idle > * {
@@ -127,11 +138,6 @@
   font-size: var(--small);
   font-weight: 600;
   line-height: 1.2;
-}
-
-.bands [aria-pressed="true"] {
-  background: var(--text);
-  color: var(--background);
 }
 
 /* The rest of the chain */
