@@ -14,7 +14,7 @@ func init() {
 			{Name: "input", Title: "Input", Unit: "dB", Min: 0, Max: 30, Default: 24},
 			switchKnob("ratio", "Ratio", 2, "4", "20", "all"),
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 1, Max: 150, Default: 2, Log: true},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 5000, Default: 120, Log: true},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 10, Max: 5000, Default: 120, Log: true},
 			percentKnob("grit", "Grit", 0, 50),
 			{Name: "output", Title: "Output", Unit: "dB", Min: -24, Max: 18, Default: 6},
 			percentKnob("mix", "Mix", 0, 100),
@@ -48,15 +48,16 @@ type transistorCompressor struct {
 func (f *transistorCompressor) gains(gains, left, right, knobs []float32) {
 	ratio := transistorRatios[choice(knobs[1], len(transistorRatios))]
 	attack, release := pace(ratio.lag*knobs[2]), pace(knobs[3])
+	press := ratio.press * knobs[0] * knobs[0] / (24 * 24)
 	output, late, short := ratio.level*signal.Gain(knobs[5]), signal.Log2(knobs[2]), pace(30)
 	for i := range gains {
 		input := f.input.next(knobs[0])
 		over := decibels(louder(left[i], right[i])) + input - f.threshold.next(ratio.threshold)
 		cut := f.cut.next(overshoot(over, f.slope.next(ratio.slope), 4), attack, release)
 		gains[i] = fromDecibels(input - cut)
-		f.drives[i] = 1 + f.dirt.next(knobs[4]*knobs[4]*knobs[4]/1e6*ratio.drive)*(0.5+0.15*min(cut, 30))
+		f.drives[i] = 1 + f.dirt.next(knobs[4]*knobs[4]*knobs[4]/1e6*ratio.drive)*(0.5+0.15*min(cut, 45))
 		open, pressed := f.pump.next(left[i], right[i], short, release)
-		f.outputs[i] = f.output.next(output) * fromDecibels(2.9*late*open-ratio.press*pressed*(1-open))
+		f.outputs[i] = f.output.next(output) * fromDecibels(2.9*late*open-press*pressed*(1-open))
 		f.blends[i] = f.blend.next(knobs[6]/100) * f.player.next(left[i], right[i])
 	}
 }

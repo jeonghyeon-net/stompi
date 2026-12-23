@@ -17,7 +17,7 @@ func init() {
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 1, Max: 500, Default: 45, Log: true},
 			{Name: "release", Title: "Release", Unit: "ms", Min: 10, Max: 5000, Default: 200, Log: true},
 			{Name: "low-cut", Title: "Detector low cut", Unit: "Hz", Min: 150, Max: 4000, Default: 400, Log: true},
-			{Name: "makeup", Title: "Makeup", Unit: "dB", Min: 0, Max: 36, Default: 14},
+			{Name: "makeup", Title: "Makeup", Unit: "dB", Min: 0, Max: 36, Default: 13.5},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -27,7 +27,8 @@ func init() {
 // should not pump the rest. It is clean, and slow enough to let the pick through,
 // which stands out over the held note as a knock and stops at a roof. The knee
 // begins at the threshold. A pick over strings that still ring opens it again, and
-// presses them deeper until the release has passed. The mix blends in the sound
+// presses them deeper until the release has passed, unless the picks come fast, whose
+// notes would have no body left. The mix blends in the sound
 // uncompressed.
 type compressor struct {
 	low                             [2]signal.StateVariable
@@ -55,7 +56,7 @@ func (c *compressor) gains(gains, left, right, knobs []float32) {
 		over := decibels(louder(a, b)) - c.threshold.next(knobs[0])
 		cut := c.cut.next(overshoot(over-knobs[2]/2, c.slope.next(1-1/knobs[1]), knobs[2]), attack, release)
 		open, pressed := c.pump.next(left[i], right[i], attack, release)
-		cut = (cut + 6*pressed) * (1 - open)
+		cut = (cut + 6*pressed*c.pump.slow) * (1 - open)
 		gains[i] = fromDecibels(-cut) * c.makeup.next(makeup)
 		c.blends[i] = c.blend.next(knobs[7]/100) * c.player.next(left[i], right[i])
 	}

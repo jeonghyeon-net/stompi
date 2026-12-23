@@ -19,10 +19,12 @@ func init() {
 // Until a pick is known as one, nothing may rise far over what rang before it.
 type swelling struct {
 	strikes     strikes
+	player      player
 	peak, held  float32
 	falling     bool
 	part, level float32
 	push, gain  float32
+	guard       float32
 	opens       [MaxFrames]float32
 	split       [2]signal.OnePole
 	depth       ease
@@ -35,7 +37,7 @@ func (s *swelling) gains(gains, left, right, knobs []float32) {
 	deaf := 1 - knobs[1]/100
 	jump := 6.5 + deaf*(10+8*deaf)
 	bend := signal.Exp2(knobs[2] / 40)
-	release, follow, fall, slow := pace(40), pace(12), pace(0.8), pace(60)
+	release, follow, fall, slow, guarded := pace(40), pace(12), pace(0.8), pace(60), pace(1.5)
 	var push float32
 	for i := range gains {
 		now := ride(&s.peak, louder(left[i], right[i]), release)
@@ -51,15 +53,25 @@ func (s *swelling) gains(gains, left, right, knobs []float32) {
 			}
 		default:
 			s.part = min(s.part+rise, 1)
-			s.level += fall * (signal.Exp2(s.bend.next(bend)*signal.Log2(s.part)) - s.level)
+			open := float32(1)
+			if bend := s.bend.next(bend); s.part < 1 {
+				open = signal.Exp2(bend * signal.Log2(s.part))
+			}
+			s.level += fall * (open - s.level)
 		}
 		if i%slab == 0 {
-			push = fromDecibels(min(max(0.8*(-18-now), 0), 14) * awake(now))
+			push = fromDecibels(min(max(0.8*(-18-now), 0), 14) * s.player.share)
 		}
+		s.player.next(left[i], right[i])
 		s.push += slow * (push - s.push)
 		depth := s.depth.next(knobs[3] / 100)
+		guard := min(1, 1.8*s.held/(s.peak+1e-6))
+		if guard > 0.6 { // strings that beat, not a pick
+			guard = s.guard + guarded*(guard-s.guard)
+		}
+		s.guard = guard
 		s.gain += fall * (s.level*s.push - s.gain)
-		gains[i] = 1 - depth*(1-s.gain*min(1, 1.6*s.held/(s.peak+1e-6)))
+		gains[i] = 1 - depth*(1-s.gain*s.guard)
 		s.opens[i] = 1 - depth*(1-s.level*s.level)
 	}
 }

@@ -100,24 +100,30 @@ type player struct {
 	open, share    float32
 }
 
+// glance is how many frames pass between two looks at the level.
+const glance = 8
+
 // next returns 1 while someone plays and 0 at rest.
 func (p *player) next(left, right float32) float32 {
-	const step = 8 // frames between two looks
-	if p.count++; p.count < step {
-		return p.share
+	if p.count++; p.count == glance {
+		p.look(left, right)
 	}
-	p.count = 0
-	const slow, quick = step / (0.03 * Rate), step / (0.001 * Rate)
+	return p.share
+}
+
+func (p *player) look(left, right float32) {
+	const slow, quick = glance / (0.03 * Rate), glance / (0.001 * Rate)
 	loud := louder(left, right)
+	p.count = 0
 	p.power += slow * (loud*loud - p.power)
 	level := 3.0103 * signal.Log2(p.power+1e-12)
 	if p.resting {
-		p.floor = min(level, p.floor+6.0*step/Rate)
+		p.floor = min(level, p.floor+6.0*glance/Rate)
 		if p.resting = level < min(p.floor+9, p.playing-10); !p.resting {
 			p.playing = level
 		}
 	} else {
-		p.playing = max(level, p.playing-30.0*step/Rate)
+		p.playing = max(level, p.playing-30.0*glance/Rate)
 		p.resting, p.floor = level < p.playing-18, level
 	}
 	open, pace := min(max((level+80)/16, 0), 1), float32(slow)
@@ -129,7 +135,6 @@ func (p *player) next(left, right float32) float32 {
 	}
 	p.open += pace * (open - p.open)
 	p.share = p.open * p.open * p.open
-	return p.share
 }
 
 // strikes hears the strings being struck, also over others that still ring: the bite of
@@ -137,31 +142,35 @@ func (p *player) next(left, right float32) float32 {
 type strikes struct {
 	high        signal.StateVariable
 	bite, usual float32 // the usual one in dB
-	rest        int     // frames until the next may come
+	rest        int     // looks until the next may come
 	count       int
 	ready       bool
 }
 
 // next tells whether a pick rises by jump dB at this frame.
 func (s *strikes) next(left, right, jump float32) bool {
-	const step, floor = 8, -80
+	_, _, high := s.high.Process(0.5 * (left + right))
+	s.bite += (1.0 / (0.002 * Rate)) * (high*high - s.bite)
+	if s.count++; s.count < glance {
+		return false
+	}
+	s.count = 0
+	return s.look(jump)
+}
+
+func (s *strikes) look(jump float32) bool {
+	const floor = -80
 	if !s.ready {
 		s.high.Tune(3500, math.Sqrt2/2)
 		s.usual, s.ready = floor, true
 	}
-	_, _, high := s.high.Process(0.5 * (left + right))
-	s.bite += (1.0 / (0.002 * Rate)) * (high*high - s.bite)
 	s.rest--
-	if s.count++; s.count < step {
-		return false
-	}
-	s.count = 0
 	rise := max(3.0103*signal.Log2(s.bite+1e-12), floor) - s.usual
-	s.usual += step / (0.04 * Rate) * rise
+	s.usual += glance / (0.04 * Rate) * rise
 	if rise < jump || s.rest > 0 {
 		return false
 	}
-	s.rest = Rate / 15
+	s.rest = Rate / 15 / glance
 	return true
 }
 
@@ -208,16 +217,24 @@ type pump struct {
 	strikes       strikes
 	struck, held  float32
 	open, pressed float32
+	hurry         int     // frames in which another pick is a fast one
+	calm, slow    float32 // 1 after slow picks, less than 0 after fast ones
 }
 
 func (p *pump) next(left, right, attack, release float32) (open, pressed float32) {
 	p.struck -= attack * p.struck
 	p.held -= release * p.held
+	p.hurry = max(p.hurry-1, 0)
 	if p.strikes.next(left, right, 9) {
 		p.struck, p.held = 1, 1
+		if p.hurry < Rate/5 { // else it is another string of the same strum
+			p.calm = max(1-float32(p.hurry)/(0.1*Rate), -1.2)
+			p.hurry = Rate * 3 / 10
+		}
 	}
 	const smooth = 1.0 / (0.001 * Rate) // no click
 	p.open += smooth * (p.struck - p.open)
 	p.pressed += smooth * (p.held - p.pressed)
+	p.slow += smooth * (p.calm - p.slow)
 	return p.open, p.pressed
 }

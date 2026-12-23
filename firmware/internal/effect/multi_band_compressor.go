@@ -54,6 +54,7 @@ func (m *multiBand) process(sides [2][]float32, count int, knobs []float32) {
 	first := m.low.aim(knobs[0])
 	m.high.aim(knobs[1])
 	attack, release := pace(knobs[9]), pace(knobs[10])
+	press := 6 + 1.5*max(signal.Log2(knobs[10]/150), 0)
 	var parts [2][3]float32
 	for i := range sides[0] {
 		moved := m.low.next()
@@ -74,7 +75,7 @@ func (m *multiBand) process(sides [2][]float32, count int, knobs []float32) {
 			pace := float32(int(1) << b)
 			over := decibels(louder(parts[0][b], parts[1][b])) - m.thresholds[b].next(knobs[2+2*b])
 			cut := m.cuts[b].next(overshoot(over, slope, 6), min(attack*pace, 1), min(release*pace, 1))
-			cut = (cut + 6*pressed*slope) * (1 - 0.5*open)
+			cut = (cut + press*pressed*slope) * (1 - 0.5*open)
 			g := fromDecibels(m.gains[b].next(knobs[3+2*b]) - cut)
 			out[0] += g * parts[0][b]
 			out[1] += g * parts[1][b]

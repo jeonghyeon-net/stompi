@@ -19,14 +19,15 @@ func init() {
 // opticalCompressor levels the sound as a lamp that shines on a photo resistor
 // does. The cell lets go of half its cut in some 60 ms, and of the rest over
 // seconds, the slower the longer it was lit. It hears its own output, so its
-// ratio rises gently with the level. With emphasis it presses the highs first. A tube
+// ratio rises gently with the level. As a limiter it has no slow part: it clamps down
+// at once and pumps back up. With emphasis it presses the highs first. A tube
 // stage with more second harmonic than third follows, and a transformer that swells
 // the lows and softens the highs.
 type opticalCompressor struct {
 	low                          [2]signal.OnePole
 	lit                          float32 // what the lamp asks for, in dB
-	fast, slow                   float32 // the two parts of the cut, in dB
-	threshold, slope             ease
+	fast, slow, cut              float32 // the two parts of the cut and what they make, in dB
+	threshold, slope, cell, dull ease
 	emphasis, drive, gain, blend ease
 	drives, blends, dulls        [MaxFrames]float32
 	doubled                      [2 * MaxFrames]float32
@@ -43,18 +44,23 @@ func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
 	reduction := knobs[0] / 100
 	slope, threshold := reduction*(0.4+4.5*reduction*reduction), -8-60*reduction
 	attack, release, charge := pace(16-15*reduction), pace(60), pace(250)
-	if choice(knobs[1], 2) == 1 {
-		slope, threshold, attack, charge = 15, threshold+9, pace(1), pace(2000)
+	limits := choice(knobs[1], 2) == 1
+	if limits {
+		slope, threshold, attack, release = 12, -12-44*reduction, pace(1), pace(110)
 	}
 	// what it takes away is made up for
 	gain := signal.Gain(knobs[4] - 15.8 + reduction*(48*reduction-6.5))
+	cell, dull := float32(0.5), float32(0.85)
+	if limits {
+		gain, cell, dull = signal.Gain(knobs[4]-15+42*reduction), 0, 0.5
+	}
 	o.low[0].Tune(1000)
 	o.low[1].Tune(1000)
 	for i := range gains {
 		a, _ := o.low[0].Process(left[i])
 		b, _ := o.low[1].Process(right[i])
 		e := o.emphasis.next(knobs[2] / 100)
-		heard := decibels(louder(left[i]+e*(2*left[i]-3*a), right[i]+e*(2*right[i]-3*b))) - 0.5*(o.fast+o.slow)
+		heard := decibels(louder(left[i]+e*(2*left[i]-3*a), right[i]+e*(2*right[i]-3*b))) - o.cut
 		lit := max(o.slope.next(slope)*(heard-o.threshold.next(threshold)), 0)
 		o.lit = max(lit, o.lit+release*(lit-o.lit))
 		o.fast += attack * (o.lit - o.fast)
@@ -63,10 +69,11 @@ func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
 		} else {
 			o.slow += (o.lit - o.slow) / (Rate * (0.5 + 0.1*o.slow))
 		}
-		turned, w := fromDecibels(-0.5*(o.fast+o.slow)), o.drive.next(knobs[3]/100)
+		o.cut = o.fast + o.cell.next(cell)*(o.slow-o.fast)
+		turned, w := fromDecibels(-o.cut), o.drive.next(knobs[3]/100)
 		gains[i] = turned * o.gain.next(gain)
 		o.drives[i], o.blends[i] = w, o.blend.next(knobs[5]/100)*o.player.next(left[i], right[i])
-		o.dulls[i] = 1 - (1-0.85*w)*(1-e*(1-turned))
+		o.dulls[i] = 1 - (1-o.dull.next(dull)*w)*(1-e*(1-turned))
 	}
 }
 

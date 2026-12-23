@@ -11,8 +11,8 @@ func init() {
 		About: "Lets quiet sounds sink, more gently than a gate",
 		New:   func() Block { return linked(&expander{}) },
 		Parameters: []Parameter{
-			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -55, Max: -15, Default: -38},
-			{Name: "ratio", Title: "Ratio", Min: 1, Max: 8, Default: 2, Log: true},
+			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -55, Max: -15, Default: -37},
+			{Name: "ratio", Title: "Ratio", Min: 1, Max: 8, Default: 3, Log: true},
 			{Name: "range", Title: "Range", Unit: "dB", Min: -40, Max: 0, Default: -24},
 			timeKnob("attack", "Attack", 0.5, 100, 2),
 			timeKnob("release", "Release", 20, 2000, 150),

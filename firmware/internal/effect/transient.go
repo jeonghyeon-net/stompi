@@ -15,10 +15,15 @@ func init() {
 }
 
 // transient makes the pick and the ring of a note louder or quieter, however
-// loud the note is: the pick is where the level runs ahead of one that rises
-// slowly, and the ring where it falls behind one that falls slowly.
+// loud the note is and whatever came before: the pick is where the level runs ahead of
+// one that rises slowly, or a string is struck over others, and the ring where it falls
+// behind its own pick.
 type transient struct {
+	strikes    strikes
 	peak       float32
+	struck     float32 // 1 at a pick
+	fresh, new float32 // 1 at a pick, and for how long the level settles and the note is young
+	before     float32 // the level a moment ago, in dB
 	late, long float32 // levels in dB
 	ring, gain float32 // in dB
 	ready      bool
@@ -30,15 +35,26 @@ func (t *transient) gains(gains, left, right, knobs []float32) {
 		t.late, t.long, t.ready = -120, -120, true
 	}
 	release, late, long, even, smooth := pace(60), pace(knobs[1]), pace(4000), pace(25), pace(2)
-	level := signal.Gain(knobs[3])
+	level, settle, short, young := signal.Gain(knobs[3]), pace(80), pace(10), pace(250)
+	moment := pace(60)
 	top := 4 - knobs[3] // the roof takes the rest
 	mostPick, mostRing := leeway(knobs[0]), leeway(knobs[2])
 	for i := range gains {
 		now := ride(&t.peak, louder(left[i], right[i]), release)
 		t.late = min(now, max(t.late, -80)+late*(now-t.late))
-		t.long = max(now, t.long+long*(now-t.long))
-		pick := min(1.5*(now-t.late), mostPick)
-		t.ring += even * (min(1.5*(t.long-now), mostRing) - t.ring)
+		t.struck -= late * t.struck
+		t.fresh -= settle * t.fresh
+		t.new -= young * t.new
+		if t.strikes.next(left[i], right[i], 8) {
+			t.struck, t.fresh, t.new, t.ring = 1, 1, 1, 0
+		}
+		// a softer note after a damped chord
+		if t.before += moment * (now - t.before); t.before > now+5 {
+			t.fresh, t.new = 1, 1
+		}
+		t.long = max(now, t.long+(long+short*t.fresh)*(now-t.long))
+		pick := min(max(1.5*(now-t.late), 12*t.struck), mostPick)
+		t.ring += even * (min(1.5*(t.long-now)+13*(1-t.new), mostRing) - t.ring)
 		decibels := knobs[0]/100*pick + knobs[2]/100*t.ring
 		if decibels > 0 {
 			decibels = min(decibels, 20) * awake(now)

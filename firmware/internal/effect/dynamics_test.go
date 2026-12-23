@@ -220,6 +220,9 @@ func TestLimiterCeiling(t *testing.T) {
 	if p := 20 * math.Log10(peak(out)); p > -9.99 || p < -10.5 {
 		t.Errorf("it reaches %.2f dB, not -10", p)
 	}
+	if out = play(kind.New(), kind, in, with(kind, map[string]float32{"ceiling": kind.Parameters[1].Max})); 20*math.Log10(peak(out)) > -0.99 {
+		t.Errorf("it reaches %.2f dB, though the pedal ends at -1", 20*math.Log10(peak(out)))
+	}
 	// it says it is late by a frame less than it looks ahead
 	click := make([]float32, 256)
 	click[100] = 0.01
@@ -363,6 +366,101 @@ func TestRest(t *testing.T) {
 		if got := 20 * math.Log10(playing/rest); got < 20 || got < before-10 {
 			t.Errorf("%s: %.1f dB between playing and rest, and %.1f before it", name, got, before)
 		}
+	}
+}
+
+// Strings that beat make no tick: their peaks jump, and the gain does not follow at once.
+func TestSwellOverBeatingStrings(t *testing.T) {
+	kind := Find("swell")
+	in := make([]float32, 4*Rate)
+	for _, frequency := range []float64{110, 125, 140, 155, 170} {
+		for i, v := range sine(frequency, 0.08, len(in)) {
+			in[i] += v
+		}
+	}
+	out := play(kind.New(), kind, in, nil)
+	var high [2]signal.StateVariable
+	for i := range high {
+		high[i].Tune(3000, math.Sqrt2/2)
+	}
+	for i := range out {
+		_, _, v := high[0].Process(out[i])
+		_, _, in[i] = high[1].Process(v)
+	}
+	if got := 20 * math.Log10(peak(in[2*Rate:])/rootMeanSquare(out[2*Rate:])); got > -40 {
+		t.Errorf("it ticks at %.1f dB of the note", got)
+	}
+}
+
+// lineAfterChord plays a chord for a second and then a line of notes, softer by some dB.
+func lineAfterChord(chord bool, softer, every float64) []float32 {
+	out := make([]float32, 5*Rate)
+	if chord {
+		copy(out, strums()[:Rate])
+	}
+	level := float32(math.Pow(10, -softer/20))
+	for at, n := Rate, 0; at < len(out); at, n = at+int(every*Rate), n+1 {
+		note := guitar(1, []float64{110, 164.8, 220, 277.2}[n%4])
+		for i, v := range note[:min(int(every*Rate), len(out)-at)] {
+			out[at+i] += level * v
+		}
+	}
+	return out
+}
+
+// Softer notes after a loud chord get their picks and their bodies as if it had not been.
+func TestTransientAfterLoudChord(t *testing.T) {
+	kind := Find("transient")
+	for _, softer := range []float64{6, 12, 18} {
+		after, alone := lineAfterChord(true, softer, 0.45), lineAfterChord(false, softer, 0.45)
+		first, second := play(kind.New(), kind, after, nil), play(kind.New(), kind, alone, nil)
+		for at := Rate + Rate*45/100; at+Rate/2 < len(after); at += Rate * 45 / 100 {
+			if got := 20 * math.Log10(peak(first[at:at+Rate/30])/peak(after[at:at+Rate/30])); got < 5 {
+				t.Errorf("%v dB softer: the pick at %.2f s gets %.1f dB louder", softer, float64(at)/Rate, got)
+			}
+			body := func(samples []float32) float64 { return rootMeanSquare(samples[at+Rate/10 : at+Rate*4/10]) }
+			if got := 20 * math.Log10(body(first)/body(second)); got < -3 {
+				t.Errorf("%v dB softer: the note at %.2f s is %.1f dB below what it is alone", softer, float64(at)/Rate, got)
+			}
+		}
+	}
+}
+
+// Notes in a fast line keep their bodies.
+func TestCompressorFastNotes(t *testing.T) {
+	kind, in := Find("compressor"), lineAfterChord(false, 3, 0.14)
+	out := play(kind.New(), kind, in, nil)
+	for n := 5; n < 20; n++ {
+		from, to := Rate+int((float64(n)*0.14+0.06)*Rate), Rate+int((float64(n)*0.14+0.13)*Rate)
+		if got := 20 * math.Log10(rootMeanSquare(out[from:to])/rootMeanSquare(in[from:to])); got < -7 {
+			t.Errorf("the body of note %d is at %.1f dB", n, got)
+		}
+	}
+}
+
+// A note through the upward compressor is held down when it is struck and grows as it rings.
+func TestUpwardBlooms(t *testing.T) {
+	kind, in := Find("upward-compressor"), guitar(4, 110)
+	out := play(kind.New(), kind, in, nil)
+	level := func(from, to float64) float64 {
+		return 20 * math.Log10(rootMeanSquare(out[int(from*Rate):int(to*Rate)]))
+	}
+	bloom := level(1.5, 3)
+	if got := bloom - level(0.15, 0.25); got < 6 {
+		t.Errorf("it grows by %.1f dB", got)
+	}
+	if got := bloom - level(0.005, 0.05); got < 6 {
+		t.Errorf("the pick is held down by %.1f dB", got)
+	}
+}
+
+// The gate as it comes shuts out what a high-gain drive makes of the hiss at rest.
+func TestGateBehindDrive(t *testing.T) {
+	kind := Find("noise-gate")
+	in := append(decibelSine(-20, 1), decibelSine(-50.5, 1)...)
+	out := play(kind.New(), kind, in, nil)
+	if got := 20 * math.Log10(rootMeanSquare(out[Rate*13/10:Rate*14/10])/rootMeanSquare(in[Rate*13/10:Rate*14/10])); got > -25 {
+		t.Errorf("0.3 s after the note the hiss is at %.1f dB of itself", got)
 	}
 }
 

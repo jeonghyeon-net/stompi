@@ -39,10 +39,11 @@ type sustainer struct {
 
 func (s *sustainer) gains(gains, left, right, knobs []float32) {
 	attack, release := pace(knobs[1]), pace(knobs[2])
-	hold, short, late := pace(30), pace(30), signal.Log2(knobs[1]/10)
+	hold, short, late := pace(min(30, knobs[2]/10)), pace(30), signal.Log2(knobs[1]/10)
 	// as loud however much it sustains
 	level, even := signal.Gain(knobs[5]), signal.Gain(6.2+knobs[0]*(0.00204*knobs[0]-0.476))
 	push := 0.3 + 3*knobs[0]*knobs[0]/10000
+	breath := 3.2 * max(signal.Log2(knobs[2]/200), 0) // a slow one ducks after a pick
 	for i := range gains {
 		s.pushes[i] = s.push.next(push)
 		// the more it sustains, the harder it sings
@@ -52,8 +53,8 @@ func (s *sustainer) gains(gains, left, right, knobs []float32) {
 		cut := s.cut.next(max(heard-target+most, 0), attack, release)
 		gains[i] = fromDecibels(most - cut)
 		s.blends[i] = 1 - (1-s.dry.next(knobs[4]/100))*s.player.next(left[i], right[i])
-		open, _ := s.pump.next(left[i], right[i], short, 1)
-		s.levels[i], s.evens[i] = s.level.next(level), s.even.next(even)*fromDecibels(2.4*late*open)
+		open, pressed := s.pump.next(left[i], right[i], short, release)
+		s.levels[i], s.evens[i] = s.level.next(level), s.even.next(even)*fromDecibels(2.4*late*open-breath*pressed*(1-open))
 	}
 }
 
