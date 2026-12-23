@@ -77,6 +77,11 @@ func TestKinds(t *testing.T) {
 			if kind.About == "" {
 				t.Error("does not say what it does")
 			}
+			for _, parameter := range kind.Parameters {
+				if parameter.Default < parameter.Min || parameter.Default > parameter.Max {
+					t.Errorf("%s starts at %v, out of its reach", parameter.Name, parameter.Default)
+				}
+			}
 			if kind.Files != "" {
 				t.Skip("plays a file: its own tests load one")
 			}

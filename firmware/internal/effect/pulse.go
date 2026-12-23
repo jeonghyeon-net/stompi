@@ -10,7 +10,7 @@ func init() {
 		switchKnob("shape", "Shape", 1, "sine", "square", "fall", "rise"),
 		secondsKnob("decay", "Decay", 0.5, 10, 4),
 		percentKnob("damping", "Damping", 0, 20),
-		preDelayKnob(0), lowKnob(100), highKnob(8000, 10000), mixKnob(62))
+		preDelayKnob(0), lowKnob(100), highKnob(8000, 8000), mixKnob(62))
 }
 
 // pulse is a long tail that beats in time behind the clean guitar: it opens and shuts
