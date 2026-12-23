@@ -130,7 +130,7 @@ func newMotion() motion {
 // aim takes the knobs at the start of a block and returns the rate.
 func (m *motion) aim(knobs []float32, context *Context) float32 {
 	m.times(knobs[1], knobs[2])
-	m.loud.times(2, 200)
+	m.loud.times(0.5, 200)
 	return sweepTarget(knobs[4], knobs[5], context)
 }
 
@@ -143,7 +143,7 @@ func (m *motion) next(sample float32, knobs []float32, frequency float32) float3
 
 // lifelike returns how much louder or softer a sound becomes that a drive has evened out, so
 // that some of what the hand did comes back: 1 at the level of usual playing.
-func lifelike(level float32) float32 { return signal.Exp2(0.4 * (signal.Log2(level+0.002) + 3.3)) }
+func lifelike(level float32) float32 { return signal.Exp2(0.4 * (signal.Log2(level+0.005) + 3.3)) }
 
 var filterTypes = []string{"low pass", "band pass", "high pass"}
 
