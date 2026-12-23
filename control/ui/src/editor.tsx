@@ -28,7 +28,7 @@ import { Bypassed } from "./pedal";
 import { holding } from "./sorting";
 import { kind, rigState, soundState } from "./state";
 import { choose, coming, duplicate, remove, setPicking } from "./store";
-import { chain, flip, type Hold, knob, limit, stepping, syncing, value } from "./turn";
+import { chain, flip, type Hold, knob, stepping, syncing, value } from "./turn";
 import "./editor.css";
 
 /** The sizes of knobs: the largest that fit are taken. A page that scrolls anyway does not have to save room. */
