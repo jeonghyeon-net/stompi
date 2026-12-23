@@ -28,6 +28,6 @@ var jazzAmplifier = amplifierCircuit{
 		amplifier.back[8].aim(signal.HighShelf, 900, 0.7071, 0.17*(knobs[4]-45)+5*knobs[1])
 		amplifier.presence(10*knobs[1] - 9 + 0.2*(knobs[4]-45))
 		return amplifierSettings{gain: taper(knobs[0], -17, 27), corner: 1500, drive: 2.4, sag: 0.38,
-			depth: 0.8, level: knobs[5] + 0.028*(knobs[4]-45) + 2.2*knobs[1] + levelled(knobs[0], 16.0, -3.8)}
+			depth: 0.8, level: knobs[5] + 0.028*(knobs[4]-45) + 1.2*knobs[1] + levelled(knobs[0], 16.0, -3.8)}
 	},
 }

@@ -18,12 +18,12 @@ func init() {
 var crunchAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 40, high: 16000, up: 1, down: 1.5, cathode: 1, below: 180},
-		{gain: 5, low: 50, high: 12000, up: 1, down: 1.4, cathode: 0.4, below: 120, charge: 2},
-		{gain: 5, low: 40, high: 14000, up: 1, down: 1},
+		{gain: 4.2, low: 50, high: 12000, up: 1, down: 1.4, cathode: 0.4, below: 120, charge: 2},
+		{gain: 4, low: 40, high: 14000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 33e3, 470e-12, 22e-9, 22e-9}, after: 2,
-	sag: 0.01, recover: 0.08, low: 50, high: 2850, resonance: 100, voice: [3]float32{-8.5, -5, 0.5}, middle: 500, trim: -16.8,
-	face: [4]amplifierBell{{130, 0.9, 5}, {810, 1.5, 4}, {2600, 1.3, 4}, {4500, 1.5, 9.5}},
+	sag: 0.01, recover: 0.08, low: 50, high: 3600, resonance: 100, voice: [3]float32{-6, -5, 3}, middle: 420, trim: -16.3,
+	face: [4]amplifierBell{{130, 0.9, 7}, {1050, 1.6, 9}, {2400, 1.3, -1}, {5000, 1.2, 6}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.Bell, 1000, 0.7071, 5)
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])

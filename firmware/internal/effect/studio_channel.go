@@ -28,13 +28,13 @@ func (s *studio) Process(samples, knobs []float32, context *Context) {
 }
 
 // studioTones are the curves of the tone switch: a shelf of the lows, a bell with
-// its frequency and quality, and a shelf of the highs, in dB.
-var studioTones = [...]struct{ low, frequency, quality, bell, high float32 }{
-	{0, 700, 0.5, 0, 0},
-	{9, 700, 0.35, -4, 11},
-	{-2, 550, 0.6, -26, 0},
-	{4, 3000, 0.5, -18, 0},
-	{-20, 1200, 0.5, 4, 3},
+// its frequency and quality, a shelf of the highs, and what makes it as loud, in dB.
+var studioTones = [...]struct{ low, frequency, quality, bell, high, level float32 }{
+	{0, 700, 0.5, 0, 0, 2.8},
+	{9, 700, 0.35, -4, 9, 2.4},
+	{-2, 550, 0.6, -26, 0, 3},
+	{4, 3000, 0.5, -18, 0, 0},
+	{-20, 1200, 0.5, 4, 3, 3.2},
 }
 
 // studioChannel is one tube and a transformer, which the lowest notes fill first:
@@ -53,6 +53,6 @@ var studioChannel = amplifierCircuit{
 		amplifier.back[1].aim(signal.Bell, tone.frequency, tone.quality, tone.bell)
 		amplifier.back[2].aim(signal.HighShelf, 5000, 0.7071, tone.high+0.26*(knobs[4]-50))
 		return amplifierSettings{gain: taper(knobs[0], 2, 34), drive: taper(knobs[2], -8, 26), bias: 0.1,
-			level: knobs[5] + levelled(knobs[0], 8.3, -3.5) + levelled(knobs[2], 11.8, -3.5) + levelled(knobs[3], -0.9, 0.3)}
+			level: knobs[5] + tone.level + levelled(knobs[0], 8.3, -3.5) + levelled(knobs[2], 11.8, -3.5) + levelled(knobs[3], -0.9, 0.3)}
 	},
 }

@@ -34,7 +34,7 @@ func (s *solid) Process(samples, knobs []float32, context *Context) {
 	for i, v := range samples {
 		ahead := s.quick.Next(v)/(s.slow.Next(v)+1e-3) - 1.5 // which no steady note is
 		s.lift += soft * (min(max(ahead, 0), 1.2) - s.lift)
-		samples[i] = v * (1 + s.snap.next(1-knobs[0]/100)*2*s.lift)
+		samples[i] = v * (1 + s.snap.next(min(1-knobs[0]/100, 0.6))*2*s.lift)
 	}
 	s.amplifier.Process(samples, knobs, context)
 }
@@ -47,13 +47,13 @@ var solidAmplifier = amplifierCircuit{
 		{gain: 3, low: 15, high: 20000, up: 2, down: 2},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 56e3, 330e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.01, recover: 0.1, low: 45, high: 10450, resonance: 75, voice: [3]float32{-0.5, 2, 3}, middle: 1330, clean: true, trim: -23.1,
+	sag: 0.01, recover: 0.1, low: 45, high: 10450, resonance: 75, voice: [3]float32{-0.5, 2, 3}, middle: 1330, clean: true, trim: -22.8,
 	face: [4]amplifierBell{{190, 1.1, -2.5}, {560, 1.5, 1.5}, {1400, 1.5, 3.5}, {7300, 1.2, 2.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighShelf, 2500, 0.7071, 14)
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
 		gain := taper(knobs[5], -6, 44)
 		return amplifierSettings{gain: gain, bright: 4 * knobs[1] * gain, corner: 2500, drive: taper(knobs[0], 1, 39), depth: 0.3,
-			level: knobs[6] + 0.056*(knobs[4]-45) + 0.029*(knobs[3]-60) - 4*knobs[1] + levelled(knobs[5], 9.7, -0.3) + levelled(knobs[0], 12.4, -7.4)}
+			level: knobs[6] + 0.056*(knobs[4]-45) + 0.029*(knobs[3]-60) - 4*knobs[1] + levelled(knobs[5], 9.7, -0.3) + levelled(knobs[0], 10.9, -8.0)}
 	},
 }

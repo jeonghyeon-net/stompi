@@ -19,13 +19,13 @@ var blackPanelAmplifier = amplifierCircuit{
 		{gain: 2, low: 60, high: 12000, up: 1, down: 1.3, charge: 1},
 	},
 	stack: &stackParts{250e3, 250e3, 13.6e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.045, recover: 0.18, swell: 0.12, low: 50, high: 2600, resonance: 95, voice: [3]float32{-5.5, -8, -10}, middle: 510, trim: -15.8,
+	sag: 0.045, recover: 0.18, swell: 0.12, low: 50, high: 2600, resonance: 95, voice: [3]float32{-5.5, -8, -10}, middle: 510, trim: -17.4,
 	face: [4]amplifierBell{{120, 1.5, 10}, {780, 1.5, -6.5}, {1600, 1.5, 10}, {3700, 1.5, 5.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(knobs[1], 50, knobs[2])
 		amplifier.loosen(0.045 * (knobs[3] - 45))
-		gain := taper(knobs[0], -14, 28)
+		gain := taper(knobs[0], -10, 28)
 		return amplifierSettings{gain: gain, bright: gain * max(1-knobs[0]/64, 0), corner: 1500, drive: 1.4,
-			bias: 0.15, sag: 0.8 * sagging(knobs[3]), depth: 0.5 + 0.007*knobs[3], level: knobs[4] + 0.028*(knobs[2]-55) - 0.02*(knobs[3]-45) + levelled(knobs[0], 16.8, -7.6)}
+			bias: 0.15, sag: 0.8 * sagging(knobs[3]), depth: 0.5 + 0.007*knobs[3], level: knobs[4] + 0.028*(knobs[2]-55) - 0.02*(knobs[3]-45) + levelled(knobs[0], 12.2, -6.3)}
 	},
 }
