@@ -64,6 +64,16 @@ func (r *Rig) followUsual(arrival arrival, trigger trigger, before sound, last *
 		}
 		return nil
 	}
+	if number < 64 && number >= 32 {
+		coarse := trigger
+		coarse.number -= 32
+		if main := r.lastOf(coarse); main.source == arrival.source && arrival.at.Sub(main.at) < together {
+			return nil // the position of the same pedal, more finely
+		}
+	}
+	if number == 0 || number == 32 || number == 6 || number == 38 || number >= 98 && number <= 101 || number >= 120 {
+		return nil // banks, settings and modes of an instrument, which no foot sends
+	}
 	if last.moves && !before.moves {
 		// it was no switch, whatever its first message did
 		if err := r.step(arrival, &proto.Target{}, false, true); err != nil {

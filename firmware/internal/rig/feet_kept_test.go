@@ -278,7 +278,7 @@ func TestVolumeStays(t *testing.T) {
 // A pedal on a number that nobody knows may look like a switch at first. What that did is
 // undone, and it does not happen again.
 func TestUnknownPedal(t *testing.T) {
-	for _, number := range []byte{0, 1, 12, 16, 50} {
+	for _, number := range []byte{1, 12, 16, 50} {
 		for _, bypassed := range []bool{false, true} {
 			rig, _, pedal := board(t, "level")
 			pedal.bypassed = bypassed
