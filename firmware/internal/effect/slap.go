@@ -13,7 +13,7 @@ func init() {
 		}})
 }
 
-// slap presses the lows and the highs apart at 250 Hz, so that a thumb on the
+// slap presses the lows and the highs apart at 320 Hz, so that a thumb on the
 // string does not duck the note under it, up to 15:1 and 5:1, and plays both
 // through a clean amp.
 type slap struct {
@@ -29,8 +29,8 @@ var slapAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 5, high: 22000, up: 1, down: 1.5},
 	},
-	sag: 0.005, recover: 0.05, low: 160, high: 10400, resonance: 50, trim: -17.8,
-	face: [4]speakerBell{{95, 2.1, 14}, {288, 2.1, -3}, {809, 1.9, -9}, {2939, 0.6, 3}},
+	sag: 0.005, recover: 0.05, low: 131, high: 10950, resonance: 50, trim: -18.8,
+	face: [4]speakerBell{{96, 2.1, 14}, {825, 1.2, -7.5}, {1511, 2.1, 4.5}, {3790, 1.3, 4}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		// the shape in full: 12 dB up at 50 Hz and 4 kHz, and 18 down at 400 Hz
 		shape := knobs[1] / 100
@@ -38,15 +38,15 @@ var slapAmplifier = amplifierCircuit{
 		amplifier.back[0].aim(signal.LowShelf, 150, 0.7071, 0.3*(knobs[4]-50))
 		amplifier.back[1].aim(signal.Bell, 400, 0.5, -18*shape+0.3*(knobs[5]-50))
 		amplifier.back[2].aim(signal.Bell, 4000, 0.5, 13*shape+0.24*(knobs[6]-50))
-		return amplifierSettings{gain: taper(knobs[0], -4, 36), drive: 1.5, bias: 0.1, sag: 0.1, depth: 0.3, level: knobs[7] + levelled(knobs[0], 12.7, -2.6)}
+		return amplifierSettings{gain: taper(knobs[0], -4, 36), drive: 1.5, bias: 0.1, sag: 0.1, depth: 0.3, level: knobs[7] + levelled(knobs[0], 12.7, -2.7)}
 	},
 }
 
 func (s *slap) Process(samples, knobs []float32, context *Context) {
-	if s.at.aim(250) {
+	if s.at.aim(320) {
 		s.tune()
 	}
-	attack, release, quick := pace(3), pace(200), pace(1)
+	attack, release, quick := pace(3), pace(100), pace(1)
 	for i, v := range samples {
 		low, high := s.parts(v)
 		samples[i] = pressed(low, &s.low, s.lowest.next(knobs[2]/100*(14.0/15)), attack, release) +

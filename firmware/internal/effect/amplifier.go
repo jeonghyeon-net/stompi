@@ -218,7 +218,7 @@ func tubeCurve(sample, before, rootBefore, up, down float32) (mean, root float32
 		bend = up
 	}
 	root = float32(math.Sqrt(float64(1 + bend*sample*sample)))
-	if (sample > 0) == (before > 0) {
+	if sample*before >= 0 { // also when both are too small to tell apart
 		return (sample + before) / (root + rootBefore), root
 	}
 	return (sample*sample/(root+1) - before*before/(rootBefore+1)) / (sample - before), root
