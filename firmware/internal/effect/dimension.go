@@ -18,7 +18,7 @@ func init() {
 // dimensions are what the four buttons do: the rate, the delay of the first voice and
 // how far it swings in ms, how loud the third and the fourth voice are, and the level of all.
 var dimensions = [4][5]float32{
-	{0.35, 6, 3.1, 0, 0.88}, {0.5, 8, 4, 0.8, 0.68}, {0.45, 11, 5.5, 1, 0.62}, {0.7, 17, 6.5, 1, 0.62},
+	{0.35, 6, 3.1, 0, 0.82}, {0.5, 8, 4, 0.8, 0.64}, {0.45, 11, 5.5, 1, 0.58}, {0.7, 17, 6.5, 1, 0.58},
 }
 
 // dimension widens the sound without a sweep that one can hear: a triangle holds each voice

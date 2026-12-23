@@ -14,7 +14,7 @@ func init() {
 			sweepRate(0.05, 10, 1.4),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 60),
-			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 5, Log: true},
+			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 7, Log: true},
 			toneKnob(12000),
 			lowCutKnob(25),
 			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 50},
@@ -67,7 +67,7 @@ func (c *chorus) ProcessStereo(left, right, knobs []float32, context *Context) {
 		one := max(1-smoothed[7]/30, 0)
 		back := smoothed[6] / 125 * (1.1 + 0.15*one)
 		level := 1 - min(1.5*smoothed[8]/100, 1)*(1-0.85*float32(math.Sqrt(float64(1-back*back))))
-		dry, wet = level*dry, level*wet*(1.1-0.17*one)
+		dry, wet = level*dry, level*wet*(1-0.15*one)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &c.sides[s]
 			delay := delay * (1 + float32(s)*smoothed[7]/100)
@@ -88,7 +88,7 @@ func (c *chorus) ProcessStereo(left, right, knobs []float32, context *Context) {
 				y, _ := side.low.Process(side.line.Read(side.at[0].next()) + 0.9*side.line.Read(side.at[1].next()))
 				side.line.Write(high + side.feedback.next()*signal.Tanh(side.block.Process(y)))
 				_, sparkle := side.bright.Process(y)
-				samples[i] = low + side.mix.next(high, y+0.3*sparkle)
+				samples[i] = low + side.mix.next(high, y+0.8*sparkle)
 			}
 		}
 		left, right = left[count:], right[count:]

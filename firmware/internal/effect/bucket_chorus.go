@@ -78,7 +78,7 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 			voice, level := 1+spread*(1-3.4*float32(s)), 1.12-0.3*spread
 			side.mix.to((1-smoothed[3])*(0.7+spread*(0.9*float32(s)-0.5)), (0.95+0.4*smoothed[3])*voice, count)
 			side.lows.to(1-smoothed[3], count)
-			side.dark.Tune(min(smoothed[5]*signal.Exp2(smoothed[4]/15), 20000))
+			side.dark.Tune(min(0.7*smoothed[5]*signal.Exp2(smoothed[4]/9), 20000))
 			var doubled [2 * span]float32
 			for i, v := range samples {
 				samples[i] = v * side.preamp.dry.next()
