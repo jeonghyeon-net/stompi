@@ -6,14 +6,13 @@ import { Icon } from "./icons";
 import { joining, setJoining } from "./layers";
 import { Away, ask, Link, Missing, PedalSheet, Row, Switch } from "./parts";
 import { power } from "./power";
-import { Problem } from "./problems";
+import { Problem, reason } from "./problems";
 import { Name, others, Strayed } from "./several";
 import {
   act,
   ahead,
   debug,
   identityState,
-  reason,
   rigState,
   say,
   sound,
