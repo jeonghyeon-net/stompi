@@ -656,9 +656,11 @@ func (x *SetScenesRequest) GetScenes() []*SceneFrom {
 }
 
 type SceneFrom struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	From          uint32                 `protobuf:"varint,1,opt,name=from,proto3" json:"from,omitempty"` // the place that it had; the second one from the same place is a copy
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The place that it had. Of several from there the one that keeps the name is the scene
+	// itself, or else the first, and the others are copies.
+	From          uint32 `protobuf:"varint,1,opt,name=from,proto3" json:"from,omitempty"`
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -717,6 +719,8 @@ type Stage struct {
 	Switches      []*Switch              `protobuf:"bytes,5,rep,name=switches,proto3" json:"switches,omitempty"` // from the left
 	Bank          uint32                 `protobuf:"varint,6,opt,name=bank,proto3" json:"bank,omitempty"`        // that the switches have in the mode for presets
 	Tuner         bool                   `protobuf:"varint,7,opt,name=tuner,proto3" json:"tuner,omitempty"`      // a foot turned it on
+	Volume        float32                `protobuf:"fixed32,8,opt,name=volume,proto3" json:"volume,omitempty"`   // by foot, from 0, where nothing is heard, to 1
+	Waits         bool                   `protobuf:"varint,9,opt,name=waits,proto3" json:"waits,omitempty"`      // an expression pedal shall move the volume, and does once it passes where that is
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -796,6 +800,20 @@ func (x *Stage) GetBank() uint32 {
 func (x *Stage) GetTuner() bool {
 	if x != nil {
 		return x.Tuner
+	}
+	return false
+}
+
+func (x *Stage) GetVolume() float32 {
+	if x != nil {
+		return x.Volume
+	}
+	return 0
+}
+
+func (x *Stage) GetWaits() bool {
+	if x != nil {
+		return x.Waits
 	}
 	return false
 }
@@ -1558,7 +1576,7 @@ const file_controllers_proto_rawDesc = "" +
 	"\x06scenes\x18\x01 \x03(\v2\x11.stompi.SceneFromR\x06scenes\"3\n" +
 	"\tSceneFrom\x12\x12\n" +
 	"\x04from\x18\x01 \x01(\rR\x04from\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xd1\x01\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xff\x01\n" +
 	"\x05Stage\x12 \n" +
 	"\x04mode\x18\x01 \x01(\x0e2\f.stompi.ModeR\x04mode\x12\x16\n" +
 	"\x06scenes\x18\x02 \x03(\tR\x06scenes\x12\x14\n" +
@@ -1566,7 +1584,9 @@ const file_controllers_proto_rawDesc = "" +
 	"\x05knobs\x18\x04 \x03(\v2\f.stompi.KnobR\x05knobs\x12*\n" +
 	"\bswitches\x18\x05 \x03(\v2\x0e.stompi.SwitchR\bswitches\x12\x12\n" +
 	"\x04bank\x18\x06 \x01(\rR\x04bank\x12\x14\n" +
-	"\x05tuner\x18\a \x01(\bR\x05tuner\"2\n" +
+	"\x05tuner\x18\a \x01(\bR\x05tuner\x12\x16\n" +
+	"\x06volume\x18\b \x01(\x02R\x06volume\x12\x14\n" +
+	"\x05waits\x18\t \x01(\bR\x05waits\"2\n" +
 	"\x04Knob\x12\x14\n" +
 	"\x05block\x18\x01 \x01(\rR\x05block\x12\x14\n" +
 	"\x05place\x18\x02 \x01(\rR\x05place\"T\n" +

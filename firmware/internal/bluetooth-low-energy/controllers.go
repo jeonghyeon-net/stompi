@@ -46,20 +46,25 @@ type link interface {
 
 const (
 	// together is how many controllers are connected at once. The chip has room for four
-	// connections, and phones need the others.
+	// connections, and the phones need two: one speaks with the pedal, and another one may
+	// ask for its turn.
 	together = 2
 	look     = 5 * time.Second // for them, and then rest as long, since phones wait meanwhile
 	reach    = 10 * time.Second
+	// searching is how long an app can look for new ones at a time, since its phone may be in a
+	// pocket meanwhile.
+	searching = 5 * time.Minute
 )
 
 // controllers stays connected to those the player wants, which may be switched off for a
 // while, and finds new ones.
 type controllers struct {
-	radio    radio
-	database *kv.DB
-	rig      Rig
-	pairing  *atomic.Bool // lets the next new one in
-	rest     time.Duration
+	radio     radio
+	database  *kv.DB
+	rig       Rig
+	pairing   *atomic.Bool // lets the next new one in
+	rest      time.Duration
+	searching time.Duration
 
 	wake chan struct{}
 
@@ -81,7 +86,7 @@ type sighting struct {
 }
 
 func newControllers(radio radio, database *kv.DB, rig Rig, pairing *atomic.Bool) *controllers {
-	controllers := &controllers{radio: radio, database: database, rig: rig, pairing: pairing, rest: look, wake: make(chan struct{}, 1),
+	controllers := &controllers{radio: radio, database: database, rig: rig, pairing: pairing, rest: look, searching: searching, wake: make(chan struct{}, 1),
 		links: map[string]link{}, sightings: map[string]*sighting{}}
 	kept := &proto.Controls{}
 	if data, err := database.Get("controllers"); err == nil {
@@ -275,6 +280,7 @@ func (c *controllers) Find(context context.Context, found func([]*proto.Found) e
 	c.finders++
 	c.mutex.Unlock()
 	c.hurry()
+	end := time.After(c.searching)
 	defer func() {
 		c.mutex.Lock()
 		defer c.mutex.Unlock()
@@ -292,6 +298,8 @@ func (c *controllers) Find(context context.Context, found func([]*proto.Found) e
 		}
 		select {
 		case <-context.Done():
+			return nil
+		case <-end:
 			return nil
 		case <-time.After(time.Second):
 		}

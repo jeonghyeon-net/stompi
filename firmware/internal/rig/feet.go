@@ -56,9 +56,11 @@ func newFeet() feet {
 type treadle struct {
 	position atomic.Uint32 // from 0 at the heel to 1, float32 bits
 	known    atomic.Bool   // it has moved
+	lifted   atomic.Bool   // the foot has left the heel
 	source   string
 	first    float32
 	came     bool // first is there
+	used     bool // it has moved something
 }
 
 // courses is what the messages and the expression pedals lead to, ready for use.
@@ -145,11 +147,16 @@ func (r *Rig) follow(arrival arrival) error {
 		return nil
 	}
 	last := &r.heard[trigger.sort][trigger.number]
+	held := !last.moves && r.holds(arrival.source, trigger)
 	if last.source != arrival.source {
-		if arrival.at.Sub(last.at) < echo {
+		switch mine := (sound{source: arrival.source, value: none}); {
+		case arrival.at.Sub(last.at) >= echo:
+			*last = mine
+		case held: // the foot goes from the switch of this controller, whatever another one sends
+			last = &mine
+		default:
 			return nil
 		}
-		*last = sound{source: arrival.source, value: none}
 	}
 	before := *last
 	inside := func(value uint32) bool { return value > 0 && value < 127 }
@@ -158,7 +165,7 @@ func (r *Rig) follow(arrival arrival) error {
 	if trigger.value >= 64 {
 		last.strong = trigger.value
 	}
-	if learner := r.learner.Load(); learner != nil {
+	if learner := r.learner.Load(); learner != nil && !held {
 		learner.hear(arrival.source, trigger, arrival.at)
 		return nil
 	}
@@ -220,11 +227,23 @@ func (r *Rig) followLearned(arrival arrival, trigger trigger, all []learned) err
 	return nil
 }
 
+// holds reports whether a foot is on the switch of a controller that sends this message.
+func (r *Rig) holds(source string, trigger trigger) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.heldBy(source, trigger) >= 0
+}
+
+func (r *Rig) heldBy(source string, trigger trigger) int {
+	trigger.value = 0
+	return slices.IndexFunc(r.pressed, func(held press) bool { return held.source == source && held.from == trigger })
+}
+
 // moveTo is where an expression pedal goes. It counts once it has moved: a pedal that
 // was only plugged in changes nothing. A little at each end is the end, as few pedals
-// quite reach it.
+// quite reach it. At the heel it trembles, so the foot leaves that only further on.
 func (r *Rig) moveTo(number int, source string, position float32) {
-	const end = 0.02
+	const end, away = 0.02, 0.05
 	treadle := &r.treadles[number]
 	treadle.source = source
 	if !treadle.known.Load() {
@@ -235,36 +254,52 @@ func (r *Rig) moveTo(number int, source string, position float32) {
 			return
 		}
 	}
-	treadle.position.Store(math.Float32bits(min(max((position-end)/(1-2*end), 0), 1)))
+	if position <= end || position > away {
+		treadle.lifted.Store(position > away)
+	}
+	before, now := float32frombits(&treadle.position), min(max((position-end)/(1-2*end), 0), 1)
+	treadle.position.Store(math.Float32bits(now))
+	if course := &r.courses.Load().pedals[number]; !course.volume() {
+		treadle.used = treadle.used || len(course.moves) > 0
+	} else if int(r.mover.Load()) != number+1 && r.reaches(course, treadle, position, before, now) {
+		r.mover.Store(int32(number + 1))
+		treadle.used = true
+	}
 	treadle.known.Store(true)
 	r.drive(number)
 	r.show()
 }
 
-// drive moves what an expression pedal is bound to to where the pedal is.
+// drive moves what an expression pedal is bound to to where the pedal is. The volume only
+// follows once the pedal has reached it.
 func (r *Rig) drive(number int) {
 	treadle, course := &r.treadles[number], &r.courses.Load().pedals[number]
 	if !treadle.known.Load() {
 		return
 	}
 	position := math.Float32frombits(treadle.position.Load())
-	bent := float32(math.Pow(float64(position), math.Exp2(course.curve)))
+	bent := course.bend(position)
 	for _, move := range course.moves {
 		from, to := move.target.From, move.target.To
 		switch move.target.Action {
 		case proto.Target_BLOCK: // such as a wah that goes on as the foot leaves the heel
 			value := from
-			if position > 0 {
+			if treadle.lifted.Load() {
 				value = to
 			}
 			move.slot.Switch(value >= 0.5)
 		case proto.Target_KNOB:
 			move.slot.Move(int(move.target.Knob), between(move.slot.Kind.Parameters[move.target.Knob], from, to, bent), course.takes)
 		case proto.Target_VOLUME:
-			r.mover.Store(int32(number + 1))
-			r.setVolume(from+bent*(to-from), course.takes)
+			if int(r.mover.Load()) == number+1 {
+				r.setVolume(from+bent*(to-from), course.takes)
+			}
 		}
 	}
+}
+
+func (c *course) bend(position float32) float32 {
+	return float32(math.Pow(float64(position), math.Exp2(c.curve)))
 }
 
 // between is a place on the way of a knob.
@@ -328,12 +363,12 @@ func (r *Rig) sync(change func(*proto.RigState)) {
 
 // tell changes the state, with what the feet have before them.
 func (r *Rig) tell(change func(*proto.RigState)) {
+	r.direct()
+	r.freeVolume()
 	r.state.Change(func(state *proto.RigState) {
 		change(state)
 		state.Stage, state.Bindings, state.Controls = r.stage(state), &proto.Bindings{Bindings: r.bindings}, r.settings()
 	})
-	r.direct()
-	r.freeVolume()
 }
 
 // direct works out what the messages and the expression pedals lead to.
@@ -376,7 +411,7 @@ func (r *Rig) release(source string) {
 	for number := range r.treadles {
 		if treadle := &r.treadles[number]; treadle.source == source {
 			treadle.known.Store(false)
-			treadle.came = false
+			treadle.came, treadle.used = false, false
 		}
 	}
 	for sort := range r.heard {

@@ -102,10 +102,10 @@ func (s *Slot) Move(index int, value float32, takes time.Duration) {
 	}
 	parameter := s.Kind.Parameters[index]
 	if parameter.Choices != nil {
-		value, takes = float32(math.Round(float64(value))), 0
+		takes = 0
 	}
 	s.times[index].Store(uint32(takes * Rate / time.Second))
-	s.parameters[index].Store(math.Float32bits(min(max(value, parameter.Min), parameter.Max)))
+	s.parameters[index].Store(math.Float32bits(parameter.Fit(value)))
 }
 
 func (s *Slot) Get(index int) float32 { return math.Float32frombits(s.parameters[index].Load()) }

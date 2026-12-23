@@ -37,7 +37,7 @@ func (b *Bluetooth) Start(database *kv.DB, identity *identity.Identity, handler 
 		return err
 	}
 	b.adapter = adapter
-	b.controllers = newControllers(chip{adapter}, database, rig, &b.newController)
+	b.controllers = newControllers(antenna{adapter}, database, rig, &b.newController)
 	if err := b.phones(handler); err != nil {
 		return err
 	}

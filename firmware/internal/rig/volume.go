@@ -24,12 +24,45 @@ func (r *Rig) setVolume(volume float32, takes time.Duration) {
 
 func isVolume(target *proto.Target) bool { return target.Action == proto.Target_VOLUME }
 
+func (c *course) volume() bool {
+	return slices.ContainsFunc(c.moves, func(move move) bool { return isVolume(move.target) })
+}
+
+// reaches reports whether an expression pedal gets hold of the volume as it moves. One that
+// moved a wah until now may stand at its heel when a preset comes in which it is the volume:
+// nothing may be silent then. So the volume stays until the pedal passes where that is, or
+// comes close, as few pedals quite reach their toe. A new pedal only has to move as no
+// pedal at rest does.
+func (r *Rig) reaches(course *course, treadle *treadle, position, before, now float32) bool {
+	const close, moved = 0.1, 0.06
+	if !treadle.used {
+		return max(position-treadle.first, treadle.first-position) >= moved
+	}
+	for _, move := range course.moves {
+		if !isVolume(move.target) {
+			continue
+		}
+		from, to := move.target.From, move.target.To
+		there := min(max(float32frombits(&r.volume), min(from, to)), max(from, to))
+		was, is := from+course.bend(before)*(to-from)-there, from+course.bend(now)*(to-from)-there
+		return max(is, -is) <= close || was*is < 0
+	}
+	return false
+}
+
+// waits reports whether an expression pedal has yet to reach the volume that it shall move.
+func (r *Rig) waits() bool {
+	for number, course := range r.courses.Load().pedals {
+		if course.volume() && r.treadles[number].known.Load() && int(r.mover.Load()) != number+1 {
+			return true
+		}
+	}
+	return false
+}
+
 // freeVolume brings the volume back when nothing moves it any more, such as after another
 // preset, or another binding for the pedal that had it.
 func (r *Rig) freeVolume() {
-	if float32frombits(&r.volume) == 1 {
-		return
-	}
 	switch mover := int(r.mover.Load()); mover {
 	case 0:
 		return
@@ -43,13 +76,14 @@ func (r *Rig) freeVolume() {
 			}
 		}
 	default:
-		moves := r.courses.Load().pedals[mover-1].moves
-		if (r.treadles[mover-1].known.Load() || !r.missed.IsZero()) && slices.ContainsFunc(moves, func(move move) bool { return isVolume(move.target) }) {
+		if (r.treadles[mover-1].known.Load() || !r.missed.IsZero()) && r.courses.Load().pedals[mover-1].volume() {
 			return
 		}
 	}
 	r.mover.Store(0)
-	r.setVolume(1, rising)
+	if float32frombits(&r.volume) != 1 {
+		r.setVolume(1, rising)
+	}
 }
 
 // missMover waits for a controller that is gone if it moved the volume.

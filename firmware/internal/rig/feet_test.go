@@ -510,8 +510,8 @@ func TestExpression(t *testing.T) {
 	if value := rig.chain.Slot(1).Get(0); math.Abs(float64(value-6)) > 0.3 {
 		t.Errorf("the scene moved the pedal's knob to %v", value)
 	}
-	presets(t, rig, 3) // which has no treadle: the pedal is the volume
-	if math.Abs(float64(volume(rig)-0.5)) > 0.01 {
+	presets(t, rig, 3) // which has no treadle: the pedal is the volume, once it gets there
+	if volume(rig) != 1 {
 		t.Errorf("with another preset the volume is %v", volume(rig))
 	}
 	// the app is told, though not at every step
@@ -707,6 +707,10 @@ func TestLearn(t *testing.T) {
 	leave()
 	if err := rig.learn(gone, func(*proto.Learning) error { return nil }, time.Second); err != nil || rig.learner.Load() != nil {
 		t.Errorf("the phone left: %v", err)
+	}
+	// and so does one that is in a pocket
+	if err := rig.learn(background, func(*proto.Learning) error { return nil }, time.Millisecond); err != nil || rig.learner.Load() != nil {
+		t.Errorf("nothing came: %v", err)
 	}
 	for _, wrong := range []*proto.Controls{{Switches: 11}, {Channel: 17}, {Controls: []*proto.Control{{}}},
 		{Controls: []*proto.Control{{Triggers: []*proto.Trigger{{Number: 200}}, Target: target(proto.Target_TAP, 0)}}},

@@ -212,6 +212,11 @@ func TestControllers(t *testing.T) {
 	if err := <-ended; err != nil {
 		t.Error(err)
 	}
+	// a phone that was left alone does not have the pedal search for ever
+	controllers.searching = 20 * time.Millisecond
+	if err := controllers.Find(context.Background(), func([]*proto.Found) error { return nil }); err != nil || controllers.wanted() {
+		t.Errorf("it still searches, %v", err)
+	}
 	if err := controllers.Keep(&proto.Controller{Id: one.address.String(), Name: "One"}); err != nil {
 		t.Fatal(err)
 	}

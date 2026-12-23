@@ -12,6 +12,9 @@ import (
 const (
 	// silence is how long nothing comes until a press or a movement is over.
 	silence = time.Second
+	// attention is after how many of them the pedal stops listening. The phone of an app that
+	// learns may be in a pocket, and meanwhile the switches do nothing.
+	attention = 120
 	// together is how far apart the messages of one press are.
 	together = 30 * time.Millisecond
 	// shown is how often the app hears of a message.
@@ -47,6 +50,8 @@ func (r *Rig) learn(context context.Context, send func(*proto.Learning) error, s
 	defer told.Stop()
 	over := time.NewTimer(silence)
 	defer over.Stop()
+	end := time.NewTimer(attention * silence)
+	defer end.Stop()
 	for {
 		if changed {
 			if err := send(r.progress(lesson)); err != nil || lesson.step == proto.Learning_DONE {
@@ -57,7 +62,10 @@ func (r *Rig) learn(context context.Context, send func(*proto.Learning) error, s
 		select {
 		case <-context.Done():
 			return nil
+		case <-end.C:
+			return nil
 		case heard := <-mine.heard:
+			end.Reset(attention * silence)
 			if lesson.hear(heard) {
 				over.Reset(silence)
 			}

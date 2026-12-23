@@ -42,7 +42,7 @@ func (r *Rig) step(arrival arrival, target *proto.Target, down, holds bool) erro
 		now.number = int(target.Number)
 		now.deed = r.does(now.number)
 	}
-	switch at := slices.IndexFunc(r.pressed, func(held press) bool { return held.source == now.source && held.from == now.from }); {
+	switch at := r.heldBy(now.source, from); {
 	case !holds:
 		now.momentary = false
 		return r.act(now.deed, true)

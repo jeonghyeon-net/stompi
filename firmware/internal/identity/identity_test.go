@@ -119,7 +119,7 @@ func TestCopiedCard(t *testing.T) {
 	original := card(t.TempDir())
 	database := original.open(t)
 	before := start(t, database, first)
-	for key, value := range map[string]string{"key": "secret", "name": "Stage", "phone/anna": "", "controller": "feet",
+	for key, value := range map[string]string{"key": "secret", "name": "Stage", "phone/anna": "", "controller": "feet", "controllers": "more feet",
 		"downloaded": "v1", "preset/1": "Crunch", "sound": "loud", "wifi": "home"} {
 		put(t, database, key, []byte(value))
 	}
@@ -131,7 +131,7 @@ func TestCopiedCard(t *testing.T) {
 		t.Errorf("the copy is still %v", copied)
 	}
 	now := content(t, database)
-	for _, key := range []string{"key", "name", "phone/anna", "controller", "downloaded"} {
+	for _, key := range []string{"key", "name", "phone/anna", "controller", "controllers", "downloaded"} {
 		if _, there := now[key]; there {
 			t.Errorf("the copy has the other pedal's %s", key)
 		}

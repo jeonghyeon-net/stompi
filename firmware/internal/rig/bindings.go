@@ -88,7 +88,8 @@ func (r *Rig) does(number int) deed {
 
 // stage is what the feet have before them.
 func (r *Rig) stage(state *proto.RigState) *proto.Stage {
-	stage := &proto.Stage{Mode: r.mode, Scene: uint32(r.scene), Knobs: r.knobs, Bank: uint32(r.bank), Tuner: r.tuning}
+	stage := &proto.Stage{Mode: r.mode, Scene: uint32(r.scene), Knobs: r.knobs, Bank: uint32(r.bank), Tuner: r.tuning,
+		Volume: float32frombits(&r.volume), Waits: r.waits()}
 	for _, scene := range r.kept {
 		stage.Scenes = append(stage.Scenes, scene.Name)
 	}

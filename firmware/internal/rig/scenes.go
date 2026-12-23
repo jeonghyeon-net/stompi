@@ -176,9 +176,10 @@ func (r *Rig) choose(scene int) error {
 // is, it is in all scenes.
 func (r *Rig) part() {
 	for _, slot := range r.chain.Slots {
+		_, values := r.standing(slot)
 		for i, parameter := range slot.Kind.Parameters {
 			place := uint32(i)
-			if mayDiffer(parameter) && slot.Get(i) != r.edited[slot.ID][i] && r.knob(slot.ID, place) < 0 && !r.treads(slot.ID, place) {
+			if mayDiffer(parameter) && values[i] != r.edited[slot.ID][i] && r.knob(slot.ID, place) < 0 && !r.treads(slot.ID, place) {
 				r.differ(slot.ID, place)
 			}
 		}
@@ -189,16 +190,38 @@ func (r *Rig) part() {
 func (r *Rig) sounding(name string) *proto.Scene {
 	scene := &proto.Scene{Name: name, Values: slices.Clone(r.kept[r.scene].Values)}
 	for _, slot := range r.chain.Slots {
-		if !slot.On() {
+		on, values := r.standing(slot)
+		if !on {
 			scene.Off = append(scene.Off, slot.ID)
 		}
-	}
-	for i, knob := range r.knobs {
-		if slot := r.chain.Slot(knob.Block); slot != nil {
-			scene.Values[i] = slot.Get(int(knob.Place))
+		for i, knob := range r.knobs {
+			if knob.Block == slot.ID {
+				scene.Values[i] = values[knob.Place]
+			}
 		}
 	}
 	return scene
+}
+
+// standing is whether a slot is on and where its knobs are, as it will be when no foot
+// holds a switch any more.
+func (r *Rig) standing(slot *effect.Slot) (on bool, all []float32) {
+	on, all = slot.On(), values(slot)
+	r.eachHeld(func(held *press) {
+		if !held.momentary || held.chosen != r.chosen {
+			return
+		}
+		for _, target := range held.targets {
+			switch {
+			case target.Block != slot.ID || !ofBlock(target):
+			case target.Action == proto.Target_BLOCK:
+				on = target.From >= 0.5
+			case int(target.Knob) < len(all):
+				all[target.Knob] = slot.Kind.Parameters[target.Knob].Fit(target.From)
+			}
+		}
+	})
+	return on, all
 }
 
 // values are where the knobs of a slot are.
@@ -216,45 +239,88 @@ func (r *Rig) SetScenes(_ context.Context, request *proto.SetScenesRequest) (*em
 	if len(request.Scenes) == 0 || len(request.Scenes) > mostScenes {
 		return service.Answer(fmt.Errorf("a preset has 1 to %d scenes", mostScenes))
 	}
-	var all []*proto.Scene
-	playing, used := -1, map[uint32]bool{}
-	for _, wanted := range request.Scenes {
-		if used[wanted.From] && int(wanted.From) == r.scene {
-			r.part()
-			break
-		}
-		used[wanted.From] = true
+	places, copied := make([]int, len(r.kept)), false // of the scenes that are there, or -1
+	for from := range places {
+		places[from] = r.place(request.Scenes, from)
 	}
-	clear(used)
 	for i, wanted := range request.Scenes {
 		if int(wanted.From) >= len(r.kept) {
 			return service.Answer(errors.New("no such scene"))
 		}
+		copied = copied || int(wanted.From) == r.scene && places[r.scene] != i
+	}
+	if copied {
+		r.part()
+	}
+	var all []*proto.Scene
+	for i, wanted := range request.Scenes {
 		scene := protobuf.CloneOf(r.kept[wanted.From])
-		if int(wanted.From) == r.scene {
-			if used[wanted.From] { // a copy of what is heard
-				scene = r.sounding("")
-			} else {
-				playing = i
-			}
+		if int(wanted.From) == r.scene && places[r.scene] != i { // a copy of what is heard
+			scene = r.sounding("")
 		}
-		used[wanted.From] = true
-		scene.Name = cmp.Or(wanted.Name, fmt.Sprintf("Scene %d", i+1))
+		scene.Name = sceneName(wanted, i)
 		all = append(all, scene)
 	}
+	playing, before := places[r.scene], places[r.previous]
 	next := min(r.scene, len(all)-1)
 	r.kept, r.scene = all, max(playing, 0)
+	r.bindings = slices.Clone(r.bindings)
+	for i, binding := range r.bindings {
+		r.bindings[i] = protobuf.CloneOf(binding)
+		r.bindings[i].Targets = withScenes(binding.Targets, places)
+	}
+	r.bindings = slices.DeleteFunc(r.bindings, func(binding *proto.Binding) bool { return len(binding.Targets) == 0 })
+	r.eachHeld(func(held *press) { held.targets = withScenes(held.targets, places) })
 	if playing < 0 {
 		if err := r.choose(next); err != nil {
 			return service.Answer(err)
 		}
 	}
-	r.previous = r.scene
+	if r.previous = before; before < 0 {
+		r.previous = r.scene
+	}
 	for len(all) == 1 && len(r.knobs) > 0 {
 		r.share(0)
 	}
 	r.sync(func(state *proto.RigState) { state.Changed = true })
 	return service.Answer(nil)
+}
+
+func sceneName(wanted *proto.SceneFrom, place int) string {
+	return cmp.Or(wanted.Name, fmt.Sprintf("Scene %d", place+1))
+}
+
+// place is where a scene goes, or -1 when it is not wanted any more. The one that keeps the
+// name is the scene, and the others from there are copies.
+func (r *Rig) place(all []*proto.SceneFrom, from int) (place int) {
+	place = -1
+	for i, wanted := range all {
+		if int(wanted.From) != from {
+			continue
+		}
+		if sceneName(wanted, i) == r.kept[from].Name {
+			return i
+		}
+		if place < 0 {
+			place = i
+		}
+	}
+	return place
+}
+
+// withScenes are targets with the new places of the scenes, without those that are gone.
+func withScenes(targets []*proto.Target, places []int) (all []*proto.Target) {
+	for _, target := range targets {
+		if number := int(target.Number); target.Action == proto.Target_CHOOSE_SCENE && number < len(places) {
+			if places[number] < 0 {
+				continue
+			}
+			target = protobuf.CloneOf(target)
+			target.Number = uint32(places[number])
+		}
+		all = append(all, target)
+	}
+	return all
 }
 
 // pack makes a preset of what is heard in the scene that plays, and of the others. Its
@@ -264,7 +330,7 @@ func (r *Rig) pack() *proto.Preset {
 		r.part()
 	}
 	for _, slot := range r.chain.Slots {
-		r.edited[slot.ID] = values(slot)
+		_, r.edited[slot.ID] = r.standing(slot)
 	}
 	r.kept[r.scene] = r.sounding(r.kept[r.scene].Name)
 	now := r.state.Get()

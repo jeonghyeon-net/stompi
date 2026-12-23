@@ -4,6 +4,7 @@ package effect
 
 import (
 	"cmp"
+	"math"
 	"slices"
 	"strings"
 )
@@ -35,6 +36,14 @@ type Parameter struct {
 	Treadle  bool     // what a foot moves on the device that the block is like
 	Heavy    bool     // the block gets more or less to do or to prepare: not in a moment, and the same in all scenes
 	needs    need
+}
+
+// Fit is the value nearest to another one that the knob can have.
+func (p Parameter) Fit(value float32) float32 {
+	if p.Choices != nil {
+		value = float32(math.Round(float64(value)))
+	}
+	return min(max(value, p.Min), p.Max)
 }
 
 // need is the switch without which a knob changes nothing, and the choices of it

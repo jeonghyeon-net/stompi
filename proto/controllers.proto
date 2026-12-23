@@ -93,7 +93,9 @@ message SetScenesRequest {
 }
 
 message SceneFrom {
-  uint32 from = 1; // the place that it had; the second one from the same place is a copy
+  // The place that it had. Of several from there the one that keeps the name is the scene
+  // itself, or else the first, and the others are copies.
+  uint32 from = 1;
   string name = 2;
 }
 
@@ -106,6 +108,8 @@ message Stage {
   repeated Switch switches = 5; // from the left
   uint32 bank = 6; // that the switches have in the mode for presets
   bool tuner = 7; // a foot turned it on
+  float volume = 8; // by foot, from 0, where nothing is heard, to 1
+  bool waits = 9; // an expression pedal shall move the volume, and does once it passes where that is
 }
 
 message Knob {
