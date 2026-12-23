@@ -24,7 +24,7 @@ func init() {
 
 // harps are the half steps of the four strings above the note, for each chord. The guitar
 // plays the root itself, so the third is there twice, spread wide in major and close in minor.
-var harps = [6][4]float32{{0, 0.08, -0.08, 0}, {-12, 0, 12, 24}, {-5, 7, 12, 19}, {0, 7, 16, 28}, {-12, 3, 7, 15}, {0, 5, 10, 15}}
+var harps = [6][4]float32{{0, 0.08, -0.08, 0}, {-12, 0, 12, 24}, {-5, 7, 12, 19}, {0, 7, 16, 28}, {-12, -5, 3, 15}, {0, 5, 10, 15}}
 
 // comb plays the guitar into four tuned strings, which hum a chord: comb filters whose
 // feedback goes through a low pass. Every stroke also plucks them, one after the other

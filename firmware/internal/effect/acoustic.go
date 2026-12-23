@@ -15,7 +15,7 @@ func init() {
 			{Name: "size", Title: "Size", Unit: "%", Min: 40, Max: 200, Default: 100, Log: true},
 			percentKnob("scoop", "Scoop", 0, 60),
 			{Name: "top", Title: "Top", Unit: "dB", Min: -12, Max: 15, Default: 5},
-			percentKnob("enhance", "Enhance", 0, 60),
+			percentKnob("enhance", "Enhance", 0, 65),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -121,8 +121,8 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		level := a.next(heard)
 		pluck := max(level-a.slow.Next(heard), 0) / (level + 0.001)
 		body := a.body.next(wooden)
-		a.enhanced[i], a.wets[i] = a.enhance.next(knobs[4]/100)*(2.3+3.5*pluck), a.wet.next(knobs[5]/100)
-		loud := 1.28 * fromDecibels(-a.gone) / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
+		a.enhanced[i], a.wets[i] = a.enhance.next(knobs[4]/100)*(2.3+5*pluck), a.wet.next(knobs[5]/100)
+		loud := 1.24 * fromDecibels(-a.gone) / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
 		for j, samples := range sides {
 			side := &a.sides[j]
 			_, high := side.bright.Process(samples[i])
@@ -137,7 +137,7 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		side.low.aim(signal.HighPass, 90/size, 0.9, 0)
 		side.air.aim(signal.Bell, 102/size, 4, 0.08*knobs[0])
 		side.chest.aim(signal.Bell, 190/size, 2.5, 0.16*knobs[0])
-		side.scoop.aim(signal.Bell, 540/size, 0.8, -0.17*knobs[2])
+		side.scoop.aim(signal.Bell, 540/size, 0.8, -0.08*knobs[2])
 		side.top.aim(signal.HighShelf, 2200, 0.5, knobs[3])
 		// the size of a wave has twice its pitch
 		side.over.Up(doubled, high)

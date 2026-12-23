@@ -12,7 +12,7 @@ import (
 var centres = [...]float32{80, 160, 320, 640, 1250, 2500, 5000, 10000}
 
 // smile is how the sliders stand at first: big lows, big highs and hollow between.
-var smile = [len(centres)]float32{8, 5, -4, -11, -9, 2, 9, 12}
+var smile = [len(centres)]float32{8, 5, -4, -11, -9, 2, 5, 6}
 
 func init() {
 	parameters := make([]Parameter, 0, len(centres)+1)
@@ -23,7 +23,7 @@ func init() {
 		}
 		parameters = append(parameters, Parameter{Name: "band" + strconv.Itoa(i+1), Title: title, Unit: "dB", Min: -16, Max: 16, Default: smile[i]})
 	}
-	parameters = append(parameters, Parameter{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 9, Default: -3})
+	parameters = append(parameters, Parameter{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 9, Default: -4})
 	register(&Kind{Name: "graphic-equalizer", Title: "Graphic Equalizer", Group: "equalizer",
 		About:      "Eight sliders from the lowest string to the air",
 		Parameters: parameters, New: func() Block { return &graphic{level: signal.Smooth{Value: 1}} }})
@@ -42,7 +42,7 @@ func (g *graphic) Process(samples, knobs []float32, _ *Context) {
 	for i := 1; i < last; i++ {
 		g.bands[i].aim(signal.Bell, centres[i], 1.4, knobs[i])
 	}
-	g.bands[last].aim(signal.HighShelf, 0.6*centres[last], 0.7071, knobs[last])
+	g.bands[last].aim(signal.HighShelf, 0.4*centres[last], 0.7071, knobs[last])
 	bands := &g.bands
 	filtered(samples, &bands[0], &bands[1], &bands[2], &bands[3], &bands[4], &bands[5], &bands[6], &bands[7])
 	g.level.Scale(samples, signal.Gain(knobs[len(centres)]))

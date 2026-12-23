@@ -15,66 +15,65 @@ func init() {
 			{Name: "frequency", Title: "Sparkle from", Unit: "Hz", Min: 700, Max: 7000, Default: 2000, Log: true},
 			percentKnob("lows", "Weight", 0, 45),
 			{Name: "bass", Title: "Weight up to", Unit: "Hz", Min: 50, Max: 600, Default: 140, Log: true},
-			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12, Default: -5},
+			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12, Default: -7},
 		}})
 }
 
 // exciter adds what a dull string lacks: the second and third harmonics of
-// its highs, made anew, without the growl below them that a chord makes in a
-// curve, and lows that a soft clipper thickens. Both hear the sound at one
-// level, however softly it is played.
+// its highs, made anew, and lows that a soft clipper thickens. A wave that is turned on
+// twice and three times as fast, instead of bent, has no differences between the strings
+// of a chord, which would crackle.
 type exciter struct {
-	high, clear, low   signal.StateVariable
+	high, low          signal.StateVariable
+	clear              signal.OnePole
+	around             signal.Hilbert
 	from, to           glide
-	loudHigh           intensity
 	loudLow            crest
 	over               signal.Twice
 	doubled            [2 * MaxFrames]float32
-	bright, levels     [MaxFrames]float32
+	bright             [MaxFrames]float32
 	highs, lows, level ease
 }
 
 func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 	first := e.from.aim(knobs[1])
 	e.to.aim(knobs[3])
-	slow, smooth, even := pace(60), pace(0.7), pace(4)
-	highs, lows := 9*knobs[0]/100, 4*knobs[2]/100
+	slow, smooth := pace(60), pace(0.7)
+	highs, lows := 7.5*knobs[0]/100, 4*knobs[2]/100
 	level := signal.Gain(knobs[4] - 0.07*knobs[2])
+	bright, doubled := e.bright[:len(samples)], e.doubled[:2*len(samples)]
+	e.over.Up(doubled, samples)
 	for i, dry := range samples {
 		if e.from.next() || first {
-			e.high.Tune(e.from.frequency(), math.Sqrt2/2)
-			e.clear.Follow(&e.high)
+			e.clear.Tune(e.from.frequency())
+			e.high.Tune(0.5*e.from.frequency(), math.Sqrt2/2) // at twice the rate
 		}
+		doubled[2*i], doubled[2*i+1] = e.sparkle(doubled[2*i]), e.sparkle(doubled[2*i+1])
 		if e.to.next() || first {
 			e.low.Tune(e.to.frequency(), math.Sqrt2/2)
 		}
 		first = false
-		_, _, h := e.high.Process(dry)
-		loud := e.loudHigh.next(h, even)
-		e.bright[i], e.levels[i] = h/max(loud, 1e-4), loud
 		l, band, _ := e.low.Process(dry)
 		l += math.Sqrt2 * band // which takes nothing from what is above
-		loud = e.loudLow.next(l, slow, smooth)
+		loud := e.loudLow.next(l, slow, smooth)
 		l = signal.Tanh(2*l/max(loud, 1e-4)) * loud
 		samples[i] = dry + e.lows.next(lows)*l
 	}
-	bright, doubled := e.bright[:len(samples)], e.doubled[:2*len(samples)]
-	e.over.Up(doubled, bright)
-	for i, v := range doubled {
-		doubled[i] = sparkle(v)
-	}
 	e.over.Down(bright, doubled)
 	for i, v := range samples {
-		_, _, h := e.clear.Process(bright[i])
-		samples[i] = (v + e.highs.next(highs)*h*e.levels[i]) * e.level.next(level)
+		_, h := e.clear.Process(bright[i])
+		samples[i] = (v + e.highs.next(highs)*h) * e.level.next(level)
 	}
 }
 
-// sparkle turns a wave into its second and third harmonics, and nothing above them that
-// could fold back.
-func sparkle(sample float32) float32 {
-	sample = min(max(sample, -1.15), 1.15)
-	return sample * (0.7*sample + 1.2*sample*sample - 0.5)
+// sparkle turns a wave into its second and third harmonics, as loud as it is, but
+// that the hardest picks are held back.
+func (e *exciter) sparkle(sample float32) float32 {
+	_, _, high := e.high.Process(sample)
+	cosine, sine := e.around.Process(high)
+	size := float32(math.Sqrt(float64(cosine*cosine+sine*sine))) + 1e-6
+	twice, thrice := cosine*cosine-sine*sine, cosine*(cosine*cosine-3*sine*sine)
+	return (0.6*size*twice + 0.5*thrice) / (size * size * (1 + 20*size))
 }
 
 // intensity follows about how high the peaks of a wave are, by its power, so that where the

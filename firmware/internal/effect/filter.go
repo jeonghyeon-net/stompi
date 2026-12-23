@@ -135,10 +135,13 @@ func (m *motion) aim(knobs []float32, context *Context) float32 {
 }
 
 // next returns where the filter is against its rest: 1 is as far as the
-// envelope takes it, and the oscillator swings by half as much each way.
+// envelope takes it, and the oscillator swings by half as much each way. A stroke that
+// opens the filter lifts the oscillator to its top as well, so that every note is heard,
+// wherever that was.
 func (m *motion) next(sample float32, knobs []float32, frequency float32) float32 {
-	return m.amount.Next(knobs[0]/100)*m.gesture.next(sample) +
-		0.5*m.depth.Next(knobs[3]/100)*signal.Sine(m.oscillator.next(frequency))
+	amount, swing, wave := m.amount.Next(knobs[0]/100), m.gesture.next(sample), signal.Sine(m.oscillator.next(frequency))
+	wave += min(max(2.5*amount, 0), 1) * swing * (1 - wave)
+	return amount*swing + 0.5*m.depth.Next(knobs[3]/100)*wave
 }
 
 // audible returns how loud a level is, in octaves, down to what is hardly heard.

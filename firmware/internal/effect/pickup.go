@@ -14,7 +14,7 @@ func init() {
 			switchKnob("from", "Your pickup", 0, "single coil", "humbucker"),
 			switchKnob("to", "Becomes", 5, names...),
 			percentKnob("tone", "Tone", 0, 100),
-			{Name: "cable", Title: "Cable", Unit: "m", Min: 1, Max: 40, Default: 4, Log: true},
+			{Name: "cable", Title: "Cable", Unit: "m", Min: 1, Max: 60, Default: 4, Log: true},
 			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12},
 		}})
 }
@@ -38,7 +38,7 @@ var (
 		{"neck single coil", 2.4, 0.11, 6, 1500, -7, 1, -3},
 		{"fat single coil", 9, 0.3, -3, 1300, 8, 0, -1},
 		{"bridge humbucker", 7, 0.2, -2, 650, 11, -9, -5},
-		{"neck humbucker", 5, 0.2, 10, 1100, -10, -8, -6},
+		{"neck humbucker", 5, 0.2, 8, 1600, -10, -8, -4.5},
 		{"out of phase", 1.3, 0.11, -20, 1100, 5, 3, 4},
 		{"active", 1.2, 0.05, 5, 2000, 11, 3, -4},
 	}
@@ -79,7 +79,7 @@ func (p *pickup) Process(samples, knobs []float32, _ *Context) {
 func circuit(henries, megohms, tone, cable float32) [3]float32 {
 	const wire, dark = 0.008, 0.022 // megohms of the wire, and the capacitor of the tone
 	own := 0.00012 + 0.00016*cable
-	capacity, across, knob := own, 1/megohms, 0.5*tone*tone*tone
+	capacity, across, knob := own, 1/megohms, 0.5*tone*tone*tone*tone*tone
 	for range 3 { // what the tone knob and its capacitor are at the resonance
 		turn := 1e6 / (henries * capacity) // squared
 		part := 1 / (1 + turn*knob*knob*dark*dark)

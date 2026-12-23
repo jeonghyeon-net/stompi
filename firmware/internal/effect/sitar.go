@@ -23,16 +23,19 @@ func init() {
 
 // scales are the half steps of the strings below the frets. With every note
 // they ring in any key.
-var scales = [4][]float32{{0, 4, 7, 9, 12, 16}, {0, 3, 7, 10, 12, 15}, {-12, 0, 7, 12, 19, 24}, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}}
+var scales = [4][]float32{{4, 0, 16, 7, 12, 9}, {3, 0, 15, 7, 12, 10}, {-12, 0, 7, 12, 19, 24}, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}}
 
 // sitar lets a string buzz against a flat bridge: only the top of each wave
 // touches it, which makes a spray of harmonics, and what is heard of them
 // slides down as the note dies away. More strings lie below, tuned to a
-// scale, and ring with every note that is in it.
+// scale, and ring with every note that is in it. The stroke brushes those of a scale too,
+// so that all of it is heard, whatever is played.
 type sitar struct {
 	follower
 	strings                 [12]resonator
 	retune                  retune
+	struck                  struck
+	noise                   drift
 	low                     signal.OnePole
 	soft                    signal.OnePole
 	nasal                   signal.StateVariable
@@ -40,7 +43,7 @@ type sitar struct {
 }
 
 func newSitar() *sitar {
-	sitar := &sitar{follower: newFollower(), buzz: signal.Smooth{Value: 0.8}, at: signal.Smooth{Value: 2500},
+	sitar := &sitar{follower: newFollower(), struck: newStruck(), noise: drift{seed: 5}, buzz: signal.Smooth{Value: 0.8}, at: signal.Smooth{Value: 2500},
 		gain: signal.Smooth{Value: 0.32}, wet: signal.Smooth{Value: 1}}
 	sitar.low.Tune(80)
 	sitar.soft.Tune(3000)
@@ -50,6 +53,9 @@ func newSitar() *sitar {
 	}
 	return sitar
 }
+
+// weights make all of them as loud.
+var weights = [len(scales)]float32{1.3, 0.8, 0.7, 1}
 
 // bridge is what the bridge adds to a wave whose top is near 1.
 func bridge(sample float32) float32 {
@@ -90,11 +96,16 @@ func (s *sitar) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		_, band, high := s.nasal.Process(output)
 		output = s.buzz.Next(knobs[0]/100) * (1.5*band + 0.7*high)
 		_, pluck := s.low.Process((sample + output) * s.in.Next(in))
+		since, scratch := s.struck.next(sample)-Rate/100, 2*s.noise.random()-1 // once it is known how hard
 		var out [2]float32
 		for j := range scales[now/12] {
-			out[j&1] += s.strings[j].next(pluck, 1)
+			in, back := pluck, float32(1)
+			if part := float32(since) / s.strings[j].period; now < 36 && part >= 0 && part < 1 {
+				in, back = in+level*(1-2*part+0.5*scratch), 0.5
+			}
+			out[j&1] += s.strings[j].next(in, back)
 		}
-		gain, wet := up*s.gain.Next(ring), s.wet.Next(knobs[6]/100)
+		gain, wet := up*s.gain.Next(ring)*weights[now/12], s.wet.Next(knobs[6]/100)
 		left[i] = blend(left[i], 0.42*left[i]+0.6*output+gain*signal.Tanh(out[0]+0.4*out[1]), wet)
 		right[i] = blend(right[i], 0.42*right[i]+0.6*output+gain*signal.Tanh(out[1]+0.4*out[0]), wet)
 	}

@@ -184,6 +184,37 @@ func TestFiltersMoveWithEveryStroke(t *testing.T) {
 	}
 }
 
+// Every note that is picked is heard at once, also high up the neck, wherever the
+// oscillator of the ladder is.
+func TestLadderLosesNoPick(t *testing.T) {
+	const picks, each = 8, Rate * 3 / 5
+	for _, frequency := range []float64{164.8, 329.6, 440, 587.3, 659.3} {
+		one, in := guitar(0.6, frequency), make([]float32, 0, picks*each)
+		for range picks {
+			in = append(in, one[:each]...)
+		}
+		out := run(t, "ladder", in, 120, nil)
+		for n := range picks {
+			from, to := n*each+Rate/50, n*each+Rate*35/100
+			if decibels := 20 * math.Log10(rootMeanSquare(out[from:to])/rootMeanSquare(in[from:to])); decibels < -6 {
+				t.Errorf("%.0f Hz, pick %d is %.1f dB quieter", frequency, n, -decibels)
+			}
+		}
+	}
+}
+
+// Whatever is played, a stroke sounds the third of the scale of the sitar, and only that.
+func TestSitarScales(t *testing.T) {
+	in := append(make([]float32, Rate/5), guitar(1, 130.8)...)
+	thirds := func(scale float32) float64 {
+		out := run(t, "sitar", in, 120, map[string]float32{"scale": scale, "note": 4})[Rate/2:]
+		return at(out, 415.3) - at(out, 392)
+	}
+	if major, minor := thirds(0), thirds(1); major < 10 || minor > -10 {
+		t.Errorf("the major third is %.1f dB above the minor one in major, %.1f in minor", major, minor)
+	}
+}
+
 // The ladder falls by 24 dB an octave, peaks at its cutoff, and does not
 // sing by itself at its most resonance.
 func TestLadder(t *testing.T) {

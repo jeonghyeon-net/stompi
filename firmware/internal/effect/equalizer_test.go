@@ -52,6 +52,43 @@ func TestGraphicEqualizer(t *testing.T) {
 	}
 }
 
+// The exciter makes nothing of two strings that neither of them has below its highs.
+func TestExciterDoesNotCrackle(t *testing.T) {
+	in := sine(3000, 0.05, Rate)
+	for i, v := range sine(3400, 0.05, Rate) {
+		in[i] += v
+	}
+	out := run(t, "exciter", in, 120, map[string]float32{"highs": 100, "lows": 0, "frequency": 1000})[Rate/2:]
+	if under := at(out, 6000) - max(at(out, 400), at(out, 800), at(out, 2600)); under < 35 {
+		t.Errorf("what lies between two strings is only %.1f dB under the sparkle", under)
+	}
+}
+
+// Three equalizers in a row, as they come, leave room above the picks.
+func TestEqualizersInARow(t *testing.T) {
+	names := []string{"graphic-equalizer", "parametric-equalizer", "tilt", "exciter", "pickup"}
+	dull := pole(1500, 1) // as pickups and strings are
+	in := guitar(2, 82.4, 110, 146.8, 196, 246.9, 329.6)
+	for i := range in {
+		in[i], _ = dull.Process(in[i])
+	}
+	for i, scale := 0, float32(0.4/peak(in)); i < len(in); i++ {
+		in[i] *= scale
+	}
+	for _, first := range names {
+		for _, second := range names {
+			for _, third := range names {
+				if first == second || second == third || first == third {
+					continue
+				}
+				if p := 20 * math.Log10(peak(run(t, third, run(t, second, run(t, first, in, 120, nil), 120, nil), 120, nil))); p > -1 {
+					t.Errorf("%s, %s and %s: a peak of %.1f dB", first, second, third, p)
+				}
+			}
+		}
+	}
+}
+
 func TestParametricEqualizer(t *testing.T) {
 	kind := Find("parametric-equalizer")
 	for _, test := range []struct {
