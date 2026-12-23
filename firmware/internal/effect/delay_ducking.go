@@ -54,18 +54,22 @@ func (d *ducking) play(sides [][]float32, knobs []float32, context *Context) {
 	part := knobs[6] / 100
 	depth, least := part*(2-part), knobs[7]-7*part*part*part // what ducks more also hears softer notes
 	fall := float32(len(left)) / Rate / 4                    // 1.5 dB a second
-	d.top -= fall
+	if !context.Off {
+		d.top -= fall
+	}
 	attack, release := float32(1.0/(0.005*Rate)), 1000/(knobs[8]*Rate)
 	for i := range left {
-		level := signal.Log2(d.level.Next(max(left[i], -left[i], right[i], -right[i])) + 1e-6)
-		d.top = max(d.top, level)
-		// the threshold counts from the loudest of late, so that a soft guitar ducks as
-		// much; noise does not
-		over := min(max(min(6.02*(level-d.top)-least, 6.02*level+60)/3, 0), 1)
-		if over > d.down {
-			d.down += attack * (over - d.down)
-		} else {
-			d.down += release * (over - d.down)
+		if !context.Off {
+			level := signal.Log2(d.level.Next(max(left[i], -left[i], right[i], -right[i])) + 1e-6)
+			d.top = max(d.top, level)
+			// the threshold counts from the loudest of late, so that a soft guitar ducks as
+			// much; noise does not
+			over := min(max(min(6.02*(level-d.top)-least, 6.02*level+60)/3, 0), 1)
+			if over > d.down {
+				d.down += attack * (over - d.down)
+			} else {
+				d.down += release * (over - d.down)
+			}
 		}
 		deep, back := d.duck.Next(depth), d.back()
 		duck := (1 + 1.2*deep*(1-d.down)) * (1 - deep*d.down)

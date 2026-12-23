@@ -184,6 +184,7 @@ func (c *Chain) Idle(at int) (idle []uint32) {
 // Context is what each block may know of the moment.
 type Context struct {
 	Tempo float32 // beats a minute
+	Off   bool    // the block is off and only rings on: what makes room for the player stays as it is
 }
 
 var kinds = map[string]*Kind{}

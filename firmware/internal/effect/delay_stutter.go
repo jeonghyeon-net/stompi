@@ -45,7 +45,7 @@ type stutter struct {
 	loud     float32 // the most of this slice
 	top      float32 // the most of late
 	last     float32
-	step     float32 // what a stroke cuts off dies away
+	step     float32 // what is cut off dies away
 	since    int     // frames since then
 	dry, wet signal.Smooth
 }
@@ -71,6 +71,7 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 		s.strokes.next(in)
 		struck := s.onsets != s.strokes.onsets
 		s.onsets = s.strokes.onsets
+		cut := struck
 		switch {
 		case struck && s.round == 0 && (s.rests || s.at < s.open-edge):
 			// it is heard already, so only the slice starts again
@@ -86,10 +87,12 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 			s.start(length, knobs)
 			dry, wet = s.levels(mix)
 		case s.at >= s.length:
+			rested := s.rests
 			s.rests = s.round == 0 && s.loud <= max(0.03*s.top, 0.001)
 			if s.round++; s.rests || s.round > last || s.level < 0.1 {
 				s.round = 0
 			}
+			cut = s.rests != rested // a rest has no edges
 			s.at, s.late = 0, false
 			s.start(length, knobs)
 			dry, wet = s.levels(mix)
@@ -116,7 +119,7 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 		if !s.rests {
 			output *= s.level * curve(min(float32(max(min(n, s.open-n, s.length-s.at), 0))/edge, 1))
 		}
-		if struck {
+		if cut {
 			s.step, s.since = s.last-output, 0
 		}
 		if s.since < edge {

@@ -34,11 +34,23 @@ func (d *ducked) color() [2]signal.Curve {
 	return [2]signal.Curve{signal.Bell.At(700, 0.6, -9), signal.HighShelf.At(3000, 0.7, 3.5)}
 }
 
-func (d *ducked) play(left, right, knobs []float32, _ *Context) {
+func (d *ducked) play(left, right, knobs []float32, context *Context) {
 	seconds := float32(len(left)) / Rate
-	loud, spark := d.habit.next(left, right), d.sparks.next(left, right)
+	if !context.Off {
+		d.listen(left, right, knobs, seconds)
+	}
 	d.first.play(left, right, 0.7, knobs[3])
 	d.tank.play(left, right, tuning{size: 1, decay: knobs[3], bass: 1.1, damp: damping(knobs[4]), depth: moving(knobs[5]), rate: 0.8, blur: 0.6})
+	deep := deepOf(knobs[0])
+	level := signal.Gain(6*deep - (knobs[0]+6*deep)*min(d.cut, 1))
+	level = d.level + min(seconds/0.004, 1)*(level-d.level)
+	ramp(left, right, d.level, level)
+	d.level = level
+}
+
+// listen moves the cut with what is played.
+func (d *ducked) listen(left, right, knobs []float32, seconds float32) {
+	loud, spark := d.habit.next(left, right), d.sparks.next(left, right)
 	if d.since += seconds; spark && d.since > 0.1 && loud > -45 {
 		d.since = 0
 	}
@@ -47,20 +59,17 @@ func (d *ducked) play(left, right, knobs []float32, _ *Context) {
 	if d.since < 0.03 {
 		over++
 	}
-	// a deep one also holds it down for longer, and lets it come back as a swell
-	// above where it was
-	deep := knobs[0] * knobs[0] / 576
-	hold := 0.15 + 0.85*deep // of its way back, before it moves
+	hold := 0.15 + 0.85*deepOf(knobs[0]) // of its way back, before it moves
 	d.cut -= 1000 * (1 + hold) * seconds / knobs[2]
 	if over = min(over, 1); over > 0 {
 		d.cut = max(d.cut, over*(1+hold))
 	}
 	d.cut = max(d.cut, 0)
-	level := signal.Gain(6*deep - (knobs[0]+6*deep)*min(d.cut, 1))
-	level = d.level + min(seconds/0.004, 1)*(level-d.level)
-	ramp(left, right, d.level, level)
-	d.level = level
 }
+
+// deepOf is how much of a swell the knob makes: a deep one also holds the tail down for
+// longer, and lets it come back above where it was.
+func deepOf(decibels float32) float32 { return decibels * decibels / 576 }
 
 // habit follows how loud someone plays, so that a threshold is for loud and
 // soft players alike.

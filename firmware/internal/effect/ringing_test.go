@@ -287,3 +287,48 @@ func effective(blocks [][]int32) float64 {
 	}
 	return math.Sqrt(sum / float64(count))
 }
+
+// No delay or reverb gets louder by being turned off, neither under a chord that is held
+// nor right after a stroke, when some make room for the player.
+func TestTurningOffIsNoLouder(t *testing.T) {
+	const off, end = 6*Rate + 3*Rate/20, 9 * Rate
+	held, struck := make([]float32, end), []float32{}
+	(&heldChord{}).next(held)
+	for len(struck) < end {
+		struck = append(struck, strum(0.5, 110, 164.8, 220)...)
+	}
+	for i := range struck {
+		struck[i] *= 0.2
+	}
+	for name := range slotsOf(t) {
+		if !Find(name).ringsOn() {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for what, in := range map[string][]float32{"held": held, "struck": struck[:end]} {
+				slot := slotsOf(t)[name]
+				slot.Set(knobIndex(slot.Kind, "mix"), 100)
+				chain, left, right := &Chain{Slots: []*Slot{slot}}, slices.Clone(in), slices.Clone(in)
+				for i := 0; i+Frames <= end; i += Frames {
+					slot.Switch(i < off)
+					chain.Process(left[i:i+Frames], right[i:i+Frames], &Context{Tempo: 120})
+				}
+				after := left[off+2*fade:]
+				for i := range after { // without the guitar
+					after[i] -= in[off+2*fade+i]
+				}
+				loudest := func(samples []float32) (most float64) {
+					for i := 0; i+Rate/10 <= len(samples); i += Rate / 100 {
+						most = max(most, energy(samples[i:i+Rate/10], 0, 0.1))
+					}
+					return most + 1e-9
+				}
+				louder := 10 * math.Log10(loudest(after)/loudest(left[off-2*Rate:off]))
+				if louder > 2 {
+					t.Errorf("%s: turned off it gets %.1f dB louder", what, louder)
+				}
+			}
+		})
+	}
+}

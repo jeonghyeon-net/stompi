@@ -47,8 +47,9 @@ type Slot struct {
 	tail       remains
 	cut        atomic.Bool
 	listens    bool // while it is off
-	early      int  // frames until a block that is new has heard enough
-	apart      int  // frames until the sides are the same again for the twin
+	context    Context
+	early      int // frames until a block that is new has heard enough
+	apart      int // frames until the sides are the same again for the twin
 
 	cost  time.Duration // that a block for one side takes while it is on
 	quick time.Duration // the same, before it joined a chain

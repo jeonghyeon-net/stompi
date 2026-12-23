@@ -31,7 +31,9 @@ func (s *Slot) ring(left, right []float32, target float32, stereo bool, context 
 		left[i] *= g
 		right[i] *= g
 	}
-	s.play(left, right, stereo, context)
+	s.context = *context // of its own, as other cores read that of the chain
+	s.context.Off = target == 0
+	s.play(left, right, stereo, &s.context)
 	tail := &s.tail
 	if tail.rings = true; target == 1 {
 		tail.quiet, tail.long = 0, 0
