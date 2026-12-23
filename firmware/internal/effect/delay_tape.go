@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(480, 66, 56, cutKnobs(100, 5000,
+	parameters := echoKnobs(480, 66, 61, cutKnobs(100, 5000,
 		switchKnob("heads", "Heads", 0, "one", "halves", "gallop", "thirds", "quarters"),
 		percentKnob("wow", "Wow", 0, 45),
 		percentKnob("flutter", "Flutter", 0, 40),
@@ -75,9 +75,9 @@ func (t *tape) Process(samples, knobs []float32, context *Context) {
 		at := t.reel.next(t.time, 0.5)
 		// both wander more on a long tape than on a short one, which they
 		// must not outrun
-		bend := min(0.12*at, 0.024*Rate) * wowed * wowed * (1 + 0.6*signal.Sine(t.slow.Next(0.55)) + 0.4*t.drift.next())
+		bend := min(0.12*at, 0.03*Rate) * wowed * wowed * (1 + 0.6*signal.Sine(t.slow.Next(0.55)) + 0.4*t.drift.next())
 		shake := fluttered * fluttered * (1 + signal.Sine(t.fast.Next(6.7)))
-		bend += min(0.02*at, 0.0014*Rate) * shake
+		bend += min(0.02*at, 0.0022*Rate) * shake
 		var output, loop float32
 		for h := range t.heads {
 			if g := t.heads[h].Next(heads[h]); g > 1e-4 {

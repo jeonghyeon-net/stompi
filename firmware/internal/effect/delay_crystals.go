@@ -64,7 +64,8 @@ func (k *crystals) ProcessStereo(left, right, knobs []float32, context *Context)
 		s := k.cut(0.5*(left[i]+right[i]) + k.back()*0.5*(wetLeft+wetRight))
 		s, _, _ = k.steep.Process(s)
 		k.line.Write(signal.Bound(s))
-		left[i], right[i] = k.mixStereo(left[i], right[i], 1.2*wetLeft, 1.2*wetRight)
+		// each side hears both voices, its own over the other
+		left[i], right[i] = k.mixStereo(left[i], right[i], wetLeft+0.65*wetRight, wetRight+0.65*wetLeft)
 	}
 	k.update(len(left))
 }

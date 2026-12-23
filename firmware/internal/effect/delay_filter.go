@@ -9,7 +9,7 @@ import (
 func init() {
 	register(&Kind{Name: "filter-delay", Title: "Filter Delay", Group: "delay",
 		About: "Repeats that say wah, each with another vowel",
-		New:   newFilterDelay, Parameters: echoKnobs(330, 62, 58,
+		New:   newFilterDelay, Parameters: echoKnobs(330, 65, 63,
 			switchKnob("filter", "Filter", 0, "low pass", "band pass", "high pass"),
 			Parameter{Name: "frequency", Title: "Frequency", Unit: "Hz", Min: 150, Max: 6000, Default: 900, Log: true},
 			Parameter{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 16, Default: 6, Log: true},
@@ -55,7 +55,7 @@ func (f *filterDelay) Process(samples, knobs []float32, context *Context) {
 			f.filter.Tune(tuned, loop)
 			f.out.Tune(tuned, quality/loop)
 			level = float32(math.Sqrt(float64(loop*loop-0.24))) / (loop * loop)
-			softer = 2.4 / float32(math.Sqrt(math.Sqrt(float64(quality))))
+			softer = 1.5 / float32(math.Sqrt(math.Sqrt(float64(quality))))
 		}
 		output := f.head.read(f.line)
 		var kinds [3]float32

@@ -10,7 +10,7 @@ func init() {
 	register(&Kind{Name: "stutter", Title: "Stutter", Group: "delay",
 		About: "Catches a moment and fires it like a machine gun",
 		New:   newStutter, Parameters: []Parameter{
-			{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 110, Log: true},
+			{Name: "time", Title: "Time", Unit: "ms", Min: 40, Max: 1000, Default: 160, Log: true},
 			sweepSync,
 			switchKnob("mode", "Mode", 0, "repeat", "reverse", "ratchet", "fall"),
 			switchKnob("repeats", "Repeats", 3, "1", "2", "3", "5", "7", "15"),
@@ -35,6 +35,7 @@ type stutter struct {
 	long   int // from one start of a repeat to the next
 	open   int // how much of that is heard
 	speed  float32
+	swells bool // as a sound that is turned around does
 	level  float32
 	dry    signal.Smooth
 	wet    signal.Smooth
@@ -76,6 +77,9 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 			output = ago(s.line, float32(s.slice)-from)
 		}
 		n := s.at % s.long
+		if s.swells {
+			output *= 1.6 * float32(n) / float32(s.open)
+		}
 		output *= s.level * curve(min(float32(max(min(n, s.open-n, s.length-s.at), 0))/edge, 1))
 		s.at++
 		samples[i] = s.dry.Next(dry)*in + s.wet.Next(wet)*signal.Bound(output)
@@ -97,13 +101,13 @@ func (s *stutter) start(length int, knobs []float32) {
 	if s.round == 0 || length < s.length {
 		s.length = length
 	}
-	s.long, s.speed = s.length, 1
+	s.long, s.speed, s.swells = s.length, 1, false
 	s.level = float32(math.Pow(1-float64(knobs[5]/100), float64(s.round)))
 	if s.round > 0 {
 		s.level *= 1.5 // it is cut short
 		switch choice(knobs[2], 4) {
 		case 1:
-			s.speed = -1
+			s.speed, s.swells = -1, true
 		case 2: // each repeat splits in two, then four, then eight
 			s.long = max(s.length>>min(s.round, 3), Rate/40)
 		case 3: // each is a fourth lower

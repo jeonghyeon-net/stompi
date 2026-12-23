@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "tape-loop", Title: "Tape Loop", Group: "delay",
 		About: "Two recorders and a long tape: what you play comes back in layers",
 		New:   func() Block { return wide(newTapeLoop()) }, Parameters: []Parameter{
-			secondsKnob("time", "Length", 0.5, longestTape, 2.8),
+			secondsKnob("time", "Length", 0.5, longestTape, 2),
 			switchKnob("bars", "Bars", 0, "free", "half", "one", "two"),
 			percentKnob("feedback", "Layers", 0, 75),
 			percentKnob("mix", "Mix", 0, 50),
@@ -89,12 +89,12 @@ func (t *tapeLoop) ProcessStereo(left, right, knobs []float32, context *Context)
 	if t.fade == 0 && length != t.at {
 		t.to, t.fade = length, 1.0/headFade
 	}
-	layers, wear, width := knobs[2]/100, knobs[4]/100, knobs[5]/100
+	layers, wear, width := knobs[2]/100, knobs[4]/100, sqrt(knobs[5]/100)
 	keep := layers * (1.25 - 0.27*layers)
 	dry, wet := equal(knobs[3] / 100)
 	wet *= 1.15 // what the tape swallows
 	for i := range t.dull {
-		t.dull[i].Tune(16000 * signal.Exp2(-4.2*wear))
+		t.dull[i].Tune(16000 * signal.Exp2(-5.5*wear))
 	}
 	loud = 0
 	var came, stayed float32
@@ -105,7 +105,7 @@ func (t *tapeLoop) ProcessStereo(left, right, knobs []float32, context *Context)
 				t.at, t.fade = t.to, 0
 			}
 		}
-		bend := 0.006 * Rate * follow(&t.wear, wear*wear*(1-hold)) * (1 + t.drift.next())
+		bend := 0.018 * Rate * follow(&t.wear, wear*wear*(1-hold)) * (1 + t.drift.next())
 		played, to := [2]float32{}, curve(t.fade)
 		for s, line := range t.lines {
 			if t.fresh >= t.at {

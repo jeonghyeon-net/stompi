@@ -11,8 +11,8 @@ func init() {
 
 // pingPong repeats on the left and then on the right. Width is how far the
 // right falls behind the left: from together, in the middle, by way of a
-// gallop, to an even bounce. What is on the other side is far away: softer and dull,
-// so that one ear alone hears it bounce too.
+// gallop, to an even bounce. What is close is light and what is on
+// the other side dull, so that one ear alone hears it go to and fro too, as a clock ticks.
 type pingPong struct {
 	echo
 	cuts
@@ -20,12 +20,14 @@ type pingPong struct {
 	left, right, last head
 	far               signal.Smooth
 	distant           [2]signal.StateVariable
+	close             [2]signal.OnePole
 }
 
 func newPingPong() *pingPong {
 	bounce := &pingPong{line: newLine(2)}
 	for i := range bounce.distant {
 		bounce.distant[i].Tune(900, 0.8)
+		bounce.close[i].Tune(700)
 	}
 	return bounce
 }
@@ -46,7 +48,10 @@ func (b *pingPong) ProcessStereo(left, right, knobs []float32, context *Context)
 		wetRight := loud * b.right.read(b.line) * (1 + far*(back-1))
 		distantLeft, _, _ := b.distant[0].Process(wetLeft)
 		distantRight, _, _ := b.distant[1].Process(wetRight)
-		wetLeft, wetRight = wetLeft+0.55*far*distantRight, wetRight+0.55*far*distantLeft
+		lowLeft, _ := b.close[0].Process(wetLeft)
+		lowRight, _ := b.close[1].Process(wetRight)
+		wetLeft += far * (distantRight - 0.75*lowLeft)
+		wetRight += far * (distantLeft - 0.75*lowRight)
 		b.line.Write(signal.Bound(b.cut(0.5*(left[i]+right[i]) + back*back*b.last.read(b.line))))
 		left[i], right[i] = b.mixStereo(left[i], right[i], wetLeft, wetRight)
 	}

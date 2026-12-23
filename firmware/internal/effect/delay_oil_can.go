@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(300, 70, 58,
+	parameters := echoKnobs(300, 72, 65,
 		Parameter{Name: "distance", Title: "Distance", Unit: "%", Min: 20, Max: 100, Default: 60},
 		percentKnob("wobble", "Wobble", 0, 75),
 		percentKnob("oil", "Oil", 0, 65),
@@ -61,7 +61,7 @@ func (o *oilCan) Process(samples, knobs []float32, context *Context) {
 	o.charge.Tune(9000 * signal.Exp2(-2.6*oil))
 	driven := o.preamplifier.drive(samples, 2)
 	bend := 0.0062 * knobs[5] * knobs[5] / 10000 // of a turn, at most a semitone and a half
-	leak := 0.65 * oil
+	leak := 0.75 * oil
 	for i, in := range samples {
 		turn := o.reel.next(o.time, 0.4)
 		o.turn = cycle(o.turn, 1/turn)

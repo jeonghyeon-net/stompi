@@ -53,13 +53,13 @@ func (p *prism) ProcessStereo(left, right, knobs []float32, context *Context) {
 		return
 	}
 	p.clean.tune(70, 9000)
-	turns, spread := &colorTurns[choice(knobs[4], 4)], 0.9*knobs[5]/100
+	turns, spread := &colorTurns[choice(knobs[4], 4)], 0.96*knobs[5]/100
 	quality := p.focus.next(knobs[6])
 	for b := range p.bands {
 		p.heads[b].aim(p.time * (1 - spread*(1-turns[b])))
 		p.bands[b].Tune(colorOf(b), quality)
 		// narrow bands hear less, and a guitar has less on top
-		p.gains[b].to(0.42*float32(math.Pow(float64(quality), -0.65))*signal.Exp2(0.12*float32(b)), len(left))
+		p.gains[b].to(0.54*float32(math.Pow(float64(quality), -0.65))*signal.Exp2(0.12*float32(b)), len(left))
 	}
 	p.last.aim(p.time)
 	width := knobs[7] / 100

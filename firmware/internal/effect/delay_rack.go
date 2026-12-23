@@ -3,11 +3,11 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(290, 55, 54, cutKnobs(250, 16000,
+	parameters := echoKnobs(290, 58, 58, cutKnobs(250, 16000,
 		switchKnob("wave", "Wave", 0, "triangle", "square", "random", "touch"),
 		Parameter{Name: "rate", Title: "Rate", Unit: "Hz", Min: 0.1, Max: 10, Default: 0.7, Log: true}.with("wave", 0, 1, 2),
 		percentKnob("depth", "Depth", 0, 65),
-		percentKnob("spread", "Spread", 0, 100),
+		percentKnob("spread", "Spread", 0, 60),
 	)...)
 	parameters[0].Min = 5
 	register(&Kind{Name: "rack-delay", Title: "Rack Delay", Group: "delay",
@@ -19,8 +19,8 @@ func init() {
 // by how hard one plays, which bends each repeat a little further out of tune. The
 // square and the random wave move its clock: what was written at one speed and is
 // read at another is out of tune by a step, until all of it has been read. The sides
-// go against each other, and each jack plays some of the other side: together they
-// shimmer. Its converters are all glass.
+// go against each other, the right one up to 60 ms behind, and each jack plays some of the
+// other side: together they shimmer as a chorus. Its converters are all glass.
 type rackDelay struct {
 	echo
 	cuts       [2]cuts
@@ -36,6 +36,7 @@ type rackDelay struct {
 	bend       [2]float32    // frames
 	air        [2]signal.Section
 	over       signal.Smooth // from each side to the other
+	behind     signal.Smooth // of the right side
 }
 
 func newRackDelay() *rackDelay {
@@ -59,7 +60,7 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 	}
 	deep := knobs[8] * knobs[8] / 10000
 	// a slow wave has to go further for the same bend of the pitch
-	depth := min(0.03*Rate*deep/(4*rate), 0.4*r.time, 0.02*Rate)
+	depth := min(0.045*Rate*deep/(4*rate), 0.4*r.time, 0.02*Rate)
 	const semitone = 0.0578 // of a clock, and nothing bends the pitch by more
 	most := semitone * max(deep, 0.2)
 	var wetLeft, wetRight [MaxFrames]float32
@@ -99,7 +100,7 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 				*bend += min(max(0.0012*(depth*(1+to*part)-*bend), -most), most)
 			}
 		}
-		a, b := ago(r.lines[0], at+r.bend[0]), ago(r.lines[1], at+r.bend[1])
+		a, b := ago(r.lines[0], at+r.bend[0]), ago(r.lines[1], at+r.bend[1]+0.06*Rate*follow(&r.behind, spread))
 		back := r.back()
 		r.lines[0].Write(signal.Bound(r.cuts[0].cut(left[i] + back*a)))
 		r.lines[1].Write(signal.Bound(r.cuts[1].cut(right[i] + back*b)))
@@ -109,7 +110,7 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 	signal.Filter(wetRight[:len(left)], &r.air[1])
 	for i := range left {
 		over := r.over.Next(spread)
-		own, other := 0.95-0.25*over, 0.6*over
+		own, other := 0.95-0.3*over, 0.75*over
 		left[i], right[i] = r.mixStereo(left[i], right[i], own*wetLeft[i]+other*wetRight[i], own*wetRight[i]+other*wetLeft[i])
 	}
 	r.update(len(left))

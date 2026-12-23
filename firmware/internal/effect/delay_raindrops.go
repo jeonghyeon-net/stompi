@@ -58,7 +58,7 @@ func (d *drop) next(line *signal.Delay) float32 {
 }
 
 // dropPitches are the pitches to choose from, those named more often fall more often.
-var dropPitches = [4][4]float32{{1, 1, 1, 1}, {2, 2, 4, 1}, {2, 1.5, 3, 4}, {0.5, 0.5, 2, 4}}
+var dropPitches = [4][4]float32{{1, 1, 1, 1}, {2, 2, 4, 1}, {3, 1.5, 3, 2}, {0.5, 0.5, 2, 4}}
 
 func newRaindrops() *raindrops {
 	rain := &raindrops{line: newLine(1), ripples: [2]*signal.Delay{newLine(1.3), newLine(1.3)}, chance: drift{seed: 1234567}}

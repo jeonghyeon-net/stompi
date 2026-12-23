@@ -27,11 +27,11 @@ type dream struct {
 	haze       [2]signal.StateVariable
 }
 
-const smears = 4
+const smears = 5
 
 func newDream() *dream {
 	dream := &dream{lines: [2]*signal.Delay{newLine(1), newLine(1)}, oscillator: newOscillator(0.4)}
-	for i, milliseconds := range [2][smears]float32{{17.3, 35.9, 61.7, 97.1}, {19.1, 31.3, 67.9, 89.3}} {
+	for i, milliseconds := range [2][smears]float32{{23.9, 47.3, 83.9, 131.3, 191.9}, {21.7, 53.3, 79.1, 139.7, 173.3}} {
 		for j, v := range milliseconds {
 			dream.blur[i][j] = signal.NewLine(int(v * Rate / 1000))
 		}
@@ -60,7 +60,7 @@ func (d *dream) ProcessStereo(left, right, knobs []float32, context *Context) {
 	}
 	d.cuts[0].tune(knobs[4], knobs[5])
 	d.cuts[1].tune(knobs[4], knobs[5])
-	most, depth := 0.78*knobs[6]/100, knobs[8]*knobs[8]/10000
+	most, depth := 0.86*knobs[6]/100, knobs[8]*knobs[8]/10000
 	sway := depth * min(0.2*d.time, 0.01*Rate/max(knobs[7], 0.5))
 	for i := range left {
 		at := d.reel.next(d.time, 0.2)

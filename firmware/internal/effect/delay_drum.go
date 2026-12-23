@@ -7,12 +7,12 @@ import (
 )
 
 func init() {
-	parameters := echoKnobs(440, 60, 56,
+	parameters := echoKnobs(560, 45, 63,
 		switchKnob("mode", "Mode", 0, "repeat", "swell"),
-		percentKnob("first", "Head 1", 0, 75),
+		percentKnob("first", "Head 1", 0, 50),
 		percentKnob("second", "Head 2", 0, 0),
-		percentKnob("third", "Head 3", 0, 80),
-		percentKnob("fourth", "Head 4", 0, 60),
+		percentKnob("third", "Head 3", 0, 55),
+		percentKnob("fourth", "Head 4", 0, 40),
 		Parameter{Name: "tone", Title: "Tone", Min: -100, Max: 100, Unit: "%"},
 	)
 	parameters[0].Min, parameters[0].Max, parameters[2].Title = 100, 1200, "Swell"
@@ -32,6 +32,7 @@ type drumEcho struct {
 	reel         reel
 	turn         signal.Oscillator
 	play         [4]signal.Smooth
+	colors       [4]signal.StateVariable
 	haze         [3]*signal.Delay
 	smear        [3]signal.Smooth
 	preamplifier preamplifier
@@ -44,14 +45,20 @@ type drumEcho struct {
 // them so evenly that the same few notes boom at all of them.
 var drumHeads = [4]float32{0.2541, 0.4963, 0.7527, 1}
 
+// drumColors are what the heads hear best, in Hz: no two are ground alike.
+var drumColors = [4]float32{2400, 420, 1100, 700}
+
 // drumPlaces are where the heads stand, from 0 on the left to 1 on the right.
 var drumPlaces = [4]float32{0.25, 0.75, 0.35, 0.6}
 
 // drumHaze is how much each of the first heads takes again of what it gave.
-var drumHaze = [3]float32{0.5, -0.45, 0.4}
+var drumHaze = [3]float32{0.66, -0.6, 0.55}
 
 func newDrumEcho() *drumEcho {
 	drum := &drumEcho{line: newLine(1), preamplifier: newPreamplifier(0.3)}
+	for i, frequency := range drumColors {
+		drum.colors[i].Tune(frequency, 1.1)
+	}
 	for i := range drum.haze {
 		drum.haze[i] = newLine(0.3)
 	}
@@ -74,12 +81,13 @@ func (d *drumEcho) ProcessStereo(left, right, knobs []float32, context *Context)
 	driven := d.preamplifier.drive(both[:len(left)], 1.6)
 	var play [4]float32
 	for i := range play {
-		play[i] = 1.4 * float32(math.Pow(float64(knobs[5+i]/100), 1.4))
+		play[i] = 3.2 * float32(math.Pow(float64(knobs[5+i]/100), 1.4))
 	}
-	const loud = 1.2
+	// more of one is less of the others once they are loud together
+	loud := 3 / sqrt(max(play[0]*play[0]+play[1]*play[1]+play[2]*play[2]+play[3]*play[3], 2))
 	var smear [3]float32
 	if choice(knobs[4], 2) == 1 {
-		d.gain = float32(math.Pow(float64(d.gain), 1.4)) // the way round is longer
+		d.gain = float32(math.Pow(float64(d.gain), 0.9)) // the way round is longer
 		for i := range smear {
 			smear[i] = min(knobs[5+i]/25, 1)
 		}
@@ -94,7 +102,8 @@ func (d *drumEcho) ProcessStereo(left, right, knobs []float32, context *Context)
 			if h == 3 {
 				loop = v
 			}
-			v *= d.play[h].Next(loud * play[h])
+			_, band, _ := d.colors[h].Process(v)
+			v = (0.2*v + 1.4*band) * d.play[h].Next(loud*play[h])
 			wetRight += drumPlaces[h] * v
 			wetLeft += (1 - drumPlaces[h]) * v
 		}

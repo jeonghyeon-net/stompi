@@ -10,7 +10,7 @@ func init() {
 	register(&Kind{Name: "low-fidelity-delay", Title: "Low-Fidelity Delay", Group: "delay",
 		About: "Crunching, wobbling repeats out of a broken toy sampler",
 		New:   newLowFidelity, Parameters: echoKnobs(360, 55, 54, cutKnobs(350, 9000,
-			Parameter{Name: "bits", Title: "Bits", Min: 1, Max: 5, Default: 2},
+			Parameter{Name: "bits", Title: "Bits", Min: 1, Max: 4, Default: 2},
 			Parameter{Name: "rate", Title: "Sample rate", Unit: "Hz", Min: 1000, Max: 24000, Default: 5000, Log: true},
 			percentKnob("wow", "Wow", 0, 50),
 		)...)})
@@ -55,7 +55,7 @@ func (f *lowFidelity) Process(samples, knobs []float32, context *Context) {
 	for i, in := range samples {
 		at := f.reel.next(f.time, 0.2)
 		sway := follow(&f.wow, wow) * (0.4*signal.Sine(f.slow.Next(1.3)) + 0.6*f.drift.next())
-		output := ago(f.line, at+min(0.1*at, 0.015*Rate)*(1+sway))
+		output := ago(f.line, at+min(0.1*at, 0.02*Rate)*(1+sway))
 		soft, _, _ := f.soft[0].Process(f.cut(in + f.back()*output))
 		level := f.level.Next(soft) + 1e-5
 		if f.clock += min(rate/Rate*signal.Exp2(-3*sway), 1); f.clock >= 1 {

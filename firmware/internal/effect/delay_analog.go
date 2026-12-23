@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	parameters := echoKnobs(380, 62, 56, cutKnobs(40, 1500,
+	parameters := echoKnobs(380, 62, 63, cutKnobs(40, 1500,
 		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 36, Default: 8},
 		sweepRate(0.1, 8, 0.6),
 		percentKnob("depth", "Depth", 0, 45),
@@ -58,14 +58,14 @@ func (a *analog) Process(samples, knobs []float32, context *Context) {
 	top := 1.3 * a.most.frequency
 	a.steep[1].Tune(top, 0.6)
 	driven, depth := a.preamplifier.drive(samples, signal.Gain(knobs[6])), knobs[8]*knobs[8]/10000
-	bend := depth * min(0.15*a.reel.at, 0.008*Rate/max(knobs[7], 0.7))
+	bend := depth * min(0.15*a.reel.at, 0.016*Rate/max(knobs[7], 0.7))
 	wet := a.warmed[:len(samples)]
 	for i := range samples {
 		at := a.reel.next(a.time, 0.2)
 		wave := signal.Sine(a.oscillator.next(knobs[7]))
 		if i%16 == 0 {
 			// the filter breathes with the clock
-			a.steep[0].Tune(min(top*signal.Exp2(-2*a.depth.Next(depth)*wave), 14000), 0.6)
+			a.steep[0].Tune(min(top*signal.Exp2(-2.6*a.depth.Next(depth)*wave), 14000), 0.6)
 		}
 		output := ago(a.line, at+follow(&a.bend, bend)*(1+wave))
 		output, _, _ = a.steep[0].Process(output)

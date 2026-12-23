@@ -19,7 +19,7 @@ func init() {
 
 // dubEcho is a mixing desk in Jamaica: only the start of each stroke is thrown into
 // a tape echo, whose repeats go through one big knob, a steep high pass with a
-// peak, and through a spring that lets the highs crawl, again and again. The tape
+// peak, and through a spring that scatters them into a splash, again and again. The tape
 // saturates, so the loop may be turned up until it howls.
 type dubEcho struct {
 	echo
@@ -34,24 +34,28 @@ type dubEcho struct {
 	steep        signal.StateVariable
 	high         signal.StateVariable
 	least, most  tuned
-	spring       [dubSpring][dubStretch]float32
-	at           int
-	coil         *signal.Line
+	spring       [5]*signal.Line
+	crawl        float32 // frames that the spring takes
+	bright       signal.StateVariable
 	splash       signal.Smooth
 	preamplifier preamplifier
 	still        signal.OffsetBlocker
 }
 
 const (
-	dubSpring  = 28           // allpasses in a row, each
-	dubStretch = 6            // frames long, so that 4 kHz comes last
-	dubCoil    = 0.037 * Rate // frames from one end of the spring to the other
-	dubPeak    = 1.1          // the most that the filters make louder
-	dubLate    = 0.03 * Rate  // frames that a stroke is thrown late, and its echo read early
+	dubPeak = 1.1         // the most that the filters make louder
+	dubLate = 0.03 * Rate // frames that a stroke is thrown late, and its echo read early
 )
 
 func newDubEcho() Block {
-	return &dubEcho{line: newLine(1), coil: signal.NewLine(dubCoil), late: signal.NewLine(dubLate), strokes: newStrokes(), open: 1e6, preamplifier: newPreamplifier(0.2)}
+	dub := &dubEcho{line: newLine(1), late: signal.NewLine(dubLate), strokes: newStrokes(), open: 1e6, preamplifier: newPreamplifier(0.2)}
+	for i, milliseconds := range [5]float32{4.7, 7.9, 12.1, 19.3, 29.9} {
+		frames := int(milliseconds * Rate / 1000)
+		dub.spring[i] = signal.NewLine(frames)
+		dub.crawl += float32(frames)
+	}
+	dub.bright.Tune(1500, 0.7)
+	return dub
 }
 
 func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
@@ -75,31 +79,23 @@ func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
 	d.steep.Tune(filter, 1.3)
 	d.high.Tune(d.most.next(knobs[5]), 0.8)
 	driven := d.preamplifier.drive(samples, signal.Gain(knobs[8]))
-	splash := 0.008 * knobs[6]
+	loaded := signal.Gain(0.3*knobs[8] - 4)
+	splash := 0.0075 * knobs[6]
 	for i, in := range samples {
 		at := d.reel.next(d.time, 0.3)
-		output, s := ago(d.line, at-dubLate), ago(d.line, max(at-dubCoil-dubSpring*dubStretch, 1)) // the spring takes its time too
+		output, s := ago(d.line, at-dubLate), ago(d.line, max(at-d.crawl, 1)) // the spring takes its time too
 		back := d.back() / dubPeak
 		coefficient := d.splash.Next(splash)
-		// the spring is in an allpass of its own: it echoes but does not color
-		coil := d.coil.Peek()
-		for j := range d.spring {
-			// 1 at every frequency, but each comes out at another time
-			state := &d.spring[j][d.at]
-			v := coil - coefficient**state
-			coil, *state = *state+coefficient*v, v
+		for _, line := range d.spring {
+			s = allpass(line, s, coefficient)
 		}
-		if d.at++; d.at == dubStretch {
-			d.at = 0
-		}
-		v := s - 0.6*coefficient*coil
-		d.coil.Process(v)
-		s = coil + 0.6*coefficient*v
-		s = d.send.Next(open)*d.late.Process(driven[i]) + back*s
+		_, _, bright := d.bright.Process(s)
+		output += 1.5 * coefficient * bright
+		s = loaded*d.send.Next(open)*d.late.Process(driven[i]) + back*s
 		_, s = d.first.Process(s)
 		_, _, s = d.steep.Process(s)
 		s, _, _ = d.high.Process(s)
-		d.line.Write(0.7 * signal.Tanh(s/0.7))
+		d.line.Write(0.5 * signal.Tanh(s/0.5))
 		samples[i] = d.mix(in, d.still.Process(1.45*output))
 	}
 	d.update(len(samples))

@@ -5,21 +5,22 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "ducking", Title: "Ducking Delay", Group: "delay",
 		About: "Waits while you play, then floods the gap with repeats",
-		New:   newDucking, Parameters: echoKnobs(310, 75, 55, cutKnobs(80, 7000,
+		New:   newDucking, Parameters: echoKnobs(310, 80, 60, cutKnobs(80, 7000,
 			percentKnob("duck", "Duck", 0, 90),
-			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -54, Max: -12, Default: -22},
-			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 180, Log: true},
+			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -36, Max: -6, Default: -30},
+			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 4000, Default: 150, Log: true},
 		)...)})
 }
 
-// ducking keeps its repeats down while someone plays, and lets them rise in the
-// gaps.
+// ducking keeps its repeats down at each stroke, and lets them rise over the strings as
+// those die away, or in a gap: only what is near the loudest of late counts as playing.
 type ducking struct {
 	echo
 	cuts  [2]cuts
 	lines [2]*signal.Delay
 	head  [2]head
 	level signal.Envelope
+	top   float32 // octaves of level, of the loudest of late
 	down  float32 // from 0 to 1
 	duck  signal.Smooth
 }
@@ -50,17 +51,22 @@ func (d *ducking) play(sides [][]float32, knobs []float32, context *Context) {
 		d.cuts[s].tune(knobs[4], knobs[5])
 	}
 	depth := knobs[6] / 100
+	fall := float32(len(left)) / Rate / 3 // 2 dB a second
+	d.top -= fall
 	attack, release := float32(1.0/(0.005*Rate)), 1000/(knobs[8]*Rate)
 	for i := range left {
-		// all the way down 12 dB above the threshold
-		over := min(max((6.0206*signal.Log2(d.level.Next(max(left[i], -left[i], right[i], -right[i])))-knobs[7])/12, 0), 1)
+		level := signal.Log2(d.level.Next(max(left[i], -left[i], right[i], -right[i])) + 1e-6)
+		d.top = max(d.top, level)
+		// all the way down 6 dB above the threshold and within some decibels of the loudest, more for a
+		// deeper duck
+		over := min(max(min((6.02*level-knobs[7])/6, (6.02*(level-d.top)+4+5*depth)/3), 0), 1)
 		if over > d.down {
 			d.down += attack * (over - d.down)
 		} else {
 			d.down += release * (over - d.down)
 		}
 		duck, back := 1-d.duck.Next(depth)*d.down, d.back()
-		dry, wet := d.dry.Next(d.dryTo), 1.1*d.wet.Next(d.wetTo)
+		dry, wet := d.dry.Next(d.dryTo), 1.25*d.wet.Next(d.wetTo)
 		for s, samples := range sides {
 			y := d.head[s].read(d.lines[s])
 			d.lines[s].Write(signal.Bound(d.cuts[s].cut(samples[i] + back*y)))
