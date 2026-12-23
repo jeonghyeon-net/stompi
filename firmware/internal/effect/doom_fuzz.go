@@ -4,7 +4,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "doom-fuzz", Title: "Doom Fuzz", Group: "drive",
-		About: "A torn wall of octaves with a hole in the middles",
+		About: "The string and its octave torn into one wall, with a hole in the middles",
 		New:   newDoomFuzz,
 		Parameters: driveParameters(percentKnob("expand", "Expand", 0, 60), percentKnob("octave", "Octave", 0, 85),
 			switchKnob("voice", "Voice", 0, "scooped", "full"), percentKnob("tone", "Tone", 0, 60))})

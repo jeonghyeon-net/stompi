@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "feedback-drive", Title: "Feedback Drive", Group: "drive",
 		About: "Long notes bloom into feedback, at any volume",
 		New:   newFeedbackDrive,
-		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 60), percentKnob("feedback", "Feedback", 0, 70),
+		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 60), percentKnob("feedback", "Feedback", 0, 80),
 			Parameter{Name: "bloom", Title: "Bloom", Unit: "ms", Min: 50, Max: 5000, Default: 350, Log: true},
 			switchKnob("harmonic", "Harmonic", 1, "low", "middle", "high", "highest"), percentKnob("tone", "Tone", 0, 66))})
 }
@@ -45,7 +45,7 @@ func newFeedbackDrive() Block {
 
 func (f *feedbackDrive) Process(samples, knobs []float32, _ *Context) {
 	f.bite.aim(signal.Bell, 2000, 0.8, 6)
-	f.body.aim(signal.LowShelf, 200, 0.7071, 3)
+	f.body.aim(signal.LowShelf, 200, 0.7071, 4)
 	f.tone.aim(signal.LowPass, turned(knobs[4], 1200, 9000), 0.7071, 0)
 	f.part(samples, knobs)
 	f.coupling.HighPass(samples)
