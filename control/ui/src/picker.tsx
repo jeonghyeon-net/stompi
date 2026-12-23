@@ -229,17 +229,7 @@ export function Picker(properties: {
           </div>
           <div class="kinds">
             <div class="long" ref={list}>
-              <For
-                each={parts()}
-                fallback={
-                  <>
-                    <Things of={shown().own} />
-                    <Show when={text()}>
-                      <More />
-                    </Show>
-                  </>
-                }
-              >
+              <For each={parts()} fallback={<Things of={shown().own} />}>
                 {({ title, of }) => (
                   <>
                     <h3>{title}</h3>
@@ -267,6 +257,9 @@ export function Picker(properties: {
                 >
                   <Missing icon="search" title="Nothing here has that name" />
                 </Show>
+              </Show>
+              <Show when={text()}>
+                <More />
               </Show>
             </div>
           </div>

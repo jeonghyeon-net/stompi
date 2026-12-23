@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
 import { Name as Person, SignIn, short, Who } from "./account";
 import { prefer } from "./favorites";
 import { gears } from "./filters";
@@ -8,7 +8,7 @@ import { standing } from "./look";
 import { neuralAmpModeler, response, responseReverb } from "./names";
 import { Narrow } from "./narrow";
 import { packs, without } from "./packs";
-import { Chip, Failed, Link, Numbers, Photo, Row } from "./parts";
+import { Chip, Failed, Link, Missing, Numbers, Photo, Row } from "./parts";
 import { showNamed } from "./search";
 import { act, say } from "./state";
 import {
@@ -35,6 +35,7 @@ import {
   type Similar,
   same,
   signedIn,
+  silence,
   similar,
   type Tone,
 } from "./tone3000";
@@ -113,6 +114,10 @@ export const Bone = () => (
   </div>
 );
 
+/** Asks again for what is missing, as soon as TONE3000 answers. */
+const later = (missing: () => unknown, again: () => unknown) =>
+  createEffect(on(silence, (now) => !now && missing() && again(), { defer: true }));
+
 export function Detail(properties: { id: number }) {
   const [tone, { mutate, refetch }] = createResource(
     () => (signedIn() || !glimpses.has(properties.id)) && [properties.id, signedIn()],
@@ -122,6 +127,7 @@ export function Detail(properties: { id: number }) {
   const now = createMemo<Tone | undefined>(
     (last) => (tone.error ? undefined : tone()) ?? last ?? glimpses.get(properties.id),
   );
+  later(() => tone.error, refetch);
   /** What people like there is among the favorites here, as far as the pedal has it. */
   const like = async (now: Tone) => {
     const on = !now.is_favorite;
@@ -155,10 +161,17 @@ export function Detail(properties: { id: number }) {
       }
     >
       <Show when={now()} fallback={!tone.error && <Waiting />}>
-        {(now) => <Whole tone={now()} />}
+        {(now) => <Whole tone={now()} again={() => tone.error && refetch()} />}
       </Show>
-      <Show when={tone.error}>
-        <Show when={signedIn()} fallback={<SignIn title="Sign in to TONE3000" />}>
+      <Show when={tone.error && !now()}>
+        <Show
+          when={signedIn() || silence()}
+          fallback={
+            <Missing icon="tones" text="More about this tone is on TONE3000, for those who have an account there.">
+              <SignIn title="Sign in to TONE3000" />
+            </Missing>
+          }
+        >
           <Failed text={tone.error.message} again={refetch} />
         </Show>
       </Show>
@@ -213,7 +226,8 @@ const Names = (properties: { title: string; of: Name[] | null; what: "makes" | "
   </Show>
 );
 
-function Whole(properties: { tone: Tone }) {
+/** All of a tone. again asks for what is missing of it. */
+function Whole(properties: { tone: Tone; again: () => void }) {
   const tone = () => properties.tone;
   const [all, setAll] = createSignal<Model[]>([]);
   const [alike] = createResource(
@@ -257,7 +271,7 @@ function Whole(properties: { tone: Tone }) {
         ]}
       />
 
-      <Models tone={tone()} found={setAll} />
+      <Models tone={tone()} found={setAll} again={() => properties.again()} />
 
       <Show when={description()}>
         <h3>About</h3>
@@ -315,7 +329,7 @@ function Whole(properties: { tone: Tone }) {
 }
 
 /** The files of a tone. found gets them. */
-function Models(properties: { tone: Tone; found: (all: Model[]) => void }) {
+function Models(properties: { tone: Tone; found: (all: Model[]) => void; again: () => void }) {
   const tone = () => properties.tone;
   const [list, { refetch }] = createResource(
     () => signedIn() && tone().id,
@@ -325,6 +339,7 @@ function Models(properties: { tone: Tone; found: (all: Model[]) => void }) {
       return all;
     },
   );
+  later(() => list.error, refetch);
   const all = () => (list.error ? [] : (list() ?? []));
   const [version, setVersion] = createSignal<string>();
   const versions = () => [...new Set(all().map((model) => model.architecture_version ?? ""))];
@@ -396,7 +411,18 @@ function Models(properties: { tone: Tone; found: (all: Model[]) => void }) {
         <p class="dim">{unplayable(tone())}</p>
       </Show>
       <Show when={signedIn()} fallback={<SignIn title="Sign in to get it" />}>
-        <Show when={!list.error} fallback={<Failed text={list.error.message} again={refetch} />}>
+        <Show
+          when={!list.error}
+          fallback={
+            <Failed
+              text={list.error.message}
+              again={() => {
+                refetch();
+                properties.again();
+              }}
+            />
+          }
+        >
           <Show when={!list.loading} fallback={<div class="bone block" />}>
             <Show when={chosen() || "any"} keyed>
               <Narrow

@@ -150,7 +150,9 @@ export function Match(properties: { close: () => void }) {
           </For>
         </div>
       </Show>
-      <Show when={opened()}>{(pack) => <Files pack={pack()} close={() => setOpened()} />}</Show>
+      <Show when={opened()}>
+        {(pack) => <Files pack={pack()} close={() => setOpened()} leave={properties.close} />}
+      </Show>
     </Sheet>
   );
 }

@@ -102,7 +102,12 @@ export function farewell(gone: () => HTMLElement) {
 
 /** What was pressed last, and where it is: a small panel opens beside it. */
 let pressed: { element: Element; box: DOMRect } | undefined;
-const press = ({ target }: Event) => {
+let finger = false;
+/** Whether that was a finger, which a keyboard on the screen would cover more for than it helps. */
+export const byFinger = () => finger;
+const press = (event: Event) => {
+  const { target } = event;
+  finger = event instanceof PointerEvent && event.pointerType === "touch";
   const element = target instanceof Element && target.closest("button, a, label, [role=slider]");
   pressed = element ? { element, box: element.getBoundingClientRect() } : undefined;
 };

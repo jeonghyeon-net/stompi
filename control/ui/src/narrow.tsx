@@ -55,6 +55,16 @@ export function Narrow<Item>(properties: {
     list.style.scrollMarginTop = `${over}px`;
     if (head && list.getBoundingClientRect().top < head.getBoundingClientRect().bottom - 1) list.scrollIntoView();
   };
+  /** The one that plays comes to the middle, and a whole row under the head. */
+  const settle = () => {
+    list.children[start]?.scrollIntoView({ block: "center" });
+    const end = head?.getBoundingClientRect().bottom ?? 0;
+    const first = [...list.children].find((row) => row.getBoundingClientRect().bottom > end + 1);
+    if (!(first instanceof HTMLElement)) return;
+    const top = list.closest(".sheet, main")?.getBoundingClientRect().top ?? 0;
+    first.style.scrollMarginTop = `${end - top}px`;
+    first.scrollIntoView();
+  };
   const choose = (next: { word: string; title: string }[]) => {
     setChosen(next);
     again();
@@ -102,7 +112,9 @@ export function Narrow<Item>(properties: {
           list = element;
           requestAnimationFrame(() => {
             head?.style.setProperty("--under", `${above()}px`);
-            if (start > 3) list.children[start]?.scrollIntoView({ block: "center" });
+            if (start < 4) return;
+            // rows out of sight have their real height only once they are near
+            for (let frame = 0; frame < 8; frame++) setTimeout(settle, frame * 20);
           });
         }}
       >

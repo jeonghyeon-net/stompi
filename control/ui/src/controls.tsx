@@ -1,5 +1,6 @@
 import { createEffect, createSignal, For, on, Show } from "solid-js";
 import { Icon } from "./icons";
+import { byFinger } from "./layers";
 import { PedalSheet, Switch } from "./parts";
 import {
   asked,
@@ -258,8 +259,10 @@ export function Stepper(properties: { hold: Hold; done?: () => void }) {
           autocomplete="off"
           aria-label={range.title}
           value={text()}
+          ref={(input) => properties.done && !byFinger() && setTimeout(() => input.select())}
           onFocus={(event) => event.currentTarget.select()}
           onInput={(event) => setText(event.currentTarget.value)}
+          onKeyDown={(event) => event.key === "Escape" && setText(plain(hold.value()))}
           onBlur={keep}
         />
         <Show when={!/^[%°]?$/.test(range.unit)}>

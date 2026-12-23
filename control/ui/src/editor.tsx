@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Bar, Choice, isRow, Knob } from "./controls";
+import { gears } from "./filters";
 import { fitting, light } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
 import { Icon } from "./icons";
@@ -37,6 +38,11 @@ const sizes = {
 };
 
 const about = (block: Block) => kind(block.kind);
+/** What a block is, or the tone that it plays. */
+const told = (block: Block) => {
+  const source = plays(block)?.pack.source;
+  return source ? `${gears[source.gear] ?? "Tone"} by ${source.creator}` : about(block)?.about;
+};
 
 /** Makes the knobs as large as there is room for, and then the ground of each. */
 function fit(page: HTMLElement) {
@@ -64,7 +70,7 @@ function lines(count: number, most: number) {
 /** The name of a block, and what can be done with it. Where there is room, words say what the signs mean. */
 function Named(properties: { block: Block; removed?: () => void }) {
   const quiet = () => silent(properties.block);
-  const more = () => ask(called(properties.block), moreMenu(properties.block), about(properties.block)?.about);
+  const more = () => ask(called(properties.block), moreMenu(properties.block), told(properties.block));
   const Do = (properties: { icon: string; title: string; run: () => void }) => (
     <button
       type="button"
@@ -223,7 +229,7 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
                 { label: "Duplicate", icon: "copy", run: () => duplicate(properties.block) },
                 ...moreMenu(properties.block),
               ],
-              about(properties.block)?.about,
+              told(properties.block),
             )
           }
         >

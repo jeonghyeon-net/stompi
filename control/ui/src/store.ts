@@ -275,3 +275,10 @@ export async function play(file: Playable) {
   setWaiting();
   if (await add(player(file), where, file.name, undefined, shelf(file))) setTab("board");
 }
+
+/** Puts a file on the board, where players put such a thing. */
+export function place(file: Playable) {
+  setEditing(false);
+  setTab("board");
+  return add(player(file), {}, file.name, undefined, shelf(file));
+}

@@ -47,7 +47,8 @@ let tones: Promise<Tone[]> | undefined;
 const all = () => {
   tones ??= Promise.all(["", "pedal", "cab", "amp", "outboard", "space"].map(trending)).then((lists) => {
     const list = lists.flat().filter((tone, index, all) => all.findIndex(({ id }) => id === tone.id) === index);
-    return list.map((tone, index) => {
+    const own = Object.entries(kept).map(([id, { tone }]) => ({ ...list[0], ...none, ...tone, id: +id, images: null }));
+    return [...list, ...own].map((tone, index) => {
       const next = { ...tone, ...others[index] };
       if (mode("plain")) next.images = null;
       if (mode("lost")) next.images = ["https://localhost:1/lost.webp"];
@@ -57,13 +58,27 @@ const all = () => {
   });
   return tones;
 };
+/** The tones of the files that the pedal has, and the number of their first model. One of the files is gone here. */
+const kept: Record<number, { first: number; tone: Partial<Tone> }> = {
+  16: { first: 16, tone: { title: "Bright Crunch 50", gear: "amp", models_count: 1, a2_models_count: 1 } },
+  7: {
+    first: 700,
+    tone: {
+      title: "Bass preamp with every knob in every position, all channels",
+      gear: "pedal",
+      models_count: 240,
+      a2_models_count: 240,
+    },
+  },
+};
+const first = (tone: Tone) => kept[tone.id]?.first ?? tone.id * 1000;
 const models = (tone: Tone, architecture: string | null) =>
-  Array.from({ length: tone.models_count === 240 ? 240 : 4 }, (_, index) => ({
-    id: tone.id * 1000 + index,
+  Array.from({ length: [1, 240].includes(tone.models_count) ? tone.models_count : 4 }, (_, index) => ({
+    id: first(tone) + index,
     name: `${tone.title} ${["Clean", "Edge", "Crunch", "Lead"][index % 4]}${index > 3 ? ` Gain ${index >> 2}` : ""}`,
     size: tone.format === "nam" ? "standard" : null,
     tone_id: tone.id,
-    model_url: `https://www.tone3000.com/api/v1/models/${tone.id * 1000 + index}/file.nam`,
+    model_url: `https://www.tone3000.com/api/v1/models/${first(tone) + index}/file.nam`,
     architecture_version: architecture,
     content_hash: null,
   }));
@@ -133,6 +148,10 @@ export const web: typeof fetch = async (request, options) => {
         .slice(0, 8)
         .map((tone, index) => ({ similarity: 0.95 - index / 20, model: models(tone, "2")[0], tone: tone })),
     });
+  if (what === "models" && /^\d+$/.test(id) && !more) {
+    const model = list.flatMap((tone) => models(tone, "2")).find((model) => String(model.id) === id);
+    return model ? answer(model) : answer({}, 404);
+  }
   if (what === "models" && !id) {
     const tone = list.find((tone) => String(tone.id) === of("tone_id"));
     return page(tone ? models(tone, tone.format === "nam" ? of("architecture") || "2" : null) : []);
@@ -142,7 +161,10 @@ export const web: typeof fetch = async (request, options) => {
     if (tone) tone.is_favorite = options?.method === "PUT";
     return options?.method === "DELETE" ? new Response(null, { status: 204 }) : answer({});
   }
-  if (id && /^\d+$/.test(id)) return answer(list.find((tone) => String(tone.id) === id));
+  if (/^\d+$/.test(id)) {
+    const tone = list.find((tone) => String(tone.id) === id);
+    return tone ? answer(tone) : answer({}, 404);
+  }
   const titled = list.filter((tone) => tone.title.toLowerCase().includes(words));
   if (["favorited", "downloaded", "created"].includes(id)) {
     const mine = titled.filter(({ gear }) => [gear, ""].includes(of("gear")));

@@ -290,10 +290,10 @@ export function Saving() {
           />
           <label class="place">
             <span class="dim">Place</span>
-            <select value={place()} onChange={(event) => setPlace(+event.currentTarget.value)}>
+            <select onChange={(event) => setPlace(+event.currentTarget.value)}>
               <For each={names()}>
                 {(taken, index) => (
-                  <option value={index()}>
+                  <option value={index()} selected={index() === place()}>
                     {index() + 1} – {taken || "empty"}
                   </option>
                 )}

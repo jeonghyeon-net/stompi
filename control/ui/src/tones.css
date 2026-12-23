@@ -100,9 +100,13 @@
 }
 
 /* The one that is open beside the list */
-.card[aria-current="true"] .shot {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.card[aria-current="true"] .shot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 3px solid var(--accent);
+  border-radius: inherit;
 }
 
 .card .shot,

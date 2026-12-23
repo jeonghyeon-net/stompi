@@ -7,7 +7,7 @@ import { bare, own, type Pack, parted } from "./packs";
 import { type Action, ask, name, PedalSheet, Row } from "./parts";
 import { until } from "./sorting";
 import { act, library, partWith, presetName, rig, rigState } from "./state";
-import { again, formats, lead, open, sort } from "./store";
+import { again, formats, lead, open, place, sort } from "./store";
 
 export const amount = (bytes: number) =>
   bytes < 1e6
@@ -48,19 +48,17 @@ function remove(title: string, files: File[]) {
   ask(`Delete “${title}”?`, [{ label, danger: true, run: go }], `${users.join(", ")} will play without it.`);
 }
 
-/** What can be done with a file, and with its tone when that has no other. */
-function actions(file: File, alone: boolean): Action[] {
-  const { source } = file;
+/** What can be done with a file. One of TONE3000 keeps the name that it has there. */
+function actions(file: File): Action[] {
   const title = bare(file.name);
   const rename = (text: string) => act(() => rig.renameFile({ file, name: text + file.name.slice(title.length) }));
   return [
-    { label: "Rename", icon: "edit", run: () => name("Rename", title, "Rename", rename) },
-    ...(source ? [{ label: "Get it again", icon: "download", run: () => again(file) }] : []),
-    ...(source && alone ? [show(source.tone)] : []),
+    file.source
+      ? { label: "Get it again", icon: "download", run: () => again(file) }
+      : { label: "Rename", icon: "edit", run: () => name("Rename", title, "Rename", rename) },
     { label: "Delete", icon: "trash", danger: true, run: () => remove(title, [file]) },
   ];
 }
-const show = (tone: number) => ({ label: "Show on TONE3000", icon: "tones", run: () => open(tone) });
 
 export function used(presets: number[]) {
   const count = new Set(presets).size;
@@ -68,7 +66,13 @@ export function used(presets: number[]) {
 }
 
 /** Every file of a tone that is on the pedal, to choose from, or to manage them. */
-export function Files(properties: { pack: Pack; playing?: string; close: () => void; choose?: (file: File) => void }) {
+export function Files(properties: {
+  pack: Pack;
+  playing?: string;
+  close: () => void;
+  leave?: () => void; // closes what it was opened from, when it leads elsewhere
+  choose?: (file: File) => void;
+}) {
   const files = () => properties.pack.files;
   const source = () => properties.pack.source;
   const alone = () => !properties.choose && files().length === 1;
@@ -76,10 +80,17 @@ export function Files(properties: { pack: Pack; playing?: string; close: () => v
   const mine = (): Action[] => {
     const tone = source()?.tone;
     if (properties.choose) return [];
-    if (alone()) return actions(files()[0], true);
+    const show = { label: "Show on TONE3000", icon: "tones", run: () => tone && away(() => open(tone)) };
     const all = { label: `Delete all ${files().length}`, icon: "trash", danger: true };
-    return [...(tone ? [show(tone)] : []), { ...all, run: () => remove(properties.pack.title, files()) }];
+    const own = alone() ? actions(files()[0]) : [{ ...all, run: () => remove(properties.pack.title, files()) }];
+    return [...(tone ? [show] : []), ...own];
   };
+  const away = (go: () => void) => {
+    properties.close();
+    properties.leave?.();
+    go();
+  };
+  const add = (run: () => void) => ({ label: "Add it to the board", icon: "plus", run: () => away(run) });
   return (
     <PedalSheet title={properties.pack.title} close={properties.close} full={!alone()}>
       <p class="dim">
@@ -93,8 +104,7 @@ export function Files(properties: { pack: Pack; playing?: string; close: () => v
             end={<Icon name="next" />}
             open={() => {
               const { key } = properties.pack;
-              properties.close();
-              lead(key);
+              away(() => lead(key));
             }}
           />
           <For each={mine()}>
@@ -126,7 +136,9 @@ export function Files(properties: { pack: Pack; playing?: string; close: () => v
                   <Icon name={properties.choose ? "sound" : "more"} />
                 </Show>
               }
-              open={() => (properties.choose ? properties.choose(file) : ask(own(file), actions(file, false)))}
+              open={() =>
+                properties.choose ? properties.choose(file) : ask(own(file), [add(() => place(file)), ...actions(file)])
+              }
             />
           )}
         </Narrow>

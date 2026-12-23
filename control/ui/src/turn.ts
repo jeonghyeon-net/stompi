@@ -257,13 +257,22 @@ addEventListener(
   },
   { capture: true, passive: true },
 );
-/** Turns something with the wheel of a mouse. One that began to scroll the page goes on to do that. */
+/** Whether something lies in what scrolls: there the wheel first of all does that. */
+const scrolls = (inside: Element) => {
+  const page = inside.closest("main, .sound, .sheet");
+  return !!page && page.scrollHeight > page.clientHeight + 1;
+};
+/**
+ * Turns something with the wheel of a mouse. One that began to scroll the page goes on to do that, and in a page that
+ * scrolls, only what was chosen before turns.
+ */
 export function wheeling(hold: Hold) {
   let sum = 0;
   return {
     passive: false,
     handleEvent: (event: Event) => {
       if (!(event instanceof WheelEvent) || wheel.over !== event.currentTarget || event.ctrlKey) return;
+      if (wheel.over !== document.activeElement && scrolls(wheel.over as Element)) return;
       event.preventDefault();
       const by = -(event.deltaY || event.deltaX) * (event.deltaMode ? 30 : 1); // up is more
       if (!hold.next) return move(hold, by / (event.shiftKey ? 20000 : 4000));

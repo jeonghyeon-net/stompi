@@ -342,8 +342,7 @@ export function Microphone(properties: {
     const now = () => count(portion(place));
     const nearest = () => Math.round(now());
     const close = () => Math.abs(now() - nearest()) < 0.17;
-    const named = () =>
-      close() ? heights[nearest()] : `${heights[Math.floor(now())]} to ${heights[Math.ceil(now())].toLowerCase()}`;
+    const named = () => (close() ? heights[nearest()] : `Near ${heights[nearest()].toLowerCase()}`);
     return { distance, place, now, nearest, close, named, x: () => across(portion(distance)) };
   };
   type Stand = ReturnType<typeof stand>;

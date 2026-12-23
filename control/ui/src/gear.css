@@ -129,7 +129,7 @@
 }
 
 /*
- * As high as fits, but no smaller than people see: what is still longer than its place fades out at the right. The gear
+ * As high as fits, but no smaller than people see: what is still longer than the whole width fades out at the right. The gear
  * hangs on the cable by its jacks.
  */
 .strip {
@@ -138,7 +138,7 @@
   --high: 52px;
   --gap: 7px;
   --side: 16px;
-  --long: calc(var(--least) * var(--wide) + var(--gap) * var(--gaps) + 2 * var(--side));
+  --long: calc(var(--least) * var(--wide) + var(--gap) * var(--gaps) + var(--side));
   position: relative;
   display: flex;
   align-items: flex-start;

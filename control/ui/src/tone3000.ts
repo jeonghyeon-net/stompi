@@ -159,11 +159,16 @@ async function call<Answer>(path: string, method = "GET", body?: unknown): Promi
   }
   if (answer.status === 429) throw new Error("Too many requests to TONE3000: wait a minute.");
   if (answer.status >= 500) throw new Error(resting);
+  if (answer.status === 404) throw new Error("This tone is no longer on TONE3000.");
   if (!answer.ok) {
     const problem = await answer.json().catch(() => undefined);
     throw new Error(problem?.message ?? problem?.error ?? `TONE3000 answers ${answer.status}.`);
   }
-  return answer.status === 204 ? (undefined as Answer) : answer.json();
+  if (answer.status === 204) return undefined as Answer;
+  // the page of a hotel network answers too
+  return answer.json().catch(() => {
+    throw new Error(resting);
+  });
 }
 
 // The same question within five minutes gets the same answer, for the limits of the API.

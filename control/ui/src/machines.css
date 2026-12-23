@@ -219,9 +219,10 @@
 .readings {
   position: absolute;
   right: 6px;
-  bottom: 0;
+  bottom: 4px;
   display: grid;
-  grid-template-columns: 4fr 3fr;
+  grid-template-columns: 5fr 3fr;
+  container-type: inline-size;
   align-items: center;
 }
 
@@ -236,6 +237,7 @@
   align-content: center;
   padding: 0 4px;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .readings button + button {
@@ -247,7 +249,9 @@
   color: var(--dim);
 }
 
+/* The longest of them on one line, also with large text */
 .readings b {
+  font-size: min(1em, 8cqw - 1px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -439,6 +443,8 @@
   .microphones button {
     min-width: 0;
     padding-inline: 1px;
+    font-size: 10px;
+    letter-spacing: -0.03em;
   }
 
   .microphones img {
@@ -484,6 +490,7 @@
 }
 
 .panel .microphones button {
+  min-width: 0;
   min-height: 0;
 }
 

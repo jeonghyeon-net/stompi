@@ -286,8 +286,10 @@
   height: var(--touch);
 }
 
+/* Room for two lines, so that both arrows are level */
 .live .steps small {
   --lines: 2;
+  min-height: 2lh;
   color: var(--soft);
   font-size: var(--body);
 }
@@ -482,8 +484,8 @@
 
   .starters button {
     grid-template-columns: 60px 1fr;
-    align-items: center;
-    padding: 5px 12px 5px 8px;
+    place-items: center start;
+    padding: 5px 12px 5px 16px;
   }
 
   .starters .strip {

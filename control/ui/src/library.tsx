@@ -9,7 +9,7 @@ import { type Pack, packs, player } from "./packs";
 import { Away, Chip, Chosen, Missing, Photo, Row, Search } from "./parts";
 import { change, filter } from "./search";
 import { library } from "./state";
-import { formatOf, play, waiting } from "./store";
+import { formatOf, formats, play, waiting } from "./store";
 
 const folders: Record<string, string> = { "": "All", models: "Models", impulses: "Impulse responses" };
 
@@ -33,7 +33,9 @@ const list = (words: string[]) => [words.slice(0, -1).join(", "), words.at(-1)].
 
 /** The tones on the pedal: what is looked for is the same as on TONE3000. */
 export function Saved() {
-  const [folder, setFolder] = createSignal("");
+  const [part, setPart] = createSignal("");
+  /** The format that is looked for tells it too. */
+  const folder = () => (filter().format ? (formats[filter().format].folder ?? "") : part());
   const [opened, setOpened] = createSignal<string>();
   const shown = () => {
     const text = filter().query.toLowerCase().trim();
@@ -65,8 +67,8 @@ export function Saved() {
             <Chip
               on={folder() === name}
               choose={() => {
-                setFolder(name);
-                change({ format: "" }); // it says the same
+                setPart(name);
+                change({ format: name === folder() ? filter().format : "" });
               }}
             >
               {title}
@@ -74,7 +76,7 @@ export function Saved() {
           )}
         </For>
       </div>
-      <Chosen of={chosen().filter(({ by }) => known.includes(by))} />
+      <Chosen of={chosen().filter(({ by }) => known.includes(by) && !(by === "format" && folder() === "impulses"))} />
       <Show when={elsewhere().length}>
         <p class="dim">
           {list(elsewhere())} {elsewhere().length > 1 ? "narrow" : "narrows"} only what you see under Explore.

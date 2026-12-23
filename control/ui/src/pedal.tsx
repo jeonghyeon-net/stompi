@@ -80,7 +80,7 @@ export function Pedal() {
       title={properties.title}
       end={
         <>
-          <span class="dim end">{properties.value}</span>
+          <span class="dim end short">{properties.value}</span>
           <Icon name="next" />
         </>
       }
@@ -93,16 +93,14 @@ export function Pedal() {
         <h1>Pedal</h1>
       </header>
       <main>
-        <div class="unit">
-          <Device />
-          <div class="state">
-            <h2>{rigState() ? "StomPi" : away().title}</h2>
-            <Show when={rigState()} fallback={<p class="dim">{away().text}</p>}>
-              <p>
-                <i class="dot ok" /> Connected
-              </p>
-            </Show>
-          </div>
+        <Device />
+        <div class="state">
+          <h2>{rigState() ? "StomPi" : away().title}</h2>
+          <Show when={rigState()} fallback={<p class="dim">{away().text}</p>}>
+            <p>
+              <i class="dot ok" /> Connected
+            </p>
+          </Show>
         </div>
         <Show when={rigState()}>
           <dl class="numbers vitals">
