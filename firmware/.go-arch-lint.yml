@@ -2,7 +2,8 @@
 # uses the layers below it, so no two parts can need each other:
 #
 #   entrypoint
-#   rig, debug, update, panel, usb-controllers       what the app and MIDI change
+#   panel                                            the button and the light
+#   rig, debug, update, usb-controllers              what the app and MIDI change
 #   sound                                            the audio loop
 #   effect, pisound, wifi, bluetooth-low-energy      blocks and chips
 #   signal, neural-amp-modeler, latency, identity,
@@ -72,7 +73,7 @@ deps:
     mayDependOn: [clock, service, proto]
     canUse: [go-raspi5, protobuf]
   panel:
-    mayDependOn: [sound, pisound, bluetooth-low-energy]
+    mayDependOn: [rig, sound, pisound, bluetooth-low-energy]
     canUse: [go-raspi5]
   pisound:
     mayDependOn: [midi]

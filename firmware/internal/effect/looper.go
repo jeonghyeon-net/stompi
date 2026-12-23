@@ -116,7 +116,6 @@ type Looper struct {
 	round   int     // the end of a recording: 0 for the frame of the press, 1 for a beat, 2 for a bar
 
 	mode    LooperMode
-	loop    bool // there is one
 	cleared bool
 	length  int
 	beats   int // of the loop, or 0

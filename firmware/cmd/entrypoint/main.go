@@ -61,7 +61,7 @@ func main() {
 	go func() { log.Print("pisound: ", listen(rig)) }()
 	bluetooth := bluetooth_low_energy.New()
 	go func() { log.Print(start(sound, rig, debug, bluetooth, tuner)) }()
-	log.Fatal(panel.Run(sound, bluetooth))
+	log.Fatal(panel.Run(sound, rig, bluetooth))
 }
 
 // cool keeps the chip cool, with the fan of the Pi's case.

@@ -124,6 +124,10 @@ func (r *Rig) Set(_ context.Context, request *proto.SetRequest) (*emptypb.Empty,
 		state.Chain[at].Values[request.Param], state.Chain[at].Idle = slot.Get(int(request.Param)), idle
 		state.Changed, state.Full = true, full
 	})
+	if r.isLooper(slot) {
+		r.tellLooper()
+		r.watchLoopers()
+	}
 	return service.Answer(nil)
 }
 

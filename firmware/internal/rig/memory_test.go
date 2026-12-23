@@ -34,9 +34,8 @@ func waves(rate, channels, frames int, seed uint32) []byte {
 func TestMemory(t *testing.T) {
 	const alone = "STOMPI_ALONE" // in a process that has nothing of the other tests
 	if os.Getenv(alone) == "" {
-		command := exec.Command(os.Args[0], "-test.run=^TestMemory$", "-test.v")
-		command.Env = append(os.Environ(), alone+"=1")
-		output, err := command.CombinedOutput()
+		t.Setenv(alone, "1")
+		output, err := exec.Command(os.Args[0], "-test.run=^TestMemory$", "-test.v").CombinedOutput()
 		if t.Logf("%s", output); err != nil {
 			t.Error(err)
 		}

@@ -31,9 +31,10 @@ type looping struct {
 	liked     *proto.LooperSettings // replaced, not changed
 	loopState *service.State[*proto.LooperState]
 	told      []effect.LooperState // of all loopers, without their positions
-	watched   bool                 // somebody looks what they do until they are at rest
-	used      bool                 // since the start
-	pushed    press                // the button of the pedal
+	looks     int
+	watched   bool  // somebody looks what they do until they are at rest
+	used      bool  // since the start
+	pushed    press // the button of the pedal
 }
 
 func newLooping() looping {
@@ -72,7 +73,6 @@ func (r *Rig) loop(target *proto.Target) {
 			knob = loopDirection
 		}
 		r.turnLooper(knob, 1-r.looper().Get(knob))
-		r.tellLooper()
 	case proto.Target_LOOP_UNDO:
 		r.pressLooper([]effect.LooperPress{effect.PressUndoSwitch, effect.PressUndo, effect.PressRedo}[min(target.Number, 2)], r.moment)
 	default:
@@ -139,10 +139,12 @@ func (r *Rig) turnLooper(knob int, value float32) {
 	slot.Set(knob, value)
 	if slot == r.engine.Knobs {
 		r.keepLooper()
-		return
+	} else {
+		r.keepKnob(slot, uint32(knob), proto.Reach_AUTO)
+		r.sync(func(state *proto.RigState) { state.Changed = true })
 	}
-	r.keepKnob(slot, uint32(knob), proto.Reach_AUTO)
-	r.sync(func(state *proto.RigState) { state.Changed = true })
+	r.tellLooper()
+	r.watchLoopers()
 }
 
 func (r *Rig) readLooper() {
@@ -227,15 +229,13 @@ func (r *Rig) lookAtLoopers() (busy bool) {
 			states = append(states, looper.State())
 		}
 	}
-	armed := false
 	for i := range states {
 		state := &states[i]
 		moves := state.Mode >= effect.LooperCounting && state.Mode <= effect.LooperRecording
 		busy = busy || moves || state.Stopping || state.Waits || state.Once
-		armed = armed || state.Mode == effect.LooperArmed
-		state.Position, state.Speed = 0, 0
-		if !armed {
-			state.Guitar = 0
+		state.Position = 0
+		if r.looks++; r.looks%5 != 0 && i < len(r.told) && r.told[i].Mode == state.Mode {
+			state.Guitar = r.told[i].Guitar // a phone need not see it move so often
 		}
 	}
 	if !slices.Equal(states, r.told) {
@@ -285,17 +285,14 @@ func loopOf(slot *effect.Slot) (loop *proto.Loop, does float32) {
 func (r *Rig) Push(down bool, at time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !r.liked.Button {
-		return false
-	}
-	if down {
+	if !down {
+		r.pushed.id = 0
+	} else if r.liked.Button {
 		r.pressLooper(effect.PressSwitch, at)
 		r.holdLooper(&r.pushed)
-	} else {
-		r.pushed.id = 0
+		r.sync(func(*proto.RigState) {})
 	}
-	r.sync(func(*proto.RigState) {})
-	return true
+	return r.liked.Button
 }
 
 // aLoopPress is how long a foot stays on the one switch of the looper to undo or clear.
