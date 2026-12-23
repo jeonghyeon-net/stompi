@@ -28,6 +28,7 @@ type ducking struct {
 
 func newDucking() Block {
 	ducking := &ducking{lines: [2]*signal.Delay{newLine(1), newLine(1)}, top: -20}
+	ducking.restraint.most = 1.2
 	ducking.level.Times(0.015, 0.06) // so that the click of the pick does not count
 	return ducking
 }
