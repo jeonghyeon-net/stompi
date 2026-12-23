@@ -9,8 +9,8 @@ import (
 // A cabinet and its microphones are measured and modelled in one: how loud each
 // box plays each frequency close to the cone, and what a place in front of the
 // cone makes of that. The fine structure of the boxes is that of impulse responses
-// by jesterdyne, tc630 and tosha73 (freesound.org, CC BY 4.0 and CC0), Jester Dyne
-// Productions (CC0) and Adventure Kid (adventurekid.se, CC BY 4.0). The place is
+// by jesterdyne, tc630, tosha73 and Sadiquecat (freesound.org, CC BY 4.0 and CC0),
+// Jester Dyne Productions (CC0) and Adventure Kid (adventurekid.se, CC BY 4.0). The place is
 // calculated, and the calculation was fitted to those by jesterdyne at the centre and
 // at the rim, and to Drossos and others, "Close Miking Empirical Practice
 // Verification" (zenodo.org/records/580778, CC BY 4.0), at 3 cm to 1 m.
