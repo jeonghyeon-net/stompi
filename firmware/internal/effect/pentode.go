@@ -20,13 +20,13 @@ var pentodeAmplifier = amplifierCircuit{
 		{gain: 3, low: 15, high: 9000, up: 0.7, down: 0.9, cathode: 0.1, below: 40, charge: 2},
 		{gain: 2, low: 20, high: 12000, up: 1.2, down: 1.2},
 	},
-	sag: 0.012, recover: 0.15, low: 160, high: 7050, resonance: 100, voice: [3]float32{-14, -12.5, 14}, middle: 815, trim: -18.4,
-	face: [4]speakerBell{{91, 2.1, 14}, {200, 0.6, 7.5}, {1716, 1.4, 7}, {3896, 1.0, 13}},
+	sag: 0.012, recover: 0.15, low: 50, high: 6450, resonance: 100, voice: [3]float32{-9.5, -10, 10}, middle: 600, trim: -14.7,
+	face: [4]amplifierBell{{60, 1.5, -3.5}, {180, 1.2, -2.5}, {880, 1.5, -9.5}, {4000, 1.0, 9.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, knobs[1], 0.5, 0)
 		amplifier.equalizer(50, 50, 50)
 		amplifier.presence(8 - 0.3*knobs[2])
 		return amplifierSettings{gain: taper(knobs[0], -18, 24), corner: 1000, drive: amplifier.master(knobs[3], -16, 18),
-			bias: 0.35, sag: 1.2, depth: 1, level: knobs[4] + levelled(knobs[0], 13.4, -3.4) + levelled(knobs[3], 9.2, -2.0)}
+			bias: 0.35, sag: 0.56, depth: 1, level: knobs[4] + levelled(knobs[0], 13.4, -3.4) + levelled(knobs[3], 9.2, -2.0)}
 	},
 }

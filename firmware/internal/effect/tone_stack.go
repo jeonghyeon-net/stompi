@@ -28,6 +28,15 @@ func (z *stackParts) response(treble, middle, bass float64) (numerator, denomina
 	return numerator, denominator
 }
 
+// answer is what the circuit makes of a steady wave, whose frequency is an angle in a second.
+func (z *stackParts) answer(pots [3]float32, angle float64) complex128 {
+	numerator, denominator := z.response(float64(pots[0]), float64(pots[1]), float64(pots[2]))
+	at := func(p [4]float64) complex128 {
+		return complex(p[0]-p[2]*angle*angle, (p[1]-p[3]*angle*angle)*angle)
+	}
+	return at(numerator) / at(denominator)
+}
+
 // toneStack plays the parts at four times the rate. It runs in float64, since
 // its poles are close to 1.
 type toneStack struct {

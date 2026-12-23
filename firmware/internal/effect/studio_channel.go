@@ -44,8 +44,8 @@ var studioChannel = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 4, high: 14000, up: 1, down: 2, cathode: 0.2, below: 30},
 	},
-	sag: 0.01, recover: 0.2, low: 86, high: 20000, resonance: 40, trim: -7.6,
-	face: [4]speakerBell{{66, 2.1, -13}, {315, 0.4, -14}, {827, 0.6, -14}, {6731, 0.4, 13}},
+	sag: 0.01, recover: 0.2, low: 50, high: 20000, resonance: 40, trim: -20.2,
+	face: [4]amplifierBell{{67, 1.1, -11}, {340, 0.4, -14}, {830, 0.7, -13}, {6800, 0.4, 14}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		tone := &studioTones[choice(knobs[1], len(studioTones))]
 		amplifier.front[0].aim(signal.LowShelf, 90, 0.7071, 6)

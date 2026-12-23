@@ -17,14 +17,13 @@ var tweedAmplifier = amplifierCircuit{
 		{gain: 1.5, low: 15, high: 9000, up: 1, down: 1.6, cathode: 0.4, below: 60},
 		{gain: 4, low: 25, high: 8000, up: 0.8, down: 1.6, cathode: 0.4, below: 60, charge: 6},
 	},
-	sag: 0.05, recover: 0.22, low: 160, high: 2600, resonance: 105, voice: [3]float32{-3.5, -9.5, -2}, middle: 672, trim: -9.1,
-	face: [4]speakerBell{{99, 2.1, 14}, {320, 2.1, -5.5}, {2600, 0.6, 8}, {3808, 1.1, 9.5}},
+	sag: 0.05, recover: 0.22, low: 50, high: 2850, resonance: 105, voice: [3]float32{-1.5, -6.5, 2.5}, middle: 630, trim: -11.3,
+	face: [4]amplifierBell{{100, 1.5, 8.5}, {330, 1.3, -3.5}, {2300, 0.5, 8.5}, {3600, 1.4, 8.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(50, 50, knobs[1])
 		cold := 1 - knobs[3]/100
 		gain := taper(knobs[0], -18, 24)
-		sagging := knobs[2] * knobs[2] / 1e4
 		return amplifierSettings{gain: gain, bright: gain * knobs[1] / 100, corner: 1000, drive: 1.5,
-			bias: 1.45 * cold, gap: cold * cold, sag: 260 * sagging * sagging, depth: 1, level: knobs[4] + 7*cold*cold + levelled(knobs[0], 26.9, -3.3)}
+			bias: 1.45 * cold, gap: cold * cold, sag: sagging(knobs[2]), depth: 0.3 + 0.014*knobs[2], level: knobs[4] + 7*cold*cold + levelled(knobs[0], 26.9, -3.3)}
 	},
 }

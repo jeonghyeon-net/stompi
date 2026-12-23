@@ -19,11 +19,11 @@ var boldAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1, low: 30, high: 20000, up: 1.6, down: 2.2, cathode: 0.5, below: 120},
 		{gain: 3, low: 30, high: 20000, up: 1.1, down: 2.8, cathode: 0.5, below: 90},
-		{gain: 2, low: 30, high: 20000, up: 2.4, down: 1.6},
+		{gain: 3, low: 30, high: 20000, up: 2.4, down: 1.6},
 	},
 	stack: &stackParts{250e3, 500e3, 100e3, 100e3, 220e-12, 47e-9, 22e-9}, after: 1,
-	sag: 0.005, recover: 0.05, low: 160, high: 4850, resonance: 95, voice: [3]float32{-4.5, 13.5, 9}, middle: 250, trim: -34.0,
-	face: [4]speakerBell{{98, 2.1, 14}, {587, 2.1, 7.5}, {1220, 1.0, 11.5}, {1800, 0.4, 9.5}},
+	sag: 0.005, recover: 0.05, low: 50, high: 2600, resonance: 95, voice: [3]float32{-4, -4.5, -1.5}, middle: 480, clean: 1, trim: -24.9,
+	face: [4]amplifierBell{{180, 1.3, 3}, {480, 1.3, -2.5}, {1500, 1.4, 6.5}, {4400, 1.5, 7.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[1].aim(signal.HighShelf, 1000, 0.7071, 6)
 		amplifier.front[0].aim(signal.LowShelf, 200, 0.7071, 0.05*(knobs[2]-45))

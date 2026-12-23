@@ -17,12 +17,16 @@ type amplifierCircuit struct {
 	sag, recover float32
 	low, high    float32
 	resonance    float32
-	voice        [3]float32     // what it makes of the lows, the middles and the highs, in dB
-	middle       float32        // Hz of the middles
-	face         [4]speakerBell // what no knob takes from it
-	trim         float32        // in dB, to be as loud as the guitar
+	voice        [3]float32       // what it makes of the lows, the middles and the highs, in dB
+	middle       float32          // Hz of the middles
+	face         [4]amplifierBell // what no knob takes from it
+	clean        float32          // how much of what the filters before the tubes add comes out behind them
+	trim         float32          // in dB, to be as loud as the guitar
 	set          func(amplifier *amplifier, knobs []float32) amplifierSettings
 }
+
+// amplifierBell is a bell of the face of an amp.
+type amplifierBell struct{ frequency, quality, gain float32 }
 
 // amplifierTube is a stage of an amp. It bends towards up where its grid conducts and
 // towards down where it cuts off.
@@ -60,7 +64,8 @@ type amplifier struct {
 	over         signal.Quad
 	stages       []tubeStage
 	pots         [3]float32 // treble, middle, bass, from 0 to 1
-	eased        float32    // in dB, for what the tone controls add
+	heard        [len(guitarBands)]float32
+	eased        float32 // in dB, for what the filters add
 	tone         toneStack
 	power        powerAmplifier
 	transformer  signal.OnePole
@@ -79,9 +84,13 @@ func newAmplifier(circuit *amplifierCircuit) *amplifier {
 	amplifier.transformer.Tune(circuit.low)
 	amplifier.width.Tune(circuit.high, math.Sqrt2/2)
 	amplifier.load.Tune(circuit.resonance, 1.2)
+	for i, band := range guitarBands {
+		ratio := band.frequency / circuit.high
+		amplifier.heard[i] = band.power / (1 + ratio*ratio*ratio*ratio)
+	}
 	for i, bell := range circuit.face {
 		if bell.gain != 0 {
-			amplifier.back[4+i].aim(signal.Bell, float32(bell.frequency), float32(bell.quality), float32(bell.gain))
+			amplifier.back[4+i].aim(signal.Bell, bell.frequency, bell.quality, bell.gain)
 		}
 	}
 	return amplifier
@@ -98,7 +107,6 @@ func onePole(frequency float32) float32 {
 // clip. The pot of the bass turns in ratios.
 func (a *amplifier) equalizer(bass, middle, treble float32) {
 	a.pots = [3]float32{treble / 100, middle / 100, signal.Exp2(5 * (bass/100 - 1))}
-	a.eased = 0.03 * (150 - bass - middle - treble)
 	a.back[0].aim(signal.LowShelf, 200, 0.7071, a.voice[0]+0.26*(bass-50))
 	a.back[1].aim(signal.Bell, a.middle, 0.7, a.voice[1]+0.2*(middle-50))
 	a.back[2].aim(signal.HighShelf, 2200, 0.7071, a.voice[2]+0.16*(treble-50))
@@ -120,15 +128,22 @@ func (a *amplifier) master(value, least, most float32) float32 {
 func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 	// the knobs glide, by the block, since what one adds here another takes away
 	// there; the gains follow them by the frame
-	knobs := a.knobs[:len(wanted)]
+	knobs, turned := a.knobs[:len(wanted)], !a.ready
 	for i, v := range wanted {
 		if away := v - knobs[i]; a.ready && (away > 1e-3 || away < -1e-3) {
 			knobs[i] += min(0.0005*float32(len(samples)), 1) * away
+			turned = true
 		} else {
 			knobs[i] = v
 		}
 	}
 	settings := a.set(a, knobs)
+	if turned || gliding(a.front[:]) || gliding(a.back[:]) {
+		a.eased = -a.louder(a.back[:], nil)
+		if a.clean > 0 {
+			a.eased -= a.clean * a.louder(a.front[:], a.stack)
+		}
+	}
 	level := signal.Gain(settings.level + a.eased + a.trim)
 	if !a.ready {
 		a.ready = true
@@ -160,6 +175,40 @@ func (a *amplifier) Process(samples, wanted []float32, _ *Context) {
 		samples[i] = (y + a.depth.Next(settings.depth)*band) * a.level.Next(level)
 	}
 	runSections(a.back[:], samples)
+}
+
+// guitarBands is how much of a guitar through tubes an ear hears around each frequency.
+var guitarBands = [...]struct{ frequency, power float32 }{{90, 0.7}, {180, 0.8}, {360, 1}, {720, 0.3}, {1400, 0.25}, {2800, 0.25}, {5600, 0.08}}
+
+// louder is how much louder filters, and the tone controls if there are any, make a
+// guitar, in dB, so that a knob for the tone is none for the volume.
+func (a *amplifier) louder(sections []section, stack *stackParts) float32 {
+	var before, after float32
+	for i, band := range guitarBands {
+		angle := 2 * math.Pi * float64(band.frequency)
+		turn := complex(math.Cos(angle/Rate), math.Sin(angle/Rate))
+		answer := complex128(1)
+		for j := range sections {
+			if sections[j].ready {
+				answer *= signal.Answer(turn, []signal.Section{sections[j].Section})
+			}
+		}
+		if stack != nil {
+			answer *= stack.answer(a.pots, angle)
+		}
+		before += a.heard[i]
+		after += a.heard[i] * float32(real(answer)*real(answer)+imag(answer)*imag(answer))
+	}
+	return decibels(after/before) / 2
+}
+
+func gliding(sections []section) bool {
+	for i := range sections {
+		if sections[i].moving {
+			return true
+		}
+	}
+	return false
 }
 
 // runSections runs a block through those that are aimed.
@@ -230,7 +279,7 @@ type powerAmplifier struct {
 	rise, fall         float32
 	drive, bias, sag   signal.Smooth
 	gap                signal.Smooth
-	used               float32
+	used, held         float32 // now, and for so long that the supply has caught up
 	before, rootBefore float32
 }
 
@@ -244,13 +293,14 @@ func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 	var biased, rest float32
 	for i := 0; i+4 <= len(buffer); i += 4 {
 		drive, bias := w.drive.Next(settings.drive), w.bias.Next(settings.bias)
-		weak := float32(math.Sqrt(float64(1 + w.sag.Next(settings.sag)*w.used)))
+		weak := 1 + w.sag.Next(settings.sag)*max(w.used-0.8*w.held, 0)
+		w.held += (4 / (0.5 * 4 * Rate)) * (w.used - w.held)
 		supply := 1 / weak
 		if bias != biased {
 			biased, rest = bias, bias/float32(math.Sqrt(float64(1+bias*bias)))
 		}
-		drive *= float32(math.Sqrt(float64(weak))) // it bends the sooner, the less there is
-		gap := w.gap.Next(settings.gap)
+		drive *= weak // it bends the sooner, the less there is
+		gap := w.gap.Next(settings.gap) + 0.02*(weak-1)
 		var sum float32
 		for j := i; j < i+4; j++ {
 			x := buffer[j]
@@ -272,6 +322,9 @@ func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 	}
 	w.before, w.rootBefore = before, rootBefore
 }
+
+// sagging is how much a supply gives in at a knob from 0 to 100.
+func sagging(value float32) float32 { return value * (0.05 + 0.0008*value) }
 
 // taper turns a knob from 0 to 100 into a gain between two levels in dB.
 func taper(value, least, most float32) float32 { return signal.Gain(between(value, least, most)) }
