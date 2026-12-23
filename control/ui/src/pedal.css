@@ -98,17 +98,21 @@
   vertical-align: 1px;
 }
 
-/* Three, and three under them */
+/* The power, which has more to say, and one beside it. Three under them */
 .vitals {
   grid-auto-flow: row;
   grid-template-columns: repeat(3, 1fr);
 }
 
-.vitals > :nth-child(n + 4) {
+.vitals > :first-child {
+  grid-column: span 2;
+}
+
+.vitals > :nth-child(n + 3) {
   border-top: 1px solid var(--line);
 }
 
-.vitals > :nth-child(4) {
+.vitals > :nth-child(3) {
   border-left: 0;
 }
 

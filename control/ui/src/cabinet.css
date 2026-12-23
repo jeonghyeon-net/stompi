@@ -404,8 +404,12 @@
   touch-action: none;
 }
 
-/* So low that the words would lie on others */
-@container scene (height < 180px) {
+.panel .scene::after {
+  height: 56px;
+}
+
+/* So narrow that the words would lie on the microphone */
+@container scene (width < 260px) {
   .another > span {
     display: none;
   }

@@ -129,15 +129,24 @@ export async function add(kind: string, where: Where, file = "", box?: number, a
 }
 
 const find = (id: number) => chain.find((block) => block.id === heir(id));
+/** The place after those that were before a block, whichever of them are there now. */
+const after = (those: number[], but?: number) => {
+  const others = chain.map(({ id }) => id).filter((id) => id !== but);
+  return 1 + Math.max(-1, ...those.map((id) => others.indexOf(heir(id))));
+};
+/** A block that went back to where it was: the board brings it into sight. */
+export const [sought, seek] = createSignal<{ id: number }>();
+/** Those that stand before a block. */
+const before = (block: Block) => chain.slice(0, chain.indexOf(block)).map(({ id }) => id);
 /** What was put on the board goes off it, and comes back as it was then. */
 function noteNew(id: number) {
-  let last: { was: Settled; place: number } | undefined;
+  let last: { was: Settled; those: number[] } | undefined;
   const back = () => {
     const block = find(id);
-    if (block) last = { was: kept(block), place: chain.indexOf(block) };
+    if (block) last = { was: kept(block), those: before(block) };
     return drop(heir(id));
   };
-  note(back, async () => last && !!(await put(last.was, { place: last.place }, id)));
+  note(back, async () => last && !!(await put(last.was, { place: after(last.those) }, id)));
 }
 const noteFile = (id: number, was: string, now: string) =>
   note(
@@ -174,7 +183,15 @@ export async function choose({ id, file: was }: Block, file: string) {
 export async function move(id: number, to: number) {
   const from = chain.findIndex((block) => block.id === id);
   if (from === to || !(await act(() => rig.move({ id, place: to })))) return false;
-  const go = (place: number) => () => act(() => rig.move({ id: heir(id), place }));
+  const others = chain.map((block) => block.id).filter((other) => other !== id);
+  const go = (place: number) => async () => {
+    const now = heir(id);
+    const there = after(others.slice(0, place), now);
+    if (!(await act(() => rig.move({ id: now, place: there })))) return false;
+    await until(rigState, () => chain[there]?.id === now);
+    setChosen(now);
+    seek({ id: now });
+  };
   note(go(from), go(to));
   return true;
 }
@@ -219,7 +236,7 @@ export async function drop(id: number) {
 }
 
 export async function remove(block: Block) {
-  const place = chain.indexOf(block);
+  const those = before(block);
   const was = kept(block);
   const title = called(block);
   if (!(await drop(block.id))) return;
@@ -227,7 +244,7 @@ export async function remove(block: Block) {
   told(
     `${title} is off the board.`,
     note(
-      async () => !!(await put(was, { place }, block.id)),
+      async () => !!(await put(was, { place: after(those) }, block.id)),
       () => drop(heir(block.id)),
     ),
   );

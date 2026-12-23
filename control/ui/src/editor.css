@@ -286,6 +286,16 @@
   display: grid;
 }
 
+@container (width < 175px) {
+  .panel .words {
+    padding: 7px 3px;
+  }
+
+  .panel .words > span {
+    padding-left: 8px;
+  }
+}
+
 @container (width >= 350px) {
   .panel .words {
     display: flex;
@@ -330,7 +340,7 @@
 
 .split > .knobs {
   grid-area: 1 / 2;
-  align-self: center;
+  align-self: var(--level);
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 8px;
@@ -348,6 +358,7 @@
 
 /* What a cabinet is and what hears it in one line, and below them the scene with its knobs */
 .panel .housed {
+  min-height: min(100cqh, 900px);
   grid-template-rows: max-content minmax(auto, 1fr);
 }
 
@@ -356,11 +367,11 @@
 }
 
 .panel .housed > .machine > .cabinets {
-  grid-area: 1 / 1 / auto / span var(--half);
+  grid-area: 1 / 1 / auto / span calc(var(--columns) * 5 / 12);
 }
 
 .panel .housed > .machine > .microphones {
-  grid-area: 1 / calc(var(--half) + 1) / auto / -1;
+  grid-area: 1 / calc(var(--columns) * 5 / 12 + 1) / auto / -1; /* wide enough for six */
 }
 
 .panel .housed > .machine > .scene {

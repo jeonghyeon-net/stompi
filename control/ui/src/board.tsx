@@ -248,7 +248,7 @@ function Head() {
     const place = at();
     const saved = place < 0 ? "Not saved yet" : `Preset ${place + 1}`;
     const edited = next() === undefined && place >= 0 && rigState()?.changed;
-    const full = busy() && `${Math.round(100 * power())}%`;
+    const full = busy() && `power ${Math.round(100 * power())}%`;
     const all = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(", ");
     return [all(saved, edited && "edited", full), all(edited ? "Edited" : saved, full), edited ? "Edited" : saved];
   };

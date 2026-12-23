@@ -10,7 +10,7 @@ import { next } from "./presets";
 import { board, clear, type Level, levels, none, over, side } from "./sizes";
 import { createSorting, news } from "./sorting";
 import { rigState } from "./state";
-import { chosen, coming, going, move, remove, setChosen, setKnown } from "./store";
+import { chosen, coming, going, move, remove, setChosen, setKnown, setPicking, sought } from "./store";
 import { chain, limit } from "./turn";
 import "./grid.css";
 
@@ -20,6 +20,7 @@ const part = (width: number, height: number) =>
   height > width ? limit(1 - 580 / height, 0.34, 0.4) : height < 660 ? 0.4 : limit(1 - 524 / height, 0.44, 0.5);
 const beneath = 40; // points under it, for a message
 const small = { wide: 32, tall: 28 }; // the gear of the whole chain at most
+const message = 320; // points beside the whole chain, where there is room for both
 
 /** Where a piece of gear hangs on the cable by its jacks, whatever hangs beside it. */
 function hung(face: Face, { broad, tall, room }: Level) {
@@ -49,7 +50,9 @@ export function Grid(properties: {
     const page = area.parentElement as HTMLElement;
     const measure = () => {
       const { clientWidth: width, clientHeight: height } = page;
-      const free = shared() ? part(width, height) * height - beneath - 2 * margin : area.clientHeight;
+      const free = shared()
+        ? part(width, height) * height - beneath - 2 * margin
+        : area.clientHeight - (live() ? 0 : 2 * margin);
       const next = { width: area.clientWidth, height: free, line: sample.offsetHeight };
       setRoom((last) =>
         next.width === last.width && next.height === last.height && next.line === last.line ? last : next,
@@ -118,12 +121,14 @@ export function Grid(properties: {
   };
   const find = (id: number) => chain.find((block) => block.id === id);
   let bin: HTMLDivElement | undefined;
+  const [below, setBelow] = createSignal(false); // the finger, below the board
   const sorting = createSorting({
     items,
     at,
     page: () => area,
     away: {
       over: ({ x, y }) => {
+        setBelow(y > area.getBoundingClientRect().bottom + beneath);
         const { left, top, right, bottom } = bin?.getBoundingClientRect() ?? new DOMRect();
         return x > left && x < right && y > top && y < bottom;
       },
@@ -153,6 +158,7 @@ export function Grid(properties: {
   /** The block that a menu is about. */
   const [asked, setAsked] = createSignal<{ id: number; open: () => boolean }>();
   const moving = () => !!sorting.lifted()?.loose && sorting.moved();
+  createEffect(() => moving() || setBelow(false));
   createEffect(() => {
     const item = sorting.lifted()?.item;
     if (moving() && shared() && item !== undefined) setChosen(item);
@@ -196,24 +202,34 @@ export function Grid(properties: {
   const reveal = (place: number) => {
     const { high, lane } = layout();
     const top = spots()[place].row * high;
-    const under = top + high - lane + (shared() ? 2 * margin : 0) - area.clientHeight;
+    const under = top + high - lane + 2 * margin - area.clientHeight;
     if (top < area.scrollTop) area.scrollTo({ top });
     else if (under > area.scrollTop) area.scrollTo({ top: under });
   };
-  let sought: number | undefined; // it may come only later
+  let wanted: number | undefined; // it may come only later
   createEffect(
     on([() => (coming() && !coming()?.replace ? ghost : chosen()), items], ([item, now], before) => {
       const [last, those] = before ?? [];
-      if (item !== last) sought = item;
+      if (item !== last) wanted = item;
       if (those?.length && !those.some((id) => now.includes(id))) {
         area.scrollTo({ top: 0, behavior: "instant" });
-        sought = shared() ? item : undefined;
+        wanted = shared() ? item : undefined;
       }
-      const place = now.indexOf(sought ?? Number.NaN);
+      const place = now.indexOf(wanted ?? Number.NaN);
       if (place < 0 || live()) return;
-      sought = undefined;
+      wanted = undefined;
       requestAnimationFrame(() => spots()[place] && reveal(place));
     }),
+  );
+  createEffect(
+    on(
+      sought,
+      (block) => {
+        const place = items().indexOf(block?.id ?? Number.NaN);
+        if (place >= 0 && !live()) requestAnimationFrame(() => spots()[place] && reveal(place));
+      },
+      { defer: true },
+    ),
   );
   const spot = (item: number) => {
     const { x, y } = sorting.spot(item);
@@ -293,7 +309,8 @@ export function Grid(properties: {
       </div>
     );
   };
-  const each = () => Math.min(small.wide, (room().width - 2 * side(room().width)) / shown().length);
+  const each = () =>
+    Math.min(small.wide, (room().width - 2 * side(room().width) - (shared() ? message : 0)) / shown().length);
   const line = createMemo(() => fitting(shown().map(face), each() - 1, small.tall, small.tall));
   /** The part of the chain that is in sight: where it begins, and how long it is. */
   const sight = () => {
@@ -301,6 +318,20 @@ export function Grid(properties: {
     const row = (at: number) => limit((at * across) / high / shown().length, 0, 1);
     const from = row(seen().top);
     return { left: `${100 * from}%`, width: `${100 * (row(seen().top + seen().height + layout().lane) - from)}%` };
+  };
+  /** The places in sight where nothing stands yet, on a board that has the room for all of its rows. */
+  const free = createMemo(() => {
+    const [count, { rows: most, across }] = [items().length, level()];
+    const all = Math.max(most, rows().length) * across;
+    return shared() && room().width ? Array.from({ length: all - count }, (_, place) => count + place) : [];
+  });
+  const vacant = (place: number) => {
+    const { across } = level();
+    const { wide, high, broad, tall, room: above } = layout();
+    const [width, height] = [Math.min(broad, wide - 14), 0.8 * tall];
+    const x = start() + (place % across) * wide + (wide - width) / 2;
+    const y = Math.floor(place / across) * high + over * above - height / 2;
+    return { width: `${width}px`, height: `${height}px`, transform: `translate(${x}px, ${y}px)` };
   };
   const longer = () => !live() && rows().length > level().rows;
   /** All of a chain that is longer than the board, small, and what of it is in sight. A finger on it goes there. */
@@ -350,6 +381,18 @@ export function Grid(properties: {
           A
         </span>
         <div class="run">
+          <For each={free()}>
+            {(place) => (
+              <i
+                class="vacant"
+                style={vacant(place)}
+                aria-hidden="true"
+                onClick={() => setPicking({ place: chain.length })}
+              >
+                <Icon name="plus" />
+              </i>
+            )}
+          </For>
           <svg aria-hidden="true">
             <path d={cable()} />
           </svg>
@@ -396,16 +439,21 @@ export function Grid(properties: {
           </Show>
         </div>
       </div>
-      <Show when={longer()} fallback={<p class="hint">{!moving() && properties.hint}</p>}>
+      <Show
+        when={longer()}
+        fallback={<p class="hint">{moving() ? shared() && !below() && "Drag down to remove" : properties.hint}</p>}
+      >
         <Whole />
       </Show>
-      <Show when={moving()}>
+      <Show when={moving() && (below() || !shared())}>
         <div class="bin" classList={{ aimed: sorting.out() }} style={{ "--gear": `${layout().tall}px` }} ref={bin}>
           <p>
             <Icon name="trash" />
             {sorting.out() ? "Let go to remove" : "Drop here to remove"}
           </p>
         </div>
+      </Show>
+      <Show when={moving()}>
         <Show when={shown().find(({ id }) => id === sorting.lifted()?.item)}>
           {(block) => <Hand block={block()} />}
         </Show>

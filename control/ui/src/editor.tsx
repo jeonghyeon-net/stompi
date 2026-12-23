@@ -74,7 +74,9 @@ function fit(page: HTMLElement) {
   const widths = [...page.querySelectorAll(".knob svg")].map((knob) => knob.clientWidth || Number.POSITIVE_INFINITY);
   const knob = Number.parseFloat(page.style.getPropertyValue("--knob"));
   page.style.setProperty("--knob", `${Math.min(knob, ...widths)}px`);
-  if (roomy() && page.style.getPropertyValue("--pad") !== "5px") [22, 16, 10].some(fits("--pad"));
+  // the scene of a cabinet takes what is left, and not the grounds
+  const grounds = page.querySelector(".housed") ? [10] : [44, 36, 28, 22, 16, 10];
+  if (roomy() && page.style.getPropertyValue("--pad") !== "5px") grounds.some(fits("--pad"));
   hint(page);
 }
 function fitScene(page: HTMLElement) {
@@ -394,6 +396,10 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     ...(cabinet ? placed : []),
     ...(curve ? bands.flatMap((band) => [band.frequency, band.gain, band.width]) : []),
   ];
+  /** The knobs of a cabinet with two microphones: with one the places of the others stay free, so nothing moves. */
+  const places = cabinet
+    ? kind.params.filter(({ name }) => !apart.includes(name) && name !== ofSecond(parameters.angle)).length
+    : 0;
   // what chooses the others comes before them
   const first = isRow(kind.params[0]) ? [kind.params[0].name] : [];
   const order = [...first, ...(orders[kind.name] ?? []), foot[kind.name]];
@@ -473,25 +479,21 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const split = () => roomy() && machine && (curve || works().length > 1) && room().width > 700;
   /** The part that is left for knobs. In a low window those of a cabinet stand in one line. */
   const part = () => {
-    if (cabinet && room().height < 330) return room().height < 300 && works().length > 6 ? 0.73 : 0.62;
+    if (cabinet && room().height < 330) return room().height < 300 ? 0.73 : 0.62;
     return loop ? 0.62 : 0.5;
   };
   const across = () => (split() ? (room().width - 16) * part() : room().width) + 8;
   /** What stands in the first lines: the tone, and what is chosen from a few words. */
   const firsts = (names: string[]) =>
-    roomy()
-      ? lines(
-          names.filter(words).length + +!!kind.files,
-          Math.floor(across() / (loop && room().height < 300 ? 150 : 225)),
-        )
-      : [];
+    roomy() ? lines(names.filter(words).length + +!!kind.files, Math.floor(across() / (loop ? 150 : 225))) : [];
   /** How many knobs a line has room for: where the page does not scroll, as many as make them largest. */
   const most = () => {
     if (!roomy()) return cabinet && innerWidth >= 360 ? 4 : 3;
-    const count = Math.max(...groups().map((names) => names.filter((name) => !wide(name)).length), curve ? 3 : 0);
+    if (cabinet && !split()) return places; // the scene has the rest
+    const count = Math.max(...groups().map((names) => names.filter((name) => !wide(name)).length), curve ? 3 : places);
     const taken = groups().reduce(
       (sum, names) => sum + 76 * firsts(names).length,
-      cabinet ? (split() ? 80 : 290) : machine && !split() ? 200 : 0,
+      cabinet ? 80 : machine && !split() ? 200 : 0,
     );
     const size = (line: number) =>
       Math.min(across() / line - 28, (room().height - taken) / Math.ceil(count / line) - 76, 220);
@@ -502,7 +504,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   };
   /** How many knobs stand beside each other: all lines have the same places, and the last one may have fewer. */
   const abreast = createMemo(() => {
-    const counts = [...groups().map((names) => names.filter((name) => !wide(name)).length), curve ? 3 : 0];
+    const counts = [...groups().map((names) => names.filter((name) => !wide(name)).length), curve ? 3 : places];
     return Math.max(1, ...counts.map((count) => lines(count, most())[0] ?? 0));
   });
   /** How many columns all lines have in common, whether they have one more or less. */
@@ -527,7 +529,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
           [name, { column: `span ${above[place] ?? columns()}`, alone: true }] as const;
         const span = alone ? columns() : columns() / abreast();
         // where there is room, the last line stands in the middle when it is not full
-        const left = knobs.length % abreast();
+        const left = cabinet ? 0 : knobs.length % abreast();
         const middle = roomy() && !alone && left ? 1 + (columns() - left * span) / 2 : 0;
         const knob = (name: string, place: number) => {
           const first = middle && place === knobs.length - left;
@@ -569,7 +571,12 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     <div
       class="controls"
       classList={{ split: split(), filled: machine && !split(), housed: cabinet, curved: curve }}
-      style={{ "--columns": columns(), "--half": columns() / 2, "--full": full(), "--beside": `${across() - 8}px` }}
+      style={{
+        "--columns": columns(),
+        "--full": full(),
+        "--beside": `${across() - 8}px`,
+        "--level": places > 2 * abreast() ? "start" : "center", // a line may still come below
+      }}
       ref={all}
     >
       <Show when={kind.files}>

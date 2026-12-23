@@ -105,16 +105,10 @@ export function Pedal() {
         <Show when={rigState()}>
           <dl class="numbers vitals">
             <Vital
-              title="Power set aside"
-              good="Fine up to 85%"
-              value={`${Math.round(100 * power())}%`}
-              bad={power() > 0.85}
-            />
-            <Vital
-              title="Most power used"
-              good="Fine up to 80%"
-              value={report() && `${Math.round(100 * (report()?.mostLoad ?? 0))}%`}
-              bad={(report()?.mostLoad ?? 0) > 0.8}
+              title="Power"
+              good={power() > 0.85 ? "Fine up to 85%" : "Fine while at most 80% is used"}
+              value={`${percent(power())}${report() ? `, at most ${percent(report()?.mostLoad ?? 0)} used` : ""}`}
+              bad={power() > 0.85 || (report()?.mostLoad ?? 0) > 0.8}
             />
             <Vital
               title="Temperature"
@@ -174,6 +168,8 @@ export function Pedal() {
     </section>
   );
 }
+
+const percent = (share: number) => `${Math.round(100 * share)}%`;
 
 const Vital = (properties: { title: string; good: string; value?: string; bad?: boolean }) => (
   <div>

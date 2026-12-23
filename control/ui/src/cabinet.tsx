@@ -39,7 +39,8 @@ export function handsOf(block: Block, kind: Kind) {
    origin is the middle of the speaker, y goes up and z comes towards the viewer. */
 const [lean, far] = [(38 * Math.PI) / 180, 640];
 const aim = { y: -34, z: 40 };
-const view = { width: 520, height: 480, middle: 193, over: 40 }; // over: what a high page shows more at the top
+/* over: what a high page shows more at the top. low: where the microphones end, which a low one shows too */
+const view = { width: 520, height: 480, middle: 193, over: 40, low: 272 };
 const [rise, depth] = [Math.sin(lean), Math.cos(lean)];
 /** How large a speaker is on its picture, by its inches, and how large that is in centimeters. */
 const cones: Record<number, { radius: number; centimeters: number }> = {
@@ -121,7 +122,7 @@ export function Scene(properties: { block: Block; kind: Kind }) {
   const cover = createMemo(() => {
     const { width, height, above } = size();
     const by = Math.max(width / view.width, height / view.height);
-    const top = Math.max(Math.min(0, above - view.over * by), height - view.height * by);
+    const top = Math.max(Math.min(0, above - view.over * by, height - view.low * by), height - view.height * by);
     return { by, left: (width - by * view.width) / 2, top };
   });
   /**

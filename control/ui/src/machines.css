@@ -282,10 +282,19 @@
   gap: 6%;
 }
 
+/* With all that sets it below */
+.panel .filled .looper {
+  padding-block: 12px;
+}
+
 .panel .loop {
   width: min(168px, 46%, 36cqh);
   height: auto;
   aspect-ratio: 1;
+}
+
+.panel .filled .loop {
+  width: min(168px, 46%, 32cqh);
 }
 
 .panel .filled:has(> .machine > .looper) {

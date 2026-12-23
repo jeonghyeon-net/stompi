@@ -991,7 +991,30 @@ body:has(.dock) .toast button {
   margin-block: -8px;
 }
 
+/* Not on the small line of a long chain: beside it, or on a phone over the name of the preset */
+body:has(.whole-chain) .toast {
+  right: var(--edge);
+  max-width: 300px;
+  margin-right: 0;
+}
+
 @media (width < 700px) {
+  body:has(.whole-chain):not(:has(.scrim:not(.leaving, .menu))) .toast {
+    top: calc(5px + var(--top));
+    min-height: 56px;
+    right: 92px;
+    bottom: auto;
+    left: 8px;
+    max-width: none;
+    margin-left: 0;
+  }
+
+  @media (height < 640px) {
+    body:has(.whole-chain) .toast {
+      min-height: 44px;
+    }
+  }
+
   /* No bar below */
   body:has(.opened) .toast {
     bottom: calc(16px + var(--bottom));

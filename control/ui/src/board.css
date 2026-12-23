@@ -62,8 +62,17 @@
   color: var(--soft);
 }
 
+/* With room for the frame of a block at both ends */
+.board:not(:has(> .live)) > .blocks {
+  margin: 0;
+}
+
+.board:not(:has(> .live)) > .blocks > .run {
+  margin-block: 8px;
+}
+
 /* Where a message lies */
-body:has(.toast) .hint {
+body:has(.toast) .hint:not(:has(> .whole-chain)) {
   visibility: hidden;
 }
 
@@ -590,18 +599,15 @@ body:has(.toast) .hint {
     min-width: 92px;
   }
 
-  .blocks {
+  .board > .blocks {
     grid-area: chain;
     margin: 0 0 40px; /* for a message */
   }
 
   /* As high as the rows need that are always in sight, whether there is a second one or not: what is below stays. */
   .board:not(:has(> .live)) > .blocks {
+    margin-bottom: 40px;
     height: calc(var(--space) + 16px);
-  }
-
-  .board:not(:has(> .live)) > .blocks > .run {
-    margin-block: 8px;
   }
 
   .hint {
