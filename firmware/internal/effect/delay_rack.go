@@ -45,6 +45,7 @@ type rackDelay struct {
 
 func newRackDelay() *rackDelay {
 	rack := &rackDelay{lines: [2]*signal.Delay{newLine(1), newLine(1)}, clock: newLine(1), oscillator: newOscillator(0.7), chance: drift{seed: 21}}
+	rack.allowed = 0.7
 	rack.touch.Times(0.005, 0.15)
 	for i := range rack.air {
 		rack.air[i].Set(signal.HighShelf.At(2200, 0.7, 8))

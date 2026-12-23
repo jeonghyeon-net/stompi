@@ -207,6 +207,31 @@ func TestDelaysKeepTheLoudness(t *testing.T) {
 	}
 }
 
+// With one note after the other, and with all of the feedback, the repeats pile up, but not
+// far above the guitar.
+func TestDelaysDoNotDrownTheGuitar(t *testing.T) {
+	for _, length := range []int{Rate / 8, Rate / 2} {
+		var in []float32
+		for i := range 8 * Rate / length {
+			in = append(in, strum(0.5, 196*math.Exp2(float64(i*5%12)/12))[:length]...)
+		}
+		for _, name := range echoes {
+			kind := Find(name)
+			end := kind.Parameters[knobIndex(kind, "feedback")].Max
+			for what, set := range map[string]map[string]float32{"by itself": nil, "with all of the feedback": {"feedback": end}} {
+				most := 5.0
+				if set != nil {
+					most = 6.5
+				}
+				out := playWith(kind, kind.New(), in, 120, set)
+				if louder := 10 * math.Log10(energy(out, 2, 8)/energy(in, 2, 8)); louder > most {
+					t.Errorf("%s %s is %.1f dB louder with a note every %d ms", name, what, louder, 1000*length/Rate)
+				}
+			}
+		}
+	}
+}
+
 // A new time may cut into a long stretch of the reverse delay, but not make it click.
 func TestReverseChangesItsTime(t *testing.T) {
 	in, kind := sine(165, 0.25, 9*Rate), Find("reverse")

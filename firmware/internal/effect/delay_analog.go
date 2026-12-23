@@ -43,7 +43,7 @@ const quietest = 0.01
 
 func newAnalog() Block {
 	analog := &analog{line: newLine(1), oscillator: newOscillator(0.8), preamplifier: newPreamplifier(0)}
-	analog.restraint.most = 0.6
+	analog.allowed = 0.6
 	analog.press.Times(0.004, 0.06)
 	analog.let.Times(0.004, 0.06)
 	analog.warm.Set(signal.LowShelf.At(320, 0.7, 9))

@@ -3,12 +3,12 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(480, 78, 65, cutKnobs(100, 5000,
+	parameters := echoKnobs(480, 78, 65, cutKnobs(100, 7000,
 		switchKnob("heads", "Heads", 0, "one", "halves", "gallop", "thirds", "quarters"),
-		percentKnob("wow", "Wow", 0, 50),
-		percentKnob("flutter", "Flutter", 0, 22),
-		percentKnob("age", "Age", 0, 40),
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Min: -6, Max: 36, Default: 18},
+		percentKnob("wow", "Wow", 0, 62),
+		percentKnob("flutter", "Flutter", 0, 28),
+		percentKnob("age", "Age", 0, 30),
+		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Min: -6, Max: 36, Default: 22},
 	)...)
 	parameters[2].Max = 120 // past 100 it sings on its own
 	register(&Kind{Name: "tape", Title: "Tape Echo", Group: "delay",
@@ -54,8 +54,8 @@ type tape struct {
 
 func newTape() Block {
 	tape := &tape{line: newLine(1), drift: drift{seed: 1}, drops: drift{seed: 7}, preamplifier: newPreamplifier(0.2)}
-	tape.restraint.most = 0.38 // as loud for a soft guitar as for a loud one
-	tape.bump.Set(signal.Bell.At(130, 0.8, 5))
+	tape.allowed = 0.45 // as loud for a soft guitar as for a loud one
+	tape.bump.Set(signal.Bell.At(190, 0.7, 7))
 	return tape
 }
 
@@ -101,7 +101,7 @@ func (t *tape) Process(samples, knobs []float32, context *Context) {
 	}
 	signal.Filter(out, &t.bump)
 	for i, y := range out {
-		samples[i] = t.mix(samples[i], 0.54*t.rasp.next(t.still.Process(y), gain))
+		samples[i] = t.mix(samples[i], 0.6*t.rasp.next(t.still.Process(y), 3*gain))
 	}
 	t.update(len(samples))
 }

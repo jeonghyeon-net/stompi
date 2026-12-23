@@ -27,6 +27,7 @@ type tapeLoop struct {
 	keep, open, wear signal.Smooth
 	width, dry, wet  signal.Smooth
 	dull, thin       [2]signal.OnePole
+	split            [2]signal.OnePole
 	drift            drift
 	silent           int     // frames since the last sound came in
 	life             float32 // half a minute after it the layers are gone
@@ -41,6 +42,7 @@ func newTapeLoop() *tapeLoop {
 	loop := &tapeLoop{drift: drift{seed: 31}, life: 1, restraint: restraint{most: 1, press: 1}, fresh: longestTape * Rate}
 	for i := range loop.lines {
 		loop.lines[i] = signal.NewDelay((longestTape + 0.1) * Rate)
+		loop.split[i].Tune(700)
 	}
 	return loop
 }
@@ -134,6 +136,11 @@ func (t *tapeLoop) ProcessStereo(left, right, knobs []float32, context *Context)
 			line.Write(t.life * blend(signal.Bound(in[s]+worn), played[s], t.held))
 		}
 		wetLeft, wetRight := t.life*played[0], t.life*played[1]
+		// apart, the first recorder is light and the second deep, so that one ear hears it too
+		low, high := t.split[0].Process(wetLeft)
+		wetLeft = (1-0.75*over)*low + (1+0.5*over)*high
+		low, high = t.split[1].Process(wetRight)
+		wetRight = (1+0.2*over)*low + (1-0.7*over)*high
 		loud = max(loud, wetLeft, -wetLeft, wetRight, -wetRight)
 		d, w := t.dry.Next(dry), t.wet.Next(wet)
 		left[i], right[i] = overlapping(d*left[i], w*wetLeft), overlapping(d*right[i], w*wetRight)

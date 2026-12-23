@@ -56,6 +56,7 @@ var drumHaze = [3]float32{0.66, -0.6, 0.55}
 
 func newDrumEcho() *drumEcho {
 	drum := &drumEcho{line: newLine(1), preamplifier: newPreamplifier(0.3)}
+	drum.allowed = 0.5
 	for i, frequency := range drumColors {
 		drum.colors[i].Tune(frequency, 4)
 	}

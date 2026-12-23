@@ -34,7 +34,9 @@ type filterDelay struct {
 const filterFull = 0.6
 
 func newFilterDelay() Block {
-	return &filterDelay{line: newLine(1), oscillator: newOscillator(0.5), frequency: signal.Smooth{Value: 9.8}, quality: signal.Smooth{Value: 1}}
+	filter := &filterDelay{line: newLine(1), oscillator: newOscillator(0.5), frequency: signal.Smooth{Value: 9.8}, quality: signal.Smooth{Value: 1}}
+	filter.allowed = 1.2
+	return filter
 }
 
 func (f *filterDelay) Process(samples, knobs []float32, context *Context) {

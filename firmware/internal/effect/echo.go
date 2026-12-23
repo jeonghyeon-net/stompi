@@ -58,6 +58,7 @@ type echo struct {
 	loud               float32 // the most that was heard of the repeats
 	came, repeated     float32 // power of the guitar and of the repeats in this block
 	restraint          restraint
+	allowed            float32 // what the restraint lets through, if not 2
 	started            bool
 }
 
@@ -79,11 +80,14 @@ func (e *echo) asleep(left, right, knobs []float32, context *Context) bool {
 		e.gain = min(e.gain, 1.2+late*(0.75*signal.Exp2(-9.966*e.time/(10*Rate))-1.2))
 	}
 	e.wetTo, e.dryTo = balance(knobs[3])
+	// near the end of the feedback they pile up for ever
+	high := min(e.gain, 1)
+	high *= high
+	if e.restraint.most = 2 / (1 + 2*high*high); e.allowed > 0 {
+		e.restraint.most = min(e.allowed, e.restraint.most)
+	}
 	if !e.started {
 		e.started, e.restraint.press = true, 1
-		if e.restraint.most == 0 {
-			e.restraint.most = 2
-		}
 		e.feedback.Value, e.wet.Value, e.dry.Value = e.gain, e.wetTo, e.dryTo
 	}
 	return false

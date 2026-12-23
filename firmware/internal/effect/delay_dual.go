@@ -33,6 +33,7 @@ const dualOther = 0.7
 
 func newDual() *dual {
 	dual := &dual{lines: [2]*signal.Delay{newLine(1), newLine(1)}}
+	dual.allowed = 0.8
 	dual.split[0].Tune(700, 0.8)
 	dual.split[1].Tune(900, 0.8)
 	return dual

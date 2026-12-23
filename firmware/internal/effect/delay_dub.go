@@ -54,7 +54,7 @@ func newDubEcho() Block {
 		dub.spring[i] = signal.NewLine(frames)
 		dub.crawl += float32(frames)
 	}
-	dub.restraint.most = 1.5
+	dub.allowed = 0.5
 	dub.bright.Tune(1500, 0.7)
 	return dub
 }

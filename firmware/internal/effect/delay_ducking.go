@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "ducking", Title: "Ducking Delay", Group: "delay",
 		About: "Waits while you play, then floods the gap with repeats",
 		New:   newDucking, Parameters: echoKnobs(310, 80, 60, cutKnobs(80, 7000,
-			percentKnob("duck", "Duck", 0, 65),
+			percentKnob("duck", "Duck", 0, 58),
 			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -17, Default: -4},
 			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 50, Max: 6000, Default: 80, Log: true},
 		)...)})
@@ -28,7 +28,7 @@ type ducking struct {
 
 func newDucking() Block {
 	ducking := &ducking{lines: [2]*signal.Delay{newLine(1), newLine(1)}, top: -20}
-	ducking.restraint.most = 1.2
+	ducking.allowed = 1.2
 	ducking.level.Times(0.015, 0.06) // so that the click of the pick does not count
 	return ducking
 }
