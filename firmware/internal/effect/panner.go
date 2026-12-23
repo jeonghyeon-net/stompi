@@ -21,8 +21,9 @@ func init() {
 }
 
 // panner moves the sound from side to side at an even power. Orbit takes it
-// around the listener instead: behind, it is quieter and darker. Shade is
-// what the head does: the far ear still hears the sound, but darker and later.
+// around the listener instead: behind, it is quieter, darker and so much later that
+// one hears the pitch fall as it leaves and rise as it returns. Shade is
+// what the head does: the far ear still hears the sound, but dull and late.
 type panner struct {
 	oscillator oscillator
 	knobs      eased
@@ -40,7 +41,7 @@ type panner struct {
 func newPanner() *panner {
 	panner := &panner{oscillator: newOscillator(0.8)}
 	for s := range panner.sides {
-		panner.sides[s].line = signal.NewDelay(64)
+		panner.sides[s].line = signal.NewDelay(Rate / 50)
 	}
 	return panner
 }
@@ -74,6 +75,7 @@ func (a *panner) ProcessStereo(left, right, knobs []float32, context *Context) {
 		at := a.at[0] * smoothed[2] / 100
 		orbit := smoothed[4] / 100 * smoothed[2] / 100
 		far := orbit * (0.5 - 0.5*a.at[1])
+		away := 0.009 * Rate * min(1, 1/a.oscillator.frequency.Value)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &a.sides[s]
 			near := 0.5 - 0.5*at
@@ -81,9 +83,9 @@ func (a *panner) ProcessStereo(left, right, knobs []float32, context *Context) {
 				near = 1 - near
 			}
 			shade := smoothed[5] / 100 * (1 - near)
-			side.at.to(1+30*shade, count)
-			side.level.to(1.25*float32(math.Sqrt(float64(max(2*near, 0.5*shade))))*(1+0.5*orbit)*(1-0.85*far), count)
-			side.tone.to(signal.AllpassGain(18000*signal.Exp2(-6.5*shade-4*far)), count)
+			side.at.to(1+30*shade+away*far, count)
+			side.level.to(1.15*float32(math.Sqrt(float64(max(2*near, 1.5*shade))))*(1+0.5*orbit)*(1-0.5*far), count)
+			side.tone.to(signal.AllpassGain(18000*signal.Exp2(-9*shade-5*far)), count)
 			for i, v := range samples {
 				side.line.Write(v)
 				v = side.line.Read(side.at.next())

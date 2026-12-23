@@ -25,7 +25,8 @@ func init() {
 // jet plays the sound from two tapes, and holds one back, then the other: as
 // they pass each other the comb opens up through the highest notes and closes
 // again, which no delay against the dry sound can do. With minus they cancel
-// there, and only the deepest lows stay. The tape that leads is never late,
+// there, and only the deepest lows stay; the less they sway the farther apart they rest,
+// or they would swallow the guitar for good. The tape that leads is never late,
 // so neither is the playing.
 type jet struct {
 	oscillator oscillator
@@ -61,8 +62,9 @@ func (j *jet) ProcessStereo(left, right, knobs []float32, context *Context) {
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &j.sides[s]
 			wave := signal.Sine(phase + 0.5*float32(s)*spread)
-			// they pass each other slowly
-			apart := swing*wave*max(wave, -wave) + 0.00175*Rate*smoothed[3]/100 + (0.5-float32(s))*0.002*Rate*spread*spread
+			// they pass each other slowly, and rest apart: together they would cancel for good
+			rest := 0.00175 * Rate * (smoothed[3]/100 + 0.5*max(1-swing/(0.0019*Rate), 0))
+			apart := swing*wave*max(wave, -wave) + rest + (0.5-float32(s))*0.002*Rate*spread*spread
 			// a round corner, where one takes over from the other
 			first := 0.5 * (apart + float32(math.Sqrt(float64(apart*apart+4))))
 			side.at[0].to(1+first, count)

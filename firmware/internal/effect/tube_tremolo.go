@@ -8,25 +8,26 @@ import (
 
 func init() {
 	register(&Kind{Name: "tube-tremolo", Title: "Tube Tremolo", Group: "modulation",
-		About: "Throbs when you play softly and growls when you dig in",
+		About: "Throbs, and growls and sputters at the bottom of each pulse",
 		New:   func() Block { return wide(newTubeTremolo()) },
 		Parameters: []Parameter{
 			sweepRate(0.5, 15, 3.8),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 100),
 			{Name: "drive", Title: "Push", Unit: "dB", Max: 30, Default: 17},
-			percentKnob("lag", "Drag", 0, 65),
+			percentKnob("lag", "Drag", 0, 80),
 			toneKnob(7000),
-			percentKnob("sag", "Sag", 0, 25),
+			percentKnob("sag", "Sag", 0, 30),
 		}})
 }
 
 // tubeTremolo wiggles the bias of the pair of tubes at the end of a small amp.
 // Each half conducts by the square of what is above its cutoff: around the
 // middle both do, and are as loud as the bias is high; what is louder than the
-// bias gets through with one of them alone. So a soft note pulses to nothing, a
-// loud one only grows rougher at the bottom of each pulse. Drag makes the bias
-// fall faster than it recovers; sag lets the supply give way to loud playing.
+// bias gets through with one of them alone. Loud playing charges the capacitors
+// before the tubes, which cuts them off even more. So a soft note pulses to
+// nothing, and of a loud one only the peaks sputter through at the bottom of
+// each pulse. Drag makes the bias fall faster than it recovers; sag lets the supply give way to loud playing.
 type tubeTremolo struct {
 	oscillator oscillator
 	knobs      eased
@@ -35,6 +36,7 @@ type tubeTremolo struct {
 		quad     signal.Quad
 		four     [4 * span]float32
 		bias     slide
+		growl    slide
 		in, out  slide
 		tone     signal.StateVariable
 		standing signal.OffsetBlocker
@@ -64,14 +66,16 @@ func (t *tubeTremolo) ProcessStereo(left, right, knobs []float32, context *Conte
 			loud = t.level.Next(louder(v, right[i]))
 		}
 		depth, drive := smoothed[2]/100, 1.5*signal.Exp2(smoothed[3]/6.0206)
-		wave := 0.5 - 0.5*signal.Sine(bent(phase, 0.5-0.45*smoothed[4]/100)+0.25)
-		bias := 0.5 * (1 - 1.35*depth*wave)
+		wave := depth * signal.Sine(0.5*bent(phase, 0.5-0.45*smoothed[4]/100))
 		sag := 1 / (1 + 4*smoothed[6]/100*drive*loud)
+		bias := 0.5 - wave*(0.675+0.75*drive*sag*loud)
+		growl := 0.5 + 12*wave*wave // what gets through is torn off square
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &t.sides[s]
 			side.bias.to(bias, 4*count)
+			side.growl.to(growl, 4*count)
 			side.in.to(drive*sag, 4*count)
-			side.out.to(makeup(drive)*(1.1+0.6*depth)/((0.05+0.95*sag)*(1+drive/60)), 4*count)
+			side.out.to(makeup(drive)*(1.1+0.25*depth)/((0.05+0.95*sag)*(1+drive/60)), 4*count)
 			side.tone.Tune(smoothed[5], 0.6)
 			four := side.four[:4*count]
 			side.quad.Up(four, samples)
@@ -79,7 +83,7 @@ func (t *tubeTremolo) ProcessStereo(left, right, knobs []float32, context *Conte
 				v *= side.in.next()
 				at := side.bias.next()
 				// both halves together have a gain of 1 at a bias of a half
-				four[i] = side.out.next() * signal.Tanh(0.5*(conduct(at+v)-conduct(at-v)))
+				four[i] = side.out.next() * signal.Tanh(side.growl.next()*(conduct(at+v)-conduct(at-v)))
 			}
 			side.quad.Down(samples, four)
 			for i, v := range samples {

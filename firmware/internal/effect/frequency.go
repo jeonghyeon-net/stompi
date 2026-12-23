@@ -53,7 +53,7 @@ func newFrequency() *frequency {
 	for s := range frequency.sides {
 		frequency.sides[s].line = signal.NewDelay(2*Rate + 4)
 		frequency.sides[s].late = signal.NewDelay(latest + 4)
-		frequency.sides[s].middle.Tune(600)
+		frequency.sides[s].middle.Tune(350)
 	}
 	return frequency
 }

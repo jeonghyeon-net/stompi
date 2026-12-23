@@ -27,7 +27,8 @@ func init() {
 // loud and bright; what turns away is far, late, quiet and dark, and what
 // comes nearer is sharp. The farther apart the microphones are, the more each hears of
 // what turns away, by way of the wall. The drum is heavier, and takes four times as long to
-// gain and to lose speed. After J. O. Smith and others, on simulating the
+// gain and to lose speed. The brake lets both come to rest partly turned away, where one
+// hears much of the horn by way of the wall. After J. O. Smith and others, on simulating the
 // Doppler effect, DAFx-02.
 type rotary struct {
 	knobs  eased
@@ -37,6 +38,7 @@ type rotary struct {
 	rotors [2]struct { // the horn and the drum
 		signal.Oscillator
 		frequency float32
+		parked    float32 // from 0 to 1, as the brake holds it
 		sides     [2]struct {
 			line           *signal.Delay
 			low            signal.Allpass
@@ -55,6 +57,7 @@ var fronts = [2]float32{14, 10}
 
 func newRotary() *rotary {
 	rotary := &rotary{}
+	rotary.rotors[0].Phase, rotary.rotors[1].Phase = 0.2, 0.2
 	for i := range rotary.rotors {
 		for s := range rotary.rotors[i].sides {
 			rotary.rotors[i].sides[s].line = signal.NewDelay(300)
@@ -76,12 +79,19 @@ func (t *rotary) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		level := 1.25 * makeup(drive)
 		for i := range t.rotors {
 			rotor := &t.rotors[i]
-			rotor.frequency += min(1, float32(count)/(Rate*0.4*smoothed[3])*[2]float32{1, 0.25}[i]) * (frequency*[2]float32{1, 0.86}[i] - rotor.frequency)
+			to, pace := frequency*[2]float32{1, 0.86}[i], [2]float32{1, 0.25}[i]/(0.4*smoothed[3])
+			if choice(knobs[0], 3) == 2 {
+				// it comes to rest partly turned away
+				pace = max(pace, 1.5)
+				to = 0.25 * pace * signal.Sine(0.3-rotor.Phase) / 6.2831853
+			}
+			rotor.parked += min(1, float32(count)/Rate*pace) * (float32(choice(knobs[0], 3)/2) - rotor.parked)
+			loud := min(1, 1+smoothed[4]/100*[2]float32{1, -1}[i])
+			rotor.frequency += min(1, float32(count)/Rate*pace) * (to - rotor.frequency)
 			phase := rotor.Next(rotor.frequency * float32(count))
 			if i == 1 {
 				phase = 1 - phase // the drum turns the other way
 			}
-			loud := min(1, 1+smoothed[4]/100*[2]float32{1, -1}[i])
 			arm, far := arms[i], smoothed[5]
 			var late float32
 			for s := range rotor.sides {
@@ -94,8 +104,10 @@ func (t *rotary) ProcessStereo(left, right, knobs []float32, _ *Context) {
 				}
 				side.at.to(late, count)
 				side.wall.to(230+arm*facing*Rate/34300, count)
-				side.back.to(loud*0.01*smoothed[6]*(0.5-0.5*facing), count)
-				side.gain.to(loud*max(1-fronts[i]/far*(1-facing), 0.04)*far/away, count)
+				behind := 0.5 - 0.5*facing
+				still := behind * rotor.parked // is as loud as what turns
+				side.back.to(loud*(0.01*smoothed[6]*behind+1.5*still), count)
+				side.gain.to(loud*(1+1.07*still)*min(far/25-0.2, 1)*max(1-fronts[i]/far*(1-facing), 0.04)*far/away, count)
 				side.tone.to(signal.AllpassGain([2]float32{5000, 2500}[i]*signal.Exp2((0.8+32/far)*facing)), count)
 			}
 		}

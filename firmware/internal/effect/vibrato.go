@@ -14,7 +14,7 @@ func init() {
 			toneKnob(9000),
 			spreadKnob(0),
 			percentKnob("mix", "Mix", 0, 100),
-			{Name: "wait", Title: "Wait", Unit: "ms", Max: 800},
+			{Name: "wait", Title: "Wait", Unit: "ms", Max: 500},
 			percentKnob("human", "Human", 0, 0),
 		}})
 }
@@ -112,7 +112,7 @@ func (v *vibrato) hold(left, right []float32, wait float32) float32 {
 		if v.onsets != v.strokes.onsets {
 			v.onsets, v.held = v.strokes.onsets, 0
 		}
-		grown = curve(min(max((v.held-wait)/(100+0.5*wait), 0), 1))
+		grown = curve(min(max((v.held-wait)/(100+wait), 0), 1))
 	}
 	pace := settle(1.0/(0.03*Rate), len(left))
 	v.grown[0] += pace * (grown - v.grown[0])

@@ -26,6 +26,7 @@ type ensemble struct {
 	oscillator oscillator
 	fast       signal.Oscillator
 	knobs      eased
+	swing      creep              // of the slow one, in frames
 	bow        [2]signal.Envelope // quick and slow
 	sides      [2]struct {
 		line  *signal.Delay
@@ -40,7 +41,7 @@ type ensemble struct {
 func newEnsemble() *ensemble {
 	ensemble := &ensemble{oscillator: newOscillator(0.6)}
 	for s := range ensemble.sides {
-		ensemble.sides[s].line = signal.NewDelay(Rate / 40)
+		ensemble.sides[s].line = signal.NewDelay(Rate / 25)
 		ensemble.sides[s].split.Tune(220)
 		ensemble.sides[s].silk.Tune(2500)
 	}
@@ -55,8 +56,10 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 		count := min(len(left), span)
 		phase, smoothed := e.oscillator.span(frequency, count), e.knobs.span(knobs)
 		fast := e.fast.Next(smoothed[3] * float32(count))
-		shimmer, spread := smoothed[4]/100, smoothed[6]/100
-		slowly, quickly := 0.003*Rate*smoothed[2]/100, 0.0005*Rate*(1.2*shimmer+1.8*beyond(shimmer, 0.65))
+		depth, shimmer, spread := knobs[2]/100, smoothed[4]/100, smoothed[6]/100
+		slowly := e.swing.span(1 + 0.003*Rate*depth*(0.3+1.95*depth*depth)*max(0.45, min(1, 0.6/e.oscillator.frequency.Value)))
+		quickly := 0.0005 * Rate * (1.2*shimmer + 1.8*beyond(shimmer, 0.65))
+		delay := max(0.0042*Rate, slowly+quickly+4)
 		dry, wet := equal(smoothed[7] / 100)
 		var bowed [span]float32
 		for i, v := range left[:count] {
@@ -68,7 +71,7 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 			side := &e.sides[s]
 			for i := range side.at {
 				at := (float32(i)/3 + 0.5*float32(s)) * spread
-				side.at[i].to(0.0042*Rate*(1+float32(s)*spread/1.5+0.2*spread*float32(i))+slowly*signal.Sine(phase+at)+quickly*signal.Sine(fast+at), count)
+				side.at[i].to(delay*(1+float32(s)*spread/1.5+0.2*spread*float32(i))+slowly*signal.Sine(phase+at)+quickly*signal.Sine(fast+at), count)
 			}
 			side.low.Tune(smoothed[5])
 			// alike they add up to more

@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "chorus", Title: "Chorus", Group: "modulation",
@@ -13,7 +17,7 @@ func init() {
 			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 4, Log: true},
 			toneKnob(12000),
 			lowCutKnob(25),
-			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 70},
+			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 76},
 			spreadKnob(50),
 			percentKnob("mix", "Mix", 0, 65),
 		}})
@@ -59,6 +63,11 @@ func (c *chorus) ProcessStereo(left, right, knobs []float32, context *Context) {
 		depth := smoothed[2] / 100
 		swing := (depth + beyond(depth, 0.6)) * min(0.003*Rate, 0.006*Rate/c.oscillator.frequency.Value, 0.7*delay)
 		dry, wet := equal(smoothed[8] / 100)
+		// voices that sway as one add up, and so does what is fed back
+		one := max(1-smoothed[7]/30, 0)
+		back := smoothed[6] / 125 * (1.1 + 0.15*one)
+		level := 1 - min(1.5*smoothed[8]/100, 1)*(1-0.85*float32(math.Sqrt(float64(1-back*back))))
+		dry, wet = level*dry, 1.2*level*wet*(1-0.15*one)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &c.sides[s]
 			delay := delay * (1 + float32(s)*smoothed[7]/100)
@@ -79,7 +88,7 @@ func (c *chorus) ProcessStereo(left, right, knobs []float32, context *Context) {
 				y, _ := side.low.Process(side.line.Read(side.at[0].next()) + 0.6*side.line.Read(side.at[1].next()))
 				side.line.Write(high + side.feedback.next()*signal.Tanh(side.block.Process(y)))
 				_, sparkle := side.bright.Process(y)
-				samples[i] = low + side.mix.next(high, 0.9*(y+1.3*sparkle))
+				samples[i] = low + side.mix.next(high, y+0.7*sparkle)
 			}
 		}
 		left, right = left[count:], right[count:]

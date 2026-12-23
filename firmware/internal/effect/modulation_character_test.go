@@ -67,6 +67,64 @@ func TestModulationInOneOutput(t *testing.T) {
 	}
 }
 
+// What pulses must differ by more than its speed: at one rate, and wherever in its turn
+// the other one starts, each is still another sound in one output. These bands do not
+// hear the pitch, which sets a vibrato apart: TestModulationBends measures it.
+func TestModulationAtOneRate(t *testing.T) {
+	const rate, turns = 4, 8
+	names := []string{"tremolo", "tube-tremolo", "harmonic", "panner", "slicer", "vibe"}
+	var all [][turns]picture
+	for _, name := range names {
+		var pictures [turns]picture
+		for turn := range pictures {
+			before := turn * Rate / rate / turns
+			in := append(make([]float32, before), testSound...)
+			left, _ := sidesOf(t, name, in, in, Frames, map[string]float32{"rate": rate, "sync": 0})
+			pictures[turn] = listen(left[before:])
+		}
+		all = append(all, pictures)
+	}
+	for first, name := range names {
+		for second := range first {
+			least := math.Inf(1)
+			for _, other := range all[second] {
+				least = min(least, alike(all[first][0], other))
+			}
+			t.Logf("%s against %s: %.1f dB", name, names[second], least)
+			if least < 3 {
+				t.Errorf("%s is %s at another speed: %.1f dB apart", name, names[second], least)
+			}
+		}
+	}
+}
+
+// The tubes growl at any level one plays at, in one output as it comes, where a tremolo
+// that only turns the level leaves a sine a sine.
+func TestTubeTremoloGrowls(t *testing.T) {
+	for _, level := range []float64{0.1, 0.3} {
+		growl := func(name string) float64 {
+			in := sine(220, level, 4*Rate)
+			left, _ := sidesOf(t, name, in, in, Frames, nil)
+			var harmonics, all float64
+			for _, now := range listen(left[Rate:]) {
+				for band, decibels := range now {
+					power := math.Pow(10, decibels/10) - 1e-7
+					all += power
+					if band >= 6 { // from the third harmonic on
+						harmonics += power
+					}
+				}
+			}
+			return 10 * math.Log10(harmonics/all)
+		}
+		tubes, clean := growl("tube-tremolo"), growl("tremolo")
+		t.Logf("at %.1f harmonics of %.1f dB, against %.1f dB", level, tubes, clean)
+		if tubes < -18 || clean > -35 {
+			t.Errorf("at %.1f its harmonics are at %.1f dB, those of the plain tremolo at %.1f dB", level, tubes, clean)
+		}
+	}
+}
+
 // sidesOf plays a sound through a new block and returns its two sides.
 func sidesOf(t *testing.T, name string, left, right []float32, size int, set map[string]float32) ([]float32, []float32) {
 	kind := Find(name)
@@ -165,18 +223,37 @@ func TestRingBands(t *testing.T) {
 	}
 }
 
-// Where the two tapes meet they cancel but for the lows, and neither is late.
+// Where the two tapes meet they cancel but for the lows, and one of them is never late.
 func TestJetZero(t *testing.T) {
-	still := map[string]float32{"polarity": 1, "depth": 0, "offset": 0, "tone": 16000, "mix": 100, "spread": 0}
-	in := sine(4400, 0.5, Rate)
-	if p := peak(run(t, "jet", in, 120, still)[Rate/2:]); p > 0.07 {
-		t.Errorf("they leave %.3f", p)
+	kind, jet := Find("jet"), newJet()
+	knobs := kind.Defaults()
+	for name, value := range map[string]float32{"depth": 100, "offset": 0, "tone": 16000, "mix": 100, "spread": 0} {
+		knobs[knob(t, kind, name)] = value
 	}
-	still["polarity"] = 0
-	out := run(t, "jet", in, 120, still)[Rate/2:]
-	for i := 2; i < 1000; i++ {
-		if d := math.Abs(float64(out[i]/math.Sqrt2 - in[Rate/2+i-2])); d > 0.045 {
-			t.Fatalf("off by %.3f", d)
+	in, least := sine(4400, 0.5, 8*Rate), 1.0
+	for at := 0; at+span <= len(in); at += span {
+		left := in[at : at+span]
+		jet.ProcessStereo(left, slices.Clone(left), knobs, &Context{Tempo: 120})
+		if at < Rate {
+			continue
+		}
+		least = min(least, peak(left))
+		if late := min(jet.sides[0].at[0].now, jet.sides[0].at[1].now); late > 2.01 {
+			t.Fatalf("both tapes are %.1f frames late", late)
+		}
+	}
+	if least > 0.07 {
+		t.Errorf("they leave %.3f", least)
+	}
+}
+
+// However little and however quickly the tapes sway, most of the guitar stays.
+func TestJetKeepsTheGuitar(t *testing.T) {
+	loud := rootMeanSquare(testSound)
+	for _, set := range []map[string]float32{{"depth": 0}, {"depth": 0, "offset": 0}, {"depth": 10}, {"depth": 25}, {"rate": 5}, {"rate": 5, "depth": 100, "offset": 0}} {
+		left, _ := sidesOf(t, "jet", testSound, testSound, Frames, set)
+		if level := 20 * math.Log10(rootMeanSquare(left)/loud); level < -3 {
+			t.Errorf("at %v it is %.1f dB louder than the guitar", set, level)
 		}
 	}
 }
