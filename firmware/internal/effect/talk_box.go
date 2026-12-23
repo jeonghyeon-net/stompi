@@ -106,7 +106,7 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 			}
 		}
 		// the band is as loud at its middle as its quality is high
-		level := 0.395 / (2 + 0.4*quality) * undriven(in, t.loud.next(heard))
+		level := 0.395 / (2 + 0.4*quality) * restored(in, t.loud.next(heard))
 		for s, samples := range sides {
 			samples[i] = blend(samples[i], level*sum[s], wet)
 		}

@@ -42,12 +42,13 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 	highs, lows := 9*knobs[0]/100, 4*knobs[2]/100
 	level := signal.Gain(knobs[4] - 0.07*knobs[2])
 	bright, doubled := e.bright[:len(samples)], e.doubled[:2*len(samples)]
+	e.over.Up(doubled, samples)
 	for i, dry := range samples {
 		if e.from.next() || first {
 			e.clear.Tune(e.from.frequency())
-			e.high.Tune(e.from.frequency(), math.Sqrt2/2)
+			e.high.Tune(0.5*e.from.frequency(), math.Sqrt2/2) // at twice the rate
 		}
-		_, _, bright[i] = e.high.Process(dry)
+		doubled[2*i], doubled[2*i+1] = e.sparkle(doubled[2*i]), e.sparkle(doubled[2*i+1])
 		if e.to.next() || first {
 			e.low.Tune(e.to.frequency(), math.Sqrt2/2)
 		}
@@ -57,10 +58,6 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 		loud := e.loudLow.next(l, slow, smooth)
 		l = signal.Tanh(2*l/max(loud, 1e-4)) * loud
 		samples[i] = dry + e.lows.next(lows)*l
-	}
-	e.over.Up(doubled, bright)
-	for i, v := range doubled {
-		doubled[i] = e.sparkle(v)
 	}
 	e.over.Down(bright, doubled)
 	for i, v := range samples {
@@ -72,7 +69,8 @@ func (e *exciter) Process(samples, knobs []float32, _ *Context) {
 // sparkle turns a wave into its second and third harmonics, as loud as it is, but
 // that the hardest picks are held back.
 func (e *exciter) sparkle(sample float32) float32 {
-	cosine, sine := e.around.Process(sample)
+	_, _, high := e.high.Process(sample)
+	cosine, sine := e.around.Process(high)
 	size := float32(math.Sqrt(float64(cosine*cosine+sine*sine))) + 1e-6
 	twice, thrice := cosine*cosine-sine*sine, cosine*(cosine*cosine-3*sine*sine)
 	return (0.6*size*twice + 0.5*thrice) / (size * size * (1 + 20*size))

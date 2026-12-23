@@ -68,6 +68,7 @@ func (a *autoWah) play(sides [][]float32, knobs []float32) {
 	for s, samples := range sides {
 		a.over[s].Up(a.doubled[s][:], samples)
 	}
+	var out float32
 	for i := range sides[0] {
 		heard := center(sides, i)
 		// over 60 dB up to full scale
@@ -81,7 +82,9 @@ func (a *autoWah) play(sides [][]float32, knobs []float32) {
 		a.reach += 0.01 * (a.hard - a.reach)
 		t := 0.25*level + (a.reach-0.25*level)*swing
 		direction := a.direction.Next(knobs[1])
+		in := a.in.Next(drive)
 		if i%2 == 0 { // often enough
+			out = 0.91 * restored(in, loud)
 			a.filter.body = 0.5 + 0.2*direction
 			low, span := a.base.Next(base), a.span.Next(knobs[4])
 			up, down := min(low+t*span, a.most.Next(highest[kind])), min(low+span, a.rest.Next(rests[kind]))
@@ -90,8 +93,6 @@ func (a *autoWah) play(sides [][]float32, knobs []float32) {
 			// at twice the rate, half the frequency
 			a.filter.tune(0.5*a.frequency, knobs[5], kind)
 		}
-		in := a.in.Next(drive)
-		out := 0.91 * undriven(in, loud)
 		for s := range sides {
 			pair := a.doubled[s][2*i : 2*i+2]
 			for j, v := range pair {

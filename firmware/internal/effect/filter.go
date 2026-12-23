@@ -151,10 +151,10 @@ func (m *motion) lift() float32 {
 // audible returns how loud a level is, in octaves, down to what is hardly heard.
 func audible(level float32) float32 { return signal.Log2(level + 0.004) }
 
-// undriven returns the gain that takes back how much louder a drive into a curve like tanh
+// restored returns the gain that takes back how much louder a drive into a curve like tanh
 // makes a sound of a level, and most of how it evens it out: the harder the drive, the more
 // loud playing is held. A little of the drive stays, as filters let less through of what is driven.
-func undriven(drive, level float32) float32 {
+func restored(drive, level float32) float32 {
 	const bend = 1.15 // the level at which the curve holds a sound back by 3 dB
 	hard, held := drive*level/bend, level/bend
 	return float32(math.Sqrt(float64((1+hard*hard)/(1+drive*held*held)))) * signal.Exp2(-0.9*signal.Log2(drive))
