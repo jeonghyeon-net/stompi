@@ -164,7 +164,7 @@
   display: grid;
   grid-template-columns: 1.5fr 1fr;
   gap: 10px;
-  padding-top: 20px;
+  padding-top: 56px; /* with a line for what is said */
 }
 
 .settings[inert] {

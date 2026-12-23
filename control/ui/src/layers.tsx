@@ -146,6 +146,7 @@ addEventListener("pointerdown", press, true);
 addEventListener("keydown", press, true);
 
 const margin = 12;
+const said = 52; // the line under a small window for what is said
 type Place = Pick<DOMRect, "left" | "top" | "right" | "bottom">;
 const meet = (one: Place, other: Place) =>
   one.left < other.right && one.right > other.left && one.top < other.bottom && one.bottom > other.top;
@@ -156,7 +157,8 @@ const meet = (one: Place, other: Place) =>
 export function stand(panel: HTMLElement, at: () => DOMRect | undefined, list?: () => DOMRect | undefined) {
   const put = () => {
     const [box, width, height] = [at(), panel.offsetWidth, panel.offsetHeight];
-    const [right, bottom] = [innerWidth - width - margin, innerHeight - height - margin];
+    const foot = panel.closest(".menu") ? margin : margin + said;
+    const [right, bottom] = [innerWidth - width - margin, innerHeight - height - foot];
     const first = margin + ((wide() && document.querySelector(".tabs")?.getBoundingClientRect().right) || 0);
     const place = (x: number, y: number): Place => {
       const [left, top] = [limit(x, first, Math.max(first, right)), limit(y, margin, Math.max(margin, bottom))];

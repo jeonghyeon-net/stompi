@@ -142,7 +142,7 @@
 }
 
 /* A chain that is longer than the board goes on under it. */
-.board > .hint:has(.scenes, .hushed) {
+.board > .hint:has(.scenes) {
   z-index: 1;
 }
 
@@ -195,7 +195,7 @@
   }
 }
 
-/* A message has the right half of their line, and they never move for it: the first one stands where the way to it did. */
+/* The first one stands where the way to it did. */
 @media (width >= 700px) {
   .board:has(> .dock:not(.live)) > .hint:has(> .scenes) {
     justify-content: start;
@@ -210,29 +210,6 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     text-align: left;
-  }
-
-  body:has(.board > .dock:not(.live)):has(.board .scenes) .toast {
-    right: var(--edge);
-    max-width: min(420px, 50vw - 100px);
-    margin-right: 0;
-  }
-
-  body:has(.toast:not(.hushed)) .board:has(> .dock:not(.live)) > .hint:has(> .scenes):not(:has(> .way)) {
-    padding-right: calc(min(420px, 50vw - 100px) + 12px);
-  }
-}
-
-@media (width >= 700px) {
-  body:has(.toast) .way {
-    visibility: hidden;
-  }
-
-  /* Beside a panel there is no room for both. */
-  body:has(.scrim.side:not(.left, .leaving)):has(.toast:not(.hushed))
-    .board:has(> .dock:not(.live))
-    > .hint:has(> .scenes) {
-    visibility: hidden;
   }
 }
 

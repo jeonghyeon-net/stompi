@@ -55,7 +55,7 @@ import {
   setPicking,
 } from "./store";
 import { chain, describe, flip, type Hold, limit } from "./turn";
-import { quiet, Silence, softly } from "./volume";
+import { quiet, softly } from "./volume";
 import "./board.css";
 
 const [open, setOpen] = createSignal<"tempo" | "levels">();
@@ -217,16 +217,11 @@ export function Board() {
               menu={blockMenu}
               hint={way()}
               feet={
-                (severalScenes() || (afoot() && !live()) || (wide() && !live() && quiet())) && (
+                (severalScenes() || (afoot() && !live())) && (
                   <>
-                    <Show when={severalScenes() || (afoot() && !live())}>
-                      <Scenes plain={live()} />
-                    </Show>
+                    <Scenes plain={live()} />
                     <Show when={wide() && way() && !severalScenes()}>
                       <span class="way">{way()}</span>
-                    </Show>
-                    <Show when={wide() && !live()}>
-                      <Silence inline />
                     </Show>
                   </>
                 )

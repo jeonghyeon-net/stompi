@@ -89,25 +89,7 @@
   font-weight: inherit;
 }
 
-/* A message covers nothing that one plays with. */
-body:has(.heading):where(:not(:has(.tuner))) .toast {
-  top: var(--middle);
-  right: var(--to);
-  bottom: auto;
-  left: var(--from);
-  min-height: 34px;
-  margin-left: 0;
-  padding-block: 1px;
-  font-size: var(--small);
-  line-height: 1.15;
-  translate: 0 -50%;
-}
-
 @media (width < 700px) {
-  body:has(.heading):has(.toast) .plays {
-    visibility: hidden;
-  }
-
   .heading > .pill .icon {
     display: none;
   }
@@ -117,30 +99,11 @@ body:has(.heading):where(:not(:has(.tuner))) .toast {
   }
 }
 
-/* Nor is there where a panel lies beside it. */
-@media (700px <= width < 1100px) {
-  body:has(.heading):has(.scrim.side:not(.leaving)):has(.toast) .plays {
-    visibility: hidden;
-  }
-}
-
-/* A phone that lies has room for one of them. */
-@media (height < 560px) {
-  body:has(.heading):has(.toast) .plays {
-    visibility: hidden;
-  }
-}
-
 @media (width < 700px) and (height < 640px) {
   .heading {
     --line: 32px;
     height: calc(78px + var(--top));
     padding-top: calc(4px + var(--top));
-  }
-
-  /* Clear of the letters of a long name that reach below their line */
-  body:has(.heading):where(:not(:has(.tuner))) .toast {
-    min-height: 32px;
   }
 }
 
@@ -148,21 +111,9 @@ body:has(.heading):where(:not(:has(.tuner))) .toast {
   .heading {
     padding-inline: 24px;
   }
-
-  body:has(.heading):where(:not(:has(.tuner))) .toast {
-    margin: 0 0 0 auto;
-  }
-
-  body:has(.heading):has(.toast) .plays {
-    padding-right: 57%;
-  }
 }
 
 @media (width >= 700px) and (height >= 560px) {
-  body:has(.heading):where(:not(:has(.tuner))) .toast {
-    max-width: 56%;
-  }
-
   .heading {
     --line: clamp(40px, 6vh, 64px);
     height: calc(clamp(96px, 15vh, 200px) + var(--top));
@@ -179,11 +130,5 @@ body:has(.heading):where(:not(:has(.tuner))) .toast {
     max-height: 100%;
     padding: 6px 20px;
     font-size: clamp(15px, 2vh, 30px);
-  }
-
-  body:has(.heading):where(:not(:has(.tuner))) .toast {
-    min-height: min(var(--touch), 6vh);
-    padding-inline: 24px;
-    font-size: clamp(16px, min(2vh, 2vw), 26px);
   }
 }

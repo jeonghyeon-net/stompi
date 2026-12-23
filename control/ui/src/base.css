@@ -961,139 +961,6 @@ main > :has(> .missing) {
   gap: 12px;
 }
 
-/* Never over what is in use: the blocks and buttons of the board, a panel, or the knobs. Taps go through it. */
-.toast {
-  position: absolute;
-  pointer-events: none;
-  z-index: 20;
-  bottom: calc(72px + var(--bottom));
-  left: 16px;
-  right: 16px;
-  width: fit-content;
-  margin: 0 auto;
-  padding: 10px 18px;
-  display: flex;
-  align-items: center;
-  border-radius: var(--bend);
-  background: var(--text);
-  color: var(--background);
-  font-weight: 500;
-  line-height: 1.3;
-  text-wrap: balance;
-  animation: appear var(--in);
-}
-
-@media (width < 360px) {
-  .toast {
-    padding-inline: 12px;
-  }
-}
-
-.toast button {
-  flex: none;
-  pointer-events: auto;
-  min-height: var(--touch);
-  margin: -10px -12px -10px 8px;
-  padding: 0 12px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* Between the gear and the buttons, or what sets the chosen block: a line is kept free there */
-body:has(.dock) .toast {
-  bottom: calc(var(--dock) + var(--above, 0px));
-  padding-block: 5px;
-  font-size: var(--small);
-}
-
-body:has(.dock) .toast button {
-  margin-block: -8px;
-}
-
-/* Not on the small line of a long chain: beside it, or on a phone over the name of the preset */
-body:has(.whole-chain) .toast:not(.hushed) {
-  right: var(--edge);
-  max-width: 300px;
-  margin-right: 0;
-}
-
-/* On a phone it is as high as the line that is kept free for it. */
-@media (width < 700px) {
-  body:has(.dock) .toast {
-    padding-block: 1px;
-    line-height: 1.15;
-  }
-
-  body:has(.whole-chain) .toast:not(.hushed) {
-    right: 16px;
-    max-width: none;
-    margin-right: auto;
-  }
-
-  /* No bar below */
-  body:has(.opened) .toast {
-    bottom: calc(16px + var(--bottom));
-  }
-
-  body:has(.tuner) .toast {
-    top: calc(8px + var(--top));
-    bottom: auto;
-  }
-
-  /* Over a sheet, where nothing lies that is in use: no sheet reaches up to there */
-  body:has(.scrim:not(.leaving, .menu)) .toast {
-    top: var(--top);
-    right: 16px;
-    bottom: auto;
-    left: 16px;
-    min-height: 40px;
-    margin-inline: auto;
-    padding-block: 1px;
-    font-size: var(--small);
-    line-height: 1.15;
-    translate: 0 4px;
-  }
-
-  .sheet {
-    max-height: calc(100% - var(--top) - 48px);
-  }
-
-  /* Clear of the button that closes it, and in one line */
-  body:has(.tuner) .toast {
-    right: 52px;
-    left: 8px;
-    min-height: 40px;
-    padding-block: 1px;
-    padding-left: 14px;
-    font-size: var(--small);
-    line-height: 1.15;
-  }
-
-  /* On the page of a block it has a line of its own, above those of the scenes and the chain. */
-  body:has(.editor:not(.leaving)):not(:has(.scrim:not(.menu))) .toast {
-    bottom: var(--foot);
-    padding-block: 1px;
-    font-size: var(--small);
-    line-height: 1.15;
-  }
-}
-
-/* What can be taken back waits while a panel opens that it would lie on, or under. What comes later shows at once. */
-body:has(.scrim.small:not(.leaving)) .toast:not(.fresh):has(button) {
-  visibility: hidden;
-}
-
-@media (width < 700px) {
-  body:has(.scrim:not(.leaving)) .toast:not(.fresh, .hushed):has(button) {
-    visibility: hidden;
-  }
-}
-
-.toast.leaving {
-  animation: vanish var(--out);
-}
-
 /* Between a phone and the wide screen */
 @media (600px <= width < 700px) {
   .sheet {
@@ -1122,6 +989,15 @@ body:has(.scrim.small:not(.leaving)) .toast:not(.fresh):has(button) {
     0 0 0 1px var(--track),
     0 12px 40px rgb(0 0 0 / 0.6);
   animation: appear var(--in);
+}
+
+/* With a line under it for what is said */
+.small:not(.menu) > .sheet {
+  max-height: calc(100% - 76px);
+}
+
+.scrim.menu {
+  z-index: 21; /* over what is said */
 }
 
 .menu > .sheet {
@@ -1220,42 +1096,6 @@ body:has(.scrim.small:not(.leaving)) .toast:not(.fresh):has(button) {
     display: grid;
     grid-template: minmax(0, 1fr) / calc(var(--rail) + env(safe-area-inset-left, 0px)) auto minmax(0, 1fr);
     padding-right: env(safe-area-inset-right, 0px);
-  }
-
-  .toast {
-    left: calc(var(--rail) + 24px);
-    right: 24px;
-    bottom: calc(24px + var(--bottom));
-  }
-
-  body:has(> .listing:not(.leaving)) .toast {
-    left: calc(var(--rail) + var(--list) + 24px);
-  }
-
-  body:has(.tones:not(.left, [hidden]) > .over) .toast {
-    right: calc(var(--beside) + 24px);
-  }
-
-  body:has(.tones.left:not([hidden]) > .over) .toast {
-    left: calc(var(--rail) + var(--beside) + 24px);
-  }
-
-  body:has(.scrim.side:not(.left, .leaving)) .toast {
-    right: calc(var(--sheet) + 24px);
-  }
-
-  body:has(.scrim.side.left:not(.leaving)) .toast {
-    left: calc(var(--sheet) + 24px);
-  }
-
-  body:has(.board > :is(.empty, .missing)) .toast {
-    bottom: calc(24px + var(--bottom));
-  }
-
-  /* Its buttons are at the end. */
-  body:has(.tuner) .toast {
-    top: calc(16px + var(--top));
-    bottom: auto;
   }
 
   /* While the feet play */

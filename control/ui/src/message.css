@@ -1,0 +1,252 @@
+/*
+ * What is said, and that nothing is heard. Where it lies is told here alone, and the last rule that fits counts: never
+ * over what is in use, which are the blocks and buttons of the board, a panel, or the knobs. Taps go through it.
+ */
+.toast {
+  --pad: 10px;
+  --reach: 0px; /* how much more of the button a finger finds above it */
+  position: absolute;
+  z-index: 20;
+  inset: auto 16px calc(72px + var(--bottom));
+  width: fit-content;
+  margin: 0 auto;
+  padding: var(--pad) 18px;
+  display: flex;
+  align-items: center;
+  border-radius: var(--bend);
+  background: var(--text);
+  color: var(--background);
+  font-weight: 500;
+  line-height: 1.3;
+  text-wrap: balance;
+  pointer-events: none;
+  animation: appear var(--in);
+}
+
+.toast.leaving {
+  animation: vanish var(--out);
+}
+
+.toast button {
+  flex: none;
+  align-self: stretch;
+  min-height: var(--touch);
+  margin: calc(-1 * var(--pad) - var(--reach)) -12px calc(-1 * var(--pad)) 8px;
+  padding: var(--reach) 12px 0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  pointer-events: auto;
+}
+
+@media (width >= 700px) {
+  .toast {
+    inset: auto 24px calc(24px + var(--bottom)) calc(var(--rail) + 24px);
+  }
+}
+
+/* It stays for as long as nothing is heard, so it is quieter than a message, and gives way to one. */
+.toast.hushed {
+  background: var(--over);
+  color: var(--text);
+}
+
+body:has(.toast:not(.hushed)) .toast.hushed,
+body:has(.sheet .turned) .toast.hushed {
+  display: none;
+}
+
+/* The end of a page comes free of it. */
+body:has(.toast.hushed) .page:not(.pedal, .editor) > main {
+  padding-bottom: calc(80px + var(--bottom));
+}
+
+/* Between the gear and the buttons, or what sets the chosen block: a line is kept free there */
+:where(body:has(.dock)) .toast {
+  --pad: 5px;
+  --reach: 6px;
+  bottom: calc(var(--dock) + var(--above, 0px));
+  font-size: var(--small);
+}
+
+body:has(.toast) .hint:not(.lower, :has(> .whole-chain)) {
+  visibility: hidden;
+}
+
+@media (width < 360px) {
+  .toast {
+    padding-inline: 12px;
+  }
+}
+
+@media (width < 700px) {
+  /* As high as the line that is kept free for it */
+  :where(body:has(:is(.dock, .editor, .tuner, .scrim:not(.leaving, .menu)))) .toast {
+    --pad: 1px;
+    --reach: 10px;
+    font-size: var(--small);
+    line-height: 1.15;
+  }
+
+  body:has(.toast) .whole-chain {
+    visibility: hidden;
+  }
+
+  /* No bar below */
+  :where(body:has(.opened)) .toast {
+    bottom: calc(16px + var(--bottom));
+  }
+
+  /* The page of a block has a line for it above those of the scenes and the chain. */
+  :where(body:has(.editor:not(.leaving))) .toast {
+    bottom: var(--foot);
+  }
+
+  /* Nothing is cut in half by it. */
+  body:has(.toast.hushed) .page:not(.editor, .board, .floor) > main {
+    mask-image: linear-gradient(#000 calc(100% - 96px), transparent calc(100% - 72px));
+  }
+}
+
+@media (width >= 700px) {
+  :where(body:has(> .listing:not(.leaving))) .toast {
+    left: calc(var(--rail) + var(--list) + 24px);
+  }
+
+  :where(body:has(.tones:not(.left, [hidden]) > .over)) .toast {
+    right: calc(var(--beside) + 24px);
+  }
+
+  :where(body:has(.tones.left:not([hidden]) > .over)) .toast {
+    left: calc(var(--rail) + var(--beside) + 24px);
+  }
+
+  :where(body:has(.board > :is(.empty, .missing))) .toast {
+    bottom: calc(24px + var(--bottom));
+  }
+
+  /* Beside the small line of a long chain */
+  :where(body:has(.whole-chain)) .toast {
+    right: var(--edge);
+    max-width: 300px;
+    margin-right: 0;
+  }
+
+  /* It has the right half of the line of the scenes, which never move for it. */
+  :where(body:has(.board .scenes)) .toast {
+    right: var(--edge);
+    max-width: min(420px, 50vw - 100px);
+    margin-right: 0;
+  }
+
+  body:has(.toast) .board:has(> .dock:not(.live)) > .hint:has(> .scenes):not(:has(> .way)) {
+    padding-right: calc(min(420px, 50vw - 100px) + 12px);
+  }
+
+  /* Beside a panel there is no room for both. */
+  body:has(.toast) .way,
+  body:has(.scrim.side:not(.left, .leaving)):has(.toast) .board:has(> .dock:not(.live)) > .hint:has(> .scenes) {
+    visibility: hidden;
+  }
+}
+
+/* While the feet play it lies on the small line of the heading: it covers nothing that one plays with. */
+:where(body:has(.heading)) .toast {
+  --pad: 1px;
+  --reach: 10px;
+  inset: var(--middle) var(--to) auto var(--from);
+  min-height: 34px;
+  max-width: none;
+  margin: 0;
+  font-size: var(--small);
+  line-height: 1.15;
+  translate: 0 -50%;
+}
+
+body:has(.heading):has(.toast) .plays {
+  visibility: hidden;
+}
+
+/* Clear of the letters of a long name that reach below their line */
+@media (width < 700px) and (height < 640px) {
+  :where(body:has(.heading)) .toast {
+    --reach: 12px;
+    min-height: 32px;
+  }
+}
+
+@media (width >= 700px) {
+  :where(body:has(.heading)) .toast {
+    margin-left: auto;
+  }
+}
+
+@media (width >= 700px) and (height >= 560px) {
+  :where(body:has(.heading)) .toast {
+    max-width: 56%;
+    min-height: min(var(--touch), 6vh);
+    padding-inline: 24px;
+    font-size: clamp(16px, min(2vh, 2vw), 26px);
+  }
+}
+
+/* There is room for both, but not beside a panel. */
+@media (width >= 700px) and (height >= 560px) {
+  body:has(.heading):has(.toast) .plays {
+    padding-right: 57%;
+    visibility: visible;
+  }
+}
+
+@media (width < 1100px) {
+  body:has(.heading):has(.scrim.side:not(.leaving)):has(.toast) .plays {
+    visibility: hidden;
+  }
+}
+
+/* A panel leaves it a place: beside it, or in the line that is kept free under it, or over it on a phone. */
+@media (width >= 700px) {
+  :where(body:has(.scrim.side:not(.left, .leaving))) .toast {
+    right: calc(var(--sheet) + 24px);
+  }
+
+  :where(body:has(.scrim.side.left:not(.leaving))) .toast {
+    left: calc(var(--sheet) + 24px);
+  }
+
+  :where(body:has(.scrim.small:not(.menu, .leaving))) .toast {
+    inset-block: auto calc(12px + var(--bottom));
+    translate: none;
+  }
+}
+
+@media (width < 700px) {
+  :where(body:has(.scrim:not(.leaving, .menu))) .toast {
+    inset: var(--top) 16px auto;
+    min-height: 40px;
+    margin-inline: auto;
+    translate: 0 4px;
+  }
+
+  .sheet {
+    max-height: calc(100% - var(--top) - 48px);
+  }
+
+  /* What can be taken back waits while a panel opens that it would lie on. What comes later shows at once. */
+  body:has(.scrim:not(.leaving)) .toast:not(.fresh, .hushed):has(button) {
+    visibility: hidden;
+  }
+}
+
+/* The tuner keeps a line free above what can be set. */
+:where(body:has(.tuner)) .toast {
+  --pad: 1px;
+  --reach: 4px;
+  inset: auto 16px calc(85px + var(--bottom));
+  min-height: 40px;
+  max-width: none;
+  margin: 0 auto;
+  padding-inline: 18px;
+  font-size: var(--small);
+  translate: none;
+}

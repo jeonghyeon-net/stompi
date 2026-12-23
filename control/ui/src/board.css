@@ -71,17 +71,6 @@
   margin-block: 8px;
 }
 
-/* Where a message lies */
-body:has(.toast) .hint:not(.lower, :has(> .whole-chain)) {
-  visibility: hidden;
-}
-
-@media (width < 700px) {
-  body:has(.toast) .whole-chain {
-    visibility: hidden;
-  }
-}
-
 /* Another preset is on its way, or a block is in the hand. */
 .loading > :is(.blocks, .panel, .hint),
 .board:has(> .bin) > .panel {

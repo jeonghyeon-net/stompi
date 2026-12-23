@@ -19,6 +19,7 @@ import { Tuner } from "./tuner";
 import { setAsked } from "./turn";
 import { Silence } from "./volume";
 import { Wiring } from "./wiring";
+import "./message.css";
 
 const tabs: [Tab, string][] = [
   ["board", "Board"],
