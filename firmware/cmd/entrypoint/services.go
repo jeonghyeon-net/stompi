@@ -23,6 +23,7 @@ func services(identity *identity.Identity, sound *sound.Sound, rig *rig.Rig, wif
 	proto.RegisterIdentityHandler(server, identity)
 	proto.RegisterSoundHandler(server, sound)
 	proto.RegisterRigHandler(server, rig)
+	proto.RegisterControllersHandler(server, rig)
 	proto.RegisterWifiHandler(server, wifi)
 	proto.RegisterUpdateHandler(server, update)
 	proto.RegisterDebugHandler(server, debug)

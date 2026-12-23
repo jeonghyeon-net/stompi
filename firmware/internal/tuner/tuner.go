@@ -20,13 +20,14 @@ const inputSize = 1 << 14 // 341 ms
 // Tuner hears the input in the audio loop and works out the note on a
 // goroutine of its own, so that the audio loop only copies. It runs while a
 // phone watches it, and stops and lets the sound out again when the last one
-// goes, even if its link dropped.
+// goes, even if its link dropped. A foot switch also starts and ends it.
 type Tuner struct {
 	mute  func(bool)
 	state *service.State[*proto.TunerState]
 
-	mu       sync.Mutex // guards watchers and the turning on and off
+	mu       sync.Mutex // guards watchers, foot and the turning on and off
 	watchers int
+	foot     bool // a foot turned it on
 	start    sync.Once
 	wake     chan struct{}
 	on       atomic.Bool
@@ -90,13 +91,34 @@ func (t *Tuner) Set(_ context.Context, settings *proto.TunerSettings) (*emptypb.
 	t.state.Change(func(state *proto.TunerState) {
 		state.Settings.Reference, state.Settings.Mute = reference, settings.GetMute()
 	})
-	t.mute(t.on.Load() && settings.GetMute())
+	t.mute(t.foot || t.on.Load() && settings.GetMute())
 	return service.Answer(nil)
+}
+
+// Hold starts the tuner by foot, whether or not a phone shows it, and ends that. Meanwhile
+// nobody hears the guitar.
+func (t *Tuner) Hold(on bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if on == t.foot {
+		return
+	}
+	t.foot = on
+	change := 1
+	if !on {
+		change = -1
+	}
+	t.count(change)
+	t.mute(t.foot || t.on.Load() && t.state.Get().GetSettings().GetMute())
 }
 
 func (t *Tuner) watching(change int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.count(change)
+}
+
+func (t *Tuner) count(change int) {
 	t.watchers += change
 	on := t.watchers > 0
 	if on == t.on.Load() {
@@ -117,7 +139,7 @@ func (t *Tuner) watching(change int) {
 		default:
 		}
 	}
-	t.mute(on && t.state.Get().GetSettings().GetMute())
+	t.mute(t.foot || on && t.state.Get().GetSettings().GetMute())
 }
 
 func (t *Tuner) run() {

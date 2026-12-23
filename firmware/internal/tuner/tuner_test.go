@@ -487,3 +487,28 @@ func TestLevels(t *testing.T) {
 		check(t, fmt.Sprintf("at %.0f dBFS", 10*math.Log10(energy/float64(len(samples)))), 110, result, 0.5)
 	}
 }
+
+// A foot turns the tuner on without a phone, and nobody hears the guitar meanwhile,
+// also if the player likes to hear it with the phone in the hand.
+func TestHold(t *testing.T) {
+	var muted bool
+	tuner := New(func(on bool) { muted = on })
+	is := func(on, mute bool, when string) {
+		t.Helper()
+		if tuner.on.Load() != on || muted != mute {
+			t.Errorf("%s: on %v, muted %v", when, tuner.on.Load(), muted)
+		}
+	}
+	tuner.Hold(true)
+	is(true, true, "by foot")
+	tuner.Hold(true)
+	tuner.watching(1)
+	tuner.Hold(false)
+	is(true, false, "with a phone, after the foot")
+	tuner.Hold(true)
+	is(true, true, "with both")
+	tuner.watching(-1)
+	is(true, true, "the phone went away")
+	tuner.Hold(false)
+	is(false, false, "off")
+}

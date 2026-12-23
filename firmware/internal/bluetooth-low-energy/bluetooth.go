@@ -1,7 +1,7 @@
 //go:build tamago
 
 // Package bluetooth_low_energy lets the phones the pedal knows call it, and
-// connects to a MIDI controller with foot switches.
+// connects to MIDI controllers with foot switches.
 package bluetooth_low_energy
 
 import (
@@ -12,23 +12,23 @@ import (
 	"github.com/jeonghyeon-net/go-raspi5/bluetooth"
 	"github.com/jeonghyeon-net/go-raspi5/kv"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/identity"
-	"github.com/jeonghyeon-net/stompi/firmware/internal/midi"
 )
 
 type Bluetooth struct {
 	adapter  *bluetooth.Adapter
 	database *kv.DB
 	identity *identity.Identity
-	trusted  sync.Map // the secrets of phones that were looked up in the database
+	*controllers
+	trusted sync.Map // the secrets of phones that were looked up in the database
 	// set by Pair, for a minute or until one is learned
 	newPhone, newController atomic.Bool
 }
 
 func New() *Bluetooth { return &Bluetooth{} }
 
-// Start answers the phones with handler and passes what the controller sends to
-// receive. The database holds the phones and the controller it knows.
-func (b *Bluetooth) Start(database *kv.DB, identity *identity.Identity, handler http.Handler, receive func(midi.Message)) error {
+// Start answers the phones with handler and passes what the controllers send to the
+// rig. The database holds the phones and the controllers it knows.
+func (b *Bluetooth) Start(database *kv.DB, identity *identity.Identity, handler http.Handler, rig Rig) error {
 	b.database, b.identity = database, identity
 	// A phone that was connected remembers this name, which cannot change while the
 	// pedal runs. The one that the user gave is only in what the pedal advertises.
@@ -37,9 +37,10 @@ func (b *Bluetooth) Start(database *kv.DB, identity *identity.Identity, handler 
 		return err
 	}
 	b.adapter = adapter
+	b.controllers = newControllers(air{adapter}, database, rig, &b.newController)
 	if err := b.phones(handler); err != nil {
 		return err
 	}
-	go b.controllers(receive)
+	go b.run()
 	return nil
 }

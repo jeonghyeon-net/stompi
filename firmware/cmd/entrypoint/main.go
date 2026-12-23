@@ -13,13 +13,16 @@ import (
 	garbage "runtime/debug"
 	"runtime/goos"
 	"runtime/metrics"
+	"sync"
 	"time"
 
 	"github.com/jeonghyeon-net/go-raspi5/board"
 	"github.com/jeonghyeon-net/go-raspi5/fan"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/debug"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/midi"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/panel"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/pisound"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/rig"
@@ -46,7 +49,7 @@ func main() {
 	engine := effect.NewEngine()
 	tuner := tuner.New(engine.Mute)
 	sound := sound.New(engine, tuner.Listen)
-	rig := rig.New(engine, sound.Switch)
+	rig := rig.New(engine, pedal{sound, tuner})
 	debug := debug.New(sound)
 	log.SetOutput(io.MultiWriter(os.Stdout, debug))
 	log.Printf("stompi %s, %d MB of memory", version, board.Memory()>>20)
@@ -54,7 +57,8 @@ func main() {
 	go cool()
 	go tidy(sound)
 	go rig.Guard()
-	go func() { log.Print("pisound: ", midi(rig)) }()
+	go func() { log.Print("bypass: ", sound.Follow(rig.Refresh)) }()
+	go func() { log.Print("pisound: ", listen(rig)) }()
 	bluetooth := bluetooth_low_energy.New()
 	go func() { log.Print(start(sound, rig, debug, bluetooth, tuner)) }()
 	log.Fatal(panel.Run(sound, bluetooth))
@@ -83,12 +87,27 @@ func tidy(sound *sound.Sound) {
 	}
 }
 
-// midi passes what comes into the MIDI port of the Pisound to the rig.
-func midi(rig *rig.Rig) error {
+// listen passes what comes into the MIDI port of the Pisound to the rig.
+func listen(rig *rig.Rig) error {
 	microcontroller, err := pisound.OpenMicrocontroller()
 	if err != nil {
 		return err
 	}
 	log.Printf("pisound: %+v", microcontroller.Information)
-	return microcontroller.Run(rig.Receive)
+	const input = "input"
+	present := sync.OnceFunc(func() {
+		go rig.Present(&proto.Controller{Id: input, Name: "MIDI input", Input: proto.Controller_DIN, Connected: true})
+	})
+	return microcontroller.Run(func(message midi.Message) {
+		present() // a cable alone does not tell
+		rig.Receive(input, message)
+	})
 }
+
+// pedal is what the feet reach besides the chain.
+type pedal struct {
+	*sound.Sound
+	tuner *tuner.Tuner
+}
+
+func (p pedal) Tune(on bool) { p.tuner.Hold(on) }

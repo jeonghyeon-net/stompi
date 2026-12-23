@@ -15,9 +15,17 @@ import (
 
 func (s *Sound) Bypassed() bool { return s.state.Get().Bypass }
 
-func (s *Sound) Switch() { s.bypass(!s.Bypassed()) }
+func (s *Sound) Switch() { s.Bypass(!s.Bypassed()) }
 
-func (s *Sound) bypass(on bool) {
+// Follow calls changed now and whenever the bypass or a level changes.
+func (s *Sound) Follow(changed func()) error {
+	return s.state.Watch(context.Background(), func(*proto.SoundState) error {
+		changed()
+		return nil
+	})
+}
+
+func (s *Sound) Bypass(on bool) {
 	s.engine.Bypass(on)
 	s.state.Change(func(state *proto.SoundState) { state.Bypass = on })
 }
@@ -27,7 +35,7 @@ func (s *Sound) Watch(context context.Context, _ *emptypb.Empty, stream proto.So
 }
 
 func (s *Sound) SetBypass(_ context.Context, request *proto.SetBypassRequest) (*emptypb.Empty, error) {
-	s.bypass(request.Bypass)
+	s.Bypass(request.Bypass)
 	return &emptypb.Empty{}, nil
 }
 

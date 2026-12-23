@@ -1,5 +1,3 @@
-//go:build tamago
-
 package bluetooth_low_energy
 
 import "github.com/jeonghyeon-net/stompi/firmware/internal/midi"

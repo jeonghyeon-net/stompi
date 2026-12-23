@@ -14,11 +14,12 @@ import (
 	"github.com/jeonghyeon-net/stompi/firmware/internal/storage"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/tuner"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/update"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/usb-controllers"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/wifi"
 )
 
 // start brings up what needs the card: first the preset, so that the pedal
-// plays, then the Wi-Fi, the phones, the controller and the updates.
+// plays, then the Wi-Fi, the phones, the controllers and the updates.
 func start(sound *sound.Sound, rig *rig.Rig, debug *debug.Debug, bluetooth *bluetooth_low_energy.Bluetooth, tuner *tuner.Tuner) error {
 	card, database, err := open()
 	if err != nil {
@@ -36,7 +37,8 @@ func start(sound *sound.Sound, rig *rig.Rig, debug *debug.Debug, bluetooth *blue
 	}
 	opened := make(chan error, 1)
 	go func() { opened <- wifi.Open(card.Boot) }()
-	if err := bluetooth.Start(database, identity, services(identity, sound, rig, wifi, update, debug, tuner), rig.Receive); err != nil {
+	rig.Radio = bluetooth
+	if err := bluetooth.Start(database, identity, services(identity, sound, rig, wifi, update, debug, tuner), rig); err != nil {
 		return err
 	}
 	offline := <-opened
@@ -44,6 +46,7 @@ func start(sound *sound.Sound, rig *rig.Rig, debug *debug.Debug, bluetooth *blue
 		return err
 	}
 	log.Print("ready")
+	go func() { log.Print("usb: ", usb_controllers.Run(rig)) }()
 	go func() {
 		if err := spread(card, rig); err != nil {
 			log.Print("storage: ", err)
