@@ -28,16 +28,17 @@ type growl struct {
 }
 
 // grunts are the choices of how much of the lows is driven, by a shelf before the
-// gates and from what frequency after them, how loud the clean lows are, and how loud the
-// snarl with each attack, whose shelves of the highs these are.
+// gates and from what frequency after them, how loud the clean lows are and how far
+// the bass lifts them, and how loud the snarl is with each attack, whose shelves of the
+// highs these are.
 var (
 	grunts = [3]struct {
-		shelf, from, clean float32
-		trims              [3]float32
+		shelf, from, clean, lift float32
+		trims                    [3]float32
 	}{
-		{-24, 500, -6, [3]float32{-9.5, -21, -28.4}},
-		{0, 120, 10.9, [3]float32{-12.6, -22.1, -28.5}},
-		{20, 80, 6, [3]float32{-24, -24.6, -26.9}},
+		{-24, 500, -6, 1, [3]float32{-9.5, -21, -28.4}},
+		{0, 120, 10.9, 0.45, [3]float32{-12.6, -22.1, -28.5}},
+		{20, 80, 6, 0.45, [3]float32{-24, -24.6, -26.9}},
 	}
 	attacks = [3]float32{-24, 3, 18}
 )
@@ -47,7 +48,7 @@ func newGrowl() Block { return &growl{between: pole(60, 4), round: pole(7000, 4)
 func (g *growl) Process(samples, knobs []float32, _ *Context) {
 	grunt, attack := grunts[choice(knobs[1], 3)], choice(knobs[2], 3)
 	g.grunt.aim(signal.LowShelf, 200, 0.6, grunt.shelf)
-	bass := 0.36 * min(knobs[3]-50, 0.45*(knobs[3]-50))
+	bass := 0.36 * min(knobs[3]-50, grunt.lift*(knobs[3]-50))
 	g.weight.aim(signal.LowShelf, 150, 0.6, 4+0.4*grunt.shelf+bass)
 	g.attack.aim(signal.HighShelf, 1500, 0.6, 0.3*attacks[attack])
 	g.edge.aim(signal.HighShelf, 2500, 0.6, 0.8*attacks[attack])
@@ -77,7 +78,7 @@ func (g *growl) Process(samples, knobs []float32, _ *Context) {
 	g.down(samples, values)
 	filtered(samples, &g.thin, &g.hollow, &g.voice, &g.edge, &g.weight, &g.dull)
 	filtered(samples, &g.middle, &g.treble)
-	g.driven.Scale(samples, signal.Gain(grunt.trims[attack]+0.05*(60-knobs[0])))
+	g.driven.Scale(samples, signal.Gain(grunt.trims[attack]+0.05*(60-knobs[0])-0.02*(knobs[4]-60)-0.03*(knobs[5]-50)))
 	g.clean.Scale(lows, signal.Gain(grunt.clean))
 	for i, low := range lows {
 		samples[i] += 0.6 * signal.Bent(low/0.6)

@@ -50,5 +50,5 @@ func (g *gold) Process(samples, knobs []float32, _ *Context) {
 	g.rail.Process(values)
 	g.down(samples, values)
 	filtered(samples, &g.treble)
-	g.out(samples, knobs[3]-4)
+	g.out(samples, knobs[3]-4-0.1*(knobs[1]-4))
 }
