@@ -28,14 +28,14 @@ import { Away, ask, forget, Undo } from "./parts";
 import { Bypassed } from "./pedal";
 import { holding } from "./sorting";
 import { kind, rigState, soundState } from "./state";
-import { choose, coming, duplicate, remove, setPicking } from "./store";
+import { choose, coming, duplicate, going, remove, setPicking } from "./store";
 import { chain, flip, type Hold, knob, stepping, syncing, value } from "./turn";
 import "./editor.css";
 
 /** The sizes of knobs: the largest that fit are taken. A page that scrolls anyway does not have to save room. */
 const sizes = {
   page: { fitting: [96, 80, 72, 60, 56, 52], scrolling: 72 },
-  panel: { fitting: [168, 154, 140, 126, 112, 98, 84, 76, 68, 60, 52, 44, 40], scrolling: 52 },
+  panel: { fitting: [240, 220, 200, 184, 168, 154, 140, 126, 112, 98, 84, 76, 68, 60, 52, 44, 40], scrolling: 52 },
 };
 /** On a phone the scene of a cabinet gives way to what sets it: how high it is, for each size of the knobs. */
 const scenes = { most: 400, least: 190, knobs: [56, 48], scrolling: "clamp(196px, 38vh, 260px)" };
@@ -77,7 +77,19 @@ function fit(page: HTMLElement) {
   // the scene of a cabinet takes what is left, and not the grounds
   const grounds = page.querySelector(".housed") ? [10] : [44, 36, 28, 22, 16, 10];
   if (roomy() && page.style.getPropertyValue("--pad") !== "5px") grounds.some(fits("--pad"));
+  const [scene, beside] = [".split > .machine > .scene", ".housed.split > .knobs"].map((part) =>
+    page.querySelector<HTMLElement>(part),
+  );
+  if (all && roomy() && !all.matches(".split, .filled")) reach(page, free - all.offsetHeight);
+  else if (scene && beside) reach(page, scene.offsetHeight - beside.offsetHeight);
   hint(page);
+}
+/** What is left below the last knobs goes to the grounds of all, so that they end where the panel does. */
+function reach(page: HTMLElement, left: number) {
+  const cells = [...page.querySelectorAll(".cell")];
+  const lines = new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().top))).size;
+  if (left < 1 || !lines) return;
+  page.style.setProperty("--pad", `${Number.parseFloat(getComputedStyle(cells[0]).paddingTop) + left / lines / 2}px`);
 }
 function fitScene(page: HTMLElement) {
   const { most, least, knobs, scrolling } = scenes;
@@ -95,7 +107,7 @@ function fitScene(page: HTMLElement) {
   if (!whole) fits(knobs[0], scrolling);
   page.classList.toggle("whole", whole);
 }
-const widest = 1400; // points of the controls
+const widest = 1560; // points of the controls
 /** Shows whether there is more below. */
 const hint = (page: HTMLElement) =>
   void page.classList.toggle("more", page.scrollHeight - page.clientHeight - page.scrollTop > 4);
@@ -221,7 +233,8 @@ function Sound(properties: { block: Block }) {
   );
 }
 
-const loading = (block: Block) => coming()?.replace === block.id;
+/** Whether it is about to go, or something else to come in its place. */
+const leaving = ({ id }: Block) => coming()?.replace === id || going().includes(id);
 
 /** The controls of the chosen block, under the board, which shows its picture. */
 export function Panel(properties: { block: Block; still: boolean; there: (panel: HTMLElement) => void }) {
@@ -231,8 +244,8 @@ export function Panel(properties: { block: Block; still: boolean; there: (panel:
     <section
       ref={whole}
       class="panel"
-      inert={properties.still}
-      classList={{ off: !properties.block.on, coming: loading(properties.block) }}
+      inert={properties.still || leaving(properties.block)}
+      classList={{ off: !properties.block.on, coming: leaving(properties.block) }}
       style={{ "--light": light(properties.block.kind) }}
       aria-label={called(properties.block)}
     >
@@ -317,7 +330,7 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
       }
     >
       <Show when={rigState()} fallback={<Away />}>
-        <div class="portrait" classList={{ coming: loading(properties.block) }}>
+        <div class="portrait" classList={{ coming: leaving(properties.block) }}>
           <Show
             when={housed(properties.block) && about(properties.block)}
             fallback={<Look block={properties.block} />}
@@ -406,12 +419,15 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const rank = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
 
   const idle = (name: string) => properties.block.idle.includes(index(name));
+  /** What only a second microphone has shows where it will be, and rests until there is one. */
+  const rests = (name: string) =>
+    cabinet && roomy() && idle(name) && [parameters.balance, ofSecond("delay")].includes(name);
   const synced = (name: string) => syncing(properties.block, kind.params, index(name));
   const works = createMemo(
     () =>
       kind.params
         .map(({ name }) => name)
-        .filter((name) => !apart.includes(name) && (!idle(name) || synced(name)))
+        .filter((name) => !apart.includes(name) && (!idle(name) || synced(name) || rests(name)))
         .filter((name) => name !== (other() ? parameters.angle : ofSecond(parameters.angle)))
         .sort((one, other) => rank(one) - rank(other)),
     [],
@@ -479,7 +495,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   const split = () => roomy() && machine && (curve || works().length > 1) && room().width > 700;
   /** The part that is left for knobs. In a low window those of a cabinet stand in one line. */
   const part = () => {
-    if (cabinet && room().height < 330) return room().height < 300 ? 0.73 : 0.62;
+    if (cabinet && room().height < 330) return room().height < 300 ? 0.68 : 0.62;
     return loop ? 0.62 : 0.5;
   };
   const across = () => (split() ? (room().width - 16) * part() : room().width) + 8;
@@ -498,7 +514,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     const size = (line: number) =>
       Math.min(across() / line - 28, (room().height - taken) / Math.ceil(count / line) - 76, 220);
     const tries = Array.from({ length: count }, (_, index) => count - index).filter(
-      (line) => across() / line > (cabinet ? 68 : 76),
+      (line) => across() / line > (cabinet ? 60 : 76),
     );
     return tries.reduce((best, line) => (size(line) > 1.05 * size(best) ? line : best), tries[0] ?? 3);
   };
@@ -624,7 +640,8 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
           {(name) => (
             <div
               class="slot"
-              classList={{ idle: !works().includes(name) }}
+              classList={{ idle: !works().includes(name), resting: rests(name) }}
+              inert={rests(name)}
               style={{ "grid-column": spots().get(name)?.column }}
             >
               <Control name={name} />

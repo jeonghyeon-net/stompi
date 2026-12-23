@@ -2,11 +2,18 @@ import { createSignal } from "solid-js";
 
 /** What takes something back, or does it again. It tells false when the pedal refuses. */
 type Go = () => unknown;
+type Ways = { back: Go; again: Go };
 /** Something that was done to the board, the way back, and the way there once more. */
-export type Step = { back: Go; again: Go; block?: number; parts: Set<number>; time: number };
+export type Step = Partial<Ways> & {
+  block?: number;
+  parts: Set<number>;
+  time: number;
+  done?: Promise<boolean>; // whether the pedal did it, when that takes a moment
+};
 const [steps, setSteps] = createSignal<Step[]>([]);
 const [taken, setTaken] = createSignal<Step[]>([]); // back, the last one at the end
 const most = 100;
+let board = 0; // how many there were
 
 export const undoable = () => steps().length > 0;
 export const repeatable = () => taken().length > 0;
@@ -15,27 +22,50 @@ export const lastStep = () => steps().at(-1);
 export const waits = (step: Step) => steps().includes(step);
 /** Another board is there: what was done to the last one is over. */
 export function forgetSteps() {
+  board++;
   setSteps([]);
   setTaken([]);
 }
 
-let quiet = 0;
-/** Does something that is a part of a step, or that takes one back: it is no step of its own. */
-export async function quietly<Result>(go: () => Result | Promise<Result>) {
-  quiet++;
+let quiet = false;
+/** Turns knobs as a part of a step, or to take one back: that is no step of its own. What a hand does later is one. */
+export function quietly<Result>(go: () => Result) {
+  const before = quiet;
+  quiet = true;
   try {
-    return await go();
+    return go();
   } finally {
-    quiet--;
+    quiet = before;
   }
 }
 
-export function note(back: Go, again: Go) {
-  if (quiet) return;
-  const step: Step = { back, again, parts: new Set(), time: performance.now() };
+function begin(ways: Partial<Ways>) {
+  const step: Step = { ...ways, parts: new Set(), time: performance.now() };
   setSteps([...steps(), step].slice(-most));
   setTaken([]);
   return step;
+}
+export function note(back: Go, again: Go) {
+  if (!quiet) return begin({ back, again });
+}
+
+/**
+ * Does something that the pedal needs a moment for, and tells the ways back and there once it is done. It is a step from
+ * the moment that the hand did it: whoever takes it back before it is done means this one, and it is done first.
+ */
+export function doing(go: () => Promise<Ways | false | undefined>): Step & { done: Promise<boolean> } {
+  const redo = taken();
+  const step = begin({});
+  const done = go().then((ways) => {
+    if (ways) Object.assign(step, ways);
+    else if (waits(step)) {
+      // the pedal refused: nothing was done
+      if (lastStep() === step && !taken().length) setTaken(redo);
+      setSteps(steps().filter((other) => other !== step));
+    }
+    return !!ways;
+  });
+  return Object.assign(step, { done });
 }
 
 const both = (one: Go, other: Go) => () => {
@@ -47,7 +77,7 @@ export function noteTurn(block: number, part: number, back: Go, again: Go) {
   if (quiet) return;
   const last = steps().at(-1);
   const time = performance.now();
-  if (last?.block === block && time - last.time < (last.parts.has(part) ? 1000 : 250)) {
+  if (last?.back && last.again && last.block === block && time - last.time < (last.parts.has(part) ? 1000 : 250)) {
     last.time = time;
     if (last.parts.has(part)) return;
     last.parts.add(part);
@@ -55,38 +85,56 @@ export function noteTurn(block: number, part: number, back: Go, again: Go) {
     last.again = both(last.again, again);
     return;
   }
-  const step = note(back, again);
-  if (step) Object.assign(step, { block, parts: new Set([part]) });
+  Object.assign(begin({ back, again }), { block, parts: new Set([part]) });
 }
 
 const heirs = new Map<number, number>();
 /** A block that comes back has another number: what was done to it before is meant for the new one. */
-export const inherits = (block: number, heir: number) => void heirs.set(block, heir);
+export const inherits = (block: number, next: number) => void heirs.set(heir(block), next);
 export function heir(block: number) {
   let now = block;
   for (let next = heirs.get(now); next !== undefined; next = heirs.get(now)) now = next;
   return now;
 }
 
-let busy = false;
+let last: Promise<unknown> = Promise.resolve();
+/** Goes back or there after all that was wanted before, and tells whether the pedal did. */
+function go(step: Step, way: keyof Ways, refused: () => void) {
+  const mine = board;
+  const run = async () => {
+    const done = (await step.done) ?? true;
+    if (mine !== board) return;
+    if (!done) return setTaken(taken().filter((other) => other !== step));
+    if ((await quietly(() => step[way]?.())) === false && mine === board) refused();
+  };
+  last = last.then(run, run);
+  return last;
+}
+
+/** Waits until all is taken back that was wanted so far. */
+export const settled = () => last;
+
 /** Takes the last step back, or this one. It stays when the pedal refuses. */
 export async function stepBack(step = steps().at(-1)) {
-  if (busy || !step || !steps().includes(step)) return;
-  busy = true;
+  if (!step || !waits(step)) return;
   const at = steps().indexOf(step);
-  setSteps(steps().filter((other) => other !== step));
-  if ((await quietly(step.back)) === false) setSteps(steps().toSpliced(at, 0, step));
-  else setTaken([...taken(), step]);
-  busy = false;
+  setSteps(steps().toSpliced(at, 1));
+  setTaken([...taken(), step]);
+  await go(step, "back", () => {
+    setTaken(taken().filter((other) => other !== step));
+    setSteps(steps().toSpliced(at, 0, step));
+  });
 }
 
 /** Does once more what was taken back last. */
 export async function stepAgain() {
   const step = taken().at(-1);
-  if (busy || !step) return;
-  busy = true;
+  if (!step) return;
+  const at = taken().length - 1;
   setTaken(taken().slice(0, -1));
-  if ((await quietly(step.again)) === false) setTaken([...taken(), step]);
-  else setSteps([...steps(), step]);
-  busy = false;
+  setSteps([...steps(), step]);
+  await go(step, "again", () => {
+    setSteps(steps().filter((other) => other !== step));
+    setTaken(taken().toSpliced(at, 0, step));
+  });
 }

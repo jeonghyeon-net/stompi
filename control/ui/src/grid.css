@@ -94,7 +94,7 @@
   height: var(--tall);
 }
 
-/* All names of a row stand on one line. */
+/* All names stand on one line, always. */
 .rest {
   flex: none;
   height: var(--rest);
@@ -220,6 +220,21 @@
   outline-color: var(--danger);
   background: #351a19;
   color: var(--text);
+}
+
+/* What happens when the hand lets go, over the block in it */
+.verdict {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px 6px 10px;
+  border-radius: var(--round);
+  background: var(--danger);
+  color: #1c0503;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* The one that is set below the board */

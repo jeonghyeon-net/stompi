@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createRoot, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Strip } from "./gear";
-import { forgetSteps, quietly } from "./history";
+import { forgetSteps } from "./history";
 import { Icon } from "./icons";
 import { broad, byFinger, farewell, mouse, point, setTab, wide } from "./layers";
 import { called, face, faces } from "./look";
@@ -191,7 +191,7 @@ let lostBoard: ReturnType<typeof toast>; // the message that brings one back
 let returning: Lost | undefined; // on their way back
 function offerBack(lost: Lost) {
   const text = lost.place < 0 ? "New board was not saved." : `Changes to “${presetName(lost.place)}” were not saved.`;
-  say(text, () => quietly(() => rebuild(lost)));
+  say(text, () => rebuild(lost));
   lostBoard = toast();
 }
 createRoot(() =>
@@ -213,7 +213,7 @@ async function rebuild(lost: Lost) {
     // what is still as it was stays, and only its knobs are set
     const same = chain.findIndex(({ kind, file }, at) => at >= place && kind === block.kind && file === block.file);
     for (const { id } of same < 0 ? [] : chain.slice(place, same)) await drop(id);
-    if (same < 0 ? await put(block, { place }) : await become(chain[place], block)) place++;
+    if (same < 0 ? await put(block, () => ({ place })) : await become(chain[place], block)) place++;
     else missing.push(block.title);
   }
   if (playing() === lost.place) for (const { id } of chain.slice(place)) await drop(id);

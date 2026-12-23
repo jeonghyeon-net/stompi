@@ -29,6 +29,7 @@ import {
   copy,
   duplicate,
   editing,
+  going,
   known,
   move,
   paste,
@@ -63,22 +64,24 @@ function keyboard(open: (block: Block) => void) {
     const typing = target.closest("select") || (target instanceof HTMLInputElement && (target.value || !trying));
     if (event.defaultPrevented || (covering() && !trying) || !rigState() || typing || next() !== undefined) return;
     const block = chain[place()];
+    const mine = block && !going().includes(block.id) ? block : undefined;
     const go = () => {
       if (event.metaKey || event.ctrlKey)
         return {
           z: event.shiftKey ? stepAgain : takeBack,
           y: stepAgain,
           s: saveNow,
-          d: block && (() => duplicate(block)),
-          c: block && !getSelection()?.toString() ? () => copy(block) : undefined,
+          d: mine && (() => duplicate(mine)),
+          c: mine && !getSelection()?.toString() ? () => copy(mine) : undefined,
           v: copied() && (() => paste(place() + 1)),
         }[key];
       // another button takes these for itself
       if (!block || target.closest("button:not(.tile), a")) return;
       const by = arrows[key];
       if (by && event.altKey) {
+        if (!mine) return;
         const to = limit(place() + by, 0, chain.length - 1);
-        return () => move(block.id, to);
+        return () => move(mine.id, to);
       }
       if (by)
         return () => {
@@ -86,9 +89,10 @@ function keyboard(open: (block: Block) => void) {
           setChosen(next.id);
           if (target.closest(".tile")) document.querySelector<HTMLElement>(".tile[aria-current=true]")?.focus();
         };
-      if (key === " ") return () => event.repeat || flip(block);
-      if (key === "Delete" || key === "Backspace") return () => event.repeat || remove(block);
-      if (key === "Enter") return () => open(block);
+      if (!mine) return;
+      if (key === " ") return () => event.repeat || flip(mine);
+      if (key === "Delete" || key === "Backspace") return () => event.repeat || remove(mine);
+      if (key === "Enter") return () => open(mine);
     };
     const run = go();
     if (!run) return;

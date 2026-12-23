@@ -1,7 +1,7 @@
 import { createEffect, createRoot, createSignal, on, untrack } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import type { Block, Param } from "./gen/rig_pb";
-import { heir, note, noteTurn } from "./history";
+import { doing, heir, noteTurn } from "./history";
 import { act, format, position, type Range, rig, rigState, throttle, valueAt } from "./state";
 
 /** The blocks now. A block stays the same object while it is in the chain, so only what changed is drawn again. */
@@ -52,16 +52,19 @@ const send = (id: number, param: number) => async (value: number) => {
 const find = (id: number) => chain.find((block) => block.id === id);
 
 /** Turns a block on or off at once, and back if the pedal does not. */
-export async function flip({ id, on }: Block) {
-  const show = (to: boolean) => setChain((block) => block.id === id, "on", to);
-  knock(12);
-  show(!on);
-  if (!(await act(() => rig.switch({ id, on: !on })))) return show(on);
-  const again = () => {
-    const block = find(heir(id));
-    if (block) return flip(block);
+export function flip({ id, on }: Block) {
+  const go = (to: boolean) => async () => {
+    const now = heir(id);
+    if (!find(now)) return;
+    const show = (to: boolean) => setChain((block) => block.id === now, "on", to);
+    dark.delete(now);
+    show(to);
+    const done = await act(() => rig.switch({ id: now, on: to }));
+    if (!done) show(!to);
+    return done;
   };
-  note(again, again);
+  knock(12);
+  doing(async () => (await go(!on)()) && { back: go(on), again: go(!on) });
 }
 
 /** Something that a hand can turn: of a block, or of the pedal. */

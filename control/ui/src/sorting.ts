@@ -31,7 +31,12 @@ export function createSorting(list: {
   drop: (from: number, to: number) => Promise<unknown>; // until the pedal has it there
   fixed?: () => boolean; // nothing can be moved now
   page?: () => HTMLElement; // that scrolls, but not on the way to where an item goes for good
-  away?: { over: (finger: Spot) => boolean; drop: (item: number) => unknown }; // where an item goes for good
+  /** Where an item goes for good, and what is neither there nor in the list: let go there, it returns to its place. */
+  away?: {
+    over: (finger: Spot) => boolean;
+    outside: (finger: Spot) => boolean;
+    drop: (item: number) => unknown;
+  };
   menu: (item: number, ...asked: Parameters<Held>) => ReturnType<Held>; // held, or the other button of a mouse
 }) {
   const [lifted, setLifted] = createSignal<Lifted>();
@@ -62,7 +67,7 @@ export function createSorting(list: {
     const x = start.left + finger.x - start.x;
     const y = start.top + finger.y - start.y + scrolled() - start.scrolled;
     const over = !!list.away?.over(finger);
-    const to = over ? now.to : list.nearest({ x, y });
+    const to = over || list.away?.outside(finger) ? list.items().indexOf(now.item) : list.nearest({ x, y });
     if (to !== now.to || over !== out()) knock(5);
     setOut(over);
     setLifted({ ...now, x, y, to });

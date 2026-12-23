@@ -2,13 +2,13 @@ import { createSignal } from "solid-js";
 import { boxPlace } from "./boxes";
 import { prefer } from "./favorites";
 import type { Block, File } from "./gen/rig_pb";
-import { heir, inherits, note, quietly } from "./history";
+import { doing, heir, inherits, quietly, type Step, settled, waits } from "./history";
 import { setJoining, setTab } from "./layers";
 import { called, plays } from "./look";
 import { flow } from "./names";
 import { bare, parted, player, shelf } from "./packs";
 import { until } from "./sorting";
-import { act, group, kind, library, parting, partNow, rig, rigState, say, told, wifiState } from "./state";
+import { act, group, kind, library, parting, partNow, rig, rigState, say, toast, told, wifiState } from "./state";
 import { type Creator, getModel, type Model, type Tone, token } from "./tone3000";
 import { chain, darkly, turn, value } from "./turn";
 
@@ -78,11 +78,20 @@ export const kept = (block: Block): Settled => {
   return { kind, file, on, values: block.values.map((_, index) => value(block, index)) };
 };
 
+let last: Promise<unknown> = Promise.resolve();
+let placing = last; // the last one that got a place
+/** What needs a place among the others waits until those before it have theirs, and until what goes is gone. */
+function inTurn<Result>(go: () => Promise<Result>) {
+  const mine = last.then(go);
+  last = placing = mine.catch(() => {});
+  return mine;
+}
+
 async function bring(kind: string, where: Where, file: string, box: number | undefined, as: string) {
   const known = new Set(chain.map(({ id }) => id));
   const before = chain.find(({ id }) => id === where.replace);
   if (before?.kind === kind && box !== undefined) {
-    turn(before, boxPlace(), box);
+    quietly(() => turn(before, boxPlace(), box));
     return before;
   }
   const to = before ? { replace: before.id } : { place: where.place ?? fitting(as) };
@@ -97,7 +106,7 @@ async function bring(kind: string, where: Where, file: string, box: number | und
   if (!done) return;
   const block = arrived();
   if (before || block) setChosen(block?.id);
-  if (block && box !== undefined) turn(block, boxPlace(), box);
+  if (block && box !== undefined) quietly(() => turn(block, boxPlace(), box));
   return block;
 }
 
@@ -108,23 +117,18 @@ async function bring(kind: string, where: Where, file: string, box: number | und
 export async function add(kind: string, where: Where, file = "", box?: number, as = role({ kind, file })) {
   const before = chain.find(({ id }) => id === where.replace);
   const was = before && kept(before);
-  const block = await quietly(() => bring(kind, where, file, box, as));
-  if (!block) return;
-  const { id } = block;
-  if (!before || !was) noteNew(id);
-  else if (id !== before.id) {
-    let now = kept(block);
-    const back = async () => {
-      const block = find(id);
-      if (block) now = kept(block);
-      return !!(await put(was, { replace: heir(id) }, before.id));
-    };
-    note(back, async () => !!(await put(now, { replace: heir(before.id) }, id)));
-  } else if (file && was.file !== file) noteFile(id, was.file, file);
-  else {
+  let block: Block | undefined;
+  const ways = ({ id }: Block) => {
+    if (!before || !was) return asNew(id);
+    if (id !== before.id) return asOther(id, before.id, was);
+    if (file && was.file !== file) return asFile(id, was.file, file);
     const go = (to: number) => () => turn({ id: heir(id) }, boxPlace(), to);
-    note(go(was.values[boxPlace()]), go(box ?? 0));
-  }
+    return { back: go(was.values[boxPlace()]), again: go(box ?? 0) };
+  };
+  await doing(async () => {
+    block = await inTurn(() => bring(kind, where, file, box, as));
+    return block && ways(block);
+  }).done;
   return block;
 }
 
@@ -139,61 +143,81 @@ export const [sought, seek] = createSignal<{ id: number }>();
 /** Those that stand before a block. */
 const before = (block: Block) => chain.slice(0, chain.indexOf(block)).map(({ id }) => id);
 /** What was put on the board goes off it, and comes back as it was then. */
-function noteNew(id: number) {
+function asNew(id: number) {
   let last: { was: Settled; those: number[] } | undefined;
   const back = () => {
     const block = find(id);
     if (block) last = { was: kept(block), those: before(block) };
     return drop(heir(id));
   };
-  note(back, async () => last && !!(await put(last.was, { place: after(last.those) }, id)));
+  const again = async () => {
+    const now = last;
+    return now && !!(await put(now.was, () => ({ place: after(now.those) }), id));
+  };
+  return { back, again };
 }
-const noteFile = (id: number, was: string, now: string) =>
-  note(
-    () => act(() => rig.choose({ id: heir(id), file: was })),
-    () => act(() => rig.choose({ id: heir(id), file: now })),
-  );
+/** What took the place of another block goes for that. */
+function asOther(id: number, before: number, was: Settled) {
+  const block = find(id);
+  let now = block && kept(block);
+  const back = async () => {
+    const block = find(id);
+    if (block) now = kept(block);
+    return !!(await put(was, () => ({ replace: heir(id) }), before));
+  };
+  return { back, again: async () => now && !!(await put(now, () => ({ replace: heir(before) }), id)) };
+}
+const asFile = (id: number, was: string, now: string) => ({
+  back: () => act(() => rig.choose({ id: heir(id), file: was })),
+  again: () => act(() => rig.choose({ id: heir(id), file: now })),
+});
 
 /** Gives a block the settings that another one had. */
 export async function become(block: Block, { values, on }: Pick<Settled, "values" | "on">) {
-  values.forEach((to, index) => {
-    if (to !== value(block, index)) turn(block, index, to);
-  });
+  quietly(() =>
+    values.forEach((to, index) => {
+      if (to !== value(block, index)) turn(block, index, to);
+    }),
+  );
   return block.on === on || act(() => rig.switch({ id: block.id, on }));
 }
 
 /** Puts a block on the board as it was: with its file, its settings, and on or off. It may be one that was there. */
-export async function put({ kind, file, values, on }: Settled, where: Where, before?: number) {
+export async function put({ kind, file, values, on }: Settled, where: () => Where, before?: number) {
   const come = async () => {
-    const twin = await bring(kind, where, file, undefined, "");
+    const twin = await bring(kind, where(), file, undefined, "");
     if (!twin) return;
     if (before !== undefined) inherits(before, twin.id);
     await become(twin, { values, on });
     return twin;
   };
-  return quietly(() => (on ? come() : darkly(come)));
+  return inTurn(() => (on ? come() : darkly(come)));
 }
 
 /** Has a block play another file of its tone. */
 export async function choose({ id, file: was }: Block, file: string) {
-  if (await act(() => rig.choose({ id, file }))) noteFile(id, was, file);
+  await doing(async () => (await act(() => rig.choose({ id, file }))) && asFile(id, was, file)).done;
 }
 
 /** Puts a block at another place among the others. */
 export async function move(id: number, to: number) {
   const from = chain.findIndex((block) => block.id === id);
-  if (from === to || !(await act(() => rig.move({ id, place: to })))) return false;
+  if (from === to || from < 0) return false;
   const others = chain.map((block) => block.id).filter((other) => other !== id);
-  const go = (place: number) => async () => {
-    const now = heir(id);
-    const there = after(others.slice(0, place), now);
-    if (!(await act(() => rig.move({ id: now, place: there })))) return false;
-    await until(rigState, () => chain[there]?.id === now);
-    setChosen(now);
-    seek({ id: now });
+  const go = (place: number) =>
+    inTurn(async () => {
+      const now = heir(id);
+      const there = after(others.slice(0, place), now);
+      if (!(await act(() => rig.move({ id: now, place: there })))) return false;
+      await until(rigState, () => chain[there]?.id === now);
+      return true;
+    });
+  const show = (place: number) => async () => {
+    if (!(await go(place))) return false;
+    setChosen(heir(id));
+    seek({ id: heir(id) });
   };
-  note(go(from), go(to));
-  return true;
+  return doing(async () => (await go(to)) && { back: show(from), again: show(to) }).done;
 }
 
 /** What was copied, for this board or another one. */
@@ -203,10 +227,12 @@ export function copy(block: Block) {
   say(`${called(block)} is copied.`);
 }
 async function another(block: Settled, place: number) {
-  const twin = await put(block, { place });
-  if (!twin) return;
-  setChosen(twin.id);
-  noteNew(twin.id);
+  await doing(async () => {
+    const twin = await put(block, () => ({ place }));
+    if (!twin) return;
+    setChosen(twin.id);
+    return asNew(twin.id);
+  }).done;
 }
 export const paste = (place: number) => {
   const what = copied();
@@ -226,28 +252,49 @@ export function setKnown() {
 /** The blocks that are on their way off the board. */
 export const [going, setGoing] = createSignal<number[]>([]);
 
-/** Takes a block off the board, and tells whether the pedal did. */
-export async function drop(id: number) {
+/** Takes a block off the board, once that is ready for it, and tells whether the pedal did. */
+export async function drop(id: number, ready?: () => Promise<unknown>) {
   setGoing([...going(), id]);
-  const done = await act(() => rig.remove({ id }));
-  if (done) await until(rigState, () => !chain.some((block) => block.id === id));
+  await ready?.();
+  const go = async () => {
+    const done = await act(() => rig.remove({ id }));
+    if (done) await until(rigState, () => !chain.some((block) => block.id === id));
+    return done;
+  };
+  const mine = placing.then(go);
+  last = Promise.all([last, mine]);
+  const done = await mine;
   setGoing(going().filter((one) => one !== id));
   return done;
 }
 
+let newest: Step | undefined; // of those that removed a block
 export async function remove(block: Block) {
-  const those = before(block);
+  if (going().includes(block.id)) return;
+  let those = before(block);
   const was = kept(block);
   const title = called(block);
-  if (!(await drop(block.id))) return;
-  setKnown();
-  told(
-    `${title} is off the board.`,
-    note(
-      async () => !!(await put(was, { place: after(those) }, block.id)),
-      () => drop(heir(block.id)),
-    ),
+  /** What is on its way back has its place among those before it. */
+  const ready = async () => {
+    await settled();
+    if (chain.some(({ id }) => id === block.id)) those = before(chain.find(({ id }) => id === block.id) ?? block);
+  };
+  const step = doing(
+    async () =>
+      (await drop(block.id, ready)) && {
+        back: async () => !!(await put(was, () => ({ place: after(those) }), block.id)),
+        again: () => drop(heir(block.id)),
+      },
   );
+  newest = step;
+  // while one goes, no message offers to take back another one that went before it
+  const say = (text: string) => (newest === step || !newest || !waits(newest)) && waits(step) && told(text, step);
+  const late = setTimeout(() => say(`Removing ${title}…`), toast()?.step ? 0 : 300);
+  const done = await step.done;
+  clearTimeout(late);
+  if (!done) return;
+  setKnown();
+  say(`${title} is off the board.`);
 }
 
 /** Shows a tone, over what led to it, or in place of that when a list beside it did. */

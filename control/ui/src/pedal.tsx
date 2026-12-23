@@ -107,7 +107,8 @@ export function Pedal() {
             <Vital
               title="Power"
               good={power() > 0.85 ? "Fine up to 85%" : "Fine while at most 80% is used"}
-              value={`${percent(power())}${report() ? `, at most ${percent(report()?.mostLoad ?? 0)} used` : ""}`}
+              value={`${percent(power())} reserved`}
+              more={report() && `At most ${percent(report()?.mostLoad ?? 0)} used so far`}
               bad={power() > 0.85 || (report()?.mostLoad ?? 0) > 0.8}
             />
             <Vital
@@ -171,10 +172,13 @@ export function Pedal() {
 
 const percent = (share: number) => `${Math.round(100 * share)}%`;
 
-const Vital = (properties: { title: string; good: string; value?: string; bad?: boolean }) => (
+const Vital = (properties: { title: string; good: string; value?: string; more?: string; bad?: boolean }) => (
   <div>
     <Show when={properties.bad}>
       <dd class="good">{properties.good}</dd>
+    </Show>
+    <Show when={properties.more}>
+      <dd class="good">{properties.more}</dd>
     </Show>
     <dd classList={{ danger: properties.bad }}>{properties.value || "–"}</dd>
     <dt>{properties.title}</dt>

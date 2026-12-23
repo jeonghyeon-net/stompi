@@ -126,6 +126,10 @@
   visibility: hidden;
 }
 
+.resting > * {
+  opacity: 0.35;
+}
+
 .off .controls {
   opacity: 0.75;
 }
@@ -210,9 +214,6 @@
 }
 
 .panel .named {
-  width: 100%;
-  max-width: calc(1400px + 2 * var(--edge));
-  margin-inline: auto;
   padding: 0 var(--edge);
   gap: 8px;
 }
@@ -251,7 +252,7 @@
 /* Few knobs do not lie far from each other. */
 .panel .controls {
   width: 100%;
-  max-width: min(var(--full) * 300px, 1400px);
+  max-width: min(var(--full) * 300px, 1560px);
   margin-inline: auto;
 }
 
@@ -271,6 +272,18 @@
 /* Up to eight in one line */
 .panel .housed .cell b {
   font-size: var(--body);
+}
+
+.panel .housed .cell > span {
+  padding-inline: 0;
+}
+
+.panel .housed .knob svg {
+  max-width: calc(100% - 10px);
+}
+
+.panel .housed > .knobs {
+  column-gap: 6px;
 }
 
 .panel .words {
@@ -309,7 +322,7 @@
 
 /* What is drawn takes all the room that there is. */
 .panel :is(.split, .filled) {
-  min-height: min(100cqh, 560px);
+  min-height: min(100cqh, 900px);
 }
 
 .panel .sound:has(.split, .filled) {

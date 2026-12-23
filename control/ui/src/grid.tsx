@@ -8,8 +8,7 @@ import { brief } from "./names";
 import { type Action, ask } from "./parts";
 import { next } from "./presets";
 import { board, clear, type Level, levels, none, over, side } from "./sizes";
-import { createSorting, news } from "./sorting";
-import { rigState } from "./state";
+import { createSorting } from "./sorting";
 import { chosen, coming, going, move, remove, setChosen, setKnown, setPicking, sought } from "./store";
 import { chain, limit } from "./turn";
 import "./grid.css";
@@ -19,6 +18,7 @@ const margin = 8; // around the chain
 const part = (width: number, height: number) =>
   height > width ? limit(1 - 580 / height, 0.34, 0.4) : height < 660 ? 0.4 : limit(1 - 524 / height, 0.44, 0.5);
 const beneath = 40; // points under it, for a message
+const near = 40; // points beside the board that still belong to it for a block in the hand
 const small = { wide: 32, tall: 28 }; // the gear of the whole chain at most
 const message = 320; // points beside the whole chain, where there is room for both
 
@@ -132,6 +132,10 @@ export function Grid(properties: {
         const { left, top, right, bottom } = bin?.getBoundingClientRect() ?? new DOMRect();
         return x > left && x < right && y > top && y < bottom;
       },
+      outside: ({ x, y }) => {
+        const { left, top, right, bottom } = area.getBoundingClientRect();
+        return x < left - near || x > right + near || y < top - near || y > bottom + margin;
+      },
       drop: (id) => {
         const block = find(id);
         return block && remove(block);
@@ -150,9 +154,7 @@ export function Grid(properties: {
       return spots().findIndex((spot) => spot.row === row && spot.column === column);
     },
     drop: async (from, to) => {
-      if (!(await move(items()[from], to))) return;
-      setKnown();
-      if (chain[to]) await news(rigState);
+      if (await move(items()[from], to)) setKnown();
     },
   });
   /** The block that a menu is about. */
@@ -186,18 +188,6 @@ export function Grid(properties: {
     const { kind = "", file = "", box } = coming() ?? {};
     return appearance({ kind, file, box });
   };
-  /** The names of a row stand under the lowest gear in it. */
-  const lowest = createMemo(() => {
-    const rows: number[] = [];
-    const add = (item: number, look: Face) => {
-      const { row } = spots()[sorting.place(item)] ?? { row: 0 };
-      const { high, down } = hung(look, layout());
-      rows[row] = Math.max(rows[row] ?? 0, high + down);
-    };
-    for (const block of shown()) add(block.id, face(block));
-    if (items().includes(ghost)) add(ghost, arriving());
-    return rows;
-  });
   /** Brings the row of a block into sight. */
   const reveal = (place: number) => {
     const { high, lane } = layout();
@@ -237,7 +227,7 @@ export function Grid(properties: {
     return moving() && sorting.lifted()?.item === item ? { x, y: limit(y, 0, tall() - layout().high) } : { x, y };
   };
   const stand = (item: number, look: Face) => {
-    const { wide, high, lane } = layout();
+    const { wide, high, lane, room } = layout();
     const { high: tall, wide: across, down } = hung(look, layout());
     return {
       width: `${wide}px`,
@@ -246,7 +236,8 @@ export function Grid(properties: {
       "--down": `${down}px`,
       "--tall": `${tall}px`,
       "--wide": `${across}px`,
-      "--rest": `${lowest()[spots()[sorting.place(item)]?.row ?? 0] - down - tall}px`,
+      // names stand below the lowest that gear can hang, whatever hangs there
+      "--rest": `${room - down - tall}px`,
     };
   };
   /** The name under the gear. Where there is no room for it, it shows for the chosen block, and under a mouse. */
@@ -304,6 +295,12 @@ export function Grid(properties: {
         >
           <span class="hold">
             <Look block={properties.block} />
+            <Show when={shared() && sorting.out()}>
+              <b class="verdict">
+                <Icon name="trash" />
+                Let go to remove
+              </b>
+            </Show>
           </span>
         </div>
       </div>
@@ -411,6 +408,7 @@ export function Grid(properties: {
                 aria-label={called(block)}
                 aria-pressed={live() ? block.on : undefined}
                 aria-current={shared() && chosen() === block.id}
+                inert={going().includes(block.id)}
                 on:touchmove={{ passive: false, handleEvent: sorting.guard }}
                 {...tile(block)}
               >
@@ -446,11 +444,14 @@ export function Grid(properties: {
         <Whole />
       </Show>
       <Show when={moving() && (below() || !shared())}>
-        <div class="bin" classList={{ aimed: sorting.out() }} style={{ "--gear": `${layout().tall}px` }} ref={bin}>
-          <p>
-            <Icon name="trash" />
-            {sorting.out() ? "Let go to remove" : "Drop here to remove"}
-          </p>
+        <div class="bin" classList={{ aimed: sorting.out() }} ref={bin}>
+          {/* aimed at, the block in the hand has the words where there is room beside the finger */}
+          <Show when={!shared() || !sorting.out()}>
+            <p>
+              <Icon name="trash" />
+              {sorting.out() ? "Let go to remove" : "Drop here to remove"}
+            </p>
+          </Show>
         </div>
       </Show>
       <Show when={moving()}>

@@ -706,19 +706,22 @@ body:has(.toast) .hint:not(:has(> .whole-chain)) {
     grid-template-columns: 1fr 1fr;
   }
 
-  /* Clear of the border, so that one let go a little low only goes back */
+  /* All that is below the board, clear of the border, so that one let go a little low only goes back */
   .bin {
     position: relative;
     grid-area: panel;
-    place-self: start center;
-    width: min(400px, 80%);
-    height: calc(1.1 * var(--gear) + 88px); /* so that the gear in its middle leaves the words free */
-    margin-top: 60px;
-    background: var(--panel);
+    height: auto;
+    margin: 48px 8px 8px;
+    place-items: center;
+    background: rgb(16 18 21 / 0.7);
+  }
+
+  .bin.aimed {
+    background: rgb(53 26 25 / 0.75);
   }
 
   .bin > p {
-    padding-bottom: 14px;
+    padding: 0;
   }
 }
 
