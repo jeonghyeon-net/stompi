@@ -65,8 +65,8 @@ export type Action = {
 };
 type Question = { title: string; text?: string; actions: Action[]; name?: string; of?: () => unknown } & Asking &
   Typing;
-/** What is wrong with a name, while it is typed. */
-type Typing = { wrong?: (name: string) => string | undefined };
+/** What is wrong with a name, while it is typed, and what something is called without one, if that can be. */
+type Typing = { wrong?: (name: string) => string | undefined; without?: string };
 /**
  * Whether it is about nothing in the pedal, where the menu of something stands, if it is one, and whether a finger
  * still holds that: it can be chosen from once the finger is up.
@@ -172,6 +172,7 @@ export function Questions() {
                   <input
                     value={text()}
                     maxLength={60}
+                    placeholder={asked.without}
                     aria-label="Name"
                     enterkeyhint="done"
                     ref={(input) => setTimeout(() => input.select())}
@@ -187,7 +188,7 @@ export function Questions() {
                   type="submit"
                   class="wide strong"
                   classList={{ danger: asked.actions[0].danger }}
-                  disabled={busy() || (typed && !text().trim()) || !!wrong()}
+                  disabled={busy() || (typed && !text().trim() && !asked.without) || !!wrong()}
                 >
                   {asked.actions[0].label}
                 </button>
