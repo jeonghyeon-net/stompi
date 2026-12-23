@@ -4,14 +4,14 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "optical-compressor", Title: "Optical Compressor", Group: "dynamics",
-		About: "Slow and smooth, levels without being heard",
+		About: "Dark, thick and slow, warmed by tubes and lit by a lamp",
 		New:   func() Block { return linked(&opticalCompressor{}) },
 		Parameters: []Parameter{
-			percentKnob("reduction", "Peak reduction", 0, 40),
+			percentKnob("reduction", "Peak reduction", 0, 70),
 			switchKnob("mode", "Mode", 0, "compress", "limit"),
 			percentKnob("emphasis", "Emphasis", 0, 0),
-			percentKnob("warmth", "Warmth", 0, 15),
-			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 24, Default: 7},
+			percentKnob("warmth", "Warmth", 0, 72),
+			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 30, Default: 14},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -20,7 +20,7 @@ func init() {
 // does. The cell lets go of half its cut in some 60 ms, and of the rest over
 // seconds, the slower the longer it was lit. It hears its own output, so its
 // ratio rises gently with the level. A tube stage with more second harmonic
-// than third follows.
+// than third follows, and a transformer that swells the lows and softens the highs.
 type opticalCompressor struct {
 	low                          [2]signal.OnePole
 	lit                          float32 // what the lamp asks for, in dB
@@ -32,6 +32,7 @@ type opticalCompressor struct {
 	tube                         [2]struct {
 		over   signal.Twice
 		offset signal.OffsetBlocker
+		bottom signal.OnePole
 		top    signal.OnePole
 	}
 }
@@ -65,22 +66,25 @@ func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
 
 func (o *opticalCompressor) voice(side int, samples, gains, _ []float32) {
 	tube := &o.tube[side]
-	tube.top.Tune(1800)
+	tube.bottom.Tune(220 / 2) // at twice the rate
+	tube.top.Tune(1500 / 2)
 	// blended at twice the rate, where the dry sound is as late as the wet
 	tube.over.Up(o.doubled[:], samples)
 	for i := range samples {
 		w, wet := o.drives[i], o.blends[i]
-		drive := 0.1 + 1.5*(w+w*w)
+		drive := 0.1 + 4*w*w
 		in, out := gains[i]*drive, 1/drive
 		pair := o.doubled[2*i : 2*i+2]
 		for j, dry := range pair {
-			pair[j] = blend(dry, glow(dry*in)*out, wet)
+			warm := glow(dry*in) * out
+			bottom, _ := tube.bottom.Process(warm)
+			_, top := tube.top.Process(warm)
+			pair[j] = blend(dry, warm+w*(1.2*bottom-0.95*top), wet)
 		}
 	}
 	tube.over.Down(samples, o.doubled[:])
 	for i, y := range samples {
-		low, high := tube.top.Process(tube.offset.Process(y))
-		samples[i] = low + (1-0.6*o.drives[i]*o.drives[i]*o.blends[i])*high
+		samples[i] = tube.offset.Process(y)
 	}
 }
 

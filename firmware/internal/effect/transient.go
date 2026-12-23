@@ -7,10 +7,10 @@ func init() {
 		About: "More pick or less, longer notes or shorter",
 		New:   func() Block { return linked(&transient{}) },
 		Parameters: []Parameter{
-			{Name: "attack", Title: "Attack", Unit: "%", Min: -100, Max: 100, Default: 60},
-			{Name: "length", Title: "Attack length", Unit: "ms", Min: 5, Max: 200, Default: 40, Log: true},
-			{Name: "sustain", Title: "Sustain", Unit: "%", Min: -100, Max: 100, Default: 50},
-			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 6, Default: -6},
+			{Name: "attack", Title: "Attack", Unit: "%", Min: -100, Max: 100, Default: 100},
+			{Name: "length", Title: "Attack length", Unit: "ms", Min: 5, Max: 200, Default: 25, Log: true},
+			{Name: "sustain", Title: "Sustain", Unit: "%", Min: -100, Max: 100, Default: -75},
+			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12, Default: 3},
 		}})
 }
 
@@ -31,7 +31,7 @@ func (t *transient) gains(gains, left, right, knobs []float32) {
 	}
 	release, late, long, smooth := pace(30), pace(knobs[1]), pace(4000), pace(1)
 	level := signal.Gain(knobs[3])
-	top := -4 - knobs[3] // nothing is made louder than -4 dB
+	top := 4 - knobs[3] // the roof takes the rest
 	mostPick, mostRing := leeway(knobs[0]), leeway(knobs[2])
 	for i := range gains {
 		now := ride(&t.peak, louder(left[i], right[i]), release)
@@ -41,7 +41,7 @@ func (t *transient) gains(gains, left, right, knobs []float32) {
 		ring := min(1.5*(t.long-now), mostRing)
 		decibels := knobs[0]/100*pick + knobs[2]/100*ring
 		if decibels > 0 {
-			decibels = min(decibels, 15) * awake(now)
+			decibels = min(decibels, 20) * awake(now)
 		}
 		t.gain += smooth * (decibels - t.gain)
 		t.gain = min(t.gain, max(top-now, 0))
@@ -49,11 +49,17 @@ func (t *transient) gains(gains, left, right, knobs []float32) {
 	}
 }
 
+func (t *transient) voice(_ int, samples, gains, _ []float32) {
+	for i := range samples {
+		samples[i] = roof(samples[i] * gains[i])
+	}
+}
+
 // leeway is by how many dB a knob turned all the way changes a sound: up by less
 // than down, which leaves room for the peaks.
 func leeway(percent float32) float32 {
 	if percent > 0 {
-		return 15
+		return 20
 	}
 	return 24
 }

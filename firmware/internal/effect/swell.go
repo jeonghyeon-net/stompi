@@ -4,10 +4,10 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "swell", Title: "Auto Swell", Group: "dynamics",
-		About: "Fades each note in, like a volume pedal",
+		About: "No pick at all: each note grows from dark silence like a bowed string",
 		New:   func() Block { return linked(&swelling{}) },
 		Parameters: []Parameter{
-			{Name: "attack", Title: "Rise", Unit: "ms", Min: 20, Max: 3000, Default: 350, Log: true},
+			{Name: "attack", Title: "Rise", Unit: "ms", Min: 20, Max: 3000, Default: 600, Log: true},
 			percentKnob("sensitivity", "Sensitivity", 0, 80),
 			{Name: "curve", Title: "Curve", Min: -100, Max: 100, Default: 20},
 			percentKnob("depth", "Depth", 0, 100),
@@ -15,7 +15,7 @@ func init() {
 }
 
 // swelling fades every note in, as a bow or a hand on the volume does, so that
-// no pick is heard. A pick is a level that rises quickly over what rang
+// no pick is heard: from dark to bright, and on against the string as it dies. A pick is a level that rises quickly over what rang
 // before it.
 type swelling struct {
 	peak, slow  float32 // the slow one in dB
@@ -23,6 +23,9 @@ type swelling struct {
 	falling     bool
 	part, level float32
 	ready       bool
+	push        float32 // in dB
+	opens       [MaxFrames]float32
+	split       [2]signal.OnePole
 	depth       ease
 	bend        ease
 }
@@ -35,7 +38,7 @@ func (s *swelling) gains(gains, left, right, knobs []float32) {
 	rise := 1000 / (knobs[0] * Rate)
 	jump := 20 - 0.14*knobs[1]
 	bend := signal.Exp2(knobs[2] / 40)
-	release, follow, fall := pace(40), pace(25), pace(2)
+	release, follow, fall, slow := pace(40), pace(25), pace(2), pace(60)
 	for i := range gains {
 		now := ride(&s.peak, louder(left[i], right[i]), release)
 		s.slow += follow * (now - s.slow)
@@ -53,6 +56,18 @@ func (s *swelling) gains(gains, left, right, knobs []float32) {
 			s.part = min(s.part+rise, 1)
 			s.level += fall * (signal.Exp2(s.bend.next(bend)*signal.Log2(s.part)) - s.level)
 		}
-		gains[i] = 1 - s.depth.next(knobs[3]/100)*(1-s.level)
+		s.push += slow * (min(max(0.8*(-16-now), 0), 14)*awake(now) - s.push)
+		depth := s.depth.next(knobs[3] / 100)
+		gains[i] = 1 - depth*(1-s.level*fromDecibels(s.push))
+		s.opens[i] = 1 - depth*(1-s.level*s.level)
+	}
+}
+
+func (s *swelling) voice(side int, samples, gains, _ []float32) {
+	split := &s.split[side]
+	split.Tune(500)
+	for i := range samples {
+		low, high := split.Process(samples[i])
+		samples[i] = gains[i] * (low + s.opens[i]*high)
 	}
 }

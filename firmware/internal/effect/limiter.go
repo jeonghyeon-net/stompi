@@ -4,12 +4,12 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "limiter", Title: "Limiter", Group: "dynamics",
-		About: "A ceiling that nothing goes over",
+		About: "Presses everything flat against a ceiling that nothing goes over",
 		New:   func() Block { return linked(&limiter{}) },
 		Parameters: []Parameter{
-			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 24, Default: 3},
-			{Name: "ceiling", Title: "Ceiling", Unit: "dB", Min: -30, Max: 0, Default: -15},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 1000, Default: 80, Log: true},
+			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 28},
+			{Name: "ceiling", Title: "Ceiling", Unit: "dB", Min: -30, Max: 0, Default: -19},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 1000, Default: 15, Log: true},
 		}})
 }
 
@@ -30,6 +30,7 @@ type limiter struct {
 	from, count int
 	now         int
 	free        float32
+	peak        float32
 	drawn       [ahead]float32 // what sum adds up
 	sum         float64
 	delay       [2][ahead]float32
@@ -37,11 +38,13 @@ type limiter struct {
 }
 
 func (l *limiter) gains(gains, left, right, knobs []float32) {
-	drive, ceiling := signal.Gain(knobs[0]), signal.Gain(knobs[1])
-	release := pace(knobs[2])
+	ceiling := signal.Gain(knobs[1])
+	release, hold := pace(knobs[2]), pace(100)
 	for i := range gains {
-		most := l.drive.next(drive)
-		need := min(most, l.ceiling.next(ceiling)/max(louder(left[i], right[i]), 1e-6))
+		loud := louder(left[i], right[i])
+		playing := awake(ride(&l.peak, loud, hold))
+		most := fromDecibels(l.drive.next(knobs[0]) * playing * playing)
+		need := min(most, l.ceiling.next(ceiling)/max(loud, 1e-6))
 		// drop what a lower gain that lasts longer makes needless
 		for l.count > 0 && l.least[(l.from+l.count-1)%ahead].gain >= need {
 			l.count--

@@ -8,17 +8,18 @@ import (
 
 func init() {
 	register(&Kind{Name: "widener", Title: "Stereo Widener", Group: "utility",
-		About: "Makes the picture wider and keeps the lows centred",
+		About: "A second player beside you: wide, and the lows stay centred",
 		New:   func() Block { return wide(&widener{line: signal.NewDelay(Rate / 20)}) },
 		Parameters: []Parameter{
-			percentKnob("width", "Width", 0, 60),
-			{Name: "spread", Title: "Spread", Unit: "ms", Min: 0.5, Max: 35, Default: 11, Log: true},
+			percentKnob("width", "Width", 0, 90),
+			{Name: "spread", Title: "Spread", Unit: "ms", Min: 0.5, Max: 35, Default: 18, Log: true},
 			{Name: "lows", Title: "Mono below", Unit: "Hz", Min: 20, Max: 3000, Default: 120, Log: true},
 		}})
 }
 
 // widener makes a wide sound of a mono one: a late copy, its phase stirred by
-// all-passes, goes to the left as it is and to the right upside down. Added up
+// all-passes, goes to the left as it is and to the right upside down. It wanders a little, as a
+// second player does. Added up
 // to mono the two cancel and only the sound that came in is left. The lows
 // stay in the middle.
 type widener struct {
@@ -27,6 +28,8 @@ type widener struct {
 	cut       signal.StateVariable
 	frequency glide
 	spread    float32 // log2 ms
+	sway      signal.Oscillator
+	moved     float32 // ms
 	width     ease
 }
 
@@ -34,6 +37,7 @@ type widener struct {
 var stirs = [4]float32{signal.AllpassGain(250), signal.AllpassGain(800), signal.AllpassGain(2200), signal.AllpassGain(6000)}
 
 func (w *widener) ProcessStereo(left, right, knobs []float32, _ *Context) {
+	sway := 1.2 * min(knobs[1]/10, 1) * signal.Sine(w.sway.Next(0.4*float32(len(left))))
 	first := w.frequency.aim(knobs[2])
 	spread := signal.Log2(knobs[1])
 	if first {
@@ -47,7 +51,8 @@ func (w *widener) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		middle, side := 0.5*(left[i]+right[i]), 0.5*(left[i]-right[i])
 		w.line.Write(middle)
 		w.spread += 0.001 * (spread - w.spread)
-		late := w.line.Read(signal.Exp2(w.spread) * (Rate / 1000))
+		w.moved += 0.001 * (sway - w.moved)
+		late := w.line.Read((signal.Exp2(w.spread) + w.moved) * (Rate / 1000))
 		for n := range w.stir {
 			late = w.stir[n].Process(late, stirs[n])
 		}

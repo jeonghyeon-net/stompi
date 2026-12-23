@@ -4,10 +4,10 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "sustainer", Title: "Sustainer", Group: "dynamics",
-		About: "Squeezes and holds, for clean picking and long notes",
+		About: "Every note sings at one level until the string stops",
 		New:   func() Block { return linked(&sustainer{}) },
 		Parameters: []Parameter{
-			percentKnob("sustain", "Sustain", 0, 50),
+			percentKnob("sustain", "Sustain", 0, 80),
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 400, Default: 15, Log: true},
 			{Name: "release", Title: "Recovery", Unit: "ms", Min: 30, Max: 2000, Default: 200, Log: true},
 			{Name: "tone", Title: "Tone", Unit: "dB", Min: -6, Max: 6, Default: 1.5},
@@ -17,8 +17,8 @@ func init() {
 }
 
 // sustainer brings every note to the same level and holds it there while the
-// string dies, up to a gain that the sustain sets: a pedal's squash. The
-// pick that gets through bends softly.
+// string dies, up to a gain that the sustain sets: a pedal's squash. It
+// pushes the middle of the guitar forward and sings through a soft bend, as a bow does.
 type sustainer struct {
 	peak                   float32
 	cut                    detector
@@ -28,6 +28,7 @@ type sustainer struct {
 	sides                  [2]struct {
 		over signal.Twice
 		tone tilter
+		nose signal.StateVariable
 	}
 }
 
@@ -51,11 +52,14 @@ func (s *sustainer) gains(gains, left, right, knobs []float32) {
 func (s *sustainer) voice(side int, samples, gains, knobs []float32) {
 	voice := &s.sides[side]
 	voice.tone.aim(knobs[3], 500/2) // at twice the rate
+	voice.nose.Tune(850/2, 0.7)
 	voice.over.Up(s.doubled[:], samples)
 	for i := range samples {
 		pair := s.doubled[2*i : 2*i+2]
 		for j, dry := range pair {
-			pair[j] = blend(signal.Tanh(voice.tone.process(dry*gains[i]))*s.evens[i], dry, s.blends[i])
+			note := voice.tone.process(dry * gains[i])
+			_, nose, _ := voice.nose.Process(note)
+			pair[j] = blend(signal.Tanh(note+2*nose)*s.evens[i], dry, s.blends[i])
 		}
 	}
 	voice.over.Down(samples, s.doubled[:])

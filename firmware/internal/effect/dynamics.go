@@ -100,6 +100,18 @@ func overshoot(over, slope, knee float32) float32 {
 	return 0
 }
 
+// roof leaves a sound alone up to 0.4 and bends what is louder, so that it never
+// passes 0.8.
+func roof(sample float32) float32 {
+	switch {
+	case sample > 0.4:
+		return 0.4 + 0.4*signal.Tanh(2.5*(sample-0.4))
+	case sample < -0.4:
+		return -0.4 + 0.4*signal.Tanh(2.5*(sample+0.4))
+	}
+	return sample
+}
+
 // detector follows a level or a cut up at the attack and down at the release,
 // each on its own: the "smooth decoupled" peak detector of Giannoulis,
 // Massberg and Reiss, "Digital dynamic range compressor design: a tutorial

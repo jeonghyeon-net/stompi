@@ -1,23 +1,24 @@
 package effect
 
 func init() {
-	gain := func(name, title string) Parameter {
-		return Parameter{Name: name, Title: title, Unit: "dB", Min: -18, Max: 12, Default: 0}
+	gain := func(name, title string, normal float32) Parameter {
+		return Parameter{Name: name, Title: title, Unit: "dB", Min: -18, Max: 12, Default: normal}
 	}
 	register(&Kind{Name: "upward-compressor", Title: "Upward Compressor", Group: "dynamics",
-		About: "Pulls the quiet ends and overtones of every note to the front",
+		About: "Turns notes inside out: their quiet ends and overtones grow louder",
 		New:   func() Block { return wide(&upward{}) },
 		Parameters: []Parameter{
-			percentKnob("lift", "Lift", 0, 70),
-			percentKnob("squeeze", "Squeeze", 0, 50),
+			percentKnob("lift", "Lift", 0, 80),
+			percentKnob("squeeze", "Squeeze", 0, 70),
 			timeKnob("speed", "Speed", 10, 1500, 90),
-			gain("low", "Low"), gain("middle", "Middle"), gain("high", "High"),
+			gain("low", "Low", -3), gain("middle", "Middle", 4), gain("high", "High", 2),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
 
-// upward turns up what is quiet instead of what is loud down, in three bands, so that a
-// note stands as a block until it is gone. What is loud it holds down too.
+// upward turns up what is quiet instead of what is loud down, in three bands, further
+// than it is quiet, so that a note turns inside out: it is held down when it is struck
+// and grows as it dies, with all its overtones.
 type upward struct {
 	sides              [2]threeBand
 	ready              bool
@@ -42,13 +43,13 @@ func (u *upward) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	releases := [3]float32{pace(max(knobs[2], 30)), pace(max(knobs[2], 15)), pace(knobs[2])}
 	for i := range left {
 		parts := [2][3]float32{u.sides[0].parts(left[i]), u.sides[1].parts(right[i])}
-		lift, squeeze := u.lift.next(0.9*knobs[0]/100), u.squeeze.next(0.9*knobs[1]/100)
+		lift, squeeze := u.lift.next(1.5*knobs[0]/100), u.squeeze.next(0.9*knobs[1]/100)
 		playing, wet := min(max((ride(&u.whole, louder(left[i], right[i]), slow)+58)/12, 0), 1), u.wet.next(knobs[6]/100)
 		var out [2]float32
 		for b := range u.peaks {
 			away := upwardLevels[b] - ride(&u.peaks[b], louder(parts[0][b], parts[1][b]), releases[b])
 			if away > 0 {
-				away = lift * playing * min(away, 30)
+				away = lift * playing * min(away, 26)
 			} else {
 				away *= squeeze
 			}

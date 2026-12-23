@@ -7,12 +7,12 @@ func init() {
 		About: "Fast and gritty: it grabs the pick and pumps",
 		New:   func() Block { return linked(&transistorCompressor{}) },
 		Parameters: []Parameter{
-			{Name: "input", Title: "Input", Unit: "dB", Min: 0, Max: 40, Default: 12},
-			switchKnob("ratio", "Ratio", 0, "4", "20", "all"),
+			{Name: "input", Title: "Input", Unit: "dB", Min: 0, Max: 40, Default: 24},
+			switchKnob("ratio", "Ratio", 2, "4", "20", "all"),
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.2, Max: 80, Default: 1, Log: true},
 			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 120, Log: true},
-			percentKnob("grit", "Grit", 0, 50),
-			{Name: "output", Title: "Output", Unit: "dB", Min: -24, Max: 12, Default: -2},
+			percentKnob("grit", "Grit", 0, 60),
+			{Name: "output", Title: "Output", Unit: "dB", Min: -24, Max: 18, Default: 6},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -24,10 +24,11 @@ func init() {
 var transistorRatios = [3]struct{ slope, threshold, drive, lag float32 }{{0.75, -22, 4, 1}, {0.97, -20, 10, 1}, {1.3, -18, 40, 5}}
 
 // transistorCompressor is a compressor with a fixed threshold that the input is
-// pushed into, quick enough to bend single waves, whose transistor adds grit
-// the more it turns down.
+// pushed into, quick enough to bend single waves, whose transistor adds grit,
+// most of all to the bite of the strings, the more it turns down.
 type transistorCompressor struct {
 	cut                                   detector
+	peak                                  float32
 	input, slope, threshold, output, dirt ease
 	blend                                 ease
 	drives, outputs, blends               [MaxFrames]float32
@@ -39,10 +40,12 @@ type transistorCompressor struct {
 func (f *transistorCompressor) gains(gains, left, right, knobs []float32) {
 	ratio := transistorRatios[choice(knobs[1], len(transistorRatios))]
 	attack, release := pace(ratio.lag*knobs[2]), pace(knobs[3])
-	output := signal.Gain(knobs[5])
+	output, hold := signal.Gain(knobs[5]), pace(100)
 	for i := range gains {
-		input := f.input.next(knobs[0])
-		over := decibels(louder(left[i], right[i])) + input - f.threshold.next(ratio.threshold)
+		loud := louder(left[i], right[i])
+		playing := awake(ride(&f.peak, loud, hold))
+		input := f.input.next(knobs[0]) * playing * playing
+		over := decibels(loud) + input - f.threshold.next(ratio.threshold)
 		cut := f.cut.next(overshoot(over, f.slope.next(ratio.slope), 4), attack, release)
 		gains[i] = fromDecibels(input - cut)
 		f.drives[i] = 1 + f.dirt.next(knobs[4]*knobs[4]*knobs[4]/1e6*ratio.drive)*(0.5+0.15*min(cut, 30))
@@ -57,7 +60,7 @@ func (f *transistorCompressor) voice(side int, samples, gains, _ []float32) {
 	for i := range samples {
 		drive := f.drives[i]
 		in, out := gains[i]*drive, f.outputs[i]/(0.25+0.75*drive)
-		edge := 1 + 2.5*(1-1/drive)*(1-1/drive)
+		edge := 1 + 5*(1-1/drive)*(1-1/drive)
 		pair := f.doubled[2*i : 2*i+2]
 		for j, dry := range pair {
 			low, high := bite.Process(dry * in)
