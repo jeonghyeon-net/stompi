@@ -34,7 +34,7 @@ type coil struct {
 var (
 	pickups = [...]coil{
 		{"bridge single coil", 2.8, 0.2, -12, 2200, 7, 4, 2},
-		{"two in between", 1.8, 0.11, -3, 700, -20, 3, 4},
+		{"two in between", 1.8, 0.11, -3, 700, -20, 3, 5.5},
 		{"neck single coil", 2.4, 0.11, 6, 1500, -7, 1, -3},
 		{"fat single coil", 9, 0.3, -3, 1300, 8, 0, -1},
 		{"bridge humbucker", 7, 0.2, -2, 650, 11, -9, -5},
