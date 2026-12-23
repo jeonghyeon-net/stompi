@@ -372,7 +372,9 @@ export const transport = createRouterTransport(
       },
       choose: (request) =>
         edit(() => {
-          rig.chain[find(request.id)].file = request.file;
+          const block = rig.chain[find(request.id)];
+          Object.assign(block, { id: ++id, file: request.file }); // a new one, as on the pedal
+          feet.inherit(request.id, block.id);
         }),
       load: (request) => load(request.place),
       recover,

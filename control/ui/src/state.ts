@@ -10,7 +10,7 @@ import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
-import { type Step, stepBack, undoable, waits } from "./history";
+import { busy, lastStep, type Step, stepBack } from "./history";
 import { call, discard, memorize, mocked, recall } from "./pedals";
 
 const transport: Transport = mocked
@@ -28,8 +28,8 @@ export const debug = createClient(Debug, transport);
 
 export const [unknown, setUnknown] = createSignal(false);
 export const [catalog, setCatalog] = createSignal<Catalog>();
-/** With the step that it takes back, or what it is about: once that is another, there is nothing to offer any more. */
-type Toast = { text: string; run?: () => void; label: string; step?: Step; of?: () => unknown };
+/** With what it is about: once that is another, there is nothing to offer any more. */
+type Toast = { text: string; run?: () => void; label: string; of?: () => unknown };
 export const [toast, setToast] = createSignal<Toast>();
 
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -174,6 +174,21 @@ export const wifiState = watch((signal) => wifi.watch({}, { signal }));
 export const tunerState = watch((signal) => tuner.watch({}, { signal }));
 export const updateState = watch((signal) => update.watch({}, { signal }));
 
+/** Waits for the next news of the pedal, or a second. */
+export const news = (state: () => unknown) =>
+  createRoot((forget) =>
+    new Promise<void>((done) => {
+      createEffect(on(state, () => done(), { defer: true }));
+      setTimeout(done, 1000);
+    }).finally(forget),
+  );
+
+/** Waits for the news that something is so, for some seconds at most. */
+export async function until(state: () => unknown, so: () => unknown) {
+  const end = performance.now() + 5000;
+  while (!so() && performance.now() < end) await news(state);
+}
+
 const undo = "Undo";
 let leaving: ReturnType<typeof setTimeout>;
 /** Leaves the message that shows for as long as if it were new. */
@@ -188,40 +203,31 @@ export function say(text: string, run?: () => void, label = undo, of?: () => unk
   setToast({ text: cut(text), run, label, of });
   linger();
 }
-/** Says what was done to the board, with a button to take it back. */
-export function told(text: string, step?: Step, of?: () => unknown) {
-  setToast({ text: cut(text), run: step && (() => stepBack(step)), label: undo, step, of });
-  linger();
-}
-createRoot(() =>
-  createEffect(() => {
-    const step = toast()?.step;
-    if (step && !waits(step)) setToast();
-  }),
-);
+/** Says what was done to the board, with a button to take it back while nothing was done after it. */
+export const told = (text: string, step?: Step, of?: () => unknown) =>
+  say(text, step && step === lastStep() && !busy() ? stepBack : undefined, undo, of);
+const undoes = (toast?: Toast) => !!toast?.run && toast.label === undo;
 createRoot(() =>
   createEffect(() => {
     const now = toast();
-    if (now?.of)
+    if (!now) return;
+    // only what was done last can be taken back
+    const about = [...(now.of ? [now.of] : []), ...(undoes(now) ? [lastStep, busy] : [])];
+    for (const one of about)
       createEffect(
-        on(createMemo(now.of), () => setToast((last) => (last === now ? undefined : last)), { defer: true }),
+        on(createMemo<unknown>(one), () => setToast((last) => (last === now ? undefined : last)), { defer: true }),
       );
   }),
 );
-
-const undoes = (toast?: Toast) => !!toast?.run && toast.label === undo;
 /** What could be undone belongs to a board that is about to go. */
 export const settle = () => setToast((last) => (undoes(last) ? undefined : last));
 /** Something opens where messages lie: only what can be undone stays. */
 export const hush = () => setToast((last) => (undoes(last) ? last : undefined));
 
 /** Takes back what the message on the screen offers to take back, or else what was done last to the board. */
-export async function takeBack() {
+export function takeBack() {
   const now = toast();
-  if (!undoes(now) || now?.step) {
-    if (undoable() && !(await stepBack())) say("That cannot be taken back any more.");
-    return;
-  }
+  if (!undoes(now)) return void stepBack();
   setToast();
   now?.run?.();
 }

@@ -1,36 +1,54 @@
 import { createSignal } from "solid-js";
 
-/** What takes something back, or does it again. It tells false when the pedal refuses, or that it cannot be done now. */
-type Go = () => unknown;
 export const over = Symbol("over");
-type Ways = { back: Go; again: Go };
-/** Something that was done to the board, the way back, and the way there once more. */
-export type Step = Partial<Ways> & {
-  block?: number;
-  parts: Set<number>;
-  time: number;
-  done?: Promise<boolean>; // whether the pedal did it, when that takes a moment
-};
+/**
+ * A way back: it goes there, and returns the way to where it was. It returns nothing when the pedal refuses, and over
+ * when there is no such way any more.
+ */
+export type Step = () => Promise<Step | typeof over | undefined>;
 const [steps, setSteps] = createSignal<Step[]>([]);
 const [taken, setTaken] = createSignal<Step[]>([]); // back, the last one at the end
+const [waiting, setWaiting] = createSignal(0); // how much the pedal has still to do
 const most = 100;
 let board = 0; // how many there were
 
-export const undoable = () => steps().length > 0;
-export const repeatable = () => taken().length > 0;
+export const busy = () => waiting() > 0;
+let touched = 0; // when a hand did something last, or the pedal did what it wanted
+export const touch = () => {
+  touched = performance.now();
+};
+/** Whether nothing was done here for a moment: what the pedal tells soon after that may still be about it. */
+export const untouched = () => !busy() && performance.now() - touched > 1000;
+export const undoable = () => steps().length > 0 || busy();
+export const repeatable = () => taken().length > 0 && !busy();
 export const lastStep = () => steps().at(-1);
-/** Whether it can still be taken back. */
-export const waits = (step: Step) => steps().includes(step);
-/** Another board is there: what was done to the last one is over. */
+/** Another board is there: what was done to the last one is over, and what still waits is not done to this one. */
 export function forgetSteps() {
   board++;
+  turning = undefined;
   setSteps([]);
   setTaken([]);
   heirs.clear();
 }
 
+let here!: () => Step;
+export const way = () => here();
+/** Tells what leads back to the board as it is now, whatever is done to it. */
+export const remember = (way: () => Step) => {
+  here = way;
+};
+
+/** A step whose ways are both known. They tell false when the pedal refuses. */
+export const eitherWay =
+  (back: () => unknown, again: () => unknown): Step =>
+  async () => {
+    const went = await back();
+    if (went === over) return over;
+    return went === false ? undefined : eitherWay(again, back);
+  };
+
 let quiet = false;
-/** Turns knobs as a part of a step, or to take one back: that is no step of its own. What a hand does later is one. */
+/** Turns knobs without a step: what is only tried out. */
 export function quietly<Result>(go: () => Result) {
   const before = quiet;
   quiet = true;
@@ -41,53 +59,59 @@ export function quietly<Result>(go: () => Result) {
   }
 }
 
-function begin(ways: Partial<Ways>) {
-  const step: Step = { ...ways, parts: new Set(), time: performance.now() };
+/** Something is about to be done, or was: this is the way back. */
+export function note(step = here()) {
   setSteps([...steps(), step].slice(-most));
   setTaken([]);
   return step;
 }
-export function note(back: Go, again: Go) {
-  if (!quiet) return begin({ back, again });
+
+let last: Promise<unknown> = Promise.resolve();
+/** One thing after the other: each begins with the board that the one before it left. */
+function inTurn<Result>(go: () => Promise<Result>) {
+  const mine = board;
+  setWaiting(waiting() + 1);
+  const gone = last
+    .then(() => (mine === board ? go() : undefined))
+    .finally(() => {
+      touch();
+      setWaiting(waiting() - 1);
+    });
+  last = gone.catch(() => {});
+  return gone;
 }
 
 /**
- * Does something that the pedal needs a moment for, and tells the ways back and there once it is done. It is a step from
- * the moment that the hand did it: whoever takes it back before it is done means this one, and it is done first.
+ * Has the pedal do something, and returns the step that it was if it did. What a hand turns meanwhile belongs to it.
+ * Whoever takes it back before it is done means this one.
  */
-export function doing(go: () => Promise<Ways | false | undefined>): Step & { done: Promise<boolean> } {
-  const redo = taken();
-  const step = begin({});
-  const done = go().then((ways) => {
-    if (ways) Object.assign(step, ways);
-    else if (waits(step)) {
-      // the pedal refused: nothing was done
-      if (lastStep() === step && !taken().length) setTaken(redo);
-      setSteps(steps().filter((other) => other !== step));
-    }
-    return !!ways;
+export const doing = (go: () => Promise<unknown>, way?: Step) =>
+  inTurn(async () => {
+    const mine = board;
+    const step = way ?? here();
+    turning = undefined;
+    const done = await go();
+    if (mine !== board || !(done || turning)) return;
+    if (turning) Object.assign(turning, { step });
+    note(step);
+    return done ? step : undefined;
   });
-  return Object.assign(step, { done });
-}
 
-const both = (one: Go, other: Go) => async () => {
-  await one();
-  await other();
-};
+type Turning = { step?: Step; block: number; parts: Set<number>; time: number };
+let turning: Turning | undefined;
 /** A knob that turns is one step for as long as the hand is on it, and so are two that a finger turns at once. */
-export function noteTurn(block: number, part: number, back: Go, again: Go) {
+export function noteTurn(block: number, part: number) {
+  touch();
   if (quiet) return;
-  const last = steps().at(-1);
   const time = performance.now();
-  if (last?.back && last.again && last.block === block && time - last.time < (last.parts.has(part) ? 1000 : 250)) {
-    last.time = time;
-    if (last.parts.has(part)) return;
-    last.parts.add(part);
-    last.back = both(last.back, back);
-    last.again = both(last.again, again);
-    return;
-  }
-  Object.assign(begin({ back, again }), { block, parts: new Set([part]) });
+  const goes =
+    turning?.block === block &&
+    turning.step === (busy() ? undefined : lastStep()) &&
+    time - turning.time < (turning.parts.has(part) ? 1000 : 250);
+  if (!goes) turning = { step: busy() ? undefined : note(), block, parts: new Set(), time };
+  if (!turning) return;
+  turning.time = time;
+  turning.parts.add(part);
 }
 
 const heirs = new Map<number, number>();
@@ -103,56 +127,22 @@ export function heir(block: number) {
   return now;
 }
 
-let last: Promise<unknown> = Promise.resolve();
-const without = (step: Step) => (all: Step[]) => all.filter((other) => other !== step);
-/** Goes back or there after all that was wanted before, and tells whether there was still a way. */
-async function go(step: Step, way: keyof Ways, refused: () => void) {
-  const mine = board;
-  const run = async () => {
-    const done = (await step.done) ?? true;
-    if (mine !== board) return;
-    const went = done ? await quietly(() => step[way]?.()) : over;
-    if (mine !== board) return;
-    if (went === false) return refused();
-    if (went !== over) return;
-    setTaken(without(step));
-    setSteps(without(step));
-    return done ? over : undefined;
-  };
-  const gone = last.then(run, run);
-  last = gone;
-  return (await gone) !== over;
-}
-
-/** Waits until all is taken back that was wanted so far. */
-export const settled = () => last;
-
-/**
- * Takes the last step back, or this one, and tells whether there was one. It stays when the pedal refuses. One that
- * cannot be taken back any more leaves its turn to the one before it.
- */
-export async function stepBack(step = steps().at(-1)): Promise<boolean> {
-  if (!step || !waits(step)) return false;
-  const at = steps().indexOf(step);
-  setSteps(steps().toSpliced(at, 1));
-  setTaken([...taken(), step]);
-  const went = await go(step, "back", () => {
-    setTaken(without(step));
-    setSteps(steps().toSpliced(at, 0, step));
+/** Goes the last way, and keeps the one that leads here again. It stays when the pedal refuses. */
+const travel = (from: typeof steps, setFrom: typeof setSteps, setTo: typeof setSteps) =>
+  inTurn(async () => {
+    const mine = board;
+    for (let step = from().at(-1); step; step = from().at(-1)) {
+      const now = step;
+      const other = await now();
+      if (mine !== board || !other) return;
+      setFrom((all) => all.filter((one) => one !== now));
+      if (other === over) continue;
+      setTo((all) => [...all, other]);
+      break;
+    }
+    turning = undefined;
   });
-  return went || stepBack();
-}
-
+/** Takes back what was done last. */
+export const stepBack = () => travel(steps, setSteps, setTaken);
 /** Does once more what was taken back last. */
-export async function stepAgain(): Promise<boolean> {
-  const step = taken().at(-1);
-  if (!step) return false;
-  const at = taken().length - 1;
-  setTaken(taken().slice(0, -1));
-  setSteps([...steps(), step]);
-  const went = await go(step, "again", () => {
-    setSteps(without(step));
-    setTaken(taken().toSpliced(at, 0, step));
-  });
-  return went || stepAgain();
-}
+export const stepAgain = () => travel(taken, setTaken, setSteps);

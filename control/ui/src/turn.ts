@@ -2,40 +2,41 @@ import { createEffect, createRoot, createSignal, on, untrack } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { Target_Action } from "./gen/controllers_pb";
 import { type Block, type Param, Reach, type RigState } from "./gen/rig_pb";
-import { doing, heir, noteTurn, quietly } from "./history";
-import { act, controllers, format, position, type Range, renewed, rig, rigState, throttle, valueAt } from "./state";
+import { busy, doing, eitherWay, forgetSteps, heir, note, noteTurn, touch, untouched, way } from "./history";
+import {
+  act,
+  controllers,
+  format,
+  kind,
+  position,
+  type Range,
+  renewed,
+  rig,
+  rigState,
+  throttle,
+  until,
+  valueAt,
+} from "./state";
 
 /** The blocks now. A block stays the same object while it is in the chain, so only what changed is drawn again. */
 export const [chain, setChain] = createStore<Block[]>([]);
 
 const [turned, setTurned] = createStore<Record<string, number | undefined>>({});
-const latest = new Map<string, number>(); // when each was turned
+const latest = new Map<string, number>(); // when the pedal got each that was turned
 const senders = new Map<string, (value: number) => void>();
 
 /** The pedal does not send the chain again when a knob turns, so the app keeps the value until it does. */
 export const value = (block: Block, parameter: number) =>
   turned[`${block.id}:${parameter}`] ?? block.values[parameter] ?? 0;
 
+/** What a foot plays, such as the switch of a looper, is no change of the board. */
+const played = ({ kind: name }: Pick<Block, "kind">, parameter: number) => !!kind(name)?.params[parameter]?.live;
+
 export function turn({ id }: { id: number }, parameter: number, to: number) {
   const key = `${id}:${parameter}`;
   const block = find(id);
-  const was = block && value(block, parameter);
-  if (was !== undefined && was !== to) {
-    let last = to;
-    const there = scene();
-    const go = async (to: () => number) => {
-      if (differs({ block: heir(id), parameter })) await there();
-      if (find(heir(id))) quietly(() => turn({ id: heir(id) }, parameter, to()));
-    };
-    const back = () =>
-      go(() => {
-        const now = find(heir(id));
-        if (now) last = value(now, parameter);
-        return was;
-      });
-    noteTurn(id, parameter, back, () => go(() => last));
-  }
-  latest.set(key, performance.now());
+  if (block && value(block, parameter) !== to && !played(block, parameter)) noteTurn(id, parameter);
+  latest.set(key, Number.POSITIVE_INFINITY);
   setTurned(key, to);
   if (!senders.has(key))
     senders.set(
@@ -52,39 +53,50 @@ const send = (id: number, param: number) => async (value: number) => {
     setChain((block) => block.id === id, "values", param, value);
   } catch (problem) {
     if (find(id)) throw problem; // or the block just went
+  } finally {
+    touch();
+    latest.set(`${id}:${param}`, performance.now());
   }
 };
 
 const find = (id: number) => chain.find((block) => block.id === id);
 
-/** The way back to the scene that plays now: what is only in that one is changed there, and nowhere else. */
-function scene() {
-  const { scenes = [], scene: place = 0 } = rigState()?.stage ?? {};
-  return async () => {
-    const now = rigState()?.stage;
-    const to = now?.scenes[place] === scenes[place] ? place : (now?.scenes.indexOf(scenes[place]) ?? -1);
-    if (now && to >= 0 && to !== now.scene)
-      await act(() => controllers.do({ action: Target_Action.CHOOSE_SCENE, number: to }));
-  };
+/** Goes to a scene, unless it plays. */
+export async function visit(number: number) {
+  const now = () => rigState()?.stage;
+  if (!now() || now()?.scene === number) return true;
+  if (!(await act(() => controllers.do({ action: Target_Action.CHOOSE_SCENE, number })))) return false;
+  await until(rigState, () => now()?.scene === number);
+  return true;
 }
 
 /** Turns a block on or off at once, and back if the pedal does not. */
-export function flip({ id, on }: Block) {
-  const there = scene();
-  const go = (to: boolean) => async () => {
-    await there();
-    const now = heir(id);
-    if (!find(now)) return;
-    const show = (to: boolean) => setChain((block) => block.id === now, "on", to);
-    dark.delete(now);
-    show(to);
-    const done = await act(() => rig.switch({ id: now, on: to }));
-    if (!done) show(!to);
-    return done;
-  };
-  knock(12);
-  doing(async () => (await go(!on)()) && { back: go(on), again: go(!on) });
+export async function light(id: number, on: boolean) {
+  const show = (to: boolean) => setChain((block) => block.id === id, "on", to);
+  dark.delete(id);
+  show(on);
+  const done = await act(() => rig.switch({ id, on }));
+  if (!done) show(!on);
+  return done;
 }
+/** The same, by a hand. */
+export function flip({ id, on }: Block) {
+  knock(12);
+  const go = () => light(id, !on);
+  if (!busy()) return void doing(go);
+  noteTurn(id, -1);
+  go();
+}
+
+/** What a block is, whatever happens to it. */
+export type Settled = Pick<Block, "id" | "kind" | "file" | "values" | "on">;
+export const kept = (block: Block): Settled => {
+  const { id, kind, file, on } = block;
+  return { id, kind, file, on, values: block.values.map((_, index) => value(block, index)) };
+};
+/** Whether a knob is not at what it should be. The pedal keeps numbers with fewer digits. */
+export const strays = (block: Block, index: number, to: number) =>
+  !played(block, index) && Math.fround(value(block, index)) !== Math.fround(to);
 
 /** Something that a hand can turn: of a block, or of the pedal. */
 export type Hold = {
@@ -125,10 +137,9 @@ export function knob(id: number, parameter: number, range: Range): Hold {
 
 /** Has only the scene that plays keep what a hand turned in all of them: the others are as they were. */
 export function part({ block = 0, parameter = 0, value }: Hold, was: number) {
-  const now = value();
-  const there = scene();
+  const [now, place] = [value(), rigState()?.stage?.scene ?? 0];
   const set = async (...ways: [value: number, reach: Reach][]) => {
-    await there();
+    if (!(await visit(place))) return false;
     const id = heir(block);
     const key = `${id}:${parameter}`;
     latest.set(key, performance.now());
@@ -138,7 +149,10 @@ export function part({ block = 0, parameter = 0, value }: Hold, was: number) {
     return true;
   };
   const go = () => set([was, Reach.ALL], [now, Reach.ACTIVE]);
-  doing(async () => (await go()) && { back: () => set([now, Reach.ALL]), again: go });
+  doing(
+    go,
+    eitherWay(() => set([now, Reach.ALL]), go),
+  );
 }
 
 /** Blocks that come back off: they are so from the start, although the pedal turns them off only a moment later. */
@@ -162,13 +176,33 @@ function shown(block: Block) {
 /** What is open to be set precisely, or chosen from a list. */
 export const [asked, setAsked] = createSignal<Hold>();
 
+/** Whether the board is not what it was. What an expression pedal moves is never the same for long. */
+const changed = (was: Settled[]) =>
+  was.length !== chain.length ||
+  chain.some((block, place) => {
+    const { id, on, file, values } = was[place];
+    const moves = (index: number) =>
+      kind(block.kind)?.params[index]?.treadle || trodden({ block: id, parameter: index });
+    return (
+      block.id !== id ||
+      block.on !== on ||
+      block.file !== file ||
+      values.some((to, index) => strays(block, index, to) && !moves(index))
+    );
+  });
+
 let last: RigState | undefined;
 createRoot(() =>
   createEffect(
     on(rigState, (state) => {
       if (!state) return;
       const block = untrack(asked)?.block;
-      if (last && renewed(state, last)) {
+      const other = !!last && renewed(state, last);
+      const [before, now] = [last?.stage, state.stage];
+      if (other || (untouched() && before?.scenes.join() !== now?.scenes.join())) forgetSteps();
+      const back = untouched() && !other && before?.scene === now?.scene && way();
+      const was = chain.map(kept);
+      if (other) {
         latest.clear();
         senders.clear();
         setTurned(reconcile({}));
@@ -177,6 +211,8 @@ createRoot(() =>
       }
       last = state;
       setChain(reconcile(state.chain.map(shown), { key: "id" }));
+      // what a foot or another phone did is a step too
+      if (back && changed(was)) note(back);
       if (block !== undefined && !find(block)) setAsked();
       // a value on its way to the pedal is newer than the state
       for (const [key, time] of latest)
@@ -305,7 +341,7 @@ export function said(range: Range, value: number) {
 /** Whether each scene has a value of its own of a knob, and whether an expression pedal moves it. */
 export const differs = ({ block, parameter }: Pick<Hold, "block" | "parameter">) =>
   !!rigState()?.stage?.knobs.some((one) => one.block === block && one.place === parameter);
-const trodden = ({ block, parameter }: Hold) =>
+const trodden = ({ block, parameter }: Pick<Hold, "block" | "parameter">) =>
   !!rigState()?.bindings?.bindings.some(
     ({ slot, targets }) =>
       slot?.action === Target_Action.EXPRESSION &&

@@ -1,24 +1,9 @@
-import { createEffect, createMemo, createRoot, createSignal, on, onCleanup, untrack } from "solid-js";
+import { createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import { knock } from "./turn";
 
 type Spot = { x: number; y: number };
 type Touch = PointerEvent & { currentTarget: HTMLElement };
 type Lifted = Spot & { item: number; to: number; loose: boolean };
-
-/** Waits for the next news of the pedal, or a second. */
-export const news = (state: () => unknown) =>
-  createRoot((forget) =>
-    new Promise<void>((done) => {
-      createEffect(on(state, () => done(), { defer: true }));
-      setTimeout(done, 1000);
-    }).finally(forget),
-  );
-
-/** Waits for the news that something is so, for some seconds at most. */
-export async function until(state: () => unknown, so: () => unknown) {
-  const end = performance.now() + 5000;
-  while (!so() && performance.now() < end) await news(state);
-}
 
 /** Shows what can be done with something, and returns how to end that. The finger that asked may still hold it. */
 export type Held = (box: DOMRect, held?: () => boolean) => { close: () => void } | undefined;

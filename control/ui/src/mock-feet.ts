@@ -709,6 +709,15 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
       block.id = id;
       block.on = !scenes[scene].off.includes(id);
     },
+    /** Gives a block what the scenes and the bindings have for the one it replaces. */
+    inherit: (from: number, to: number) => {
+      const next = <Of extends { block?: number }>(one: Of) => (one.block === from ? { ...one, block: to } : one);
+      const all = [...scenes, ...gone.map(({ scene }) => scene)];
+      for (const one of all) one.off = one.off.map((id) => (id === from ? to : id));
+      gone = gone.map(({ scene, differ }) => ({ scene, differ: differ.map(next) }));
+      [differ, edited] = [differ.map(next), edited.map(next)];
+      bindings = bindings.map((binding) => ({ ...binding, targets: binding.targets.map(next) }) as Bound);
+    },
     keepSwitch: (id: number, on: boolean, reach: Reach) => {
       for (const [index, one] of scenes.entries()) {
         if (index !== scene && reach !== Reach.ALL) continue;

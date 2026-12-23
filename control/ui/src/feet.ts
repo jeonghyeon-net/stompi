@@ -2,7 +2,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { createEffect, createMemo, createRoot, createSignal, on, untrack } from "solid-js";
 import { Target_Action as Action, type Binding, Control_Press, Mode, type TargetSchema } from "./gen/controllers_pb";
 import { type Block, type Param, Reach } from "./gen/rig_pb";
-import { heir, note } from "./history";
+import { eitherWay, heir, note } from "./history";
 import { setTuning, tuning } from "./layers";
 import { called } from "./look";
 import { act, controllers, group, kind, presetName, rig, rigState, valueAt } from "./state";
@@ -219,8 +219,10 @@ export function change(slot: Slot, next: Said, turned = "") {
     const step = { key, time, next };
     last = step;
     note(
-      () => restore(slot, before),
-      () => restore(slot, step.next),
+      eitherWay(
+        () => restore(slot, before),
+        () => restore(slot, step.next),
+      ),
     );
   }
   return keep(slot, next);

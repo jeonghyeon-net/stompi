@@ -1,11 +1,11 @@
 import { afoot, toSwitch } from "./feet";
 import type { Block } from "./gen/rig_pb";
-import { heir, note, quietly } from "./history";
+import { doing, heir } from "./history";
 import { called, silent } from "./look";
 import { response, responseReverb } from "./names";
 import type { Action } from "./parts";
 import { kind, told } from "./state";
-import { add, copied, copy, duplicate, kept, paste, remove, setPicking } from "./store";
+import { add, copied, copy, duplicate, paste, remove, setPicking } from "./store";
 import { chain, flip, turn } from "./turn";
 
 /** Where another block can be put beside one. */
@@ -30,17 +30,14 @@ export const blockMenu = (block: Block): Action[] => [
   { label: "Remove", icon: "trash", danger: true, run: () => remove(block) },
 ];
 
-function reset(block: Block) {
-  const { values } = kept(block);
-  const first = () =>
-    kind(block.kind)?.params.forEach(({ defaultValue }, index) => {
-      if (chain.some(({ id }) => id === heir(block.id))) turn({ id: heir(block.id) }, index, defaultValue);
-    });
-  quietly(first);
-  told(
-    `${called(block)} is back to its first settings.`,
-    note(() => values.forEach((value, index) => void turn({ id: heir(block.id) }, index, value)), first),
-  );
+async function reset(block: Block) {
+  const step = await doing(async () => {
+    const now = chain.find(({ id }) => id === heir(block.id));
+    if (now)
+      for (const [index, { defaultValue }] of (kind(now.kind)?.params ?? []).entries()) turn(now, index, defaultValue);
+    return now;
+  });
+  if (step) told(`${called(block)} is back to its first settings.`, step);
 }
 
 /** What the controls of a block offer besides the buttons that stand there. */

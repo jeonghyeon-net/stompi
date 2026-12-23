@@ -5,15 +5,14 @@ import { boxPlace } from "./boxes";
 import { prefer } from "./favorites";
 import { treadle, trod } from "./feet";
 import type { Block, File, FileSchema } from "./gen/rig_pb";
-import { doing, heir, inherits, quietly, type Step, settled, waits } from "./history";
+import { doing, heir, inherits, remember, type Step } from "./history";
 import { setJoining, setTab } from "./layers";
 import { called, plays } from "./look";
 import { flow } from "./names";
 import { bare, parted, player, shelf } from "./packs";
-import { until } from "./sorting";
-import { act, group, kind, library, parting, partNow, rig, rigState, say, time, toast, told, wifiState } from "./state";
+import { act, group, kind, library, parting, partNow, rig, rigState, say, time, told, until, wifiState } from "./state";
 import { type Creator, getModel, type Model, renew, sleep, type Tone, token } from "./tone3000";
-import { chain, darkly, turn, value } from "./turn";
+import { chain, darkly, kept, light, type Settled, strays, turn, visit } from "./turn";
 
 /** What TONE3000 has: how people call it, where the pedal keeps it, and how its files end. */
 export const formats: Record<string, { title: string; folder?: string; end?: string }> = {
@@ -101,157 +100,132 @@ export function lead(tone: string) {
 /** What is on its way to the board, when the pedal takes its time. */
 export const [coming, setComing] = createSignal<Where & { kind: string; file: string; box?: number }>();
 
-type Settled = Pick<Block, "kind" | "file" | "values" | "on">;
-/** What a block is, whatever happens to it. */
-export const kept = (block: Block): Settled => {
-  const { kind, file, on } = block;
-  return { kind, file, on, values: block.values.map((_, index) => value(block, index)) };
-};
-
-let last: Promise<unknown> = Promise.resolve();
-let placing = last; // the last one that got a place
-/** What needs a place among the others waits until those before it have theirs, and until what goes is gone. */
-function inTurn<Result>(go: () => Promise<Result>) {
-  const mine = last.then(go);
-  last = placing = mine.catch(() => {});
-  return mine;
-}
-
-async function bring(kind: string, where: Where, file: string, box: number | undefined, as: string) {
+/** Puts something on the board, and returns its block once the pedal tells of it. */
+async function bring(kind: string, to: Where, file: string, box?: number) {
   const known = new Set(chain.map(({ id }) => id));
-  const before = chain.find(({ id }) => id === where.replace);
-  if (before?.kind === kind && box !== undefined) {
-    quietly(() => turn(before, boxPlace(), box));
-    return before;
-  }
-  const to = { id: where.id, ...(before ? { replace: before.id } : { place: where.place ?? fitting(as) }) };
-  const again = before?.kind === kind && !!file;
   const late = setTimeout(() => setComing({ kind, file, box, ...to }), 300);
-  const done = await act(() => (again ? rig.choose({ id: before.id, file }) : rig.add({ kind, file, ...to })));
-  const arrived = () =>
-    chain.find((block) => (again ? block.id === before.id && block.file === file : !known.has(block.id)));
+  const arrived = () => chain.find(({ id }) => !known.has(id));
+  const done = await act(() => rig.add({ kind, file, ...to }));
   if (done) await until(rigState, arrived); // which may come after the answer
   clearTimeout(late);
   setComing();
-  if (!done) return;
-  const block = arrived();
-  if (before || block) setChosen(block?.id);
-  if (block && box !== undefined) quietly(() => turn(block, boxPlace(), box));
+  const block = done ? arrived() : undefined;
+  if (block) setChosen(block.id);
+  if (block && box !== undefined) turn(block, boxPlace(), box);
   return block;
+}
+
+/** Has a block play another file, and returns it: the pedal may give it another number. */
+async function refile(block: Block, file: string) {
+  if (block.file === file) return block;
+  const place = chain.indexOf(block);
+  const late = setTimeout(() => setComing({ kind: block.kind, file, replace: block.id }), 300);
+  const done = await act(() => rig.choose({ id: block.id, file }));
+  if (done) await until(rigState, () => chain[place]?.file === file);
+  clearTimeout(late);
+  setComing();
+  const now = chain[place];
+  if (!done || now?.file !== file) return;
+  inherits(block.id, now.id);
+  return now;
 }
 
 /**
  * Puts something on the board, and returns its block. One that only plays another file keeps its settings, and
  * another cabinet its microphone.
  */
-export async function add(kind: string, where: Where, file = "", box?: number, as = role({ kind, file })) {
-  const before = chain.find(({ id }) => id === where.replace);
-  const was = before && kept(before);
+export async function add(kind: string, { place, replace }: Where, file = "", box?: number, as = role({ kind, file })) {
   let block: Block | undefined;
-  const ways = ({ id }: Block) => {
-    if (!before || !was) return asNew(id);
-    if (id !== before.id) return asOther(id, before.id, was);
-    if (file && was.file !== file) return asFile(id, was.file, file);
-    const go = (to: number) => () => turn({ id: heir(id) }, boxPlace(), to);
-    return { back: go(was.values[boxPlace()]), again: go(box ?? 0) };
-  };
   await doing(async () => {
-    block = await inTurn(() => bring(kind, where, file, box, as));
+    const before = replace === undefined ? undefined : find(replace);
+    if (before?.kind === kind && (box !== undefined || file)) {
+      block = before;
+      if (box === undefined ? before.file === file : !strays(before, boxPlace(), box)) return;
+      if (box === undefined) block = await refile(before, file);
+      else turn(before, boxPlace(), box);
+    } else block = await bring(kind, before ? { replace: before.id } : { place: place ?? fitting(as) }, file, box);
+    if (block) setChosen(block.id);
     // with an expression pedal under the foot, a new wah listens to that
     const choice = block && before?.kind !== kind && trod() ? treadle(block)?.choice : undefined;
-    if (block && choice) quietly(() => turn(block as Block, choice.knob, choice.to));
-    return block && ways(block);
-  }).done;
+    if (block && choice) turn(block, choice.knob, choice.to);
+    return block;
+  });
   return block;
 }
 
 const find = (id: number) => chain.find((block) => block.id === heir(id));
-/** The place after those that were before a block, whichever of them are there now. */
-const after = (those: number[], but?: number) => {
-  const others = chain.map(({ id }) => id).filter((id) => id !== but);
-  return 1 + Math.max(-1, ...those.map((id) => others.indexOf(heir(id))));
-};
 /** A block that went back to where it was: the board brings it into sight. */
 export const [sought, seek] = createSignal<{ id: number }>();
-/** Those that stand before a block. */
-const before = (block: Block) => chain.slice(0, chain.indexOf(block)).map(({ id }) => id);
-/** What was put on the board goes off it, and comes back as it was then. */
-function asNew(id: number) {
-  let last: { was: Settled; those: number[] } | undefined;
-  const back = () => {
-    const block = find(id);
-    if (block) last = { was: kept(block), those: before(block) };
-    return drop(heir(id));
-  };
-  const again = async () => {
-    const now = last;
-    return now && !!(await put(now.was, () => ({ place: after(now.those) }), id));
-  };
-  return { back, again };
-}
-/** What took the place of another block goes for that. */
-function asOther(id: number, before: number, was: Settled) {
-  const block = find(id);
-  let now = block && kept(block);
-  const back = async () => {
-    const block = find(id);
-    if (block) now = kept(block);
-    return !!(await put(was, () => ({ replace: heir(id) }), before));
-  };
-  return { back, again: async () => now && !!(await put(now, () => ({ replace: heir(before) }), id)) };
-}
-const asFile = (id: number, was: string, now: string) => ({
-  back: () => act(() => rig.choose({ id: heir(id), file: was })),
-  again: () => act(() => rig.choose({ id: heir(id), file: now })),
-});
 
 /** Gives a block the settings that another one had. */
-async function become(block: Block, { values, on }: Pick<Settled, "values" | "on">) {
-  quietly(() =>
-    values.forEach((to, index) => {
-      if (to !== value(block, index)) turn(block, index, to);
-    }),
-  );
-  return block.on === on || act(() => rig.switch({ id: block.id, on }));
+async function become(block: Block, { values, on }: Settled) {
+  values.forEach((to, index) => {
+    if (strays(block, index, to)) turn(block, index, to);
+  });
+  return block.on === on || light(block.id, on);
 }
 
-/** Puts a block on the board as it was: with its file, its settings, and on or off. It may be one that was there. */
-async function put({ kind, file, values, on }: Settled, where: () => Where, before?: number) {
+/** Puts a block on the board with the file and the settings of another one, and on or off as that was. */
+async function put(what: Settled, where: Where) {
   const come = async () => {
-    const twin = await bring(kind, { ...where(), id: before }, file, undefined, "");
-    if (!twin) return;
-    if (before !== undefined) inherits(before, twin.id);
-    await become(twin, { values, on });
-    return twin;
+    const block = await bring(what.kind, where, what.file);
+    return block && (await become(block, what)) ? block : undefined;
   };
-  return inTurn(() => (on ? come() : darkly(come)));
+  if (what.on) return come();
+  const block = await darkly(come);
+  return block && (await light(block.id, false)) ? block : undefined;
 }
+
+/** Puts a block at another place. */
+async function shift(id: number, place: number) {
+  if (!(await act(() => rig.move({ id, place })))) return false;
+  await until(rigState, () => chain[place]?.id === id);
+  setChosen(id);
+  seek({ id });
+  return true;
+}
+
+/** Makes the board what it was, whatever is on it now. */
+async function restore(blocks: Settled[]) {
+  const missing = blocks.filter(({ id }) => !find(id));
+  const strangers = chain.map(({ id }) => id).filter((id) => !blocks.some((one) => heir(one.id) === id));
+  const replace = missing.length === 1 && strangers.length === 1 ? strangers[0] : undefined;
+  if (replace === undefined) for (const id of strangers) if (!(await drop(id))) return false;
+  for (const [place, one] of blocks.entries()) {
+    if (find(one.id)) continue;
+    const block = await put(one, { ...(replace === undefined ? { place } : { replace }), id: heir(one.id) });
+    if (!block) return false;
+    inherits(one.id, block.id);
+  }
+  for (const [place, { id }] of blocks.entries())
+    if (chain[place]?.id !== heir(id) && !(await shift(heir(id), place))) return false;
+  for (const one of blocks) {
+    const now = find(one.id);
+    const block = now && (await refile(now, one.file));
+    if (!block || !(await become(block, one))) return false;
+  }
+  return true;
+}
+/** The way back to the board as it is now, in the scene that plays now. */
+const wayBack = (): Step => {
+  const [blocks, scene] = [chain.map(kept), rigState()?.stage?.scene ?? 0];
+  return async () => {
+    if (!(await visit(scene))) return;
+    const again = wayBack();
+    return (await restore(blocks)) ? again : undefined;
+  };
+};
+remember(wayBack);
 
 /** Has a block play another file of its tone. */
-export async function choose({ id, file: was }: Block, file: string) {
-  await doing(async () => (await act(() => rig.choose({ id, file }))) && asFile(id, was, file)).done;
-}
+export const choose = (block: Block, file: string) => add(block.kind, { replace: block.id }, file);
 
 /** Puts a block at another place among the others. */
-export async function move(id: number, to: number) {
-  const from = chain.findIndex((block) => block.id === id);
-  if (from === to || from < 0) return false;
-  const others = chain.map((block) => block.id).filter((other) => other !== id);
-  const go = (place: number) =>
-    inTurn(async () => {
-      const now = heir(id);
-      const there = after(others.slice(0, place), now);
-      if (!(await act(() => rig.move({ id: now, place: there })))) return false;
-      await until(rigState, () => chain[there]?.id === now);
-      return true;
-    });
-  const show = (place: number) => async () => {
-    if (!(await go(place))) return false;
-    setChosen(heir(id));
-    seek({ id: heir(id) });
-  };
-  return doing(async () => (await go(to)) && { back: show(from), again: show(to) }).done;
-}
+export const move = (id: number, to: number) =>
+  doing(async () => {
+    const from = chain.findIndex((block) => block.id === id);
+    return from >= 0 && from !== to && shift(id, to);
+  });
 
 /** What was copied, for this board or another one. */
 export const [copied, setCopied] = createSignal<{ block: Settled; title: string }>();
@@ -259,19 +233,12 @@ export function copy(block: Block) {
   setCopied({ block: kept(block), title: called(block) });
   say(`${called(block)} is copied.`);
 }
-async function another(block: Settled, place: number) {
-  await doing(async () => {
-    const twin = await put(block, () => ({ place }));
-    if (!twin) return;
-    setChosen(twin.id);
-    return asNew(twin.id);
-  }).done;
-}
+const another = (block: Settled, place: () => number) => doing(() => put(block, { place: place() }));
 export const paste = (place: number) => {
   const what = copied();
-  return what && another(what.block, place);
+  return what && another(what.block, () => place);
 };
-export const duplicate = (block: Block) => another(kept(block), chain.indexOf(block) + 1);
+export const duplicate = (block: Block) => another(kept(block), () => chain.indexOf(block) + 1);
 
 const sorted = "sorted the board";
 /** Whether somebody knows how to move and remove a block, because it was done. */
@@ -285,49 +252,26 @@ export function setKnown() {
 /** The blocks that are on their way off the board. */
 export const [going, setGoing] = createSignal<number[]>([]);
 
-/** Takes a block off the board, once that is ready for it, and tells whether the pedal did. */
-export async function drop(id: number, ready?: () => Promise<unknown>) {
+/** Takes a block off the board, and tells whether the pedal did. */
+export async function drop(id: number) {
   setGoing([...going(), id]);
-  await ready?.();
-  const go = async () => {
-    const done = await act(() => rig.remove({ id }));
-    if (done) await until(rigState, () => !chain.some((block) => block.id === id));
-    return done;
-  };
-  const mine = placing.then(go);
-  last = Promise.all([last, mine]);
-  const done = await mine;
+  const done = await act(() => rig.remove({ id }));
+  if (done) await until(rigState, () => !chain.some((block) => block.id === id));
   setGoing(going().filter((one) => one !== id));
   return done;
 }
 
-let newest: Step | undefined; // of those that removed a block
 export async function remove(block: Block) {
   if (going().includes(block.id)) return;
-  let those = before(block);
-  const was = kept(block);
   const title = called(block);
-  /** What is on its way back has its place among those before it. */
-  const ready = async () => {
-    await settled();
-    if (chain.some(({ id }) => id === block.id)) those = before(chain.find(({ id }) => id === block.id) ?? block);
-  };
-  const step = doing(
-    async () =>
-      (await drop(block.id, ready)) && {
-        back: async () => !!(await put(was, () => ({ place: after(those) }), block.id)),
-        again: () => drop(heir(block.id)),
-      },
-  );
-  newest = step;
-  // while one goes, no message offers to take back another one that went before it
-  const say = (text: string) => (newest === step || !newest || !waits(newest)) && waits(step) && told(text, step);
-  const late = setTimeout(() => say(`Removing ${title}…`), toast()?.step ? 0 : 300);
-  const done = await step.done;
+  setGoing([...going(), block.id]);
+  const late = setTimeout(() => say(`Removing ${title}…`), 300);
+  const step = await doing(() => drop(block.id));
   clearTimeout(late);
-  if (!done) return;
+  setGoing(going().filter((one) => one !== block.id));
+  if (!step) return;
   setKnown();
-  say(`${title} is off the board.`);
+  told(`${title} is off the board.`, step);
 }
 
 /** Shows a tone, over what led to it, or in place of that when a list beside it did. */

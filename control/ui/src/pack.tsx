@@ -1,12 +1,12 @@
 import { For, Show } from "solid-js";
 import { gears } from "./filters";
 import type { File } from "./gen/rig_pb";
+import { doing, forgetSteps } from "./history";
 import { Icon } from "./icons";
 import { Narrow } from "./narrow";
 import { bare, own, type Pack, parted } from "./packs";
 import { type Action, ask, name, PedalSheet, Row } from "./parts";
-import { until } from "./sorting";
-import { act, library, partWith, presetName, rig, rigState } from "./state";
+import { act, library, partWith, presetName, rig, rigState, until } from "./state";
 import { again, formats, lead, open, place, sort } from "./store";
 
 export const amount = (bytes: number) =>
@@ -51,7 +51,11 @@ function remove(title: string, files: File[]) {
 /** What can be done with a file. One of TONE3000 keeps the name that it has there. */
 function actions(file: File): Action[] {
   const title = bare(file.name);
-  const rename = (text: string) => act(() => rig.renameFile({ file, name: text + file.name.slice(title.length) }));
+  const rename = async (text: string) => {
+    const done = await doing(() => act(() => rig.renameFile({ file, name: text + file.name.slice(title.length) })));
+    if (done) forgetSteps(); // which know the board by the old name
+    return !!done;
+  };
   return [
     file.source
       ? { label: "Get it again", icon: "download", run: () => again(file) }

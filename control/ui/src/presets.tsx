@@ -2,18 +2,19 @@ import { createEffect, createMemo, createRoot, createSignal, For, on, onCleanup,
 import { severalScenes, stage } from "./feet";
 import { Strip } from "./gear";
 import type { RigState } from "./gen/rig_pb";
-import { forgetSteps } from "./history";
+import { doing, forgetSteps } from "./history";
 import { Icon } from "./icons";
 import { broad, byFinger, farewell, mouse, point, setTab, wide } from "./layers";
 import { face, faces } from "./look";
 import { type Action, Away, askOf, Missing, name, PedalSheet, Search } from "./parts";
 import { memorize, recall } from "./pedals";
 import { add } from "./scenes";
-import { createSorting, news, until } from "./sorting";
+import { createSorting } from "./sorting";
 import {
   act,
   library,
   linger,
+  news,
   parting,
   partNow,
   partWith,
@@ -24,6 +25,7 @@ import {
   say,
   settle,
   toast,
+  until,
 } from "./state";
 import { drop } from "./store";
 import { chain, limit } from "./turn";
@@ -123,14 +125,12 @@ export const load = (place: number) => instead("Load", `â€œ${presetName(place)}â
 async function clear() {
   await last; // it would only empty the board of before
   settle();
-  forgetSteps();
   leave(rigState()?.preset ?? -1);
-  for (const { id } of [...chain].reverse())
-    if (!(await drop(id))) {
-      leave();
-      return false;
-    }
-  return true;
+  const done = await doing(async () => {
+    for (const { id } of [...chain].reverse()) if (!(await drop(id))) return leave();
+    return true;
+  });
+  if (done) forgetSteps();
 }
 const begin = () =>
   instead("Begin", "a new board", () => {
@@ -192,7 +192,6 @@ createRoot(() =>
         if (another || state.preset !== from || (emptied && !state.changed)) leave();
       }
       if (!another) return;
-      forgetSteps();
       const [now, last] = [state.stage?.boards, before?.stage?.boards];
       if (now && last && now.unsaved > last.unsaved && (next() === undefined || played))
         offerBack(from === undefined ? now.preset : -1, now.preset);
