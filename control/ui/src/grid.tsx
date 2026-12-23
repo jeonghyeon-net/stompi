@@ -45,7 +45,8 @@ export function Grid(properties: { choose: (block: Block) => void; menu: (block:
         return next.width === last.width && next.height === last.height && next.line === last.line ? last : next;
       });
     measure();
-    createEffect(on(shared, measure, { defer: true }));
+    // before anything shows, once all around it has its new size
+    createEffect(on([shared, live], () => queueMicrotask(measure), { defer: true }));
     const watch = new ResizeObserver(measure);
     watch.observe(area);
     watch.observe(sample);

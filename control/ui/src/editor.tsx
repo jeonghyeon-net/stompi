@@ -60,7 +60,7 @@ function fit(page: HTMLElement) {
   const widths = [...page.querySelectorAll(".knob svg")].map((knob) => knob.clientWidth || Number.POSITIVE_INFINITY);
   const knob = Number.parseFloat(page.style.getPropertyValue("--knob"));
   page.style.setProperty("--knob", `${Math.min(knob, ...widths)}px`);
-  if (roomy()) [32, 24, 16, 10].some(fits("--pad"));
+  if (roomy()) [22, 16, 10].some(fits("--pad"));
   hint(page);
 }
 const widest = 1400; // points of the controls
