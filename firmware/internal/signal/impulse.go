@@ -75,7 +75,10 @@ func ReadImpulse(data []byte) ([][]float32, error) {
 	start = max(0, start-lead)
 	peak = 0
 	for c, samples := range channels {
-		samples = Resample(slices.Concat(before, samples[start:min(end, len(samples))]), float64(rate)/Rate)
+		if samples = samples[start:min(end, len(samples))]; len(before) > 0 {
+			samples = slices.Concat(before, samples)
+		}
+		samples = Resample(samples, float64(rate)/Rate)
 		for _, v := range samples {
 			peak = max(peak, v, -v)
 		}
