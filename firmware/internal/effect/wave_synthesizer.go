@@ -13,7 +13,7 @@ func init() {
 		Parameters: []Parameter{
 			switchKnob("wave", "Wave", 0, "square", "pulse", "fold"),
 			percentKnob("sub-octave", "Sub octave", 0, 55),
-			frequencyKnob("cutoff", "Cutoff", 60, 4000, 600),
+			frequencyKnob("cutoff", "Cutoff", 60, 4000, 300),
 			percentKnob("resonance", "Resonance", 0, 60),
 			{Name: "envelope", Title: "Envelope", Unit: "octaves", Min: -4, Max: 6, Default: 5},
 			timeKnob("attack", "Attack", 5, 2000, 10),
@@ -80,7 +80,7 @@ var strandPoles, strandGains = func() (poles [24]complex64, gains [24]complex64)
 }()
 
 func newWaveSynthesizer() *waveSynthesizer {
-	waveSynthesizer := &waveSynthesizer{mode: newCrossfade(0), follower: newFollower(), gesture: newGesture(), cutoff: signal.Smooth{Value: signal.Log2(600)}, subOctave: signal.Smooth{Value: 0.55},
+	waveSynthesizer := &waveSynthesizer{mode: newCrossfade(0), follower: newFollower(), gesture: newGesture(), cutoff: signal.Smooth{Value: signal.Log2(300)}, subOctave: signal.Smooth{Value: 0.55},
 		feedback: signal.Smooth{Value: 2.3}, amount: signal.Smooth{Value: 5}, hold: signal.Smooth{Value: 0.25}, wet: signal.Smooth{Value: 1}}
 	for i := range waveSynthesizer.sides {
 		side := &waveSynthesizer.sides[i]

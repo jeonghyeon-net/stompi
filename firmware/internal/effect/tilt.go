@@ -10,12 +10,12 @@ func init() {
 		About: "One knob from dark to bright",
 		New:   func() Block { return &tilt{} },
 		Parameters: []Parameter{
-			decibels("tilt", "Tilt", -12, 12, 8),
-			{Name: "pivot", Title: "Pivot", Unit: "Hz", Min: 100, Max: 5000, Default: 700, Log: true},
+			decibels("tilt", "Tilt", -11, 11, 8),
+			{Name: "pivot", Title: "Pivot", Unit: "Hz", Min: 100, Max: 5000, Default: 500, Log: true},
 			decibels("low", "Low shelf", -15, 15, 0),
 			decibels("high", "High shelf", -9, 9, 0),
 			decibels("air", "Air", 0, 18, 0),
-			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 6, Default: 0},
+			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 3, Default: 1.2},
 		}})
 }
 
@@ -34,11 +34,11 @@ func (t *tilt) Process(samples, knobs []float32, _ *Context) {
 	t.low.aim(signal.LowShelf, 130, flat, knobs[2])
 	t.high.aim(signal.HighShelf, 2500, flat, knobs[3])
 	t.air.aim(signal.HighShelf, 4000, 0.5, knobs[4])
-	middle := float32(600) // of what is heard once it leans that way
+	middle := float32(560) // of what is heard once it leans that way
 	if knobs[0] < 0 {
 		middle = 250
 	}
-	level := signal.Gain(knobs[5] - 0.85*leaned(knobs[0], knobs[1], middle) - 0.3*max(knobs[3], 0) - 0.26*knobs[4])
+	level := signal.Gain(knobs[5] + min(-0.75*leaned(knobs[0], knobs[1], middle), 6) - 0.25*max(knobs[2], 0) - 0.35*max(knobs[3], 0) - 0.3*knobs[4])
 	for i := range samples {
 		samples[i] = t.lean.process(samples[i]) * t.level.next(level)
 	}

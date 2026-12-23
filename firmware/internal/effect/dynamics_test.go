@@ -569,9 +569,9 @@ func TestGritKeepsTheLevel(t *testing.T) {
 // The tilt leaves its pivot alone and moves the ends apart.
 func TestTilt(t *testing.T) {
 	kind := Find("tilt")
-	lean := map[string]float32{"tilt": 10, "pivot": 700}
+	lean := map[string]float32{"tilt": 10, "pivot": 700, "level": 0}
 	pivot := equalizerGain(kind, 700, lean) // which moves a little, so that all of it stays as loud
-	if math.Abs(pivot) > 1.5 {
+	if math.Abs(pivot) > 2 {
 		t.Errorf("the pivot moves by %.2f dB", pivot)
 	}
 	for _, test := range []struct{ frequency, want float64 }{{30, -9.7}, {15000, 9.7}} {
