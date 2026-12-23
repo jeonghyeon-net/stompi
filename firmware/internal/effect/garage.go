@@ -19,7 +19,7 @@ var garageAmplifier = amplifierCircuit{
 		{gain: 3, low: 80, high: 4000, up: 1, down: 1.2, cathode: 0.2, below: 150},
 		{gain: 5, low: 110, high: 3000, up: 0.6, down: 1.6, cathode: 0.2, below: 150, charge: 8},
 	},
-	sag: 0.02, recover: 0.3, low: 50, high: 2600, resonance: 140, voice: [3]float32{-7.5, 10, -8.5}, middle: 1630, trim: -7.9,
+	sag: 0.02, recover: 0.3, low: 50, high: 2600, resonance: 140, voice: [3]float32{-7.5, 10, -8.5}, middle: 1630, trim: -6.0,
 	face: [4]amplifierBell{{92, 1.5, 10}, {510, 0.7, -8}, {1600, 1.5, 10}, {3800, 1.5, 5.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(50, 50, knobs[1])

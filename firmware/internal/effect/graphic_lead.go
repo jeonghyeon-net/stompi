@@ -31,7 +31,7 @@ var graphicLeadAmplifier = amplifierCircuit{
 		{gain: 2, low: 40, high: 9000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.006, recover: 0.06, low: 45, high: 2600, resonance: 85, voice: [3]float32{9, -10, -4}, middle: 580, trim: -21.1,
+	sag: 0.006, recover: 0.06, low: 45, high: 2600, resonance: 85, voice: [3]float32{9, -10, -4}, middle: 580, trim: -20.7,
 	face: [4]amplifierBell{{60, 0.8, -10}, {640, 0.5, -11}, {1800, 1.5, 4}, {3500, 1.5, 5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.Bell, 650, 0.7071, 10+0.08*(knobs[2]-45))

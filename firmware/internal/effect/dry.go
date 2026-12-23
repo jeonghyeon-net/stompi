@@ -23,7 +23,7 @@ var dryAmplifier = amplifierCircuit{
 		{gain: 4, low: 40, high: 12000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 47e3, 470e-12, 22e-9, 22e-9}, after: 3,
-	sag: 0.004, recover: 0.04, low: 50, high: 11500, resonance: 110, voice: [3]float32{2.5, 6, 0}, middle: 790, trim: -20.5,
+	sag: 0.004, recover: 0.04, low: 50, high: 11500, resonance: 110, voice: [3]float32{2.5, 6, 0}, middle: 790, trim: -19.9,
 	face: [4]amplifierBell{{88, 1.5, 6}, {380, 1.5, -2}, {1100, 1.5, 10}, {4700, 1.5, 8}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, 150, 0.7071, 0)
