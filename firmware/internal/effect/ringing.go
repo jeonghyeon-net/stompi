@@ -38,17 +38,16 @@ func (s *Slot) ring(left, right []float32, target float32, stereo bool, context 
 	if tail.rings = true; target == 1 {
 		tail.quiet, tail.long = 0, 0
 	}
-	open, step := float32(1), float32(1.0/fade)
-	if s.cut.Load() || s.away {
-		open = 0
-	} else if tail.long > endless {
-		open, step = 0, 1.0/sinking
-	}
+	open, step := tail.fades(s.cut.Load() || s.away)
+	last := s.last.Load()
 	var peak float32
 	for i := range left {
 		from = towards(from, target, 1.0/fade)
 		tail.level = towards(tail.level, open, step)
 		wet, dry := curve(tail.level), 1-curve(from)
+		if last {
+			dry = 0
+		}
 		if peak = max(peak, left[i], -left[i]); stereo {
 			peak = max(peak, right[i], -right[i])
 		}
@@ -58,11 +57,27 @@ func (s *Slot) ring(left, right []float32, target float32, stereo bool, context 
 	if s.level > 0 {
 		return
 	}
-	tail.long += len(left)
-	if tail.quiet += len(left); peak > faint {
-		tail.quiet = 0
+	tail.lasts(peak, len(left))
+}
+
+// fades returns where the level goes, and by how much for each frame.
+func (r *remains) fades(end bool) (level, step float32) {
+	if end {
+		return 0, 1.0 / fade
 	}
-	if tail.quiet > resting || tail.level == 0 {
-		tail.rings = false
+	if r.long > endless {
+		return 0, 1.0 / sinking
+	}
+	return 1, 1.0 / fade
+}
+
+// lasts counts frames with a peak, and ends once there is nothing more to hear.
+func (r *remains) lasts(peak float32, frames int) {
+	r.long += frames
+	if r.quiet += frames; peak > faint {
+		r.quiet = 0
+	}
+	if r.quiet > resting || r.level == 0 {
+		r.rings = false
 	}
 }

@@ -37,6 +37,8 @@ type Engine struct {
 	frame  int
 
 	crew             crew
+	spill            spill
+	leaves           int     // the slot from which on the chain rings on once another takes its place, or -1
 	level            float32 // of the chain, which dips while it is changed
 	wet, volume      float32 // follow the bypass and the mute
 	left, right, dry [MaxFrames]float32
@@ -55,7 +57,7 @@ type change struct {
 
 func NewEngine() *Engine {
 	looper := NewLooper()
-	engine := &Engine{Looper: looper, Knobs: NewSlot(0, Find("looper"), looper, true, nil), Clock: time.Now, born: time.Now(), level: 1, wet: 1, volume: 1, treadle: 1, gain: [2]signal.Smooth{{Value: 1}, {Value: 1}}}
+	engine := &Engine{Looper: looper, Knobs: NewSlot(0, Find("looper"), looper, true, nil), Clock: time.Now, born: time.Now(), leaves: -1, level: 1, wet: 1, volume: 1, treadle: 1, gain: [2]signal.Smooth{{Value: 1}, {Value: 1}}}
 	engine.SetTempo(120)
 	engine.SetGains(0, 0)
 	engine.SetVolume(1, 0)
@@ -140,15 +142,24 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 		case !changed && next.chain.slowest(e.crew.plan)-next.chain.slowest(plan) < block/5:
 		case e.level == 0:
 			if target = 0; e.crew.chain.part(next.chain) {
+				if e.leaves >= 0 {
+					e.spill.take(e.crew.chain, e.leaves, e.context)
+					e.leaves = -1
+				}
 				e.crew.take(next.chain, plan)
 				e.crew.cold = true
 				next.chain.come()
 			}
-		case changed && !next.dip && plan.stages == 1 && e.crew.stages <= 1 && !next.chain.heavy() && !e.crew.chain.widens(next.chain):
+		case changed && !next.dip && e.crew.loops() == next.chain.loops && plan.stages == 1 && e.crew.stages <= 1 && !next.chain.heavy() && !e.crew.chain.widens(next.chain):
 			next.chain.join()
 			e.crew.take(next.chain, plan)
 		default:
-			target = 0
+			if target = 0; e.level == 1 && next.chain.Follows && e.crew.chain != nil {
+				room := allowed - next.chain.slowest(plan)
+				if e.leaves = e.crew.chain.spills(e.crew.from[max(e.crew.stages, 1)-1], room); e.leaves >= 0 {
+					e.crew.chain.leave(e.leaves)
+				}
+			}
 		}
 	}
 	if e.crew.cold {
@@ -162,7 +173,10 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 			left[i] *= curve(level)
 		}
 	}
-	e.context.Tempo = math.Float32frombits(e.tempo.Load())
+	if e.leaves < 0 { // echoes that ring on stay as they were
+		e.context.Tempo = math.Float32frombits(e.tempo.Load())
+	}
+	rest := e.spill.pour(count, e.leaves >= 0)
 	stereo := e.crew.chain != nil && e.crew.process(left, right, &e.context)
 	if !stereo {
 		copy(right, left)
@@ -176,14 +190,21 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 		e.level = towards(e.level, target, step)
 		e.wet = towards(e.wet, wet, step)
 		chain, effects := curve(e.level), curve(e.wet)
-		for _, side := range [2][]float32{left, right} {
-			if v := side[i]; v != v || v > 1e4 || v < -1e4 {
-				side[i], fault = 0, true
+		if e.leaves >= 0 {
+			chain = 1 // the end of it hears nothing more
+		}
+		for s, side := range [2][]float32{left, right} {
+			v := chain*side[i] + rest[s][i]
+			if v != v || v > 1e4 || v < -1e4 {
+				v, fault = 0, true
 			}
-			side[i] = dry[i] + effects*(chain*side[i]-dry[i])
+			side[i] = dry[i] + effects*(v-dry[i])
 		}
 	}
-	if e.crew.chain == nil || !e.crew.chain.loops {
+	if e.crew.loops() {
+		e.Knobs.level = 0
+	} else { // the loop fades out here before a chain takes it along
+		e.Knobs.away = target == 0 && next.chain.loops
 		e.Knobs.process(left, right, true, &e.context)
 	}
 	e.Looper.addClick(left, right)
@@ -213,6 +234,7 @@ func (e *Engine) Run(frames []int32, listen func([]float32)) {
 		e.silent.Store(0)
 	}
 	if fault {
+		e.spill.stop()
 		e.faults.Add(1)
 	}
 }

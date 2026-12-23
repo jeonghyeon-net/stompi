@@ -46,7 +46,8 @@ type Slot struct {
 	gone       atomic.Bool
 	tail       remains
 	cut        atomic.Bool
-	listens    bool // while it is off
+	last       atomic.Bool // of a chain that goes: what comes in goes with it
+	listens    bool        // while it is off
 	context    Context
 	early      int  // frames until a block that is new has heard enough
 	apart      int  // frames until the sides are the same again for the twin
@@ -151,8 +152,12 @@ func (c *Chain) join() {
 // changed once it plays: a changed one takes its place, with the same slots
 // where they stay.
 type Chain struct {
-	Slots  []*Slot
+	Slots []*Slot
+	// Follows has the echoes of the chain before ring on beside this one.
+	Follows bool
+
 	loops  bool          // the looper of the pedal is in one of them
+	wide   bool          // the sound comes in with two sides
 	memory [][][]float32 // that the blocks of each slot go through all the time
 }
 
@@ -273,7 +278,7 @@ func (c *Chain) process(from, to int, left, right []float32, context *Context, t
 
 // stereo reports whether the sound is stereo before a slot.
 func (c *Chain) stereo(slot int) bool {
-	return slices.ContainsFunc(c.Slots[:slot], func(before *Slot) bool { return makesStereo(before.Block) })
+	return c.wide || slices.ContainsFunc(c.Slots[:slot], func(before *Slot) bool { return makesStereo(before.Block) })
 }
 
 func (s *Slot) process(left, right []float32, stereo bool, context *Context) {

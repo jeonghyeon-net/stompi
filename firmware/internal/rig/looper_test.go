@@ -506,3 +506,90 @@ func TestWatchLooper(t *testing.T) {
 	g.play(2, 0.1)
 	next(proto.LooperState_PLAYING)
 }
+
+// The echoes of a preset ring on over the next one, at the tempo that they had.
+func TestEchoesOverPresets(t *testing.T) {
+	context, ok := context.Background(), check(t)
+	rig, engine, _ := board(t, "level")
+	block := rig.state.Get().Chain[0]
+	ok(rig.Set(context, &proto.SetRequest{Id: block.Id, Value: -60}))
+	ok(rig.SetTempo(context, &proto.SetTempoRequest{Tempo: 200}))
+	ok(rig.Save(context, &proto.SaveRequest{Place: 1, Name: "Silent and fast"}))
+	ok(rig.Remove(context, &proto.BlockRequest{Id: block.Id}))
+	ok(rig.Add(context, &proto.AddRequest{Kind: "delay"}))
+	block = rig.state.Get().Chain[0]
+	ok(rig.Set(context, &proto.SetRequest{Id: block.Id, Param: 1, Value: 5})) // a beat
+	ok(rig.SetTempo(context, &proto.SetTempoRequest{Tempo: 120}))
+	ok(rig.Save(context, &proto.SaveRequest{Place: 0, Name: "Echoes"}))
+
+	run(engine, 750)
+	frames := make([]int32, 2*effect.Frames)
+	for i := range effect.Frames {
+		frames[2*i] = int32(0.5 * math.Sin(float64(i)*0.2) * (1 << 31))
+	}
+	engine.Run(frames, func([]float32) {})
+	run(engine, 10)
+	ok(rig.Load(context, &proto.PresetRequest{Place: 1}))
+	var loudest int32
+	at := 0
+	for i := range 1000 {
+		frames := make([]int32, 2*effect.Frames)
+		if engine.Run(frames, func([]float32) {}); slices.Max(frames) > loudest {
+			loudest, at = slices.Max(frames), i
+		}
+	}
+	// half a second after the stroke, less what went by since then
+	if seconds := float64(at*effect.Frames)/effect.Rate + 0.013; loudest < 1<<27 || math.Abs(seconds-0.5) > 0.01 {
+		t.Errorf("an echo of %.3f after %.3f s", float64(loudest)/(1<<31), seconds)
+	}
+}
+
+// A loop plays on without a click over the echoes of the preset before, wherever the looper
+// and the delay are in both.
+func TestLoopOverEchoes(t *testing.T) {
+	context, ok := context.Background(), check(t)
+	g := play(t)
+	boards := [][]string{{"looper", "delay"}, {"delay", "looper", "level"}, {"delay"}, {"level"}}
+	for place, kinds := range boards {
+		for _, block := range g.state.Get().Chain {
+			ok(g.Remove(context, &proto.BlockRequest{Id: block.Id}))
+		}
+		for at, kind := range kinds {
+			ok(g.Add(context, &proto.AddRequest{Kind: kind, Place: uint32(at)}))
+		}
+		ok(g.Save(context, &proto.SaveRequest{Place: uint32(place), Name: "Board"}))
+	}
+	g.send("usb", 0xb0, 112, 127)
+	g.play(1, 0.2)
+	g.send("usb", 0xb0, 112, 127)
+	jump := func(heard []float64) (most float64) {
+		for i := range heard[1:] {
+			most = max(most, math.Abs(heard[i+1]-heard[i]))
+		}
+		return most
+	}
+	for from := range boards {
+		for to := range boards {
+			ok(g.Load(context, &proto.PresetRequest{Place: uint32(from)}))
+			g.play(1, 0)
+			before := jump(g.pass(1, func(int) float64 { return 0 }))
+			ok(g.Load(context, &proto.PresetRequest{Place: uint32(to)}))
+			if after := jump(g.pass(1, func(int) float64 { return 0 })); after > 2*before {
+				t.Errorf("from %v to %v: a jump of %.4f, before %.4f", boards[from], boards[to], after, before)
+			}
+			if g.play(0.5, 0); g.loud[0] < 0.15 {
+				t.Errorf("from %v to %v: as loud as %.2f", boards[from], boards[to], g.loud[0])
+			}
+			g.is("after a preset", proto.LooperState_PLAYING)
+		}
+	}
+	before := jump(g.pass(1, func(int) float64 { return 0 }))
+	ok(g.Add(context, &proto.AddRequest{Kind: "looper"}))
+	if after := jump(g.pass(1, func(int) float64 { return 0 })); after > 2*before {
+		t.Errorf("as a looper comes to the board: a jump of %.4f, before %.4f", after, before)
+	}
+	ok(g.Remove(context, &proto.BlockRequest{Id: g.looper().ID}))
+	if after := jump(g.pass(1, func(int) float64 { return 0 })); after > 2*before {
+		t.Errorf("as it leaves the board: a jump of %.4f, before %.4f", after, before)
+	}
+}

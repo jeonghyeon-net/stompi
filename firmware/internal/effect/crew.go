@@ -240,6 +240,9 @@ const (
 	taken
 )
 
+// loops reports whether the looper of the pedal is in the chain that plays.
+func (c *crew) loops() bool { return c.chain != nil && c.chain.loops }
+
 // take makes a chain the one that plays. Unless everything that sounds goes on
 // as before, the sound must have been faded out.
 func (c *crew) take(chain *Chain, plan plan) {

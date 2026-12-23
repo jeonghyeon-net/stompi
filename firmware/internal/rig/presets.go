@@ -64,16 +64,17 @@ func (r *Rig) begin(next *prepared, place int, changed bool) {
 	if r.beat.runs(time.Now()) {
 		tempo = r.beat.tempo
 	}
-	r.engine.SetTempo(tempo)
 	r.boards++
 	r.forget()
 	if place >= 0 {
 		r.bank = place / r.count()
 		r.later.Put("preset", []byte{byte(place)})
 	}
+	next.chain.Follows = true
 	r.play(next.chain, true, func(state *proto.RigState) {
 		state.Chain, state.Tempo, state.Preset, state.Changed = next.blocks, tempo, int32(place), changed
 	})
+	r.engine.SetTempo(tempo) // after the chain, as the echoes of the one before keep theirs
 	r.hold()
 	r.lookAheadSoon()
 }
