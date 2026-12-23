@@ -86,7 +86,7 @@ No dropouts in any of these, not even with 12 A2 Full in the chain:
 
 - **Button**: press it to switch the effects on or off. Hold it for a second to pair a phone or a Bluetooth MIDI controller. It can work the looper instead: see its settings in the app.
 - **StomPi Control** on your phone: build the chain, turn the knobs, keep presets, find tones on TONE3000, and tune.
-- **MIDI controllers**, by USB, by Bluetooth or in the Pisound's MIDI input, also several at once: their switches load presets, turn blocks on and off or choose the scenes of a preset, and an expression pedal moves the wah or the volume. The usual ones work without any set-up. Control Change 64 taps the tempo, and MIDI clock sets it. Control Change 110 works the looper with one switch: press for the next step, twice to stop, hold to undo.
+- **MIDI controllers**, by USB, by Bluetooth or in the Pisound's MIDI input, also several at once: their switches load presets, turn blocks on and off or choose the scenes of a preset, and an expression pedal moves the wah or the volume. The usual ones work without any set-up. Control Change 64 taps the tempo, and MIDI clock sets it and keeps loops in time. Control Change 110 works the looper with one switch: press for the next step, twice to stop, hold to undo.
 
 ## Found a problem?
 

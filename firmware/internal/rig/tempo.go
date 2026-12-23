@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/midi"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/service"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -101,6 +102,41 @@ type beat struct {
 	source string
 	ticks  []time.Time
 	tempo  float32
+
+	at    int  // ticks since the start of the song
+	known bool // because it was told
+	plays bool
+}
+
+// hears takes the clock of the controller that began first. After a second without one it
+// may be another.
+func (c *beat) hears(source string, now time.Time) bool {
+	if n := len(c.ticks); n > 0 && now.Sub(c.ticks[n-1]) >= time.Second {
+		c.ticks = c.ticks[:0]
+	}
+	if len(c.ticks) == 0 && c.source != source {
+		c.source, c.known, c.plays = source, false, false
+	}
+	return c.source == source
+}
+
+// song starts, stops or goes on with the song that a controller plays, or goes elsewhere in it.
+func (r *Rig) song(source string, message midi.Message, now time.Time) {
+	c := &r.beat
+	if !c.hears(source, now) {
+		return
+	}
+	switch message.Status {
+	case 0xf2:
+		c.at, c.known = 6*(int(message.Data[0])|int(message.Data[1])<<7), true
+	case 0xfa:
+		c.at, c.known, c.plays = 0, true, true
+	case 0xfb:
+		c.plays = true
+	case 0xfc:
+		c.plays = false
+	}
+	r.engine.Follow(0, now, 0)
 }
 
 // runs says whether the clock sets the tempo.
@@ -113,16 +149,14 @@ func (c *beat) runs(now time.Time) bool {
 // once that goes another way. It is not a change of the board, which has a tempo of its own.
 func (r *Rig) tick(source string, now time.Time) {
 	c := &r.beat
-	if n := len(c.ticks); n > 0 && now.Sub(c.ticks[n-1]) >= time.Second {
-		c.ticks = c.ticks[:0]
-	}
-	if len(c.ticks) == 0 {
-		c.source = source
-	}
-	if source != c.source {
+	if !c.hears(source, now) {
 		return
 	}
 	c.ticks = append(c.ticks, now)
+	place := c.at
+	if c.plays {
+		c.at++
+	}
 	if len(c.ticks)%24 != 1 || len(c.ticks) == 1 {
 		return
 	}
@@ -131,6 +165,9 @@ func (r *Rig) tick(source string, now time.Time) {
 		c.ticks, all = c.ticks[len(c.ticks)-25:], last
 	} else if len(c.ticks) > 4*24 {
 		c.ticks = c.ticks[24:]
+	}
+	if c.plays && c.known {
+		r.engine.Follow(float64(place)/24, line(c.ticks, all), time.Duration(24*all*float64(time.Second)))
 	}
 	c.tempo = inRange(float32(math.Round(600/(24*all)) / 10))
 	if d := c.tempo - r.state.Get().Tempo; d > 0.15 || d < -0.15 {
@@ -148,4 +185,14 @@ func pace(ticks []time.Time) float64 {
 		below += from * from
 	}
 	return above / below
+}
+
+// line is when the last tick was due by that line.
+func line(ticks []time.Time, pace float64) time.Time {
+	var sum float64
+	for _, tick := range ticks {
+		sum += tick.Sub(ticks[0]).Seconds()
+	}
+	last := sum/float64(len(ticks)) + pace*float64(len(ticks)-1)/2
+	return ticks[0].Add(time.Duration(last * float64(time.Second)))
 }

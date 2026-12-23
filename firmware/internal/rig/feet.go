@@ -121,6 +121,10 @@ func (r *Rig) obey(arrival arrival) {
 		r.mu.Lock()
 		r.tick(arrival.source, arrival.at)
 		r.mu.Unlock()
+	case status == 0xf2 || status >= 0xfa && status <= 0xfc:
+		r.mu.Lock()
+		r.song(arrival.source, arrival.message, arrival.at)
+		r.mu.Unlock()
 	case status >= 0x80 && status < 0xe0:
 		err = r.follow(arrival)
 	}

@@ -98,10 +98,11 @@ const (
 type Looper struct {
 	Shared bool // it belongs to the pedal and not to a chain
 
-	settings atomic.Pointer[LooperSettings]
-	presses  presses
-	mutex    sync.Mutex // of shown, which the audio loop only tries to lock
-	shown    LooperState
+	settings  atomic.Pointer[LooperSettings]
+	presses   presses
+	conductor atomic.Pointer[conductor]
+	mutex     sync.Mutex // of shown, which the audio loop only tries to lock
+	shown     LooperState
 
 	tape    loopTape
 	input   [2][memory]float32
@@ -130,6 +131,8 @@ type Looper struct {
 	shift   int  // the start was late by this
 	then    LooperMode
 	closing bool             // the foot has ended it
+	timed   bool             // it began with a MIDI clock
+	offbeat float64          // and so far after a beat of it
 	led     bool             // the loop came in with what was before its start
 	lead    [2][fade]float32 // what came before the start
 
@@ -217,6 +220,9 @@ func (k *Looper) process(left, right, knobs []float32, context *Context) {
 	k.catchUp(context.Frame)
 	k.current, k.late, k.round = k.settings.Load(), context.Late, choice(knobs[5], 3)
 	k.beat = Rate * 60 / max(context.Tempo, 1)
+	if _, takes, ok := k.song(k.now); ok {
+		k.beat = float32(takes)
+	}
 	level, keep, speed := signal.Gain(knobs[1]), knobs[2]/100, 1-0.5*knobs[3]
 	if knobs[4] > 0.5 {
 		speed = -speed
@@ -304,6 +310,7 @@ func (k *Looper) catchUp(frame int) {
 // follow does what is due at this frame.
 func (k *Looper) follow() {
 	if k.mode == LooperCounting && k.now >= k.due {
+		k.begins(k.due)
 		k.mode, k.due = LooperRecording, 0
 		k.jumps++
 		if k.current.Bars > 0 {
@@ -366,8 +373,11 @@ func (k *Looper) next(speed float32) (heard [2]float32) {
 			return heard
 		}
 	}
-	if wrapped := k.speed > 0 && k.cell < before || k.speed < 0 && k.cell > before; wrapped && k.waits == StartCounted {
-		k.layer(k.now + 1)
+	if k.speed > 0 && k.cell < before || k.speed < 0 && k.cell > before {
+		k.align()
+		if k.waits == StartCounted {
+			k.layer(k.now + 1)
+		}
 	}
 	return heard
 }

@@ -192,7 +192,7 @@ func (k *Looper) begin(frame int) {
 	k.quit()
 	switch k.click.beat = math.MinInt; {
 	case k.current.Start == StartCounted && k.current.Count > 0:
-		k.mode, k.due = LooperCounting, k.now+k.frames(k.current.Count)
+		k.mode, k.due = LooperCounting, k.countIn()
 		k.origin, k.shift, k.taking = k.due+k.late, k.late, true
 	case k.current.Start == StartPlayed:
 		k.mode, k.ear.listens = LooperArmed, true
@@ -208,6 +208,7 @@ func (k *Looper) startRecording(frame, shift int) {
 	k.mode, k.origin, k.shift, k.taking = LooperRecording, frame, shift, true
 	k.ear.listens = false
 	k.jumps++
+	k.begins(frame - shift)
 	for t := frame; t < k.now; t++ {
 		k.record(t)
 	}
@@ -311,7 +312,7 @@ func (k *Looper) enter(late int) {
 	}
 }
 
-func (k *Looper) playFrom(late int) { k.playWith(late, false) }
+func (k *Looper) playFrom(late int) { k.playWith(late+k.behindSong(k.now-late), false) }
 
 // playWith plays from the start, or some frames on, and may overdub from there.
 func (k *Looper) playWith(late int, overdubs bool) {

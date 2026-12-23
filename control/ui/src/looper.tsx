@@ -125,8 +125,9 @@ export function Looping() {
   /** The beat of the count-in, and the bar. */
   const counted = () => {
     const { beats, count } = settings.now();
-    const beat = Math.floor((position() + count * bar()) / (state()?.beat || 1) + 0.001);
-    return { beat: (Math.max(0, beat) % beats) + 1, bar: Math.floor(Math.max(0, beat) / beats) + 1 };
+    // a count-in with a MIDI clock may begin before its first bar
+    const beat = Math.floor(position() / (state()?.beat || 1) + 0.001);
+    return { beat: (((beat % beats) + beats) % beats) + 1, bar: Math.max(1, Math.floor(beat / beats) + count + 1) };
   };
   const word = () => {
     if (!state()) return away().title;
@@ -183,7 +184,7 @@ export function Looping() {
   /** What of the ring is filled: the loop, or the bar while nobody knows how long it gets. */
   const part = () => {
     const { length = 0 } = state() ?? {};
-    if (mode() === Mode.COUNTING) return 1 + position() / (settings.now().count * bar() || 1);
+    if (mode() === Mode.COUNTING) return Math.max(0, 1 + position() / (settings.now().count * bar() || 1));
     if (mode() === Mode.RECORDING && !length) return (position() / (bar() || 2)) % 1 || 0;
     return length ? position() / length : 0;
   };
