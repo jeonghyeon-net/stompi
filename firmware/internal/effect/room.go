@@ -42,10 +42,12 @@ func (r *room) play(left, right, knobs []float32, _ *Context) {
 	r.walls.write(left, right, 0)
 	r.walls.play(early[0], early[1], func(at float32) float32 { return (0.2 + hard) * (1.1 - 0.8*at) })
 
-	damp := 250 * signal.Exp2(6*hard)
+	damp := 200 * signal.Exp2(6.5*hard)
 	r.tank.play(left, right, tuning{size: 0.35 + 0.65*size, decay: knobs[1], bass: 1, damp: damp,
 		depth: 0.0002 * Rate, rate: 0.5, blur: 0.0065 * knobs[4]})
-	near, far, pace := min(1, 2-knobs[3]/50), min(1, knobs[3]/50), smoothing(damp)
+	// near and hard walls are not to be louder, only nearer and harder
+	even := signal.Gain(4*(0.4-hard) - 14*max(0.3-size, 0))
+	near, far, pace := even*min(1, 2-knobs[3]/50), even*min(1, knobs[3]/50), smoothing(damp)
 	ramp(left, right, r.far, far)
 	ramp(early[0], early[1], r.near, near)
 	r.near, r.far = near, far

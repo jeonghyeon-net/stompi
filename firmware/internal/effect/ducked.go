@@ -3,9 +3,9 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("ducked-reverb", "Ducked Reverb", "A flood that jumps aside at every stroke and pours back in between", 1.5, newDucked,
+	registerSpace("ducked-reverb", "Ducked Reverb", "A flood that jumps aside at every stroke and pours back in between", -0.7, newDucked,
 		Parameter{Name: "amount", Title: "Duck", Unit: "dB", Max: 24, Default: 20},
-		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -40, Max: -6, Default: -18},
+		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -28, Max: -6, Default: -18},
 		Parameter{Name: "release", Title: "Return", Unit: "ms", Min: 60, Max: 3000, Default: 600, Log: true},
 		secondsKnob("decay", "Decay", 0.5, 12, 7),
 		percentKnob("damping", "Damping", 0, 10),
@@ -52,13 +52,16 @@ func (d *ducked) play(left, right, knobs []float32, _ *Context) {
 	if d.since < 0.03 {
 		over++
 	}
-	const hold = 0.25 // of its way back, before it moves
+	// a deep one also holds it down for longer, and lets it come back as a swell
+	// above where it was
+	deep := knobs[0] * knobs[0] / 576
+	hold := 0.15 + 0.85*deep // of its way back, before it moves
 	d.cut -= 1000 * (1 + hold) * seconds / knobs[2]
 	if over = min(over, 1); over > 0 {
 		d.cut = max(d.cut, over*(1+hold))
 	}
 	d.cut = max(d.cut, 0)
-	level := signal.Gain(-knobs[0] * min(d.cut, 1))
+	level := signal.Gain(6*deep - (knobs[0]+6*deep)*min(d.cut, 1))
 	level = d.level + min(seconds/0.004, 1)*(level-d.level)
 	ramp(left, right, d.level, level)
 	d.level = level

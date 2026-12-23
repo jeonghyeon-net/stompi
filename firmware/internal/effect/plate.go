@@ -18,6 +18,9 @@ func init() {
 // that it is heard from first.
 type plate struct {
 	level  float32
+	dense  float32 // its diffusion, from 0 to 1
+	near   float32 // levels of the first echoes and of all others
+	far    float32
 	first  *diffuser
 	halves [2]plateHalf
 	sweep  float32
@@ -69,7 +72,11 @@ func (s *plate) play(left, right, knobs []float32, _ *Context) {
 			samples[i] = s.soft[side]
 		}
 	}
-	s.first.play(left, right, 0.0082*knobs[2], knobs[0])
+	if s.near == 0 {
+		s.dense = knobs[2] / 100
+	}
+	s.dense += 0.06 * (knobs[2]/100 - s.dense)
+	s.first.play(left, right, 0.82*s.dense, knobs[0])
 	s.sweep = cycle(s.sweep, 0.9*float32(count)/Rate)
 	depth, damp := 2.4*moving(knobs[3]), smoothing(damping(1.3*knobs[1]))
 	loop := pass(Rate*0.36, knobs[0])
@@ -87,7 +94,7 @@ func (s *plate) play(left, right, knobs []float32, _ *Context) {
 		to := float32(size[0]) + depth*(1+signal.Sine(s.sweep+0.25*float32(i)))
 		half.moving.Read(old[:count], half.at-float32(count), to-float32(count))
 		half.at = to
-		blur, keep := 0.007*knobs[2], pass(float32(size[0]), knobs[0])
+		blur, keep := 0.7*s.dense, pass(float32(size[0]), knobs[0])
 		for j, v := range old[:count] {
 			v *= keep
 			w := samples[j] + blur*v
@@ -106,21 +113,33 @@ func (s *plate) play(left, right, knobs []float32, _ *Context) {
 			samples[j] = bright
 		}
 		half.bright = bright
-		half.still.Allpass(samples, size[2], 0.0055*knobs[2], pass(float32(size[2]), knobs[0]))
+		half.still.Allpass(samples, size[2], 0.55*s.dense, pass(float32(size[2]), knobs[0]))
 		half.last.Write(samples)
 	}
 	clear(left)
 	clear(right)
-	level := risen(s.level, 1.25*evened(loop), count)
-	s.level = level
+	var first [2][slab]float32
 	for i, samples := range [2][]float32{left, right} {
 		own, other, at := &s.halves[i], &s.halves[1-i], plateTaps[i]
 		for j, frames := range at {
-			line, gain := [4]*signal.Ring{own.long, own.last, other.long, other.last}[j/2], level
+			line, gain, heard := [4]*signal.Ring{own.long, own.last, other.long, other.last}[j/2], float32(1), samples
 			if j >= 4 {
-				gain = -level
+				gain = -1
 			}
-			line.Tap(samples, frames, gain)
+			if j%4 == 0 {
+				heard = first[i][:count]
+			}
+			line.Tap(heard, frames, gain)
 		}
+	}
+	s.level = risen(s.level, 1.25*evened(loop), count)
+	// with little diffusion only the first echo of each half is left, and rattles
+	near, far := s.level*(2-s.dense), s.level*s.dense
+	ramp(first[0][:count], first[1][:count], s.near, near)
+	ramp(left, right, s.far, far)
+	s.near, s.far = near, far
+	for i := range left {
+		left[i] += first[0][i]
+		right[i] += first[1][i]
 	}
 }

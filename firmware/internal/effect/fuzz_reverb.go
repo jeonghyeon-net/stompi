@@ -3,11 +3,11 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("fuzz-reverb", "Fuzz Reverb", "Your clean guitar in front of a burning wall of sound", -0.8, newFuzzReverb,
+	registerSpace("fuzz-reverb", "Fuzz Reverb", "Your clean guitar in front of a burning wall of sound", -1.4, newFuzzReverb,
 		Parameter{Name: "fuzz", Title: "Fuzz", Unit: "dB", Max: 44, Default: 34},
 		Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 500, Max: 9000, Default: 1900, Log: true},
 		percentKnob("scoop", "Scoop", 0, 45),
-		secondsKnob("decay", "Decay", 0.3, 14, 4),
+		secondsKnob("decay", "Decay", 0.3, 14, 7),
 		percentKnob("damping", "Damping", 0, 35),
 		percentKnob("modulation", "Modulation", 0, 40),
 		preDelayKnob(0), lowKnob(70), highKnob(12000, 5000), mixKnob(58))
@@ -39,10 +39,15 @@ func newFuzzReverb() space {
 	reverb := &fuzzReverb{first: newDiffuser(37), tank: newTank(40, 140), last: newDiffuser(23)}
 	for side := range reverb.fuzz {
 		reverb.fuzz[side] = newPreamplifier(0.25)
-		reverb.thin[side].Tune(160)
+		reverb.thin[side].Tune(80)
 		reverb.scoop[side].Tune(600, 0.4)
 	}
 	return reverb
+}
+
+// color is the weight of the wall.
+func (f *fuzzReverb) color() [2]signal.Curve {
+	return [2]signal.Curve{signal.LowShelf.At(200, 0.7, 7), {1}}
 }
 
 func (f *fuzzReverb) play(left, right, knobs []float32, _ *Context) {

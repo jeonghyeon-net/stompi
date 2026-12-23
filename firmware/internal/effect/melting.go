@@ -8,7 +8,7 @@ func init() {
 		secondsKnob("decay", "Decay", 1.2, 12, 5),
 		percentKnob("damping", "Damping", 0, 20),
 		percentKnob("diffusion", "Diffusion", 0, 80),
-		preDelayKnob(0), lowKnob(100), highKnob(12000, 7000), mixKnob(60))
+		preDelayKnob(0), lowKnob(100), highKnob(12000, 7000), mixKnob(64))
 }
 
 // melting is a hall in which nothing stays in tune: each time that the sound comes
@@ -20,6 +20,8 @@ type melting struct {
 	tank   *tank
 	voices [8]shimmerVoice
 	dull   [2]float32
+	near   float32 // levels of the note itself and of what melts
+	far    float32
 }
 
 func newMelting() space {
@@ -62,9 +64,15 @@ func (m *melting) play(left, right, knobs []float32, _ *Context) {
 	copy(early[0][:], left)
 	copy(early[1][:], right)
 	m.tank.write(left, right)
+	// with no diffusion the note itself stands in front of what melts
+	bare := 1 - knobs[3]/100
+	near, far := 0.22+0.6*bare, 1-0.6*bare
+	ramp(left, right, m.far, far)
+	ramp(early[0][:count], early[1][:count], m.near, near)
+	m.near, m.far = near, far
 	for i := range left {
-		left[i] += 0.3 * early[0][i]
-		right[i] += 0.3 * early[1][i]
+		left[i] += early[0][i]
+		right[i] += early[1][i]
 	}
 	m.last.play(left, right, 0.0085*knobs[3], knobs[1])
 }

@@ -143,7 +143,9 @@ func (s *spring) play(left, right, knobs []float32, _ *Context) {
 		s.tune(knobs[0], knobs[1], knobs[2])
 	}
 	drive := signal.Gain(knobs[4])
-	level := 0.0025 * signal.Gain(-0.75*knobs[4])
+	// a slack spring swings farther
+	slack := max(1-knobs[0]/50, 0)
+	level := 0.0025 * signal.Gain(-0.75*knobs[4]-6*slack*slack)
 	for i := range left {
 		left[i] = level * signal.Tanh(drive*0.5*(left[i]+right[i]))
 	}

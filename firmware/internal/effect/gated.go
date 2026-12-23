@@ -6,7 +6,7 @@ func init() {
 	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", 0, newGated,
 		Parameter{Name: "hold", Title: "Gate", Unit: "ms", Min: 60, Max: 1000, Default: 420, Log: true},
 		Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 25, Max: 1500, Default: 25, Log: true},
-		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -40, Max: -6, Default: -34},
+		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -36, Max: -16, Default: -34},
 		Parameter{Name: "shape", Title: "Fall to rise", Unit: "%", Min: -100, Max: 100},
 		percentKnob("damping", "Damping", 0, 15),
 		preDelayKnob(0), lowKnob(80), highKnob(12000, 12000), mixKnob(64))
@@ -21,12 +21,13 @@ type gated struct {
 	onsets  int
 	loud    float32
 	open    float32 // seconds since the last attack
+	part    float32 // of the time that the wall stays up
 	level   float32
 	soft    [2]float32
 }
 
 func newGated() space {
-	return &gated{first: newDiffuser(9), tank: newTank(11, 43), open: 1e6, strokes: newStrokes()}
+	return &gated{first: newDiffuser(9), tank: newTank(11, 43), open: 1e6, part: 1, strokes: newStrokes()}
 }
 
 // color is that of the big drums it was made for.
@@ -43,8 +44,10 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 		g.strokes.next(0.5 * (v + right[i]))
 	}
 	if g.open += seconds; g.strokes.onsets != g.onsets {
-		if g.onsets = g.strokes.onsets; g.loud > signal.Gain(knobs[2]) {
-			g.open = 0
+		g.onsets = g.strokes.onsets
+		if over := 6.0206*signal.Log2(g.loud+1e-9) - knobs[2]; over > 0 {
+			// a stroke that only just opens it does so for a shorter time
+			g.open, g.part = 0, min(0.35+over/20, 1)
 		}
 	}
 	soft := smoothing(damping(knobs[4]))
@@ -57,7 +60,7 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 	g.first.play(left, right, 0.7, 1.5)
 	g.tank.play(left, right, tuning{size: 1, decay: 1.5, bass: 1.2, damp: damping(knobs[4]), depth: 0.0003 * Rate, rate: 1, blur: 0.6})
 	level := float32(0)
-	if along := g.open / hold; along < 1 {
+	if along := g.open / (hold * g.part); along < 1 {
 		// what the tank loses meanwhile is made up for, so that a flat
 		// burst is flat
 		// as loud as a whole, however it falls or rises
@@ -71,10 +74,12 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 	}
 	level = g.level + min(speed, 1)*(level-g.level)
 	by := (level - g.level) / float32(len(left))
+	// a long wall is as loud as a short one, on the whole
+	most := gatedMost * signal.Exp2(-0.35*signal.Log2(hold/0.42))
 	for i := range left {
 		g.level += by
-		left[i] = gatedMost * signal.Tanh(g.level/gatedMost*left[i])
-		right[i] = gatedMost * signal.Tanh(g.level/gatedMost*right[i])
+		left[i] = most * signal.Tanh(g.level/gatedMost*left[i])
+		right[i] = most * signal.Tanh(g.level/gatedMost*right[i])
 	}
 	g.level = level
 }

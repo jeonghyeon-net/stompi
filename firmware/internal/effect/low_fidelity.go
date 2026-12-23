@@ -7,13 +7,13 @@ import (
 )
 
 func init() {
-	registerSpace("low-fidelity-reverb", "Low-Fidelity Reverb", "Grainy and dark, as from an old chip", -0.2, newLowFidelityReverb,
+	registerSpace("low-fidelity-reverb", "Low-Fidelity Reverb", "Grainy and dark, as from an old chip", 2.8, newLowFidelityReverb,
 		Parameter{Name: "clock", Title: "Clock", Unit: "Hz", Min: 2500, Max: 24000, Default: 6000, Log: true},
-		percentKnob("crush", "Crush", 0, 45),
+		percentKnob("crush", "Crush", 0, 60),
 		secondsKnob("decay", "Decay", 0.2, 12, 2.5),
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 50, Default: 14},
-		percentKnob("warble", "Warble", 0, 55),
-		lowKnob(300),
+		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 50, Default: 28},
+		percentKnob("warble", "Warble", 0, 75),
+		lowKnob(420),
 		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 400, Max: 8000, Default: 2600, Log: true},
 		mixKnob(62))
 }
@@ -24,6 +24,7 @@ func init() {
 // so that the grain fades with the sound.
 type lowFidelityReverb struct {
 	filter       [2]signal.StateVariable
+	thin         [2]signal.OnePole // before the drive
 	lines        [4]lowFidelityLine
 	smears       [2][2]lowFidelityLine
 	turns        [4]lowFidelityLine // smears in the loop
@@ -86,8 +87,10 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 	clock := knobs[0] * (1 + bend)
 	for i := range s.filter {
 		s.filter[i].Tune(0.4*clock, 0.707)
+		s.thin[i].Tune(20 + 24*knobs[3])
 	}
-	drive, level := signal.Gain(knobs[3]), signal.Gain(-0.75*knobs[3])
+	drive := signal.Gain(knobs[3])
+	level := root(0.15*drive) / drive * signal.Gain(1.5-0.136*knobs[3])
 	var gain [4]float32
 	for i, n := range lowFidelityLengths {
 		gain[i] = 0.5 * pass(float32(n+lowFidelityTurns[i])*Rate/knobs[0], knobs[2])
@@ -96,10 +99,13 @@ func (s *lowFidelityReverb) play(left, right, knobs []float32, _ *Context) {
 	// the loudness falls as the knob has it, whatever the tail does, so that
 	// no tail stays stuck on a step
 	s.loud *= pass(frames, knobs[2])
-	coarse, fall := signal.Exp2(0.04*knobs[1]-4), pass(Rate/clock, 0.3)
+	coarse, fall := signal.Exp2(0.5*sqrt(knobs[1])-5), pass(Rate/clock, 0.3)
 	for i := range left {
 		tone, _, _ := s.filter[0].Process(left[i])
 		b, _, _ := s.filter[1].Process(right[i])
+		// the harder it is driven, the more the small amplifier in it barks
+		_, tone = s.thin[0].Process(tone)
+		_, b = s.thin[1].Process(b)
 		if s.phase += clock / Rate; s.phase >= 1 {
 			s.phase--
 			s.was = s.is

@@ -34,7 +34,9 @@ type openPiano struct {
 	behind int // sixteens of modes that do not follow the knobs yet
 	board  *diffuser
 	tank   *tank
-	level  float32
+	level  float32 // of the board and of the strings behind it
+	rings  float32
+	wood   [2][2]signal.StateVariable
 }
 
 // swing is a partial of a string.
@@ -45,7 +47,7 @@ type swing struct {
 }
 
 func newOpenPiano() space {
-	piano := &openPiano{board: newDiffuser(19), tank: newTank(11, 47)}
+	piano := &openPiano{board: newDiffuser(19), tank: newTank(23, 97)}
 	chance := drift{seed: 17}
 	count := 0
 	// first the keynotes of all, then the next partials of those that have them in reach
@@ -103,8 +105,21 @@ func (p *openPiano) play(left, right, knobs []float32, _ *Context) {
 	for i := range left {
 		middle[i] = 0.5 * (left[i] + right[i])
 	}
-	p.tank.play(left, right, tuning{size: 1, decay: 0.45, bass: 1.3, damp: 3500, depth: 0.0002 * Rate, rate: 0.5, blur: 0.6})
-	board := 0.03 * knobs[3]
+	// the bigger the board, the longer and the woodier it knocks, and the more
+	// it stands in front of the strings
+	big := knobs[3] / 100
+	p.tank.play(left, right, tuning{size: 0.4 + 0.6*big, decay: 0.35 + 0.9*big, bass: 1.3, damp: 3500 - 2000*big, depth: 0.0002 * Rate, rate: 0.5, blur: 0.6})
+	for side, samples := range [2][]float32{left, right} {
+		wood := &p.wood[side]
+		wood[0].Tune(190-70*big, 3)
+		wood[1].Tune(520-190*big, 3)
+		for i, v := range samples {
+			_, low, _ := wood[0].Process(v)
+			_, high, _ := wood[1].Process(v)
+			samples[i] = v + big*(0.8*low+0.5*high)
+		}
+	}
+	board, strings := 3*big/root(3.2*big), 1/root(1.4*big)
 	ramp(left, right, p.level, board)
 	p.level = board
 
@@ -117,10 +132,15 @@ func (p *openPiano) play(left, right, knobs []float32, _ *Context) {
 		p.out[0][slowedOld+i] = 0.0025 * (four[0] + four[2] + 0.4*(four[1]+four[3]))
 		p.out[1][slowedOld+i] = 0.0025 * (four[1] - four[3] + 0.4*(four[2]-four[0]))
 	}
-	var strings [2][slab]float32
-	p.up(strings[0][:len(left)], strings[1][:len(left)], len(in))
+	var ringing [2][slab]float32
+	p.up(ringing[0][:len(left)], ringing[1][:len(left)], len(in))
+	if p.rings == 0 {
+		p.rings = strings
+	}
+	ramp(ringing[0][:len(left)], ringing[1][:len(left)], p.rings, strings)
+	p.rings = strings
 	for i := range left {
-		left[i] += strings[0][i]
-		right[i] += strings[1][i]
+		left[i] += ringing[0][i]
+		right[i] += ringing[1][i]
 	}
 }

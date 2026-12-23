@@ -169,7 +169,7 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 }
 
 func init() {
-	registerSpace("reverb", "Hall", "A long, warm concert hall", -5.6, newHall,
+	registerSpace("reverb", "Hall", "A long, warm concert hall", -5, newHall,
 		percentKnob("size", "Size", 0, 80),
 		// longer would still ring after the 30 s that a tail may take
 		secondsKnob("decay", "Decay", 0.3, 12, 6),
@@ -177,17 +177,24 @@ func init() {
 		percentKnob("damping", "Damping", 0, 12),
 		percentKnob("diffusion", "Diffusion", 0, 80),
 		percentKnob("modulation", "Modulation", 0, 50),
-		preDelayKnob(40), lowKnob(70), highKnob(7000, 6000), mixKnob(70))
+		preDelayKnob(40), lowKnob(70), highKnob(7000, 6000), mixKnob(74))
 }
 
 // A hall is long, warm and slow to build: its lines are long, its lows ring
-// on longest, and its lines move.
+// on longest, and its lines move. With bare walls it throws a few echoes that
+// can be counted, in front of its tail. The more they diffuse, the more of
+// those melt into the tail.
 type hall struct {
+	walls *crowd
 	first *diffuser
 	tank  *tank
+	near  float32 // levels of the walls and of the tail
+	far   float32
 }
 
-func newHall() space { return &hall{newDiffuser(47), newTank(38, 170)} }
+func newHall() space {
+	return &hall{walls: newCrowd(5, 0.36), first: newDiffuser(47), tank: newTank(38, 170)}
+}
 
 // color is the wood and the velvet of the hall.
 func (h *hall) color() [2]signal.Curve {
@@ -195,9 +202,23 @@ func (h *hall) color() [2]signal.Curve {
 }
 
 func (h *hall) play(left, right, knobs []float32, _ *Context) {
+	size, bare := knobs[0]/100, 1-knobs[4]/100
+	var first, second [slab]float32
+	early := [2][]float32{first[:len(left)], second[:len(left)]}
+	h.walls.turn((0.18 + 0.17*size) * Rate)
+	h.walls.write(left, right, 0)
+	h.walls.play(early[0], early[1], func(at float32) float32 { return 1 - 0.5*at })
 	h.first.play(left, right, 0.0075*knobs[4], knobs[1])
-	h.tank.play(left, right, tuning{size: 0.15 + 0.0085*knobs[0], decay: knobs[1], bass: knobs[2], damp: damping(knobs[3]),
+	h.tank.play(left, right, tuning{size: 0.15 + 0.85*size, decay: knobs[1], bass: knobs[2], damp: damping(knobs[3]),
 		depth: moving(knobs[5]), rate: 1, blur: 0.006 * knobs[4]})
+	near, far := 1.25*bare, 1-0.7*bare
+	ramp(left, right, h.far, far)
+	ramp(early[0], early[1], h.near, near)
+	h.near, h.far = near, far
+	for i := range left {
+		left[i] += early[0][i]
+		right[i] += early[1][i]
+	}
 }
 
 // damping returns the frequency above which a tail dies sooner, for a knob in
