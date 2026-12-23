@@ -2,11 +2,13 @@ package rig
 
 import (
 	"context"
+	"math"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/midi"
 )
 
@@ -399,4 +401,49 @@ func TestLearnBesidePedal(t *testing.T) {
 		t.Errorf("learned %v", last)
 	}
 	stop()
+}
+
+// The echoes of a scene ring on as they were in the next one, where their block is off and
+// its knobs are others.
+func TestSceneEchoes(t *testing.T) {
+	context, ok := context.Background(), check(t)
+	echoes := func(others bool) (out []int32) {
+		rig, engine, _ := board(t, "delay")
+		ok(rig.SetScenes(context, &proto.SetScenesRequest{Scenes: []*proto.SceneFrom{{}, {}}}))
+		set := func(name string, value float32) {
+			ok(rig.Set(context, &proto.SetRequest{Id: 1, Param: knobOf(rig, 1, name), Value: value, Reach: proto.Reach_ACTIVE}))
+		}
+		set("mix", 80)
+		set("time", 600)
+		set("feedback", 60)
+		ok(rig.Do(context, target(proto.Target_CHOOSE_SCENE, 1)))
+		ok(rig.Switch(context, &proto.SwitchRequest{Id: 1}))
+		if !others {
+			set("mix", 80)
+			set("time", 600)
+			set("feedback", 60)
+		}
+		ok(rig.Do(context, target(proto.Target_CHOOSE_SCENE, 0)))
+		play := func(seconds int, amplitude float64) (out []int32) {
+			for block := range seconds * effect.Rate / effect.Frames {
+				frames := make([]int32, 2*effect.Frames)
+				for i := range effect.Frames {
+					frames[2*i] = int32(amplitude * math.Sin(2*math.Pi*440*float64(block*effect.Frames+i)/effect.Rate) * (1 << 31))
+				}
+				engine.Run(frames, func([]float32) {})
+				out = append(out, frames...)
+			}
+			return out
+		}
+		play(2, 0.1)
+		rig.obey(message(controlChange, 108, 127))
+		return play(2, 0)
+	}
+	same, others := echoes(false), echoes(true)
+	if !slices.Equal(same, others) {
+		t.Error("the echoes follow the knobs of the next scene")
+	}
+	if loudest := slices.Max(same[len(same)/2:]); loudest < 1<<31/100 {
+		t.Errorf("after a second the echoes are at %v", float64(loudest)/(1<<31))
+	}
 }

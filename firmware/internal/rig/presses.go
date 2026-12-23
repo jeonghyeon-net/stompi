@@ -68,13 +68,18 @@ func (r *Rig) step(arrival arrival, target *proto.Target, down, holds bool) erro
 	return nil
 }
 
+// leaveScene has a switch know nothing more of the blocks and the scenes.
+func (p *press) leaveScene() {
+	p.targets = slices.DeleteFunc(slices.Clone(p.targets), func(target *proto.Target) bool {
+		return ofBlock(target) || target.Action == proto.Target_CHOOSE_SCENE
+	})
+}
+
 // letGo ends what a switch did while it was held. If another scene was chosen meanwhile,
 // that one says how the blocks and their knobs are.
 func (r *Rig) letGo(held press) error {
 	if held.chosen != r.chosen {
-		held.targets = slices.DeleteFunc(slices.Clone(held.targets), func(target *proto.Target) bool {
-			return ofBlock(target) || target.Action == proto.Target_CHOOSE_SCENE
-		})
+		held.leaveScene()
 	}
 	return r.act(held.deed, false)
 }
@@ -90,11 +95,7 @@ func (r *Rig) eachHeld(change func(*press)) {
 
 // forget has the switches that are held know nothing more of the preset that was there.
 func (r *Rig) forget() {
-	r.eachHeld(func(held *press) {
-		held.targets = slices.DeleteFunc(slices.Clone(held.targets), func(target *proto.Target) bool {
-			return ofBlock(target) || target.Action == proto.Target_CHOOSE_SCENE
-		})
-	})
+	r.eachHeld((*press).leaveScene)
 }
 
 // aLongPress is how long a foot stays on a switch to do more than press it.
