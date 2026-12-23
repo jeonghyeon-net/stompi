@@ -6,14 +6,14 @@ func init() {
 	register(&Kind{Name: "arpeggio", Title: "Arpeggio", Group: "pitch",
 		About: "Plays a chord from each note, in time",
 		New:   newArpeggio, Parameters: []Parameter{
-			switchKnob("chord", "Chord", 0, "octaves", "major", "minor seventh", "fourths", "fifths", "whole tones"),
+			switchKnob("chord", "Chord", 4, "octaves", "major", "minor seventh", "fourths", "fifths", "whole tones"),
 			switchKnob("pattern", "Pattern", 0, "up", "down", "up and down", "leaps", "random"),
 			switchKnob("range", "Octaves", 1, "1", "2", "3"),
 			sweepRate(1, 20, 8),
 			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 11},
-			percentKnob("gate", "Gate", 10, 75),
+			percentKnob("gate", "Gate", 10, 60),
 			percentKnob("glide", "Glide", 0, 0),
-			percentKnob("mix", "Mix", 0, 60),
+			percentKnob("mix", "Mix", 0, 85),
 		}})
 }
 

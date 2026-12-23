@@ -27,13 +27,13 @@ func TestOctaverHalves(t *testing.T) {
 		}
 	}
 	for _, frequency := range notes {
-		out := playWith(kind, kind.New(), guitar(1, frequency), 120, map[string]float32{"dry": -60, "tone": 4000})
+		out := playWith(kind, kind.New(), guitar(1, frequency), 120, map[string]float32{"dry": -60, "down2": -60, "tone": 4000})
 		check("alone", out[Rate/5:Rate*4/5], frequency)
 	}
 	// one note after another: each must lock again soon after it starts
 	for _, order := range [][]float64{notes, {329.6, 41.2, 246.9, 55, 196, 73.4, 146.8, 82.4, 110}} {
 		in := guitar(float64(len(order)), order...)
-		out := playWith(kind, kind.New(), in, 120, map[string]float32{"dry": -60, "tone": 4000})
+		out := playWith(kind, kind.New(), in, 120, map[string]float32{"dry": -60, "down2": -60, "tone": 4000})
 		for n, frequency := range order {
 			check("after another", out[n*Rate+Rate/5:n*Rate+Rate*4/5], frequency)
 		}

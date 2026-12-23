@@ -7,8 +7,8 @@ func init() {
 		About: "Your notes flow into each other and never start anew",
 		New:   newTheremin, Parameters: []Parameter{
 			switchKnob("octave", "Octave", 1, "down", "as played", "up"),
-			timeKnob("glide", "Glide", 10, 2000, 160),
-			percentKnob("vibrato", "Vibrato", 0, 33),
+			timeKnob("glide", "Glide", 10, 4000, 180),
+			percentKnob("vibrato", "Vibrato", 0, 45),
 			{Name: "rate", Title: "Vibrato rate", Unit: "Hz", Min: 2, Max: 10, Default: 5.5, Log: true},
 			percentKnob("voice", "Voice", 0, 70),
 			timeKnob("hand", "Volume hand", 5, 2000, 60),

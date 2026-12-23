@@ -14,7 +14,7 @@ func init() {
 			switchKnob("trill", "Trill", 1, "off", "octave", "major", "minor seventh", "fifths"),
 			Parameter{Name: "speed", Title: "Trill speed", Unit: "Hz", Min: 4, Max: 60, Default: 24, Log: true}.with("trill", 1, 2, 3, 4),
 			switchKnob("octave", "Octave", 1, "down", "as played", "up"),
-			timeKnob("decay", "Decay", 40, 4000, 700),
+			timeKnob("decay", "Decay", 40, 4000, 500),
 			percentKnob("slide", "Slide", 0, 0),
 			percentKnob("hit", "Noise hit", 0, 35),
 			percentKnob("dry", "Dry", 0, 0),
@@ -23,7 +23,7 @@ func init() {
 
 // trills are the semitones that a voice runs through, over and over, to feign the
 // chord that it cannot play.
-var trills = [...][]float32{{0}, {0, 12}, {0, 4, 7, 12}, {0, 3, 7, 10}, {0, 7, 12, 19}}
+var trills = [...][]float32{{0}, {0, 12}, {0, 4, 7, 12}, {0, 10, 15, 19}, {0, 7, 12, 19}}
 
 // gameConsole is the sound chip of an early console: a pulse, or a triangle in 16
 // stairs, whose pitch knows only semitones and whose volume only 16 steps, and a
@@ -77,7 +77,8 @@ func chipWave(kind int, phase, step float32) float32 {
 func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 	trill, octave := trills[choice(knobs[1], len(trills))], float32(choice(knobs[3], 3)-1)
 	fall := 1000 / (knobs[4] * Rate)
-	ring := 0.0004 * signal.Exp2(-knobs[6]/100) // of the noise, longer when it is louder
+	rest := 0.12 * signal.Exp2(0.44*signal.Log2(knobs[4]/40)) // what never falls
+	ring := 0.0004 * signal.Exp2(-knobs[6]/100)               // of the noise, longer when it is louder
 	slide := 1 / (1 + raised(knobs[5]/100)*0.25*Rate)
 	for i, in := range samples {
 		g.strokes.next(in)
@@ -103,7 +104,7 @@ func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 			g.most = max(g.most, level)
 			g.fall -= fall * g.fall
 			// the volume of the string, too, but in steps
-			volume := (0.45 + 0.55*g.fall) * raised(1-raised(1-min(level/g.most, 1)))
+			volume := (rest + (1-rest)*g.fall) * raised(1-raised(1-min(level/g.most, 1)))
 			g.volume = max(float32(int(15*volume+0.6)), 1) / 15 * signal.Exp2(0.7*signal.Log2(g.most/0.05))
 		} else {
 			g.volume = 0
@@ -125,7 +126,7 @@ func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {
 				g.noise = 1 - 2*float32(g.shift&1)
 			}
 			g.hit -= ring * g.hit
-			output += 0.0032 * knobs[6] * g.hit * g.noise
+			output += 0.009 * knobs[6] * g.hit * g.noise
 		}
 		output, _ = g.soft.Process(output)
 		samples[i] = g.dry.Next(knobs[7]/100)*in + output

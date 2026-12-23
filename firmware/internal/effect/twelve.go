@@ -1,16 +1,20 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "twelve", Title: "Twelve Strings", Group: "pitch",
 		About: "Turns six strings into twelve",
 		New:   newTwelve, Parameters: []Parameter{
-			percentKnob("octave", "Octave strings", 0, 35),
+			percentKnob("octave", "Octave strings", 0, 65),
 			percentKnob("unison", "Unison strings", 0, 45),
-			{Name: "detune", Title: "Detune", Unit: "cents", Max: 70, Default: 10},
-			{Name: "spread", Title: "Spread", Unit: "ms", Min: 1, Max: 50, Default: 9, Log: true},
-			percentKnob("bright", "Bright", 0, 50),
+			{Name: "detune", Title: "Detune", Unit: "cents", Max: 100, Default: 14},
+			{Name: "spread", Title: "Spread", Unit: "ms", Min: 1, Max: 90, Default: 14, Log: true},
+			percentKnob("bright", "Bright", 0, 65),
 		}})
 }
 
@@ -22,7 +26,8 @@ type twelve struct {
 	octave      pitchVoice
 	unison      pitchHead
 	split       signal.StateVariable
-	cut         signal.OnePole
+	cut, body   signal.OnePole
+	loud        signal.Envelope
 	line        *signal.Delay
 	late        float32
 	up, same    signal.Smooth
@@ -32,9 +37,11 @@ type twelve struct {
 
 func newTwelve() Block {
 	low := newChordTape()
-	twelve := &twelve{low: low, octave: newPitchVoice(&low), high: newPitchTape(), line: signal.NewDelay(Rate * 50 / 1000), late: Rate * 9 / 1000, drift: drift{seed: 7}}
+	twelve := &twelve{low: low, octave: newPitchVoice(&low), high: newPitchTape(), line: signal.NewDelay(Rate * 90 / 1000), late: Rate * 9 / 1000, drift: drift{seed: 7}}
 	twelve.split.Tune(350, 0.6)
-	twelve.cut.Tune(1500)
+	twelve.cut.Tune(1800)
+	twelve.body.Tune(200)
+	twelve.loud.Times(0.004, 0.15)
 	twelve.low.tune(2)
 	return twelve
 }
@@ -46,10 +53,15 @@ func (t *twelve) Process(samples, knobs []float32, _ *Context) {
 		t.low.write(low)
 		t.high.write(high)
 		y := 2.4*t.up.Next(knobs[0]/100)*t.octave.next(&t.low, ratio(12+cents/100)) +
-			1.8*t.same.Next(knobs[1]/100)*t.unison.next(&t.high, ratio(cents/100))
-		_, edge := t.cut.Process(y)
-		t.line.Write(y + (t.edge.Next(knobs[4]/25)-1)*edge)
+			2.7*t.same.Next(knobs[1]/100)*t.unison.next(&t.high, ratio(cents/100))
+		t.line.Write(y)
 		t.late += 0.0005 * (knobs[3]*Rate/1000 - t.late)
-		samples[i] = 0.72*in + t.line.Read(t.late)
+		y = 0.6*in + t.line.Read(t.late)
+		// thin and bright, and squeezed until it chimes
+		_, edge := t.cut.Process(y)
+		body, _ := t.body.Process(y)
+		y += (t.edge.Next(knobs[4]/25)-1)*edge - 0.6*body
+		squeeze := float32(math.Sqrt(float64(0.05 / max(t.loud.Next(y), 0.012))))
+		samples[i] = 1.1 * squeeze * y
 	}
 }

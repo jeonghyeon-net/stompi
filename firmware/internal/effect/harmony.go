@@ -1,18 +1,22 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "harmony", Title: "Harmony", Group: "pitch",
-		About: "Two more voices in your key",
+		About: "Two lead guitars sing along in your key",
 		New:   newHarmony, Parameters: []Parameter{
 			switchKnob("key", "Key", 0, "C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"),
 			switchKnob("scale", "Scale", 0, "major", "minor", "harmonic minor", "dorian", "mixolydian", "pentatonic", "blues"),
 			switchKnob("voice1", "First voice", 9, voicings...),
 			percentKnob("level1", "First level", 0, 75),
-			switchKnob("voice2", "Second voice", 4, voicings...),
-			percentKnob("level2", "Second level", 0, 45),
-			percentKnob("dry", "Dry", 0, 70),
+			switchKnob("voice2", "Second voice", 11, voicings...),
+			percentKnob("level2", "Second level", 0, 60),
+			percentKnob("dry", "Dry", 0, 35),
 		}})
 }
 
@@ -47,11 +51,16 @@ type harmony struct {
 	semitones [2]float32
 	level     [2]signal.Smooth
 	dry       signal.Smooth
+	loud      signal.Envelope
+	lead      signal.StateVariable
 }
 
 func newHarmony() Block {
 	tape := newChordTape()
-	return &harmony{tape: tape, voices: [2]pitchVoice{newPitchVoice(&tape), newPitchVoice(&tape)}, melody: newMelody(), note: 60}
+	harmony := &harmony{tape: tape, voices: [2]pitchVoice{newPitchVoice(&tape), newPitchVoice(&tape)}, melody: newMelody(), note: 60}
+	harmony.loud.Times(0.003, 0.15)
+	harmony.lead.Tune(1100, 0.8)
+	return harmony
 }
 
 // harmonize returns how many semitones a voice is from a note: always on the
@@ -91,11 +100,14 @@ func (h *harmony) Process(samples, knobs []float32, _ *Context) {
 				}
 			}
 		}
-		output := h.dry.Next(knobs[6]/90) * in
+		var output float32
 		for v := range h.voices {
 			h.semitones[v] += 0.004 * (target[v] - h.semitones[v])
-			output += h.level[v].Next(knobs[3+2*v]/110) * h.voices[v].next(&h.tape, ratio(h.semitones[v]))
+			output += h.level[v].Next(1.4*raised(knobs[3+2*v]/100)) * h.voices[v].next(&h.tape, ratio(h.semitones[v]))
 		}
-		samples[i] = output
+		// lead guitars push their mids, and hold a note that fades
+		_, band, _ := h.lead.Process(output)
+		hold := float32(math.Sqrt(float64(0.05 / max(h.loud.Next(in), 0.005))))
+		samples[i] = h.dry.Next(knobs[6]/70)*in + 1.6*hold*(0.5*output+0.9*band)
 	}
 }

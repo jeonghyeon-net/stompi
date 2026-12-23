@@ -7,13 +7,13 @@ func init() {
 		return Parameter{Name: name, Title: title, Unit: "dB", Min: silent, Max: 12, Default: normal}
 	}
 	register(&Kind{Name: "octaver", Title: "Octaver", Group: "pitch",
-		About: "One and two octaves down, for single notes",
+		About: "A growling bass one and two octaves under single notes",
 		New:   newOctaver, Parameters: []Parameter{
-			level("dry", "Dry", -3),
-			level("down", "One down", 2),
-			level("down2", "Two down", silent),
+			level("dry", "Dry", -12),
+			level("down", "One down", 0),
+			level("down2", "Two down", -6),
 			level("up", "One up", silent),
-			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 6000, Default: 900, Log: true},
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 6000, Default: 1200, Log: true},
 		}})
 }
 
@@ -47,7 +47,7 @@ type octaver struct {
 }
 
 func newOctaver() Block {
-	octaver := &octaver{toneFrequency: octaves(900), frequency: octaves(220)}
+	octaver := &octaver{toneFrequency: octaves(1200), frequency: octaves(220)}
 	octaver.rumble.Tune(25)
 	octaver.hiss.Tune(2000)
 	octaver.up.Tune(30)

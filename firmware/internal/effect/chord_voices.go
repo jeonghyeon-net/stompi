@@ -111,6 +111,23 @@ func newChordVoices() chordVoices {
 	return chord
 }
 
+// breath is how far the voices have come in since the last stroke, which takes most of
+// them away.
+type breath struct {
+	level, heard float32
+	onsets       int
+}
+
+func (s *breath) next(onsets int, attack float32) float32 {
+	if s.onsets != onsets {
+		s.onsets = onsets
+		s.level *= 0.25
+	}
+	s.level += min(3000/(attack*Rate), 1) * (1 - s.level)
+	s.heard += 0.004 * (s.level - s.heard)
+	return s.heard
+}
+
 // singer makes a sound of the voices, a frame at a time.
 type singer interface {
 	sing(chord *chordVoices) (left, right float32)

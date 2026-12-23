@@ -9,12 +9,12 @@ func init() {
 		Parameters: []Parameter{
 			switchKnob("wave", "Wave", 0, "saw", "square", "octaves"),
 			percentKnob("sub-octave", "Sub octave", 0, 50),
-			frequencyKnob("cutoff", "Cutoff", 160, 6000, 500),
-			percentKnob("resonance", "Resonance", 0, 30),
-			percentKnob("sweep", "Filter sweep", 0, 45),
+			frequencyKnob("cutoff", "Cutoff", 160, 6000, 650),
+			percentKnob("resonance", "Resonance", 0, 40),
+			percentKnob("sweep", "Filter sweep", 0, 60),
 			timeKnob("decay", "Sweep decay", 30, 4000, 600),
-			timeKnob("attack", "Attack", 5, 3000, 30),
-			timeKnob("release", "Release", 20, 6000, 350),
+			timeKnob("attack", "Attack", 5, 3000, 40),
+			timeKnob("release", "Release", 20, 12000, 500),
 			percentKnob("width", "Width", 0, 60),
 			percentKnob("dry", "Dry", 0, 0),
 		}})
@@ -32,10 +32,12 @@ type chordSynthesizer struct {
 	level            float32 // which makes up for the resonance
 	filter           signal.StateVariable
 	strokes          strokes
+	breath           breath
 	onsets           int
 	line             *signal.Delay
 	oscillator       signal.Oscillator
-	at               [2]slide
+	at               [4]slide
+	slow             signal.Oscillator
 	dry, width       slide
 	knobs            eased
 }
@@ -46,13 +48,13 @@ func newChordSynthesizer() *chordSynthesizer {
 
 // play is a wave of a voice.
 func (v *chordVoice) play(wave int) float32 {
-	part := v.part
-	y := v.wave.buzz(part)
-	switch above := v.wave.times(v.wave).buzz(part * part); wave {
+	part, octave := v.part, v.wave.times(v.wave)
+	y, above := v.wave.buzz(part), octave.buzz(part*part)
+	switch wave {
 	case 1:
-		return 1.2 * (y - part*above) // the overtones with odd numbers
+		return 1.4 * (y - part*above) // the overtones with odd numbers
 	case 2:
-		return 0.4*y + 1.2*above
+		return 0.2*y + 1.1*above + 0.9*octave.times(octave).buzz(part*part*part*part)
 	}
 	return y
 }
@@ -76,7 +78,7 @@ func (c *chordSynthesizer) sing(chord *chordVoices) (left, right float32) {
 		sum += voice.gain * (y + c.sub*voice.under.buzz(0.6))
 	}
 	low, _, _ := c.filter.Process(sum * chord.lift)
-	low = 0.46 * c.level * signal.Tanh(2*low)
+	low = 0.4 * c.level * signal.Tanh(2*low)
 	return low, low
 }
 
@@ -87,14 +89,17 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 	for len(left) > 0 {
 		count := min(len(left), span)
 		smoothed := c.knobs.span(knobs)
-		c.sub, c.cutoff = 1.6*smoothed[1]/100, signal.Log2(smoothed[2])
+		c.sub, c.cutoff = 4*raised(smoothed[1]/100), signal.Log2(smoothed[2])
 		resonance := smoothed[3] / 100
 		c.resonance, c.sweep, c.level = 0.6+7*raised(resonance), smoothed[4]/100, signal.Exp2(0.36-1.2*resonance)
 		phase := c.oscillator.Next(0.6 * float32(count))
-		for s := range c.at {
-			c.at[s].to(0.0035*Rate+0.0017*Rate*signal.Triangle(phase+0.5*float32(s)), count)
+		slow := c.slow.Next(0.37 * float32(count))
+		for s := range 2 {
+			side := 0.5 * float32(s)
+			c.at[s].to(0.0045*Rate+0.0032*Rate*signal.Sine(phase+side), count)
+			c.at[2+s].to(0.0095*Rate+0.0045*Rate*signal.Sine(slow+side), count)
 		}
-		c.dry.to(smoothed[9]/100, count)
+		c.dry.to(1.3*smoothed[9]/100, count)
 		c.width.to(smoothed[8]/100, count)
 		output := right[:count]
 		for i, a := range left[:count] {
@@ -104,11 +109,13 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 				c.onsets, c.open = c.strokes.onsets, 1
 			}
 			y, _ := c.chord.next(in, &touch, c)
+			y *= c.breath.next(c.strokes.onsets, knobs[6])
 			c.line.Write(y)
 			dry, width := c.dry.next(), c.width.next()
-			y *= 1 - 0.7*width
-			left[i] = dry*a + y + width*c.line.Read(c.at[0].next())
-			output[i] = dry*b + y + width*c.line.Read(c.at[1].next())
+			y *= 1 - 0.6*width
+			width *= 0.75
+			left[i] = dry*a + y + width*(c.line.Read(c.at[0].next())+c.line.Read(c.at[2].next()))
+			output[i] = dry*b + y + width*(c.line.Read(c.at[1].next())+c.line.Read(c.at[3].next()))
 		}
 		left, right = left[count:], right[count:]
 	}

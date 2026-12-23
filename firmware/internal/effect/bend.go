@@ -7,13 +7,13 @@ func init() {
 		return Parameter{Name: name, Title: title, Unit: "semitones", Min: -24, Max: 24, Default: normal}
 	}
 	register(&Kind{Name: "bend", Title: "Pitch Bend", Group: "pitch",
-		About: "Bends whole chords from heel to toe",
+		About: "Every pick swoops up an octave, chords and all",
 		New:   newBend, Parameters: []Parameter{
-			semitones("heel", "Heel", -3),
-			semitones("toe", "Toe", 0),
-			percentKnob("position", "Position", 0, 0).with("auto", 0).treadle(),
+			semitones("heel", "Heel", 0),
+			semitones("toe", "Toe", 12),
+			percentKnob("position", "Position", 0, 100).with("auto", 0).treadle(),
 			switchKnob("auto", "On each pick", 1, "stay", "heel to toe", "toe to heel", "there and back"),
-			Parameter{Name: "glide", Title: "Glide", Unit: "ms", Min: 20, Max: 1500, Default: 220, Log: true}.with("auto", 1, 2, 3),
+			Parameter{Name: "glide", Title: "Glide", Unit: "ms", Min: 20, Max: 1500, Default: 350, Log: true}.with("auto", 1, 2, 3),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }

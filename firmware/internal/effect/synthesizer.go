@@ -15,7 +15,7 @@ func init() {
 			percentKnob("sweep", "Filter sweep", 0, 60),
 			{Name: "decay", Title: "Sweep decay", Unit: "ms", Min: 30, Max: 3000, Default: 350, Log: true},
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 4, Max: 4000, Default: 5, Log: true},
-			{Name: "glide", Title: "Glide", Unit: "ms", Min: 2, Max: 1000, Default: 8, Log: true},
+			{Name: "glide", Title: "Glide", Unit: "ms", Min: 2, Max: 2500, Default: 12, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }

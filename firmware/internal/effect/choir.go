@@ -12,10 +12,10 @@ func init() {
 		New:   func() Block { return wide(newChoir()) },
 		Parameters: []Parameter{
 			switchKnob("vowel", "Vowel", 0, "A", "E", "I", "O", "U"),
-			percentKnob("low", "Low voices", 0, 45),
+			percentKnob("low", "Low voices", 0, 50),
 			percentKnob("high", "High voices", 0, 30),
-			timeKnob("attack", "Attack", 10, 3000, 160),
-			timeKnob("release", "Release", 30, 8000, 700),
+			timeKnob("attack", "Attack", 10, 3000, 180),
+			timeKnob("release", "Release", 30, 16000, 900),
 			percentKnob("crowd", "Crowd", 0, 55),
 			percentKnob("bright", "Brightness", 0, 45),
 			percentKnob("dry", "Dry", 0, 35),
@@ -27,6 +27,8 @@ func init() {
 // quite together. Low and high voices sing an octave below and above.
 type choir struct {
 	chord     chordVoices
+	strokes   strokes
+	breath    breath
 	low, high float32
 	bright    float32
 	mouth     [4]signal.StateVariable
@@ -47,7 +49,7 @@ type choir struct {
 }
 
 func newChoir() *choir {
-	choir := &choir{chord: newChordVoices(), lines: signal.NewDelay(Rate / 15)}
+	choir := &choir{chord: newChordVoices(), strokes: newStrokes(), lines: signal.NewDelay(Rate / 15)}
 	for i := range choir.singers {
 		singer := &choir.singers[i]
 		singer.sway.Phase, singer.slow.Phase = float32(i)/6, float32(i)*0.37
@@ -61,17 +63,19 @@ func newChoir() *choir {
 	return choir
 }
 
-// mouths are the resonances of vowels, those of talkBox and a fourth, in octaves
-// above 1 Hz.
-var mouths = func() (all [len(vowels)][4]float32) {
-	for v, vowel := range vowels {
+// mouths are the resonances of sung vowels, in octaves above 1 Hz, farther apart than
+// those of any one singer.
+var mouths = func() (all [5][4]float32) {
+	for v, vowel := range [5][4]float32{{870, 1300, 2900, 3700}, {450, 2000, 2800, 3600}, {290, 2500, 3200, 3900}, {460, 780, 2700, 3300}, {320, 620, 2300, 3100}} {
 		for i, frequency := range vowel {
-			all[v][i] = octaves(1.12 * frequency) // between men and women
+			all[v][i] = octaves(frequency)
 		}
-		all[v][3] = octaves(3500)
 	}
 	return all
 }()
+
+// vowelLevels make all vowels as loud as each other.
+var vowelLevels = [len(mouths)]float32{0.9, 0.81, 0.9, 0.82, 0.71}
 
 func (c *choir) sing(chord *chordVoices) (left, right float32) {
 	var throats float32
@@ -103,7 +107,7 @@ func (c *choir) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	for len(left) > 0 {
 		count := min(len(left), span)
 		smoothed := c.knobs.span(knobs)
-		c.low, c.high = 1.5*smoothed[1]/100, 2.5*smoothed[2]/100
+		c.low, c.high = 4*raised(smoothed[1]/100), 8*raised(smoothed[2]/100)
 		crowd := smoothed[5] / 100
 		// one throat is near, a crowd farther away and rounder
 		c.bright = turned(smoothed[6], 700, 8000) * signal.Exp2(0.55-crowd)
@@ -126,13 +130,17 @@ func (c *choir) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		alone := 1 - min(crowd*crowd/0.0036, 1)
 		// and more voices, or brighter ones, are not to be louder
 		even := signal.Exp2(1.08*(0.45-smoothed[6]/100)+0.35*(crowd-0.55)) / (0.86 + 0.09*c.high + 0.1*c.low)
-		c.level.to(0.69*even*(1-0.57*alone), count)
+		c.level.to(0.69*vowelLevels[choice(knobs[0], len(mouths))]*even*(1-0.57*alone), count)
 		c.dry.to(smoothed[7]/100, count)
 		output := right[:count]
 		for i, a := range left[:count] {
 			b := output[i]
-			y, chest := c.chord.next(0.5*(a+b), &touch, c)
-			c.lines.Write(c.level.next() * y)
+			in := 0.5 * (a + b)
+			c.strokes.next(in)
+			y, chest := c.chord.next(in, &touch, c)
+			rise := c.breath.next(c.strokes.onsets, knobs[3])
+			c.lines.Write(rise * c.level.next() * y)
+			chest *= rise
 			dry := c.dry.next()
 			a, b = dry*a+chest, dry*b+chest
 			for j := range c.singers {

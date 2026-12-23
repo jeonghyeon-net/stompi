@@ -14,13 +14,13 @@ func init() {
 		About: "Holds a chord while you play over it",
 		New:   newFreeze, Parameters: []Parameter{
 			switchKnob("hold", "Hold", 0, "each pick", "for ever", "let go"),
-			milliseconds("attack", "Attack", 50, 8000, 250).with("hold", 0, 1),
-			milliseconds("release", "Release", 20, 5000, 800).with("hold", 0),
+			milliseconds("attack", "Attack", 50, 8000, 150).with("hold", 0, 1),
+			milliseconds("release", "Release", 20, 10000, 800).with("hold", 0),
 			Parameter{Name: "decay", Title: "Decay", Unit: "s", Min: 0.5, Max: 15, Default: 12, Log: true}.with("hold", 0),
 			percentKnob("motion", "Motion", 0, 25).with("hold", 0, 1),
 			Parameter{Name: "tone", Title: "Tone", Unit: "Hz", Min: 100, Max: 5000, Default: 2500, Log: true}.with("hold", 0, 1),
-			percentKnob("pad", "Pad", 0, 50).with("hold", 0, 1),
-			percentKnob("dry", "Dry", 0, 80),
+			percentKnob("pad", "Pad", 0, 70).with("hold", 0, 1),
+			percentKnob("dry", "Dry", 0, 50),
 		}})
 }
 
@@ -61,7 +61,7 @@ type freeze struct {
 	found           int
 	taking          int // the frames since take began, or 0
 
-	layers   [3]layer
+	layers   [5]layer
 	taken    layer // waits until one of the layers is free
 	waiting  bool
 	pad, dry signal.Smooth

@@ -9,9 +9,9 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.5, 12, 4),
 			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 8},
-			percentKnob("chance", "Chance", 0, 55),
+			percentKnob("chance", "Chance", 0, 80),
 			switchKnob("what", "What", 0, "everything", "repeats", "octaves", "backwards", "tape stops"),
-			Parameter{Name: "pieces", Title: "Pieces", Min: 2, Max: 16, Default: 4, Log: true}.with("what", 0, 1, 2),
+			Parameter{Name: "pieces", Title: "Pieces", Min: 1, Max: 32, Default: 4, Log: true}.with("what", 0, 1, 2),
 			percentKnob("spread", "Spread", 0, 50),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
@@ -59,22 +59,30 @@ func newGlitch() *glitch {
 // is at the edges of its pieces.
 func (g *glitched) from() (ago, level float32) {
 	at, long := g.at, g.piece
+	into := at
 	switch g.what {
 	case backwards:
 		return 2*at + 1, 1
+	case repeated: // twice as quick in the second half
+		if half := 0.5 * g.length; at >= half {
+			into -= half
+			long *= 0.5
+		} else if long > half {
+			long = half
+		}
 	case stopping:
 		part := min(at/g.length, 1)
 		return 0.5*at*part + 1, 1 - part*part*part
 	case higher:
 		long *= 0.5
-	case lower:
-		// half as fast, it needs only half of the last step
-		return 0.5*g.length + 0.5*at + 1, 1
 	}
-	into := at - long*float32(int(at/long))
+	into -= long * float32(int(into/long))
 	level = curve(min(into, long-into, edge) / edge)
-	if g.what == higher {
+	switch g.what {
+	case higher:
 		return at + g.piece - 2*into + 1, level
+	case lower: // half as fast, it needs only half of the piece
+		return at + 0.5*g.piece - 0.5*into + 1, level
 	}
 	return at + g.piece - into + 1, level
 }
@@ -109,12 +117,8 @@ func (g *glitch) next(knobs []float32, length float32) glitched {
 	case 4:
 		next.what = stopping
 	}
-	pieces := knobs[4]
-	if g.dice.next() < 0 && pieces > 3 {
-		pieces *= 0.5
-	}
-	next.piece = max(length/float32(int(pieces+0.5)), 4*edge)
-	place := knobs[5] / 100 * g.dice.next()
+	next.piece = max(length/float32(int(knobs[4]+0.5)), 2*edge)
+	place := knobs[5] / 100 * min(max(1.6*g.dice.next(), -1), 1)
 	next.gain = [2]float32{min(1, 1-place), min(1, 1+place)}
 	return next
 }

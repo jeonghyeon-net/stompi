@@ -8,15 +8,15 @@ import (
 
 func init() {
 	register(&Kind{Name: "shifter", Title: "Pitch Shifter", Group: "pitch",
-		About: "Moves whole chords by up to two octaves",
+		About: "Turns your guitar into a baritone, or moves it by up to two octaves",
 		New:   newShifter, Parameters: []Parameter{
-			{Name: "shift", Title: "Shift", Unit: "semitones", Min: -24, Max: 24, Default: -2},
+			{Name: "shift", Title: "Shift", Unit: "semitones", Min: -24, Max: 24, Default: -7},
 			{Name: "fine", Title: "Fine", Unit: "cents", Min: -100, Max: 100},
 			percentKnob("mix", "Mix", 0, 100),
-			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 300, Max: 16000, Default: 16000, Log: true},
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 200, Max: 10000, Default: 10000, Log: true},
 			{Name: "delay", Title: "Delay", Unit: "ms", Max: 500},
-			{Name: "feedback", Title: "Feedback", Unit: "%", Max: 80},
-			{Name: "second", Title: "Second shift", Unit: "semitones", Min: -24, Max: 24, Default: 7},
+			{Name: "feedback", Title: "Feedback", Unit: "%", Max: 90},
+			{Name: "second", Title: "Second shift", Unit: "semitones", Min: -24, Max: 24, Default: 5},
 			percentKnob("level", "Second level", 0, 0),
 		}})
 }
@@ -39,6 +39,11 @@ type shifter struct {
 func newShifter() Block {
 	tape := newChordTape()
 	return &shifter{tape: tape, voices: [2]pitchVoice{newPitchVoice(&tape), newPitchVoice(&tape)}, line: signal.NewDelay(Rate/2 + MaxFrames)}
+}
+
+// works reports whether a knob does anything: the second shift is heard at a level only.
+func (*shifter) works(knob int, _ bool, knobs func(int) float32) bool {
+	return knob != 6 || knobs(7) > 0
 }
 
 func (s *shifter) Process(samples, knobs []float32, _ *Context) {

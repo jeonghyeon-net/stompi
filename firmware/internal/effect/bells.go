@@ -14,7 +14,7 @@ func init() {
 			switchKnob("sound", "Sound", 0, "electric piano", "bells", "wood", "glass"),
 			percentKnob("hardness", "Hardness", 0, 50),
 			timeKnob("decay", "Decay", 80, 6000, 1500),
-			percentKnob("sway", "Sway", 0, 35),
+			percentKnob("sway", "Sway", 0, 65),
 			{Name: "rate", Title: "Sway rate", Unit: "Hz", Min: 0.3, Max: 12, Default: 4.5, Log: true},
 			percentKnob("dry", "Dry", 0, 0),
 		}})
@@ -194,11 +194,11 @@ func (b *bells) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		count := min(len(left), span)
 		smoothed := b.knobs.span(knobs)
 		b.hardness = 0.1 + 1.6*smoothed[1]/100
-		b.level = 1 + 60/smoothed[2]
+		b.level = (1 + 60/smoothed[2]) * (1 + 0.6*smoothed[3]/100)
 		b.decay = [2]float32{1000 / (smoothed[2] * chordRate), 1000 / ((60 + 0.25*smoothed[2]) * chordRate)}
 		phase := b.oscillator.Next(smoothed[4] * float32(count))
 		for s := range b.sway {
-			b.sway[s].to(1-0.9*smoothed[3]/100*(0.5+0.5*signal.Sine(phase+0.5*float32(s))), count)
+			b.sway[s].to(1-0.95*smoothed[3]/100*(0.5+0.5*signal.Sine(phase+0.5*float32(s))), count)
 		}
 		b.dry.to(smoothed[5]/100, count)
 		output := right[:count]

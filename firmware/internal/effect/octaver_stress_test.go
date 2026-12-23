@@ -30,7 +30,7 @@ func TestOctaverEverySemitone(t *testing.T) {
 	wrong, all := 0, 0
 	for _, order := range orders {
 		all += len(order)
-		out := playWith(kind, kind.New(), guitar(float64(len(order)), order...), 120, map[string]float32{"dry": -60, "tone": 4000})
+		out := playWith(kind, kind.New(), guitar(float64(len(order)), order...), 120, map[string]float32{"dry": -60, "down2": -60, "tone": 4000})
 		for n, frequency := range order {
 			samples := out[n*Rate+Rate/5 : n*Rate+Rate*4/5]
 			if one, two := selfSimilarity(samples, int(math.Round(Rate/frequency))), selfSimilarity(samples, int(math.Round(2*Rate/frequency))); one > -0.5 || two < 0.8 {

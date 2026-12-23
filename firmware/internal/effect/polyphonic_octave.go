@@ -6,11 +6,11 @@ func init() {
 	register(&Kind{Name: "polyphonic-octave", Title: "Octave Organ", Group: "pitch",
 		About: "Octaves of whole chords, like an organ",
 		New:   newPolyphonicOctave, Parameters: []Parameter{
-			percentKnob("dry", "Dry", 0, 40),
+			percentKnob("dry", "Dry", 0, 15),
 			percentKnob("sub-octave", "One down", 0, 60),
-			percentKnob("up", "One up", 0, 50),
-			percentKnob("up2", "Two up", 0, 20),
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 2000, Default: 15, Log: true},
+			percentKnob("up", "One up", 0, 48),
+			percentKnob("up2", "Two up", 0, 45),
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 2000, Default: 60, Log: true},
 			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 200, Max: 5000, Default: 5000, Log: true},
 		}})
 }
@@ -45,7 +45,7 @@ func (o *polyphonicOctave) Process(samples, knobs []float32, _ *Context) {
 		o.tape.write(in)
 		var output float32
 		for v, ratio := range [3]float32{0.5, 2, 4} {
-			if level := o.levels[v].Next(knobs[1+v] / [3]float32{100, 68, 56}[v]); level > 0.001 {
+			if level := o.levels[v].Next(knobs[1+v] / [3]float32{80, 60, 56}[v]); level > 0.001 {
 				output += level * o.voices[v].next(&o.tape, ratio)
 			}
 		}

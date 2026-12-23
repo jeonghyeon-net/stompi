@@ -11,15 +11,15 @@ func init() {
 		About: "Your chords on a tone wheel organ",
 		New:   func() Block { return wide(newOrgan()) },
 		Parameters: []Parameter{
-			percentKnob("sub-octave", "Sub octave", 0, 75),
+			percentKnob("sub-octave", "Sub octave", 0, 60),
 			percentKnob("fifth", "Fifth", 0, 35),
-			percentKnob("unison", "Unison", 0, 90),
-			percentKnob("octave", "Octave", 0, 60),
+			percentKnob("unison", "Unison", 0, 70),
+			percentKnob("octave", "Octave", 0, 50),
 			percentKnob("twelfth", "Twelfth", 0, 35),
 			percentKnob("top", "Top", 0, 35),
-			percentKnob("percussion", "Percussion", 0, 50),
+			percentKnob("percussion", "Percussion", 0, 60),
 			percentKnob("chorus", "Chorus", 0, 60),
-			percentKnob("drive", "Drive", 0, 25),
+			percentKnob("drive", "Drive", 0, 35),
 			percentKnob("dry", "Dry", 0, 0),
 		}})
 }
@@ -36,6 +36,7 @@ type organ struct {
 	onsets  int
 	strike  float32
 	drive   float32
+	tube    signal.SoftClip
 	scanner signal.Oscillator
 	line    *signal.Delay
 	at      [2]slide
@@ -45,7 +46,7 @@ type organ struct {
 }
 
 func newOrgan() *organ {
-	return &organ{chord: newChordVoices(), strokes: newStrokes(), line: signal.NewDelay(Rate / 200)}
+	return &organ{chord: newChordVoices(), strokes: newStrokes(), tube: signal.SoftClip{Up: 1.3, Down: 0.8}, line: signal.NewDelay(Rate / 200)}
 }
 
 func (o *organ) sing(chord *chordVoices) (left, right float32) {
@@ -59,7 +60,9 @@ func (o *organ) sing(chord *chordVoices) (left, right float32) {
 		sum += voice.gain * (o.bars[0]*voice.under.sine + o.bars[1]*fifth.sine + voice.sing(&wheels))
 	}
 	sum *= 1.9 * chord.lift
-	sum = blend(sum, 0.2*signal.Tanh(10*sum), o.drive)
+	// the louder a tube is driven, the more it flattens what is loud
+	gain := 1.5 * signal.Exp2(5*o.drive)
+	sum = o.tube.Process(gain*sum) * 0.05 / signal.Tanh(0.05*gain)
 	return sum, sum
 }
 
@@ -72,12 +75,12 @@ func (o *organ) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		count := min(len(left), span)
 		smoothed := o.knobs.span(knobs)
 		bar := func(at int, level float32) float32 { return level * raised(smoothed[at]/100) }
-		o.bars = [2]float32{bar(0, 0.85), bar(1, 1.8)}
-		o.wheels = [8]float32{bar(2, 1), bar(3, 1), bar(4, 1.4), bar(5, 1), bar(5, 0.5), bar(5, 0.6), 0, bar(5, 0.8)}
+		o.bars = [2]float32{bar(0, 2.2), bar(1, 2.6)}
+		o.wheels = [8]float32{bar(2, 1.5), bar(3, 2), bar(4, 2), bar(5, 1), bar(5, 0.5), bar(5, 0.6), 0, bar(5, 0.8)}
 		o.drive = smoothed[8] / 100
 		phase := o.scanner.Next(6.9 * float32(count))
 		for s := range o.at {
-			o.at[s].to(2+0.0011*Rate*(0.5+0.5*signal.Triangle(phase+0.25*float32(s))), count)
+			o.at[s].to(2+(0.0008+0.0012*smoothed[7]/100)*Rate*(0.5+0.5*signal.Triangle(phase+0.25*float32(s))), count)
 		}
 		scanned := 0.55 * smoothed[7] / 100
 		o.mix.to(1-scanned, scanned, count)
@@ -87,7 +90,7 @@ func (o *organ) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			b := output[i]
 			in := 0.5 * (a + b)
 			if o.strokes.next(in); o.onsets != o.strokes.onsets {
-				o.onsets, o.strike = o.strokes.onsets, 3*raised(smoothed[6]/100)
+				o.onsets, o.strike = o.strokes.onsets, 8*raised(smoothed[6]/100)
 			}
 			y, _ := o.chord.next(in, &touch, o)
 			o.line.Write(y)
