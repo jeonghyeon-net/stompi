@@ -15,8 +15,8 @@ func init() {
 }
 
 // swelling fades every note in, as a bow or a hand on the volume does, so that
-// no pick is heard: from dark to bright, and on against the string as it dies. A pick is a level that rises quickly over what rang
-// before it.
+// no pick is heard: from dark to bright, and on against the string as it dies.
+// A pick is a level that rises quickly over what rang before it.
 type swelling struct {
 	peak, slow  float32 // the slow one in dB
 	rest        int     // frames until the next pick may come

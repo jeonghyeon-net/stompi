@@ -18,10 +18,9 @@ func init() {
 }
 
 // widener makes a wide sound of a mono one: a late copy, its phase stirred by
-// all-passes, goes to the left as it is and to the right upside down. It wanders a little, as a
-// second player does. Added up
-// to mono the two cancel and only the sound that came in is left. The lows
-// stay in the middle.
+// all-passes, goes to the left as it is and to the right upside down. It wanders a little,
+// as a second player does. Added up to mono the two cancel and only the sound
+// that came in is left. The lows stay in the middle.
 type widener struct {
 	line      *signal.Delay
 	stir      [4]signal.Allpass
