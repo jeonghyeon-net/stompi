@@ -445,20 +445,24 @@ export function PedalSheet(properties: ComponentProps<typeof Sheet> & { here?: b
   );
 }
 
+/** The pictures that did not come. They are asked for again once the internet is back. */
+const [lost, setLost] = createSignal<string[]>([]);
+addEventListener("online", () => setLost([]));
+
 /** A picture from the internet, or what stands for it without one. */
 export function Picture(properties: { of?: string | null; class: string; children: JSX.Element }) {
-  const [state, setState] = createSignal<"" | "shown" | "broken">("");
+  const [shown, setShown] = createSignal(false);
   return (
     <span class={properties.class}>
-      <Show when={properties.of && state() !== "broken"} fallback={properties.children}>
+      <Show when={properties.of && !lost().includes(properties.of)} fallback={properties.children}>
         <img
           src={properties.of ?? ""}
           alt=""
           loading="lazy"
           decoding="async"
-          class={state()}
-          onLoad={() => setState("shown")}
-          onError={() => setState("broken")}
+          classList={{ shown: shown() }}
+          onLoad={() => setShown(true)}
+          onError={() => setLost([...lost(), properties.of ?? ""])}
         />
       </Show>
     </span>
