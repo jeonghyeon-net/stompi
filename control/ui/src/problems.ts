@@ -22,10 +22,11 @@ const refusals: [RegExp, string][] = [
   [/no board to bring back/, "That board cannot be brought back any more."],
   [/^(?!Get ).*(activation|layer|model|channels|kernel)/, "The pedal cannot play this model. Choose another one."],
   // what TONE3000 answers when the pedal gets a tone
-  [/^40[13] /, "TONE3000 did not give this tone to the pedal. Try again, or sign out and in again."],
-  [/^404 /, "This tone is no longer on TONE3000."],
-  [/^429 /, "TONE3000 needs a rest. Wait a minute, and try again."],
-  [/^[45]\d\d /, "TONE3000 could not give this tone. Try again later."],
+  [/sign in to TONE3000 again/, "Sign in to TONE3000 again. The pedal needs it for this tone."],
+  [/too many requests to TONE3000/, "TONE3000 needs a rest. Try again in a few minutes."],
+  [/may keep it private/, "The creator of this tone does not share it any more. Choose another one."],
+  [/no longer on TONE3000/, "This tone is no longer on TONE3000."],
+  [/TONE3000 does not answer now/, "TONE3000 does not answer now. Try again in a few minutes."],
 ];
 
 /** What to tell the player: never what the program says. Of what nobody foresaw, that it did not work. */
