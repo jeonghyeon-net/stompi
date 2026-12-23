@@ -31,35 +31,45 @@
   position: absolute;
   top: 0;
   left: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+}
+
+.settled .tile {
   transition: transform var(--quick);
 }
 
-.tile .gear {
-  flex: none;
-  width: calc(100% - 8px);
-  height: var(--tall);
-  margin-top: var(--down); /* so that its jacks are on the cable */
+/* The gear and its name, as wide as they are */
+.hold {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--down) auto 0; /* so that its jacks are on the cable */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-/* As far as the longest gear of the row reaches */
+.hold .gear {
+  flex: none;
+  width: var(--wide);
+  height: var(--tall);
+}
+
+/* All names of a row stand on one line. */
 .rest {
   flex: none;
   height: var(--rest);
 }
 
 /* The one that is set below the board */
-.tile[aria-current="true"]::before {
+.tile[aria-current="true"] .hold::before {
   content: "";
   position: absolute;
-  inset: -4px 1px 2px;
+  inset: -6px;
   border: 1.5px solid var(--accent);
   border-radius: var(--radius);
 }
 
-.tile > .short,
+.hold > .short,
 .sample {
   font-size: var(--tiny);
   font-weight: 500;
@@ -67,15 +77,14 @@
 }
 
 /* Over the shadow of the gear, and never cut inside of a word. */
-.tile > .short {
+.hold > .short {
   position: relative;
-  max-width: calc(100% - 4px);
   margin-top: 6px;
   text-align: center;
   text-wrap: balance;
 }
 
-.tile > .big {
+.hold > .big {
   font-size: var(--body);
 }
 
@@ -89,8 +98,19 @@
   overflow: visible;
 }
 
-.tile.off > .short {
+.tile.off .short {
   color: var(--dim);
+}
+
+.hold > small {
+  position: absolute;
+  bottom: calc(100% - var(--tall) + 4px);
+  padding: 1px 8px;
+  border-radius: var(--round);
+  background: rgb(11 12 14 / 0.85);
+  color: var(--accent);
+  font-size: var(--tiny);
+  white-space: nowrap;
 }
 
 .tile.loose {
@@ -109,12 +129,12 @@
   inset: auto 0 0;
   z-index: 4;
   height: var(--dock);
-  padding-top: 16px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   gap: 10px;
-  border: 2px dashed var(--track);
+  outline: 2px dashed var(--track);
+  outline-offset: -12px;
   border-radius: var(--bend);
   background: var(--bar);
   color: var(--soft);
@@ -122,15 +142,15 @@
   font-weight: 600;
 }
 
-.bin.over {
-  border-color: var(--danger);
+.bin.aimed {
+  outline-color: var(--danger);
   background: #351a19;
   color: var(--danger);
 }
 
-/* On its way, while the pedal takes its time. */
+/* On its way, while the pedal takes its time: dark, so that the cable stays behind it. */
 .coming .gear {
-  opacity: 0.4;
+  filter: brightness(0.45);
 }
 
 /* Each block is a foot switch: a lamp under it says whether it is on. */
@@ -146,12 +166,12 @@
   background: var(--lamp-off);
 }
 
-.tile > .lamp {
+.hold > .lamp {
   position: relative;
   flex: none;
   margin-top: 4px;
 }
 
-.tile > .lamp + .short {
+.hold > .lamp + .short {
   margin-top: 2px;
 }

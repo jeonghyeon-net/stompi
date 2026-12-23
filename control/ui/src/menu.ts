@@ -1,8 +1,9 @@
 import type { Block } from "./gen/rig_pb";
+import { heir, note, quietly } from "./history";
 import { called } from "./look";
 import { response, responseReverb } from "./names";
 import type { Action } from "./parts";
-import { kind, say } from "./state";
+import { kind, told } from "./state";
 import { add, duplicate, kept, remove, setPicking } from "./store";
 import { chain, flip, turn } from "./turn";
 
@@ -25,9 +26,10 @@ export const blockMenu = (block: Block): Action[] => [
 
 function reset(block: Block) {
   const { values } = kept(block);
-  kind(block.kind)?.params.forEach(({ defaultValue }, index) => void turn(block, index, defaultValue));
-  say(`${called(block)} is back to its first settings.`, () =>
-    values.forEach((value, index) => void turn(block, index, value)),
+  quietly(() => kind(block.kind)?.params.forEach(({ defaultValue }, index) => void turn(block, index, defaultValue)));
+  told(
+    `${called(block)} is back to its first settings.`,
+    note(() => values.forEach((value, index) => void turn({ id: heir(block.id) }, index, value))),
   );
 }
 

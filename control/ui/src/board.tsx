@@ -7,8 +7,9 @@ import { Editor, Panel } from "./editor";
 import { Strip } from "./gear";
 import { type Block, BlockSchema } from "./gen/rig_pb";
 import { Grid } from "./grid";
+import { undoable } from "./history";
 import { Icon } from "./icons";
-import { broad, covering, layer, live, setLive, setTab, setTuning, stayAwake, tab, wide } from "./layers";
+import { broad, covering, layer, live, mouse, setLive, setTab, setTuning, stayAwake, tab, wide } from "./layers";
 import { cased } from "./look";
 import { blockMenu } from "./menu";
 import { starters } from "./names";
@@ -16,10 +17,23 @@ import { Away, PedalSheet } from "./parts";
 import { Bypassed, Levels, levels } from "./pedal";
 import { Picker } from "./picker";
 import { power, tooMuch } from "./power";
-import { near, playing, save, step } from "./presets";
+import { loading, near, next, playing, save, step } from "./presets";
 import { find } from "./search";
 import { act, presetName, rig, rigState, soundState, takeBack, throttle } from "./state";
-import { add, chosen, coming, duplicate, editing, picking, remove, setChosen, setEditing, setPicking } from "./store";
+import {
+  add,
+  chosen,
+  coming,
+  duplicate,
+  editing,
+  known,
+  move,
+  picking,
+  remove,
+  setChosen,
+  setEditing,
+  setPicking,
+} from "./store";
 import { chain, describe, flip, type Hold, limit } from "./turn";
 import "./board.css";
 
@@ -43,13 +57,14 @@ function keyboard(open: (block: Block) => void) {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     const block = chain[place()];
     const go = () => {
-      if (event.metaKey || event.ctrlKey) return { z: takeBack, s: save, d: block && (() => duplicate(block)) }[key];
+      if (event.metaKey || event.ctrlKey)
+        return { z: event.shiftKey ? undefined : takeBack, s: save, d: block && (() => duplicate(block)) }[key];
       // another button takes these for itself
       if (!block || target.closest("button:not(.tile), a")) return;
       const by = arrows[key];
       if (by && event.altKey) {
         const to = limit(place() + by, 0, chain.length - 1);
-        return () => to !== place() && act(() => rig.move({ id: block.id, place: to }));
+        return () => move(block.id, to);
       }
       if (by)
         return () => {
@@ -70,9 +85,7 @@ function keyboard(open: (block: Block) => void) {
   onCleanup(() => removeEventListener("keydown", press));
 }
 
-const sorted = "sorted the board";
 export function Board() {
-  const [known, setKnown] = createSignal(!!localStorage.getItem(sorted)); // how to move a block
   createEffect(
     on(
       () => chain.map((block) => block.id),
@@ -101,7 +114,7 @@ export function Board() {
   });
   return (
     <>
-      <section class="page board" classList={{ crowded: chain.length > 20 }}>
+      <section class="page board" classList={{ crowded: chain.length > 20, loading: loading() !== undefined }}>
         <Show when={live()}>
           <Playing />
         </Show>
@@ -120,17 +133,14 @@ export function Board() {
             <Live />
           </Show>
           <Show when={chain.length || coming()} fallback={<Empty />}>
-            <Grid
-              choose={choose}
-              menu={blockMenu}
-              moved={() => {
-                localStorage.setItem(sorted, "yes");
-                setKnown(true);
-              }}
-            />
+            <Grid choose={choose} menu={blockMenu} />
           </Show>
-          <Show when={live() || (chain.length > 0 && chain.length < 25)}>
-            <p class="hint">{!live() && !known() && chain.length > 1 && "Hold a block to move or remove it"}</p>
+          <Show when={live() || chain.length > 0 || coming()}>
+            <p class="hint">
+              {!live() &&
+                !known() &&
+                (mouse() ? "Drag to move, right click for more" : "Hold a block to move or remove it")}
+            </p>
           </Show>
           <Dock />
           <Show when={wide() && !live() && place() >= 0}>
@@ -171,13 +181,16 @@ export function Board() {
 }
 
 function Head() {
+  /** The one that is on its way has its name here at once. */
+  const at = () => next() ?? playing();
   const state = () => {
+    if (loading() !== undefined) return "Loading…";
     if (rigState()?.late && chain.length) return tooMuch;
-    const place = playing();
+    const place = at();
     const saved = place < 0 ? "Not saved yet" : `Preset ${place + 1}`;
     return [
       saved,
-      place >= 0 && rigState()?.changed && "edited",
+      next() === undefined && place >= 0 && rigState()?.changed && "edited",
       power() > 0.7 && `power ${Math.round(100 * power())}%`,
     ]
       .filter(Boolean)
@@ -193,18 +206,21 @@ function Head() {
         aria-expanded={broad() || !wide() ? undefined : tab() === "presets"}
         onClick={() => broad() || setTab(tab() === "board" ? "presets" : "board")}
       >
-        <h1 class="short" classList={{ long: presetName(playing()).length > 20 }}>
-          {presetName(playing())}
+        <h1 class="short" classList={{ long: presetName(at()).length > 20 }}>
+          {presetName(at())}
         </h1>
         <small class="short" classList={{ late: rigState()?.late && !!chain.length }}>
           {state()}
         </small>
       </Dynamic>
+      <button type="button" class="tool undo" aria-label="Undo" disabled={!undoable()} onClick={takeBack}>
+        <Icon name="undo" />
+      </button>
       <button
         type="button"
         class="pill save"
-        classList={{ lit: rigState()?.changed && !!chain.length }}
-        disabled={!chain.length}
+        classList={{ lit: next() === undefined && rigState()?.changed && !!chain.length }}
+        disabled={!chain.length || next() !== undefined}
         onClick={() => save()}
       >
         Save

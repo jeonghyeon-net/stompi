@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createRoot, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Strip } from "./gear";
+import { forgetSteps } from "./history";
 import { Icon } from "./icons";
 import { setTab } from "./layers";
 import { called, face, faces } from "./look";
@@ -61,18 +62,35 @@ createRoot(() =>
 const [saving, setSaving] = createSignal(false);
 export const save = () => setSaving(true);
 
+let own: number | undefined; // the place that the board was saved to: it is still the same board
+createRoot(() =>
+  createEffect(
+    on(
+      () => rigState()?.preset,
+      (now, before) => {
+        if (now === undefined || before === undefined || now === before) return now ?? before;
+        if (now !== own) forgetSteps();
+        own = undefined;
+        return now;
+      },
+    ),
+  ),
+);
+
 async function keep(place: number, text: string) {
   await partNow(); // it may be the place of the one that goes
+  if (place !== rigState()?.preset) own = place;
   const kept = await act(() => rig.save({ place, name: text }));
   if (kept) leave();
   return kept;
 }
 
-const [next, setNext] = createSignal<number>(); // on its way to the board
-const [loading, setLoading] = createSignal<number>(); // the same, when the pedal takes its time
+export const [next, setNext] = createSignal<number>(); // on its way to the board
+export const [loading, setLoading] = createSignal<number>(); // the same, when the pedal takes its time
 export const load = (place: number) =>
   instead("Load", `“${presetName(place)}”`, async () => {
     settle();
+    forgetSteps();
     setNext(place);
     setLoading();
     const late = setTimeout(() => next() === place && setLoading(place), 300);
@@ -89,6 +107,7 @@ export const load = (place: number) =>
 /** Takes everything off the board, for a sound of its own. */
 async function clear() {
   settle();
+  forgetSteps();
   leave(rigState()?.preset ?? -1);
   for (const { id } of [...chain].reverse())
     if (!(await drop(id))) {
@@ -140,6 +159,7 @@ export function step(by: 1 | -1, live: boolean) {
     offerBack(returning ?? chain.map((block) => ({ ...kept(block), title: called(block) })));
   } else if (lostBoard && lostBoard === toast()) linger();
   else settle();
+  forgetSteps();
   setWanted(to);
   jump(to);
 }
@@ -167,7 +187,7 @@ async function rebuild(blocks: Lost[]) {
   let place = 0;
   for (const block of blocks) {
     if (playing() >= 0) break;
-    if (await put(block, place)) place++;
+    if (await put(block, { place })) place++;
     else missing.push(block.title);
   }
   returning = undefined;

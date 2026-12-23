@@ -5,7 +5,7 @@ import { fitting, light } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { bound, PageOver, wide as roomy } from "./layers";
-import { called, face, Look, plays } from "./look";
+import { called, face, Look, plays, silent } from "./look";
 import { Curve, Faders, Loop, Microphone, Tone } from "./machines";
 import { blockMenu, moreMenu } from "./menu";
 import {
@@ -25,46 +25,40 @@ import { bare } from "./packs";
 import { Away, ask, forget } from "./parts";
 import { Bypassed } from "./pedal";
 import { holding } from "./sorting";
-import { act, kind, library, rig, rigState, soundState } from "./state";
-import { coming, duplicate, remove, setPicking } from "./store";
+import { kind, rigState, soundState } from "./state";
+import { choose, coming, duplicate, remove, setPicking } from "./store";
 import { chain, flip, type Hold, knob, limit, stepping, syncing, value } from "./turn";
 import "./editor.css";
 
 /** The sizes of knobs: the largest that fit are taken. A page that scrolls anyway does not have to save room. */
 const sizes = {
   page: { fitting: [96, 80, 72, 60, 56, 52], scrolling: 72 },
-  panel: { fitting: [156, 140, 126, 112, 96, 84, 72, 60, 52], scrolling: 72 },
+  panel: { fitting: [220, 200, 184, 168, 154, 140, 126, 112, 98, 84, 76, 68, 60, 52, 44, 40], scrolling: 52 },
 };
 
 const about = (block: Block) => kind(block.kind);
-/** Whether it plays a file, and has none. */
-const silent = (block: Block) => !!about(block)?.files && !!library() && !plays(block);
 
-/** Begins every block at its top, with knobs as large as there is room for. */
-function settle(page: () => HTMLElement, block: () => Block) {
-  const fit = () =>
-    requestAnimationFrame(() => {
-      const fits = (size: number) => {
-        page().style.setProperty("--knob", `${size}px`);
-        return page().scrollHeight <= page().clientHeight;
-      };
-      const { fitting, scrolling } = sizes[roomy() ? "panel" : "page"];
-      if (!fitting.some(fits)) fits(scrolling);
-    });
-  onMount(() => {
-    const watch = new ResizeObserver(fit);
-    watch.observe(page());
-    onCleanup(() => watch.disconnect());
-  });
-  createEffect(
-    on(
-      () => block().id,
-      () => {
-        page().scrollTop = 0;
-        fit();
-      },
-    ),
-  );
+/** Makes the knobs as large as there is room for, and then the ground of each. */
+function fit(page: HTMLElement) {
+  const fits = (name: string) => (size: number) => {
+    page.style.setProperty(name, `${size}px`);
+    return page.scrollHeight <= page.clientHeight;
+  };
+  const { fitting, scrolling } = sizes[roomy() ? "panel" : "page"];
+  page.style.removeProperty("--pad");
+  if (!fitting.some(fits("--knob"))) fits("--knob")(scrolling);
+  else if (roomy()) [40, 32, 24, 16, 10].some(fits("--pad"));
+  hint(page);
+}
+const widest = 1400; // points of the controls
+/** Shows whether there is more below. */
+const hint = (page: HTMLElement) =>
+  void page.classList.toggle("more", page.scrollHeight - page.clientHeight - page.scrollTop > 4);
+
+/** How many each line has, when none has more than there is room for: all are as full as each other. */
+function lines(count: number, most: number) {
+  const all = Math.ceil(count / Math.max(1, most));
+  return Array.from({ length: all }, (_, line) => Math.floor(count / all) + +(line < count % all));
 }
 
 /** The name of a block, and what can be done with it. Where there is room, words say what the signs mean. */
@@ -165,7 +159,7 @@ function Sound(properties: { block: Block }) {
             close={() => setListing(false)}
             choose={(file) => {
               setListing(false);
-              act(() => rig.choose({ id: properties.block.id, file: file.name }));
+              choose(properties.block, file.name);
             }}
           />
         )}
@@ -176,15 +170,10 @@ function Sound(properties: { block: Block }) {
 
 const loading = (block: Block) => coming()?.replace === block.id;
 
-/** The controls of the chosen block, under the board. */
+/** The controls of the chosen block, under the board, which shows its picture. */
 export function Panel(properties: { block: Block; there: (panel: HTMLElement) => void }) {
-  let page!: HTMLDivElement;
   let whole!: HTMLElement;
   onMount(() => properties.there(whole));
-  settle(
-    () => page,
-    () => properties.block,
-  );
   return (
     <section
       ref={whole}
@@ -193,9 +182,8 @@ export function Panel(properties: { block: Block; there: (panel: HTMLElement) =>
       style={{ "--light": light(properties.block.kind) }}
       aria-label={called(properties.block)}
     >
-      <Look block={properties.block} />
       <Named block={properties.block} />
-      <div class="sound" ref={page}>
+      <div class="sound" onScroll={(event) => hint(event.currentTarget)}>
         <Sound block={properties.block} />
       </div>
     </section>
@@ -204,12 +192,7 @@ export function Panel(properties: { block: Block; there: (panel: HTMLElement) =>
 
 /** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
 export function Editor(properties: { block: Block; close: () => void; choose: (id: number) => void }) {
-  let page!: HTMLElement;
   let strip!: HTMLDivElement;
-  settle(
-    () => page,
-    () => properties.block,
-  );
   createEffect(
     on(
       () => properties.block.id,
@@ -247,9 +230,6 @@ export function Editor(properties: { block: Block; close: () => void; choose: (i
           <Icon name="more" />
         </button>
       }
-      page={(main) => {
-        page = main;
-      }}
       foot={
         <footer>
           <div class="neighbors" ref={strip} style={{ "--cable": `${line().cable}px`, "--high": `${line().high}px` }}>
@@ -304,7 +284,7 @@ function Title(properties: { text: string }) {
     setFit(Math.min(1, name.getBoundingClientRect().width / (longest + 2)));
   };
   onMount(() => {
-    const watch = new ResizeObserver(() => requestAnimationFrame(measure));
+    const watch = new ResizeObserver(measure);
     watch.observe(name);
     onCleanup(() => watch.disconnect());
     createEffect(on(() => properties.text, measure));
@@ -371,8 +351,9 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     [],
     { equals: (before, after) => before.join() === after.join() },
   );
+  const words = (name: string) => isRow(kind.params[index(name)]);
   const wide = (name: string) =>
-    [foot[kind.name], ofSecond(parameters.delay)].includes(name) || isRow(kind.params[index(name)]);
+    name === foot[kind.name] || (name === ofSecond(parameters.delay) && !roomy()) || words(name);
   let all!: HTMLDivElement;
   /**
    * The controls, in groups. A row may change everything below it when only rows that stay are above it. When another
@@ -381,10 +362,15 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
    */
   const groups = createMemo<string[][]>((before) => {
     const [here, next] = [before.flat(), works()];
-    // a page that is scrolled does not jump
+    // a page that is scrolled does not jump: see release
     if (all?.closest("main")?.scrollTop) all.style.minHeight = `${all.offsetHeight}px`;
     const above = here.slice(0, here.indexOf(last) + 1);
-    if (!last || (above.length && above.every((name, place) => wide(name) && next[place] === name))) return [next];
+    if (
+      !last ||
+      (roomy() && !here.includes(last)) ||
+      (above.length && above.every((name, place) => wide(name) && next[place] === name))
+    )
+      return [next];
     const fresh = next.filter((name) => !here.includes(name));
     const knobs = fresh.filter((name) => !wide(name));
     const filled = before.map((group) =>
@@ -395,69 +381,84 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
   }, []);
 
   const machine = microphone || loop || curve || faders.length > 0;
-  const [room, setRoom] = createSignal(0);
-  const [low, setLow] = createSignal(false); // with room for one row, more or less
+  const [room, setRoom] = createSignal({ width: 0, height: 0 });
   onMount(() => {
     const page = all.parentElement as HTMLElement;
+    page.scrollTop = 0;
     const measure = () => {
-      setRoom(page.clientWidth);
-      setLow(page.clientHeight < 260);
+      const { paddingLeft, paddingBottom } = getComputedStyle(page);
+      const [side, under] = [paddingLeft, paddingBottom].map(Number.parseFloat);
+      setRoom({ width: Math.min(page.clientWidth - 2 * side, widest), height: page.clientHeight - under });
+      queueMicrotask(() => all.isConnected && fit(page)); // once all in it has its size, and before it shows
     };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(page);
     onCleanup(() => watch.disconnect());
+    /** Takes the room at the end back once the page is so far up that nothing would jump. */
+    const release = () => {
+      const { minHeight } = all.style;
+      if (!minHeight) return;
+      const at = page.scrollTop;
+      all.style.minHeight = "";
+      if (page.scrollHeight - page.clientHeight >= at) return;
+      all.style.minHeight = minHeight;
+      page.scrollTop = at;
+    };
+    page.addEventListener("scroll", release, { passive: true });
+    onCleanup(() => page.removeEventListener("scroll", release));
+    createEffect(on(spots, () => roomy() && page.scrollHeight > page.clientHeight && fit(page), { defer: true }));
   });
   /** Whether what it has besides knobs stands beside them. */
-  const split = () => roomy() && machine && (curve || works().length > 1) && room() > 700;
-  /** How many knobs a row has room for. */
-  const most = () => (roomy() ? limit(Math.floor((room() / (split() ? 2 : 1) + 8) / (low() ? 98 : 130)), 3, 8) : 3);
-  /** How many columns the rows of knobs have in common, whether they have one more or less. */
+  const split = () => roomy() && machine && (curve || works().length > 1) && room().width > 700;
+  const across = () => (split() ? (room().width - 16) * (loop ? 0.6 : 0.5) : room().width) + 8;
+  /** What stands in the first lines: the tone, and what is chosen from a few words. */
+  const firsts = (names: string[]) =>
+    roomy() ? lines(names.filter(words).length + +!!kind.files, Math.floor(across() / 225)) : [];
+  /** How many knobs a line has room for: where the page does not scroll, as many as make them largest. */
+  const most = () => {
+    if (!roomy()) return 3;
+    const count = Math.max(...groups().map((names) => names.filter((name) => !wide(name)).length), curve ? 3 : 0);
+    const taken = groups().reduce(
+      (sum, names) => sum + 76 * firsts(names).length,
+      split() ? (microphone ? 76 : 0) : microphone ? 312 : machine ? 200 : 0,
+    );
+    const size = (line: number) =>
+      Math.min(across() / line - 24, (room().height - taken) / Math.ceil(count / line) - 76, 220);
+    const tries = Array.from({ length: count }, (_, index) => count - index).filter((line) => across() / line > 84);
+    return tries.reduce((best, line) => (size(line) > 1.05 * size(best) ? line : best), tries[0] ?? 3);
+  };
+  const cells = (names: string[]) => lines(names.filter((name) => !wide(name)).length, most());
+  /** How many columns the lines have in common, whether they have one more or less. */
   const columns = createMemo(() => {
-    const counts = groups().map((names) => names.filter((name) => !wide(name)).length);
-    const common = (one: number, other: number) => {
-      const [high, low] = [Math.max(one, other), Math.min(one, other)];
-      return Array.from({ length: low }, (_, index) => high * (index + 1)).find((sum) => sum % low === 0) ?? high;
-    };
-    return counts.filter(Boolean).reduce((sum, count) => {
-      const lines = Math.ceil(count / most());
-      const least = Math.floor(count / lines);
-      return common(sum, count % lines ? common(least, least + 1) : least);
-    }, 12);
+    const common = (one: number, other: number): number => (other ? common(other, one % other) : one);
+    return groups()
+      .flatMap((names) => [...cells(names), ...firsts(names)])
+      .reduce((all, count) => (all * count) / common(all, count), 12);
   });
-  /** How many the fullest row has. One that takes a whole row wants some room. */
+  /** How many the fullest line has. One that takes a whole line wants some room. */
   const full = () =>
-    Math.max(
-      kind.files ? 3 : 2,
-      machine ? 4 : 0,
-      ...groups().map((names) => {
-        const count = names.filter((name) => !wide(name)).length;
-        return Math.ceil(count / Math.ceil(count / most()) || 0);
+    Math.max(machine ? 5 : kind.files ? 4 : 2, ...groups().flatMap(cells), ...groups().flatMap(firsts));
+  /** Where each stands: how many of the columns it takes, and whether it has no other beside it. */
+  const spots = createMemo(() => {
+    const spans = (counts: number[]) => counts.flatMap((count) => Array<number>(count).fill(columns() / count));
+    return new Map(
+      groups().flatMap((names) => {
+        const rows = names.filter(wide);
+        const knobs = names.filter((name) => !wide(name));
+        // those before the first knob choose what the others are. Where there is room, all of them stand above
+        const top = rows.filter((name) => (roomy() ? words(name) : names.indexOf(name) < names.indexOf(knobs[0])));
+        const above = roomy() ? spans(firsts(names)).slice(+!!kind.files) : [];
+        const row = (name: string, place: number) => [name, { span: above[place] ?? columns(), alone: true }] as const;
+        const wides = spans(cells(names));
+        return [
+          ...top.map(row),
+          ...knobs.map((name, place) => [name, { span: wides[place], alone: knobs.length === 1 }] as const),
+          ...rows.filter((name) => !top.includes(name)).map((name) => row(name, above.length)),
+        ];
       }),
     );
-  /** Where each stands: how many of the columns it takes, and whether it has no other beside it. */
-  const spots = createMemo(
-    () =>
-      new Map(
-        groups().flatMap((names) => {
-          const first = names.findIndex((name) => !wide(name));
-          const cells = names.filter((name) => !wide(name));
-          const rows = names.filter(wide);
-          const top = rows.filter((name) => names.indexOf(name) < first);
-          // the lines are as full as each other, so that no place is empty
-          const lines = Math.ceil(cells.length / most());
-          const [least, more] = [Math.floor(cells.length / lines), cells.length % lines];
-          const across = (place: number) => columns() / (place < more * (least + 1) ? least + 1 : least);
-          const alone = cells.length === 1;
-          const row = (name: string) => [name, { span: columns(), alone: true }] as const;
-          return [
-            ...top.map(row),
-            ...cells.map((name, place) => [name, { span: across(place), alone }] as const),
-            ...rows.filter((name) => !top.includes(name)).map(row),
-          ];
-        }),
-      ),
-  );
+  });
   /** What a band of the parametric equalizer has. */
   const ofBand = createMemo(() => {
     const { frequency, gain, width } = bands[band()];
@@ -478,9 +479,16 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     );
   };
   return (
-    <div class="controls" classList={{ split: split() }} style={{ "--columns": columns(), "--full": full() }} ref={all}>
+    <div
+      class="controls"
+      classList={{ split: split(), filled: machine && !split(), cabinets: microphone }}
+      style={{ "--columns": columns(), "--half": columns() / 2, "--full": full(), "--beside": `${across() - 8}px` }}
+      ref={all}
+    >
       <Show when={kind.files}>
-        <Tone block={properties.block} list={() => properties.list()} />
+        <div class="slot" style={{ "grid-column": `span ${columns() / (firsts(works())[0] ?? 1)}` }}>
+          <Tone block={properties.block} list={() => properties.list()} />
+        </div>
       </Show>
       <div class="machine">
         <Show when={microphone}>

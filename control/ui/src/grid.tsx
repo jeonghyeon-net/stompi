@@ -1,97 +1,109 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createComputed, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
-import { type Face, fitting, Gear } from "./gear";
+import { type Face, front, Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { bound, live, wide } from "./layers";
-import { appearance, called, face, Look } from "./look";
+import { appearance, called, face, Look, silent, titled } from "./look";
 import { type Action, ask, Menu } from "./parts";
 import { createSorting, news } from "./sorting";
-import { act, rig, rigState } from "./state";
-import { chosen, coming, going, remove } from "./store";
+import { rigState } from "./state";
+import { chosen, coming, going, move, remove, setChosen, setKnown } from "./store";
 import { chain, limit } from "./turn";
 import "./grid.css";
 
 const touch = 44;
 const usual = 1.2; // times as high as wide is most of the gear
-const smallest = 13; // points of a line of the smallest text
-const chrome = 290; // points that the bars above and below the gear take, more or less
 const largest = 380; // points that the gear is high
-const margin = 12; // around the chain
+const legible = 30; // points of gear that make room for its name
+const [over, most] = [0.44, 0.875]; // of the room for the gear: what is over the cable, and how high the gear is
+const margin = 8; // around the chain
 
 type Room = { width: number; height: number; line: number };
-/** How wide the names need to be: for the longest word, and for all of them on two lines, and on one. */
-type Words = { word: number; half: number; whole: number };
+type Level = {
+  rows: number;
+  across: number;
+  wide: number; // of the place of a block
+  tall: number; // the gear at most
+  room: number; // for the gear, over the names
+  named: boolean;
+  big: boolean;
+  lines: number; // of a name
+  lane: number; // between two rows, for the cable
+  high: number; // from one row to the next
+};
+const side = (width: number) => (width < 360 ? 6 : 16); // left and right of the places, for the cable
+const places = ({ rows, across }: Level) => rows * across;
 
 /**
- * The rows that make the gear largest while all of it is in sight: as full as each other. In a row the cable is one
- * straight line on which the gear hangs, and under that all the names stand on one line. They have up to three lines,
- * from one block to as many as leave the gear large enough, and the same while the feet play. The lamps for them take a
- * little room under the gear.
+ * The sizes that the gear has in this window, from the largest, each for as many blocks as have a place in it. They
+ * depend on nothing else, so nothing grows or shrinks when a block comes or goes, until all the places are taken.
  */
-function arrange(gear: Face[], { width, height: room, line }: Room, { word, half, whole }: Words) {
-  const tries = (count: number, height: number, name: number, lamp: number) => {
-    const side = width < 360 ? 6 : 16;
-    const narrow = name ? limit(word, 4 * line, 7.5 * line) * name + 6 : touch;
-    const inner = width - 2 * side;
-    const most = limit(Math.floor(inner / narrow), 1, count || 1);
-    return Array.from({ length: most }, (_, index) => index + 1)
-      .filter((across) => across > 1 || most < 2)
-      .map((across) => {
-        const rows = Math.ceil(count / across);
-        const wide = Math.min(inner / across, largest);
+function levels({ width, height, line }: Room, lamp: number, framed: boolean) {
+  const inner = width - 2 * side(width);
+  const tries = (named: boolean, count: number) => {
+    const all: Level[] = [];
+    for (let rows = 1; rows <= 12; rows++)
+      for (let across = 2; across <= inner / touch; across++) {
+        if (rows * across < count) continue;
+        const wide = inner / across;
         const big = wide > 150;
-        const size = name * (big ? 1.25 : 1);
-        const lines = [whole, half].findIndex((long) => long * size < wide - 5) + 1 || 3;
-        const label = (name ? lines * line * size + 8 : 0) + lamp;
-        const gap = Math.min(name ? 16 : 10, height / rows / 10);
-        const tall = Math.min(height / rows - label - gap, largest);
-        const high = Math.min(tall + lamp, (wide - 8) * usual); // the same rows with lamps and without
-        return { rows, wide, big, name, lines, label, gap, tall, high };
-      })
-      .reduce((best, next) => (next.high > best.high + 1 ? next : best));
+        const lines = wide > 118 ? 1 : wide > 84 ? 2 : 3;
+        const label = (named ? lines * line * (big ? 1.25 : 1) + 8 : 0) + lamp;
+        const lane = framed ? 22 : 14;
+        const free = (height - lane * (rows - 1)) / rows - label;
+        const tall = Math.min(most * free, usual * (wide - 8), largest);
+        if (named ? tall < legible || wide < 5.2 * line : tall < 12) continue;
+        const room = tall / most;
+        const loose = lane + limit(((free - room) * rows) / (rows + 1), 0, 24);
+        all.push({ rows, across, wide, tall, room, named, big, lines, lane: loose, high: room + label + loose });
+      }
+    const best = Math.max(...all.map(({ tall }) => tall));
+    // of nearly the same size, the one with the most room for the next block
+    return all.filter(({ tall }) => tall > 0.96 * best).sort((one, other) => places(other) - places(one))[0];
   };
-  // large text is a little smaller before it goes
-  const sizes = [1, limit(smallest / line, 0.75, 1)];
-  const legible = (count: number) => {
-    const high = (name: number) => tries(count, wide() ? room : innerHeight - chrome, name, 0).high;
-    return sizes.find((size) => high(size) >= Math.max(32, 0.6 * high(0)));
-  };
-  const all = gear.map((_, index) => legible(index + 1));
-  const name = all.every(Boolean) ? (all.at(-1) ?? 1) : 0;
-  const best = tries(gear.length, room, name, live() ? 8 : 0);
-  const hung = fitting(gear, best.wide - 8, Math.min(1.45 * (best.wide - 8), 1.3 * best.tall), best.tall);
-  return { ...best, hung, high: hung.high + best.label + best.gap };
+  const found: Level[] = [];
+  for (const count of [8, 12, 16, 24, 32, 48, 64, 96, 128]) {
+    if (found.some((level) => places(level) >= count)) continue;
+    const level = tries(true, count) ?? tries(false, count);
+    if (level) found.push(level);
+  }
+  return found;
+}
+
+/** Where a piece of gear hangs on the cable by its jacks, whatever hangs beside it. */
+function hung(face: Face, { wide, tall, room }: Level, frame: number) {
+  const { width, height, jack = height / 2 } = front(face);
+  const [cable, at] = [over * room, jack / height];
+  const high = Math.min(tall, ((wide - frame) * height) / width, cable / at, (room - cable) / (1 - at));
+  return { high, wide: (high * width) / height, down: cable - high * at };
 }
 
 /**
- * The whole chain at once, in rows as people read. Tap a block, or hold it: to move it, to drop it where it goes away,
- * or for what else can be done with it.
+ * The whole chain at once, in rows as people read: from left to right, and on in the next row once one is full. Tap a
+ * block, or hold it: to move it, to drop it where it goes away, or for what else can be done with it.
  */
-export function Grid(properties: {
-  choose: (block: Block) => void;
-  moved: () => void;
-  menu: (block: Block) => Action[];
-}) {
-  /** Whether the page has more below the chain, which then takes no more than it needs. */
+export function Grid(properties: { choose: (block: Block) => void; menu: (block: Block) => Action[] }) {
+  /** Whether the page has the controls of a block below the chain. */
   const shared = () => wide() && !live();
-  const share = () => (chain.length > 20 ? 0.56 : innerHeight < 760 ? 0.4 : chain.length > 8 ? 0.5 : 0.46);
   const [room, setRoom] = createSignal<Room>({ width: 0, height: 0, line: 13 }); // more with large text
   let area!: HTMLDivElement;
   let sample!: HTMLSpanElement;
   onMount(() => {
-    const page = area.parentElement as HTMLElement;
     const measure = () =>
-      setRoom({
-        width: area.clientWidth,
-        height: shared() ? page.clientHeight * share() - 2 * margin : area.clientHeight,
-        line: sample.offsetHeight,
+      setRoom((last) => {
+        const line = Number.parseFloat(getComputedStyle(area).paddingBottom); // for what is said under the chain
+        const next = {
+          width: area.clientWidth,
+          height: area.clientHeight - line - (shared() ? 2 * margin : 0),
+          line: sample.offsetHeight,
+        };
+        return next.width === last.width && next.height === last.height && next.line === last.line ? last : next;
       });
     measure();
-    createEffect(on([shared, share], measure, { defer: true }));
-    const watch = new ResizeObserver(() => requestAnimationFrame(measure));
+    createEffect(on(shared, measure, { defer: true }));
+    const watch = new ResizeObserver(measure);
     watch.observe(area);
-    watch.observe(page);
     watch.observe(sample);
     onCleanup(() => watch.disconnect());
   });
@@ -103,80 +115,84 @@ export function Grid(properties: {
     if (place !== undefined) all.splice(place, 0, ghost);
     return all;
   });
-  const pen = document.createElement("canvas").getContext("2d");
-  const long = createMemo((): Words => {
-    if (!pen || !room().width) return { word: 0, half: 0, whole: 0 };
-    pen.font = getComputedStyle(sample).font;
-    const wide = (text: string) => pen.measureText(text).width;
-    const names = chain.map((block) => {
-      const words = called(block).split(" ");
-      const halves = words.map((_, end) =>
-        Math.max(wide(words.slice(0, end + 1).join(" ")), wide(words.slice(end + 1).join(" "))),
-      );
-      return {
-        word: Math.max(...words.map(wide)),
-        half: Math.min(...halves),
-        whole: wide(called(block)),
-      };
-    });
-    const most = (of: keyof Words) => Math.max(0, ...names.map((name) => name[of]));
-    return { word: most("word"), half: most("half"), whole: most("whole") };
-  });
-  const looks = createMemo(() =>
-    items().map((id) => {
-      const block = chain.find((block) => block.id === id);
-      return block ? face(block) : arriving();
-    }),
-  );
-  const layout = createMemo(() => arrange(looks(), room(), long()));
-  /** The first rows have one more, when they cannot all be as full. */
-  const spots = createMemo(() => {
-    const { rows, wide, high } = layout();
-    const [least, more] = [Math.floor(items().length / rows), items().length % rows];
-    return Array.from({ length: rows }, (_, row) =>
-      Array.from({ length: least + +(row < more) }, (_, column) => ({
-        x: room().width / 2 + (column - (least + +(row < more)) / 2) * wide,
-        y: row * high,
-      })),
+  const sizes = createMemo(() => levels(room(), live() ? 8 : 0, shared()));
+  const layout = createMemo<Level>(() => {
+    const all = sizes();
+    return (
+      all.find((level) => places(level) >= items().length) ??
+      all.at(-1) ?? {
+        ...{ rows: 1, across: 8, wide: touch, tall: touch, room: touch },
+        ...{ named: false, big: false, lines: 1, lane: 14, high: 60 },
+      }
     );
   });
+  // with another size everything is at its new place at once, instead of sliding over each other
+  const [settled, setSettled] = createSignal(true);
+  createComputed(
+    on(
+      layout,
+      () => {
+        setSettled(false);
+        requestAnimationFrame(() => requestAnimationFrame(() => setSettled(true)));
+      },
+      { defer: true },
+    ),
+  );
+  const rows = () => Math.max(1, Math.ceil(items().length / layout().across));
+  /** A single row stands in the middle. Of several each begins at the left, and all but the last are full. */
+  const start = () => (rows() > 1 ? side(room().width) : (room().width - items().length * layout().wide) / 2);
+  const at = (place: number) => {
+    const { across, wide, high } = layout();
+    return { x: start() + (place % across) * wide, y: Math.floor(place / across) * high };
+  };
+  const pen = document.createElement("canvas").getContext("2d");
+  const label = () => layout().wide - (shared() ? 9 : 2);
+  /** A name whose longest word has no room is a little smaller, or all of it on the only line. */
+  const fit = (name: string) => {
+    if (!pen || !room().width) return 1;
+    pen.font = getComputedStyle(sample).font;
+    const size = (text: string) => label() / (pen.measureText(text).width * (layout().big ? 1.25 : 1) + 2);
+    const whole = layout().lines === 1 ? size(name) : 0;
+    return Math.min(1, whole > 0.8 ? whole : Math.max(0.7, Math.min(...name.split(" ").map(size))));
+  };
+  const find = (id: number) => chain.find((block) => block.id === id);
   const sorting = createSorting({
     items,
-    at: (place) => spots().flat()[place] ?? { x: 0, y: 0 },
+    at,
     away: {
       over: ({ y }) => y > area.getBoundingClientRect().bottom,
       drop: (id) => {
-        const block = chain.find((block) => block.id === id);
-        properties.moved();
+        const block = find(id);
         return block && remove(block);
       },
     },
     held: (id, at) => {
-      const block = chain.find((block) => block.id === id);
-      if (block) setMenu({ block, at });
+      const block = find(id);
+      if (!block) return;
+      if (shared()) setChosen(id);
+      setMenu({ block, at });
     },
     menu: (id, at) => {
-      const block = chain.find((block) => block.id === id);
-      if (block) offer(block, at);
+      const block = find(id);
+      if (!block) return;
+      if (shared()) setChosen(id);
+      offer(block, at);
     },
     nearest: ({ x, y }) => {
-      const row = limit(Math.round(y / layout().high), 0, layout().rows - 1);
-      const before = spots().slice(0, row).flat().length;
-      const inside = spots()[row];
-      return before + limit(Math.round((x - inside[0].x) / layout().wide), 0, inside.length - 1);
+      const { across, wide, high } = layout();
+      const row = limit(Math.round(y / high), 0, rows() - 1);
+      const column = limit(Math.round((x - start()) / wide), 0, across - 1);
+      return limit(row * across + column, 0, items().length - 1);
     },
     drop: async (from, to) => {
-      if (!(await act(() => rig.move({ id: items()[from], place: to })))) return;
-      properties.moved();
+      if (!(await move(items()[from], to))) return;
+      setKnown();
       if (chain[to]) await news(rigState);
     },
   });
   /** What can be done with the block that a finger holds. It can be chosen from once the finger is up. */
   const [menu, setMenu] = createSignal<{ block: Block; at: DOMRect }>();
-  const offer = (block: Block, at: DOMRect) => {
-    properties.moved();
-    ask(called(block), properties.menu(block), undefined, { at });
-  };
+  const offer = (block: Block, at: DOMRect) => ask(called(block), properties.menu(block), undefined, { at });
   createEffect(() => sorting.moved() && setMenu());
   createEffect(
     on(sorting.lifted, (now, before) => {
@@ -186,14 +202,15 @@ export function Grid(properties: {
       offer(open.block, open.at);
     }),
   );
-  /** From the guitar at the left to the end at the right. It turns only to get to the next row. */
+  /** From the guitar at the left to the end at the right. It turns only at the end of a row, to get to the next. */
   const cable = () => {
-    const { rows, high, hung, gap } = layout();
+    const { high, lane, room: above } = layout();
     const { width } = room();
-    let path = `M0 ${hung.cable}`;
-    for (let row = 1; row < rows; row++) {
-      const between = row * high - gap / 2;
-      path += `H${width - 14}q6 0 6 6V${between - 6}q0 6 -6 6H14q-6 0 -6 6V${row * high + hung.cable - 6}q0 6 6 6`;
+    const line = over * above;
+    let path = `M0 ${line}`;
+    for (let row = 1; row < rows(); row++) {
+      const between = row * high - lane / 2;
+      path += `H${width - 14}q6 0 6 6V${between - 6}q0 6 -6 6H14q-6 0 -6 6V${row * high + line - 6}q0 6 6 6`;
     }
     return `${path}H${width}`;
   };
@@ -201,30 +218,36 @@ export function Grid(properties: {
     const { kind = "", file = "", box } = coming() ?? {};
     return appearance({ kind, file, box });
   };
-  /** How far down the gear of each row reaches: the names stand right under that. */
-  const feet = createMemo(() => {
-    const { pieces } = layout().hung;
-    let from = 0;
-    return spots().flatMap((row) => {
-      const mine = pieces.slice(from, from + row.length);
-      from += row.length;
-      const foot = Math.max(0, ...mine.map(({ down, high }) => down + high));
-      return row.map(() => foot);
-    });
-  });
-  const place = (item: number) => {
-    const { hung, wide, high } = layout();
-    const at = items().indexOf(item);
-    const piece = hung.pieces[at] ?? { high: 0, down: 0 };
+  /** How far the gear is from its neighbors, with room for the frame of the chosen one. */
+  const apart = () => (shared() ? 14 : 8);
+  const place = (item: number, look: Face) => {
+    const { wide, high, lane } = layout();
+    const { high: tall, wide: across, down } = hung(look, layout(), apart());
     return {
       width: `${wide}px`,
-      height: `${high}px`,
+      height: `${high - lane}px`,
       transform: `translate(${sorting.spot(item).x}px, ${sorting.spot(item).y}px)`,
-      "--down": `${piece.down}px`,
-      "--tall": `${piece.high}px`,
-      "--rest": `${(feet()[at] ?? hung.high) - piece.down - piece.high}px`,
+      "--down": `${down}px`,
+      "--tall": `${tall}px`,
+      "--wide": `${across}px`,
+      "--rest": `${layout().room - down - tall}px`,
     };
   };
+  const Name = (properties: { text: string }) => (
+    <Show when={layout().named}>
+      <span
+        class="short"
+        classList={{ big: layout().big }}
+        style={{
+          "--lines": layout().lines,
+          "max-width": `${label() / fit(properties.text)}px`,
+          zoom: fit(properties.text),
+        }}
+      >
+        {bound(properties.text)}
+      </span>
+    </Show>
+  );
   let touched = false;
   const tile = (block: Block) => {
     if (!live()) return { ...sorting.hand(block.id), onClick: () => sorting.tapped() && properties.choose(block) };
@@ -243,16 +266,11 @@ export function Grid(properties: {
   };
   return (
     <>
-      <div
-        class="blocks"
-        classList={{ moving: !!sorting.lifted() }}
-        style={{ height: shared() ? `${layout().rows * layout().high + 2 * margin}px` : undefined }}
-        ref={area}
-      >
+      <div class="blocks" classList={{ moving: !!sorting.lifted(), settled: settled() }} ref={area}>
         <span class="sample" ref={sample} aria-hidden="true">
           A
         </span>
-        <div class="run" style={{ height: `${layout().rows * layout().high}px` }}>
+        <div class="run" style={{ height: `${rows() * layout().high - layout().lane}px` }}>
           <svg aria-hidden="true">
             <path d={cable()} />
           </svg>
@@ -262,43 +280,44 @@ export function Grid(properties: {
                 type="button"
                 class="tile"
                 classList={{
-                  off: !block.on,
+                  off: !block.on || silent(block),
                   loose: sorting.lifted()?.item === block.id && sorting.lifted()?.loose,
                   coming: coming()?.replace === block.id || going().includes(block.id),
                 }}
-                style={place(block.id)}
+                style={place(block.id, face(block))}
                 aria-label={called(block)}
                 aria-pressed={live() ? block.on : undefined}
-                aria-current={wide() && !live() && chosen() === block.id}
+                aria-current={shared() && chosen() === block.id}
                 on:touchmove={{ passive: false, handleEvent: sorting.guard }}
                 {...tile(block)}
               >
-                <Look block={block} />
-                <i class="rest" />
-                <Show when={live()}>
-                  <i class="lamp" />
-                </Show>
-                <Show when={layout().name}>
-                  <span
-                    class="short"
-                    classList={{ big: layout().big }}
-                    style={{ "--lines": layout().lines, zoom: layout().name }}
-                  >
-                    {bound(called(block))}
-                  </span>
-                </Show>
+                <span class="hold">
+                  <Look block={block} />
+                  <i class="rest" />
+                  <Show when={live()}>
+                    <i class="lamp" />
+                  </Show>
+                  <Name text={called(block)} />
+                  <Show when={layout().named && silent(block)}>
+                    <small>No tone</small>
+                  </Show>
+                </span>
               </button>
             )}
           </For>
           <Show when={items().includes(ghost)}>
-            <div class="tile coming" style={place(ghost)} role="status" aria-label="Adding">
-              <Gear {...arriving()} />
+            <div class="tile coming" style={place(ghost, arriving())} role="status" aria-label="Adding">
+              <span class="hold">
+                <Gear {...arriving()} />
+                <i class="rest" />
+                <Name text={titled(coming() ?? { kind: "", file: "" })} />
+              </span>
             </div>
           </Show>
         </div>
       </div>
       <Show when={sorting.lifted()?.loose}>
-        <div class="bin" classList={{ over: sorting.out() }}>
+        <div class="bin" classList={{ aimed: sorting.out() }}>
           <Icon name="trash" />
           {sorting.out() ? "Let go to remove" : "Drop here to remove"}
         </div>

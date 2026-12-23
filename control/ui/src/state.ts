@@ -8,6 +8,7 @@ import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
+import { type Step, stepBack, waits } from "./history";
 
 /** Whether a pedal and a TONE3000 of the app's own answer, and in which state: see mock.ts. */
 export const mocked = import.meta.env.DEV && new URLSearchParams(location.search).has("mock");
@@ -24,7 +25,7 @@ export const debug = createClient(Debug, transport);
 
 export const [unknown, setUnknown] = createSignal(false);
 export const [catalog, setCatalog] = createSignal<Catalog>();
-type Toast = { text: string; run?: () => void; label: string };
+type Toast = { text: string; run?: () => void; label: string; step?: Step }; // the step that it takes back
 export const [toast, setToast] = createSignal<Toast>();
 
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -167,6 +168,17 @@ export function say(text: string, run?: () => void, label = undo) {
   setToast({ text, run, label });
   linger();
 }
+/** Says what was done to the board, with a button to take it back. */
+export function told(text: string, step?: Step) {
+  setToast({ text, run: step && (() => stepBack(step)), label: undo, step });
+  linger();
+}
+createRoot(() =>
+  createEffect(() => {
+    const step = toast()?.step;
+    if (step && !waits(step)) setToast();
+  }),
+);
 
 const undoes = (toast?: Toast) => !!toast?.run && toast.label === undo;
 /** What could be undone belongs to a board that is about to go. */
@@ -174,13 +186,12 @@ export const settle = () => setToast((last) => (undoes(last) ? undefined : last)
 /** Something opens where messages lie: only what can be undone stays. */
 export const hush = () => setToast((last) => (undoes(last) ? last : undefined));
 
-/** Takes back what the message on the screen offers to take back. */
+/** Takes back what the message on the screen offers to take back, or else what was done last to the board. */
 export function takeBack() {
   const now = toast();
-  if (!undoes(now)) return false;
+  if (!undoes(now) || now?.step) return stepBack();
   setToast();
   now?.run?.();
-  return true;
 }
 
 /** What is about to go, by its name. It is out of sight, and still there until its message has gone. */

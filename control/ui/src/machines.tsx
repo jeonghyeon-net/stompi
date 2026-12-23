@@ -2,12 +2,15 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import { Bar } from "./controls";
 import { there } from "./gear";
 import type { Block } from "./gen/rig_pb";
+import { lastStep } from "./history";
 import { Icon } from "./icons";
+import { wide as roomy } from "./layers";
 import { plays } from "./look";
 import { bands, ofSecond, parameters } from "./names";
 import { type } from "./pack";
 import { own } from "./packs";
-import { act, position, rig, rigState, say, valueAt } from "./state";
+import { position, rigState, told, valueAt } from "./state";
+import { choose } from "./store";
 import { describe, draw, type Finger, type Hold, keys, knock, limit, portion, said, setAsked, spoken } from "./turn";
 import "./machines.css";
 
@@ -20,7 +23,7 @@ export function Tone(properties: { block: Block; list: () => void }) {
   const place = () => files().findIndex((file) => file.name === properties.block.file);
   const step = (by: number) => {
     const next = files()[(place() + by + files().length) % files().length];
-    act(() => rig.choose({ id: properties.block.id, file: next.name }));
+    choose(properties.block, next.name);
   };
   const about = (): string[] => {
     const known = now();
@@ -153,10 +156,16 @@ function response(shape: string, ratio: number, gain: number, width: number) {
 /** The curve of the parametric equalizer, with a point to drag for each band. */
 export function Curve(properties: { hold: Holds; band: number; choose: (band: number) => void }) {
   const [width, setWidth] = createSignal(358);
-  const height = () => Math.min(0.58 * width(), 280);
+  const [room, setRoom] = createSignal(0);
+  const height = () => (roomy() ? room() : Math.min(0.58 * width(), 280));
   let area!: HTMLDivElement;
   onMount(() => {
-    const watch = new ResizeObserver(() => requestAnimationFrame(() => setWidth(area.clientWidth)));
+    const measure = () => {
+      setWidth(area.clientWidth);
+      if (roomy()) setRoom(area.clientHeight);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
     watch.observe(area);
     onCleanup(() => watch.disconnect());
   });
@@ -272,6 +281,7 @@ export function Microphone(properties: {
   choose: (second: boolean) => void;
 }) {
   const [wide, setWide] = createSignal(358);
+  const [free, setFree] = createSignal(0); // height on a wide screen, all of which it takes
   const [word, setWord] = createSignal(54); // the widest of the names, more with large text
   const [large, setLarge] = createSignal(false); // text, with no room for the readings beside the speaker
   let area!: HTMLDivElement;
@@ -280,10 +290,12 @@ export function Microphone(properties: {
   onMount(() => {
     const measure = () => {
       setWide(area.clientWidth);
+      setFree(roomy() ? area.clientHeight : 0);
       setWord(Math.max(...[...names.querySelectorAll("text")].map((name) => name.getComputedTextLength())));
       setLarge(reading.offsetHeight > 18);
     };
-    const watch = new ResizeObserver(() => requestAnimationFrame(measure));
+    measure();
+    const watch = new ResizeObserver(measure);
     watch.observe(area);
     watch.observe(reading);
     onCleanup(() => watch.disconnect());
@@ -291,12 +303,12 @@ export function Microphone(properties: {
   const speaker = () => {
     // the distances take a quarter of a phone, and all that is left on a tablet
     const room = wide() - Math.max(88, wide() * 0.28) - 50 - word();
-    const width = limit(room, 88, 204);
+    const width = free() ? limit(free() / 1.72, 88, Math.max(88, Math.min(room, 300))) : limit(room, 88, 204);
     return { width, height: 1.75 * width, top: -0.03 * width };
   };
   const beside = () => speaker().width + 12; // where the names begin, clear of the speaker
   const [left, right] = [() => beside() + word() + 20, () => wide() - 18];
-  const free = () => left() - 24; // left of it the page scrolls
+  const begin = () => left() - 24; // left of it the page scrolls
   const last = heights.length - 1;
   const at = createMemo(() =>
     spots[properties.dome ? "speaker-dome" : "speaker"].map((spot) => {
@@ -306,7 +318,7 @@ export function Microphone(properties: {
   );
   const scale = () => at()[0].y + 27; // of the distances
   const tight = () => right() - left() < 1.4 * word();
-  const high = () => Math.max(speaker().top + speaker().height, scale() + 60); // with room for the readings
+  const high = () => free() || Math.max(speaker().top + speaker().height, scale() + 60); // with room for the readings
   const across = (part: number) => left() + (right() - left()) * part;
   // the heights are not all as far from each other: how many of them something is up, and back
   const count = (part: number) => {
@@ -350,7 +362,7 @@ export function Microphone(properties: {
   };
   let from = { x: 0, y: 0 }; // the finger to the middle of what it took
   const go = (at: Finger, first: boolean) => {
-    const finger = { x: free() + at.x, y: at.y };
+    const finger = { x: begin() + at.x, y: at.y };
     if (first) {
       const far = (one: Stand) => Math.hypot(one.x() - finger.x, y(one) - finger.y);
       const [taken] = both().toSorted((one, other) => far(one) - far(other));
@@ -375,13 +387,9 @@ export function Microphone(properties: {
     properties.choose(true);
   };
   const remove = () => {
-    const was = models[1].value();
     properties.choose(false);
     models[1].set(0);
-    say("The second microphone is gone.", () => {
-      models[1].set(was);
-      properties.choose(true);
-    });
+    told("The second microphone is gone.", lastStep());
   };
   return (
     <>
@@ -450,7 +458,7 @@ export function Microphone(properties: {
         {/* Up and down the speaker, and to the sides away from it */}
         <div
           class="reach"
-          style={{ left: `${free()}px`, height: `${scale() + 10}px` }}
+          style={{ left: `${begin()}px`, height: `${scale() + 10}px` }}
           {...draw(() => both().flatMap(({ distance, place }) => [distance, place]), go, settle)}
           {...spoken(mine().place)}
           role="slider"

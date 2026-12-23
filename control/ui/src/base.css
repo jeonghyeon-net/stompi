@@ -940,9 +940,15 @@ main > :has(> .missing) {
   text-underline-offset: 3px;
 }
 
-/* Between the gear and the buttons, or what sets the chosen block */
+/* Between the gear and the buttons, or what sets the chosen block: a line is kept free there */
 body:has(.dock) .toast {
   bottom: var(--dock);
+  padding-block: 5px;
+  font-size: var(--small);
+}
+
+body:has(.dock) .toast button {
+  margin-block: -8px;
 }
 
 @media (width < 700px) {
@@ -951,7 +957,7 @@ body:has(.dock) .toast {
     bottom: calc(16px + var(--bottom));
   }
 
-  body:has(.scrim:not(.leaving), .editor:not(.leaving), .crowded .dock:not(.live), .tuner) .toast {
+  body:has(.scrim:not(.leaving), .editor:not(.leaving), .tuner) .toast {
     top: calc(8px + var(--top));
     bottom: auto;
   }
@@ -974,14 +980,6 @@ body:has(.dock) .toast {
 
 .toast.leaving {
   animation: vanish var(--out);
-}
-
-/* Too small for a place of its own */
-@media (width < 700px) and (height < 640px) {
-  body:has(.dock:not(.live)) .toast {
-    top: calc(8px + var(--top));
-    bottom: auto;
-  }
 }
 
 /* Between a phone and the wide screen */

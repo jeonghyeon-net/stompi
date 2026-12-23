@@ -2,12 +2,13 @@ import { createSignal } from "solid-js";
 import { boxPlace } from "./boxes";
 import { prefer } from "./favorites";
 import type { Block, File } from "./gen/rig_pb";
+import { heir, inherits, note, quietly } from "./history";
 import { setJoining, setTab } from "./layers";
 import { called, plays } from "./look";
 import { flow } from "./names";
 import { bare, parted, player, shelf } from "./packs";
 import { until } from "./sorting";
-import { act, group, kind, library, parting, partNow, rig, rigState, say, wifiState } from "./state";
+import { act, group, kind, library, parting, partNow, rig, rigState, say, told, wifiState } from "./state";
 import { type Creator, getModel, type Model, type Tone, token } from "./tone3000";
 import { chain, turn, value } from "./turn";
 
@@ -70,11 +71,14 @@ export function lead(tone: string) {
 /** What is on its way to the board, when the pedal takes its time. */
 export const [coming, setComing] = createSignal<Where & { kind: string; file: string; box?: number }>();
 
-/**
- * Puts something on the board, and returns its block. One that only plays another file keeps its settings, and
- * another cabinet its microphone.
- */
-export async function add(kind: string, where: Where, file = "", box?: number, as = role({ kind, file })) {
+type Settled = Pick<Block, "kind" | "file" | "values" | "on">;
+/** What a block is, whatever happens to it. */
+export const kept = (block: Block): Settled => {
+  const { kind, file, on } = block;
+  return { kind, file, on, values: block.values.map((_, index) => value(block, index)) };
+};
+
+async function bring(kind: string, where: Where, file: string, box: number | undefined, as: string) {
   const known = new Set(chain.map(({ id }) => id));
   const before = chain.find(({ id }) => id === where.replace);
   if (before?.kind === kind && box !== undefined) {
@@ -97,28 +101,68 @@ export async function add(kind: string, where: Where, file = "", box?: number, a
   return block;
 }
 
-/** Puts a block on the board as it was: with its file, its settings, and on or off. */
-export async function put({ kind, file, values, on }: Pick<Block, "kind" | "file" | "values" | "on">, place: number) {
-  const twin = await add(kind, { place }, file);
-  if (!twin) return;
-  values.forEach((to, index) => {
-    if (to !== value(twin, index)) turn(twin, index, to);
+/**
+ * Puts something on the board, and returns its block. One that only plays another file keeps its settings, and
+ * another cabinet its microphone.
+ */
+export async function add(kind: string, where: Where, file = "", box?: number, as = role({ kind, file })) {
+  const before = chain.find(({ id }) => id === where.replace);
+  const was = before && kept(before);
+  const block = await quietly(() => bring(kind, where, file, box, as));
+  if (!block) return;
+  const { id } = block;
+  note(async () => {
+    if (!before || !was) return drop(heir(id));
+    if (id !== before.id) return !!(await put(was, { replace: heir(id) }, before.id));
+    if (was.file !== chain.find((block) => block.id === id)?.file) return act(() => rig.choose({ id, file: was.file }));
+    turn(before, boxPlace(), was.values[boxPlace()]);
   });
-  if (!on && (await act(() => rig.switch({ id: twin.id, on }))))
-    await until(rigState, () => !chain.find(({ id }) => id === twin.id)?.on);
-  return twin;
+  return block;
+}
+
+/** Puts a block on the board as it was: with its file, its settings, and on or off. It may be one that was there. */
+export async function put({ kind, file, values, on }: Settled, where: Where, before?: number) {
+  return quietly(async () => {
+    const twin = await bring(kind, where, file, undefined, "");
+    if (!twin) return;
+    if (before !== undefined) inherits(before, twin.id);
+    values.forEach((to, index) => {
+      if (to !== value(twin, index)) turn(twin, index, to);
+    });
+    if (!on && (await act(() => rig.switch({ id: twin.id, on }))))
+      await until(rigState, () => !chain.find(({ id }) => id === twin.id)?.on);
+    return twin;
+  });
+}
+
+/** Has a block play another file of its tone. */
+export async function choose({ id, file: was }: Block, file: string) {
+  if (await act(() => rig.choose({ id, file }))) note(() => act(() => rig.choose({ id: heir(id), file: was })));
+}
+
+/** Puts a block at another place among the others. */
+export async function move(id: number, to: number) {
+  const from = chain.findIndex((block) => block.id === id);
+  if (from === to || !(await act(() => rig.move({ id, place: to })))) return false;
+  note(() => act(() => rig.move({ id: heir(id), place: from })));
+  return true;
 }
 
 export async function duplicate(block: Block) {
-  const twin = await put(kept(block), chain.indexOf(block) + 1);
-  if (twin) setChosen(twin.id);
+  const twin = await put(kept(block), { place: chain.indexOf(block) + 1 });
+  if (!twin) return;
+  setChosen(twin.id);
+  note(() => drop(heir(twin.id)));
 }
 
-/** What a block is, whatever happens to it. */
-export const kept = (block: Block) => {
-  const { kind, file, on } = block;
-  return { kind, file, on, values: block.values.map((_, index) => value(block, index)) };
-};
+const sorted = "sorted the board";
+/** Whether somebody knows how to move and remove a block, because it was done. */
+const [knows, setKnows] = createSignal(!!localStorage.getItem(sorted));
+export const known = knows;
+export function setKnown() {
+  localStorage.setItem(sorted, "yes");
+  setKnows(true);
+}
 
 /** The blocks that are on their way off the board. */
 export const [going, setGoing] = createSignal<number[]>([]);
@@ -136,7 +180,12 @@ export async function remove(block: Block) {
   const place = chain.indexOf(block);
   const was = kept(block);
   const title = called(block);
-  if (await drop(block.id)) say(`${title} is off the board.`, () => put(was, place));
+  if (!(await drop(block.id))) return;
+  setKnown();
+  told(
+    `${title} is off the board.`,
+    note(async () => !!(await put(was, { place }, block.id))),
+  );
 }
 
 /** Shows a tone, over what led to it, or in place of that when a list beside it did. */

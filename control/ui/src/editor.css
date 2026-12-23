@@ -195,25 +195,25 @@
   }
 }
 
-/* Under the board: the picture and the name of a block, and all that sets it */
+/* Under the board: the name of a block, and all that sets it. */
 .panel {
   min-height: 0;
   display: grid;
-  grid-template: "named" auto "sound" minmax(0, 1fr) / minmax(0, 1fr);
-  padding: 0 var(--edge) var(--bottom);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  padding-bottom: var(--bottom);
   border-top: 1px solid var(--line);
   background: var(--bar);
 }
 
 .panel.coming .sound {
-  opacity: 0.4;
-}
-
-.panel > .gear {
-  display: none;
+  filter: brightness(0.45);
 }
 
 .panel .named {
+  width: 100%;
+  max-width: calc(1400px + 2 * var(--edge));
+  margin-inline: auto;
+  padding: 0 var(--edge);
   gap: 8px;
 }
 
@@ -226,68 +226,143 @@
 }
 
 .panel .sound {
-  grid-area: sound;
   min-height: 0;
-  margin: 0 calc(-1 * var(--edge));
+  display: grid;
+  align-content: safe center;
   padding: 0 var(--edge) 16px;
   overflow: hidden auto;
   overscroll-behavior: contain;
 }
 
-.panel .controls {
-  max-width: 1400px;
-  margin-inline: auto;
+/* There is more below. */
+.panel .sound.more {
+  mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
 }
 
 /* Few knobs do not lie far from each other. */
-.panel .controls:not(.split) {
-  max-width: calc(var(--full) * 200px);
+.panel .controls {
+  width: 100%;
+  max-width: min(var(--full) * 300px, 1400px);
+  margin-inline: auto;
+}
+
+.panel .cell {
+  padding-block: var(--pad, 10px);
+}
+
+.panel .words {
+  align-content: center;
+}
+
+.panel .slot:has(> .words) {
+  container-type: inline-size;
+}
+
+/* The words beside what they are about */
+@container (width >= 350px) {
+  .panel .words {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .panel .words > div {
+    flex: 0 1 68%;
+  }
+}
+
+/* What is drawn takes all the room that there is. */
+.panel :is(.split, .filled) {
+  height: min(100cqh, 560px);
+}
+
+.panel .sound:has(.split, .filled) {
+  container-type: size;
+}
+
+.panel .filled {
+  grid-template-rows: minmax(180px, 1fr);
+}
+
+.panel .filled > .machine > * {
+  order: -1;
+}
+
+/* The microphones and what a second one has stand side by side. */
+.panel .filled.cabinets {
+  height: auto;
+  grid-template-rows: 220px auto;
+}
+
+.panel .filled.cabinets > .machine > .microphones {
+  grid-area: 2 / 1 / auto / span var(--half);
+}
+
+.panel .filled.cabinets > .machine > :is(.another, .couple) {
+  grid-area: 2 / calc(var(--half) + 1) / auto / -1;
 }
 
 .panel .split {
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-template: minmax(auto, 1fr) / minmax(0, 1fr) var(--beside);
+  gap: 8px 16px;
 }
 
-.split > :is(.machine, .knobs):not(:empty) {
-  grid-column: auto;
+.split > .slot {
+  display: none;
+}
+
+.split > .machine {
+  grid-column: 1;
+  display: grid;
+}
+
+.split > .knobs {
+  grid-area: 1 / 2;
+  align-self: center;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  align-content: start;
   gap: 8px;
 }
 
+.split > .machine:empty {
+  display: none;
+}
+
+/* The speaker beside the knobs, and the microphones beside what a second one has */
+.split.cabinets {
+  grid-template-rows: minmax(auto, 1fr) auto;
+}
+
+.split.cabinets > .machine {
+  display: contents;
+}
+
+.panel .split.cabinets > .machine > * {
+  grid-column: 1;
+}
+
+.panel .split.cabinets > .machine > :is(.another, .couple) {
+  grid-area: 2 / 2;
+}
+
+.panel .cabinets :is(.another, .couple) {
+  align-self: center;
+}
+
+.panel .tone {
+  height: auto;
+  min-height: 62px;
+}
+
 .panel .tone.alone {
-  margin: 0 0 4px;
-  padding: 0;
+  margin: 0;
+  padding: 8px 16px;
+  justify-content: center;
+  background: var(--surface);
 }
 
 .panel .toneless {
-  max-width: 30rem;
+  width: min(100%, 22rem);
   margin: auto;
-}
-
-@container board (width >= 940px) {
-  .panel {
-    grid-template: "gear named" auto "gear sound" minmax(0, 1fr) / 200px minmax(0, 1fr);
-    column-gap: 24px;
-  }
-
-  .panel > .gear {
-    grid-area: gear;
-    display: grid;
-    place-items: start center;
-    margin: 16px 0;
-  }
-
-  .panel .sound {
-    margin-left: 0;
-    padding-left: 0;
-  }
-
-  .panel .controls:not(.split) {
-    margin-inline: 0;
-  }
 }
 
 /* Words only where they fit */

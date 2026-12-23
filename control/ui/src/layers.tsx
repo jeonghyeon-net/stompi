@@ -19,6 +19,8 @@ const matches = (query: string) => {
 /** Room for the board and more beside it, and for the presets beside both: the same numbers as in the styles. */
 export const wide = matches("(width >= 700px)");
 export const broad = matches("(width >= 1200px)");
+/** Whether a mouse is what points. */
+export const mouse = matches("(hover: hover) and (pointer: fine)");
 
 type Layer = { close: () => void; element?: () => HTMLElement };
 const layers: Layer[] = [];
