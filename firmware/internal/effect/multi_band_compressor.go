@@ -23,8 +23,8 @@ func init() {
 			threshold("threshold2", "Middle threshold", -45), gain("gain2", "Middle gain", 10),
 			threshold("threshold3", "High threshold", -55), gain("gain3", "High gain", 20),
 			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 6, Log: true},
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.5, Max: 250, Default: 8, Log: true},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 150, Log: true},
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.5, Max: 500, Default: 8, Log: true},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 5000, Default: 150, Log: true},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }

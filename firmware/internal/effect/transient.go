@@ -37,7 +37,7 @@ func (t *transient) gains(gains, left, right, knobs []float32) {
 		now := ride(&t.peak, louder(left[i], right[i]), release)
 		t.late = min(now, max(t.late, -80)+late*(now-t.late))
 		t.long = max(now, t.long+long*(now-t.long))
-		pick := min(now-t.late, mostPick)
+		pick := min(1.5*(now-t.late), mostPick)
 		ring := min(1.5*(t.long-now), mostRing)
 		decibels := knobs[0]/100*pick + knobs[2]/100*ring
 		if decibels > 0 {

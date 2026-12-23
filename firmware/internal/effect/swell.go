@@ -8,7 +8,7 @@ func init() {
 		New:   func() Block { return linked(&swelling{}) },
 		Parameters: []Parameter{
 			{Name: "attack", Title: "Rise", Unit: "ms", Min: 20, Max: 3000, Default: 600, Log: true},
-			percentKnob("sensitivity", "Sensitivity", 0, 80),
+			percentKnob("sensitivity", "Sensitivity", 0, 70),
 			{Name: "curve", Title: "Curve", Min: -100, Max: 100, Default: 20},
 			percentKnob("depth", "Depth", 0, 100),
 		}})
@@ -36,7 +36,7 @@ func (s *swelling) gains(gains, left, right, knobs []float32) {
 		s.slow, s.ready = -120, true
 	}
 	rise := 1000 / (knobs[0] * Rate)
-	jump := 20 - 0.14*knobs[1]
+	jump := 17 - 0.12*knobs[1]
 	bend := signal.Exp2(knobs[2] / 40)
 	release, follow, fall, slow := pace(40), pace(25), pace(2), pace(60)
 	for i := range gains {

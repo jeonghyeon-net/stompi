@@ -8,8 +8,8 @@ func init() {
 		New:   func() Block { return linked(&sustainer{}) },
 		Parameters: []Parameter{
 			percentKnob("sustain", "Sustain", 0, 80),
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 400, Default: 15, Log: true},
-			{Name: "release", Title: "Recovery", Unit: "ms", Min: 30, Max: 2000, Default: 200, Log: true},
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 500, Default: 15, Log: true},
+			{Name: "release", Title: "Recovery", Unit: "ms", Min: 30, Max: 5000, Default: 200, Log: true},
 			{Name: "tone", Title: "Tone", Unit: "dB", Min: -6, Max: 6, Default: 1.5},
 			blendParameter,
 			{Name: "level", Title: "Level", Unit: "dB", Min: -24, Max: 12, Default: 0},
@@ -24,6 +24,8 @@ type sustainer struct {
 	cut                    detector
 	most, dry, level, even ease
 	blends, levels, evens  [MaxFrames]float32
+	push                   ease
+	pushes                 [MaxFrames]float32
 	doubled                [2 * MaxFrames]float32
 	sides                  [2]struct {
 		over signal.Twice
@@ -36,8 +38,10 @@ func (s *sustainer) gains(gains, left, right, knobs []float32) {
 	attack, release := pace(knobs[1]), pace(knobs[2])
 	hold := pace(30)
 	// as loud however much it sustains
-	level, even := signal.Gain(knobs[5]), signal.Gain(knobs[0]*(0.0011*knobs[0]-0.255))
+	level, even := signal.Gain(knobs[5]), signal.Gain(6.2+knobs[0]*(0.00204*knobs[0]-0.476))
+	push := 0.3 + 3*knobs[0]*knobs[0]/10000
 	for i := range gains {
+		s.pushes[i] = s.push.next(push)
 		// the more it sustains, the harder it sings
 		most := s.most.next(0.44 * knobs[0])
 		target := most/8 - 11
@@ -57,9 +61,9 @@ func (s *sustainer) voice(side int, samples, gains, knobs []float32) {
 	for i := range samples {
 		pair := s.doubled[2*i : 2*i+2]
 		for j, dry := range pair {
-			note := voice.tone.process(dry * gains[i])
+			note := voice.tone.process(dry*gains[i]) * s.pushes[i]
 			_, nose, _ := voice.nose.Process(note)
-			pair[j] = blend(signal.Tanh(note+2*nose)*s.evens[i], dry, s.blends[i])
+			pair[j] = blend(signal.Tanh(note+3*nose)*s.evens[i], dry, s.blends[i])
 		}
 	}
 	voice.over.Down(samples, s.doubled[:])

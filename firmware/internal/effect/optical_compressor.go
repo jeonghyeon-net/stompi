@@ -10,8 +10,8 @@ func init() {
 			percentKnob("reduction", "Peak reduction", 0, 70),
 			switchKnob("mode", "Mode", 0, "compress", "limit"),
 			percentKnob("emphasis", "Emphasis", 0, 0),
-			percentKnob("warmth", "Warmth", 0, 72),
-			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 30, Default: 14},
+			percentKnob("warmth", "Warmth", 0, 80),
+			{Name: "gain", Title: "Gain", Unit: "dB", Min: 0, Max: 30, Default: 13},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -19,7 +19,7 @@ func init() {
 // opticalCompressor levels the sound as a lamp that shines on a photo resistor
 // does. The cell lets go of half its cut in some 60 ms, and of the rest over
 // seconds, the slower the longer it was lit. It hears its own output, so its
-// ratio rises gently with the level. A tube stage with more second harmonic
+// ratio rises gently with the level. With emphasis it presses the highs first. A tube stage with more second harmonic
 // than third follows, and a transformer that swells the lows and softens the highs.
 type opticalCompressor struct {
 	low                          [2]signal.OnePole
@@ -27,7 +27,7 @@ type opticalCompressor struct {
 	fast, slow                   float32 // the two parts of the cut, in dB
 	threshold, slope             ease
 	emphasis, drive, gain, blend ease
-	drives, blends               [MaxFrames]float32
+	drives, blends, dulls        [MaxFrames]float32
 	doubled                      [2 * MaxFrames]float32
 	tube                         [2]struct {
 		over   signal.Twice
@@ -38,11 +38,11 @@ type opticalCompressor struct {
 }
 
 func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
-	slope, threshold := float32(1.6), -15-0.4*knobs[0]
+	slope, threshold := 0.1+0.0003*knobs[0]*knobs[0], -15-0.4*knobs[0]
+	attack, release, charge := pace(12), pace(60), pace(250)
 	if choice(knobs[1], 2) == 1 {
-		slope, threshold = 10, threshold+5
+		slope, threshold, attack, charge = 15, threshold+8, pace(1), pace(2000)
 	}
-	attack, release, charge := pace(8), pace(60), pace(250)
 	gain := signal.Gain(knobs[4])
 	o.low[0].Tune(1000)
 	o.low[1].Tune(1000)
@@ -59,19 +59,21 @@ func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
 		} else {
 			o.slow += (o.lit - o.slow) / (Rate * (0.5 + 0.1*o.slow))
 		}
-		gains[i] = fromDecibels(-0.5*(o.fast+o.slow)) * o.gain.next(gain)
-		o.drives[i], o.blends[i] = o.drive.next(knobs[3]/100), o.blend.next(knobs[5]/100)
+		turned, w := fromDecibels(-0.5*(o.fast+o.slow)), o.drive.next(knobs[3]/100)
+		gains[i] = turned * o.gain.next(gain)
+		o.drives[i], o.blends[i] = w, o.blend.next(knobs[5]/100)
+		o.dulls[i] = 1 - (1-0.85*w)*(1-e*(1-turned))
 	}
 }
 
 func (o *opticalCompressor) voice(side int, samples, gains, _ []float32) {
 	tube := &o.tube[side]
 	tube.bottom.Tune(220 / 2) // at twice the rate
-	tube.top.Tune(1500 / 2)
+	tube.top.Tune((1500 - 900*o.emphasis.Value) / 2)
 	// blended at twice the rate, where the dry sound is as late as the wet
 	tube.over.Up(o.doubled[:], samples)
 	for i := range samples {
-		w, wet := o.drives[i], o.blends[i]
+		w, wet, dull := o.drives[i], o.blends[i], o.dulls[i]
 		drive := 0.1 + 4*w*w
 		in, out := gains[i]*drive, 1/drive
 		pair := o.doubled[2*i : 2*i+2]
@@ -79,7 +81,7 @@ func (o *opticalCompressor) voice(side int, samples, gains, _ []float32) {
 			warm := glow(dry*in) * out
 			bottom, _ := tube.bottom.Process(warm)
 			_, top := tube.top.Process(warm)
-			pair[j] = blend(dry, warm+w*(1.2*bottom-0.95*top), wet)
+			pair[j] = blend(dry, warm+1.2*w*bottom-dull*top, wet)
 		}
 	}
 	tube.over.Down(samples, o.doubled[:])

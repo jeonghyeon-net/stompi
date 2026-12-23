@@ -38,6 +38,7 @@ var stirs = [4]float32{signal.AllpassGain(250), signal.AllpassGain(800), signal.
 
 func (w *widener) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	sway := 1.2 * min(knobs[1]/10, 1) * signal.Sine(w.sway.Next(0.4*float32(len(left))))
+	width := 1.6 * signal.Exp2(1.3*signal.Log2(max(knobs[0]/100, 1e-6)))
 	first := w.frequency.aim(knobs[2])
 	spread := signal.Log2(knobs[1])
 	if first {
@@ -56,7 +57,7 @@ func (w *widener) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		for n := range w.stir {
 			late = w.stir[n].Process(late, stirs[n])
 		}
-		width := w.width.next(knobs[0] / 70)
+		width := w.width.next(width)
 		_, _, side = w.cut.Process(side + width*late)
 		// as loud as it came in
 		g := 1 / (1 + 0.25*width*width)

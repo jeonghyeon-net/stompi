@@ -43,7 +43,7 @@ func (u *upward) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	releases := [3]float32{pace(max(knobs[2], 30)), pace(max(knobs[2], 15)), pace(knobs[2])}
 	for i := range left {
 		parts := [2][3]float32{u.sides[0].parts(left[i]), u.sides[1].parts(right[i])}
-		lift, squeeze := u.lift.next(1.5*knobs[0]/100), u.squeeze.next(0.9*knobs[1]/100)
+		lift, squeeze := u.lift.next(1.5*knobs[0]/100), u.squeeze.next(1.1*knobs[1]/100)
 		playing, wet := min(max((ride(&u.whole, louder(left[i], right[i]), slow)+58)/12, 0), 1), u.wet.next(knobs[6]/100)
 		var out [2]float32
 		for b := range u.peaks {

@@ -9,8 +9,8 @@ func init() {
 		Parameters: []Parameter{
 			{Name: "input", Title: "Input", Unit: "dB", Min: 0, Max: 40, Default: 24},
 			switchKnob("ratio", "Ratio", 2, "4", "20", "all"),
-			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.2, Max: 80, Default: 1, Log: true},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 2000, Default: 120, Log: true},
+			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.2, Max: 150, Default: 1, Log: true},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 20, Max: 5000, Default: 120, Log: true},
 			percentKnob("grit", "Grit", 0, 60),
 			{Name: "output", Title: "Output", Unit: "dB", Min: -24, Max: 18, Default: 6},
 			percentKnob("mix", "Mix", 0, 100),
@@ -21,7 +21,7 @@ func init() {
 // how hard the output stage is driven, and how many times slower the attack is.
 // With all of them in, the louder it gets the more it turns down, and later, so
 // the sound ducks after a pick and then blooms.
-var transistorRatios = [3]struct{ slope, threshold, drive, lag float32 }{{0.75, -22, 4, 1}, {0.97, -20, 10, 1}, {1.3, -18, 40, 5}}
+var transistorRatios = [3]struct{ slope, threshold, drive, lag float32 }{{0.75, -12, 2, 1}, {0.97, -26, 14, 1}, {1.3, -18, 40, 5}}
 
 // transistorCompressor is a compressor with a fixed threshold that the input is
 // pushed into, quick enough to bend single waves, whose transistor adds grit,
