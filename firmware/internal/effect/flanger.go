@@ -8,15 +8,15 @@ import (
 
 func init() {
 	register(&Kind{Name: "flanger", Title: "Flanger", Group: "modulation",
-		About: "From a slow whoosh to a metal pipe",
+		About: "A jet through a metal pipe",
 		New:   func() Block { return wide(newFlanger()) },
 		Parameters: []Parameter{
 			sweepRate(0.02, 10, 0.25),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 60),
-			{Name: "delay", Title: "Delay", Unit: "ms", Min: 0.2, Max: 10, Default: 1, Log: true},
-			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 40},
-			lowCutKnob(200),
+			percentKnob("depth", "Depth", 0, 80),
+			{Name: "delay", Title: "Delay", Unit: "ms", Min: 0.2, Max: 10, Default: 1.2, Log: true},
+			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 78},
+			lowCutKnob(80),
 			switchKnob("polarity", "Polarity", 0, "plus", "minus"),
 			spreadKnob(25),
 			percentKnob("mix", "Mix", 0, 50),

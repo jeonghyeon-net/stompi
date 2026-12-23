@@ -4,18 +4,18 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
 	register(&Kind{Name: "ring", Title: "Ring Modulator", Group: "modulation",
-		About: "Bells, robots and broken radios",
-		New:   func() Block { return wide(&ring{oscillator: newOscillator(0.5)}) },
+		About: "Robots, bells and flying saucers",
+		New:   func() Block { return wide(&ring{oscillator: newOscillator(0.4)}) },
 		Parameters: []Parameter{
-			{Name: "carrier", Title: "Carrier", Unit: "Hz", Min: 10, Max: 4000, Default: 330, Log: true},
+			{Name: "carrier", Title: "Carrier", Unit: "Hz", Min: 10, Max: 4000, Default: 440, Log: true},
 			{Name: "fine", Title: "Fine", Unit: "Hz", Min: -50, Max: 50},
 			switchKnob("wave", "Wave", 0, "sine", "square"),
-			sweepRate(0.05, 20, 0.5),
+			sweepRate(0.05, 20, 0.4),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 0),
+			percentKnob("depth", "Depth", 0, 25),
 			toneKnob(6000),
 			spreadKnob(10),
-			percentKnob("mix", "Mix", 0, 20),
+			percentKnob("mix", "Mix", 0, 70),
 		}})
 }
 

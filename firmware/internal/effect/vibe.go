@@ -5,14 +5,14 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "vibe", Title: "Photo Vibe", Group: "modulation",
 		About: "A lamp and four photocells: throbbing and deep",
-		New:   func() Block { return wide(&vibe{oscillator: newOscillator(1.4)}) },
+		New:   func() Block { return wide(&vibe{oscillator: newOscillator(1.8)}) },
 		Parameters: []Parameter{
-			sweepRate(0.1, 12, 1.4),
+			sweepRate(0.1, 12, 1.8),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 60),
+			percentKnob("depth", "Depth", 0, 80),
 			switchKnob("mode", "Mode", 0, "chorus", "vibrato"),
 			{Name: "center", Title: "Lamp", Unit: "Hz", Min: 250, Max: 2500, Default: 850, Log: true},
-			percentKnob("throb", "Throb", 0, 35),
+			percentKnob("throb", "Throb", 0, 60),
 			spreadKnob(20),
 		}})
 }

@@ -8,17 +8,17 @@ import (
 
 func init() {
 	register(&Kind{Name: "jet", Title: "Tape Flanger", Group: "modulation",
-		About: "Two tapes passing through each other",
+		About: "Two tapes that swallow the sound as they pass",
 		New:   func() Block { return wide(newJet()) },
 		Parameters: []Parameter{
-			sweepRate(0.02, 5, 0.2),
+			sweepRate(0.02, 5, 0.3),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 60),
-			{Name: "offset", Title: "Offset", Unit: "%", Min: 0, Max: 100, Default: 10},
-			switchKnob("polarity", "Polarity", 0, "plus", "minus"),
-			toneKnob(12000),
+			percentKnob("depth", "Depth", 0, 70),
+			{Name: "offset", Title: "Offset", Unit: "%", Min: 0, Max: 100, Default: 5},
+			switchKnob("polarity", "Polarity", 1, "plus", "minus"),
+			toneKnob(14000),
 			spreadKnob(15),
-			percentKnob("mix", "Mix", 0, 80),
+			percentKnob("mix", "Mix", 0, 95),
 		}})
 }
 
@@ -41,10 +41,10 @@ type jet struct {
 }
 
 func newJet() *jet {
-	jet := &jet{oscillator: newOscillator(0.2)}
+	jet := &jet{oscillator: newOscillator(0.3)}
 	for s := range jet.sides {
 		jet.sides[s].line = signal.NewDelay(Rate / 50)
-		jet.sides[s].split.Tune(200)
+		jet.sides[s].split.Tune(90)
 	}
 	return jet
 }

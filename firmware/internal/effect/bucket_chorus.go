@@ -7,12 +7,12 @@ func init() {
 		About: "One warm, chewy voice, with a vibrato switch",
 		New:   func() Block { return wide(newBucketChorus()) },
 		Parameters: []Parameter{
-			sweepRate(0.1, 8, 0.7),
+			sweepRate(0.1, 8, 0.8),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 60),
+			percentKnob("depth", "Depth", 0, 70),
 			switchKnob("mode", "Mode", 0, "chorus", "vibrato"),
-			{Name: "drive", Title: "Preamp", Unit: "dB", Max: 30},
-			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 800, Max: 12000, Default: 5000, Log: true},
+			{Name: "drive", Title: "Preamp", Unit: "dB", Max: 30, Default: 18},
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 800, Max: 12000, Default: 2000, Log: true},
 			spreadKnob(40).with("mode", 0),
 		}})
 }
@@ -46,11 +46,11 @@ type bucketChorus struct {
 const bucketDelay = 0.0055 * Rate // frames
 
 func newBucketChorus() *bucketChorus {
-	chorus := &bucketChorus{oscillator: newOscillator(0.7)}
+	chorus := &bucketChorus{oscillator: newOscillator(0.8)}
 	for s := range chorus.sides {
 		chorus.sides[s].line = signal.NewDelay(Rate / 50)
 		chorus.sides[s].clip = signal.SoftClip{Up: 1, Down: 0.7}
-		chorus.sides[s].cut.Tune(170)
+		chorus.sides[s].cut.Tune(60)
 	}
 	return chorus
 }
@@ -76,9 +76,9 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 			side.out.Tune(1.3*tone, 0.8)
 			side.preamp.to(drive, makeup(drive), count)
 			voice := 1 + spread*(0.4-2.4*float32(s))
-			side.mix.to(0.88*(1-smoothed[3])*(1+0.2*spread*float32(s)), (0.76+0.24*smoothed[3])*voice, count)
+			side.mix.to(0.8*(1-smoothed[3])*(1+0.2*spread*float32(s)), (0.95+0.05*smoothed[3])*voice, count)
 			side.lows.to(1-smoothed[3], count)
-			side.dark.Tune(min(4*smoothed[5], 20000))
+			side.dark.Tune(min(1.7*smoothed[5], 20000))
 			var doubled [2 * span]float32
 			for i, v := range samples {
 				samples[i] = v * side.preamp.dry.next()

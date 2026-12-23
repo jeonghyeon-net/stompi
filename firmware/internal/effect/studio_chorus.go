@@ -7,13 +7,13 @@ func init() {
 		About: "Three glossy voices, very wide around your guitar",
 		New:   func() Block { return wide(newStudioChorus()) },
 		Parameters: []Parameter{
-			sweepRate(0.05, 5, 0.5),
+			sweepRate(0.05, 5, 0.35),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 50),
-			percentKnob("center", "Center", 0, 25),
-			percentKnob("sides", "Sides", 0, 80),
-			percentKnob("gloss", "Gloss", 0, 30),
-			percentKnob("dry", "Dry", 0, 75),
+			percentKnob("depth", "Depth", 0, 70),
+			percentKnob("center", "Center", 0, 60),
+			percentKnob("sides", "Sides", 0, 90),
+			percentKnob("gloss", "Gloss", 0, 85),
+			percentKnob("dry", "Dry", 0, 40),
 		}})
 }
 

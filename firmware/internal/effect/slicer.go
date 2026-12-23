@@ -6,13 +6,13 @@ func init() {
 		New:   func() Block { return wide(&slicer{oscillator: newOscillator(8)}) },
 		Parameters: []Parameter{
 			{Name: "rate", Title: "Steps", Unit: "Hz", Min: 1, Max: 25, Default: 8, Log: true},
-			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 11},
-			switchKnob("pattern", "Pattern", 0, "every", "eighths", "gallop", "off beat", "3-3-2", "stutter", "broken", "half"),
-			{Name: "length", Title: "Length", Unit: "%", Min: 10, Max: 100, Default: 60},
+			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 0},
+			switchKnob("pattern", "Pattern", 2, "every", "eighths", "gallop", "off beat", "3-3-2", "stutter", "broken", "half"),
+			{Name: "length", Title: "Length", Unit: "%", Min: 10, Max: 100, Default: 55},
 			percentKnob("depth", "Depth", 0, 100),
 			percentKnob("swing", "Swing", 0, 0),
 			{Name: "smooth", Title: "Smooth", Unit: "ms", Min: 2, Max: 80, Default: 4, Log: true},
-			spreadKnob(25),
+			spreadKnob(0),
 		}})
 }
 

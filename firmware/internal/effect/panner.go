@@ -8,15 +8,15 @@ import (
 
 func init() {
 	register(&Kind{Name: "panner", Title: "Auto Pan", Group: "modulation",
-		About: "Moves the sound from side to side",
+		About: "Flies the sound around your head",
 		New:   func() Block { return wide(newPanner()) },
 		Parameters: []Parameter{
 			sweepRate(0.05, 15, 0.8),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 80),
+			percentKnob("depth", "Depth", 0, 100),
 			switchKnob("shape", "Shape", 0, "sine", "triangle", "square", "random"),
-			percentKnob("orbit", "Orbit", 0, 40),
-			percentKnob("shade", "Shade", 0, 60),
+			percentKnob("orbit", "Orbit", 0, 70),
+			percentKnob("shade", "Shade", 0, 80),
 		}})
 }
 

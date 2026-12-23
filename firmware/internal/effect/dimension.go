@@ -8,17 +8,17 @@ func init() {
 		New:   func() Block { return wide(newDimension()) },
 		Parameters: []Parameter{
 			switchKnob("mode", "Mode", 2, "1", "2", "3", "4"),
-			toneKnob(9000),
-			lowCutKnob(200),
+			toneKnob(12000),
+			lowCutKnob(120),
 			spreadKnob(100),
-			percentKnob("mix", "Mix", 0, 50),
+			percentKnob("mix", "Mix", 0, 75),
 		}})
 }
 
 // dimensions are what the four buttons do: the rate, the delay and its swing
 // in ms, and how loud the second voice is.
 var dimensions = [4][4]float32{
-	{0.25, 1.2, 0.4, 0}, {0.5, 2.5, 0.7, 0.3}, {0.35, 5, 1.5, 0.6}, {0.6, 10, 2.4, 1},
+	{0.25, 0.8, 0.12, 0}, {0.4, 1.7, 0.2, 0.5}, {0.35, 3.6, 0.35, 0.9}, {0.5, 13, 1.6, 1},
 }
 
 // dimension widens the sound without a sweep that one can hear: a triangle

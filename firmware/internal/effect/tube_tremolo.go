@@ -11,10 +11,10 @@ func init() {
 		About: "Throbs when you play softly and growls when you dig in",
 		New:   func() Block { return wide(newTubeTremolo()) },
 		Parameters: []Parameter{
-			sweepRate(0.5, 15, 4.5),
+			sweepRate(0.5, 15, 3.8),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 95),
-			{Name: "drive", Title: "Push", Unit: "dB", Max: 30, Default: 22},
+			percentKnob("depth", "Depth", 0, 100),
+			{Name: "drive", Title: "Push", Unit: "dB", Max: 30, Default: 24},
 			percentKnob("lag", "Drag", 0, 65),
 			toneKnob(7000),
 			percentKnob("sag", "Sag", 0, 20),
@@ -42,7 +42,7 @@ type tubeTremolo struct {
 }
 
 func newTubeTremolo() *tubeTremolo {
-	tremolo := &tubeTremolo{oscillator: newOscillator(4.5)}
+	tremolo := &tubeTremolo{oscillator: newOscillator(3.8)}
 	tremolo.level.Times(0.01, 0.15)
 	return tremolo
 }

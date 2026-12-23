@@ -9,7 +9,7 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.2, 20, 5),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 60),
+			percentKnob("depth", "Depth", 0, 92),
 			switchKnob("mode", "Mode", 0, "classic", "harmonic", "optical", "square", "rise", "fall"),
 			halfKnob,
 			spreadKnob(0),
@@ -20,7 +20,7 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.2, 20, 3.5),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 65),
+			percentKnob("depth", "Depth", 0, 95),
 			{Name: "split", Title: "Split", Unit: "Hz", Min: 150, Max: 3000, Default: 600, Log: true},
 			halfKnob,
 			{Name: "balance", Title: "Low / high", Unit: "%", Min: -100, Max: 100},
@@ -35,7 +35,6 @@ func init() {
 type tremolo struct {
 	oscillator oscillator
 	knobs      eased
-	distance   distance
 	sides      [2]struct {
 		lamp   lamp
 		edge   [2][2]float32
@@ -54,15 +53,14 @@ func (t *tremolo) ProcessStereo(left, right, knobs []float32, context *Context) 
 			side := &t.sides[s]
 			at := bent(phase+float32(s)*smoothed[5]/200, smoothed[4]/100)
 			wave := signal.Sine(at)
-			light := side.lamp.next(0.5+0.5*wave, t.oscillator.frequency.Value*float32(count))
 			low := wave
 			high := low
 			switch choice(knobs[3], 6) {
 			case 1:
 				high = -low
 			case 2:
-				light *= light
-				low = 2*light*light*light - 1
+				// a flash shuts the light resistor at once, and it opens again slowly
+				low = 1 - 2*side.lamp.next(squareOf(at), t.oscillator.frequency.Value*float32(count))
 				high = low
 			case 3:
 				low = 1
@@ -85,9 +83,16 @@ func (t *tremolo) ProcessStereo(left, right, knobs []float32, context *Context) 
 			}
 			side.halves.process(samples, 800)
 		}
-		t.distance.process(left[:count], right[:count], beyond(smoothed[5]/100, 0))
 		left, right = left[count:], right[count:]
 	}
+}
+
+// squareOf is a flash at the start of a period.
+func squareOf(phase float32) float32 {
+	if phase < 0.15 {
+		return 1
+	}
+	return 0
 }
 
 // halves turns the lows and the highs of a side.

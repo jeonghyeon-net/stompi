@@ -8,7 +8,7 @@ func init() {
 		New:   func() Block { return wide(newRandomPhaser()) },
 		Parameters: []Parameter{
 			sweepRate(0.2, 20, 6),
-			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 11},
+			{Name: "sync", Title: "Sync", Choices: Notes, Max: float32(len(Notes) - 1), Default: 0},
 			percentKnob("range", "Range", 0, 70),
 			frequencyKnob("center", "Center", 150, 4000, 800),
 			percentKnob("smooth", "Smooth", 0, 8),

@@ -8,16 +8,16 @@ import (
 
 func init() {
 	register(&Kind{Name: "frequency", Title: "Frequency Shifter", Group: "modulation",
-		About: "Shifts every overtone alike, for bells and drones",
+		About: "Clanging echoes that climb out of tune",
 		New:   func() Block { return wide(newFrequency()) },
 		Parameters: []Parameter{
-			{Name: "shift", Title: "Shift", Unit: "Hz", Min: 0.1, Max: 1500, Default: 0.6, Log: true},
+			{Name: "shift", Title: "Shift", Unit: "Hz", Min: 0.1, Max: 1500, Default: 90, Log: true},
 			switchKnob("direction", "Direction", 0, "up", "down", "apart"),
-			percentKnob("feedback", "Feedback", 0, 50),
-			{Name: "time", Title: "Time", Unit: "ms", Min: 1, Max: 500, Default: 5, Log: true},
+			percentKnob("feedback", "Feedback", 0, 65),
+			{Name: "time", Title: "Time", Unit: "ms", Min: 1, Max: 500, Default: 170, Log: true},
 			sweepSync,
 			toneKnob(8000),
-			percentKnob("mix", "Mix", 0, 40),
+			percentKnob("mix", "Mix", 0, 50),
 		}})
 }
 
@@ -25,7 +25,8 @@ func init() {
 // pitch does, so that they are in tune no more. Fed back through a delay each
 // repeat goes further up or down, in a spiral; a shift of a few Hz makes an
 // endless phaser, as what is heard of it is a few ms late: else all of it would
-// swell and fade at once. Apart, the left goes up while the right goes down.
+// swell and fade at once. Apart, the lows go down and the highs up on the left, and the
+// other way round on the right.
 type frequency struct {
 	knobs eased
 	delay float32 // in frames
@@ -35,7 +36,8 @@ type frequency struct {
 		late      *signal.Delay // the wet sound
 		at, after slide
 		hilbert   signal.Hilbert
-		way       slide
+		middle    signal.OnePole
+		way       [2]slide // of the lows and the highs
 		low       [2]signal.OnePole // of the dry sound, which is brighter, and the wet
 		block     signal.OffsetBlocker
 		mix       mixer
@@ -51,6 +53,7 @@ func newFrequency() *frequency {
 	for s := range frequency.sides {
 		frequency.sides[s].line = signal.NewDelay(Rate/2 + 4)
 		frequency.sides[s].late = signal.NewDelay(latest + 4)
+		frequency.sides[s].middle.Tune(500)
 	}
 	return frequency
 }
@@ -61,7 +64,7 @@ func (f *frequency) ProcessStereo(left, right, knobs []float32, context *Context
 		for time = s; time > 0.5; time /= 2 {
 		}
 	}
-	direction := choice(knobs[1], 3)
+	ways := [3][2][2]float32{{{1, 1}, {1, 1}}, {{-1, -1}, {-1, -1}}, {{-1, 1}, {1, -1}}}[choice(knobs[1], 3)]
 	for len(left) > 0 {
 		count := min(len(left), span)
 		smoothed := f.knobs.span(knobs)
@@ -79,11 +82,9 @@ func (f *frequency) ProcessStereo(left, right, knobs []float32, context *Context
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &f.sides[s]
 			spin := start
-			way := float32(1)
-			if direction == 1 || direction == 2 && s == 1 {
-				way = -1
+			for i := range side.way {
+				side.way[i].to(side.way[i].now+0.1*(ways[s][i]-side.way[i].now), count)
 			}
-			side.way.to(side.way.now+0.1*(way-side.way.now), count)
 			side.at.to(f.delay, count)
 			side.after.to(min(f.delay, latest), count)
 			side.low[0].Tune(3 * smoothed[5])
@@ -93,7 +94,8 @@ func (f *frequency) ProcessStereo(left, right, knobs []float32, context *Context
 			for i, value := range samples {
 				cosine, sine := side.hilbert.Process(value + side.feedback.next()*side.line.Read(side.at.next()))
 				spin.Next()
-				y, _ := side.low[1].Process(cosine*spin.Cosine - side.way.next()*sine*spin.Sine)
+				low, high := side.middle.Process(sine)
+				y, _ := side.low[1].Process(cosine*spin.Cosine - (side.way[0].next()*low+side.way[1].next()*high)*spin.Sine)
 				side.line.Write(signal.Tanh(side.block.Process(y)))
 				side.late.Write(y)
 				y = side.late.Read(side.after.next())

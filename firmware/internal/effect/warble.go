@@ -9,10 +9,10 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.1, 4, 0.6),
 			sweepSync,
-			percentKnob("wow", "Wow", 0, 30),
-			percentKnob("flutter", "Flutter", 0, 25),
-			percentKnob("drops", "Dropouts", 0, 30),
-			percentKnob("age", "Age", 0, 35),
+			percentKnob("wow", "Wow", 0, 60),
+			percentKnob("flutter", "Flutter", 0, 45),
+			percentKnob("drops", "Dropouts", 0, 60),
+			percentKnob("age", "Age", 0, 65),
 			spreadKnob(0),
 		}})
 }

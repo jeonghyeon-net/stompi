@@ -9,8 +9,8 @@ func init() {
 		Parameters: []Parameter{
 			sweepRate(0.1, 12, 5.5),
 			sweepSync,
-			percentKnob("depth", "Depth", 0, 30),
-			percentKnob("throb", "Throb", 0, 25),
+			percentKnob("depth", "Depth", 0, 60),
+			percentKnob("throb", "Throb", 0, 45),
 			toneKnob(9000),
 			spreadKnob(0),
 			percentKnob("mix", "Mix", 0, 100),

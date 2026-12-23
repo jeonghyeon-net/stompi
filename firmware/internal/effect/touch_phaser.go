@@ -13,7 +13,7 @@ func init() {
 			timeKnob("attack", "Attack", 1, 500, 12),
 			timeKnob("release", "Release", 30, 3000, 220),
 			switchKnob("stages", "Stages", 1, "4", "6", "8"),
-			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 60},
+			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 75},
 			{Name: "mix", Title: "Mix", Unit: "%", Max: 50, Default: 50},
 		}})
 }

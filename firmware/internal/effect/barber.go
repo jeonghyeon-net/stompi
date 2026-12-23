@@ -1,78 +1,90 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "barber", Title: "Endless Phaser", Group: "modulation",
 		About: "A phaser that rises or falls forever",
-		New:   func() Block { return wide(&barber{oscillator: newOscillator(0.3)}) },
+		New:   func() Block { return wide(newBarber()) },
 		Parameters: []Parameter{
-			sweepRate(0.02, 5, 0.3),
+			sweepRate(0.02, 5, 0.45),
 			sweepSync,
 			switchKnob("direction", "Direction", 0, "up", "down", "apart"),
-			percentKnob("depth", "Depth", 0, 75),
-			percentKnob("resonance", "Resonance", 0, 40),
-			{Name: "width", Title: "Width", Unit: "octaves", Min: 0.1, Max: 4, Default: 0.8, Log: true},
+			percentKnob("depth", "Depth", 0, 100),
+			percentKnob("resonance", "Resonance", 0, 60),
+			{Name: "width", Title: "Width", Unit: "octaves", Min: 1, Max: 9, Default: 5, Log: true},
 			spreadKnob(30),
 		}})
 }
 
-// barber moves four notches and four peaks between them up without end, or
-// down: each fades in at one end of the spectrum and out at the other, like
-// the stripes of a barber's pole. After F. Esqueda, V. Välimäki and J. Parker,
-// "Barberpole Phasing and Flanging Illusions", DAFx-15. Apart, the left goes
-// up while the right goes down.
+// barber moves its notches up without end, or down, like the stripes of a barber's
+// pole: a chain of allpass filters spread over the spectrum, whose sound is turned by a
+// phase that only ever grows, as Harald Bode's barber pole phaser does. What is fed back
+// is turned again, so that the peaks between the notches climb too. The chain is as wide
+// as the knob says. Apart, the notches part from the middle on the left and meet there
+// on the right.
 type barber struct {
 	oscillator oscillator
 	knobs      eased
 	distance   distance
-	pole       [2]signal.Oscillator
+	gains      [8]slide
 	sides      [2]struct {
-		filters [8]signal.StateVariable
-		gains   [8]slide
-		level   slide
+		chain     [8]signal.Allpass
+		hilbert   signal.Hilbert
+		middle    signal.OnePole
+		cosine    slide
+		low, high slide    // the sine of what is below and above the middle
+		way       [2]slide // where these two go: 1 is up, -1 is down
+		mix       mixer
+		last      float32
 	}
+}
+
+func newBarber() *barber {
+	barber := &barber{oscillator: newOscillator(0.45)}
+	for s := range barber.sides {
+		barber.sides[s].middle.Tune(700)
+	}
+	return barber
 }
 
 func (b *barber) ProcessStereo(left, right, knobs []float32, context *Context) {
 	frequency := sweepTarget(knobs[0], knobs[1], context)
+	ways := [3][2][2]float32{{{1, 1}, {1, 1}}, {{-1, -1}, {-1, -1}}, {{-1, 1}, {1, -1}}}[choice(knobs[2], 3)]
 	for len(left) > 0 {
 		count := min(len(left), span)
-		smoothed := b.knobs.span(knobs)
-		b.oscillator.span(frequency, count)
-		depth, peak := smoothed[3]/100, smoothed[4]/100
-		quality := 1.4 / smoothed[5]
+		phase, smoothed := b.oscillator.span(frequency, count), b.knobs.span(knobs)
+		depth, resonance := smoothed[3]/100, 0.88*smoothed[4]/100
+		for i := range b.gains {
+			b.gains[i].to(signal.AllpassGain(min(700*signal.Exp2(smoothed[5]*(float32(i)-3.5)/8), 20000)), count)
+		}
+		level := 1.15 / float32(math.Sqrt(float64(1+depth*depth/(1-0.6*resonance*resonance))))
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &b.sides[s]
-			// a period moves each notch to the next, a quarter of the way
-			way := b.oscillator.frequency.Value * float32(count) / 4
-			if d := choice(knobs[2], 3); d == 1 || d == 2 && s == 1 {
-				way = -way
+			turn := phase + float32(s)*smoothed[6]/200
+			side.cosine.to(signal.Sine(turn+0.25), count)
+			for i, slide := range []*slide{&side.low, &side.high} {
+				side.way[i].now += 0.08 * (ways[s][i] - side.way[i].now)
+				slide.to(side.way[i].now*signal.Sine(turn), count)
 			}
-			oscillator := &b.pole[s]
-			if oscillator.Next(way) < 0 {
-				oscillator.Phase++
-			}
-			for i := range side.filters {
-				at := oscillator.Phase + float32(i)/8 + float32(s)*smoothed[6]/800
-				at -= float32(int(at))
-				filter := &side.filters[i]
-				filter.Tune(60*signal.Exp2(8*at), quality)
-				gain := 0.5 - 0.5*signal.Sine(at+0.25)
-				if i%2 == 0 {
-					gain *= -depth
-				} else {
-					gain *= depth * 5 * peak
-				}
-				side.gains[i].to(gain/quality, count)
-			}
-			side.level.to(1/(1+1.1*depth*peak), count)
+			side.mix.to(level, level*depth, count)
+			gains := b.gains
 			for i, value := range samples {
-				for j := range side.filters {
-					_, band, _ := side.filters[j].Process(value)
-					value += band * side.gains[j].next()
+				output := value + resonance*signal.Tanh(side.last)
+				for j := range side.chain {
+					output = side.chain[j].Process(output, gains[j].next())
 				}
-				samples[i] = value * side.level.next()
+				cosine, sine := side.hilbert.Process(output)
+				low, high := side.middle.Process(sine)
+				side.last = cosine*side.cosine.next() - low*side.low.next() - high*side.high.next()
+				samples[i] = side.mix.next(value, side.last)
+			}
+			if s == 1 {
+				b.gains = gains
 			}
 		}
 		b.distance.process(left[:count], right[:count], beyond(smoothed[6]/100, 0.3))
