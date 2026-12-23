@@ -1083,7 +1083,7 @@ main > :has(> .missing) {
     --rail: 84px;
     --list: 320px;
     --beside: clamp(360px, 45vw - 38px, 640px);
-    --sheet: min(420px, max(320px, 43vw));
+    --sheet: min(420px, max(370px, 43vw));
     display: grid;
     grid-template: minmax(0, 1fr) / calc(var(--rail) + env(safe-area-inset-left, 0px)) auto minmax(0, 1fr);
     padding-right: env(safe-area-inset-right, 0px);
