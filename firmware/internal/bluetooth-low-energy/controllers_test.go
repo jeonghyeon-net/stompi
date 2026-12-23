@@ -288,10 +288,16 @@ func TestAddresses(t *testing.T) {
 	wait(t, "the one of before", is(first.address.String()))
 	world.off(first)
 	world.add("Small", 7, false)
+	mute := &device{name: "Small", silent: true, address: bluetooth.Address{MAC: [6]byte{8, 0, 0, 0, 0, 0x40}}}
+	mute.address.SetRandom(true)
+	world.mutex.Lock()
+	world.on = append(world.on, mute)
+	world.mutex.Unlock()
 	time.Sleep(50 * time.Millisecond)
-	if is("40:00:00:00:00:07")() {
+	if is("40:00:00:00:00:07")() || is(mute.address.String())() {
 		t.Error("another one with the same name came in")
 	}
+	world.off(mute)
 	changed := world.add("Small", 9, true)
 	wait(t, "it is known by its name", is(changed.address.String()))
 }
