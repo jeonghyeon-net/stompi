@@ -241,16 +241,23 @@ func (w *powerAmplifier) settle() {
 
 func (w *powerAmplifier) run(buffer []float32, settings *amplifierSettings) {
 	before, rootBefore := w.before, w.rootBefore
+	var biased, rest float32
 	for i := 0; i+4 <= len(buffer); i += 4 {
 		drive, bias := w.drive.Next(settings.drive), w.bias.Next(settings.bias)
-		supply := 1 / float32(math.Sqrt(float64(1+w.sag.Next(settings.sag)*w.used)))
-		rest := bias / float32(math.Sqrt(float64(1+bias*bias)))
-		drive *= float32(math.Sqrt(float64(1 / supply))) // it bends the sooner, the less there is
+		weak := float32(math.Sqrt(float64(1 + w.sag.Next(settings.sag)*w.used)))
+		supply := 1 / weak
+		if bias != biased {
+			biased, rest = bias, bias/float32(math.Sqrt(float64(1+bias*bias)))
+		}
+		drive *= float32(math.Sqrt(float64(weak))) // it bends the sooner, the less there is
 		gap := w.gap.Next(settings.gap)
 		var sum float32
 		for j := i; j < i+4; j++ {
 			x := buffer[j]
-			x = drive*(x-0.9*x*gap/(x*x+gap+1e-9)) + bias
+			if gap > 0 {
+				x -= 0.9 * x * gap / (x*x + gap)
+			}
+			x = drive*x + bias
 			y, root := tubeCurve(x, before, rootBefore, 1, 1)
 			before, rootBefore = x, root
 			y -= rest
