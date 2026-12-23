@@ -293,6 +293,28 @@ func wider(samples []float32) (all []float64) {
 	return all
 }
 
+// The shortest and the longest files play with every shape, and as loud.
+func TestCabinetLengths(t *testing.T) {
+	kind := Find("impulse-response")
+	for _, seconds := range []float64{1.0 / Rate, 30} {
+		file := encode(roomResponse(48000, seconds, 1), 48000, 3, 32, 1, false)
+		for name, value := range map[string]float32{"phase": 1, "length": 1, "delay": 100} {
+			cabinet, knobs, samples := loaded(t, file), kind.Defaults(), make([]float32, Frames)
+			knobs[kind.index(name)] = value
+			samples[0] = 1
+			loud := 0.0
+			for range Rate / 5 / Frames {
+				cabinet.Process(samples, knobs, &Context{})
+				loud = max(loud, peak(samples))
+				clear(samples)
+			}
+			if loud < 0.001 || loud > 4 {
+				t.Errorf("%v s with %s at %v: up to %v", seconds, name, value, loud)
+			}
+		}
+	}
+}
+
 func TestCabinetAllocations(t *testing.T) {
 	kind := Find("impulse-response")
 	cabinet, knobs := loaded(t, encode(cabinetResponse(48000, 5000, 0.3), 48000, 1, 24, 2, false)), kind.Defaults()

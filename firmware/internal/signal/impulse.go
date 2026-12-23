@@ -195,7 +195,7 @@ func bessel(x float64) float64 {
 // "Discrete-Time Signal Processing", 13).
 func MinimumPhase(response []float32) []float32 {
 	size := 4096
-	for size < 8*len(response) && size < 1<<20 {
+	for size < min(8*len(response), 1<<20) || size < min(2*len(response), 1<<21) {
 		size *= 2
 	}
 	transform, frames, spectrum := NewTransform(size), gentle.Make[float32](size), gentle.Make[float32](size)

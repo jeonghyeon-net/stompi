@@ -71,7 +71,7 @@ var impulseResponseRecipe = &recipe{
 
 func cabinetTaps(taps int, knobs shape) int {
 	if knobs[0] < 100 {
-		taps = max(int(knobs[0]/100*float32(taps)), 16)
+		taps = max(int(knobs[0]/100*float32(taps)), min(taps, 16))
 	}
 	return taps + int(knobs[2]*Rate/1000)
 }
