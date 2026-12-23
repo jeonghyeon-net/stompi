@@ -16,7 +16,7 @@ func init() {
 			{Name: "low", Title: "Low", Unit: "Hz", Min: 80, Max: 1000, Default: 300, Log: true},
 			{Name: "high", Title: "High", Unit: "Hz", Min: 500, Max: 5000, Default: 2400, Log: true},
 			{Name: "resonance", Title: "Resonance", Min: 0.7, Max: 20, Default: 12, Log: true},
-			Parameter{Name: "attack", Title: "Attack", Unit: "ms", Min: 5, Max: 400, Default: 90, Log: true}.with("mode", 0),
+			Parameter{Name: "attack", Title: "Attack", Unit: "ms", Min: 10, Max: 700, Default: 90, Log: true}.with("mode", 0),
 			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 30, Max: 2000, Default: 500, Log: true}.with("mode", 0),
 			sweepRate(0.05, 10, 1.5).with("mode", 1),
 			sweepSync.with("mode", 1),

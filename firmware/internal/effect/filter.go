@@ -116,7 +116,7 @@ type motion struct {
 func motionKnobs(envelope, attack, decay, depth, rate float32) []Parameter {
 	return []Parameter{
 		{Name: "envelope", Title: "Envelope", Unit: "%", Min: -100, Max: 100, Default: envelope},
-		timeKnob("attack", "Attack", 10, 1000, attack),
+		timeKnob("attack", "Attack", 10, 1600, attack),
 		timeKnob("decay", "Decay", 20, 2000, decay),
 		percentKnob("oscillator", "Oscillator", 0, depth),
 		sweepRate(0.05, 12, rate),
@@ -156,8 +156,8 @@ func audible(level float32) float32 { return signal.Log2(level + 0.004) }
 // loud playing is held. A little of the drive stays, as filters let less through of what is driven.
 func restored(drive, level float32) float32 {
 	const bend = 1.15 // the level at which the curve holds a sound back by 3 dB
-	hard, held := drive*level/bend, level/bend
-	return float32(math.Sqrt(float64((1+hard*hard)/(1+drive*held*held)))) * signal.Exp2(-0.9*signal.Log2(drive))
+	level, octaves := level*level/bend/bend, signal.Log2(drive)
+	return float32(math.Sqrt(float64((1+drive*drive*level)/(1+signal.Exp2(1.2*octaves)*level)))) * signal.Exp2(-0.87*octaves)
 }
 
 var filterTypes = []string{"low pass", "band pass", "high pass"}

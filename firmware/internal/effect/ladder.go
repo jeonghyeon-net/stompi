@@ -51,7 +51,7 @@ func (f *ladderFilter) play(sides [][]float32, knobs []float32, context *Context
 		tuned := tuneLadder(signal.Exp2(at), f.feedback.Next(feedback))
 		in, loud := f.drive.Next(drive), f.loud.next(heard)
 		if i%2 == 0 { // often enough
-			out = 1.05 * restored(in, loud)
+			out = 0.95 * restored(in, loud)
 		}
 		for s := range sides {
 			pair := f.doubled[s][2*i : 2*i+2]
