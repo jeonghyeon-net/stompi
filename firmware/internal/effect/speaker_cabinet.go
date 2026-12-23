@@ -73,7 +73,7 @@ func (d *speakerDesign) work(taps []float32) bool {
 	case step < blending:
 		d.blend((step - 2*hearing) * blended)
 	default:
-		d.minimum.Response(taps, &d.spectrum, 1.12/d.loud.size())
+		d.minimum.Response(taps, &d.spectrum, 1/d.loud.size())
 		d.step = 0
 	}
 	return d.step == 0
@@ -191,7 +191,8 @@ func newSpeakerRoom() *speakerRoom {
 	return &speakerRoom{walls: newCrowd(12, 0.06), tank: newTank(17, 61)}
 }
 
-// add adds what comes back from the room, and takes the microphone away from the speaker.
+// add adds what comes back from the room, and takes the microphone away from the
+// speaker. It stays about as loud on the way.
 func (r *speakerRoom) add(samples []float32, room *signal.Smooth, wanted float32) {
 	for len(samples) > 0 {
 		var sides, early [2][slab]float32
@@ -205,7 +206,8 @@ func (r *speakerRoom) add(samples []float32, room *signal.Smooth, wanted float32
 		r.tank.play(left, right, tuning{size: 1, decay: 1, bass: 1.4, damp: 2400, depth: 5, rate: 0.6, blur: 0.6})
 		for i := range count {
 			part := room.Next(wanted)
-			samples[i] = (1-0.85*part)*samples[i] + part*(0.2*(early[0][i]+early[1][i])+0.45*(left[i]+right[i]))
+			back := 0.18*(early[0][i]+early[1][i]) + 0.38*(left[i]+right[i])
+			samples[i] = (1 + part*(1-part)) * ((1-0.85*part)*samples[i] + part*back)
 		}
 		samples = samples[count:]
 	}
