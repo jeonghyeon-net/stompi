@@ -51,7 +51,7 @@ func (t *twelve) Process(samples, knobs []float32, _ *Context) {
 		y := 2.4*t.up.Next(knobs[0]/100)*t.octave.next(&t.low, ratio(12+cents/100)) +
 			2.7*t.same.Next(knobs[1]/100)*t.unison.next(&t.high, ratio(cents/100))
 		t.line.Write(y)
-		t.late += 0.0005 * (knobs[3]*Rate/1000 - t.late)
+		t.late += min(max(0.0005*(knobs[3]*Rate/1000-t.late), -0.5), 0.5)
 		y = 0.6*in + t.line.Read(t.late)
 		// thin and bright, and squeezed until it chimes
 		_, edge := t.cut.Process(y)
