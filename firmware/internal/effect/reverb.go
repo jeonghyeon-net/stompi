@@ -198,7 +198,7 @@ func (r *reverb) next(left, right, knobs []float32, context *Context) {
 }
 
 func init() {
-	registerSpace("reverb", "Hall", "A long, warm concert hall", -5, newHall,
+	registerSpace("reverb", "Hall", "A long, warm concert hall", -4, newHall,
 		percentKnob("size", "Size", 0, 80),
 		secondsKnob("decay", "Decay", 0.3, 12, 6),
 		Parameter{Name: "bass", Title: "Bass", Unit: "x", Min: 0.2, Max: 4, Default: 2, Log: true},

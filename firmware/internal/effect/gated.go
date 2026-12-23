@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", 3.4, newGated,
+	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", 3.1, newGated,
 		Parameter{Name: "hold", Title: "Gate", Unit: "ms", Min: 60, Max: 1000, Default: 420, Log: true},
 		Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 25, Max: 1500, Default: 25, Log: true},
 		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -40, Max: -12, Default: -36},
@@ -25,6 +25,7 @@ type gated struct {
 	open    float32 // seconds since the wall went up
 	part    float32 // of the time that the wall stays up
 	swell   bool    // no pick opened it, but a note that grew
+	heard   float32 // seconds since there was nothing at all, as while it was off
 	lately  float32 // how loud it was a moment ago, in dB
 	before  float32 // and in the second before
 	level   float32
@@ -36,7 +37,7 @@ type gated struct {
 }
 
 func newGated() space {
-	return &gated{first: newDiffuser(9), tank: newTank(11, 43), struck: 0.05, open: 1e6, part: 1, squash: 1, tilt: 1, sparks: newSparks(), player: newPlayer()}
+	return &gated{first: newDiffuser(9), tank: newTank(11, 43), struck: 1, open: 1e6, part: 1, squash: 1, tilt: 1, sparks: newSparks(), player: newPlayer()}
 }
 
 // color is that of the big drums it was made for.
@@ -52,13 +53,16 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 	if g.struck += seconds; spark && g.struck > 0.1 {
 		g.struck, g.most, g.swell = 0, 0, false
 	}
+	if g.heard += seconds; max(peakOf(left), peakOf(right)) == 0 {
+		g.heard = 0
+	}
 	g.lately = max(g.lately+seconds/0.07*(loud-g.lately), knobs[2]-12)
 	pace := float32(1)
 	if loud < g.before {
 		pace = 0.2
 	}
 	g.before += seconds / pace * (loud - g.before)
-	if g.struck < 0.1 || g.level > 0.001 {
+	if g.struck < 0.1 || g.heard < 0.05 || g.level > 0.001 {
 		g.before = loud
 	} else if loud > max(knobs[2], g.before+10) && loud < g.lately+1.5 && g.struck > 0.3 {
 		// without a pick, a note that has grown and is nearly at its loudest opens it
@@ -88,7 +92,7 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 		// burst is flat
 		level = 1.1 * signal.Gain(min(28*g.open, 15))
 		// as loud as a whole, however it falls or rises
-		steep := 0.36 * knobs[3]
+		steep := 0.4 * knobs[3]
 		g.slope = steep*(along-0.5) - 0.006*steep*steep
 	}
 	speed := seconds / 0.004

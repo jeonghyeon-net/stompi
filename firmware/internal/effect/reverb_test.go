@@ -678,9 +678,10 @@ func TestGatedKeepsWavesWhole(t *testing.T) {
 // A note that grows without a pick opens the wall too, one that only rings does not.
 func TestGatedOpensAtSwells(t *testing.T) {
 	for _, rise := range []float64{0.05, 0.2, 0.5, 1} {
-		in := make([]float32, 6*Rate)
+		in, random := make([]float32, 6*Rate), rand.New(rand.NewPCG(1, 2))
 		for i := range in {
 			at := math.Mod(float64(i)/Rate, 3) - 0.5
+			in[i] = 1e-4 * float32(2*random.Float64()-1)
 			if at < 0 {
 				continue
 			}
