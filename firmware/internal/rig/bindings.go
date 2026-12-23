@@ -268,13 +268,12 @@ func (r *Rig) slotOf(target *proto.Target) *effect.Slot {
 func (r *Rig) Do(_ context.Context, target *proto.Target) (*emptypb.Empty, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if isVolume(target) {
+		return service.Answer(r.askVolume(target.To))
+	}
 	target, r.moment, r.sender = protobuf.CloneOf(target), time.Now(), ""
 	if err := r.checkTarget(target); err != nil {
 		return service.Answer(err)
 	}
-	err := r.act(only(target), true)
-	if target.Action == proto.Target_VOLUME {
-		r.mover.Store(0) // the app can always bring it back
-	}
-	return service.Answer(err)
+	return service.Answer(r.act(only(target), true))
 }

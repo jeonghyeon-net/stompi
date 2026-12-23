@@ -1,6 +1,7 @@
 package rig
 
 import (
+	"errors"
 	"math"
 	"slices"
 	"time"
@@ -20,6 +21,18 @@ const (
 func (r *Rig) setVolume(volume float32, takes time.Duration) {
 	r.volume.Store(math.Float32bits(volume))
 	r.engine.SetVolume(volume*volume, takes)
+}
+
+// askVolume has the volume where the app wants it, whatever a foot did, and never turns it
+// to the other side as a switch does.
+func (r *Rig) askVolume(volume float32) error {
+	if !(volume >= 0 && volume <= 1) {
+		return errors.New("the volume goes from 0 to 1")
+	}
+	r.mover.Store(0)
+	r.setVolume(volume, turning)
+	r.sync(func(*proto.RigState) {})
+	return nil
 }
 
 func isVolume(target *proto.Target) bool { return target.Action == proto.Target_VOLUME }

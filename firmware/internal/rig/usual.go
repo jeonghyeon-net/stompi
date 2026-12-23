@@ -49,10 +49,13 @@ func (r *Rig) followUsual(arrival arrival, trigger trigger, before sound, last *
 	switch trigger.sort {
 	case proto.Trigger_PROGRAM_CHANGE:
 		r.mu.Lock()
-		mode, count := r.mode, uint32(r.count())
+		mode, count, scenes := r.mode, uint32(r.count()), uint32(len(r.kept))
 		r.mu.Unlock()
-		if mode == proto.Mode_PRESET {
+		switch {
+		case mode == proto.Mode_PRESET:
 			return do(proto.Target_LOAD_PRESET, number)
+		case mode == proto.Mode_SCENE && number < scenes: // also those beyond the switches
+			return do(proto.Target_CHOOSE_SCENE, number)
 		}
 		return do(proto.Target_SWITCH, number%count)
 	case proto.Trigger_NOTE:

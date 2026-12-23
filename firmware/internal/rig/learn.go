@@ -313,7 +313,7 @@ func (l *lesson) settle() bool {
 		l.step, l.control.Press = proto.Learning_DONE, proto.Control_MOVES
 	case mine.pedal():
 		l.step = proto.Learning_HEEL_TO_TOE
-	case other >= 0:
+	case other >= 0 && (first.Sort != proto.Trigger_NOTE || slices.Contains(press, 0)):
 		released := press[other]
 		if released == first.Value {
 			released = press[0] // of the press before

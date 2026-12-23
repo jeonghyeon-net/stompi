@@ -45,11 +45,11 @@ type feet struct {
 	waiting     *press              // may become a long one, or one of two
 	presses     int                 // that waited until now
 
-	heard [3][128]sound // by sort and number of the message, only for the goroutine that obeys
+	heard map[trigger]*sound // by the message without its value, only for the goroutine that obeys
 }
 
 func newFeet() feet {
-	return feet{queue: newQueue(), controls: &proto.Controls{}, lessons: &lessons{}}
+	return feet{queue: newQueue(), controls: &proto.Controls{}, lessons: &lessons{}, heard: map[trigger]*sound{}}
 }
 
 // treadle is where an expression pedal is.
@@ -75,8 +75,11 @@ type lessons [3][128][]learned
 
 type learned struct {
 	control *proto.Control
-	silent  bool // it only comes with the one that counts
+	channel uint32 // 0 for all
+	silent  bool   // it only comes with the one that counts
 }
+
+func (l learned) hears(trigger trigger) bool { return l.channel == 0 || l.channel == trigger.channel }
 
 // course is what an expression pedal moves.
 type course struct {
@@ -123,7 +126,7 @@ func (r *Rig) obey(arrival arrival) {
 	}
 }
 
-// sound is the last message with a number.
+// sound is the last message with a number, on a channel.
 type sound struct {
 	source string
 	at     time.Time
@@ -146,7 +149,7 @@ func (r *Rig) follow(arrival arrival) error {
 	if !ok || courses.channel > 0 && courses.channel != trigger.channel {
 		return nil
 	}
-	last := &r.heard[trigger.sort][trigger.number]
+	last := r.lastOf(trigger)
 	held := !last.moves && r.holds(arrival.source, trigger)
 	if last.source != arrival.source {
 		switch mine := (sound{source: arrival.source, value: none}); {
@@ -160,7 +163,7 @@ func (r *Rig) follow(arrival arrival) error {
 	}
 	before := *last
 	inside := func(value uint32) bool { return value > 0 && value < 127 }
-	last.moves = last.moves || inside(before.value) && inside(trigger.value) && before.value != trigger.value
+	last.moves = last.moves || trigger.sort == proto.Trigger_CONTROL_CHANGE && inside(before.value) && inside(trigger.value) && before.value != trigger.value
 	last.at, last.value = arrival.at, trigger.value
 	if trigger.value >= 64 {
 		last.strong = trigger.value
@@ -169,10 +172,21 @@ func (r *Rig) follow(arrival arrival) error {
 		learner.hear(arrival.source, trigger, arrival.at)
 		return nil
 	}
-	if all := courses.learned[trigger.sort][trigger.number]; len(all) > 0 {
+	// another controller may send the same on another channel, which nobody taught
+	if all := courses.learned[trigger.sort][trigger.number]; slices.ContainsFunc(all, func(one learned) bool { return one.hears(trigger) }) {
 		return r.followLearned(arrival, trigger, all)
 	}
 	return r.followUsual(arrival, trigger, before, last)
+}
+
+func (r *Rig) lastOf(trigger trigger) *sound {
+	trigger.value = 0
+	last := r.heard[trigger]
+	if last == nil {
+		last = &sound{}
+		r.heard[trigger] = last
+	}
+	return last
 }
 
 // trigger is a message as it can be learned.
@@ -202,8 +216,7 @@ func (r *Rig) followLearned(arrival arrival, trigger trigger, all []learned) err
 	value := float32(trigger.value)
 	for _, learned := range all {
 		control := learned.control
-		channel := control.Triggers[0].Channel
-		if learned.silent || channel > 0 && channel != trigger.channel {
+		if learned.silent || !learned.hears(trigger) {
 			continue
 		}
 		released, pressed := float32(control.Released), float32(control.Pressed)
@@ -215,11 +228,14 @@ func (r *Rig) followLearned(arrival arrival, trigger trigger, all []learned) err
 			return nil
 		case proto.Control_HOLDS:
 			down := math.Abs(float64(value-pressed)) < math.Abs(float64(value-released))
+			if trigger.sort == proto.Trigger_NOTE {
+				down = value > 0 // however softly it is hit
+			}
 			return r.step(arrival, control.Target, down, true)
 		case proto.Control_TURNS:
 			return r.step(arrival, control.Target, true, false)
 		case proto.Control_REPEATS:
-			if value == pressed || trigger.sort == proto.Trigger_PROGRAM_CHANGE {
+			if value == pressed || trigger.sort == proto.Trigger_PROGRAM_CHANGE || trigger.sort == proto.Trigger_NOTE && value > 0 {
 				return r.step(arrival, control.Target, true, false)
 			}
 		}
@@ -414,11 +430,9 @@ func (r *Rig) release(source string) {
 			treadle.came, treadle.used = false, false
 		}
 	}
-	for sort := range r.heard {
-		for number := range r.heard[sort] {
-			if last := &r.heard[sort][number]; last.source == source {
-				*last = sound{source: source, value: none, moves: last.moves}
-			}
+	for _, last := range r.heard {
+		if last.source == source {
+			*last = sound{source: source, value: none, moves: last.moves}
 		}
 	}
 	r.missMover(source)

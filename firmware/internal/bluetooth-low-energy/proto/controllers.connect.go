@@ -104,7 +104,7 @@ var (
 // ControllersClient is a client for the stompi.Controllers service.
 type ControllersClient interface {
 	// Does what a foot would do, such as choosing a scene, setting the mode or pressing a
-	// switch that is drawn on the screen.
+	// switch that is drawn on the screen. VOLUME is no switch here: it goes to the value to.
 	Do(context.Context, *Target) (*emptypb.Empty, error)
 	// Replaces the scenes of the chain by some of them, in this order: to copy, rename, move
 	// and delete them.
@@ -173,7 +173,7 @@ func (s ControllersFindClientStream) Close() error {
 // ControllersHandler is an implementation of the stompi.Controllers service.
 type ControllersHandler interface {
 	// Does what a foot would do, such as choosing a scene, setting the mode or pressing a
-	// switch that is drawn on the screen.
+	// switch that is drawn on the screen. VOLUME is no switch here: it goes to the value to.
 	Do(context.Context, *Target) (*emptypb.Empty, error)
 	// Replaces the scenes of the chain by some of them, in this order: to copy, rename, move
 	// and delete them.

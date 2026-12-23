@@ -48,7 +48,7 @@ func (r *Rig) setControls(controls *proto.Controls) {
 	for _, control := range controls.Controls {
 		for i, trigger := range control.Triggers {
 			all := &r.lessons[trigger.Sort][trigger.Number]
-			*all = append(*all, learned{control, i > 0})
+			*all = append(*all, learned{control, trigger.Channel, i > 0})
 		}
 	}
 }
@@ -94,11 +94,12 @@ func (r *Rig) Configure(_ context.Context, request *proto.Controls) (*emptypb.Em
 }
 
 // alike reports whether two controls are the same switch or pedal. Several switches may
-// send the same control change, each with a value of its own.
+// send the same control change, each with a value of its own. That of a note is only how
+// hard it was hit.
 func alike(first, second *proto.Control) bool {
 	one, other := first.Triggers[0], second.Triggers[0]
 	return one.Sort == other.Sort && one.Channel == other.Channel && one.Number == other.Number &&
-		(one.Value == other.Value || first.Press != proto.Control_REPEATS || second.Press != proto.Control_REPEATS)
+		(one.Value == other.Value || one.Sort == proto.Trigger_NOTE || first.Press != proto.Control_REPEATS || second.Press != proto.Control_REPEATS)
 }
 
 func (r *Rig) checkControl(control *proto.Control) error {

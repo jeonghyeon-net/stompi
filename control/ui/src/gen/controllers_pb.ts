@@ -978,7 +978,7 @@ export const ModeSchema: GenEnum<Mode> = /*@__PURE__*/
 export const Controllers: GenService<{
   /**
    * Does what a foot would do, such as choosing a scene, setting the mode or pressing a
-   * switch that is drawn on the screen.
+   * switch that is drawn on the screen. VOLUME is no switch here: it goes to the value to.
    *
    * @generated from rpc stompi.Controllers.Do
    */

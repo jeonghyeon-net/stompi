@@ -453,8 +453,8 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
     do: (target) => {
       const wanted: Move = { ...target };
       if (wanted.action === Action.BLOCK && wanted.from === wanted.to) [wanted.from, wanted.to] = [0, 1];
-      act({ slot: { action: Action.NOTHING }, targets: [wanted] }, true, { momentary: false });
-      if (isVolume(wanted)) mover = undefined;
+      if (isVolume(wanted)) [volume, mover] = [target.to, undefined];
+      else act({ slot: { action: Action.NOTHING }, targets: [wanted] }, true, { momentary: false });
       return wake();
     },
     setScenes: (request) => {

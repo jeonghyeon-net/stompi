@@ -9,7 +9,7 @@ import "google/protobuf/empty.proto";
 // in RigState, where the app sees it change.
 service Controllers {
   // Does what a foot would do, such as choosing a scene, setting the mode or pressing a
-  // switch that is drawn on the screen.
+  // switch that is drawn on the screen. VOLUME is no switch here: it goes to the value to.
   rpc Do(Target) returns (google.protobuf.Empty);
   // Replaces the scenes of the chain by some of them, in this order: to copy, rename, move
   // and delete them.

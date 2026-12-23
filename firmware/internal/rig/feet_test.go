@@ -26,12 +26,15 @@ const (
 	noteOn        = 0x90
 )
 
-var clock = time.Now()
+var (
+	began    = time.Now()
+	messages atomic.Int64 // until now, of all tests, some of which run at once
+)
 
 // message is one that comes over the cable, a second after the one before.
 func message(status byte, data ...byte) arrival {
-	clock = clock.Add(time.Second)
-	arrival := arrival{source: "cable", message: midi.Message{Status: status}, at: clock}
+	at := began.Add(time.Duration(messages.Add(1)) * time.Second)
+	arrival := arrival{source: "cable", message: midi.Message{Status: status}, at: at}
 	copy(arrival.message.Data[:], data)
 	return arrival
 }
@@ -533,10 +536,11 @@ func TestTwoWays(t *testing.T) {
 	context, ok := context.Background(), check(t)
 	rig, _, _ := board(t, "overdrive")
 	ok(rig.Do(context, target(proto.Target_SET_MODE, int(proto.Mode_STOMP))))
+	at := began
 	send := func(source string, value byte, after time.Duration) {
 		one := message(controlChange, 80, value)
-		one.source, one.at = source, one.at.Add(after-time.Second)
-		clock = one.at
+		at = at.Add(after)
+		one.source, one.at = source, at
 		rig.obey(one)
 	}
 	send("usb", 127, time.Second)
@@ -827,7 +831,7 @@ func BenchmarkExpression(b *testing.B) {
 	bind(b, rig, false, &proto.Binding{Slot: target(proto.Target_EXPRESSION, 0), Targets: []*proto.Target{{Action: proto.Target_KNOB, Block: 1, From: -12, To: 12}}})
 	b.ReportAllocs()
 	for i := range b.N {
-		rig.obey(arrival{source: "cable", message: midi.Message{Status: controlChange, Data: [2]byte{11, byte(i % 128)}}, at: clock})
+		rig.obey(arrival{source: "cable", message: midi.Message{Status: controlChange, Data: [2]byte{11, byte(i % 128)}}, at: began})
 	}
 }
 
