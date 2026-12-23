@@ -144,3 +144,15 @@ func TestShapeWaits(t *testing.T) {
 		}
 	}
 }
+
+// The memory of every kind counts, also of those that play two sides.
+func TestHeldByEach(t *testing.T) {
+	const budget = 1 << 30
+	defer debug.SetMemoryLimit(debug.SetMemoryLimit(4 * budget))
+	for _, kind := range Kinds() {
+		slot := NewSlot(1, kind, kind.New(), true, nil)
+		if said := int(Held(&Chain{Slots: []*Slot{slot}}) * budget); said < slot.size*99/100 || slot.size == 0 {
+			t.Errorf("%s has %d bytes, %d said", kind.Name, slot.size, said)
+		}
+	}
+}

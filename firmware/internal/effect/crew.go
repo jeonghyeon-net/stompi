@@ -124,7 +124,9 @@ func Held(chains ...*Chain) float32 {
 		for slot, blocks := range chain.blocks {
 			memory := map[any]int{slot: slot.size}
 			if holder, ok := slot.Block.(holder); ok {
-				memory, _ = holder.holds(slot.Get)
+				if held, _ := holder.holds(slot.Get); held != nil {
+					memory = held
+				}
 			}
 			for what, bytes := range memory {
 				if !known[what] {
