@@ -76,7 +76,7 @@ func (p *player) next(sample, cents, late float32) float32 {
 	p.swell += (1 - p.swell) / (0.15 * Rate)
 	p.loud += 0.06 * (p.force*p.swell - p.loud)
 	p.line.Write(p.loud * p.head.next(&p.tape, ratio(p.cents.Next(cents*p.tune)/100)))
-	p.late.Value += 0.0003 * (late - p.late.Value)
+	p.late.Value += min(max(0.0003*(late-p.late.Value), -0.5), 0.5)
 	if p.turn >= 1 {
 		return p.line.Read(p.late.Value*p.now + 1)
 	}
