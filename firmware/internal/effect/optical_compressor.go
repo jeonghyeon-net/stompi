@@ -19,8 +19,8 @@ func init() {
 // opticalCompressor levels the sound as a lamp that shines on a photo resistor
 // does. The cell lets go of half its cut in some 60 ms, and of the rest over
 // seconds, the slower the longer it was lit. It hears its own output, so its
-// ratio rises gently with the level. As a limiter it has no slow part: it clamps down
-// at once and pumps back up. With emphasis it presses the highs first. A tube
+// ratio rises gently with the level. As a limiter it hears what comes in, clamps
+// down at once, the deeper the harder it is hit, and pumps back up, without the slow part. With emphasis it presses the highs first. A tube
 // stage with more second harmonic than third follows, and a transformer that swells
 // the lows and softens the highs.
 type opticalCompressor struct {
@@ -46,13 +46,13 @@ func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
 	attack, release, charge := pace(16-15*reduction), pace(60), pace(250)
 	limits := choice(knobs[1], 2) == 1
 	if limits {
-		slope, threshold, attack, release = 12, -12-44*reduction, pace(1), pace(110)
+		slope, threshold, attack, release = 1.7, -12-44*reduction, pace(2), pace(250)
 	}
 	// what it takes away is made up for
 	gain := signal.Gain(knobs[4] - 15.8 + reduction*(48*reduction-6.5))
-	cell, dull := float32(0.5), float32(0.85)
+	cell, dull, back := float32(0.5), float32(0.85), float32(1)
 	if limits {
-		gain, cell, dull = signal.Gain(knobs[4]-15+42*reduction), 0, 0.5
+		gain, cell, dull, back = signal.Gain(knobs[4]-14+44*reduction), 0, 0.4, 0
 	}
 	o.low[0].Tune(1000)
 	o.low[1].Tune(1000)
@@ -60,7 +60,7 @@ func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
 		a, _ := o.low[0].Process(left[i])
 		b, _ := o.low[1].Process(right[i])
 		e := o.emphasis.next(knobs[2] / 100)
-		heard := decibels(louder(left[i]+e*(2*left[i]-3*a), right[i]+e*(2*right[i]-3*b))) - o.cut
+		heard := decibels(louder(left[i]+e*(2*left[i]-3*a), right[i]+e*(2*right[i]-3*b))) - back*o.cut
 		lit := max(o.slope.next(slope)*(heard-o.threshold.next(threshold)), 0)
 		o.lit = max(lit, o.lit+release*(lit-o.lit))
 		o.fast += attack * (o.lit - o.fast)

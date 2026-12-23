@@ -9,7 +9,7 @@ func init() {
 		Parameters: []Parameter{
 			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 28},
 			{Name: "ceiling", Title: "Ceiling", Unit: "dB", Min: -30, Max: -1, Default: -19},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 0.5, Max: 1000, Default: 6, Log: true},
+			{Name: "release", Title: "Release", Unit: "ms", Min: 0.5, Max: 1000, Default: 8, Log: true},
 		}})
 }
 
