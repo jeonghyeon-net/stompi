@@ -3,13 +3,13 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", -1.4, newGated,
+	registerSpace("gated-reverb", "Gated Reverb", "A wall of sound that breaks off all at once", -0.4, newGated,
 		Parameter{Name: "hold", Title: "Gate", Unit: "ms", Min: 60, Max: 1000, Default: 420, Log: true},
 		Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 25, Max: 1500, Default: 25, Log: true},
 		Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -40, Max: -12, Default: -36},
 		Parameter{Name: "shape", Title: "Fall to rise", Unit: "%", Min: -100, Max: 100},
 		percentKnob("damping", "Damping", 0, 15),
-		preDelayKnob(0), lowKnob(80), highKnob(12000, 12000), mixKnob(68))
+		preDelayKnob(0), lowKnob(80), highKnob(12000, 12000), mixKnob(72))
 }
 
 // gated is the burst of the eighties: every attack opens a dense, bright wall
@@ -69,10 +69,10 @@ func (g *gated) play(left, right, knobs []float32, _ *Context) {
 		// burst is flat
 		// as loud as a whole, however it falls or rises
 		steep := 0.5 * knobs[3]
-		decibels := 40*g.open + steep*(along-0.5) - 0.0055*steep*steep
+		decibels := 28*g.open + steep*(along-0.5) - 0.0055*steep*steep
 		level = 1.1 * signal.Gain(min(decibels, 15))
 	}
-	speed := seconds / 0.002
+	speed := seconds / 0.004
 	if level < g.level {
 		speed = 3 * seconds / (knobs[1] / 1000)
 	}
