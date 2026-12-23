@@ -997,9 +997,9 @@ body:has(.dock) .toast button {
   }
 }
 
-/* A small panel is about something else that lies there. */
-body:has(.scrim:is(.small, .menu):not(.leaving)) .toast {
-  z-index: 9;
+/* What can be taken back waits while a small panel is open: half of it would lie under that. */
+body:has(.scrim.small:not(.leaving)) .toast:has(button) {
+  visibility: hidden;
 }
 
 .toast.leaving {
