@@ -13,7 +13,7 @@ func init() {
 		Parameters: []Parameter{
 			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -55, Max: -15, Default: -38},
 			{Name: "ratio", Title: "Ratio", Min: 1, Max: 8, Default: 2.5, Log: true},
-			{Name: "range", Title: "Range", Unit: "dB", Min: -40, Max: 0, Default: -24},
+			{Name: "range", Title: "Range", Unit: "dB", Min: 0, Max: 40, Default: 24},
 			timeKnob("attack", "Attack", 0.5, 100, 2),
 			timeKnob("release", "Release", 20, 2000, 150),
 			frequencyKnob("low-cut", "Detector low cut", 150, 3000, 150),
@@ -54,7 +54,7 @@ func (e *expander) gains(gains, left, right, knobs []float32) {
 		}
 		// knee of 6 dB
 		under := e.threshold.next(knobs[0]) + 10*(1-e.player.next(left[i], right[i])) - ride(&e.peak, louder(heard[0], heard[1]), hold)
-		cut := min(overshoot(under, e.slope.next(knobs[1]-1), 6), -e.floor.next(knobs[2]))
+		cut := min(overshoot(under, e.slope.next(knobs[1]-1), 6), e.floor.next(knobs[2]))
 		speed := release
 		if cut < e.cut {
 			speed = attack

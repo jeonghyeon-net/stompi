@@ -233,3 +233,18 @@ func TestAmplifierDoesNotClick(t *testing.T) {
 		}
 	}
 }
+
+// The gate closes on what is below it, down to nothing, and turned off it lets all of it through.
+func TestNeuralAmpModelerGate(t *testing.T) {
+	hiss := guitar(1, 110)
+	for i := range hiss {
+		hiss[i] *= 0.002
+	}
+	at := func(gate float32) float64 {
+		kind, block := architecture2(t)
+		return rootMeanSquare(play(block, kind, hiss, with(kind, map[string]float32{"gate": gate, "mix": 100})))
+	}
+	if off, closed := at(-70), at(-20); off < 1e-5 || closed > 0.01*off {
+		t.Errorf("of %.6f the gate leaves %.6f, and turned off %.6f", rootMeanSquare(hiss), closed, off)
+	}
+}

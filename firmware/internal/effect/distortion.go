@@ -73,5 +73,5 @@ func (d *distortion) Process(samples, knobs []float32, _ *Context) {
 		_, h := d.highs.Process(y)
 		samples[i] = (1-m)*l + m*h
 	}
-	d.join(samples, knobs, 5)
+	d.join(samples, knobs, 5-0.07*max(knobs[1]-65, 65-knobs[1]))
 }

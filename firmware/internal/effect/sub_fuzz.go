@@ -11,7 +11,7 @@ func init() {
 		About: "A square bass one and two octaves under the lowest string you play",
 		New:   newSubFuzz,
 		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 50), percentKnob("down", "One down", 0, 50),
-			percentKnob("down2", "Two down", 0, 28), percentKnob("tone", "Tone", 0, 56))})
+			percentKnob("down2", "Two down", 0, 28), percentKnob("tone", "Tone", 0, 75))})
 }
 
 // subFuzz clips a note to a square, lets it count two flip-flops, which play
@@ -50,7 +50,7 @@ func newSubFuzz() Block {
 
 func (s *subFuzz) Process(samples, knobs []float32, _ *Context) {
 	s.part(samples, knobs)
-	s.tone.aim(signal.LowPass, turned(knobs[3], 300, 6000), 0.7071, 0)
+	s.tone.aim(signal.LowPass, turned(knobs[3], 300, 2840), 0.7071, 0)
 	pace := float32(0.011)
 	if s.melody.chord && near(s.melody.note, hertz(s.frequency), 0.045) {
 		pace = 1 // it is the same string, heard less exactly

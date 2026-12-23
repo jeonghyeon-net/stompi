@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := driveParameters(percentKnob("drive", "Drive", 0, 50), percentKnob("presence", "Presence", 0, 50),
+	parameters := driveParameters(percentKnob("drive", "Drive", 0, 50), percentKnob("presence", "Presence", 0, 38),
 		percentKnob("bass", "Bass", 0, 50), percentKnob("treble", "Treble", 0, 50))
 	parameters[len(parameters)-1].Default = 80
 	register(&Kind{Name: "bass-driver", Title: "Bass Driver", Group: "drive",
@@ -36,7 +36,7 @@ func (b *bassDriver) Process(samples, knobs []float32, _ *Context) {
 	b.part(samples, knobs)
 	b.rumble.HighPass(samples)
 	filtered(samples, &b.notch)
-	gain, presence := turned(knobs[0], 3, 200), turned(knobs[1], 5, 400)
+	gain, presence := turned(knobs[0], 3, 200), turned(knobs[1], 12, 400)
 	for i, value := range samples {
 		warm, _ := b.warm.Process(value)
 		_, edge := b.edge.Process(value)

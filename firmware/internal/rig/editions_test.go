@@ -40,7 +40,7 @@ func TestBlendOfOldPresets(t *testing.T) {
 		if values := chain[1].Values; !slices.Equal(values, []float32{50, 60, 1, 30, 75}) {
 			t.Errorf("the overdrive has %v", values)
 		}
-		if values := chain[2].Values; !slices.Equal(values, effect.Find("bass-driver").Defaults()) {
+		if values := chain[2].Values; !slices.Equal(values, []float32{50, 37.5, 50, 50, 0, 30, 80}) {
 			t.Errorf("the bass driver has %v", values)
 		}
 		if values := chain[3].Values; !slices.Equal(values, []float32{80, 15, 200, 1.5, 100, 3}) {
@@ -65,7 +65,7 @@ func TestBlendOfOldPresets(t *testing.T) {
 // The models of old presets are calibrated, but not those where somebody has turned that off since.
 func TestCalibrationOfOldPresets(t *testing.T) {
 	at := calibration("neural-amp-modeler")
-	for before, want := range []float32{1, 1, 0} {
+	for before, want := range []float32{1, 1, 0, 0} {
 		values := effect.Find("neural-amp-modeler").Defaults()
 		values[at] = 0
 		preset := &proto.Preset{Edition: uint32(before), Chain: []*proto.Block{
@@ -79,6 +79,44 @@ func TestCalibrationOfOldPresets(t *testing.T) {
 		}
 		if blend := preset.Chain[2].Values[4]; blend != map[bool]float32{true: 75, false: 25}[before == 0] {
 			t.Errorf("of edition %d the blend is %v", before, blend)
+		}
+	}
+}
+
+// What a knob did before the third edition it does since then at another place, and a blend
+// that is the right way round already stays.
+func TestTurnedKnobsOfOldPresets(t *testing.T) {
+	const gate, driver, strings, swell = 1, 2, 3, 4
+	preset := &proto.Preset{Edition: 2,
+		Chain: []*proto.Block{
+			{Id: gate, Kind: "noise-gate", Values: []float32{-45, 4, 0.3, 50, 200, -40}},
+			{Id: driver, Kind: "bass-driver", Values: []float32{50, 60, 50, 50, 0, 30, 80}},
+			{Id: strings, Kind: "muted-strings", Values: []float32{220, 60, 2500, 20, 100, 90}},
+			{Id: swell, Kind: "swell", Values: []float32{450, 100, 20, 100}},
+		},
+		Knobs:    []*proto.Knob{{Block: gate, Place: 5}},
+		Scenes:   []*proto.Scene{{Values: []float32{0}}},
+		Bindings: []*proto.Binding{{Targets: []*proto.Target{{Action: proto.Target_KNOB, Block: driver, Knob: 1, From: 10, To: 100}}}},
+	}
+	for range 2 {
+		renew(preset)
+		for i, want := range [][]float32{{-45, 4, 0.3, 50, 200, 40}, {50, 50, 50, 50, 0, 30, 80}, {220, 60, 2500, 20, 100, 90}, {450, 100, 20, 100}} {
+			if values := preset.Chain[i].Values; !slices.Equal(values, want) {
+				t.Errorf("%s has %v, not %v", preset.Chain[i].Kind, values, want)
+			}
+		}
+		if values := preset.Scenes[0].Values; values[0] != 0 {
+			t.Errorf("the scene has %v", values)
+		}
+		if target := preset.Bindings[0].Targets[0]; target.From != 0 || target.To != 100 {
+			t.Errorf("the pedal moves %v", target)
+		}
+	}
+	for kind, knobs := range turned {
+		for name := range knobs {
+			if !slices.ContainsFunc(effect.Find(kind).Parameters, func(parameter effect.Parameter) bool { return parameter.Name == name }) {
+				t.Errorf("%s has no %s", kind, name)
+			}
 		}
 	}
 }

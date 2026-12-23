@@ -10,7 +10,7 @@ func init() {
 	register(&Kind{Name: "folder", Title: "Wave Folder", Group: "drive",
 		About: "Folds the wave back on itself, like a synthesizer",
 		New:   newFolder,
-		Parameters: driveParameters(percentKnob("fold", "Fold", 0, 75), percentKnob("symmetry", "Symmetry", 0, 35),
+		Parameters: driveParameters(percentKnob("fold", "Fold", 0, 75), percentKnob("symmetry", "Asymmetry", 0, 35),
 			switchKnob("stages", "Stages", 1, "1", "2", "3"), percentKnob("tone", "Tone", 0, 84))})
 }
 

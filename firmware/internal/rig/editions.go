@@ -1,6 +1,7 @@
 package rig
 
 import (
+	"math"
 	"slices"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
@@ -8,7 +9,42 @@ import (
 )
 
 // edition is how the knobs turn now.
-const edition = 2
+const edition = 3
+
+// turned are the knobs that turn another way since the third edition, or another part
+// of their way: what to turn each to for what it did.
+var turned = map[string]map[string]func(float32) float32{
+	"feedback-drive": {"tone": from(0, 80)},
+	"sub-fuzz":       {"tone": from(0, 75)},
+	"pulse-fuzz":     {"tone": from(0, 80)},
+	"chainsaw":       {"buzz": from(0, 75)},
+	"bass-driver":    {"presence": from(20, 100)},
+	"muted-strings":  {"ring": bent(1 / 2.5)},
+	"pickup":         {"tone": bent(1 / 0.8)},
+	"swell":          {"sensitivity": wider},
+	"noise-gate":     {"range": over},
+	"expander":       {"range": over},
+}
+
+// from is for a knob in percent that has only a part of its old way.
+func from(least, most float32) func(float32) float32 {
+	return func(value float32) float32 { return min(max((value-least)/(most-least), 0), 1) * 100 }
+}
+
+// bent is for a knob in percent that turned faster at one end.
+func bent(power float64) func(float32) float32 {
+	return func(value float32) float32 { return 100 * float32(math.Pow(float64(value/100), power)) }
+}
+
+func over(value float32) float32 { return 0 - value }
+
+// wider is for the sensitivity of the swell, which now goes on to where only a pick after
+// silence counts: both are how far a pick has to rise, in dB over the least.
+func wider(value float32) float32 {
+	deaf := 1 - float64(value)/100
+	rise := deaf * (10 + 8*deaf)
+	return 100 * float32(1-(math.Sqrt(2.25*2.25+4*36.25*rise)-2.25)/(2*36.25))
+}
 
 // renew has a preset of an older edition sound with the knobs of now as it did, but for
 // its models of amps: before 2 they got the guitar far too hot unless somebody saw to it.
@@ -16,19 +52,24 @@ func renew(preset *proto.Preset) {
 	if preset.Edition >= edition {
 		return
 	}
+	before := preset.Edition
 	for _, block := range preset.Chain {
-		if at := calibration(block.Kind); at >= 0 && at < len(block.Values) {
+		if at := calibration(block.Kind); before < 2 && at >= 0 && at < len(block.Values) {
 			block.Values[at] = 1
 		}
 	}
-	before := preset.Edition
 	preset.Edition = edition
-	if before > 0 {
-		return
-	}
 	kinds := map[uint32]*effect.Kind{}
 	renewed := func(block, place uint32, value float32) float32 {
-		if kind := kinds[block]; kind != nil && int(place) < len(kind.Parameters) && kind.Parameters[place].Name == "blend" {
+		kind := kinds[block]
+		if kind == nil || int(place) >= len(kind.Parameters) {
+			return value
+		}
+		name := kind.Parameters[place].Name
+		if now := turned[kind.Name][name]; now != nil {
+			return now(value)
+		}
+		if name == "blend" && before < 1 {
 			return 100 - value
 		}
 		return value

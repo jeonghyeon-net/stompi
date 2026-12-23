@@ -7,7 +7,7 @@ func init() {
 		About: "A small amp with a pencil through its cone: the paper flaps with every swing",
 		New:   newTornSpeaker,
 		Parameters: driveParameters(percentKnob("volume", "Volume", 0, 60), percentKnob("tear", "Tear", 0, 76),
-			Parameter{Name: "size", Title: "Size", Unit: "Hz", Min: 60, Max: 600, Default: 200, Log: true}, percentKnob("tone", "Tone", 0, 55))})
+			Parameter{Name: "size", Title: "Resonance", Unit: "Hz", Min: 60, Max: 600, Default: 200, Log: true}, percentKnob("tone", "Tone", 0, 55))})
 }
 
 // tornSpeaker is a small amp turned up into a cone with holes in it. The paper

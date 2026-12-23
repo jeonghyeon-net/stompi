@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "gated", Title: "Gated Fuzz", Group: "drive",
@@ -47,6 +51,7 @@ func (g *velcro) Process(samples, knobs []float32, _ *Context) {
 	g.part(samples, knobs)
 	gain, gate := turned(knobs[0], 8, 200), signal.Gain(knobs[2])
 	fade := signal.Gain(0.65*knobs[2] + 2)
+	shrill := min(float32(math.Sqrt(float64(500/knobs[4]))), 1)
 	for i, value := range samples {
 		level := g.level.next(value)
 		fast := g.fast.Next(value)
@@ -67,7 +72,7 @@ func (g *velcro) Process(samples, knobs []float32, _ *Context) {
 		slow := g.slow.Next(max(value, 0))
 		tear := min(fade*g.pick/(level+1e-6), 1)
 		k := g.gain.Next(gain)
-		song := g.noise.Next(knobs[3]/100) * signal.Sine(g.pitch.next(knobs[4]*(0.5+min(4*fast, 2))))
+		song := g.noise.Next(knobs[3]/100*shrill) * signal.Sine(g.pitch.next(knobs[4]*(0.5+min(4*fast, 2))))
 		starve := g.starve.Next(knobs[1] / 100)
 		starve += (1 - starve) * 0.8 * tear * tear
 		samples[i] = k*(value-starve*(slow+0.0005)) + 1.5*song

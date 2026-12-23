@@ -17,7 +17,7 @@ func init() {
 			switchKnob("chord", "Chord", 2, "unison", "octaves", "fifths", "major", "minor", "fourths"),
 			switchKnob("shape", "Shape", 0, "full", "hollow"),
 			{Name: "decay", Title: "Decay", Unit: "s", Min: 0.1, Max: 12, Default: 4, Log: true},
-			frequencyKnob("damping", "Damping", 1000, 16000, 9000),
+			frequencyKnob("damping", "Tone", 1000, 16000, 9000),
 			percentKnob("mix", "Mix", 0, 70),
 		}})
 }

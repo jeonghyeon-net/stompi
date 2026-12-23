@@ -1,6 +1,8 @@
 package effect
 
 import (
+	"math"
+
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
@@ -13,7 +15,7 @@ func init() {
 			percentKnob("mute", "Mute", 0, 60),
 			frequencyKnob("tone", "Tone", 400, 10000, 2500),
 			percentKnob("thump", "Thump", 0, 20),
-			percentKnob("ring", "Ring", 0, 3),
+			percentKnob("ring", "Ring", 0, 25),
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
@@ -66,15 +68,16 @@ func (m *mutedStrings) ProcessStereo(left, right, knobs []float32, _ *Context) {
 func (m *mutedStrings) process(knobs []float32, sides ...[]float32) {
 	fall, rise := pace(knobs[0]/3), pace(1)
 	tone := signal.Log2(knobs[2])
+	ring := knobs[4] / 100 * knobs[4] / 100 * float32(math.Sqrt(float64(knobs[4]/100))) // evenly in dB
 	// as loud however short they are, and no louder than the guitar if they ring
-	loud := signal.Exp2(1.5*(1-knobs[4]/100) - 0.2*signal.Log2(knobs[0]/220))
+	loud := signal.Exp2(1.5*(1-ring) - 0.2*signal.Log2(knobs[0]/220))
 	for i := range sides[0] {
 		if m.struck.next(center(sides, i)) < Rate/100 {
 			m.open += rise * (1 - m.open)
 		} else {
 			m.open -= fall * m.open
 		}
-		mute, rest := m.mute.next(knobs[1]/100), m.rest.next(knobs[4]/100)
+		mute, rest := m.mute.next(knobs[1]/100), m.rest.next(ring)
 		// what is heard falls evenly in dB, and the filter by an octave for every 5 dB
 		level := rest + (1-rest)*m.open
 		frequency := signal.Exp2(m.tone.next(tone) + mute*1.3*signal.Log2(level+0.002))

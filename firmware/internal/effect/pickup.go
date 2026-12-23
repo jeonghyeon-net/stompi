@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	names := make([]string, len(pickups))
@@ -56,7 +60,8 @@ type pickup struct {
 
 func (p *pickup) Process(samples, knobs []float32, _ *Context) {
 	from, to := &ownPickups[choice(knobs[0], len(ownPickups))], &pickups[choice(knobs[1], len(pickups))]
-	parts := p.parts.span([]float32{from.henries, from.megohms, to.henries, to.megohms, knobs[2] / 100, signal.Log2(knobs[3])})
+	tone := float32(math.Pow(float64(knobs[2]/100), 0.8))
+	parts := p.parts.span([]float32{from.henries, from.megohms, to.henries, to.megohms, tone, signal.Log2(knobs[3])})
 	if *parts != p.set {
 		curve := signal.Ratio(circuit(parts[0], parts[1], 1, 5), circuit(parts[2], parts[3], parts[4], signal.Exp2(parts[5])))
 		if p.set == [12]float32{} {

@@ -20,7 +20,7 @@ func init() {
 		setup("tamer", knob+"-frequency", map[string]float32{knob: 100})
 	}
 	unheard = append(unheard, "tamer boom", "tamer boom-frequency", "tamer fizz") // but in TestTamer
-	setup("expander", "threshold", map[string]float32{"ratio": 8, "range": -40})
+	setup("expander", "threshold", map[string]float32{"ratio": 8, "range": 40})
 	setup("expander", "range", map[string]float32{"threshold": -15, "ratio": 8})
 	byNature["bowed-strings"] = 25                     // the bow hides the pick
 	unheard = append(unheard, "bowed-strings vibrato") // but in TestBowedVibrato

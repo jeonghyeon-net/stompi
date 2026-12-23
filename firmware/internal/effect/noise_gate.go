@@ -10,7 +10,7 @@ func init() {
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.1, Max: 200, Default: 0.3, Log: true},
 			{Name: "hold", Title: "Hold", Unit: "ms", Min: 0, Max: 500, Default: 50},
 			{Name: "release", Title: "Release", Unit: "ms", Min: 5, Max: 2000, Default: 200, Log: true},
-			{Name: "range", Title: "Range", Unit: "dB", Min: -60, Max: 0, Default: -60},
+			{Name: "range", Title: "Range", Unit: "dB", Min: 0, Max: 60, Default: 60},
 		}})
 }
 
@@ -36,7 +36,7 @@ func (g *noiseGate) gains(out, left, right, knobs []float32) {
 	hold := int(knobs[3] / 1000 * Rate)
 	const detect, pick = 1.0 / (0.005 * Rate), 10
 	if g.gain == 0 {
-		g.level, g.gain = knobs[5], fromDecibels(knobs[5])
+		g.level, g.gain = -knobs[5], fromDecibels(-knobs[5])
 	}
 	for i := range out {
 		v := louder(left[i], right[i])
@@ -57,7 +57,7 @@ func (g *noiseGate) gains(out, left, right, knobs []float32) {
 		case g.open:
 			g.held = 0
 		}
-		target, rate := knobs[5], release
+		target, rate := -knobs[5], release
 		if g.open {
 			target, rate = 0, attack
 		}

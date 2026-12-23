@@ -36,7 +36,7 @@ func (s *swelling) gains(gains, left, right, knobs []float32) {
 	asleep := fromDecibels(-66)
 	rise := 1000 / (knobs[0] * Rate)
 	deaf := 1 - knobs[1]/100
-	jump := 6.5 + deaf*(10+8*deaf)
+	jump := 6.5 + deaf*(2.25+36.25*deaf)
 	bend := signal.Exp2(knobs[2] / 40)
 	release, follow, fall, slow, guarded := pace(40), pace(12), pace(0.8), pace(60), pace(1.5)
 	var push float32

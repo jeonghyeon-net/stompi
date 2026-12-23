@@ -7,7 +7,7 @@ func init() {
 		About: "A square-wave synthesizer: every note opens fat and is pinched to a rasp",
 		New:   newPulseFuzz,
 		Parameters: driveParameters(percentKnob("wool", "Wool", 0, 60), percentKnob("pinch", "Pinch", 0, 70),
-			percentKnob("tone", "Tone", 0, 35))})
+			percentKnob("tone", "Tone", 0, 44))})
 }
 
 // pulseFuzz has capacitors so large that nothing of the lows is lost, and gain
@@ -38,6 +38,7 @@ func newPulseFuzz() Block {
 }
 
 func (p *pulseFuzz) Process(samples, knobs []float32, _ *Context) {
+	const most = 0.8 // with only the highs, a pulse is a click
 	for i, value := range samples {
 		p.points[i] = p.pinched(value)
 	}
@@ -58,11 +59,11 @@ func (p *pulseFuzz) Process(samples, knobs []float32, _ *Context) {
 	p.last.Process(values)
 	p.down(samples, values)
 	for i, value := range samples {
-		tone, thin := p.tone.Next(knobs[2]/100), p.thin.Next(knobs[1]/100)*p.points[i]
+		tone, thin := p.tone.Next(most*knobs[2]/100), p.thin.Next(knobs[1]/100)*p.points[i]
 		low, high := p.tilt.Process(value)
 		samples[i] = 1.5*(1-tone)*(1-0.7*thin)*low + 2.2*tone*(0.8+1.9*thin)*high
 	}
-	p.join(samples, knobs, -18.9+0.03*(knobs[1]-70)-0.07*(knobs[2]-35))
+	p.join(samples, knobs, -18.9+0.03*(knobs[1]-70)-0.07*(most*knobs[2]-35))
 }
 
 // pinched returns how far a note is pinched. It hears the whole guitar, and opens for a pick

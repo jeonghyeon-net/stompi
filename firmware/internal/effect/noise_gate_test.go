@@ -12,7 +12,7 @@ func decibelSine(decibels, seconds float64) []float32 {
 
 func TestGate(t *testing.T) {
 	kind := Find("noise-gate")
-	values := map[string]float32{"threshold": -60, "hysteresis": 6, "hold": 20, "release": 150, "range": -60}
+	values := map[string]float32{"threshold": -60, "hysteresis": 6, "hold": 20, "release": 150, "range": 60}
 	set := with(kind, values)
 	gain := func(samples, output []float32) float64 {
 		return 20 * math.Log10(rootMeanSquare(output)/rootMeanSquare(samples))

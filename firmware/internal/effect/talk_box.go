@@ -76,6 +76,9 @@ func (t *talkBox) play(sides [][]float32, knobs []float32, context *Context) {
 	for i := range sides[0] {
 		heard := center(sides, i)
 		moved, morph := t.next(heard, knobs[7:], rate)+0.5*t.wave, t.morph.Next(knobs[2]/100)
+		// room for the oscillator, which would turn at an end twice as often
+		sway := 0.25 * t.depth.Value
+		morph = min(max(morph, sway), 1-sway)
 		// an envelope that goes back starts from the other vowel, and past an end it turns
 		at := morph + max(-t.amount.Value, 0)*(1-2*morph) + moved
 		at = min(max(at, -at), 2)
