@@ -92,7 +92,7 @@ func (t *tapeLoop) ProcessStereo(left, right, knobs []float32, context *Context)
 	layers, wear, width := knobs[2]/100, knobs[4]/100, sqrt(knobs[5]/100)
 	keep := layers * (1.25 - 0.27*layers)
 	wet, dry := balance(knobs[3])
-	wet *= 1.12 + 0.15*width // what the tape swallows, and what the other side does not get
+	wet *= 1.12 + 0.3*width // what the tape swallows, and what the other side does not get
 	for i := range t.dull {
 		t.dull[i].Tune(16000 * signal.Exp2(-5.5*wear))
 		t.thin[i].Tune(60 * signal.Exp2(2.7*wear))
