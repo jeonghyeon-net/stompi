@@ -157,7 +157,7 @@ func (r *responses) turn(knobs []float32, frames int) {
 	r.shape = shape
 	if r.play == nil {
 		r.last = r.variant()
-		for i := range r.convolvers() {
+		for i := range r.count() {
 			r.play = append(r.play, signal.NewConvolver(r.last.of(i)))
 		}
 		return
@@ -170,7 +170,7 @@ func (r *responses) turn(knobs []float32, frames int) {
 	}
 }
 
-func (r *responses) convolvers() int {
+func (r *responses) count() int {
 	if r.wide {
 		return max(2, len(r.file.channels))
 	}
@@ -191,7 +191,7 @@ func (r *responses) holds(knob func(int) float32) (memory map[any]int, streamed 
 	}
 	shape, channels, taps := r.wanted(knob), len(r.file.channels), len(r.file.channels[0])
 	response, own, streamed := r.plan.Size(r.taps(taps, shape), Frames)
-	sides := r.convolvers()
+	sides := r.count()
 	return map[any]int{
 		r.file:                                   4 * taps * channels,
 		variantKey{r.recipe, r.file.hash, shape}: response * channels,
