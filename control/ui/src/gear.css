@@ -129,14 +129,17 @@
   opacity: 1;
 }
 
-/* What is longer than its place fades out at the right. */
+/* As high as fits, but no smaller than people see: what is still longer than its place fades out at the right. */
 .strip {
+  container-type: inline-size;
+  --least: 28px;
   --high: 44px;
   --gap: 7px;
   --side: 16px;
-  --long: calc(var(--high) * var(--wide) + var(--gap) * var(--gaps) + 2 * var(--side));
+  --long: calc(var(--least) * var(--wide) + var(--gap) * var(--gaps) + 2 * var(--side));
   position: relative;
   display: flex;
+  align-items: center;
   gap: var(--gap);
   height: var(--high);
   padding: 0 var(--side);
@@ -158,8 +161,18 @@
 }
 
 .strip .gear {
+  --tall: clamp(var(--least), (100cqw - var(--gap) * var(--gaps)) / var(--wide), var(--high));
   flex: none;
-  width: calc(var(--high) * min(var(--ratio), var(--widest)));
+  width: calc(var(--tall) * min(var(--ratio), var(--widest)));
+  height: var(--tall);
+}
+
+.strip.bare::before {
+  content: none;
+}
+
+.strip small {
+  color: var(--dim);
 }
 
 .inside > .strip {

@@ -18,7 +18,8 @@
 
 .preset-name small {
   --lines: 1;
-  color: var(--dim);
+  color: var(--soft);
+  font-size: var(--body);
 }
 
 .preset-name .late {
@@ -52,13 +53,16 @@
 .played {
   --most: var(--display);
   --least: var(--headline);
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.played > div {
   position: relative;
   overflow-x: clip;
   flex: 1;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
-  gap: 14px;
 }
 
 .played :is(b, h1, span) {
@@ -78,10 +82,6 @@
   position: absolute;
   visibility: hidden;
   white-space: nowrap;
-}
-
-.played .unsaved {
-  grid-column: 1 / -1;
 }
 
 .played b {
@@ -201,25 +201,31 @@
   color: var(--soft);
 }
 
+/* The arrows and their word stand on the same lines as an icon and its word beside them. */
 .steps {
-  position: relative;
   grid-column: span 2;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template: 1fr auto auto 1fr / 1fr 1fr;
+  row-gap: 1px;
 }
 
 .steps button {
+  grid-area: 1 / 1 / -1;
   display: grid;
-  place-items: center;
+  grid-template-rows: subgrid;
+  justify-items: center;
 }
 
-.dock:not(.live) .steps button {
-  padding-bottom: 14px;
+.steps button + button {
+  grid-column: 2;
+}
+
+.steps button > .icon {
+  grid-row: 2;
 }
 
 .steps > small {
-  position: absolute;
-  inset: auto 0 6px;
+  grid-area: 3 / 1 / 4 / -1;
   color: var(--soft);
   text-align: center;
   pointer-events: none;
@@ -248,12 +254,14 @@
 
 .live .steps {
   grid-column: 1 / -1;
+  grid-template-rows: auto;
   gap: 8px;
   background: none;
 }
 
 .live .steps button {
   min-height: 96px;
+  grid-template-rows: auto auto;
   align-content: center;
   gap: 6px;
   padding: 8px 12px;
@@ -261,7 +269,8 @@
   background: var(--raised);
 }
 
-.live .steps .icon {
+.live .steps button > .icon {
+  grid-row: 1;
   width: var(--touch);
   height: var(--touch);
 }
@@ -301,7 +310,7 @@
   gap: 0;
 }
 
-.crowded .live .steps .icon {
+.crowded .live .steps button > .icon {
   width: 24px;
   height: 24px;
 }
@@ -431,6 +440,10 @@
   .crowded header:not(.live) {
     min-height: calc(52px + var(--top));
     padding-bottom: 0;
+  }
+
+  .crowded .preset-name .long {
+    --lines: 1;
   }
 
   .crowded .dock {

@@ -231,10 +231,12 @@ export function Strip(properties: { gear: Face[]; lit?: boolean }) {
     <div
       class="strip"
       aria-hidden="true"
-      classList={{ lit: properties.lit }}
+      classList={{ lit: properties.lit, bare: !properties.gear.length }}
       style={{ "--wide": wide(), "--gaps": properties.gear.length - 1, "--widest": widest }}
     >
-      <For each={properties.gear}>{(face) => <Gear {...face} />}</For>
+      <For each={properties.gear} fallback={<small>Nothing on it</small>}>
+        {(face) => <Gear {...face} />}
+      </For>
     </div>
   );
 }

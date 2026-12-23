@@ -118,14 +118,14 @@ export function Pedal() {
               bad={(report()?.input ?? -99) > -1}
             />
             <Vital
-              title="Dropouts"
-              good="Gaps in the sound"
+              title="Gaps in the sound"
+              good="Since it was started"
               value={report()?.dropouts.toString()}
               bad={(report()?.dropouts ?? 0n) > 0n}
             />
             <Vital
-              title="Faults"
-              good="Errors in an effect"
+              title="Errors in an effect"
+              good="The log tells more"
               value={report()?.faults.toString()}
               bad={(report()?.faults ?? 0n) > 0n}
             />
@@ -166,7 +166,9 @@ export function Pedal() {
 
 const Vital = (properties: { title: string; good: string; value?: string; bad?: boolean }) => (
   <div>
-    <dd class="good">{properties.good}</dd>
+    <Show when={properties.bad}>
+      <dd class="good">{properties.good}</dd>
+    </Show>
     <dd classList={{ danger: properties.bad }}>{properties.value || "–"}</dd>
     <dt>{properties.title}</dt>
   </div>

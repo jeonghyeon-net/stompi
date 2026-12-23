@@ -413,6 +413,17 @@
   }
 }
 
+/* On a small phone the microphones come right under the speaker, all of them in sight. */
+@media (height < 640px) {
+  .controls:has(> .another) > .cabinet {
+    order: -2;
+  }
+
+  .controls:has(> .another) > .microphones {
+    order: -1;
+  }
+}
+
 @media (width >= 700px) {
   .microphones img {
     width: 100%;

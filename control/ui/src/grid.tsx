@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { front, Gear } from "./gear";
 import type { Block } from "./gen/rig_pb";
-import { live } from "./layers";
+import { bound, live } from "./layers";
 import { appearance, called, face, Look } from "./look";
 import { createSorting, news } from "./sorting";
 import { act, rig, rigState } from "./state";
@@ -11,6 +11,7 @@ import "./grid.css";
 
 const touch = 44;
 const usual = 1.2; // times as high as wide is most of the gear
+const smallest = 13; // points of a line of the smallest text
 const chrome = 290; // points that the bars above and below the gear take, more or less
 
 type Room = { width: number; height: number; line: number };
@@ -23,9 +24,9 @@ type Words = { word: number; half: number; whole: number };
  * for them take a little room under the gear.
  */
 function arrange(blocks: number, { width, height: room, line }: Room, { word, half, whole }: Words) {
-  const tries = (count: number, height: number, name: boolean, lamp: number) => {
+  const tries = (count: number, height: number, name: number, lamp: number) => {
     const side = width < 360 ? 6 : 16;
-    const narrow = name ? limit(word, 4 * line, 7.5 * line) + 6 : touch;
+    const narrow = name ? limit(word, 4 * line, 7.5 * line) * name + 6 : touch;
     const inner = width - 2 * side;
     const most = limit(Math.floor(inner / narrow), 1, count || 1);
     return Array.from({ length: most }, (_, index) => index + 1)
@@ -34,7 +35,7 @@ function arrange(blocks: number, { width, height: room, line }: Room, { word, ha
         const rows = Math.ceil(count / across);
         const wide = inner / across;
         const big = wide > 150;
-        const size = big ? 1.25 : 1;
+        const size = name * (big ? 1.25 : 1);
         const lines = [whole, half].findIndex((long) => long * size < wide - 5) + 1 || 3;
         const label = (name ? lines * line * size + 8 : 0) + lamp;
         const gap = Math.min(name ? 16 : 10, height / rows / 10);
@@ -44,11 +45,14 @@ function arrange(blocks: number, { width, height: room, line }: Room, { word, ha
       })
       .reduce((best, next) => (next.high > best.high + 1 ? next : best));
   };
+  // large text is a little smaller before it goes
+  const sizes = [1, limit(smallest / line, 0.75, 1)];
   const legible = (count: number) => {
-    const [named, bare] = [true, false].map((name) => tries(count, innerHeight - chrome, name, 0).high);
-    return named >= Math.max(32, 0.6 * bare);
+    const high = (name: number) => tries(count, innerHeight - chrome, name, 0).high;
+    return sizes.find((size) => high(size) >= Math.max(32, 0.6 * high(0)));
   };
-  const name = Array.from({ length: blocks }, (_, index) => index + 1).every(legible);
+  const all = Array.from({ length: blocks }, (_, index) => legible(index + 1));
+  const name = all.every(Boolean) ? (all.at(-1) ?? 1) : 0;
   const best = tries(blocks, room, name, live() ? 8 : 0);
   return { ...best, high: best.tall + best.label + best.gap };
 }
@@ -213,8 +217,12 @@ export function Grid(properties: { choose: (block: Block) => void; moved: () => 
                 <i class="lamp" />
               </Show>
               <Show when={layout().name}>
-                <span class="short" classList={{ big: layout().big }} style={{ "--lines": layout().lines }}>
-                  {called(block)}
+                <span
+                  class="short"
+                  classList={{ big: layout().big }}
+                  style={{ "--lines": layout().lines, zoom: layout().name }}
+                >
+                  {bound(called(block))}
                 </span>
               </Show>
             </button>

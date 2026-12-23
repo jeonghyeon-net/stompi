@@ -24,6 +24,7 @@
   --pressed: #33383e;
   --lamp-off: #4a5057;
   --ink: #111315;
+  --ground: var(--background); /* of what stands on it */
 
   /* Three corners, seven sizes of text, two heights of what is touched. */
   --corner: 8px;
@@ -487,7 +488,8 @@ nav .dot {
   height: 16px;
 }
 
-.chip[aria-pressed="true"] {
+/* The one of several words that is chosen */
+.option:is([aria-pressed="true"], [aria-checked="true"]) {
   background-color: var(--text);
   color: var(--background);
 }
@@ -536,7 +538,7 @@ nav .dot {
   padding: 4px var(--edge) 6px;
   display: grid;
   gap: 6px;
-  background: var(--panel, var(--background));
+  background: var(--ground);
 }
 
 /* A line of a list: a picture, a name and what to say about it, and what else can be done. */
@@ -616,6 +618,10 @@ nav .dot {
 
 .row.now b {
   color: var(--accent);
+}
+
+.row.sought {
+  background: rgb(255 181 71 / 0.14);
 }
 
 /* A panel of rows. */
@@ -844,6 +850,7 @@ main > :has(> .missing) {
 }
 
 .sheet {
+  --ground: var(--panel);
   --surface: #212529;
   --raised: #2c3136;
   --line: #2d3237;

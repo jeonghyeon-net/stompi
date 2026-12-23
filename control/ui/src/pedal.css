@@ -7,6 +7,18 @@
   transition: opacity var(--quick);
 }
 
+@media (height < 640px) {
+  .device {
+    max-height: 104px;
+  }
+}
+
+@media (width >= 700px) {
+  .device {
+    max-height: 320px;
+  }
+}
+
 .device.away {
   opacity: 0.35;
 }

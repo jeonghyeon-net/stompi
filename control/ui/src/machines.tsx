@@ -26,7 +26,9 @@ export function Tone(properties: { block: Block; list: () => void }) {
     const known = now();
     if (!known) return [];
     const { file, pack } = known;
-    const more = [files().length > 1 && `${place() + 1} of ${files().length}`, type(file), file.source?.creator];
+    // of one of many, the list tells the creator
+    const more =
+      files().length > 1 ? [`${place() + 1} of ${files().length}`, type(file)] : [type(file), file.source?.creator];
     const all = [own(file) !== pack.title && own(file), ...more].filter(Boolean) as string[];
     return [all[0], all.slice(1).join(" · ")];
   };
@@ -287,13 +289,14 @@ export function Microphone(properties: {
     onCleanup(() => watch.disconnect());
   });
   const speaker = () => {
-    // the distances take a third of a phone, and all that is left on a tablet
-    const width = Math.min(wide() - Math.max(94, wide() * 0.33) - 26 - word(), 204);
+    // the distances take a quarter of a phone, and all that is left on a tablet
+    const room = wide() - Math.max(88, wide() * 0.28) - 50 - word();
+    const width = limit(room, 88, 204);
     return { width, height: 1.75 * width, top: -0.03 * width };
   };
   const beside = () => speaker().width + 12; // where the names begin, clear of the speaker
-  const [left, right] = [() => beside() + word() + 14, () => wide() - 18];
-  const free = () => left() - 22; // left of it the page scrolls
+  const [left, right] = [() => beside() + word() + 20, () => wide() - 18];
+  const free = () => left() - 24; // left of it the page scrolls
   const last = heights.length - 1;
   const at = createMemo(() =>
     spots[properties.dome ? "speaker-dome" : "speaker"].map((spot) => {
@@ -301,8 +304,8 @@ export function Microphone(properties: {
       return { x: x * speaker().width, y: speaker().top + y * speaker().height };
     }),
   );
-  const scale = () => at()[0].y + 30; // of the distances
-  const tight = () => right() - left() < 90;
+  const scale = () => at()[0].y + 27; // of the distances
+  const tight = () => right() - left() < 1.5 * word();
   const high = () => speaker().top + speaker().height;
   const across = (part: number) => left() + (right() - left()) * part;
   // the heights are not all as far from each other: how many of them something is up, and back
