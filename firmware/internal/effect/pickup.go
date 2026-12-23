@@ -14,7 +14,7 @@ func init() {
 			switchKnob("from", "Your pickup", 0, "single coil", "humbucker"),
 			switchKnob("to", "Becomes", 5, names...),
 			percentKnob("tone", "Tone", 0, 100),
-			{Name: "cable", Title: "Cable", Unit: "m", Min: 1, Max: 80, Default: 4, Log: true},
+			{Name: "cable", Title: "Cable", Unit: "m", Min: 3, Max: 120, Default: 4, Log: true},
 			{Name: "level", Title: "Level", Unit: "dB", Min: -12, Max: 12},
 		}})
 }
@@ -71,6 +71,7 @@ func (p *pickup) Process(samples, knobs []float32, _ *Context) {
 	p.high.aim(signal.HighShelf, 2500, 0.6, to.high-from.high)
 	filtered(samples, &p.low, &p.middle, &p.high)
 	p.level.Scale(samples, signal.Gain(knobs[4]+to.level+from.level+4*(1-parts[4])*(3*parts[4]-1)))
+	picked(samples)
 }
 
 // circuit is what a coil under its load divides its sound by, a polynomial: with

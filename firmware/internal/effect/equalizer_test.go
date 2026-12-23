@@ -26,9 +26,9 @@ func flat(kind *Kind, values map[string]float32) map[string]float32 {
 }
 
 // equalizerGain returns the gain in dB of a kind at a frequency with some knobs
-// turned.
+// turned, for a wave that is not bent.
 func equalizerGain(kind *Kind, frequency float64, values map[string]float32) float64 {
-	return at(settled(kind, frequency, 0.1, values), frequency) - 20*math.Log10(0.1)
+	return at(settled(kind, frequency, 0.02, values), frequency) - 20*math.Log10(0.02)
 }
 
 func TestGraphicEqualizer(t *testing.T) {

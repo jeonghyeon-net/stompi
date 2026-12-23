@@ -46,6 +46,7 @@ func (g *graphic) Process(samples, knobs []float32, _ *Context) {
 	bands := &g.bands
 	filtered(samples, &bands[0], &bands[1], &bands[2], &bands[3], &bands[4], &bands[5], &bands[6], &bands[7])
 	g.level.Scale(samples, signal.Gain(knobs[len(centres)]))
+	picked(samples)
 }
 
 // section is a signal.Section whose settings glide: the frequency and the Q in

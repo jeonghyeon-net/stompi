@@ -44,4 +44,5 @@ func (e *parametric) Process(samples, knobs []float32, _ *Context) {
 	bands := &e.bands
 	filtered(samples, &bands[0], &bands[1], &bands[2], &bands[3], &bands[4], &bands[5])
 	e.level.Scale(samples, signal.Gain(knobs[12]))
+	picked(samples)
 }

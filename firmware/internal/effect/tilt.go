@@ -44,17 +44,24 @@ func (t *tilt) Process(samples, knobs []float32, _ *Context) {
 	}
 	filtered(samples, &t.low, &t.high, &t.air)
 	for i, v := range samples {
-		samples[i] = picked(v)
+		samples[i] = bounded(v, 0.2, 0.6)
 	}
 }
 
-// picked leaves a sample as it is up to a fifth of full scale, and bends it from there
-// towards three fifths.
-func picked(sample float32) float32 {
-	if size := max(sample, -sample); size > 0.2 {
-		return sample / size * (0.2 + 0.4*signal.Tanh(2.5*(size-0.2)))
+// bounded leaves a sample as it is up to a size, and bends what is above it towards the most
+// there may be, as a guitar's hardest picks are.
+func bounded(sample, from, most float32) float32 {
+	if size := max(sample, -sample); size > from {
+		return sample / size * (from + (most-from)*signal.Tanh((size-from)/(most-from)))
 	}
 	return sample
+}
+
+// picked bends the hardest picks before full scale.
+func picked(samples []float32) {
+	for i, v := range samples {
+		samples[i] = bounded(v, 0.3, 0.75)
+	}
 }
 
 // leaned returns the gain of a tilter at a frequency, in dB.

@@ -4,6 +4,8 @@ import (
 	"math"
 	"slices"
 	"testing"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // filters are the kinds of this group.
@@ -61,7 +63,8 @@ func TestFilterKnobs(t *testing.T) {
 				held = max(held, roughness(run(t, name, in, 120, map[string]float32{parameter.Name: v})[Rate/5:]))
 			}
 			out := play(kind.New(), kind, in, func(frame int, knobs []float32) { knobs[i] = steps[frame/(Rate/10)%len(steps)] })
-			if r := roughness(out[Rate/5:]); r > max(2.5*held, 0.02) {
+			// the harp plucks once more when it finds the note, a quarter of a second in at most
+			if r := roughness(out[Rate*3/10:]); r > max(2.5*held, 0.02) {
 				t.Errorf("%s: turning the %s is %.1f times as rough as holding it (%.4f)", name, parameter.Name, r/held, r)
 			}
 		}
@@ -357,6 +360,90 @@ func TestStringsRingInEveryKey(t *testing.T) {
 			out := run(t, name, append(note, make([]float32, Rate/2)...), 120, nil)
 			if decibels := 20 * math.Log10(rootMeanSquare(out[len(out)-Rate/4:])/rootMeanSquare(note)); decibels < -32 {
 				t.Errorf("%s: %d half steps above A only %.1f dB rings on", name, half, decibels)
+			}
+		}
+	}
+}
+
+// strumming plays chords one string after another, as a pick does, each for a second.
+func strumming(apart float64, chords ...[]float64) []float32 {
+	out := make([]float32, len(chords)*Rate)
+	for n, chord := range chords {
+		for k, frequency := range chord {
+			for i, v := range strum(1-float64(k)*apart, frequency) {
+				at := n*Rate + int(float64(k)*apart*Rate) + i
+				if at < len(out) {
+					out[at] += v
+				}
+			}
+		}
+	}
+	return out
+}
+
+var openChords = [][]float64{
+	{82.4, 123.5, 164.8, 207.7, 246.9, 329.6}, {110, 164.8, 220, 277.2, 329.6}, {146.8, 220, 293.7, 370},
+	{98, 123.5, 146.8, 196, 246.9, 392}, {130.8, 164.8, 196, 261.6, 329.6}, {110, 164.8, 220, 261.6, 329.6}, {82.4, 123.5, 164.8, 196, 246.9, 329.6},
+}
+
+// The harp plucks all four strings of one chord with every stroke, also where the note
+// it stands on is only known for sure once the strum is over.
+func TestHarpSoundsAllStrings(t *testing.T) {
+	for chord := 2; chord < len(harps); chord++ {
+		for _, apart := range []float64{0.004, 0.012, 0.025} {
+			in, kind, comb := strumming(apart, openChords...), Find("comb"), newComb()
+			runBlock(t, kind, wide(comb), make([]float32, Rate/4), 120, nil)
+			for n := range openChords {
+				out := runBlock(t, kind, wide(comb), in[n*Rate:(n+1)*Rate], 120, map[string]float32{"mix": 100, "chord": float32(chord)})
+				var levels []float64
+				for _, one := range comb.pipes[comb.at].strings {
+					levels = append(levels, at(out[Rate*3/10:Rate/2], float64(one.frequency)))
+				}
+				if slices.Min(levels) < slices.Max(levels)-20 {
+					t.Errorf("chord %d, open chord %d with %v s between its strings: the strings of the harp are at %.0f dB", chord, n, apart, levels)
+				}
+			}
+		}
+	}
+}
+
+// ticks counts the milliseconds whose highs stand out of those around them.
+func ticks(samples []float32) (count int) {
+	high, peaks := signal.StateVariable{}, []float64{}
+	high.Tune(9000, 0.7071)
+	for i := 0; i+Rate/1000 <= len(samples); i += Rate / 1000 {
+		most := float32(0)
+		for _, v := range samples[i : i+Rate/1000] {
+			_, _, v = high.Process(v)
+			most = max(most, v, -v)
+		}
+		peaks = append(peaks, 20*math.Log10(float64(most)+1e-9))
+	}
+	for i := 12; i+13 <= len(peaks); i++ {
+		around := append(slices.Clone(peaks[i-12:i-2]), peaks[i+3:i+13]...)
+		slices.Sort(around)
+		if peaks[i] > -42 && peaks[i] > around[10]+14 {
+			count++
+		}
+	}
+	return count
+}
+
+// The new highs of the acoustic are smooth, however rough the guitar comes to it.
+func TestAcousticDoesNotCrackle(t *testing.T) {
+	in := strumming(0.012, openChords...)
+	quieter := float32(0.05 / rootMeanSquare(in))
+	for i := range in {
+		in[i] *= quieter
+	}
+	for _, before := range []string{"", "resonator-guitar", "auto-wah", "parametric-equalizer"} {
+		played := in
+		if before != "" {
+			played = run(t, before, in, 120, nil)
+		}
+		for name, set := range map[string]map[string]float32{"as it comes": nil, "enhance": {"enhance": 100}, "top": {"top": 15}} {
+			if count := ticks(run(t, "acoustic", played, 120, set)); count > 1 {
+				t.Errorf("%s after %q: %d ticks", name, before, count)
 			}
 		}
 	}

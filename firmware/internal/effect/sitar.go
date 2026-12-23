@@ -106,7 +106,7 @@ func (s *sitar) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			out[j&1] += s.strings[j].next(in, back)
 		}
 		gain, wet := up*s.gain.Next(ring)*weights[now/12], s.wet.Next(knobs[6]/100)
-		left[i] = blend(left[i], 0.42*left[i]+0.6*output+gain*signal.Tanh(out[0]+0.4*out[1]), wet)
-		right[i] = blend(right[i], 0.42*right[i]+0.6*output+gain*signal.Tanh(out[1]+0.4*out[0]), wet)
+		left[i] = blend(left[i], bounded(0.42*left[i]+0.6*output+gain*signal.Tanh(out[0]+0.4*out[1]), 0.3, 0.75), wet)
+		right[i] = blend(right[i], bounded(0.42*right[i]+0.6*output+gain*signal.Tanh(out[1]+0.4*out[0]), 0.3, 0.75), wet)
 	}
 }

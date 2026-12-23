@@ -95,7 +95,12 @@ func (b *comb) follow() {
 		patience = 3
 	}
 	if b.other++; b.other > patience {
-		b.at, b.other = 1-b.at, 0
+		b.other = 0
+		if !b.waits && b.strum < Rate/3 { // it was mistaken: once more, all four of them
+			b.strum = -Rate / 100
+		} else {
+			b.at = 1 - b.at
+		}
 		b.pipes[b.at].root = root
 	}
 }
@@ -151,7 +156,7 @@ func (b *comb) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			b.waits = true
 		}
 		b.strum++
-		if b.waits && (note < 12 || b.struck.since > Rate/20 && b.other == 0 && !b.melody.fresh) {
+		if since := b.struck.since; b.waits && (note < 12 || since > Rate/20 && b.other == 0 && !b.melody.fresh || since > Rate/7) {
 			b.waits, b.strum = false, -Rate/100 // when they are tuned
 		}
 		scratch, _ := b.soft.Process(2*b.noise.random() - 1)

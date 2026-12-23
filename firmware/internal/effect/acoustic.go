@@ -34,15 +34,17 @@ type acoustic struct {
 	body, enhance, wet ease
 	woods              [2][MaxFrames]float32
 	enhanced, wets     [MaxFrames]float32
+	levels             [MaxFrames]float32
 }
 
 type acousticSide struct {
 	low, air, chest, scoop, top section
 	bright, glass               signal.OnePole
+	around                      signal.Hilbert
+	power                       float32 // of the highs, of late
 	over                        signal.Twice
 	doubled                     [2 * MaxFrames]float32
-	loud                        intensity
-	mixed, high, levels         [MaxFrames]float32
+	mixed, high                 [MaxFrames]float32
 }
 
 // wood is the response of a guitar's body. Measured ones, of a microphone
@@ -85,7 +87,7 @@ func newAcoustic() *acoustic {
 	acoustic.times(1, 60)
 	acoustic.slow.Times(0.03, 0.06)
 	for i := range acoustic.sides {
-		acoustic.sides[i].bright.Tune(2500)
+		acoustic.sides[i].bright.Tune(1250) // at twice the rate
 		acoustic.sides[i].glass.Tune(4000)
 	}
 	return acoustic
@@ -108,7 +110,7 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 	}
 	a.convolve(woods[:len(sides)]...)
 	down, up := pace(5), pace(0.5)
-	steady := pace(6)
+	steady := 0.5 * pace(6)
 	for i := range count {
 		heard := center(sides, i)
 		// 9 dB a second at most, and 12 in all
@@ -119,15 +121,13 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 			a.gone += down * (gone - a.gone)
 		}
 		level := a.next(heard)
-		pluck := max(level-a.slow.Next(heard), 0) / (level + 0.001)
+		a.levels[i] = level + 0.001
+		pluck := max(level-a.slow.Next(heard), 0) / a.levels[i]
 		body := a.body.next(wooden)
-		a.enhanced[i], a.wets[i] = a.enhance.next(knobs[4]/100)*(2.3+5*pluck), a.wet.next(knobs[5]/100)
+		a.enhanced[i], a.wets[i] = a.enhance.next(knobs[4]/100)*(6+4*pluck), a.wet.next(knobs[5]/100)
 		loud := 1.24 * fromDecibels(-a.gone) / ((1 + 0.2*body) * float32(math.Sqrt(float64(1+body*body))))
 		for j, samples := range sides {
 			side := &a.sides[j]
-			_, high := side.bright.Process(samples[i])
-			side.levels[i] = max(side.loud.next(high, steady), 1e-5)
-			side.high[i] = high / side.levels[i]
 			side.mixed[i] = loud * (samples[i] + body*woods[j][i])
 		}
 	}
@@ -139,20 +139,30 @@ func (a *acoustic) process(knobs []float32, sides ...[]float32) {
 		side.chest.aim(signal.Bell, 190/size, 2.5, 0.16*knobs[0])
 		side.scoop.aim(signal.Bell, 540/size, 0.8, -0.19*knobs[2])
 		side.top.aim(signal.HighShelf, 2200, 0.5, knobs[3])
-		// the size of a wave has twice its pitch
-		side.over.Up(doubled, high)
+		side.over.Up(doubled, mixed)
 		for i, v := range doubled {
-			v = min(max(v, -1.4), 1.4)
-			doubled[i] = v * (0.5 + 0.5*v)
+			doubled[i] = side.shine(v, steady, 1/a.levels[i/2])
 		}
 		side.over.Down(high, doubled)
 		side.glass.HighPass(high)
 		for i := range mixed {
-			mixed[i] += a.enhanced[i] * side.levels[i] * high[i]
+			mixed[i] += a.enhanced[i] * high[i]
 		}
 		filtered(mixed, &side.low, &side.air, &side.chest, &side.scoop, &side.top)
 		for i := range samples {
 			samples[i] = blend(samples[i], soft(mixed[i]), a.wets[i])
 		}
 	}
+}
+
+// shine is the highs of a string and as many an octave up. A wave that turns twice as
+// fast, instead of a bent one, has no differences between the strings of a chord, which
+// would crackle.
+func (s *acousticSide) shine(sample, steady, most float32) float32 {
+	_, high := s.bright.Process(sample)
+	cosine, sine := s.around.Process(high)
+	size := cosine*cosine + sine*sine
+	s.power += steady * (size - s.power)
+	whole := float32(math.Sqrt(float64(0.5*(size+s.power) + 1e-12)))
+	return (0.5*cosine + 0.3*(cosine*cosine-sine*sine)/whole) / (1 + 3*whole*most)
 }
