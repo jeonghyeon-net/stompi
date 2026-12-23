@@ -17,19 +17,22 @@ var service = bluetooth.MustUUID("5f7a0001-8d4e-4b0f-9c57-73746f6d7069")
 // advertisement is what the pedal tells everyone around it.
 type advertisement struct {
 	id, name string
-	taken    bool // a phone uses it, so no other one can connect
+	closed   busy // for which phones, while one uses it
 }
 
 // manufacturer is the number of the company, the one for those without a number,
 // and what control/lib/pedals.dart reads after it: the identity, whether the pedal
-// is taken, and a check of the name.
+// is closed for the phones that it knows, 1, and for others, 2, and a check of the name.
 func (a advertisement) manufacturer() ([]byte, error) {
 	id, err := hex.DecodeString(a.id)
-	taken := byte(0)
-	if a.taken {
-		taken = 1
+	closed := byte(0)
+	if a.closed.known {
+		closed = 1
 	}
-	return slices.Concat([]byte{0xff, 0xff}, id, []byte{taken, check(a.name)}), err
+	if a.closed.unknown {
+		closed += 2
+	}
+	return slices.Concat([]byte{0xff, 0xff}, id, []byte{closed, check(a.name)}), err
 }
 
 // check tells the name of the pedal from an older one. A phone that hears a packet
@@ -56,10 +59,12 @@ func (a advertisement) packets() (first, answer []byte, err error) {
 }
 
 // advertise keeps what the pedal tells everyone up to date: its name, and
-// whether a phone uses it. Then others still see it, but cannot connect.
+// whether a phone uses it. Then others still see it, but cannot connect. What the
+// chip refuses is tried again after a second, then after two, and so on.
 func (t *turns) advertise(context context.Context, names <-chan *proto.IdentityState, tell func(advertisement) error) {
-	var told, now advertisement
-	refused := false
+	var told, tried, now advertisement
+	var wait time.Duration
+	var again time.Time
 	for {
 		select {
 		case <-context.Done():
@@ -67,25 +72,30 @@ func (t *turns) advertise(context context.Context, names <-chan *proto.IdentityS
 		case state := <-names:
 			now.id, now.name = state.Id, state.Name
 		case <-t.changed:
-			told = advertisement{} // the chip is silent after each connection
-		case <-time.After(time.Second): // a phone may have fallen asleep, or not be known
+			told, tried = advertisement{}, advertisement{} // the chip is silent after each connection
+		case <-time.After(time.Second): // a phone may have left the screen long ago, or not be known
 		}
-		if now.taken = t.taken(); now == told || now.id == "" {
+		now.closed = t.closed()
+		if now == told || now.id == "" || now == tried && time.Now().Before(again) {
 			continue
 		}
+		tried = now
 		var err error
 		for range 3 { // a connection that ends just then turns it on again too early
 			if err = tell(now); err == nil {
 				break
 			}
 		}
-		if told = now; err != nil {
-			told = advertisement{} // it is tried again in a second
-			if !refused {
-				log.Print("bluetooth: advertising: ", err)
-			}
+		if err == nil {
+			told, wait = now, 0
+			continue
 		}
-		refused = err != nil
+		if wait == 0 {
+			log.Print("bluetooth: advertising: ", err)
+		}
+		told = advertisement{}
+		wait = min(max(2*wait, time.Second), time.Minute)
+		again = time.Now().Add(wait)
 	}
 }
 
@@ -106,7 +116,7 @@ func (a advertisement) tell(command func(code uint16, data []byte) error) error 
 	const connectable, visible, interval, everywhere = 0, 2, 160, 7 // units of 625 µs, on all three channels
 	how := make([]byte, 15)
 	how[0], how[2], how[4], how[13] = interval, interval, connectable, everywhere
-	if a.taken {
+	if a.closed == (busy{true, true}) {
 		how[4] = visible
 	}
 	const off, on = 0, 1

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
+
 import 'link.dart';
 
 const service = '5f7a0001-8d4e-4b0f-9c57-73746f6d7069';
@@ -16,7 +18,7 @@ class Sighting {
     required this.id,
     required this.name,
     required this.strength,
-    this.taken = false,
+    this.closed = 0,
   });
 
   /// Reads what follows the number of the company in what the pedal tells:
@@ -29,7 +31,7 @@ class Sighting {
           id: [for (final part in tells.take(4)) part.toRadixString(16).padLeft(2, '0')].join(),
           name: check(name) == tells[5] ? name : '',
           strength: strength,
-          taken: tells[4] != 0,
+          closed: tells[4],
         );
 
   static int check(String name) => utf8.encode(name).fold(0, (sum, part) => (31 * sum + part) & 0xff);
@@ -48,8 +50,9 @@ class Sighting {
   /// How the pedal would be called with a program from before.
   String get old => '$before$address';
 
-  /// A phone uses it, so no other one can connect.
-  final bool taken;
+  /// Another phone uses it: 1 when those that the pedal knows cannot connect, 2 when
+  /// others cannot, 3 when nobody can.
+  final int closed;
 }
 
 /// The Bluetooth of the phone or of the Mac.
@@ -91,8 +94,8 @@ abstract interface class Memory {
 /// The one used last is taken as soon as it is there. Without it, the only one
 /// around is taken, and among several the user chooses.
 class Pedals {
-  Pedals(this._radio, this._memory, {Future<Link> Function(Connection)? open})
-    : _open = open ?? ((connection) => Link.open(connection.incoming, connection.send)) {
+  Pedals(this._radio, this._memory, {Future<Link> Function(Connection, String? proof)? open})
+    : _open = open ?? ((pedal, proof) => Link.open(pedal.incoming, pedal.send, proof: proof)) {
     final Map<String, dynamic> kept = jsonDecode(_memory.read(_known) ?? '{}');
     _names.addAll(kept.cast());
     _called.addAll(_names);
@@ -105,6 +108,10 @@ class Pedals {
   /// given up, and until one that is not heard any more counts as gone.
   static const all = 4, patience = 30, fresh = 8;
 
+  /// Seconds after which the pedal is sure to be in use by another phone. Until then
+  /// it may still hold a connection of this one, which it has not noticed the end of.
+  static const dead = 8;
+
   /// Seconds for which the list is kept up to date after the page looked at it,
   /// and after which a scan that hears nothing starts anew.
   static const glance = 10, deaf = 20;
@@ -115,12 +122,13 @@ class Pedals {
 
   final Radio _radio;
   final Memory _memory;
-  final Future<Link> Function(Connection) _open;
+  final Future<Link> Function(Connection, String? proof) _open;
   final Random _random = Random.secure();
 
   final Map<String, String> _names = {}; // of the pedals that know this phone, by id
   final Map<String, String> _called = {}; // the names of all that were heard
   final Map<String, (Sighting, int)> _seen = {}; // and when
+  final Map<String, int> _closed = {}; // since when it cannot be had
 
   int _now = 0; // seconds that the app has run, which a sleeping phone does not count
   int _heard = 0; // something, or the scan started
@@ -193,11 +201,12 @@ class Pedals {
     _heard = _now;
     if (pedal.id != pedal.old) {
       _seen.remove(pedal.old);
-      if (_wanted == pedal.old) _wanted = pedal.id; // it got a new program
+      if (_wanted == pedal.old) _rename(pedal.old, pedal.id); // it got a new program
     } else if (_around.any((other) => other.address == pedal.address && other.id != pedal.id)) {
       return; // a packet without the id
     }
     _seen[pedal.id] = (pedal, _now);
+    _taken(pedal) ? _closed.putIfAbsent(pedal.id, () => _now) : _closed.remove(pedal.id);
     // the name comes in a packet of its own, which may be missing
     if (pedal.name.isNotEmpty && _called[pedal.id] != pedal.name) {
       _called[pedal.id] = pedal.name;
@@ -205,6 +214,22 @@ class Pedals {
     }
     if (pedal.id == _wanted) _decide();
   }
+
+  void _rename(String old, String id) {
+    if (_memory.read('$_linkOf$old') case final link?) _memory.write('$_linkOf$id', link).ignore();
+    if (_knows(old)) _memory.write(_last, id).ignore();
+    _wanted = id;
+  }
+
+  /// The pedal let this phone in before.
+  bool _knows(String id) => _names.containsKey(id) || id == _memory.read(_last);
+
+  /// Another phone has it, or this one had it just now.
+  bool _taken(Sighting pedal) => pedal.closed & (_knows(pedal.id) ? 1 : 2) != 0;
+
+  /// Another phone has it, for sure if it is the one that this phone looks for.
+  bool _used(Sighting? pedal) =>
+      pedal != null && _taken(pedal) && (pedal.id != _wanted || _now - (_closed[pedal.id] ?? _now) >= dead);
 
   Iterable<Sighting> get _around => [
     for (final (pedal, time) in _seen.values)
@@ -217,17 +242,17 @@ class Pedals {
     final wanted = _find(_wanted);
     if (_current != null) {
       // a pedal that does not know this phone was only the best guess
-      if (_met == false && wanted != null && !wanted.taken && _wanted != _current) _part();
+      if (_met == false && wanted != null && !_taken(wanted) && _wanted != _current) _part();
       return;
     }
     // two apps that are not on the screen would take it from each other
-    if (_hidden != null && wanted != null && wanted.taken) _yielded = true;
+    if (_hidden != null && _used(wanted)) _yielded = true;
     if (_rests || _now < _again) return;
     if (wanted != null) {
-      if (!wanted.taken) _visit(wanted).ignore();
+      if (!_taken(wanted)) _visit(wanted).ignore();
     } else if (_searched >= _wait) {
       final around = _around;
-      if (around.length == 1 && !around.first.taken) _visit(around.first).ignore();
+      if (around.length == 1 && !_taken(around.first)) _visit(around.first).ignore();
     }
   }
 
@@ -237,6 +262,7 @@ class Pedals {
 
   Future<void> _visit(Sighting pedal) async {
     _current = pedal.id;
+    _closed.remove(pedal.id);
     final leave = _leave = Completer();
     Connection? connection;
     try {
@@ -248,7 +274,7 @@ class Pedals {
       Future<Step> unlessOver<Step>(Future<Step> step) =>
           Future.any([step, over.then((_) => throw const SocketException.closed())]);
       await unlessOver(connection.ready);
-      _link = await unlessOver(_open(connection));
+      _link = await unlessOver(_open(connection, _proof(pedal.id)));
       _told = Future.value();
       if (_hidden != null) _tell();
       await over;
@@ -296,17 +322,18 @@ class Pedals {
   Map<String, Object?> list() {
     final around = {for (final pedal in _around) pedal.id: pedal};
     final wanted = around[_wanted], found = around.length;
-    final stuck =
-        wanted?.taken ?? (_searched >= _wait && (found > 1 || around.values.any((one) => one.taken)));
+    final stuck = wanted == null
+        ? _searched >= _wait && (found > 1 || around.values.any(_used))
+        : _used(wanted);
     final ids = {..._names.keys, ...around.keys, ?_current};
     final pedals = [
       for (final id in ids)
         {
           'id': id,
           'name': _called[id] ?? '',
-          'known': _names.containsKey(id),
+          'known': _knows(id),
           'here': id == _current || around.containsKey(id),
-          'taken': id != _current && (around[id]?.taken ?? false),
+          'taken': id != _current && _used(around[id]),
           'strength': around[id]?.strength,
         },
     ];
@@ -328,7 +355,7 @@ class Pedals {
   /// app is just leaving, or the one that it has taken by itself, and then stays with.
   bool choose(String id) {
     final pedal = _find(id);
-    if (id != _current && (pedal == null || pedal.taken)) return false;
+    if (id != _current && (pedal == null || _used(pedal))) return false;
     _wanted = id;
     _wait = patience;
     _missed = _again = 0;
@@ -403,6 +430,12 @@ class Pedals {
     ..headers.contentType = ContentType.json
     ..headers.set('cache-control', 'no-store')
     ..write(jsonEncode(value));
+
+  /// Shows that this phone has the secret, without giving it away.
+  String? _proof(String id) {
+    final secret = _memory.read(_memory.read('$_linkOf$id') ?? '');
+    return secret == null ? null : '${sha256.convert(ascii.encode(secret))}'.substring(0, 32);
+  }
 
   /// What this phone tells the pedal so that it is recognized, made up once for each.
   String _secret(Link link, String id) {

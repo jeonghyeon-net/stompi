@@ -14,7 +14,12 @@ class Link {
   /// Belongs to this pedal, no other one can have it.
   final String id;
 
-  static Future<Link> open(Stream<List<int>> incoming, Future<void> Function(List<int>) send) async {
+  /// Connects, and shows the [proof] that the pedal knows this phone, if it does.
+  static Future<Link> open(
+    Stream<List<int>> incoming,
+    Future<void> Function(List<int>) send, {
+    String? proof,
+  }) async {
     // Dart does TLS on sockets only, so the bytes pass through one.
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final near = Socket.connect(server.address, server.port);
@@ -24,6 +29,7 @@ class Link {
     final secure =
         await SecureSocket.secure(
           await near,
+          host: proof, // where a name goes that is not encrypted, turns.go reads it
           supportedProtocols: ['h2'],
           onBadCertificate: (_) => true, // the pedal signs its own
         ).timeout(

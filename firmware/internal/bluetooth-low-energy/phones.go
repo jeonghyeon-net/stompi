@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/jeonghyeon-net/go-raspi5/bluetooth"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
@@ -26,7 +27,7 @@ func (b *Bluetooth) phones(handler http.Handler) error {
 		return err
 	}
 	out := &bluetooth.Characteristic{UUID: toPhone, Flags: bluetooth.Notify}
-	turns := newTurns(out.Set)
+	turns := newTurns(out.Set, b.proves, b.newPhone.Load)
 	in := &bluetooth.Characteristic{UUID: toPedal, Flags: bluetooth.WriteCommand, OnWrite: turns.receive}
 	if err := b.adapter.AddService(service, in, out); err != nil {
 		return err
@@ -67,6 +68,16 @@ func (b *Bluetooth) advertise(turns *turns) {
 			return err
 		})
 	})
+}
+
+// proves reports whether a phone that the pedal knows could have shown this.
+func (b *Bluetooth) proves(shown string) bool {
+	for key := range b.database.Keys("phone/") {
+		if proof(strings.TrimPrefix(key, "phone/")) == shown {
+			return true
+		}
+	}
+	return false
 }
 
 // known lets a phone in by the secret it made for this pedal. A new one is
