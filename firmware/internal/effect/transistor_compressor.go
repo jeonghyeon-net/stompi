@@ -48,7 +48,7 @@ type transistorCompressor struct {
 func (f *transistorCompressor) gains(gains, left, right, knobs []float32) {
 	ratio := transistorRatios[choice(knobs[1], len(transistorRatios))]
 	attack, release := pace(ratio.lag*knobs[2]), pace(knobs[3])
-	press := ratio.press * knobs[0] * knobs[0] / (24 * 24)
+	press := ratio.press * knobs[0] * knobs[0] / (24 * 24) * (1 + 0.05*signal.Log2(knobs[3]/120))
 	output, late, short := ratio.level*signal.Gain(knobs[5]), signal.Log2(knobs[2]), pace(min(24+4*knobs[2], 75))
 	for i := range gains {
 		input := f.input.next(knobs[0])
