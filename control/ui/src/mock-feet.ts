@@ -90,8 +90,15 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   let scenes: { name: string; off: number[]; values: number[] }[] = [];
   let differ: { block: number; place: number }[] = [];
   let bindings: Bound[] = [];
-  const held = new Map<number, Bound | undefined>();
+  const held = new Map<number, { binding?: Bound; chosen: number }>();
+  /** How often a scene was chosen. */
+  let chosen = 0;
+  /** Where the expression pedals are that moved. */
+  const treads = new Map<number, number>();
+  /** The values that the app gave to the knobs that a foot moved since, for those that are the same in all scenes. */
+  let edited: { block: number; place: number; value: number }[] = [];
 
+  const ofBlock = (action: Action) => action === Action.BLOCK || action === Action.KNOB;
   const count = () => settings.switches || 4;
   const find = (id = 0) => rig.chain.find((block) => block.id === id);
   const of = (kind: string) => rig.chain.find((block) => block.kind === kind);
@@ -100,6 +107,13 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
 
   /** What a preset has for the feet: the third one has the most. */
   function unpack(at: number) {
+    edited = [];
+    for (const one of held.values())
+      if (one.binding) {
+        const targets: Move[] = one.binding.targets;
+        const kept = targets.filter(({ action }) => !ofBlock(action) && action !== Action.CHOOSE_SCENE);
+        one.binding = { slot: one.binding.slot, momentary: one.binding.momentary, targets: kept };
+      }
     [scene, previous, differ, bindings, bank] = [0, 0, [], [], Math.max(0, Math.floor(at / count()))];
     scenes = [{ name: "Scene 1", off: off(), values: [] }];
     const [drive, amp, echo] = [of("overdrive"), of("crunch"), of("tape")];
@@ -222,10 +236,50 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   function choose(number: number) {
     if (!scenes[number]) throw refuse("no such scene");
     if (number !== scene) [previous, scene] = [scene, number];
+    chosen++;
+    for (const { block, place, value } of edited) {
+      const values = find(block)?.values;
+      if (values) values[place] = value;
+    }
+    edited = [];
     for (const block of rig.chain) block.on = !scenes[scene].off.includes(block.id);
     for (const [index, { block, place }] of differ.entries()) {
       const values = find(block)?.values;
       if (values) values[place] = scenes[scene].values[index];
+    }
+    hold();
+  }
+  /** The expression pedals stay where they are, whatever comes. */
+  const hold = () => {
+    for (const [number, position] of treads) tread(position, number);
+  };
+  /** Turns a knob as a foot does: the scenes do not know of it. */
+  function move(block: Block, place: number, value: number) {
+    const known = [...differ, ...edited].some((knob) => knob.block === block.id && knob.place === place);
+    if (!known) edited = [...edited, { block: block.id, place, value: block.values[place] }];
+    block.values[place] = value;
+  }
+  /** Gives the knobs that a switch moved a value in each scene, so that one can keep it. Where a pedal is, it is in all. */
+  function part() {
+    const trod = [...treads.keys()].flatMap((number) => bound(Action.EXPRESSION, number)?.targets ?? []);
+    for (const { block, place, value } of scenes.length > 1 ? edited : []) {
+      if (find(block)?.values[place] === value) continue;
+      if (trod.some((knob) => knob.action === Action.KNOB && knob.block === block && (knob.knob ?? 0) === place))
+        continue;
+      differ = [...differ, { block, place }];
+      for (const one of scenes) one.values = [...one.values, value];
+    }
+    edited = [];
+  }
+  const heard = () =>
+    differ.map(({ block, place }, index) => find(block)?.values[place] ?? scenes[scene].values[index]);
+  function tread(position: number, number: number) {
+    const binding = bound(Action.EXPRESSION, number);
+    const bent = position ** (2 ** (binding?.curve ?? 0));
+    for (const target of binding?.targets ?? []) {
+      const { from = 0, to = 0 } = target;
+      if (target.action === Action.BLOCK) turn(target, position > 0, true);
+      else turn({ ...target, to: from + bent * (to - from) }, true, true);
     }
   }
   function showBank(by: number) {
@@ -248,7 +302,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
     const block = find(target.block);
     const asked = number === 1 || (number !== 2 && on);
     if (target.action === Action.BLOCK && block) block.on = value >= 0.5;
-    if (target.action === Action.KNOB && block) block.values[target.knob ?? 0] = value;
+    if (target.action === Action.KNOB && block) move(block, target.knob ?? 0, value);
     if (target.action === Action.VOLUME) volume = value;
     if (target.action === Action.CHOOSE_SCENE) choose(on ? number : previous);
     if (target.action === Action.TUNER) tuner = asked;
@@ -274,7 +328,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
       [Action.NEXT_PRESET]: () => loadBeside(1),
       [Action.PREVIOUS_BANK]: () => showBank(-1),
       [Action.NEXT_BANK]: () => showBank(1),
-      [Action.SWITCH]: () => act(does(number), true, false),
+      [Action.SWITCH]: () => act(does(number), true, { momentary: false }),
     };
     others[target.action]?.();
   }
@@ -288,33 +342,46 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
     if (!looper) throw refuse("there is no looper on the board");
     looper.values[0] = next[looper.values[0]];
   }
-  function act(binding: Bound | undefined, down: boolean, momentary = !!binding?.momentary) {
+  /** A scene comes before what else a switch does, which it would undo, and a preset after it. */
+  function rank({ action }: Move) {
+    if ([Action.CHOOSE_SCENE, Action.PREVIOUS_SCENE, Action.NEXT_SCENE].includes(action)) return 0;
+    const presets = [Action.LOAD_PRESET, Action.PREVIOUS_PRESET, Action.NEXT_PRESET, Action.PREVIOUS, Action.NEXT];
+    return presets.includes(action) ? 2 : 1;
+  }
+  function act(binding: Bound | undefined, down: boolean, { momentary = !!binding?.momentary, moved = false } = {}) {
     if (!binding?.targets.length || (!down && !momentary)) return;
     const on = momentary ? down : !lit(binding.targets[0]);
     // only a switch that the player bound to a scene goes back
     const back = playing === Mode.STOMP && binding.slot.action === Action.SWITCH;
-    for (const target of binding.targets) turn(target, on || (target.action === Action.CHOOSE_SCENE && !back), down);
+    const targets = [...binding.targets].sort((one, other) => rank(one) - rank(other));
+    const returns = !on && rank(targets[0]) === 0;
+    for (const target of targets) {
+      // a scene that was chosen while the switch was held says how things are
+      if (moved && (ofBlock(target.action) || target.action === Action.CHOOSE_SCENE)) continue;
+      // so does the one that the switch goes back to
+      if (returns && ofBlock(target.action)) continue;
+      turn(target, on || (target.action === Action.CHOOSE_SCENE && !back), down);
+    }
   }
 
   Object.assign(states, {
     press: (number: number) => {
-      held.set(number, does(number));
-      act(held.get(number), true);
+      const binding = does(number);
+      const one = { binding: binding && { ...binding }, chosen };
+      held.set(number, one);
+      act(binding, true);
+      one.chosen = chosen;
       wake();
     },
     release: (number: number) => {
-      act(held.get(number), false);
+      const one = held.get(number);
+      act(one?.binding, false, { moved: one?.chosen !== chosen });
       held.delete(number);
       wake();
     },
     tread: (position: number, number = 0) => {
-      const binding = bound(Action.EXPRESSION, number);
-      const bent = position ** (2 ** (binding?.curve ?? 0));
-      for (const target of binding?.targets ?? []) {
-        const { from = 0, to = 0 } = target;
-        if (target.action === Action.BLOCK) turn(target, position > 0, true);
-        else turn({ ...target, to: from + bent * (to - from) }, true, true);
-      }
+      treads.set(number, position);
+      tread(position, number);
       wake();
     },
   });
@@ -333,17 +400,26 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
     do: (target) => {
       const wanted: Move = { ...target };
       if (wanted.action === Action.BLOCK && wanted.from === wanted.to) [wanted.from, wanted.to] = [0, 1];
-      act({ slot: { action: Action.NOTHING }, targets: [wanted] }, true, false);
+      act({ slot: { action: Action.NOTHING }, targets: [wanted] }, true, { momentary: false });
       return wake();
     },
     setScenes: (request) => {
       if (request.scenes.length < 1 || request.scenes.length > 8) throw refuse("a preset has 1 to 8 scenes");
       const at = request.scenes.findIndex(({ from }) => from === scene);
       const next = Math.min(scene, request.scenes.length - 1);
+      const copied = (from: number, index: number) => from === scene && index !== at;
+      if (request.scenes.some(({ from }, index) => copied(from, index))) {
+        const before = edited;
+        part();
+        edited = before.filter(
+          ({ block, place }) => !differ.some((knob) => knob.block === block && knob.place === place),
+        );
+      }
+      // a copy of the one that plays is as it is heard
       scenes = request.scenes.map(({ from, name }, index) => ({
         name: name || `Scene ${index + 1}`,
-        off: [...scenes[from].off],
-        values: [...scenes[from].values],
+        off: copied(from, index) ? off() : [...scenes[from].off],
+        values: copied(from, index) ? heard() : [...scenes[from].values],
       }));
       scene = Math.max(at, 0);
       if (at < 0) choose(next);
@@ -437,12 +513,12 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   return {
     answers,
     unpack,
+    hold,
     /** The scene that is heard is the one that is kept. */
     pack: () => {
+      part();
       scenes[scene].off = off();
-      scenes[scene].values = differ.map(
-        ({ block, place }, index) => find(block)?.values[place] ?? scenes[scene].values[index],
-      );
+      scenes[scene].values = heard();
     },
     now: () => ({
       stage: {
@@ -472,8 +548,11 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
       }
     },
     /** Whether the knob now has a value for each scene, or has lost them. */
-    keepKnob: (block: Block, place: number, before: number, reach: Reach) => {
-      const at = differ.findIndex((knob) => knob.block === block.id && knob.place === place);
+    keepKnob: (block: Block, place: number, old: number, reach: Reach) => {
+      const mine = (knob: { block: number; place: number }) => knob.block === block.id && knob.place === place;
+      const before = edited.find(mine)?.value ?? old;
+      edited = edited.filter((knob) => !mine(knob));
+      const at = differ.findIndex(mine);
       const { live, heavy } = knobs(block)[place] ?? {};
       if (at >= 0 && reach === Reach.ALL) {
         differ = differ.filter((_, index) => index !== at);

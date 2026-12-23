@@ -16,11 +16,6 @@ const (
 	usualSwitches, mostSwitches = 4, 10
 	pedals                      = 8 // expression pedals
 	bySwitch                    = pedals + 1
-	// patience is how long a controller may be gone until the volume that it moved comes
-	// back: its battery may be empty, but mostly it is only the radio.
-	patience = 10 * time.Second
-	// rising is how long that takes, as nobody waits for a sudden noise.
-	rising = 3 * time.Second
 )
 
 // feet is what the controllers do. Presses change the chain with r.mu locked. Expression
@@ -46,12 +41,11 @@ type feet struct {
 	sender      string              // of that press, empty for the app
 	quieter     string              // the controller with the switch that moved the volume
 	missed      time.Time           // since when the one that moved the volume is gone
+	pressed     []press             // the switches that are held
+	waiting     *press              // may become a long one, or one of two
+	presses     int                 // that waited until now
 
-	// Only the goroutine that obeys uses these.
-	heard   [3][128]sound // by sort and number of the message
-	pressed []press
-	waiting *press // may become a long one, or one of two
-	presses int    // that waited until now
+	heard [3][128]sound // by sort and number of the message, only for the goroutine that obeys
 }
 
 func newFeet() feet {
@@ -281,12 +275,6 @@ func between(parameter effect.Parameter, from, to, part float32) float32 {
 	return from + part*(to-from)
 }
 
-// setVolume follows the ear, which hears half the way as half as loud.
-func (r *Rig) setVolume(volume float32, takes time.Duration) {
-	r.volume.Store(math.Float32bits(volume))
-	r.engine.SetVolume(volume*volume, takes)
-}
-
 // hold has the knobs stay where the expression pedals are when a scene or a chain comes
 // that has them somewhere else.
 func (r *Rig) hold() {
@@ -308,36 +296,6 @@ func (r *Rig) treads(id, parameter uint32) bool {
 		}
 	}
 	return false
-}
-
-func isVolume(target *proto.Target) bool { return target.Action == proto.Target_VOLUME }
-
-// freeVolume brings the volume back when nothing moves it any more, such as after another
-// preset, or another binding for the pedal that had it.
-func (r *Rig) freeVolume() {
-	if float32frombits(&r.volume) == 1 {
-		return
-	}
-	switch mover := int(r.mover.Load()); mover {
-	case 0:
-		return
-	case bySwitch:
-		if slices.ContainsFunc(r.controls.Controls, func(control *proto.Control) bool { return isVolume(control.Target) }) {
-			return
-		}
-		for number := range r.count() {
-			if slices.ContainsFunc(r.binding(proto.Target_SWITCH, number).GetTargets(), isVolume) {
-				return
-			}
-		}
-	default:
-		moves := r.courses.Load().pedals[mover-1].moves
-		if (r.treadles[mover-1].known.Load() || !r.missed.IsZero()) && slices.ContainsFunc(moves, func(move move) bool { return isVolume(move.target) }) {
-			return
-		}
-	}
-	r.mover.Store(0)
-	r.setVolume(1, rising)
 }
 
 // show tells the app soon where the knobs are that the feet moved. Not at every step, as
@@ -428,37 +386,6 @@ func (r *Rig) release(source string) {
 			}
 		}
 	}
-	if r.moverSource() == source && float32frombits(&r.volume) != 1 {
-		gone := arrival{source: source, at: time.Now(), missed: true}
-		r.missed = gone.at
-		time.AfterFunc(patience, func() { r.queue.put(gone) })
-	}
-	r.sync(func(*proto.RigState) {})
-}
-
-// moverSource is the controller that moved the volume last.
-func (r *Rig) moverSource() string {
-	switch mover := r.mover.Load(); mover {
-	case 0:
-		return ""
-	case bySwitch:
-		return r.quieter
-	default:
-		return r.treadles[mover-1].source
-	}
-}
-
-// giveUp brings the volume back when the controller that moved it does not come back.
-func (r *Rig) giveUp(gone arrival) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if gone.at != r.missed || r.moverSource() != gone.source || slices.ContainsFunc(r.controllers, func(known *proto.Controller) bool {
-		return known.Id == gone.source && known.Connected
-	}) {
-		return
-	}
-	r.missed = time.Time{}
-	r.mover.Store(0)
-	r.setVolume(1, rising)
+	r.missMover(source)
 	r.sync(func(*proto.RigState) {})
 }

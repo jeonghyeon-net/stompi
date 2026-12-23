@@ -199,6 +199,7 @@ const load = (place: number) =>
     rig.changed = false;
     rig.chain = board(place);
     feet.unpack(place);
+    feet.hold();
   });
 const tap = () =>
   edit(() => {
