@@ -77,7 +77,7 @@ func (g *growl) Process(samples, knobs []float32, _ *Context) {
 	g.down(samples, values)
 	filtered(samples, &g.thin, &g.hollow, &g.voice, &g.edge, &g.weight, &g.dull)
 	filtered(samples, &g.middle, &g.treble)
-	g.driven.Scale(samples, signal.Gain(grunt.trims[attack]+0.08*(60-knobs[0])))
+	g.driven.Scale(samples, signal.Gain(grunt.trims[attack]+0.05*(60-knobs[0])))
 	g.clean.Scale(lows, signal.Gain(grunt.clean))
 	for i, low := range lows {
 		samples[i] += 0.6 * signal.Bent(low/0.6)

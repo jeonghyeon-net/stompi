@@ -82,7 +82,7 @@ func (p *pulseFuzz) pinched(sample float32) float32 {
 		p.closed = max(p.closed-0.004, 0)
 		p.open = p.closed > 0
 	} else {
-		p.closed += (1 - p.closed) / (0.2 * Rate)
+		p.closed = min(p.closed+(1.02-p.closed)/(0.2*Rate), 1) // so that it stands still at last
 	}
 	return p.closed
 }
