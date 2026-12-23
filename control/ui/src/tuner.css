@@ -56,7 +56,7 @@
 
 .needle {
   transform-origin: 180px 236px;
-  transition: transform 140ms linear;
+  transition: transform 150ms linear;
   fill: none;
   stroke: #1a1a1a;
   stroke-width: 2.5;

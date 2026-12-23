@@ -42,7 +42,7 @@
   --touch: 44px;
   --press: 56px;
 
-  --quick: 140ms cubic-bezier(0.2, 0, 0, 1);
+  --quick: 150ms cubic-bezier(0.2, 0, 0, 1);
   --in: 180ms cubic-bezier(0.2, 0, 0, 1);
   --out: 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
   --edge: 16px;
@@ -962,7 +962,7 @@ body:has(.dock) .toast {
   }
 
   /* Between the buttons */
-  body:has(.editor:not(.leaving)):not(:has(.scrim)) .toast {
+  body:has(.editor:not(.leaving)):not(:has(.scrim:not(.menu))) .toast {
     left: 60px;
     right: 60px;
     padding: 6px 14px;
