@@ -66,7 +66,7 @@ func (c *chorus) ProcessStereo(left, right, knobs []float32, context *Context) {
 		// voices that sway as one add up, and so does what is fed back
 		one := max(1-smoothed[7]/30, 0)
 		back := smoothed[6] / 125 * (1.1 + 0.15*one)
-		level := 1 - min(1.5*smoothed[8]/100, 1)*(1-0.85*float32(math.Sqrt(float64(1-back*back))))
+		level := 1 - min(1.5*smoothed[8]/100, 1)*(1-0.72*float32(math.Sqrt(float64(1-back*back))))
 		dry, wet = level*dry, level*wet*(1-0.15*one)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &c.sides[s]

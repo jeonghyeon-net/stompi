@@ -25,6 +25,9 @@ func (s *studio) Process(samples, knobs []float32, context *Context) {
 		samples[i] = pressed(v, &s.held, s.squeeze.next(0.0099*knobs[3]), attack, release)
 	}
 	s.amplifier.Process(samples, knobs, context)
+	for i, v := range samples { // the air of a distortion would jump out
+		samples[i] = bounded(v, 0.45, 0.8)
+	}
 }
 
 // studioTones are the curves of the tone switch: a shelf of the lows, a bell with

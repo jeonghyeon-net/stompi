@@ -17,7 +17,7 @@ func init() {
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 1, Max: 500, Default: 45, Log: true},
 			{Name: "release", Title: "Release", Unit: "ms", Min: 10, Max: 5000, Default: 200, Log: true},
 			{Name: "low-cut", Title: "Detector low cut", Unit: "Hz", Min: 150, Max: 4000, Default: 400, Log: true},
-			{Name: "makeup", Title: "Makeup", Unit: "dB", Min: 0, Max: 36, Default: 13.5},
+			{Name: "makeup", Title: "Makeup", Unit: "dB", Min: 0, Max: 36, Default: 12.5},
 			percentKnob("mix", "Mix", 0, 100),
 		}})
 }
