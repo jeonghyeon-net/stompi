@@ -19,6 +19,8 @@ export const parameters = {
   angle: "angle",
   second: "second",
   delay: "delay",
+  drive: "drive",
+  room: "room",
   balance: "balance",
   speed: "speed",
   loop: "loop",
@@ -54,7 +56,7 @@ export const orders: Record<string, string[]> = {
   sitar: ["scale"],
   "twin-phaser": ["sweep"],
   "bucket-chorus": ["mode"],
-  [speakerCabinet]: ["angle", "second-angle"],
+  [speakerCabinet]: ["angle", "second-angle", "room", "drive", "level", "low", "high", "balance", "second-delay"],
   [neuralAmpModeler]: ["input", "gate", "tight", "bass", "middle", "treble", "presence", "mix", "level"],
 };
 

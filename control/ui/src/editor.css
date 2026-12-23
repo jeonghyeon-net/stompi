@@ -55,10 +55,6 @@
   color: var(--dim);
 }
 
-.name.silent .icon {
-  visibility: hidden;
-}
-
 .named .headline {
   --lines: 3; /* with large text */
 }
