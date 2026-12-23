@@ -52,8 +52,9 @@ func (c *crusher) Process(samples, knobs []float32, _ *Context) {
 			c.clock -= 1
 			// as large as the note at its loudest, more and more so as it dies, and silent for hiss
 			size := 0.5*float32(math.Sqrt(float64(size))) + 0.0001
-			quiet := min(c.size.Level/0.0008, 1)
-			c.held = (float32(math.Floor(float64(v/size*steps))) + 0.5) / steps * size * quiet * quiet
+			quiet := min(c.size.Level/0.002, 1)
+			v := min(max(v/size, -1.99), 1.99)
+			c.held = (float32(math.Floor(float64(v*steps))) + 0.5) / steps * size * quiet * quiet
 			c.seed = c.seed*1664525 + 1013904223
 			c.jitter = signal.Exp2(knobs[2] / 100 * (float32(c.seed>>16)/65536 - 0.8) * 6)
 		}

@@ -36,7 +36,7 @@ func (g *growl) Process(samples, knobs []float32, _ *Context) {
 	g.hollow.aim(signal.Bell, 350, 0.7, -11)
 	g.voice.aim(signal.Bell, 1500, 1.1, 14)
 	g.dull.aim(signal.LowPass, 5000, 0.7071, 0)
-	g.bass.aim(signal.LowShelf, 100, 0.7071, 0.24*(knobs[3]-50))
+	g.bass.aim(signal.LowShelf, 100, 0.7071, 0.3*(knobs[3]-50))
 	g.middle.aim(signal.Bell, 800, 0.7, 0.24*(knobs[4]-50))
 	g.treble.aim(signal.HighShelf, 3000, 0.7071, 0.3*(knobs[5]-50))
 	g.part(samples, knobs)
@@ -52,6 +52,6 @@ func (g *growl) Process(samples, knobs []float32, _ *Context) {
 	g.last.process(values, -0.2)
 	g.down(samples, values)
 	filtered(samples, &g.hollow, &g.voice, &g.edge, &g.weight, &g.dull)
-	g.join(samples, knobs, -19.1-1.7*knobs[1]-0.9*knobs[2]+0.05*(60-knobs[0]))
+	g.join(samples, knobs, -19.7-1.7*knobs[1]-0.9*knobs[2]+0.05*(60-knobs[0]))
 	filtered(samples, &g.bass, &g.middle, &g.treble)
 }

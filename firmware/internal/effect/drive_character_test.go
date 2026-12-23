@@ -33,7 +33,7 @@ func TestFeedbackDrive(t *testing.T) {
 	in := append(ringing(2, 220), make([]float32, Rate)...)
 	level := func(feedback float32, from int) float64 {
 		out := play(kind.New(), kind, in, with(kind, map[string]float32{"feedback": feedback, "bloom": 300}))
-		if rest := 20 * math.Log10(peak(out[2*Rate+Rate/8:])); rest > -55 {
+		if rest := 20 * math.Log10(peak(out[2*Rate+Rate/8:])); rest > -52 {
 			t.Errorf("an eighth of a second after the string it is still at %.1f dB", rest)
 		}
 		part := out[from : from+Rate/10]

@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "plasma", Title: "Plasma Arc", Group: "drive",
 		About: "The strings strike sparks that jump, crackle and die",
 		New:   newPlasma,
-		Parameters: driveParameters(percentKnob("voltage", "Voltage", 0, 65), percentKnob("gap", "Gap", 0, 75), percentKnob("crackle", "Crackle", 0, 35),
+		Parameters: driveParameters(percentKnob("voltage", "Voltage", 0, 65), percentKnob("gap", "Gap", 0, 75), percentKnob("crackle", "Crackle", 0, 25),
 			percentKnob("tone", "Tone", 0, 60))})
 }
 

@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "recorder-drive", Title: "Recorder Drive", Group: "drive",
 		About: "Straight into a pocket tape recorder: a small box that pumps and crunches",
 		New:   newRecorderDrive,
-		Parameters: driveParameters(percentKnob("record", "Record level", 0, 60), percentKnob("automatic", "Automatic level", 0, 90),
+		Parameters: driveParameters(percentKnob("record", "Record level", 0, 60), percentKnob("automatic", "Automatic level", 0, 85),
 			percentKnob("age", "Age", 0, 45), percentKnob("tone", "Tone", 0, 50))})
 }
 
@@ -42,7 +42,7 @@ func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
 	r.high.aim(signal.LowPass, turned(knobs[3], 700, 10000), 0.9, 0)
 	r.part(samples, knobs)
 	r.coupling.HighPass(samples)
-	record := turned(knobs[0], 1.2, 400)
+	record := turned(knobs[0], 1.2, 280)
 	for i, v := range samples {
 		amount := r.automatic.Next(knobs[1] / 110)
 		_, highs := r.hiss.Process(v)
@@ -67,5 +67,5 @@ func (r *recorderDrive) Process(samples, knobs []float32, _ *Context) {
 	}
 	filtered(samples, &r.low, &r.bump, &r.box, &r.smooth)
 	filtered(samples, &r.high)
-	r.join(samples, knobs, -24.7+0.075*(knobs[1]-80)-0.028*(knobs[2]-17))
+	r.join(samples, knobs, -25.7+0.16*(knobs[1]-80)-0.028*(knobs[2]-17))
 }

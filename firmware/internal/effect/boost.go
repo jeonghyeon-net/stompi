@@ -16,7 +16,7 @@ func init() {
 // boosts are the choices of voicing, as the gains in dB of a high shelf from
 // 1.5 kHz, of a wide bell at 900 Hz and of all, so that each is about as loud;
 // they glide from one to another.
-var boosts = [3][3]float32{{0, 0, 0}, {18, 0, -9}, {0, 19, -10}}
+var boosts = [3][3]float32{{0, 0, 0}, {18, 0, -6}, {0, 19, -10}}
 
 // boost makes the sound louder, to push what follows: clean at first, and warm where
 // it comes near full scale, which it bends to on one side first.

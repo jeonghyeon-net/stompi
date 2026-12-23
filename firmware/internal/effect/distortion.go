@@ -23,8 +23,8 @@ var clips = [4]struct {
 }{
 	{0.5, true, 0, 0, -17.5},
 	{0.08, true, 2, -7, -16.5},
-	{1.1, false, 0, 8, -20.5},
-	{3, false, 0, 0, -12.5},
+	{1.1, false, 0, 8, -23.5},
+	{3, false, 0, 0, -16},
 }
 
 // distortion is an op-amp distortion modelled by its blocks, as in Yeh's

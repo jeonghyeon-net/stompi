@@ -20,7 +20,7 @@ type gold struct {
 	dull        signal.OnePole
 	treble      section
 	gain, clean signal.Smooth
-	bend        signal.Bend
+	bend, rail  signal.Bend
 	middles     [4 * MaxFrames]float32
 }
 
@@ -44,10 +44,11 @@ func (g *gold) Process(samples, knobs []float32, _ *Context) {
 	for i := range samples {
 		c := g.clean.Next(clean)
 		for j := 4 * i; j < 4*i+4; j++ {
-			values[j] = 9*c*values[j] + 0.6*(1-c)*middles[j]
+			values[j] = 1.8*c*values[j] + 0.12*(1-c)*middles[j]
 		}
 	}
+	g.rail.Process(values)
 	g.down(samples, values)
 	filtered(samples, &g.treble)
-	g.out(samples, knobs[3]-16)
+	g.out(samples, knobs[3]-2)
 }

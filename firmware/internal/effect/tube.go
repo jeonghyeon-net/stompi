@@ -7,7 +7,7 @@ func init() {
 		About: "A thick, dark tube that gasps under the pick and swells back",
 		New:   newTube,
 		Parameters: driveParameters(percentKnob("gain", "Gain", 0, 65), percentKnob("bias", "Bias", 0, 40), percentKnob("sag", "Sag", 0, 70),
-			percentKnob("tone", "Tone", 0, 40))})
+			percentKnob("tone", "Tone", 0, 35))})
 }
 
 // tube is two triodes in a row, reduced to what the ear knows them by. The grid
@@ -66,5 +66,5 @@ func (t *tube) Process(samples, knobs []float32, _ *Context) {
 		samples[i] *= supply
 	}
 	filtered(samples, &t.body, &t.top, &t.tone)
-	t.join(samples, knobs, -4.2-0.1*knobs[1])
+	t.join(samples, knobs, -4.2-0.1*knobs[1]-0.18*(70-knobs[2]))
 }
