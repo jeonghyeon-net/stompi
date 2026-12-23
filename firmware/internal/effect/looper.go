@@ -2,6 +2,7 @@ package effect
 
 import (
 	"math"
+	"sync/atomic"
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
@@ -11,7 +12,7 @@ func init() {
 	register(&Kind{Name: "looper", Title: "Looper", Group: "utility",
 		About: "Records, plays and layers up to a minute",
 		New:   newLooper, Parameters: []Parameter{
-			switchKnob("loop", "Loop", 0, "stop", "record", "play", "overdub", "clear").live(),
+			switchKnob("loop", "Loop", 0, "stop", "record", "play", "overdub", "clear", "undo", "redo").live(),
 			{Name: "level", Title: "Level", Unit: "dB", Min: -40, Max: 6},
 			percentKnob("feedback", "Overdub feedback", 0, 100),
 			switchKnob("speed", "Speed", 0, "normal", "half"),
@@ -26,6 +27,8 @@ const (
 	loopPlay
 	loopOverdub
 	loopClear
+	loopUndo
+	loopRedo
 )
 
 const longestLoop = 60 * Rate
@@ -33,9 +36,16 @@ const longestLoop = 60 * Rate
 // looper records what is played, up to a minute of it, and plays it round and
 // round. Record starts a new loop; play or overdub ends it, at once or on the
 // nearest beat or bar, and goes on. Overdub with no loop starts one too. Stop
-// goes back to the start.
+// goes back to the start. Undo plays the loop as it was before the last overdub, and redo
+// as it was after that.
 type looper struct {
-	tape      []float32
+	tape, other []float32 // that plays, and that before or after the last overdub
+	loopState
+	told atomic.Uint32 // for the app
+}
+
+// loopState is what a looper knows besides its tapes.
+type loopState struct {
 	want      int // the switch
 	started   bool
 	recording bool
@@ -55,12 +65,24 @@ type looper struct {
 	dull      signal.StateVariable
 	level     signal.Smooth
 	keep      signal.Smooth
+
+	layered, undone bool // there is an overdub to undo, and it is undone
+	undo            bool // it shall be
+	begun           bool // this overdub has
+	from, spared    int  // so many frames on each side of this one are on the other tape too
+	turned          float32
+
+	asleep bool // the twin of one that plays the same
 }
 
-func newLooper() Block { return &looper{tape: gentle.Make[float32](longestLoop + fade)} }
+func newLooper() Block {
+	const size = longestLoop + fade
+	return &looper{tape: gentle.Make[float32](size), other: gentle.Make[float32](size), loopState: loopState{turned: 1}}
+}
 
 func (k *looper) Process(samples, knobs []float32, context *Context) {
-	want := choice(knobs[0], 5)
+	defer k.tell()
+	want := choice(knobs[0], 7)
 	if !k.started {
 		// a preset does not press the switch, a foot does
 		k.started, k.want = true, want
@@ -79,6 +101,7 @@ func (k *looper) Process(samples, knobs []float32, context *Context) {
 		k.level.Value, k.keep.Value = level, keep
 		return
 	}
+	k.spare()
 	k.dull.Tune(20000*max(k.speed, -k.speed, 0.05), 0.6)
 	for i, in := range samples {
 		if k.recording {
@@ -94,10 +117,14 @@ func (k *looper) Process(samples, knobs []float32, context *Context) {
 		k.open, k.dub = towards(k.open, open, 1.0/fade), towards(k.dub, dub, 1.0/fade)
 		smooth, _, _ := k.dull.Process(in)
 		if k.open > 0 {
-			samples[i] = in + k.level.Next(level)*curve(k.open)*k.read()
+			samples[i] = in + k.level.Next(level)*curve(k.open)*k.play()
 			// an overdub rests while the head turns round
 			g := curve(k.dub) * min(max(4*max(k.speed, -k.speed)-0.5, 0), 1)
-			if g > 0 && k.passed && (k.ready || !k.recording) {
+			if g > 0 && k.passed && k.turned == 1 && (k.ready || !k.recording) {
+				if !k.begun {
+					k.begun, k.layered, k.undone, k.from, k.spared = true, true, false, k.hit, 0
+					k.spare()
+				}
 				old := k.tape[k.hit]
 				k.tape[k.hit] = signal.Bound(old*(1-g*(1-k.keep.Next(keep))) + g*(smooth+k.late*(k.past-smooth)))
 			}
@@ -113,11 +140,18 @@ func (k *looper) Process(samples, knobs []float32, context *Context) {
 
 // press does what the switch says.
 func (k *looper) press(knobs []float32, context *Context) {
+	k.undo = k.undone
+	switch k.want {
+	case loopUndo, loopRedo:
+		k.undo = k.want == loopUndo && k.layered
+	case loopOverdub:
+		k.begun, k.undo, k.undone = false, false, false
+	}
 	switch {
 	case k.want == loopClear:
-		k.recording, k.ready = false, false
+		k.recording, k.ready, k.layered = false, false, false
 	case k.want == loopRecord || k.want == loopOverdub && !k.ready && !k.recording:
-		k.recording, k.ready, k.written, k.end = true, false, 0, 0
+		k.recording, k.ready, k.layered, k.written, k.end = true, false, false, 0, 0
 	case k.recording && k.end == 0:
 		k.end = max(k.written, Rate/10)
 		if unit := Seconds([]float32{0, 5, 1}[choice(knobs[5], 3)], context) * Rate; unit > 0 {
@@ -143,7 +177,9 @@ func (k *looper) record(in, speed float32) {
 	} else if k.open == 0 || k.cell > fade+3 { // not under the head
 		k.recording = false
 		for i, v := range k.tape[k.end : k.end+fade] {
-			k.tape[i] = v + curve(float32(i)/fade)*(k.tape[i]-v)
+			for _, tape := range [][]float32{k.tape, k.other} {
+				tape[i] = v + curve(float32(i)/fade)*(tape[i]-v)
+			}
 		}
 	}
 }
@@ -157,8 +193,99 @@ func (k *looper) home(on int, speed float32) {
 	k.passed = false
 }
 
-// read returns the loop at the head, between frames by a cubic Hermite curve.
-func (k *looper) read() float32 {
+// spare copies some of the loop to the other tape, from where the overdub began to both
+// sides, so that the head gets nowhere first.
+func (k *looper) spare() {
+	for range 1024 {
+		if !k.layered || 2*k.spared >= k.length {
+			return
+		}
+		for _, cell := range [2]int{k.around(k.from + k.spared), k.around(k.from - 1 - k.spared)} {
+			k.other[cell] = k.tape[cell]
+		}
+		k.spared++
+	}
+}
+
+// play returns the loop at the head, and changes the tapes for an undo.
+func (k *looper) play() float32 {
+	if k.undo != k.undone && k.dub == 0 && 2*k.spared >= k.length {
+		k.tape, k.other, k.undone, k.turned = k.other, k.tape, k.undo, 0
+	}
+	now := k.read(k.tape)
+	if k.turned < 1 {
+		before := k.read(k.other)
+		now = before + curve(k.turned)*(now-before)
+		k.turned = towards(k.turned, 1, 1.0/fade)
+	}
+	return now
+}
+
+// Loop is what a looper has on its tape.
+type Loop struct {
+	Seconds         float32 // 0 for none
+	Layered, Undone bool    // there is an overdub to undo, or to bring back
+	Recording       bool
+	Switch          int // as the looper has seen it
+}
+
+func (k *looper) tell() {
+	told := uint32(k.want) << 24
+	if k.ready {
+		told |= uint32(k.length)
+	}
+	for i, is := range [3]bool{k.layered, k.undone, k.recording && !k.ready} {
+		if is {
+			told |= 1 << (27 + i)
+		}
+	}
+	k.told.Store(told)
+}
+
+// Loop returns what the looper in the slot has on its tape. It is false for other blocks.
+func (s *Slot) Loop() (Loop, bool) {
+	k, ok := s.Block.(*looper)
+	if !ok {
+		return Loop{}, false
+	}
+	told := k.told.Load()
+	return Loop{float32(told&(1<<24-1)) / Rate, told>>27&1 > 0, told>>28&1 > 0, told>>29&1 > 0, int(told >> 24 & 7)}, true
+}
+
+// TakeLoop has a slot that does not play yet go on with the loop of another one.
+func (s *Slot) TakeLoop(from *Slot) {
+	twin := s.Twin
+	s.Block, s.Twin = from.Block, nil
+	s.Set(0, from.Get(0))
+	if from.Twin != nil {
+		s.Twin = from.Twin
+	} else if twin != nil {
+		s.Pair(twin)
+	}
+}
+
+// Pair gives the slot a twin, which has the loop of the block if that is a looper.
+func (s *Slot) Pair(twin Block) {
+	if k, ok := twin.(*looper); ok {
+		from := s.Block.(*looper)
+		k.undone, k.asleep = from.undone, true
+		k.tape, k.other = gentle.Clone(from.tape), gentle.Clone(from.other)
+	}
+	s.Twin = twin
+}
+
+func (k *looper) sleeps() bool { return k.asleep }
+
+func (k *looper) wake(from Block) {
+	plays := from.(*looper).loopState
+	if k.undone != plays.undone {
+		k.tape, k.other = k.other, k.tape
+	}
+	k.loopState = plays
+}
+
+// read returns a tape at the head, between frames by a cubic Hermite curve.
+func (k *looper) read(tape []float32) float32 {
 	var around [4]float32
 	for i := range around {
 		cell := k.around(k.cell + i - 1)
@@ -166,7 +293,7 @@ func (k *looper) read() float32 {
 			// a new loop comes in over this one, which fades out ahead of it
 			cell = max(cell, k.written+1)
 		}
-		around[i] = k.tape[cell]
+		around[i] = tape[cell]
 	}
 	c1 := 0.5 * (around[2] - around[0])
 	c2 := around[0] - 2.5*around[1] + 2*around[2] - 0.5*around[3]

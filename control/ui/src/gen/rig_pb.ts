@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file rig.proto.
  */
 export const file_rig: GenFile = /*@__PURE__*/
-  fileDesc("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IAEoDSIaCgxCbG9ja1JlcXVlc3QSCgoCaWQYASABKA0iKAoLTW92ZVJlcXVlc3QSCgoCaWQYASABKA0SDQoFcGxhY2UYAiABKA0iRQoNU3dpdGNoUmVxdWVzdBIKCgJpZBgBIAEoDRIKCgJvbhgCIAEoCBIcCgVyZWFjaBgDIAEoDjINLnN0b21waS5SZWFjaCJUCgpTZXRSZXF1ZXN0EgoKAmlkGAEgASgNEg0KBXBhcmFtGAIgASgNEg0KBXZhbHVlGAMgASgCEhwKBXJlYWNoGAQgASgOMg0uc3RvbXBpLlJlYWNoIikKDUNob29zZVJlcXVlc3QSCgoCaWQYASABKA0SDAoEZmlsZRgCIAEoCSIeCg1QcmVzZXRSZXF1ZXN0Eg0KBXBsYWNlGAEgASgNIioKC1NhdmVSZXF1ZXN0Eg0KBXBsYWNlGAEgASgNEgwKBG5hbWUYAiABKAkiLQoRTW92ZVByZXNldFJlcXVlc3QSDAoEZnJvbRgBIAEoDRIKCgJ0bxgCIAEoDSIgCg9TZXRUZW1wb1JlcXVlc3QSDQoFdGVtcG8YASABKAIixQEKBlByZXNldBIMCgRuYW1lGAEgASgJEhwKBWNoYWluGAIgAygLMg0uc3RvbXBpLkJsb2NrEg0KBXRlbXBvGAMgASgCEh0KBnNjZW5lcxgEIAMoCzINLnN0b21waS5TY2VuZRIbCgVrbm9icxgFIAMoCzIMLnN0b21waS5Lbm9iEiEKCGJpbmRpbmdzGAYgAygLMg8uc3RvbXBpLkJpbmRpbmcSEAoIc3dpdGNoZXMYByADKA0SDwoHZWRpdGlvbhgIIAEoDSomCgVSZWFjaBIICgRBVVRPEAASCgoGQUNUSVZFEAESBwoDQUxMEAIy6AkKA1JpZxIzCgVXYXRjaBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoQLnN0b21waS5SaWdTdGF0ZTABEjkKDFdhdGNoTGlicmFyeRIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoPLnN0b21waS5MaWJyYXJ5MAESNAoGRm9sbG93EhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhAuc3RvbXBpLlJpZ1N0YXRlMAESRgoNRm9sbG93TGlicmFyeRIcLnN0b21waS5Gb2xsb3dMaWJyYXJ5UmVxdWVzdBoVLnN0b21waS5MaWJyYXJ5Q2hhbmdlMAESMAoFS2luZHMSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaDy5zdG9tcGkuQ2F0YWxvZxIxCgNBZGQSEi5zdG9tcGkuQWRkUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI2CgZSZW1vdmUSFC5zdG9tcGkuQmxvY2tSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjMKBE1vdmUSEy5zdG9tcGkuTW92ZVJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSNwoGU3dpdGNoEhUuc3RvbXBpLlN3aXRjaFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSMQoDU2V0EhIuc3RvbXBpLlNldFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSNwoGQ2hvb3NlEhUuc3RvbXBpLkNob29zZVJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSNQoETG9hZBIVLnN0b21waS5QcmVzZXRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjkKB1JlY292ZXISFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSMwoEU2F2ZRITLnN0b21waS5TYXZlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI3CgZEZWxldGUSFS5zdG9tcGkuUHJlc2V0UmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI7CgxSZW5hbWVQcmVzZXQSEy5zdG9tcGkuU2F2ZVJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSPwoKTW92ZVByZXNldBIZLnN0b21waS5Nb3ZlUHJlc2V0UmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI1CgNUYXASFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOwoIU2V0VGVtcG8SFy5zdG9tcGkuU2V0VGVtcG9SZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjUKBUZldGNoEhQuc3RvbXBpLkZldGNoUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI/CgpSZW5hbWVGaWxlEhkuc3RvbXBpLlJlbmFtZUZpbGVSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjIKCkRlbGV0ZUZpbGUSDC5zdG9tcGkuRmlsZRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUKdAQoKY29tLnN0b21waUIIUmlnUHJvdG9QAVpNZ2l0aHViLmNvbS9qZW9uZ2h5ZW9uLW5ldC9zdG9tcGkvZmlybXdhcmUvaW50ZXJuYWwvYmx1ZXRvb3RoLWxvdy1lbmVyZ3kvcHJvdG+iAgNTWFiqAgZTdG9tcGnKAgZTdG9tcGniAhJTdG9tcGlcR1BCTWV0YWRhdGHqAgZTdG9tcGliBnByb3RvMw", [file_controllers, file_google_protobuf_empty]);
+  fileDesc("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dG9idWYuRW1wdHkaEC5zdG9tcGkuUmlnU3RhdGUwARJGCg1Gb2xsb3dMaWJyYXJ5Ehwuc3RvbXBpLkZvbGxvd0xpYnJhcnlSZXF1ZXN0GhUuc3RvbXBpLkxpYnJhcnlDaGFuZ2UwARIwCgVLaW5kcxIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoPLnN0b21waS5DYXRhbG9nEjEKA0FkZBISLnN0b21waS5BZGRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjYKBlJlbW92ZRIULnN0b21waS5CbG9ja1JlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSMwoETW92ZRITLnN0b21waS5Nb3ZlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI3CgZTd2l0Y2gSFS5zdG9tcGkuU3dpdGNoUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIxCgNTZXQSEi5zdG9tcGkuU2V0UmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI3CgZDaG9vc2USFS5zdG9tcGkuQ2hvb3NlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI1CgRMb2FkEhUuc3RvbXBpLlByZXNldFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSOQoHUmVjb3ZlchIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRIzCgRTYXZlEhMuc3RvbXBpLlNhdmVSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjcKBkRlbGV0ZRIVLnN0b21waS5QcmVzZXRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjsKDFJlbmFtZVByZXNldBITLnN0b21waS5TYXZlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI/CgpNb3ZlUHJlc2V0Ehkuc3RvbXBpLk1vdmVQcmVzZXRSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjUKA1RhcBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI7CghTZXRUZW1wbxIXLnN0b21waS5TZXRUZW1wb1JlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSNQoFRmV0Y2gSFC5zdG9tcGkuRmV0Y2hSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Ej8KClJlbmFtZUZpbGUSGS5zdG9tcGkuUmVuYW1lRmlsZVJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSMgoKRGVsZXRlRmlsZRIMLnN0b21waS5GaWxlGhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Qp0BCgpjb20uc3RvbXBpQghSaWdQcm90b1ABWk1naXRodWIuY29tL2plb25naHllb24tbmV0L3N0b21waS9maXJtd2FyZS9pbnRlcm5hbC9ibHVldG9vdGgtbG93LWVuZXJneS9wcm90b6ICA1NYWKoCBlN0b21wacoCBlN0b21waeICElN0b21waVxHUEJNZXRhZGF0YeoCBlN0b21waWIGcHJvdG8z", [file_controllers, file_google_protobuf_empty]);
 
 /**
  * @generated from message stompi.RigState
@@ -133,6 +133,13 @@ export type Block = Message<"stompi.Block"> & {
    * @generated from field: repeated uint32 idle = 6;
    */
   idle: number[];
+
+  /**
+   * of a looper; an older pedal does not tell
+   *
+   * @generated from field: stompi.Loop loop = 7;
+   */
+  loop?: Loop | undefined;
 };
 
 /**
@@ -141,6 +148,39 @@ export type Block = Message<"stompi.Block"> & {
  */
 export const BlockSchema: GenMessage<Block> = /*@__PURE__*/
   messageDesc(file_rig, 1);
+
+/**
+ * What a looper has on its tape.
+ *
+ * @generated from message stompi.Loop
+ */
+export type Loop = Message<"stompi.Loop"> & {
+  /**
+   * 0 for nothing
+   *
+   * @generated from field: float seconds = 1;
+   */
+  seconds: number;
+
+  /**
+   * there is an overdub to undo, or to bring back
+   *
+   * @generated from field: bool layered = 2;
+   */
+  layered: boolean;
+
+  /**
+   * @generated from field: bool undone = 3;
+   */
+  undone: boolean;
+};
+
+/**
+ * Describes the message stompi.Loop.
+ * Use `create(LoopSchema)` to create a new message.
+ */
+export const LoopSchema: GenMessage<Loop> = /*@__PURE__*/
+  messageDesc(file_rig, 2);
 
 /**
  * @generated from message stompi.Library
@@ -183,7 +223,7 @@ export type Library = Message<"stompi.Library"> & {
  * Use `create(LibrarySchema)` to create a new message.
  */
 export const LibrarySchema: GenMessage<Library> = /*@__PURE__*/
-  messageDesc(file_rig, 2);
+  messageDesc(file_rig, 3);
 
 /**
  * @generated from message stompi.Gear
@@ -209,7 +249,7 @@ export type Gear = Message<"stompi.Gear"> & {
  * Use `create(GearSchema)` to create a new message.
  */
 export const GearSchema: GenMessage<Gear> = /*@__PURE__*/
-  messageDesc(file_rig, 3);
+  messageDesc(file_rig, 4);
 
 /**
  * What a block looks like in a picture of its chain.
@@ -242,7 +282,7 @@ export type Look = Message<"stompi.Look"> & {
  * Use `create(LookSchema)` to create a new message.
  */
 export const LookSchema: GenMessage<Look> = /*@__PURE__*/
-  messageDesc(file_rig, 4);
+  messageDesc(file_rig, 5);
 
 /**
  * @generated from message stompi.FollowLibraryRequest
@@ -261,7 +301,7 @@ export type FollowLibraryRequest = Message<"stompi.FollowLibraryRequest"> & {
  * Use `create(FollowLibraryRequestSchema)` to create a new message.
  */
 export const FollowLibraryRequestSchema: GenMessage<FollowLibraryRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 5);
+  messageDesc(file_rig, 6);
 
 /**
  * @generated from message stompi.LibraryChange
@@ -320,7 +360,7 @@ export type LibraryChange = Message<"stompi.LibraryChange"> & {
  * Use `create(LibraryChangeSchema)` to create a new message.
  */
 export const LibraryChangeSchema: GenMessage<LibraryChange> = /*@__PURE__*/
-  messageDesc(file_rig, 6);
+  messageDesc(file_rig, 7);
 
 /**
  * @generated from message stompi.PresetSummary
@@ -342,7 +382,7 @@ export type PresetSummary = Message<"stompi.PresetSummary"> & {
  * Use `create(PresetSummarySchema)` to create a new message.
  */
 export const PresetSummarySchema: GenMessage<PresetSummary> = /*@__PURE__*/
-  messageDesc(file_rig, 7);
+  messageDesc(file_rig, 8);
 
 /**
  * @generated from message stompi.File
@@ -387,7 +427,7 @@ export type File = Message<"stompi.File"> & {
  * Use `create(FileSchema)` to create a new message.
  */
 export const FileSchema: GenMessage<File> = /*@__PURE__*/
-  messageDesc(file_rig, 8);
+  messageDesc(file_rig, 9);
 
 /**
  * The tone on TONE3000 that a file came from.
@@ -480,7 +520,7 @@ export type Source = Message<"stompi.Source"> & {
  * Use `create(SourceSchema)` to create a new message.
  */
 export const SourceSchema: GenMessage<Source> = /*@__PURE__*/
-  messageDesc(file_rig, 9);
+  messageDesc(file_rig, 10);
 
 /**
  * @generated from message stompi.FetchRequest
@@ -516,7 +556,7 @@ export type FetchRequest = Message<"stompi.FetchRequest"> & {
  * Use `create(FetchRequestSchema)` to create a new message.
  */
 export const FetchRequestSchema: GenMessage<FetchRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 10);
+  messageDesc(file_rig, 11);
 
 /**
  * @generated from message stompi.RenameFileRequest
@@ -538,7 +578,7 @@ export type RenameFileRequest = Message<"stompi.RenameFileRequest"> & {
  * Use `create(RenameFileRequestSchema)` to create a new message.
  */
 export const RenameFileRequestSchema: GenMessage<RenameFileRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 11);
+  messageDesc(file_rig, 12);
 
 /**
  * @generated from message stompi.Catalog
@@ -555,7 +595,7 @@ export type Catalog = Message<"stompi.Catalog"> & {
  * Use `create(CatalogSchema)` to create a new message.
  */
 export const CatalogSchema: GenMessage<Catalog> = /*@__PURE__*/
-  messageDesc(file_rig, 12);
+  messageDesc(file_rig, 13);
 
 /**
  * @generated from message stompi.Kind
@@ -601,7 +641,7 @@ export type Kind = Message<"stompi.Kind"> & {
  * Use `create(KindSchema)` to create a new message.
  */
 export const KindSchema: GenMessage<Kind> = /*@__PURE__*/
-  messageDesc(file_rig, 13);
+  messageDesc(file_rig, 14);
 
 /**
  * @generated from message stompi.Param
@@ -676,7 +716,7 @@ export type Param = Message<"stompi.Param"> & {
  * Use `create(ParamSchema)` to create a new message.
  */
 export const ParamSchema: GenMessage<Param> = /*@__PURE__*/
-  messageDesc(file_rig, 14);
+  messageDesc(file_rig, 15);
 
 /**
  * @generated from message stompi.AddRequest
@@ -719,7 +759,7 @@ export type AddRequest = Message<"stompi.AddRequest"> & {
  * Use `create(AddRequestSchema)` to create a new message.
  */
 export const AddRequestSchema: GenMessage<AddRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 15);
+  messageDesc(file_rig, 16);
 
 /**
  * @generated from message stompi.BlockRequest
@@ -736,7 +776,7 @@ export type BlockRequest = Message<"stompi.BlockRequest"> & {
  * Use `create(BlockRequestSchema)` to create a new message.
  */
 export const BlockRequestSchema: GenMessage<BlockRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 16);
+  messageDesc(file_rig, 17);
 
 /**
  * @generated from message stompi.MoveRequest
@@ -758,7 +798,7 @@ export type MoveRequest = Message<"stompi.MoveRequest"> & {
  * Use `create(MoveRequestSchema)` to create a new message.
  */
 export const MoveRequestSchema: GenMessage<MoveRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 17);
+  messageDesc(file_rig, 18);
 
 /**
  * @generated from message stompi.SwitchRequest
@@ -785,7 +825,7 @@ export type SwitchRequest = Message<"stompi.SwitchRequest"> & {
  * Use `create(SwitchRequestSchema)` to create a new message.
  */
 export const SwitchRequestSchema: GenMessage<SwitchRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 18);
+  messageDesc(file_rig, 19);
 
 /**
  * @generated from message stompi.SetRequest
@@ -817,7 +857,7 @@ export type SetRequest = Message<"stompi.SetRequest"> & {
  * Use `create(SetRequestSchema)` to create a new message.
  */
 export const SetRequestSchema: GenMessage<SetRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 19);
+  messageDesc(file_rig, 20);
 
 /**
  * @generated from message stompi.ChooseRequest
@@ -839,7 +879,7 @@ export type ChooseRequest = Message<"stompi.ChooseRequest"> & {
  * Use `create(ChooseRequestSchema)` to create a new message.
  */
 export const ChooseRequestSchema: GenMessage<ChooseRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 20);
+  messageDesc(file_rig, 21);
 
 /**
  * @generated from message stompi.PresetRequest
@@ -856,7 +896,7 @@ export type PresetRequest = Message<"stompi.PresetRequest"> & {
  * Use `create(PresetRequestSchema)` to create a new message.
  */
 export const PresetRequestSchema: GenMessage<PresetRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 21);
+  messageDesc(file_rig, 22);
 
 /**
  * @generated from message stompi.SaveRequest
@@ -878,7 +918,7 @@ export type SaveRequest = Message<"stompi.SaveRequest"> & {
  * Use `create(SaveRequestSchema)` to create a new message.
  */
 export const SaveRequestSchema: GenMessage<SaveRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 22);
+  messageDesc(file_rig, 23);
 
 /**
  * @generated from message stompi.MovePresetRequest
@@ -900,7 +940,7 @@ export type MovePresetRequest = Message<"stompi.MovePresetRequest"> & {
  * Use `create(MovePresetRequestSchema)` to create a new message.
  */
 export const MovePresetRequestSchema: GenMessage<MovePresetRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 23);
+  messageDesc(file_rig, 24);
 
 /**
  * @generated from message stompi.SetTempoRequest
@@ -917,7 +957,7 @@ export type SetTempoRequest = Message<"stompi.SetTempoRequest"> & {
  * Use `create(SetTempoRequestSchema)` to create a new message.
  */
 export const SetTempoRequestSchema: GenMessage<SetTempoRequest> = /*@__PURE__*/
-  messageDesc(file_rig, 24);
+  messageDesc(file_rig, 25);
 
 /**
  * A preset as the pedal keeps it.
@@ -979,7 +1019,7 @@ export type Preset = Message<"stompi.Preset"> & {
  * Use `create(PresetSchema)` to create a new message.
  */
 export const PresetSchema: GenMessage<Preset> = /*@__PURE__*/
-  messageDesc(file_rig, 25);
+  messageDesc(file_rig, 26);
 
 /**
  * The scenes that a change is for.

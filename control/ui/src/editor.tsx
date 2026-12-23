@@ -620,7 +620,11 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
           </Show>
         </Show>
         <Show when={loop}>
-          <Loop hold={hold(parameters.loop)} block={id} slow={value(properties.block, index(parameters.speed)) > 0.5} />
+          <Loop
+            hold={hold(parameters.loop)}
+            tape={properties.block.loop}
+            slow={value(properties.block, index(parameters.speed)) > 0.5}
+          />
         </Show>
         <Show when={kind.name === graphicEqualizer}>
           <Sliders />

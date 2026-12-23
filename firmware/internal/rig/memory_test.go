@@ -104,7 +104,7 @@ func TestMemory(t *testing.T) {
 		}
 	}
 	empty()
-	check("loopers", add("looper", ""), 10, most)
+	check("loopers", add("looper", ""), 6, most)
 	empty()
 	check("the biggest file", add("impulse-response-reverb", "huge.wav"), 1, 4)
 	empty()

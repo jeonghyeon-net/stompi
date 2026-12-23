@@ -79,6 +79,14 @@ message Block {
   repeated float values = 4; // of the knobs, in the order of the kind's
   string file = 5;
   repeated uint32 idle = 6; // knobs that change nothing now: with this file or switch, or in mono
+  Loop loop = 7; // of a looper; an older pedal does not tell
+}
+
+// What a looper has on its tape.
+message Loop {
+  float seconds = 1; // 0 for nothing
+  bool layered = 2; // there is an overdub to undo, or to bring back
+  bool undone = 3;
 }
 
 message Library {

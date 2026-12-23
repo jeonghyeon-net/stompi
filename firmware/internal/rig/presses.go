@@ -8,6 +8,7 @@ import (
 
 	"github.com/jeonghyeon-net/stompi/firmware/internal/bluetooth-low-energy/proto"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/effect"
+	protobuf "google.golang.org/protobuf/proto"
 )
 
 // press is a foot on a switch.
@@ -259,7 +260,7 @@ func (r *Rig) turn(target *proto.Target, on, down bool) error {
 		return r.showBank(number)
 	case proto.Target_TAP:
 		r.tap(r.moment)
-	case proto.Target_LOOP_RECORD, proto.Target_LOOP_PLAY, proto.Target_LOOP_CLEAR:
+	case proto.Target_LOOP_RECORD, proto.Target_LOOP_PLAY, proto.Target_LOOP_CLEAR, proto.Target_LOOP_UNDO:
 		return r.loop(target.Action)
 	case proto.Target_PREVIOUS, proto.Target_NEXT:
 		actions := [...]proto.Target_Action{proto.Target_PREVIOUS_BANK, proto.Target_PREVIOUS_PRESET, proto.Target_PREVIOUS_SCENE}
@@ -349,7 +350,12 @@ const (
 	loopPlay
 	loopOverdub
 	loopClear
+	loopUndo
+	loopRedo
 )
+
+// plays reports whether the switch of a looper lets a loop be heard.
+func plays(loop int) bool { return loop != loopStop && loop != loopRecord && loop != loopClear }
 
 // looper finds the first looper of the chain, and what it does.
 func (r *Rig) looper() (slot *effect.Slot, does int) {
@@ -359,6 +365,51 @@ func (r *Rig) looper() (slot *effect.Slot, does int) {
 		}
 	}
 	return nil, loopStop
+}
+
+// watchLoops tells the app soon what is on the tapes of the loopers, and again until they
+// stay as they are. A tape that is full plays, and an empty one stops, whatever the switch says.
+func (r *Rig) watchLoops() {
+	if slot, _ := r.looper(); slot == nil || r.looping {
+		return
+	}
+	r.looping = true
+	time.AfterFunc(100*time.Millisecond, func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.looping = false
+		changed, records := false, false
+		for i, slot := range r.chain.Slots {
+			loop, ok := slot.Loop()
+			if !ok {
+				continue
+			}
+			if now := int(slot.Get(0)); loop.Switch == now && !loop.Recording {
+				switch {
+				case loop.Seconds == 0 && plays(now):
+					slot.Set(0, loopStop)
+				case now == loopRecord:
+					slot.Set(0, loopPlay)
+				}
+				changed = changed || int(slot.Get(0)) != now
+			}
+			records = records || loop.Recording || loop.Switch != int(slot.Get(0))
+			changed = changed || !protobuf.Equal(loopOf(slot), r.state.Get().Chain[i].Loop)
+		}
+		if changed {
+			r.sync(func(*proto.RigState) {})
+		} else if records {
+			r.watchLoops()
+		}
+	})
+}
+
+func loopOf(slot *effect.Slot) *proto.Loop {
+	loop, ok := slot.Loop()
+	if !ok {
+		return nil
+	}
+	return &proto.Loop{Seconds: loop.Seconds, Layered: loop.Layered, Undone: loop.Undone}
 }
 
 func (r *Rig) loop(action proto.Target_Action) error {
@@ -374,11 +425,19 @@ func (r *Rig) loop(action proto.Target_Action) error {
 		switch now {
 		case loopClear:
 			next = loopRecord
-		case loopStop, loopPlay:
+		case loopStop, loopPlay, loopUndo, loopRedo:
 			next = loopOverdub // which records when there is no loop yet
 		}
+	case proto.Target_LOOP_UNDO:
+		loop, _ := slot.Loop()
+		if !loop.Layered || !plays(now) {
+			return nil
+		}
+		if next = loopUndo; loop.Undone {
+			next = loopRedo
+		}
 	default:
-		if now == loopPlay || now == loopOverdub {
+		if plays(now) {
 			next = loopStop
 		}
 	}
@@ -418,7 +477,7 @@ func (r *Rig) lit(state *proto.RigState, target *proto.Target) bool {
 	case proto.Target_LOOP_RECORD:
 		return loop == loopRecord || loop == loopOverdub
 	case proto.Target_LOOP_PLAY:
-		return loop == loopPlay || loop == loopOverdub
+		return plays(loop)
 	}
 	return false
 }

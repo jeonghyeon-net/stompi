@@ -53,6 +53,8 @@ type Rig struct {
 	unsaved unsaved               // the board of before
 	taps    []time.Time
 	beat    beat
+	looping bool         // somebody looks at the tapes soon
+	looped  *effect.Slot // the looper that was on the board last, with its loop
 	scenes
 	feet
 }

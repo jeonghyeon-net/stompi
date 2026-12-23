@@ -51,6 +51,7 @@ export const actions: Partial<Record<Action, [title: string, line: string, icon:
   [Action.BYPASS]: ["Bypass", "Only the clean sound passes", "bypass"],
   [Action.LOOP_RECORD]: ["Record", "Records, then plays and layers", "microphone"],
   [Action.LOOP_PLAY]: ["Play", "Plays the loop, or stops it", "play"],
+  [Action.LOOP_UNDO]: ["Undo", "Takes the last layer off, or puts it back", "undo"],
   [Action.LOOP_CLEAR]: ["Clear", "Empties the loop", "trash"],
   [Action.PREVIOUS]: ["Previous", "The bank, preset or scene before", "back"],
   [Action.NEXT]: ["Next", "The bank, preset or scene after", "next"],

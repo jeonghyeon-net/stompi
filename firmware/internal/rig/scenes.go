@@ -429,7 +429,7 @@ func (r *Rig) pack() *proto.Preset {
 	first := r.kept[0]
 	for _, block := range now.Chain {
 		block = protobuf.CloneOf(block)
-		block.On, block.Values = !slices.Contains(first.Off, block.Id), slices.Clone(r.edited[block.Id])
+		block.On, block.Values, block.Loop = !slices.Contains(first.Off, block.Id), slices.Clone(r.edited[block.Id]), nil
 		for i, knob := range r.knobs {
 			if knob.Block == block.Id {
 				block.Values[knob.Place] = first.Values[i]

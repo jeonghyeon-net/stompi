@@ -100,6 +100,7 @@ const (
 	Target_NEXT_MODE       Target_Action = 22
 	Target_SWITCH          Target_Action = 23 // a switch by number, which does what the mode says
 	Target_EXPRESSION      Target_Action = 24 // an expression pedal by number, which does what it is bound to
+	Target_LOOP_UNDO       Target_Action = 25 // takes the last overdub off, and brings it back
 )
 
 // Enum value maps for Target_Action.
@@ -130,6 +131,7 @@ var (
 		22: "NEXT_MODE",
 		23: "SWITCH",
 		24: "EXPRESSION",
+		25: "LOOP_UNDO",
 	}
 	Target_Action_value = map[string]int32{
 		"NOTHING":         0,
@@ -157,6 +159,7 @@ var (
 		"NEXT_MODE":       22,
 		"SWITCH":          23,
 		"EXPRESSION":      24,
+		"LOOP_UNDO":       25,
 	}
 )
 
@@ -1685,14 +1688,14 @@ var File_controllers_proto protoreflect.FileDescriptor
 
 const file_controllers_proto_rawDesc = "" +
 	"\n" +
-	"\x11controllers.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\x95\x04\n" +
+	"\x11controllers.proto\x12\x06stompi\x1a\x1bgoogle/protobuf/empty.proto\"\xa4\x04\n" +
 	"\x06Target\x12-\n" +
 	"\x06action\x18\x01 \x01(\x0e2\x15.stompi.Target.ActionR\x06action\x12\x14\n" +
 	"\x05block\x18\x02 \x01(\rR\x05block\x12\x12\n" +
 	"\x04knob\x18\x03 \x01(\rR\x04knob\x12\x12\n" +
 	"\x04from\x18\x04 \x01(\x02R\x04from\x12\x0e\n" +
 	"\x02to\x18\x05 \x01(\x02R\x02to\x12\x16\n" +
-	"\x06number\x18\x06 \x01(\rR\x06number\"\xf5\x02\n" +
+	"\x06number\x18\x06 \x01(\rR\x06number\"\x84\x03\n" +
 	"\x06Action\x12\v\n" +
 	"\aNOTHING\x10\x00\x12\t\n" +
 	"\x05BLOCK\x10\x01\x12\b\n" +
@@ -1725,7 +1728,8 @@ const file_controllers_proto_rawDesc = "" +
 	"\n" +
 	"\x06SWITCH\x10\x17\x12\x0e\n" +
 	"\n" +
-	"EXPRESSION\x10\x18\"\xbd\x01\n" +
+	"EXPRESSION\x10\x18\x12\r\n" +
+	"\tLOOP_UNDO\x10\x19\"\xbd\x01\n" +
 	"\aBinding\x12\"\n" +
 	"\x04slot\x18\x01 \x01(\v2\x0e.stompi.TargetR\x04slot\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12(\n" +

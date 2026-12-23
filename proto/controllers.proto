@@ -64,6 +64,7 @@ message Target {
     NEXT_MODE = 22;
     SWITCH = 23; // a switch by number, which does what the mode says
     EXPRESSION = 24; // an expression pedal by number, which does what it is bound to
+    LOOP_UNDO = 25; // takes the last overdub off, and brings it back
   }
   Action action = 1;
   uint32 block = 2; // its id

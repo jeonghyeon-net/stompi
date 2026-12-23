@@ -392,7 +392,7 @@ const lasting = [
   Target_Action.TUNER,
   Target_Action.BYPASS,
 ];
-const loops = [Target_Action.LOOP_RECORD, Target_Action.LOOP_PLAY, Target_Action.LOOP_CLEAR];
+const loops = [Target_Action.LOOP_RECORD, Target_Action.LOOP_PLAY, Target_Action.LOOP_UNDO, Target_Action.LOOP_CLEAR];
 
 /** What a switch or a pedal could do: a block, one of its knobs, a scene, or something of the whole pedal. */
 function Choosing(properties: { slot: Slot; close: () => void; choose: (one: Aim) => void }) {

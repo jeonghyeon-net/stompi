@@ -1,5 +1,5 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
-import type { Block } from "./gen/rig_pb";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import type { Block, Loop as Tape } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { wide as roomy } from "./layers";
 import { plays } from "./look";
@@ -278,42 +278,43 @@ export function Curve(properties: { hold: Holds; band: number; choose: (band: nu
   );
 }
 
-const [stop, record, play, overdub, clear] = [0, 1, 2, 3, 4];
-type Tape = { since: number; length: number };
-// The pedal does not tell what is on the tape: the app remembers the loops it has seen.
-const tapes = new Map<number, Tape>();
+const [stop, record, play, overdub, clear, undo, redo] = [0, 1, 2, 3, 4, 5, 6];
 
 /** The button of the looper: record, play, overdub. */
-export function Loop(properties: { hold: Hold; block: number; slow: boolean }) {
+export function Loop(properties: { hold: Hold; tape?: Tape; slow: boolean }) {
   const now = () => Math.round(properties.hold.value());
-  const [tape, setTape] = createSignal(tapes.get(properties.block));
-  const keep = (next?: Tape) => {
-    next ? tapes.set(properties.block, next) : tapes.delete(properties.block);
-    setTape(next);
-  };
-  createEffect(
-    on(now, (next, before) => {
-      if (next === record) keep({ since: performance.now(), length: 0 });
-      else if (next === clear) keep();
-      else if (before === record) keep({ since: 0, length: (performance.now() - (tape()?.since ?? 0)) / 1000 });
-      else if (next !== stop && !tape()) keep({ since: 0, length: 0 });
-    }),
-  );
+  const length = () => properties.tape?.seconds ?? 0;
   const resting = () => now() === stop || now() === clear;
-  const next = () => (resting() ? (tape() ? play : record) : now() === play ? overdub : play);
-  const state = () => ["", "Recording", "Playing", "Overdubbing"][now()] || (tape() ? "Stopped" : "Empty");
+  const next = () => (resting() ? (length() ? play : record) : [play, undo, redo].includes(now()) ? overdub : play);
+  const state = () =>
+    ["", "Recording", "Playing", "Overdubbing", "", "Playing", "Playing"][now()] || (length() ? "Stopped" : "Empty");
   const verb = () => ["Stop", "Record", "Play", "Overdub"][next()];
   const turnTime = () =>
-    now() === record ? 60 : (tape()?.length || 60 / (rigState()?.tempo || 120)) * (properties.slow ? 2 : 1);
+    now() === record ? 60 : (length() || 60 / (rigState()?.tempo || 120)) * (properties.slow ? 2 : 1);
   const press = (to: number) => {
     knock(15);
     properties.hold.set(to);
   };
   return (
     <div class="looper">
-      <button type="button" class="side" disabled={!tape()} onClick={() => press(resting() ? play : stop)}>
-        {resting() ? "Play" : "Stop"}
-      </button>
+      <div>
+        <button
+          type="button"
+          class="side"
+          disabled={!properties.tape?.layered || resting()}
+          onClick={() => press(properties.tape?.undone ? redo : undo)}
+        >
+          {properties.tape?.undone ? "Redo" : "Undo"}
+        </button>
+        <button
+          type="button"
+          class="side"
+          disabled={!length() && resting()}
+          onClick={() => press(resting() ? play : stop)}
+        >
+          {resting() ? "Play" : "Stop"}
+        </button>
+      </div>
       <button
         type="button"
         class={`loop state-${now()}`}
@@ -327,7 +328,7 @@ export function Loop(properties: { hold: Hold; block: number; slow: boolean }) {
         <b>{verb()}</b>
         <small>{state()}</small>
       </button>
-      <button type="button" class="side" disabled={!tape()} onClick={() => press(clear)}>
+      <button type="button" class="side" disabled={!length()} onClick={() => press(clear)}>
         Clear
       </button>
     </div>

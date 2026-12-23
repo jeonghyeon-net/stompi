@@ -165,6 +165,11 @@
   padding: 24px 12px;
 }
 
+.looper > div {
+  display: grid;
+  gap: 16px;
+}
+
 .loop {
   position: relative;
   width: 168px;
@@ -213,7 +218,7 @@
   --ring: var(--danger);
 }
 
-.state-2 {
+:is(.state-2, .state-5, .state-6) {
   --ring: var(--on);
 }
 

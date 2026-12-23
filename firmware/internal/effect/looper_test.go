@@ -60,9 +60,10 @@ func TestLooperRepeats(t *testing.T) {
 // A sine whose cycles do not fit the loop has no click at the seam, nor when
 // any switch is turned at any time.
 func TestLooperDoesNotClick(t *testing.T) {
-	in := sine(220, 0.3, 12*Rate)
+	in := sine(220, 0.3, 15*Rate)
 	steps := []press{{loopRecord, 0.777}, {loopPlay, 1}, {loopOverdub, 1.1}, {loopPlay, 0.4}, {loopStop, 0.3}, {loopPlay, 0.31},
-		{loopRecord, 0.5}, {loopOverdub, 0.9}, {loopRecord, 0.45}, {loopStop, 0.2}, {loopOverdub, 0.8}, {loopClear, 0.2}, {loopOverdub, 0.4}, {loopPlay, 1}}
+		{loopRecord, 0.5}, {loopOverdub, 0.9}, {loopRecord, 0.45}, {loopStop, 0.2}, {loopOverdub, 0.8}, {loopClear, 0.2}, {loopOverdub, 0.4}, {loopPlay, 1},
+		{loopUndo, 0.3}, {loopRedo, 0.31}, {loopUndo, 0.005}, {loopRedo, 0.3}, {loopUndo, 0.3}, {loopOverdub, 0.7}, {loopUndo, 0.4}, {loopStop, 0.1}}
 	for _, set := range []map[string]float32{
 		{}, {"speed": 1}, {"direction": 1}, {"speed": 1, "direction": 1}, {"quantize": 1}, {"feedback": 50},
 	} {
@@ -175,6 +176,55 @@ func TestLooperStopsAndClears(t *testing.T) {
 	out = loopWith(long, nil, press{loopRecord, 61})
 	if p := peak(out[60*Rate:]); p < 0.25 {
 		t.Errorf("a full loop does not play: %v", p)
+	}
+}
+
+// Undo takes the last overdub off, also one of many rounds, half speed or a turn of the
+// tape, and redo brings it back. The next overdub begins from what is heard.
+func TestLooperUndo(t *testing.T) {
+	ring := func(from float64, frequency float64) []float32 {
+		samples := make([]float32, 40*Rate)
+		copy(samples[int(from*Rate):], sine(frequency, 0.2, Rate*7/10))
+		return samples
+	}
+	add := func(all ...[]float32) []float32 {
+		sum := slices.Clone(all[0])
+		for _, other := range all[1:] {
+			for i, v := range other {
+				sum[i] += v
+			}
+		}
+		return sum
+	}
+	const first, second, third = 400, 700, 1100
+	has := func(out []float32, from float64, what string, wanted ...float64) {
+		t.Helper()
+		for _, frequency := range []float64{first, second, third} {
+			level := toneIn(out[int(from*Rate):int((from+1)*Rate)], frequency)
+			if want := slices.Contains(wanted, frequency); want != (level > 0.05) || !want && level > 0.002 {
+				t.Errorf("%s: %v Hz at %.4f", what, frequency, level)
+			}
+		}
+	}
+	for _, set := range []map[string]float32{{}, {"direction": 1}} {
+		in := add(ring(0.1, first), ring(1.1, second), ring(12.1, third))
+		out := loopWith(in, set, press{loopRecord, 1}, press{loopOverdub, 3}, press{loopUndo, 2}, press{loopRedo, 2}, press{loopStop, 1},
+			press{loopUndo, 1}, press{loopPlay, 1}, press{loopRedo, 1}, press{loopOverdub, 3}, press{loopUndo, 2}, press{loopRedo, 2})
+		has(out, 2.5, "overdubbed", first, second)
+		has(out, 4.5, "undone", first)
+		has(out, 6.5, "back again", first, second)
+		has(out, 10, "undone while it plays", first)
+		has(out, 11, "back once more", first, second)
+		has(out, 13.9, "overdubbed twice", first, second, third)
+		has(out, 15.5, "the second undone", first, second)
+		has(out, 17.5, "the second back", first, second, third)
+	}
+	// pressed at once, over a loop that is too long to be on the other tape yet
+	in := add(ring(0.1, first), ring(30.3, second))
+	out := loopWith(in, nil, press{loopRecord, 30}, press{loopOverdub, 0.4}, press{loopUndo, 9})
+	has(out, 30.1, "undone at once", first)
+	if level := toneIn(out[32*Rate:39*Rate], second); level > 0.001 {
+		t.Errorf("of the undone overdub %.4f is left", level)
 	}
 }
 

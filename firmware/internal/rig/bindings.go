@@ -208,6 +208,7 @@ var names = map[proto.Target_Action]string{
 	proto.Target_LOOP_RECORD:     "Record",
 	proto.Target_LOOP_PLAY:       "Play",
 	proto.Target_LOOP_CLEAR:      "Clear",
+	proto.Target_LOOP_UNDO:       "Undo",
 	proto.Target_PREVIOUS:        "Previous",
 	proto.Target_NEXT:            "Next",
 	proto.Target_PREVIOUS_SCENE:  "Previous scene",
@@ -316,7 +317,7 @@ func (r *Rig) checkTarget(target *proto.Target) error {
 		return errors.New("no such preset")
 	case action == proto.Target_SET_MODE && int(target.Number) >= len(proto.Mode_name):
 		return errors.New("no such mode")
-	case action <= proto.Target_NOTHING || action >= proto.Target_EXPRESSION:
+	case action <= proto.Target_NOTHING || action == proto.Target_EXPRESSION || action > proto.Target_LOOP_UNDO:
 		return errors.New("nothing that a foot can do")
 	}
 	return nil

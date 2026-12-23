@@ -7,7 +7,7 @@ import { Sound } from "./gen/sound_pb";
 import { Tuner } from "./gen/tuner_pb";
 import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
-import { standInFeet } from "./mock-feet";
+import { standInFeet, tape } from "./mock-feet";
 import all from "./mock-kinds.json";
 import { me } from "./mock-pedals";
 import photograph from "./mock-photograph.webp";
@@ -27,6 +27,7 @@ const block = (name: string, values: Values = {}, on = true, file = "") => ({
   on,
   file,
   idle: [] as number[],
+  loop: undefined as { seconds: number; layered: boolean; undone: boolean } | undefined,
   values:
     kinds
       .find((kind) => kind.name === name)
@@ -365,6 +366,10 @@ export const transport = createRouterTransport(
         const block = rig.chain[find(request.id)];
         const before = `${rig.changed} ${rest(block)}`;
         const old = block.values[request.param];
+        if (block.kind === "looper" && !request.param) {
+          tape(block, request.value);
+          return wake();
+        }
         block.values[request.param] = request.value;
         rig.changed = true;
         if (feet.keepKnob(block, request.param, old, request.reach)) return wake();

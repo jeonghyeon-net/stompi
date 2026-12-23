@@ -370,7 +370,7 @@ func (r *Rig) sync(change func(*proto.RigState)) {
 	r.tell(func(state *proto.RigState) {
 		for i, slot := range r.chain.Slots {
 			block := state.Chain[i]
-			block.On, block.Idle = slot.On(), r.chain.Idle(i)
+			block.On, block.Idle, block.Loop = slot.On(), r.chain.Idle(i), loopOf(slot)
 			for knob := range slot.Kind.Parameters {
 				block.Values[knob] = slot.Get(knob)
 			}
@@ -383,6 +383,7 @@ func (r *Rig) sync(change func(*proto.RigState)) {
 func (r *Rig) tell(change func(*proto.RigState)) {
 	r.direct()
 	r.freeVolume()
+	r.watchLoops()
 	r.state.Change(func(state *proto.RigState) {
 		change(state)
 		state.Stage, state.Bindings, state.Controls = r.stage(state), &proto.Bindings{Bindings: r.bindings, Blocks: r.seated()}, r.settings()

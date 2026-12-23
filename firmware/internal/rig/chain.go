@@ -106,12 +106,13 @@ func (r *Rig) Set(_ context.Context, request *proto.SetRequest) (*emptypb.Empty,
 	at := find(now.Chain, request.Id)
 	idle := r.chain.Idle(at) // which a switch changes
 	change := r.state.Quietly
-	if marked || !now.Changed || now.Full != full || !slices.Equal(idle, now.Chain[at].Idle) {
+	live := slot.Kind.Parameters[request.Param].Live
+	if marked || live || !now.Changed || now.Full != full || !slices.Equal(idle, now.Chain[at].Idle) {
 		change = r.tell
 	}
 	change(func(state *proto.RigState) {
 		state.Chain[at].Values[request.Param], state.Chain[at].Idle = slot.Get(int(request.Param)), idle
-		state.Changed, state.Full = true, full
+		state.Changed, state.Full = state.Changed || !live, full
 	})
 	return service.Answer(nil)
 }
@@ -219,7 +220,7 @@ func (r *Rig) build(blocks []*proto.Block, shared *effect.Chain, rest func(*effe
 	}
 	for _, slot := range chain.Twins() {
 		if slot.Twin == nil {
-			slot.Twin = r.block(slot.Kind, blocks[slices.Index(chain.Slots, slot)].File)
+			slot.Pair(r.block(slot.Kind, blocks[slices.Index(chain.Slots, slot)].File))
 			if err := rest(chain); err != nil {
 				return nil, err
 			}

@@ -22,7 +22,8 @@ import { Reach } from "./gen/rig_pb";
 import kinds from "./mock-kinds.json";
 import { mode, sleep, states } from "./mock-states";
 
-type Block = { id: number; kind: string; on: boolean; values: number[] };
+type Tape = { seconds: number; layered: boolean; undone: boolean };
+type Block = { id: number; kind: string; on: boolean; values: number[]; loop?: Tape };
 type Move = MessageInitShape<typeof TargetSchema> & { action: Action };
 type Bound = MessageInitShape<typeof BindingSchema> & { slot: Move; targets: Move[] };
 type Pedal = {
@@ -56,6 +57,7 @@ const names: Partial<Record<Action, string>> = {
   [Action.LOOP_RECORD]: "Record",
   [Action.LOOP_PLAY]: "Play",
   [Action.LOOP_CLEAR]: "Clear",
+  [Action.LOOP_UNDO]: "Undo",
   [Action.PREVIOUS]: "Previous",
   [Action.NEXT]: "Next",
   [Action.PREVIOUS_SCENE]: "Previous scene",
@@ -66,6 +68,20 @@ const names: Partial<Record<Action, string>> = {
   [Action.NEXT_BANK]: "Next bank",
   [Action.NEXT_MODE]: "Next mode",
 };
+
+let since = 0;
+/** What the switch of a looper makes of its tape. */
+export function tape(looper: Block, to: number) {
+  const [record, overdub, clear, undo] = [1, 3, 4, 5];
+  const seconds = looper.values[0] === record ? (Date.now() - since) / 1000 : (looper.loop?.seconds ?? 0);
+  looper.values[0] = to === overdub && !seconds ? record : to;
+  if (looper.values[0] === record) since = Date.now();
+  looper.loop = {
+    seconds: to === record || to === clear ? 0 : seconds,
+    layered: to === overdub ? seconds > 0 : seconds > 0 && !!looper.loop?.layered,
+    undone: to === undo,
+  };
+}
 
 export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   const small = create(ControllerSchema, {
@@ -419,9 +435,10 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
         bank = number;
       },
       [Action.TAP]: tap,
-      [Action.LOOP_RECORD]: () => loop([3, 2, 3, 2, 1]),
-      [Action.LOOP_PLAY]: () => loop([2, 2, 0, 0, 2]),
-      [Action.LOOP_CLEAR]: () => loop([4, 4, 4, 4, 4]),
+      [Action.LOOP_RECORD]: () => loop([3, 2, 3, 2, 1, 3, 3]),
+      [Action.LOOP_PLAY]: () => loop([2, 2, 0, 0, 2, 0, 0]),
+      [Action.LOOP_UNDO]: () => loop(of("looper")?.loop?.undone ? [0, 1, 6, 6, 4, 6, 6] : [0, 1, 5, 5, 4, 5, 5]),
+      [Action.LOOP_CLEAR]: () => loop([4, 4, 4, 4, 4, 4, 4]),
       [Action.PREVIOUS]: () => by(-1),
       [Action.NEXT]: () => by(1),
       [Action.PREVIOUS_SCENE]: () => besideScene(-1),
@@ -442,7 +459,7 @@ export function standInFeet({ rig, presets, load, tap, bypass, wake }: Pedal) {
   function loop(next: number[]) {
     const looper = of("looper");
     if (!looper) throw refuse("there is no looper on the board");
-    looper.values[0] = next[looper.values[0]];
+    tape(looper, next[looper.values[0]] ?? 0);
   }
   /** A scene comes before what else a switch does, which it would undo, and a preset after it. */
   function rank({ action }: Move) {
