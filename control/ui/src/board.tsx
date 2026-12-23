@@ -365,7 +365,14 @@ function Live() {
         <div>
           <Name />
           <small
-            classList={{ saved: loading() === undefined && (playing() >= 0 ? !rigState()?.changed : !chain.length) }}
+            classList={{
+              saved:
+                next() === undefined
+                  ? playing() >= 0
+                    ? !rigState()?.changed
+                    : !chain.length
+                  : loading() === undefined,
+            }}
           >
             {loading() !== undefined ? "Loading…" : playing() >= 0 ? "Edited" : "Not saved yet"}
           </small>
