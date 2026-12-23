@@ -111,8 +111,8 @@ func newChordVoices() chordVoices {
 	return chord
 }
 
-// breath is how far the voices have come in since the last stroke, which takes most of
-// them away.
+// breath is how far the voices have come in since the last stroke, which takes them away,
+// the more the slower they come.
 type breath struct {
 	level, heard float32
 	onsets       int
@@ -121,7 +121,7 @@ type breath struct {
 func (s *breath) next(onsets int, attack float32) float32 {
 	if s.onsets != onsets {
 		s.onsets = onsets
-		s.level *= 0.15
+		s.level *= max(1-attack/250, 0.15)
 	}
 	s.level += min(3000/(attack*Rate), 1) * (1 - s.level)
 	s.heard += 0.004 * (s.level - s.heard)

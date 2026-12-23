@@ -13,9 +13,9 @@ func init() {
 			percentKnob("resonance", "Resonance", 0, 40),
 			percentKnob("sweep", "Filter sweep", 0, 60),
 			timeKnob("decay", "Sweep decay", 30, 4000, 600),
-			timeKnob("attack", "Attack", 5, 3000, 40),
+			timeKnob("attack", "Attack", 5, 3000, 20),
 			timeKnob("release", "Release", 20, 12000, 500),
-			percentKnob("width", "Width", 0, 60),
+			percentKnob("width", "Width", 0, 55),
 			percentKnob("dry", "Dry", 0, 0),
 		}})
 }
@@ -38,12 +38,15 @@ type chordSynthesizer struct {
 	oscillator       signal.Oscillator
 	at               [4]slide
 	slow             signal.Oscillator
+	low              signal.OnePole // stays in the middle: a copy so late would cancel it
 	dry, width       slide
 	knobs            eased
 }
 
 func newChordSynthesizer() *chordSynthesizer {
-	return &chordSynthesizer{chord: newChordVoices(), strokes: newStrokes(), wave: newCrossfade(0), line: signal.NewDelay(Rate / 50)}
+	synthesizer := &chordSynthesizer{chord: newChordVoices(), strokes: newStrokes(), wave: newCrossfade(0), line: signal.NewDelay(Rate / 50)}
+	synthesizer.low.Tune(270)
+	return synthesizer
 }
 
 // play is a wave of a voice.
@@ -110,10 +113,10 @@ func (c *chordSynthesizer) ProcessStereo(left, right, knobs []float32, _ *Contex
 			}
 			y, _ := c.chord.next(in, &touch, c)
 			y *= c.breath.next(c.strokes.onsets, knobs[6])
+			low, y := c.low.Process(y)
 			c.line.Write(y)
 			dry, width := c.dry.next(), c.width.next()
-			y *= 1 - 0.75*width
-			width *= 0.9
+			y = low + y*(1-0.8*width)
 			left[i] = dry*a + y + width*(c.line.Read(c.at[0].next())+c.line.Read(c.at[2].next()))
 			output[i] = dry*b + y + width*(c.line.Read(c.at[1].next())+c.line.Read(c.at[3].next()))
 		}

@@ -6,7 +6,7 @@ import (
 
 func init() {
 	cents := func(name, title string, normal float32) Parameter {
-		return Parameter{Name: name, Title: title, Unit: "cents", Max: 80, Default: normal}
+		return Parameter{Name: name, Title: title, Unit: "cents", Max: 100, Default: normal}
 	}
 	late := func(name, title string, normal float32) Parameter {
 		return Parameter{Name: name, Title: title, Unit: "ms", Max: 200, Default: normal}
@@ -17,9 +17,9 @@ func init() {
 		Parameters: []Parameter{
 			cents("left", "Left flat", 28),
 			cents("right", "Right sharp", 24),
-			late("late", "Left delay", 55),
-			late("later", "Right delay", 110),
-			percentKnob("mix", "Mix", 0, 80),
+			late("late", "Left delay", 60),
+			late("later", "Right delay", 120),
+			percentKnob("mix", "Mix", 0, 85),
 		}})
 }
 
@@ -50,7 +50,7 @@ func newDetune() *detune {
 	for i := range detune.players {
 		detune.players[i] = player{tape: newPitchTape(), line: signal.NewDelay(Rate * 290 / 1000), dice: dice(5 + i), last: 1, now: 1, turn: 1, tune: 1, loud: 1, force: 1}
 	}
-	detune.players[0].pickup.Tune(900, 1.2)
+	detune.players[0].pickup.Tune(800, 1.4)
 	detune.players[1].pickup.Tune(3400, 1.3)
 	detune.body.Tune(480, 0.7)
 	return detune
@@ -80,12 +80,12 @@ func (d *detune) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		w, n := d.wet.Next(wet), d.dry.Next(dry)
 		dark := d.players[0].next(left[i], -knobs[0], knobs[2]*Rate/1000)
 		low, band, _ := d.players[0].pickup.Process(dark)
-		dark = low + 0.4*band
+		dark = 1.5*low + 0.8*band
 		bright := d.players[1].next(right[i], knobs[1], knobs[3]*Rate/1000)
 		_, _, high := d.body.Process(bright)
 		_, band, _ = d.players[1].pickup.Process(high)
-		bright = 1.2*high + 1.6*band
-		left[i] = n*left[i] + 0.85*w*(dark+0.7*bright)
-		right[i] = n*right[i] + 0.85*w*(bright+0.7*dark)
+		bright = 1.7*high + 2*band
+		left[i] = n*left[i] + 0.62*w*(dark+0.6*bright)
+		right[i] = n*right[i] + 0.62*w*(bright+0.6*dark)
 	}
 }
