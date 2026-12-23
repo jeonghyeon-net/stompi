@@ -55,7 +55,7 @@ const (
 )
 
 func newStutter() Block {
-	return &stutter{line: newLine(1), recent: signal.NewLine(recent), strokes: newStrokes(), round: 99, since: edge,
+	return &stutter{line: newLine(1), recent: signal.NewLine(recent), strokes: newStrokes(), since: edge,
 		dry: signal.Smooth{Value: 0.5}, wet: signal.Smooth{Value: 0.5}}
 }
 
