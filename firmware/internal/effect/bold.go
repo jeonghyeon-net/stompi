@@ -22,7 +22,7 @@ var boldAmplifier = amplifierCircuit{
 		{gain: 3, low: 30, high: 20000, up: 2.4, down: 1.6},
 	},
 	stack: &stackParts{250e3, 500e3, 100e3, 100e3, 220e-12, 47e-9, 22e-9}, after: 1,
-	sag: 0.005, recover: 0.05, low: 30, high: 2400, resonance: 95, voice: [3]float32{-1, -3.5, 0.5}, middle: 460, clean: true, trim: -18.5,
+	sag: 0.005, recover: 0.05, low: 30, high: 2600, resonance: 95, voice: [3]float32{-1, -3.5, 0.5}, middle: 460, clean: true, trim: -18.5,
 	face: [4]amplifierBell{{110, 0.8, 5}, {400, 1, 2}, {1400, 1.0, 11}, {4000, 1.5, 7}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[1].aim(signal.HighShelf, 1000, 0.7071, 6)

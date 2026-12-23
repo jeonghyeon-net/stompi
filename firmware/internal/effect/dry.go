@@ -31,6 +31,6 @@ var dryAmplifier = amplifierCircuit{
 		amplifier.presence(0.3*(knobs[5]-45) + 7*knobs[1])
 		gain := taper(knobs[0], -34, 26)
 		return amplifierSettings{gain: gain, bright: 0.6 * gain, corner: 900, drive: amplifier.master(knobs[6], -16, 20),
-			depth: 0.2 + 2*knobs[6]/100, level: knobs[7] + 0.051*(knobs[2]-50) + levelled(knobs[0], 14.0, -0.7) + levelled(knobs[6], 12.4, -3.0)}
+			depth: 0.2 + 2*knobs[6]/100, level: knobs[7] + 1.2*knobs[1] - 0.02*(knobs[3]-60) + 0.051*(knobs[2]-50) + levelled(knobs[0], 14.0, -0.7) + levelled(knobs[6], 12.4, -3.0)}
 	},
 }
