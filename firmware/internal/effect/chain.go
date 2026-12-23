@@ -186,6 +186,20 @@ func (c *Chain) part(next *Chain) bool {
 	return done
 }
 
+// widens reports whether a block that both chains have plays two sides in one of them and one in
+// the other, where its right side would jump.
+func (c *Chain) widens(next *Chain) bool {
+	if c == nil {
+		return false
+	}
+	for i, slot := range c.Slots {
+		if at := slices.Index(next.Slots, slot); at >= 0 && c.stereo(i) != next.stereo(at) {
+			return true
+		}
+	}
+	return false
+}
+
 // come brings the blocks back that were away.
 func (c *Chain) come() {
 	for _, slot := range c.Slots {
