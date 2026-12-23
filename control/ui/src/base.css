@@ -818,23 +818,11 @@ body:has(.scrim .missing) .page > main .missing:not(.scrim *) {
   color: var(--dim);
 }
 
-.missing details {
-  width: 100%;
-  color: var(--dim);
-}
-
 .missing .around {
   width: min(19rem, 100vw - 32px);
   margin-top: 12px;
   text-align: left;
   text-wrap: wrap;
-}
-
-.missing summary {
-  min-height: var(--touch);
-  align-content: center;
-  list-style: none;
-  text-decoration: underline;
 }
 
 /* What is missing stands in the middle of the page. */

@@ -2,8 +2,9 @@ import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { Icon } from "./icons";
 import { Sheet } from "./layers";
 import { ask, Face, Failed, Link, Numbers, Row } from "./parts";
+import { reason } from "./problems";
 import { showCreator } from "./search";
-import { type Code, type Creator, me, reach, signedIn, signIn, signOut, silence } from "./tone3000";
+import { type Code, type Creator, lost, me, reach, signedIn, signIn, signOut, silence } from "./tone3000";
 
 export const [signing, setSigning] = createSignal(false);
 export const SignIn = (properties: { title: string }) => (
@@ -102,7 +103,7 @@ function Signing() {
     setProblem("");
     signIn(setCode, stop.signal).then(
       () => !stop.signal.aborted && setSigning(false),
-      (thrown: Error) => setProblem(thrown.message),
+      (thrown) => setProblem(reason(thrown, lost)),
     );
   };
   ask();
@@ -135,7 +136,7 @@ function Account() {
         when={!user.error && user()}
         fallback={
           <Show when={user.error} fallback={<p class="waiting">Loading…</p>}>
-            <Failed text={user.error.message} again={refetch} />
+            <Failed text={reason(user.error, lost)} again={refetch} />
           </Show>
         }
       >

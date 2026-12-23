@@ -1,5 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { createSignal, onCleanup } from "solid-js";
+import { Problem } from "./problems";
 
 /** Whether a pedal and a TONE3000 of the app's own answer, and in which state: see mock.ts. */
 export const mocked = import.meta.env.DEV && new URLSearchParams(location.search).has("mock");
@@ -30,7 +31,7 @@ async function ask(path: string, id?: string): Promise<Pedals> {
       ? {}
       : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) },
   );
-  if (!answer.ok) throw new Error("This pedal is not there any more.");
+  if (!answer.ok) throw new Problem("This pedal is not there any more.");
   return answer.json();
 }
 

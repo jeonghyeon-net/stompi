@@ -12,6 +12,7 @@ import { Update } from "./gen/update_pb";
 import { Wifi } from "./gen/wifi_pb";
 import { busy, lastStep, type Step, stepBack } from "./history";
 import { call, discard, memorize, mocked, recall } from "./pedals";
+import { reason } from "./problems";
 
 const transport: Transport = mocked
   ? (await import("./mock")).transport
@@ -263,24 +264,16 @@ addEventListener("pagehide", () => void partNow());
 /** The time for a pedal that cannot find it out, as TLS needs it. */
 export const time = () => Math.floor(Date.now() / 1000);
 
-/** What went wrong, for somebody who plays the guitar. */
-export function reason(problem: unknown) {
-  if (problem instanceof Error && !(problem instanceof ConnectError)) return problem.message;
-  const { code, rawMessage } = ConnectError.from(problem);
-  if (code === Code.Unavailable) return "The pedal does not answer.";
-  if (code !== Code.FailedPrecondition) return "The pedal could not do that."; // it refused nothing in words
-  return `${rawMessage.charAt(0).toUpperCase()}${rawMessage.slice(1)}.`.replace(/\.\.$/, ".");
-}
-
 /** What came too late for a block: it is off the board, so there is nothing to say about it. */
 const gone = (problem: unknown) => ConnectError.from(problem).rawMessage === "no such block";
 
-export async function act(call: () => Promise<unknown>) {
+/** Has the pedal do something, and tells whether it did. If not it says why, or otherwise. */
+export async function act(call: () => Promise<unknown>, otherwise?: string) {
   try {
     await call();
     return true;
   } catch (problem) {
-    if (!gone(problem)) say(reason(problem));
+    if (!gone(problem)) say(reason(problem, otherwise));
     return false;
   }
 }

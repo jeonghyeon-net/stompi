@@ -415,6 +415,12 @@ export const transport = createRouterTransport(
         }),
       fetch: async (request) => {
         await sleep(1500);
+        if (states.has("forbidden")) throw new ConnectError("403 Forbidden", Code.FailedPrecondition);
+        if (states.has("clock"))
+          throw new ConnectError(
+            `Get "${request.url}": tls: failed to verify certificate: x509: certificate has expired or is not yet valid`,
+            Code.FailedPrecondition,
+          );
         const file = request.file;
         if (file && !files.some((other) => other.name === file.name))
           files.push({ ...file, size: 296000, presets: [] });

@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
 import { Failed, Missing } from "./parts";
-import type { Page } from "./tone3000";
+import { reason } from "./problems";
+import { lost, type Page } from "./tone3000";
 
 /** A list that gets its next page before its end comes into sight. */
 export function Pages<Item>(properties: {
@@ -31,7 +32,7 @@ export function Pages<Item>(properties: {
       setState(next <= (page.total_pages ?? 1) ? "more" : "end");
     } catch (thrown) {
       if (mine !== turn) return;
-      setProblem((thrown as Error).message);
+      setProblem(reason(thrown, lost));
       setState("failed");
     }
   };

@@ -6,6 +6,7 @@ import { Icon } from "./icons";
 import { joining, setJoining } from "./layers";
 import { Away, ask, Link, Missing, PedalSheet, Row, Switch } from "./parts";
 import { power } from "./power";
+import { Problem } from "./problems";
 import { Name, others, Strayed } from "./several";
 import {
   act,
@@ -259,7 +260,10 @@ function Networks(properties: { done?: (joined: boolean) => void }) {
   const [refused, setRefused] = createSignal(false);
   const scan = async () => {
     setBusy("scan");
-    await act(async () => setNetworks([...new Set((await wifi.scan({})).names)]));
+    await act(
+      async () => setNetworks([...new Set((await wifi.scan({})).names)]),
+      "The pedal could not look for networks. Try again.",
+    );
     setBusy("");
   };
   scan();
@@ -365,7 +369,11 @@ function Updates() {
   const [busy, setBusy] = createSignal(false);
   const look = async () => {
     setBusy(true);
-    const done = await act(() => update.download({ time: time() }));
+    const done = await act(() =>
+      update.download({ time: time() }).catch(() => {
+        throw new Problem("The pedal could not look for a new version. Check its Wi-Fi and try again.");
+      }),
+    );
     // the news that it is ready may come just after the answer
     setTimeout(() => {
       setBusy(false);
@@ -389,7 +397,8 @@ function Updates() {
 
 function Log(properties: { report?: DebugReport; read: () => void }) {
   const text = () => properties.report?.log ?? "";
-  const copy = async () => (await act(() => navigator.clipboard.writeText(text()))) && say("Copied.");
+  const copy = async () =>
+    (await act(() => navigator.clipboard.writeText(text()), "This device cannot copy it.")) && say("Copied.");
   return (
     <PedalSheet title="Log" close={() => setSheet()} side full={text().split("\n").length > 20}>
       <Show when={properties.report} fallback={<p class="waiting">Reading the log…</p>}>

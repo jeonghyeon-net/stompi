@@ -8,7 +8,7 @@
  * request fails. late: too much for the pedal. bypass. ready: an update waits. quiet, flat: what the tuner hears.
  * in: signed in to TONE3000. alone: the pedal is in no network. disconnected: no internet. unreachable: TONE3000 fails. crowded: slow TONE3000. plain: tones without pictures.
  * lost: pictures that do not load. before: a pedal with an older program. nothing: TONE3000 finds nothing. throwing: a page breaks.
- * picky: the pedal refuses a chorus.
+ * picky: the pedal refuses a chorus. clock: it gets no tone, and says so in the words of its program. forbidden: TONE3000 gives it none.
  * several: more pedals than one. With offline none of them is connected, and one has to be chosen. mute: no Bluetooth.
  * used: another phone uses the pedal, with offline. strayed: the player chose another pedal last, which is off.
  * stomp, scene: what the switches of the controller do. feet: eight scenes, ten switches and every kind of binding.

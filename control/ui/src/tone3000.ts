@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { mocked } from "./pedals";
+import { Problem } from "./problems";
 
 export type Creator = {
   username: string;
@@ -73,6 +74,8 @@ const client = "t3k_pub_ytZr5Hi1XmVhsSD49Xd-F3pYsOdwhOri"; // public, says which
 const api = "https://www.tone3000.com/api/v1";
 const mock = import.meta.env.DEV && mocked ? await import("./mock-tone3000") : undefined;
 const resting = "TONE3000 does not answer now. Tones on the pedal still work.";
+/** Of what nobody foresaw. */
+export const lost = "This did not load. Try again.";
 /** Why TONE3000 cannot be reached now. */
 export const [silence, setSilence] = createSignal("");
 /** Asks a server, and says it in words when none can be reached. */
@@ -84,13 +87,13 @@ const web: typeof fetch = async (...request) => {
   } catch {
     // its firewall answers in a way that a page may not read
     setSilence(navigator.onLine ? resting : "No internet. Tones on the pedal still work.");
-    throw new Error(silence());
+    throw new Problem(silence());
   }
 };
 /** What is in an answer, unless the page of a hotel network answers in its place. */
 const read = (answer: Response) =>
   answer.json().catch(() => {
-    throw new Error(resting);
+    throw new Problem(resting);
   });
 /** Tries whether TONE3000 is there again. */
 export const reach = () => call("/tones/trending").catch(() => undefined);
@@ -116,7 +119,7 @@ const accept = (session: { access_token: string; refresh_token: string; expires_
 /** Signs in: the user enters the code that show gets, in the phone's browser. */
 export async function signIn(show: (code: Code) => void, signal: AbortSignal) {
   const answer = await form("device_authorization", {});
-  if (!answer.ok) throw new Error(resting);
+  if (!answer.ok) throw new Problem(resting);
   const code = await answer.json();
   show({ user_code: code.user_code, address: code.verification_uri_complete });
   let pause = code.interval ?? 5;
@@ -129,10 +132,10 @@ export async function signIn(show: (code: Code) => void, signal: AbortSignal) {
     if (signal.aborted) return;
     if (next?.ok) return accept(body);
     if (body?.error === "slow_down") pause += 5;
-    else if (body?.error === "access_denied") throw new Error("TONE3000 did not let StomPi in.");
+    else if (body?.error === "access_denied") throw new Problem("TONE3000 did not let StomPi in. Try again.");
     else if (body?.error === "expired_token") break;
   }
-  throw new Error("The code is too old. Try again.");
+  throw new Problem("The code is too old. Try again.");
 }
 
 let renewing: Promise<void> | undefined;
@@ -142,7 +145,7 @@ export function renew() {
     const answer = await form("token", { grant_type: "refresh_token", refresh_token: session()?.refresh ?? "" });
     if (answer.ok) accept(await read(answer));
     else if (answer.status === 400 || answer.status === 401) keep();
-    else throw new Error(resting);
+    else throw new Problem(resting);
   })().finally(() => {
     renewing = undefined;
   });
@@ -156,7 +159,7 @@ export async function token() {
       if (last.until < Date.now()) throw problem;
     });
   const now = session();
-  if (!now) throw new Error("Sign in to TONE3000 first.");
+  if (!now) throw new Problem("Sign in to TONE3000 first.");
   return now.access;
 }
 
@@ -167,15 +170,12 @@ async function call<Answer>(path: string, method = "GET", body?: unknown): Promi
   const answer = await web(api + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   if (answer.status === 401) {
     keep();
-    throw new Error("Sign in to TONE3000 first.");
+    throw new Problem("Sign in to TONE3000 first.");
   }
-  if (answer.status === 429) throw new Error("Too many requests to TONE3000: wait a minute.");
-  if (answer.status >= 500) throw new Error(resting);
-  if (answer.status === 404) throw new Error("This tone is no longer on TONE3000.");
-  if (!answer.ok) {
-    const problem = await answer.json().catch(() => undefined);
-    throw new Error(problem?.message ?? problem?.error ?? `TONE3000 answers ${answer.status}.`);
-  }
+  if (answer.status === 429) throw new Problem("TONE3000 needs a rest. Wait a minute, and try again.");
+  if (answer.status >= 500) throw new Problem(resting);
+  if (answer.status === 404) throw new Problem("This tone is no longer on TONE3000.");
+  if (!answer.ok) throw new Problem("TONE3000 could not do that. Try again later.");
   if (answer.status === 204) return undefined as Answer;
   return read(answer);
 }
@@ -327,7 +327,7 @@ export async function embed(recording: Blob, clean?: Blob) {
       size_bytes: file.size,
     });
     const put = await web(place.url, { method: "PUT", headers: place.headers, body: file });
-    if (!put.ok) throw new Error("The recording did not arrive.");
+    if (!put.ok) throw new Problem("The recording did not arrive. Try again.");
     return { upload_id: place.upload_id };
   };
   const [audio, direct] = await Promise.all([upload(recording), clean && upload(clean)]);
