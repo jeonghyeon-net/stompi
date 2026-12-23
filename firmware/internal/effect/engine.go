@@ -250,8 +250,8 @@ func (e *Engine) Crew() (alone uint64, held float32, fetches uint64) {
 }
 
 // roundTrip is how many frames a sound takes out of the pedal and back in, by the data
-// sheets of the converters: 2.2 ms, of which two blocks are 1.3.
-const roundTrip = 105
+// sheets of the converters: two blocks and 0.9 ms.
+const roundTrip = 2*Frames + 41
 
 // played is the level of a guitar that is played, however softly: -50 dBFS.
 const played = 0.003

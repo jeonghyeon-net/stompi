@@ -76,7 +76,9 @@ func NewSlot(id uint32, kind *Kind, block Block, on bool, values []float32) *Slo
 	slot.on.Store(on)
 	slot.gone.Store(!on)
 	slot.listens = !kind.ringsOn() && !slices.ContainsFunc(kind.Parameters, func(parameter Parameter) bool { return parameter.Live })
-	slot.size = weigh(reflect.ValueOf(&slot.Block).Elem(), map[unsafe.Pointer]bool{})
+	if looper, ok := block.(*Looper); !ok || !looper.Shared { // which plays already, and is no part of a chain
+		slot.size = weigh(reflect.ValueOf(&slot.Block).Elem(), map[unsafe.Pointer]bool{})
+	}
 	return slot
 }
 
