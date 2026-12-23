@@ -96,11 +96,10 @@ const cabinets = [1, 9, 3, 0, 12, 0, 11, 0, 0, 2, 10];
 const board = (place: number) =>
   boards[named[place]?.[0]]?.() ??
   planned(place).map((kind) => block(kind, kind === "speaker-cabinet" ? { type: cabinets[place % 11] } : {}));
-const look = (one: ReturnType<typeof block>) => ({
-  off: !one.on,
-  file: one.file,
-  choice: kinds.find(({ name }) => name === one.kind)?.params[0]?.choices?.length ? (one.values[0] ?? 0) : 0,
-});
+const look = (one: ReturnType<typeof block>) => {
+  const first: object = kinds.find(({ name }) => name === one.kind)?.params[0] ?? {};
+  return { off: !one.on, file: one.file, choice: "choices" in first ? (one.values[0] ?? 0) : 0 };
+};
 /** What a preset looks like: a pedal of before tells only the kinds. */
 const pictured = (chain: ReturnType<typeof block>[]) => ({
   kinds: chain.map(({ kind }) => kind),

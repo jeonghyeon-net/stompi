@@ -127,7 +127,7 @@ func TestEchoesComeAtTheirNumber(t *testing.T) {
 	}
 }
 
-func TestPreDelayIsItsNumber(t *testing.T) {
+func TestTailsWaitForTheirNumber(t *testing.T) {
 	in := make([]float32, 2*Rate)
 	copy(in, hiss(0.03, Rate/50))
 	for _, kind := range Kinds() {
