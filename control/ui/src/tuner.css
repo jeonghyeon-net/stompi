@@ -211,7 +211,7 @@
 /* On a tablet it is read from as far as a phone is from near. */
 @media (width >= 700px) {
   .meter {
-    max-width: min(620px, (100dvh - 470px) * 1.8);
+    max-width: min(620px, (100dvh - 510px) * 1.8);
   }
 
   .says {
