@@ -6,14 +6,15 @@ func init() {
 	register(&Kind{Name: "ducking", Title: "Ducking Delay", Group: "delay",
 		About: "Waits while you play, then floods the gap with repeats",
 		New:   newDucking, Parameters: echoKnobs(310, 80, 60, cutKnobs(80, 7000,
-			percentKnob("duck", "Duck", 0, 90),
-			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -20, Max: -3, Default: -10},
-			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 50, Max: 6000, Default: 150, Log: true},
+			percentKnob("duck", "Duck", 0, 65),
+			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -17, Default: -4},
+			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 50, Max: 6000, Default: 80, Log: true},
 		)...)})
 }
 
 // ducking keeps its repeats down at each stroke, and lets them rise over the strings as
 // those die away, or in a gap: only what is near the loudest of late counts as playing.
+// At first they stay some 10 dB down, so that a riff is not dry; all the way up nothing is left.
 type ducking struct {
 	echo
 	cuts  [2]cuts
@@ -48,8 +49,9 @@ func (d *ducking) play(sides [][]float32, knobs []float32, context *Context) {
 		d.head[s].aim(d.time)
 		d.cuts[s].tune(knobs[4], knobs[5])
 	}
-	depth := sqrt(knobs[6] / 100)
-	fall := float32(len(left)) / Rate / 4 // 1.5 dB a second
+	part := knobs[6] / 100
+	depth, least := sqrt(part), knobs[7]-7*part*part // what ducks more also hears softer notes
+	fall := float32(len(left)) / Rate / 4            // 1.5 dB a second
 	d.top -= fall
 	attack, release := float32(1.0/(0.005*Rate)), 1000/(knobs[8]*Rate)
 	for i := range left {
@@ -57,14 +59,14 @@ func (d *ducking) play(sides [][]float32, knobs []float32, context *Context) {
 		d.top = max(d.top, level)
 		// the threshold counts from the loudest of late, so that a soft guitar ducks as
 		// much; noise does not
-		over := min(max(min(6.02*(level-d.top)-knobs[7], 6.02*level+60)/9, 0), 1)
+		over := min(max(min(6.02*(level-d.top)-least, 6.02*level+60)/6, 0), 1)
 		if over > d.down {
 			d.down += attack * (over - d.down)
 		} else {
 			d.down += release * (over - d.down)
 		}
 		deep, back := d.duck.Next(depth), d.back()
-		duck := (1 + 0.55*deep) * (1 - deep*d.down)
+		duck := (1 + 0.7*deep) * (1 - deep*d.down)
 		var wet [2]float32
 		for s, samples := range sides {
 			y := d.head[s].read(d.lines[s])

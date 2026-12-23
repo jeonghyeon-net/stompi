@@ -24,7 +24,8 @@ var repeats = [6]int{1, 2, 4, 8, 20, 50}
 
 // stutter lets a slice of the sound through and then plays it again a number of
 // times in place of what comes in, over and over. Each stroke starts a slice of its own
-// at once, so that every note is heard before it is fired. In a rest nothing is fired.
+// at once, so that every note is heard before it is fired: its pick from what is recent,
+// and what follows live. In quick playing soft notes count too. In a rest nothing is fired.
 type stutter struct {
 	line     *signal.Delay
 	recent   *signal.Line // a stroke waits here until it is noticed
@@ -33,8 +34,9 @@ type stutter struct {
 	slice    int  // frames that the line has of the slice
 	at       int  // frames into the slice or into its repeat
 	round    int  // 0 while the slice is taken
-	late     bool // whether it is taken from what is recent
+	late     bool // whether it begins with what is recent
 	rests    bool
+	pause    int // frames since the last stroke
 	length   int
 	long     int // from one start of a repeat to the next
 	open     int // how much of that is heard
@@ -52,6 +54,8 @@ type stutter struct {
 const (
 	edge   = Rate / 400      // frames that a slice fades in and out over
 	recent = 8 * Rate / 1000 // frames in which a stroke is noticed
+	pick   = Rate / 100      // frames until what began late is live, and as many to get there
+	brisk  = 6 * Rate / 10   // frames between two strokes of quick playing
 )
 
 func newStutter() Block {
@@ -67,14 +71,20 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 		s.strokes.next(in)
 		struck := s.onsets != s.strokes.onsets
 		s.onsets = s.strokes.onsets
+		if s.pause++; struck {
+			s.strokes.keen, s.pause = s.pause < brisk, 0
+		} else if s.pause > brisk {
+			s.strokes.keen = false
+		}
 		switch {
 		case struck && s.round == 0 && (s.rests || s.at < s.open-edge):
 			// it is heard already, so only the slice starts again
-			if s.rests = false; s.late {
+			if s.late = s.late && s.at < pick; s.late {
 				s.at = min(s.at, edge)
 			} else {
 				s.at = min(s.at, recent)
 			}
+			s.rests = false
 		case struck:
 			// nothing may come late beside the dry sound
 			s.at, s.round, s.rests, s.late = 0, 0, false, mix == 1
@@ -82,19 +92,19 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 			dry, wet = s.levels(mix)
 		case s.at >= s.length:
 			s.rests = s.round == 0 && s.loud <= max(0.03*s.top, 0.001)
-			if s.round++; s.rests || s.round > last {
+			if s.round++; s.rests || s.round > last || s.level < 0.1 {
 				s.round = 0
 			}
 			s.at, s.late = 0, false
 			s.start(length, knobs)
 			dry, wet = s.levels(mix)
 		}
-		if old := s.recent.Process(in); s.late {
-			in = old
-		}
 		output := in
+		if old := s.recent.Process(in); s.late {
+			output = blend(old, in, curve(min(float32(max(s.at-pick, 0))/pick, 1)))
+		}
 		if s.round == 0 {
-			s.line.Write(in)
+			s.line.Write(output)
 			s.slice = s.at + 1
 			s.loud = max(s.loud, in, -in)
 		} else {
@@ -143,10 +153,14 @@ func (s *stutter) start(length int, knobs []float32) {
 		s.top = max(s.top*signal.Exp2(-0.25*float32(s.length)/Rate), s.loud)
 		s.loud = 0
 	}
+	gate := knobs[4] / 100
+	if s.round == 0 {
+		gate = max(gate, 0.5) // so that no note is lost
+	}
 	s.long, s.speed, s.swells = s.length, 1, false
-	s.level = float32(math.Pow(1-float64(knobs[5]/100), float64(s.round)))
+	s.level = float32(math.Pow(1-0.8*float64(knobs[5]/100), float64(s.round)))
 	if s.round > 0 {
-		s.level *= 1.35 // it is cut short
+		s.level *= 1.25 * signal.Exp2(-0.25*signal.Log2(gate/0.75)) // it is cut short
 		switch choice(knobs[2], 4) {
 		case 1:
 			s.speed, s.swells = -1, true
@@ -156,5 +170,5 @@ func (s *stutter) start(length int, knobs []float32) {
 			s.speed = float32(math.Pow(0.75, float64(s.round)))
 		}
 	}
-	s.open = max(int(knobs[4]/100*float32(s.long)), 2*edge)
+	s.open = max(int(gate*float32(s.long)), 2*edge)
 }

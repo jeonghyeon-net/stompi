@@ -19,7 +19,7 @@ func init() {
 var rackLate = [2][2]float32{{0.05 * Rate, 0.13 * Rate}, {0.08 * Rate, 0.17 * Rate}}
 
 // rackDelay is an early digital delay of a studio. Its time is swept by a triangle, or
-// by how hard one plays, which bends each repeat a little further out of tune. The
+// by each stroke, and that bends each repeat a little further out of tune. The
 // square and the random wave move its clock: what was written at one speed and is
 // read at another is out of tune by a step, until all of it has been read. Spread doubles
 // each repeat: over the one that is in time comes a second, behind it and bent the other
@@ -35,6 +35,7 @@ type rackDelay struct {
 	random     float32
 	was        float32
 	touch      signal.Envelope
+	usual      signal.Smooth // how hard one played of late
 	clock      *signal.Delay // the wave, as far back as the sound
 	speed      float32       // of the clock now, from -1 to 1
 	bend       [2]float32    // frames
@@ -64,8 +65,11 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 	deep := knobs[8] * knobs[8] / 10000
 	// a slow wave has to go further for the same bend of the pitch
 	depth := min(0.045*Rate*deep/(4*rate), 0.4*r.time, 0.02*Rate)
-	const semitone = 0.0578 // of a clock, and nothing bends the pitch by more
-	most := semitone * max(deep, 0.2)
+	const semitone = 0.0578 // of a clock
+	most, step := semitone*max(deep, 0.2), 0.75*semitone*knobs[8]/100
+	if wave == 3 {
+		most = 2 * step
+	}
 	var wetLeft, wetRight [MaxFrames]float32
 	for i := range left {
 		phase := r.oscillator.next(rate)
@@ -87,7 +91,9 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 		case 2:
 			to = 1.3 * r.random
 		default:
-			to = min(8*r.touch.Next(0.5*(left[i]+right[i])), 2) - 1
+			hard := r.touch.Next(0.5 * (left[i] + right[i]))
+			r.usual.Value += (hard - r.usual.Value) / (0.3 * Rate)
+			to = min(max(4*(hard/(r.usual.Value+0.003)-1.1), 0), 2) - 1
 		}
 		at := r.reel.next(r.time, 0.2)
 		r.speed += 0.004 * (to - r.speed)
@@ -95,10 +101,9 @@ func (r *rackDelay) ProcessStereo(left, right, knobs []float32, context *Context
 		for side, part := range [2]float32{1, -1} {
 			bend := &r.bend[side]
 			if wave == 1 || wave == 2 {
-				step := 0.5 * semitone * deep * part
 				then := r.clock.At(int(at + *bend))
 				// where it settles keeps it from wandering off
-				*bend += step*(then-r.speed) - 1e-6*(*bend+step*at*r.speed)
+				*bend += part*step*(then-r.speed) - 1e-6*(*bend+part*step*at*r.speed)
 			} else {
 				*bend += min(max(0.0012*(depth*(1+to*part)-*bend), -most), most)
 			}

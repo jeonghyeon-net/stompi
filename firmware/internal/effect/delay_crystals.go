@@ -15,7 +15,7 @@ func init() {
 }
 
 // intervals are the pitch of the left and the right voice.
-var intervals = [5][2]float32{{2, 2}, {1.5, 1.5}, {2, 1.5}, {0.5, 0.5}, {2, 0.5}}
+var intervals = [5][2]float32{{2, 2}, {1.5, 1.5}, {1.5, 2}, {0.5, 0.5}, {2, 0.5}}
 
 // crystals cuts its repeats into grains and plays each at another pitch,
 // backwards too; since they are fed back, every repeat climbs on.

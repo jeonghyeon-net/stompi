@@ -55,7 +55,7 @@ func (d *dual) ProcessStereo(left, right, knobs []float32, context *Context) {
 		_, _, thin := d.split[0].Process(wetLeft)
 		deep, _, _ := d.split[1].Process(wetRight)
 		wetLeft, wetRight = 1.3*thin+0.13*wetLeft, deep+0.09*wetRight
-		wetLeft, wetRight = wetLeft+dualOther*wetRight, wetRight+dualOther*wetLeft
+		wetLeft, wetRight = wetLeft+dualOther*wetRight, 0.82*wetRight+dualOther*wetLeft
 		left[i], right[i] = d.mixStereo(left[i], right[i], wetLeft, wetRight)
 	}
 	d.update(len(left))

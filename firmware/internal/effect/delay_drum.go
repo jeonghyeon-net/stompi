@@ -57,7 +57,7 @@ var drumHaze = [3]float32{0.66, -0.6, 0.55}
 func newDrumEcho() *drumEcho {
 	drum := &drumEcho{line: newLine(1), preamplifier: newPreamplifier(0.3)}
 	for i, frequency := range drumColors {
-		drum.colors[i].Tune(frequency, 1.5)
+		drum.colors[i].Tune(frequency, 4)
 	}
 	for i := range drum.haze {
 		drum.haze[i] = newLine(0.3)
@@ -104,7 +104,7 @@ func (d *drumEcho) ProcessStereo(left, right, knobs []float32, context *Context)
 				loop = v
 			}
 			_, band, _ := d.colors[h].Process(v)
-			v = (0.13*v + 1.6*band) * d.play[h].Next(loud*play[h])
+			v = (0.05*v + 0.98*band) * d.play[h].Next(loud*play[h])
 			wetRight += drumPlaces[h] * v
 			wetLeft += (1 - drumPlaces[h]) * v
 		}

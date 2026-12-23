@@ -245,6 +245,57 @@ func TestStutterHearsEveryNote(t *testing.T) {
 	}
 }
 
+// Soft notes between loud ones are heard in the stutter too, and none is late once its pick
+// is over.
+func TestStutterHearsSoftNotes(t *testing.T) {
+	for _, length := range []int{Rate / 8, Rate / 4, Rate / 2} {
+		var in []float32
+		for i := range 6 * Rate / length {
+			note := strum(0.5, 196*math.Exp2(float64(i*5%12)/12))[:length]
+			for j := range note {
+				if note[j] *= min(1, float32(length-j)/240); i%2 == 1 {
+					note[j] *= 0.32
+				}
+			}
+			in = append(in, note...)
+		}
+		out := playWith(Find("stutter"), newStutter(), in, 120, nil)
+		for i := 2; i < len(in)/length; i++ { // it has to hear that notes come quickly
+			from := i*length + 30*Rate/1000
+			var both, played, heard float64
+			for j := from; j < from+Rate/20; j++ {
+				a, b := float64(in[j]), float64(out[j])
+				both, played, heard = both+a*b, played+a*a, heard+b*b
+			}
+			if like := both / math.Sqrt(played*heard); like < 0.9 {
+				t.Errorf("of notes every %d ms, number %d is not heard live: likeness %.2f", 1000*length/Rate, i, like)
+			}
+		}
+	}
+}
+
+// While someone plays one note after the other, the repeats of the ducking delay stay
+// under them, but are heard; with the knob all the way up they are gone.
+func TestDuckingInARiff(t *testing.T) {
+	for _, length := range []int{Rate / 8, Rate / 4, Rate / 2} {
+		var in []float32
+		for i := range 4 * Rate / length {
+			in = append(in, strum(0.5, 196*math.Exp2(float64(i*5%12)/12))[:length]...)
+		}
+		level := func(duck float32) float64 {
+			out := playWith(Find("ducking"), newDucking(), in, 120, map[string]float32{"mix": 100, "duck": duck})
+			return energy(out, 1, 4)
+		}
+		own := Find("ducking").Defaults()[knobIndex(Find("ducking"), "duck")]
+		if down := 10 * math.Log10(level(own)/level(0)); down < -12 || down > -1 {
+			t.Errorf("with a note every %d ms the repeats are %.1f dB louder", 1000*length/Rate, down)
+		}
+		if down := 10 * math.Log10(level(100)/level(0)); down > -12 {
+			t.Errorf("with a note every %d ms and all of the duck the repeats are %.1f dB louder", 1000*length/Rate, down)
+		}
+	}
+}
+
 // The repeats of the ducking delay are as far down for a soft guitar as for a loud one.
 func TestDuckingFollowsTheGuitar(t *testing.T) {
 	for _, gain := range []float64{0.35, 1, 2.8} {
@@ -253,7 +304,7 @@ func TestDuckingFollowsTheGuitar(t *testing.T) {
 			out := playWith(Find("ducking"), newDucking(), in, 120, map[string]float32{"mix": 100, "duck": duck})
 			return energy(out, 0.5, 1)
 		}
-		if down := 10 * math.Log10(level(90)/level(0)); down > -15 {
+		if down := 10 * math.Log10(level(65)/level(0)); down < -12 || down > -8 {
 			t.Errorf("with a gain of %v the repeats are %.1f dB louder while someone plays", gain, down)
 		}
 	}
@@ -372,7 +423,7 @@ func loudestTone(samples []float32) float64 {
 func TestCrystalsPitch(t *testing.T) {
 	in := sine(440, 0.3, 2*Rate)
 	for _, direction := range []float32{0, 1} {
-		for pitch, want := range []float64{880, 660, 880, 220, 880} {
+		for pitch, want := range []float64{880, 660, 660, 220, 880} {
 			set := map[string]float32{"pitch": float32(pitch), "direction": direction, "feedback": 0, "mix": 100, "grain": 300, "low": 20, "high": 10000}
 			out := playWith(Find("crystals"), newCrystalsLeft{newCrystals()}, in, 120, set)
 			if frequency := loudestTone(out[Rate:]); math.Abs(frequency-want) > 8 {
