@@ -44,8 +44,8 @@ var studioChannel = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 4, high: 14000, up: 1, down: 2, cathode: 0.2, below: 30},
 	},
-	sag: 0.01, recover: 0.2, low: 160, high: 20000, resonance: 40, trim: 0.5,
-	face: [4]speakerBell{{260, 0.4, -11}, {558, 0.4, -9}, {956, 0.7, -8.5}, {7740, 0.4, 13}},
+	sag: 0.01, recover: 0.2, low: 160, high: 20000, resonance: 40, trim: -1.8,
+	face: [4]speakerBell{{260, 0.4, -13}, {791, 0.7, -8}, {791, 0.7, -8}, {7817, 0.4, 14}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		tone := &studioTones[choice(knobs[1], len(studioTones))]
 		amplifier.front[0].aim(signal.LowShelf, 90, 0.7071, 6)
@@ -54,6 +54,6 @@ var studioChannel = amplifierCircuit{
 		amplifier.back[1].aim(signal.Bell, tone.frequency, tone.quality, tone.bell)
 		amplifier.back[2].aim(signal.HighShelf, 5000, 0.7071, tone.high+0.35*(knobs[4]-50))
 		return amplifierSettings{gain: taper(knobs[0], -6, 22), drive: taper(knobs[2], -8, 26), bias: 0.1,
-			level: knobs[5] + tone.level + levelled(knobs[0], 10.3, 1.8) + levelled(knobs[2], 14.1, 1.0)}
+			level: knobs[5] + tone.level + levelled(knobs[0], 10.9, -4.7) + levelled(knobs[2], 14.6, -7.0) + levelled(knobs[3], -1.2, -0.0)}
 	},
 }

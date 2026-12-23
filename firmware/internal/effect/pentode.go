@@ -20,8 +20,8 @@ var pentodeAmplifier = amplifierCircuit{
 		{gain: 3, low: 15, high: 9000, up: 0.7, down: 0.9, cathode: 0.1, below: 40, charge: 2},
 		{gain: 2, low: 20, high: 12000, up: 1.2, down: 1.2},
 	},
-	sag: 0.012, recover: 0.15, low: 160, high: 4850, resonance: 100, voice: [3]float32{-9, -13, 14}, middle: 869, trim: -10.7,
-	face: [4]speakerBell{{75, 2.1, 5.5}, {673, 0.7, -4}, {1705, 1.8, 4.5}, {3951, 1.3, 8.5}},
+	sag: 0.012, recover: 0.15, low: 26, high: 5750, resonance: 100, voice: [3]float32{-6, -11, 14}, middle: 802, trim: -15.6,
+	face: [4]speakerBell{{63, 2.1, -10}, {842, 1.8, -5}, {1819, 1.0, 5}, {4031, 1.4, 9.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighPass, knobs[1], 0.5, 0)
 		amplifier.equalizer(50, 50, 50)

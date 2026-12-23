@@ -29,8 +29,8 @@ var slapAmplifier = amplifierCircuit{
 	tubes: []amplifierTube{
 		{gain: 1.5, low: 5, high: 22000, up: 1, down: 1.5},
 	},
-	sag: 0.005, recover: 0.05, low: 48, high: 9500, resonance: 50, trim: -16.9,
-	face: [4]speakerBell{{97, 1.2, 6}, {310, 0.6, -4.5}, {846, 2.1, -7.5}, {3461, 1.8, 2.5}},
+	sag: 0.005, recover: 0.05, low: 140, high: 11600, resonance: 50, trim: -18.7,
+	face: [4]speakerBell{{95, 2.1, 14}, {829, 1.5, -7.5}, {1518, 2.1, 4}, {3823, 1.1, 4.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		// the shape in full: 12 dB up at 50 Hz and 4 kHz, and 18 down at 400 Hz
 		shape := knobs[1] / 100

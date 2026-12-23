@@ -17,8 +17,8 @@ var tweedAmplifier = amplifierCircuit{
 		{gain: 1.5, low: 15, high: 9000, up: 1, down: 1.6, cathode: 0.4, below: 60},
 		{gain: 4, low: 25, high: 8000, up: 0.8, down: 1.6, cathode: 0.4, below: 60, charge: 6},
 	},
-	sag: 0.015, recover: 0.22, low: 160, high: 2600, resonance: 105, voice: [3]float32{2.5, -5, 0}, middle: 834, trim: -10.9,
-	face: [4]speakerBell{{96, 2.1, 10}, {311, 1.8, -3}, {2600, 0.6, 6.5}, {3850, 1.2, 9.5}},
+	sag: 0.015, recover: 0.22, low: 160, high: 2950, resonance: 105, voice: [3]float32{6, 5, 5}, middle: 250, trim: -20.2,
+	face: [4]speakerBell{{97, 2.1, 14}, {875, 2.1, -1.5}, {2146, 0.4, 10}, {3749, 1.1, 9}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(50, 50, knobs[1])
 		cold := 1 - knobs[3]/100

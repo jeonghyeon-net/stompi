@@ -17,8 +17,8 @@ var vintageAmplifier = amplifierCircuit{
 		{gain: 2, low: 25, high: 5000, up: 1.4, down: 2.4},
 		{gain: 1.8, low: 40, high: 4500, up: 0.9, down: 2.2, charge: 1.5},
 	},
-	sag: 0.009, recover: 0.3, low: 160, high: 3300, resonance: 85, voice: [3]float32{-11.5, 14, -4}, middle: 478, trim: -22.6,
-	face: [4]speakerBell{{241, 0.5, 5.5}, {241, 0.5, 5.5}, {600, 2.0, 3}, {9000, 1.4, -10.5}},
+	sag: 0.009, recover: 0.3, low: 160, high: 2600, resonance: 85, voice: [3]float32{-14, 14, 7.5}, middle: 445, trim: -30.6,
+	face: [4]speakerBell{{97, 2.1, 14}, {208, 0.8, 14}, {605, 0.4, 14}, {9000, 1.4, -9.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.equalizer(50, 50, knobs[1])
 		amplifier.presence(0.25 * (knobs[1] - 45))

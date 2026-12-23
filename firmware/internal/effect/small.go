@@ -19,8 +19,8 @@ var smallAmplifier = amplifierCircuit{
 		{gain: 1.5, low: 60, high: 9000, up: 1, down: 1.8, cathode: 0.4, below: 100},
 		{gain: 2.5, low: 90, high: 7000, up: 0.8, down: 1.8, cathode: 0.4, below: 120, charge: 2},
 	},
-	sag: 0.01, recover: 0.25, low: 59, high: 2950, resonance: 180, voice: [3]float32{-4, 13.5, 12.5}, middle: 951, trim: -20.7,
-	face: [4]speakerBell{{58, 2.1, -11.5}, {385, 1.7, 3}, {600, 1.3, 1.5}, {9000, 1.1, -14}},
+	sag: 0.01, recover: 0.25, low: 160, high: 3000, resonance: 180, voice: [3]float32{-14, 13.5, 0.5}, middle: 885, trim: -25.8,
+	face: [4]speakerBell{{96, 2.1, 14}, {214, 0.4, 10.5}, {2514, 0.4, 7}, {3785, 1.4, 10}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.Bell, 850, 0.8, 8)
 		amplifier.equalizer(50, 50, 1.6*knobs[1]-30)

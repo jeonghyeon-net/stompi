@@ -8,7 +8,7 @@ func init() {
 		New:   func() Block { return newAmplifier(&deepAmplifier) },
 		Parameters: []Parameter{
 			percentKnob("gain", "Gain", 0, 64), switchKnob("low", "Ultra low", 0, "off", "on"), switchKnob("high", "Ultra high", 0, "off", "on"),
-			percentKnob("bass", "Bass", 0, 60), percentKnob("middle", "Middle", 0, 72),
+			percentKnob("bass", "Bass", 0, 60), percentKnob("middle", "Middle", 0, 76),
 			switchKnob("frequency", "Middle frequency", 2, "220 Hz", "450 Hz", "800 Hz", "1600 Hz", "3000 Hz"),
 			percentKnob("treble", "Treble", 0, 50), percentKnob("master", "Master", 0, 50), levelParameter,
 		}})
@@ -23,8 +23,8 @@ var deepAmplifier = amplifierCircuit{
 		{gain: 2.5, low: 12, high: 7000, up: 1, down: 1.6, cathode: 0.2, below: 40, charge: 1},
 		{gain: 1.5, low: 12, high: 7000, up: 1, down: 1},
 	},
-	sag: 0.02, recover: 0.15, low: 50, high: 2600, resonance: 60, trim: -22.0,
-	face: [4]speakerBell{{112, 0.8, 10.5}, {343, 1.0, -6.5}, {1360, 1.7, 7}, {9000, 1.2, -6.5}},
+	sag: 0.02, recover: 0.15, low: 102, high: 2950, resonance: 60, trim: -23.0,
+	face: [4]speakerBell{{108, 1.1, 14}, {368, 1.7, -4.5}, {1476, 2.1, 9}, {8993, 1.2, -7.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.LowShelf, 120, 0.7071, 0.14*(knobs[3]-50))
 		amplifier.front[1].aim(signal.HighShelf, 2000, 0.7071, 0.3*(knobs[6]-50)+20*knobs[2])

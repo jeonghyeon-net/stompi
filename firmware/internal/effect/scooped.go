@@ -7,7 +7,7 @@ func init() {
 		About: "A wall of loose lows and sizzle, with the middles scooped out",
 		New:   func() Block { return newAmplifier(&scoopedAmplifier) },
 		Parameters: []Parameter{
-			percentKnob("gain", "Gain", 0, 64), percentKnob("loose", "Looseness", 0, 75),
+			percentKnob("gain", "Gain", 0, 52), percentKnob("loose", "Looseness", 0, 75),
 			percentKnob("bass", "Bass", 0, 50), percentKnob("middle", "Middle", 0, 30), percentKnob("treble", "Treble", 0, 55),
 			percentKnob("presence", "Presence", 0, 45), percentKnob("master", "Master", 0, 40), levelParameter,
 		}})
@@ -23,8 +23,8 @@ var scoopedAmplifier = amplifierCircuit{
 		{gain: 3, low: 30, high: 14000, up: 1.1, down: 1.1},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 47e3, 500e-12, 20e-9, 20e-9}, after: 3,
-	sag: 0.025, recover: 0.15, low: 112, high: 5500, resonance: 75, voice: [3]float32{6, -8.5, 6.5}, middle: 896, trim: -21.2,
-	face: [4]speakerBell{{141, 2.1, -2.5}, {868, 1.3, -2}, {868, 1.3, -2}, {4412, 1.9, 8.5}},
+	sag: 0.025, recover: 0.15, low: 13, high: 5800, resonance: 75, voice: [3]float32{4.5, -5, 8.5}, middle: 929, trim: -23.7,
+	face: [4]speakerBell{{60, 2.1, -7.5}, {812, 1.8, -3.5}, {813, 1.8, -3.5}, {4413, 2.1, 8}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		loose := knobs[1] / 100
 		amplifier.front[0].aim(signal.HighPass, 240*signal.Exp2(-2.5*loose), 0.7071, 0)
@@ -32,6 +32,6 @@ var scoopedAmplifier = amplifierCircuit{
 		amplifier.presence(0.3 * (knobs[5] - 45))
 		gain := taper(knobs[0], -22, 30)
 		return amplifierSettings{gain: gain, bright: 0.5 * gain, corner: 1200, drive: amplifier.master(knobs[6], -16, 18),
-			sag: 6 * loose, depth: 0.5 + 2.5*loose, level: knobs[7] + levelled(knobs[0], 5.2, 0.7) + levelled(knobs[6], 9.6, -4.1)}
+			sag: 6 * loose, depth: 0.5 + 2.5*loose, level: knobs[7] + levelled(knobs[0], 5.1, 0.7) + levelled(knobs[6], 10.2, -4.3)}
 	},
 }

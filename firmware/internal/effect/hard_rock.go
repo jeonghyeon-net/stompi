@@ -22,8 +22,8 @@ var hardRockAmplifier = amplifierCircuit{
 		{gain: 5, low: 60, high: 14000, up: 1, down: 1.3, charge: 1},
 	},
 	stack: &stackParts{220e3, 1e6, 22e3, 33e3, 470e-12, 22e-9, 22e-9}, after: 3,
-	sag: 0.008, recover: 0.08, low: 160, high: 2600, resonance: 105, voice: [3]float32{-4.5, -4.5, -0.5}, middle: 445, trim: -26.7,
-	face: [4]speakerBell{{154, 2.1, -1}, {382, 1.7, -3.5}, {1830, 0.8, 10.5}, {3751, 1.0, 11}},
+	sag: 0.008, recover: 0.08, low: 160, high: 2600, resonance: 105, voice: [3]float32{-14, -7, -1}, middle: 477, trim: -27.7,
+	face: [4]speakerBell{{98, 2.1, 12.5}, {900, 2.1, -2}, {1843, 0.6, 11.5}, {3863, 1.2, 9.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.LowShelf, 200, 0.7071, 0.15*(knobs[1]-50))
 		amplifier.front[1].aim(signal.Bell, 650, 0.7071, 0.08*(knobs[2]-65))

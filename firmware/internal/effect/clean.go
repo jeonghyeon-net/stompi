@@ -22,8 +22,8 @@ var cleanAmplifier = amplifierCircuit{
 		{gain: 1, low: 30, high: 16000, up: 1.5, down: 1.5},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 100e3, 250e-12, 100e-9, 47e-9}, after: 1,
-	sag: 0.01, recover: 0.1, low: 116, high: 5600, resonance: 90, voice: [3]float32{8, -8, 1.5}, middle: 752, trim: -11.4,
-	face: [4]speakerBell{{66, 2.1, -5}, {180, 0.6, 3.5}, {600, 1.5, -3.5}, {5402, 1.0, 6.5}},
+	sag: 0.01, recover: 0.1, low: 160, high: 5400, resonance: 90, voice: [3]float32{-6, -10, 6}, middle: 732, trim: -16.3,
+	face: [4]speakerBell{{99, 2.1, 14}, {180, 0.7, 14}, {1417, 1.8, 4.5}, {5400, 1.0, 6}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighShelf, 2000, 0.7071, 7)
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])

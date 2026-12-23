@@ -20,8 +20,8 @@ var flipTopAmplifier = amplifierCircuit{
 		{gain: 2, low: 6, high: 12000, up: 1, down: 1.7, cathode: 0.3, below: 40},
 		{gain: 2, low: 8, high: 9000, up: 1, down: 1.5, cathode: 0.3, below: 40, charge: 1},
 	},
-	sag: 0.03, recover: 0.25, low: 12, high: 2600, resonance: 45, trim: -20.0,
-	face: [4]speakerBell{{93, 1.0, 14}, {625, 1.7, 6.5}, {600, 0.4, -10.5}, {6264, 0.4, -14}},
+	sag: 0.03, recover: 0.25, low: 31, high: 2600, resonance: 45, trim: -18.2,
+	face: [4]speakerBell{{96, 1.7, 14}, {314, 1.3, -8}, {1676, 0.4, -8.5}, {8480, 0.4, -14}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		bass, treble := 0.3*(knobs[1]-50), 0.5*(knobs[2]-50)
 		amplifier.front[0].aim(signal.LowShelf, 160, 0.5, 0.5*bass)

@@ -22,8 +22,8 @@ var smoothLeadAmplifier = amplifierCircuit{
 		{gain: 4, low: 70, high: 6000, up: 0.9, down: 1.5, cathode: 0.3, below: 90, charge: 3},
 	},
 	stack: &stackParts{250e3, 250e3, 25e3, 150e3, 330e-12, 100e-9, 50e-9}, after: 1,
-	sag: 0.015, recover: 0.45, low: 131, high: 2600, resonance: 95, voice: [3]float32{4.5, 5, -13.5}, middle: 632, trim: -18.9,
-	face: [4]speakerBell{{91, 2.1, 7}, {245, 1.1, 2.5}, {689, 1.5, 1.5}, {3900, 1.8, 9}},
+	sag: 0.015, recover: 0.45, low: 160, high: 2600, resonance: 95, voice: [3]float32{0.5, 9, -5.5}, middle: 603, trim: -25.8,
+	face: [4]speakerBell{{93, 2.1, 14}, {180, 0.5, 11.5}, {1306, 0.8, 5.5}, {3877, 1.7, 9.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.LowShelf, 300, 0.7071, -10*knobs[1])
 		amplifier.front[1].aim(signal.Bell, 650, 0.7071, 6)

@@ -21,8 +21,8 @@ var chimeAmplifier = amplifierCircuit{
 		{gain: 4, low: 40, high: 16000, up: 1.2, down: 1.2},
 	},
 	stack: &stackParts{1e6, 1e6, 25e3, 100e3, 50e-12, 22e-9, 22e-9}, after: 2,
-	sag: 0.012, recover: 0.12, low: 160, high: 2850, resonance: 110, voice: [3]float32{-9.5, -9.5, -2.5}, middle: 882, trim: -13.5,
-	face: [4]speakerBell{{219, 1.3, 4}, {317, 0.8, 4.5}, {2600, 0.4, 5.5}, {3871, 1.0, 8.5}},
+	sag: 0.012, recover: 0.12, low: 160, high: 2650, resonance: 110, voice: [3]float32{-14, -12.5, 8}, middle: 760, trim: -27.3,
+	face: [4]speakerBell{{98, 2.1, 14}, {219, 0.8, 14}, {600, 0.4, 14}, {3355, 0.5, 14}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.HighShelf, 1600, 0.7071, 7)
 		amplifier.equalizer(knobs[1], 50, knobs[2])

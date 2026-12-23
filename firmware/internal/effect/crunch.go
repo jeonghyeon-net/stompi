@@ -22,8 +22,8 @@ var crunchAmplifier = amplifierCircuit{
 		{gain: 5, low: 40, high: 14000, up: 1, down: 1},
 	},
 	stack: &stackParts{250e3, 1e6, 25e3, 33e3, 470e-12, 22e-9, 22e-9}, after: 2,
-	sag: 0.01, recover: 0.08, low: 160, high: 2600, resonance: 100, voice: [3]float32{-10.5, -8, -9}, middle: 557, trim: -11.5,
-	face: [4]speakerBell{{98, 2.1, 4.5}, {428, 1.7, -7}, {1105, 1.6, 3}, {3886, 1.2, 11.5}},
+	sag: 0.01, recover: 0.08, low: 160, high: 2600, resonance: 100, voice: [3]float32{-14, -12, -7}, middle: 619, trim: -16.3,
+	face: [4]speakerBell{{99, 2.1, 12}, {432, 1.6, -10}, {600, 0.4, 10.5}, {3948, 1.1, 11.5}},
 	set: func(amplifier *amplifier, knobs []float32) amplifierSettings {
 		amplifier.front[0].aim(signal.Bell, 1000, 0.7071, 5)
 		amplifier.equalizer(knobs[2], knobs[3], knobs[4])
