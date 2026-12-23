@@ -3,10 +3,12 @@ package identity
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"log"
 	"strings"
 	"unicode"
 
@@ -32,11 +34,19 @@ type Identity struct {
 // New finds out who the pedal is. That follows from the serial number of its
 // board, so a card that was copied, or moved from another pedal, does not take
 // the other one's identity along: what belonged to that is laid aside, for when
-// the card comes back.
+// the card comes back. A board without a number, 0, gets an identity by chance, or
+// keeps the one that the card has.
 func New(database *kv.DB, serial uint64) (*Identity, error) {
+	before, err := database.Get("board")
 	sum := sha256.Sum256(binary.BigEndian.AppendUint64([]byte("stompi"), serial))
 	id := hex.EncodeToString(sum[:4])
-	before, err := database.Get("board")
+	if serial == 0 {
+		log.Print("identity: the board does not tell its serial number, so the card says who this pedal is")
+		if id = string(before); err == kv.ErrNotFound {
+			_, _ = rand.Read(sum[:]) // it never fails
+			id = hex.EncodeToString(sum[:4])
+		}
+	}
 	if err == nil && string(before) != id {
 		err = change(database, string(before), id)
 	} else if err == kv.ErrNotFound { // the card is new, or from when nobody asked

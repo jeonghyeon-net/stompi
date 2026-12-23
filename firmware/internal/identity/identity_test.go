@@ -96,6 +96,25 @@ func TestPedalFromBefore(t *testing.T) {
 	}
 }
 
+// A board that does not tell its number is still another pedal than the next one.
+func TestBoardWithoutNumber(t *testing.T) {
+	folder := card(t.TempDir())
+	one, two := start(t, folder.open(t), 0), start(t, card(t.TempDir()).open(t), 0)
+	if one.Id == two.Id || len(one.Id) != 8 {
+		t.Errorf("%v and %v", one, two)
+	}
+	if again := start(t, folder.open(t), 0); again.Id != one.Id {
+		t.Errorf("%s is %s after a restart", one.Id, again.Id)
+	}
+	// one that only once does not tell stays who it is
+	database := card(t.TempDir()).open(t)
+	before := start(t, database, first)
+	put(t, database, "name", []byte("Stage"))
+	if now := start(t, database, 0); now.Id != before.Id || now.Name != "Stage" {
+		t.Errorf("%v became %v", before, now)
+	}
+}
+
 func TestCopiedCard(t *testing.T) {
 	original := card(t.TempDir())
 	database := original.open(t)

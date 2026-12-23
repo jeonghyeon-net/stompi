@@ -61,7 +61,7 @@ func (b *Bluetooth) advertise(turns *turns) {
 			now.id, now.name = state.Id, state.Name
 		case <-turns.changed:
 			told = advertisement{} // the chip is silent after each connection
-		case <-time.After(5 * time.Second): // a phone may have fallen asleep
+		case <-time.After(time.Second): // a phone may have fallen asleep, or not be known
 		}
 		if now.taken = turns.taken(); now == told || now.id == "" {
 			continue

@@ -16,6 +16,10 @@ const (
 	// ask is how long a phone may say nothing until the server asks whether it is
 	// there, and patience how long until it counts as asleep.
 	ask, patience = 10 * time.Second, 25 * time.Second
+	// grace is how long a phone that has just connected keeps its turn in any case,
+	// to show that the pedal knows it. Two that come at once would otherwise send
+	// each other away again and again.
+	grace = 8 * time.Second
 	// forgotten is when a phone that does not answer is let go in any case.
 	forgotten = 10 * time.Minute
 )
@@ -27,8 +31,8 @@ type phone interface {
 }
 
 // turns lets one phone after the other speak with the pedal. One that is known
-// and awake keeps its turn. One that sleeps in a pocket, or that the pedal does
-// not know, gives way to the next.
+// and awake keeps its turn, and so does one that has just come. One that sleeps in
+// a pocket, or that the pedal does not know, gives way to the next.
 type turns struct {
 	phones  chan net.Conn
 	send    func([]byte) error // to the phone
@@ -44,18 +48,32 @@ type turn struct {
 	phone    phone
 	received chan []byte
 	known    bool
+	came     time.Time
 	heard    time.Time
+}
+
+// stays reports whether another phone has to wait.
+func (t *turn) stays() bool {
+	if t == nil {
+		return false
+	}
+	select {
+	case <-t.phone.Done():
+		return false
+	default:
+		return time.Since(t.came) < grace || t.known && time.Since(t.heard) < patience
+	}
 }
 
 func newTurns(send func([]byte) error) *turns {
 	return &turns{phones: make(chan net.Conn), send: send, changed: make(chan struct{}, 1)}
 }
 
-// taken reports whether another phone would have to wait.
+// taken reports whether another phone would be sent away.
 func (t *turns) taken() bool {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
-	return t.now != nil && t.now.known && time.Since(t.now.heard) < patience
+	return t.now.stays()
 }
 
 func (t *turns) change() {
@@ -85,12 +103,20 @@ func (t *turns) receive(data []byte) error {
 	}
 }
 
-// serve gives a phone its turn, until it leaves or another one takes over.
+// serve gives a phone its turn, until it leaves or another one takes over. While
+// the one before stays, the phone is sent away.
 func (t *turns) serve(phone phone) {
 	near, far := net.Pipe()
-	mine := &turn{Conn: far, phone: phone, received: make(chan []byte, 1024), heard: time.Now()}
+	now := time.Now()
+	mine := &turn{Conn: far, phone: phone, received: make(chan []byte, 1024), came: now, heard: now}
 	t.mutex.Lock()
 	before := t.now
+	if before.stays() {
+		t.mutex.Unlock()
+		phone.Close()
+		t.change() // the chip is silent after each connection
+		return
+	}
 	t.now = mine
 	t.mutex.Unlock()
 	if before != nil {

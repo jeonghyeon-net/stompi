@@ -10,10 +10,12 @@ import (
 	"io"
 	"log"
 	"math/big"
+	mathematics "math/rand/v2"
 	"net"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -133,7 +135,7 @@ func (a *air) connect() *mobile {
 			}
 		}
 	}()
-	synctest.Wait()
+	time.Sleep(time.Millisecond) // until the pedal has it
 	phone.web = &http.Client{Timeout: time.Minute, Transport: &http.Transport{
 		ForceAttemptHTTP2: true,
 		TLSClientConfig:   &tls.Config{InsecureSkipVerify: true},
@@ -176,8 +178,8 @@ func TestPhoneInUseKeepsThePedal(t *testing.T) {
 			t.Error("taken without a phone")
 		}
 		anna := air.connect()
-		if air.taken() {
-			t.Error("taken by a phone that the pedal does not know yet")
+		if !air.taken() {
+			t.Error("a phone that has just come has no time to show who it is")
 		}
 		if answer := anna.ask(t, "anna"); answer != "hello anna" {
 			t.Fatal(answer)
@@ -232,6 +234,10 @@ func TestStrangerGivesWay(t *testing.T) {
 		if answer := stranger.ask(t, "somebody"); answer != "401 Unauthorized" {
 			t.Fatal(answer)
 		}
+		if early := air.connect(); early.connected() || !stranger.connected() {
+			t.Fatal("a phone that has just come was sent away by the next")
+		}
+		time.Sleep(grace)
 		if air.taken() {
 			t.Fatal("a stranger keeps the pedal from its owner")
 		}
@@ -243,6 +249,53 @@ func TestStrangerGivesWay(t *testing.T) {
 			t.Error("the stranger is still there")
 		}
 	})
+}
+
+// Two phones that know the pedal wait for it to start. However long each takes to
+// connect, one of them soon has it, and keeps it.
+func TestTwoPhonesAtOnce(t *testing.T) {
+	for _, setup := range []time.Duration{300, 900, 1500, 3000, 5000} {
+		for round := range 5 {
+			synctest.Test(t, func(t *testing.T) {
+				air := newAir(t, friends)
+				over := time.Now().Add(time.Minute)
+				random := func(most int) { time.Sleep(time.Duration(mathematics.IntN(most)) * time.Millisecond) }
+				var phones sync.WaitGroup
+				var connections, settled atomic.Int32
+				for _, secret := range []string{"anna", "ben"} {
+					phones.Go(func() {
+						for random(1000); time.Now().Before(over); random(200) {
+							if air.taken() {
+								continue
+							}
+							time.Sleep(200 * time.Millisecond) // it connects to what it heard before
+							random(300)
+							connections.Add(1)
+							phone := air.connect()
+							select { // the size of packets, the services, the subscription
+							case <-phone.done:
+								continue
+							case <-time.After(setup * time.Millisecond):
+							}
+							if phone.ask(t, secret) == "hello "+secret {
+								settled.Add(1)
+								time.Sleep(time.Until(over))
+								if !phone.connected() {
+									t.Errorf("%s was sent away", secret)
+								}
+							}
+							phone.Close()
+						}
+					})
+				}
+				phones.Wait()
+				if settled.Load() != 1 || connections.Load() > 4 {
+					t.Errorf("%d ms, round %d: %d phones had the pedal, %d connections",
+						setup, round, settled.Load(), connections.Load())
+				}
+			})
+		}
+	}
 }
 
 func TestPhoneComesAndGoes(t *testing.T) {
