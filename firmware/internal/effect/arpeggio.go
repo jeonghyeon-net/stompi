@@ -18,7 +18,7 @@ func init() {
 }
 
 // arpeggios are the semitones that the steps go through in each octave.
-var arpeggios = [...][]float32{{0}, {0, 4, 7}, {0, 3, 7, 10}, {0, 5, 10}, {0, 7}, {0, 2, 4, 6, 8, 10}}
+var arpeggios = [...][]float32{{0}, {0, 4, 7}, {0, 3, 7, 10}, {0, 10, 5, 15}, {0, 7}, {0, 2, 4, 6, 8, 10}}
 
 // arpeggio plays what comes in at one pitch after another, in time, and
 // starts again at each pick.
@@ -74,7 +74,8 @@ func (a *arpeggio) Process(samples, knobs []float32, context *Context) {
 	frequency := sweepTarget(knobs[3], knobs[4], context)
 	wet, dry := even(knobs[7])
 	gate := knobs[5] / 100
-	a.tape.tune(ratio(12 * (knobs[2] + 1)))
+	chord := arpeggios[int(knobs[0]+0.5)]
+	a.tape.tune(ratio(12*knobs[2] + max(chord[len(chord)-1], 12)))
 	for i, in := range samples {
 		a.tape.write(in)
 		before := a.oscillator.Phase

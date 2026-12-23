@@ -9,7 +9,7 @@ func init() {
 			percentKnob("octave", "Octave strings", 0, 65),
 			percentKnob("unison", "Unison strings", 0, 45),
 			{Name: "detune", Title: "Detune", Unit: "cents", Max: 100, Default: 14},
-			{Name: "spread", Title: "Spread", Unit: "ms", Min: 1, Max: 90, Default: 14, Log: true},
+			{Name: "spread", Title: "Spread", Unit: "ms", Min: 1, Max: 120, Default: 14, Log: true},
 			percentKnob("bright", "Bright", 0, 65),
 		}})
 }
@@ -33,7 +33,7 @@ type twelve struct {
 
 func newTwelve() Block {
 	low := newChordTape()
-	twelve := &twelve{low: low, octave: newPitchVoice(&low), high: newPitchTape(), line: signal.NewDelay(Rate * 90 / 1000), late: Rate * 14 / 1000, drift: drift{seed: 7}}
+	twelve := &twelve{low: low, octave: newPitchVoice(&low), high: newPitchTape(), line: signal.NewDelay(Rate * 120 / 1000), late: Rate * 14 / 1000, drift: drift{seed: 7}}
 	twelve.split.Tune(350, 0.6)
 	twelve.cut.Tune(1800)
 	twelve.body.Tune(200)

@@ -14,7 +14,7 @@ func init() {
 		About: "Holds a chord while you play over it",
 		New:   newFreeze, Parameters: []Parameter{
 			switchKnob("hold", "Hold", 0, "each pick", "for ever", "let go"),
-			milliseconds("attack", "Attack", 80, 4000, 150).with("hold", 0, 1),
+			milliseconds("attack", "Attack", 80, 8000, 150).with("hold", 0, 1),
 			milliseconds("release", "Release", 100, 12000, 800).with("hold", 0),
 			Parameter{Name: "decay", Title: "Decay", Unit: "s", Min: 2, Max: 25, Default: 24, Log: true}.with("hold", 0),
 			percentKnob("motion", "Motion", 0, 25).with("hold", 0, 1),

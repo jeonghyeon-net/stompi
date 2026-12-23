@@ -50,6 +50,7 @@ func (s *shifter) Process(samples, knobs []float32, _ *Context) {
 	semitones := [2]float32{float32(math.Round(float64(knobs[0]))) + knobs[1]/100, float32(math.Round(float64(knobs[6])))}
 	delay := knobs[4]*Rate/1000 + 1
 	wet, dry := even(knobs[2])
+	wet /= 1 + 0.6*knobs[5]/100 // the repeats add up
 	if !s.started {
 		s.started = true
 		s.semitones[0].Value, s.semitones[1].Value = semitones[0], semitones[1]

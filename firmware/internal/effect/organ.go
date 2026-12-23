@@ -83,23 +83,24 @@ func (o *organ) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		count := min(len(left), span)
 		smoothed := o.knobs.span(knobs)
 		bar := func(at int, level float32) float32 { return level * raised(smoothed[at]/100) }
+		unison, octave := smoothed[2]/100, smoothed[3]/100
 		o.bars = [2]float32{bar(0, 2.2), bar(1, 2.6)}
-		o.wheels = [8]float32{bar(2, 1.5), bar(3, 2), bar(4, 2), bar(5, 1), bar(5, 0.5), bar(5, 0.6), 0, bar(5, 0.8)}
+		o.wheels = [8]float32{1.8 * unison * unison, 2.8 * octave * octave, bar(4, 2), bar(5, 1), bar(5, 0.5), bar(5, 0.6), 0, bar(5, 0.8)}
 		o.drive = smoothed[8] / 100
 		phase := o.scanner.Next(6.9 * float32(count))
 		for s := range o.at {
-			o.at[s].to(2+(0.0006+0.0018*smoothed[7]/100)*Rate*(0.5+0.5*signal.Triangle(phase+0.25*float32(s))), count)
+			o.at[s].to(2+(0.001+0.0015*smoothed[7]/100)*Rate*(0.5+0.5*signal.Triangle(phase+0.25*float32(s))), count)
 		}
-		scanned := 0.5 * smoothed[7] / 100
+		scanned := 0.45 * float32(math.Sqrt(float64(smoothed[7]/100)))
 		o.mix.to(1-scanned, scanned, count)
-		o.dry.to(smoothed[9]/100, count)
+		o.dry.to(1.3*smoothed[9]/100, count)
 		output := right[:count]
 		for i, a := range left[:count] {
 			b := output[i]
 			in := 0.5 * (a + b)
 			if o.strokes.next(in); o.onsets != o.strokes.onsets {
 				o.fresh, o.struck = 0, 0.5*o.struck
-				o.onsets, o.strike = o.strokes.onsets, 8*raised(smoothed[6]/100)
+				o.onsets, o.strike = o.strokes.onsets, 12*smoothed[6]*smoothed[6]/10000
 			}
 			y, _ := o.chord.next(in, &touch, o)
 			o.line.Write(y)

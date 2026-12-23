@@ -23,7 +23,7 @@ func init() {
 
 // trills are the semitones that a voice runs through, over and over, to feign the
 // chord that it cannot play.
-var trills = [...][]float32{{0}, {0, 12}, {0, 4, 7, 12}, {0, 10, 15, 19}, {0, 7, 12, 19}}
+var trills = [...][]float32{{0}, {0, 12}, {0, 4, 7}, {0, 3, 7, 10}, {0, 7, 14}}
 
 // gameConsole is the sound chip of an early console: a pulse, or a triangle in 16
 // stairs, whose pitch knows only semitones and whose volume only 16 steps, and a
@@ -60,18 +60,18 @@ func newGameConsole() Block {
 	return console
 }
 
-// chipWave is a pulse that is high for an eighth, a quarter or half of a period, or a
+// chipWave is a pulse that is high for a sixteenth, a fifth or half of a period, or a
 // triangle in stairs.
 func chipWave(kind int, phase, step float32) float32 {
 	if kind == 3 {
 		y := float32(int(16*(0.5+0.5*signal.Triangle(phase))+0.5)) / 16
 		return 2.4 * (y - 0.5)
 	}
-	end := phase + 1 - [3]float32{0.125, 0.25, 0.5}[kind]
+	end := phase + 1 - [3]float32{0.06, 0.18, 0.5}[kind]
 	if end >= 1 {
 		end--
 	}
-	return [3]float32{1.3, 1, 0.8}[kind] * (saw(end, step) - saw(phase, step))
+	return [3]float32{1.8, 1.12, 0.8}[kind] * (saw(end, step) - saw(phase, step))
 }
 
 func (g *gameConsole) Process(samples, knobs []float32, _ *Context) {

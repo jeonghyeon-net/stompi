@@ -12,7 +12,7 @@ func init() {
 		New:   func() Block { return wide(newChoir()) },
 		Parameters: []Parameter{
 			switchKnob("vowel", "Vowel", 0, "A", "E", "I", "O", "U"),
-			percentKnob("low", "Low voices", 0, 38),
+			percentKnob("low", "Low voices", 0, 50),
 			percentKnob("high", "High voices", 0, 30),
 			timeKnob("attack", "Attack", 10, 3000, 180),
 			timeKnob("release", "Release", 30, 16000, 900),
@@ -108,7 +108,8 @@ func (c *choir) ProcessStereo(left, right, knobs []float32, _ *Context) {
 	for len(left) > 0 {
 		count := min(len(left), span)
 		smoothed := c.knobs.span(knobs)
-		c.low, c.high = 10*smoothed[1]*smoothed[1]/10000, 18*smoothed[2]*smoothed[2]/10000
+		low := smoothed[1] / 100
+		c.low, c.high = 12*low*low*low, 18*smoothed[2]*smoothed[2]/10000
 		// more voices are not to be louder
 		c.middle = 1 / float32(math.Sqrt(float64(0.35+0.5*c.low*c.low+0.18*c.high*c.high)))
 		c.low, c.high = c.low*c.middle, c.high*c.middle
