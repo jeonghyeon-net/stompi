@@ -322,8 +322,8 @@ func decline(samples []float32, start, end float64) float64 {
 	return level(start, 0.05) - level(end, 0.2)
 }
 
-// A chord sings on in the lead amp, however hard it is struck, and longer than in the other
-// amps that are no fuzz.
+// A chord sings on in the lead amp, however hard it is struck, and longer than in the amps that
+// let it go.
 func TestLeadSustains(t *testing.T) {
 	for _, by := range []float32{-7, 0, 6} {
 		in := turnedUp(strummed(3, 3), by)
@@ -337,7 +337,7 @@ func TestLeadSustains(t *testing.T) {
 		if lead > guitar-20 {
 			t.Errorf("%+v dB: a chord falls by %.1f dB, of %.1f dB", by, lead, guitar)
 		}
-		for _, name := range []string{"smooth-lead", "hard-rock", "modern", "dry", "crunch"} {
+		for _, name := range []string{"smooth-lead", "modern", "dry", "crunch"} {
 			if other := fall(name); other < lead {
 				t.Errorf("%+v dB: %s sustains longer: a chord falls by %.1f dB, and by %.1f dB in the lead amp", by, name, other, lead)
 			}

@@ -43,6 +43,6 @@ var graphicLeadAmplifier = amplifierCircuit{
 		}
 		amplifier.back[3].aim(signal.HighShelf, 3200, 0.7071, knobs[9])
 		return amplifierSettings{gain: taper(knobs[0], -16, 24), bright: taper(knobs[0], -16, 16), corner: 1500, drive: amplifier.master(knobs[4], -12, 20),
-			sag: 0.1, depth: 0.2 + 1.3*knobs[4]/100, level: knobs[10] + 0.07*(knobs[5]-6) + 0.019*(knobs[3]-65) + 0.029*(knobs[2]-45) + levelled(knobs[0], 6.2, -1.1) + levelled(knobs[4], 10.8, -5.5)}
+			gap: 1e-6 * knobs[0] * knobs[0], sag: 0.1, depth: 0.2 + 1.3*knobs[4]/100, level: knobs[10] + 0.07*(knobs[5]-6) + 0.019*(knobs[3]-65) + 0.029*(knobs[2]-45) + levelled(knobs[0], 6.2, -1.1) + levelled(knobs[4], 10.8, -5.5)}
 	},
 }
