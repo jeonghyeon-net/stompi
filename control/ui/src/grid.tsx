@@ -75,7 +75,7 @@ export function Grid(properties: {
 }) {
   /** Whether the page has more below the chain, which then takes no more than it needs. */
   const shared = () => wide() && !live();
-  const share = () => (chain.length > 20 ? 0.56 : chain.length > 8 ? 0.5 : 0.46);
+  const share = () => (chain.length > 20 ? 0.56 : innerHeight < 760 ? 0.4 : chain.length > 8 ? 0.5 : 0.46);
   const [room, setRoom] = createSignal<Room>({ width: 0, height: 0, line: 13 }); // more with large text
   let area!: HTMLDivElement;
   let sample!: HTMLSpanElement;

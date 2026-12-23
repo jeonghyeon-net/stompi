@@ -257,6 +257,11 @@
   gap: 8px;
 }
 
+.panel .tone.alone {
+  margin: 0 0 4px;
+  padding: 0;
+}
+
 .panel .toneless {
   max-width: 30rem;
   margin: auto;

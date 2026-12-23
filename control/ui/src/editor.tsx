@@ -409,7 +409,7 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     onCleanup(() => watch.disconnect());
   });
   /** Whether what it has besides knobs stands beside them. */
-  const split = () => roomy() && machine && works().length > 1 && room() > 700;
+  const split = () => roomy() && machine && (curve || works().length > 1) && room() > 700;
   /** How many knobs a row has room for. */
   const most = () => (roomy() ? limit(Math.floor((room() / (split() ? 2 : 1) + 8) / (low() ? 98 : 130)), 3, 8) : 3);
   /** How many columns the rows of knobs have in common, whether they have one more or less. */
@@ -500,6 +500,10 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
         </Show>
         <Show when={curve}>
           <Curve hold={hold} band={band()} choose={setBand} />
+        </Show>
+      </div>
+      <div class="knobs">
+        <Show when={curve}>
           <div class="bands">
             <For each={bands}>
               {({ frequency }, index) => (
@@ -517,8 +521,6 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
             )}
           </For>
         </Show>
-      </div>
-      <div class="knobs">
         <For each={[...spots().keys()]}>
           {(name) => (
             <div

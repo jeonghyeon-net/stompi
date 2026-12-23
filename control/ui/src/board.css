@@ -605,6 +605,14 @@
   }
 }
 
+/* A low window has room for what is used */
+@media (width >= 700px) and (height < 760px) {
+  .board > .hint {
+    height: 12px;
+    visibility: hidden;
+  }
+}
+
 /* One line for all of it */
 @container board (width >= 940px) {
   .board > .dock:not(.live) {
