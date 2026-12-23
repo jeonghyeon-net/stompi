@@ -40,6 +40,7 @@ type impulseResponseReverb struct {
 	level     float32 // of the sound that ducks the reverb
 	wet, dry  ease
 	width     ease
+	duck      ease
 	out       [2][MaxFrames]float32
 }
 
@@ -166,10 +167,8 @@ func (s *impulseResponseReverb) ProcessStereo(left, right, knobs []float32, _ *C
 	s.convolve(s.out[0][:count], s.out[1][:count])
 	for i := range s.out {
 		out := s.out[i][:count]
-		s.low[i].aim(signal.HighPass, knobs[5], math.Sqrt2/2, 0)
-		s.high[i].aim(signal.LowPass, knobs[6], math.Sqrt2/2, 0)
-		s.low[i].filter(out, knobs[5] > 30)
-		s.high[i].filter(out, knobs[6] < 16000)
+		s.low[i].cut(out, signal.HighPass, knobs[5], knobs[5] <= 30)
+		s.high[i].cut(out, signal.LowPass, knobs[6], knobs[6] >= 16000)
 	}
 	// up to the middle the room comes to the guitar, and from there on the guitar goes
 	wet, dry := min(knobs[0]/50, 1), min(2-knobs[0]/50, 1)
@@ -184,7 +183,7 @@ func (s *impulseResponseReverb) ProcessStereo(left, right, knobs []float32, _ *C
 		s.level += k * (value - s.level)
 		a, b := s.out[0][i], s.out[1][i]
 		middle, side := 0.5*(a+b), 0.5*(a-b)*s.width.next(width)
-		g, d := s.wet.next(wet)/(1+duck*s.level), s.dry.next(dry)
+		g, d := s.wet.next(wet)/(1+s.duck.next(duck)*s.level), s.dry.next(dry)
 		left[i] = d*left[i] + g*(middle+side)
 		right[i] = d*right[i] + g*(middle-side)
 	}

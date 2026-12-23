@@ -1,8 +1,6 @@
 package effect
 
 import (
-	"math"
-
 	"github.com/jeonghyeon-net/stompi/firmware/internal/gentle"
 	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
@@ -121,14 +119,12 @@ func (c *impulseResponse) process(knobs []float32, sides ...[]float32) {
 	c.convolve(sides...)
 	for s, samples := range sides {
 		dry := c.dry[s][:count]
-		c.low[s].aim(signal.HighPass, knobs[1], math.Sqrt2/2, 0)
-		c.high[s].aim(signal.LowPass, knobs[2], math.Sqrt2/2, 0)
+		c.low[s].cut(samples, signal.HighPass, knobs[1], knobs[1] <= 20)
+		c.high[s].cut(samples, signal.LowPass, knobs[2], knobs[2] >= 20000)
 		c.resonance[s].aim(signal.Bell, 90, 1, knobs[4])
 		c.presence[s].aim(signal.HighShelf, 3500, 0.707, knobs[5])
 		c.near[s].aim(signal.LowShelf, 250, 0.6, -0.12*knobs[6])
 		c.air[s].aim(signal.HighShelf, 3000, 0.5, -0.18*knobs[6])
-		c.low[s].filter(samples, knobs[1] > 20)
-		c.high[s].filter(samples, knobs[2] < 20000)
 		c.resonance[s].filter(samples, knobs[4] != 0)
 		c.presence[s].filter(samples, knobs[5] != 0)
 		c.near[s].filter(samples, knobs[6] != 0)

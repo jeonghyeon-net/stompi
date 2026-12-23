@@ -58,6 +58,31 @@ type section struct {
 	now, to [3]float32 // log2 Hz, log2 Q, dB
 	moving  bool
 	ready   bool
+	open    [2]float32 // how much it lets everything through, from 0 to 1, now and soon: it goes on listening
+}
+
+// opened is a curve on its way to what lets everything through, with the same states.
+func (s *section) opened(curve signal.Curve) signal.Curve {
+	for i, through := range [3]float32{1} {
+		curve[i] += s.open[0] * (through - curve[i])
+	}
+	return curve
+}
+
+// cut runs a low or a high cut over a block, which at the end of its knob is open.
+func (s *section) cut(samples []float32, shape signal.Shape, frequency float32, open bool) {
+	to := float32(0)
+	if open {
+		to = 1
+	}
+	if s.open[1] != to {
+		s.open[1], s.moving = to, s.ready
+	}
+	if !s.ready {
+		s.open[0] = to
+	}
+	s.aim(shape, frequency, 0.70710678, 0)
+	filtered(samples, s)
 }
 
 // aim sets where the section glides to; the first time it goes there at once.
@@ -70,7 +95,7 @@ func (s *section) aim(shape signal.Shape, frequency, quality, decibels float32) 
 	s.to = [3]float32{signal.Log2(frequency), signal.Log2(quality), decibels}
 	if s.moving = s.ready; !s.ready {
 		s.now, s.ready = s.to, true
-		s.Set(shape.At(frequency, quality, decibels))
+		s.Set(s.opened(shape.At(frequency, quality, decibels)))
 	}
 }
 
@@ -84,10 +109,14 @@ func (s *section) glide(frames int) {
 			s.moving = true
 		}
 	}
-	if !s.moving {
-		s.now = s.to
+	s.open[0] += part * (s.open[1] - s.open[0])
+	if d := s.open[1] - s.open[0]; d > 1e-3 || d < -1e-3 {
+		s.moving = true
 	}
-	s.Move(s.shape.At(signal.Exp2(s.now[0]), signal.Exp2(s.now[1]), s.now[2]), frames)
+	if !s.moving {
+		s.now, s.open[0] = s.to, s.open[1]
+	}
+	s.Move(s.opened(s.shape.At(signal.Exp2(s.now[0]), signal.Exp2(s.now[1]), s.now[2])), frames)
 }
 
 // filtered runs a block through sections, whose curves go on in a straight line

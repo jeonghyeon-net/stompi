@@ -100,6 +100,43 @@ func TestImpulseTurns(t *testing.T) {
 	}
 }
 
+// Nor may a knob click that leaves the place where it changes nothing, at once.
+func TestImpulseLeaps(t *testing.T) {
+	file := encode(roomResponse(48000, 0.3, 1), 48000, 3, 32, 1, false)
+	for _, name := range []string{"impulse-response", "impulse-response-reverb"} {
+		kind := Find(name)
+		for at, parameter := range kind.Parameters {
+			if parameter.Choices != nil {
+				continue
+			}
+			block, knobs := load(t, name, file), kind.Defaults()
+			usual, samples := knobs[at], make([]float32, Frames)
+			var last, most, loud float64
+			for n := range Rate / Frames {
+				knobs[at] = usual
+				if n/150%2 == 1 {
+					knobs[at] = parameter.Min + 0.7*(parameter.Max-parameter.Min)
+				}
+				for i := range samples {
+					samples[i] = 0.5 * float32(math.Sin(2*math.Pi*110*float64(n*Frames+i)/Rate))
+				}
+				block.Process(samples, knobs, &Context{Tempo: 120})
+				ready(block)
+				for _, v := range samples {
+					if n > 100 {
+						most = max(most, math.Abs(float64(v)-last))
+						loud = max(loud, math.Abs(float64(v)))
+					}
+					last = float64(v)
+				}
+			}
+			if most > 0.02*loud { // the sine itself steps by 0.0144 of it
+				t.Errorf("%s: %s makes steps of %.4f of the sound", name, parameter.Name, most/loud)
+			}
+		}
+	}
+}
+
 // Ten seconds in stereo at 96 kHz play to the end, at once, and alike in
 // blocks of any size.
 func TestLongImpulse(t *testing.T) {
