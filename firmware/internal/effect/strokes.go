@@ -12,16 +12,26 @@ type strokes struct {
 	waiting float32
 	half    bool
 	bands   [8]signal.StateVariable
-	sums    [9]float32     // of the power in this millisecond, by band and at last of all
-	powers  [5][9]float32  // of the last milliseconds
-	means   [40][2]float32 // of all bands and of the highest, in octaves of power
-	whole   float32        // how loud everything was at most of late
+	sums    [9]float32    // of the power in this millisecond, by band and at last of all
+	powers  [5][9]float32 // of the last milliseconds
+	loud    ear
+	whole   float32 // how loud everything was at most of late
 	frames  int
 	at      int
-	gap     int     // milliseconds since the last stroke
-	onsets  int     // how many there were
-	keen    bool    // soft strokes between loud ones count too
-	under   float32 // octaves by which the floor is lower then
+	gap     int // milliseconds since the last stroke
+	onsets  int // how many there were
+
+	// in quick playing soft strokes between loud ones may count too
+	countsSoft bool
+	soft       ear
+	quick      int // milliseconds after a loud stroke in which they do
+	softGap    int // milliseconds since the last of any kind
+}
+
+// ear hears the means of the powers rise above what they were in the last 40 ms, or fall.
+type ear struct {
+	means [40][2]float32 // of all bands and of the highest, in octaves of power
+	at    int
 }
 
 const strokeFrames = Rate / 2000 // a millisecond
@@ -29,8 +39,8 @@ const strokeFrames = Rate / 2000 // a millisecond
 // strokeRises is by how much each of the means has to rise, 8.5 and 4.2 dB.
 var strokeRises = [2]float32{2.8, 1.4}
 
-// strokeFall is by how much, 6 dB, the first may fall in 40 ms: no string dies away so
-// fast, so a softer note took the place of a loud one.
+// strokeFall is by how much the first may fall, 6 dB: no string dies away so fast, so a
+// softer note took the place of a loud one.
 const strokeFall = 2
 
 func newStrokes() (strokes strokes) {
@@ -70,36 +80,41 @@ func (s *strokes) listen() {
 		}
 	}
 	s.whole = max(0.995*s.whole, powers[8])
-	floor := float32(0.004)
-	if s.keen {
-		s.under = max(s.under-0.1, -4)
-	} else {
-		s.under = min(s.under+0.01, 0) // so slowly that it is no stroke itself
+	s.gap++
+	s.softGap++
+	if rises, _ := s.loud.hears(&powers, 0.004*s.whole); rises && s.gap > 70 {
+		if s.quick = 0; s.gap < 600 {
+			s.quick = s.gap * 5 / 4
+		}
+		s.gap, s.softGap = 0, 0
+		s.onsets++
 	}
-	if s.under < 0 {
-		floor *= signal.Exp2(s.under)
+	if !s.countsSoft {
+		return
 	}
+	rises, falls := s.soft.hears(&powers, 0.00025*s.whole)
+	if (rises || falls && powers[8] > 0.01*s.whole) && s.softGap > 70 && s.gap < s.quick {
+		s.softGap = 0
+		s.onsets++
+	}
+}
+
+// hears takes the powers of a millisecond over a floor, and reports what they do.
+func (e *ear) hears(powers *[9]float32, floor float32) (rises, falls bool) {
 	var means [2]float32
 	for k, power := range powers[:8] {
-		level := signal.Log2(power + floor*s.whole + 8e-6)
+		level := signal.Log2(power + floor + 8e-6)
 		means[0] += level / 8
 		if k > 4 {
 			means[1] += level / 3
 		}
 	}
 	least, most := means, means[0]
-	for i := range s.means {
-		most = max(most, s.means[i][0])
-		least[0], least[1] = min(least[0], s.means[i][0]), min(least[1], s.means[i][1])
+	for i := range e.means {
+		least[0], least[1] = min(least[0], e.means[i][0]), min(least[1], e.means[i][1])
+		most = max(most, e.means[i][0])
 	}
-	s.means[s.at%len(s.means)] = means
-	if s.gap++; s.gap > 70 && (means[0]-least[0] > strokeRises[0] || means[1]-least[1] > strokeRises[1]) {
-		s.gap = 0
-		s.onsets++
-	} else if s.keen && s.gap > 70 && most-means[0] > strokeFall && powers[8] > 0.01*s.whole {
-		s.onsets++
-		for i := range s.means {
-			s.means[i] = means
-		}
-	}
+	e.at++
+	e.means[e.at%len(e.means)] = means
+	return means[0]-least[0] > strokeRises[0] || means[1]-least[1] > strokeRises[1], most-means[0] > strokeFall
 }

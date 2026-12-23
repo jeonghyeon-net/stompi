@@ -36,7 +36,6 @@ type stutter struct {
 	round    int  // 0 while the slice is taken
 	late     bool // whether it begins with what is recent
 	rests    bool
-	pause    int // frames since the last stroke
 	length   int
 	long     int // from one start of a repeat to the next
 	open     int // how much of that is heard
@@ -55,12 +54,13 @@ const (
 	edge   = Rate / 400      // frames that a slice fades in and out over
 	recent = 8 * Rate / 1000 // frames in which a stroke is noticed
 	pick   = Rate / 100      // frames until what began late is live, and as many to get there
-	brisk  = 6 * Rate / 10   // frames between two strokes of quick playing
 )
 
 func newStutter() Block {
-	return &stutter{line: newLine(1), recent: signal.NewLine(recent), strokes: newStrokes(), since: edge,
+	stutter := &stutter{line: newLine(1), recent: signal.NewLine(recent), strokes: newStrokes(), since: edge,
 		dry: signal.Smooth{Value: 0.5}, wet: signal.Smooth{Value: 0.5}}
+	stutter.strokes.countsSoft = true
+	return stutter
 }
 
 func (s *stutter) Process(samples, knobs []float32, context *Context) {
@@ -71,11 +71,6 @@ func (s *stutter) Process(samples, knobs []float32, context *Context) {
 		s.strokes.next(in)
 		struck := s.onsets != s.strokes.onsets
 		s.onsets = s.strokes.onsets
-		if s.pause++; struck {
-			s.strokes.keen, s.pause = s.pause < brisk, 0
-		} else if s.pause > brisk {
-			s.strokes.keen = false
-		}
 		switch {
 		case struck && s.round == 0 && (s.rests || s.at < s.open-edge):
 			// it is heard already, so only the slice starts again
