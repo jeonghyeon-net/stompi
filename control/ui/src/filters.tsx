@@ -113,7 +113,7 @@ export function Filters(properties: { close: () => void }) {
     );
   };
   return (
-    <Sheet title="Filters" close={properties.close}>
+    <Sheet title="Filters" close={properties.close} side>
       <Many title="Gear" key="gears" of={Object.entries(gears)} />
       <One title="Kind of file" key="format" />
       <One title="Generation of models" key="architecture" />

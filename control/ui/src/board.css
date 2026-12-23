@@ -315,6 +315,7 @@
   height: 24px;
 }
 
+/* The lamp of the tempo, where a finger taps it */
 .tempo i,
 .beat-pad i {
   flex: none;
@@ -322,6 +323,10 @@
   height: 9px;
   border-radius: 50%;
   background: var(--accent);
+}
+
+.live .tempo i,
+.beat-pad i {
   animation: beat 0.5s infinite;
 }
 
@@ -485,10 +490,132 @@
   }
 }
 
-@media (width >= 600px) {
+@media (600px <= width < 700px) {
   .dock {
     width: 100%;
     max-width: 632px;
     margin-inline: auto;
+  }
+}
+
+/* The chain across the whole width, and under it what sets the chosen block */
+@media (width >= 700px) {
+  .board {
+    container: board / size;
+    display: grid;
+    grid-template:
+      "name name save" auto
+      "tools tools tools" auto
+      "chain chain chain" auto
+      "says says says" auto
+      "panel panel panel" minmax(0, 1fr) / 1fr auto auto;
+  }
+
+  .board > .missing,
+  .board > .empty {
+    grid-area: chain-start / 1 / panel-end / -1;
+  }
+
+  .board > header:not(.live) {
+    display: contents;
+  }
+
+  .preset-name {
+    grid-area: name;
+    align-self: center;
+    margin: calc(10px + var(--top)) 0 6px var(--edge);
+  }
+
+  button.preset-name {
+    justify-self: start;
+    padding-right: 12px;
+  }
+
+  .save {
+    grid-area: save;
+    align-self: center;
+    margin: calc(10px + var(--top)) var(--edge) 6px 12px;
+  }
+
+  .board > .dock:not(.live) {
+    grid-area: tools;
+    display: flex;
+    padding: 0 var(--edge) 6px;
+  }
+
+  .dock:not(.live) > * {
+    flex: 1;
+    min-height: 48px;
+  }
+
+  .dock:not(.live) > .level {
+    flex: 2.4;
+    gap: 12px;
+  }
+
+  .dock:not(.live) > :is(.tempo, .steps) {
+    flex: 1.5;
+  }
+
+  .blocks {
+    grid-area: chain;
+    min-height: 34cqh;
+    margin: 0;
+  }
+
+  .hint {
+    grid-area: says;
+    height: 36px;
+  }
+
+  .panel {
+    grid-area: panel;
+  }
+
+  .board:has(> header.live) {
+    grid-template:
+      "name" auto
+      "chain" minmax(0, 1fr)
+      "says" auto
+      "tools" auto / 1fr;
+  }
+
+  .board > header.live {
+    grid-area: name;
+    margin-top: 12px;
+  }
+
+  .dock.live {
+    grid-area: tools;
+    width: 100%;
+    max-width: 900px;
+    margin-inline: auto;
+  }
+
+  .starters {
+    max-width: 860px;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+
+  .bin {
+    position: relative;
+    grid-area: panel;
+    height: auto;
+    margin: 0 var(--edge) 20px;
+  }
+}
+
+/* One line for all of it */
+@container board (width >= 940px) {
+  .board > .dock:not(.live) {
+    grid-area: 1 / 2;
+    align-self: center;
+    width: 560px;
+    margin-top: var(--top);
+    padding: 10px 0 6px;
+  }
+
+  .preset-name {
+    grid-column: 1;
   }
 }

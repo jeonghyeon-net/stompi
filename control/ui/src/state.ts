@@ -1,7 +1,7 @@
 import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { createSignal, onCleanup } from "solid-js";
+import { createEffect, createRoot, createSignal, on, onCleanup, untrack } from "solid-js";
 import { Debug } from "./gen/debug_pb";
 import { type Block, type Catalog, CatalogSchema, LibrarySchema, type Param, Rig, type RigState } from "./gen/rig_pb";
 import { Sound } from "./gen/sound_pb";
@@ -173,6 +173,43 @@ const undoes = (toast?: Toast) => !!toast?.run && toast.label === undo;
 export const settle = () => setToast((last) => (undoes(last) ? undefined : last));
 /** Something opens where messages lie: only what can be undone stays. */
 export const hush = () => setToast((last) => (undoes(last) ? last : undefined));
+
+/** Takes back what the message on the screen offers to take back. */
+export function takeBack() {
+  const now = toast();
+  if (!undoes(now)) return false;
+  setToast();
+  now?.run?.();
+  return true;
+}
+
+/** What is about to go, by its name. It is out of sight, and still there until its message has gone. */
+export const [parting, setParting] = createSignal<string[]>([]);
+let part: { message?: Toast; go: () => unknown } | undefined;
+/** Lets what is about to go do so now. */
+export async function partNow() {
+  const now = part;
+  part = undefined;
+  if (!now) return;
+  await now.go();
+  setParting([]);
+}
+/** Takes something away that the pedal cannot bring back: for as long as the message shows, it can be kept. */
+export async function partWith(names: string[], text: string, go: () => unknown) {
+  await partNow();
+  setParting(names);
+  say(text, () => {
+    part = undefined;
+    setParting([]);
+  });
+  part = { message: toast(), go };
+}
+createRoot(() =>
+  createEffect(
+    on(toast, () => queueMicrotask(() => part && untrack(toast) !== part.message && partNow()), { defer: true }),
+  ),
+);
+addEventListener("pagehide", () => void partNow());
 
 /** What went wrong, for somebody who plays the guitar. */
 export function reason(problem: unknown) {

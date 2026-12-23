@@ -3,9 +3,10 @@ import { gears } from "./filters";
 import type { File } from "./gen/rig_pb";
 import { Icon } from "./icons";
 import { Narrow } from "./narrow";
-import { bare, own, type Pack } from "./packs";
+import { bare, own, type Pack, parted } from "./packs";
 import { type Action, ask, name, PedalSheet, Row } from "./parts";
-import { act, presetName, rig, rigState } from "./state";
+import { until } from "./sorting";
+import { act, library, partWith, presetName, rig, rigState } from "./state";
 import { again, formats, lead, open, sort } from "./store";
 
 export const amount = (bytes: number) =>
@@ -26,6 +27,7 @@ export const about = (pack: Pack) => {
   return more ? things(pack) : own(file) === pack.title ? type(file) : own(file);
 };
 
+/** Deletes files, and asks first when something plays them. */
 function remove(title: string, files: File[]) {
   const places = [...new Set(files.flatMap((file) => file.presets))];
   const playing = rigState()?.chain.some((block) => files.some((file) => file.name === block.file));
@@ -34,19 +36,16 @@ function remove(title: string, files: File[]) {
     ...(places.length > 5 ? [`${places.length - 5} more presets`] : []),
     ...(playing ? ["the board"] : []),
   ];
-  ask(
-    `Delete “${title}”?`,
-    [
-      {
-        label: files.length > 1 ? `Delete all ${files.length}` : "Delete",
-        danger: true,
-        run: async () => {
-          for (const file of files) if (!(await act(() => rig.deleteFile(file)))) return;
-        },
-      },
-    ],
-    users.length ? `${users.join(", ")} will play without it.` : "Nothing plays it now.",
-  );
+  const names = files.map(parted);
+  const there = () => library()?.files.some((file) => names.includes(parted(file)));
+  const go = () =>
+    partWith(names, `“${title}” is deleted.`, async () => {
+      for (const file of files) if (!(await act(() => rig.deleteFile(file)))) return;
+      await until(library, () => !there());
+    });
+  if (!users.length) return go();
+  const label = files.length > 1 ? `Delete all ${files.length}` : "Delete";
+  ask(`Delete “${title}”?`, [{ label, danger: true, run: go }], `${users.join(", ")} will play without it.`);
 }
 
 /** What can be done with a file, and with its tone when that has no other. */

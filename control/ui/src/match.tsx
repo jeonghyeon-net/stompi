@@ -97,7 +97,7 @@ export function Match(properties: { close: () => void }) {
     />
   );
   return (
-    <Sheet title="Find by recording" close={properties.close} full={!!found()}>
+    <Sheet title="Find by recording" close={properties.close} full={!!found()} side>
       <p class="dim">
         Choose a recording of one instrument alone, 2 to 60 seconds long. It goes to TONE3000, which keeps it and finds
         the A2 models that sound most like it.
@@ -112,7 +112,7 @@ export function Match(properties: { close: () => void }) {
         </button>
       </Show>
       <Show when={busy()}>
-        <div class="spinner" />
+        <p class="waiting">Listening to the recording…</p>
       </Show>
       <Show when={own().length}>
         <h3>On the pedal</h3>

@@ -22,6 +22,7 @@ import {
   play,
   saved,
   sort,
+  trail,
   unplayable,
   waiting,
 } from "./store";
@@ -78,10 +79,10 @@ export const Near = (properties: { of: Similar; open: () => void }) => {
   return <Card tone={tone} open={properties.open} note={alike(similarity, tone.title, model.name)} />;
 };
 
-export function Card(properties: { tone: Tone; open: () => void; note?: string }) {
+export function Card(properties: { tone: Tone; open: () => void; note?: string; current?: boolean }) {
   const tone = () => properties.tone;
   return (
-    <button type="button" class="card" onClick={properties.open}>
+    <button type="button" class="card" aria-current={properties.current} onClick={properties.open}>
       <span class="shot">
         <Photo photo={tone().images?.[0]} {...stand(tone())} />
         <i class="badge">{gears[tone().gear] ?? tone().gear}</i>
@@ -135,6 +136,7 @@ export function Detail(properties: { id: number }) {
       class="detail"
       title={now()?.title ?? "Tone"}
       back={back}
+      last={trail().length < 2}
       end={
         <Show when={signedIn() && now()} keyed>
           {(now) => (
@@ -429,7 +431,11 @@ function One(properties: { tone: Tone; model: Model; about?: string }) {
       end={
         <Show
           when={!arriving().includes(model().id)}
-          fallback={<span class="get spinner" role="status" aria-label="Saving" />}
+          fallback={
+            <small class="dim" role="status">
+              Saving…
+            </small>
+          }
         >
           <Show
             when={waiting() || !file()}

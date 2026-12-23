@@ -5,9 +5,9 @@ import type { Block, File } from "./gen/rig_pb";
 import { setJoining, setTab } from "./layers";
 import { called, plays } from "./look";
 import { flow } from "./names";
-import { bare, player, shelf } from "./packs";
+import { bare, parted, player, shelf } from "./packs";
 import { until } from "./sorting";
-import { act, group, kind, library, rig, rigState, say, wifiState } from "./state";
+import { act, group, kind, library, parting, partNow, rig, rigState, say, wifiState } from "./state";
 import { type Creator, getModel, type Model, type Tone, token } from "./tone3000";
 import { chain, turn, value } from "./turn";
 
@@ -58,8 +58,8 @@ function fitting(it: string) {
 /** The block under the hand, and whether its page is open. */
 export const [chosen, setChosen] = createSignal<number>();
 export const [editing, setEditing] = createSignal(false);
-/** The list of what can be added is open: for another in place of a block, or to show a tone. */
-export const [picking, setPicking] = createSignal<{ replace?: Block; show?: string }>();
+/** The list of what can be added is open: for another in place of a block, for a place, or to show a tone. */
+export const [picking, setPicking] = createSignal<{ replace?: Block; place?: number; show?: string }>();
 /** Leads to where a tone can be put on the board. */
 export function lead(tone: string) {
   setEditing(false);
@@ -92,7 +92,7 @@ export async function add(kind: string, where: Where, file = "", box?: number, a
   setComing();
   if (!done) return;
   const block = arrived();
-  if (before) setChosen(block?.id);
+  if (before || block) setChosen(block?.id);
   if (block && box !== undefined) turn(block, boxPlace(), box);
   return block;
 }
@@ -107,6 +107,11 @@ export async function put({ kind, file, values, on }: Pick<Block, "kind" | "file
   if (!on && (await act(() => rig.switch({ id: twin.id, on }))))
     await until(rigState, () => !chain.find(({ id }) => id === twin.id)?.on);
   return twin;
+}
+
+export async function duplicate(block: Block) {
+  const twin = await put(kept(block), chain.indexOf(block) + 1);
+  if (twin) setChosen(twin.id);
 }
 
 /** What a block is, whatever happens to it. */
@@ -134,13 +139,15 @@ export async function remove(block: Block) {
   if (await drop(block.id)) say(`${title} is off the board.`, () => put(was, place));
 }
 
-export function open(tone: number, glimpse?: Tone) {
+/** Shows a tone, over what led to it, or in place of that when a list beside it did. */
+export function open(tone: number, glimpse?: Tone, first = false) {
   if (glimpse) glimpses.set(tone, glimpse);
-  if (trail().at(-1) !== tone) setTrail([...trail(), tone]);
+  if (trail().at(-1) !== tone) setTrail(first ? [tone] : [...trail(), tone]);
   setTab("tones");
 }
 
-export const saved = (id: number) => library()?.files.find((file) => file.source?.model === id);
+export const saved = (id: number) =>
+  library()?.files.find((file) => file.source?.model === id && !parting().includes(parted(file)));
 
 export const unplayable = (tone: Tone) =>
   `StomPi cannot play ${formats[tone.format]?.title ?? tone.format} files: their format is not open.`;
@@ -171,6 +178,7 @@ export async function download(tone: Tone, model: Model, now = true) {
   const folder = formats[tone.format]?.folder;
   if (!folder) return say(unplayable(tone));
   const where = waiting();
+  await partNow(); // it may be the same file
   if (!wifiState()?.name && !(await new Promise<boolean>((done) => setJoining({ done })))) return;
   if (arriving().includes(model.id)) return;
   setArriving([...arriving(), model.id]);

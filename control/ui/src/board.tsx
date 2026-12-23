@@ -1,14 +1,16 @@
 import { create } from "@bufbuild/protobuf";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { Dynamic } from "solid-js/web";
 import { firstBox } from "./boxes";
 import { Stepper } from "./controls";
-import { Editor } from "./editor";
+import { Editor, Panel } from "./editor";
 import { Strip } from "./gear";
 import { type Block, BlockSchema } from "./gen/rig_pb";
 import { Grid } from "./grid";
 import { Icon } from "./icons";
-import { layer, live, setLive, setTab, setTuning, stayAwake } from "./layers";
+import { broad, covering, layer, live, setLive, setTab, setTuning, stayAwake, tab, wide } from "./layers";
 import { cased } from "./look";
+import { blockMenu } from "./menu";
 import { starters } from "./names";
 import { Away, PedalSheet } from "./parts";
 import { Bypassed, Levels, levels } from "./pedal";
@@ -16,8 +18,8 @@ import { Picker } from "./picker";
 import { power, tooMuch } from "./power";
 import { near, playing, save, step } from "./presets";
 import { find } from "./search";
-import { act, presetName, rig, rigState, soundState, throttle } from "./state";
-import { add, chosen, coming, editing, kept, picking, put, setChosen, setEditing, setPicking } from "./store";
+import { act, presetName, rig, rigState, soundState, takeBack, throttle } from "./state";
+import { add, chosen, coming, duplicate, editing, picking, remove, setChosen, setEditing, setPicking } from "./store";
 import { chain, describe, flip, type Hold, limit } from "./turn";
 import "./board.css";
 
@@ -32,9 +34,40 @@ export function clearBoard() {
   setLive(false);
 }
 
-async function copy(block: Block) {
-  const twin = await put(kept(block), chain.indexOf(block) + 1);
-  if (twin) setChosen(twin.id);
+const arrows: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
+/** The board from a keyboard: what the hand does with the chosen block, without the hand. */
+function keyboard(open: (block: Block) => void) {
+  const press = (event: KeyboardEvent) => {
+    const target = event.target as Element;
+    if (event.defaultPrevented || covering() || !rigState() || target.closest("input, select")) return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const block = chain[place()];
+    const go = () => {
+      if (event.metaKey || event.ctrlKey) return { z: takeBack, s: save, d: block && (() => duplicate(block)) }[key];
+      // another button takes these for itself
+      if (!block || target.closest("button:not(.tile), a")) return;
+      const by = arrows[key];
+      if (by && event.altKey) {
+        const to = limit(place() + by, 0, chain.length - 1);
+        return () => to !== place() && act(() => rig.move({ id: block.id, place: to }));
+      }
+      if (by)
+        return () => {
+          const next = chain[limit(place() + by, 0, chain.length - 1)];
+          setChosen(next.id);
+          if (target.closest(".tile")) document.querySelector<HTMLElement>(".tile[aria-current=true]")?.focus();
+        };
+      if (key === " ") return () => event.repeat || flip(block);
+      if (key === "Delete" || key === "Backspace") return () => event.repeat || remove(block);
+      if (key === "Enter") return () => open(block);
+    };
+    const run = go();
+    if (!run) return;
+    event.preventDefault();
+    run();
+  };
+  addEventListener("keydown", press);
+  onCleanup(() => removeEventListener("keydown", press));
 }
 
 const sorted = "sorted the board";
@@ -60,8 +93,12 @@ export function Board() {
   const choose = (block: Block) => {
     if (live()) return flip(block);
     setChosen(block.id);
-    setEditing(true);
+    setEditing(!wide());
   };
+  keyboard((block) => {
+    choose(block);
+    document.querySelector<HTMLElement>(".panel [role=slider], .panel .sound button")?.focus();
+  });
   return (
     <>
       <section class="page board" classList={{ crowded: chain.length > 20 }}>
@@ -85,6 +122,7 @@ export function Board() {
           <Show when={chain.length || coming()} fallback={<Empty />}>
             <Grid
               choose={choose}
+              menu={blockMenu}
               moved={() => {
                 localStorage.setItem(sorted, "yes");
                 setKnown(true);
@@ -92,34 +130,30 @@ export function Board() {
             />
           </Show>
           <Show when={live() || (chain.length > 0 && chain.length < 25)}>
-            <p class="hint">{!live() && !known() && chain.length > 1 && "Hold a block to move it"}</p>
+            <p class="hint">{!live() && !known() && chain.length > 1 && "Hold a block to move or remove it"}</p>
           </Show>
           <Dock />
+          <Show when={wide() && !live() && place() >= 0}>
+            <Panel block={block()} there={reach} />
+          </Show>
         </Show>
       </section>
-      <Show when={editing() && place() >= 0}>
-        <Editor
-          block={block()}
-          close={() => setEditing(false)}
-          choose={setChosen}
-          swap={() => setPicking({ replace: block() })}
-          copy={() => copy(block())}
-          become={(kind) => add(kind, { replace: block().id }, block().file)}
-        />
+      <Show when={editing() && !wide() && place() >= 0}>
+        <Editor block={block()} close={() => setEditing(false)} choose={setChosen} />
       </Show>
       <Show when={picking()} keyed>
-        {({ replace, show }) => (
+        {({ replace, place, show }) => (
           <Picker
             replace={replace}
             show={show}
             close={() => setPicking()}
             choose={(kind, file, box) => {
               setPicking();
-              add(kind, { replace: replace?.id }, file, box);
+              add(kind, { replace: replace?.id, place }, file, box);
             }}
             explore={(gears, query) => {
               setPicking();
-              find({ replace: replace?.id }, gears, query);
+              find({ replace: replace?.id, place }, gears, query);
             }}
           />
         )}
@@ -151,14 +185,21 @@ function Head() {
   };
   return (
     <header>
-      <button type="button" class="preset-name" onClick={() => setTab("presets")}>
+      {/* with room for the presets beside the board, it leads nowhere */}
+      <Dynamic
+        component={broad() ? "div" : "button"}
+        type={broad() ? undefined : "button"}
+        class="preset-name"
+        aria-expanded={broad() || !wide() ? undefined : tab() === "presets"}
+        onClick={() => broad() || setTab(tab() === "board" ? "presets" : "board")}
+      >
         <h1 class="short" classList={{ long: presetName(playing()).length > 20 }}>
           {presetName(playing())}
         </h1>
         <small class="short" classList={{ late: rigState()?.late && !!chain.length }}>
           {state()}
         </small>
-      </button>
+      </Dynamic>
       <button
         type="button"
         class="pill save"
@@ -260,6 +301,15 @@ const Steps = () => (
 
 const beat = (tempo: number) => ({ "animation-duration": `${60 / tempo}s` });
 
+/** Tells the styles how far a part reaches up, from the bottom of the page. */
+function reach(part: HTMLElement) {
+  const watch = new ResizeObserver(() =>
+    document.body.style.setProperty("--dock", `${innerHeight - part.getBoundingClientRect().top}px`),
+  );
+  watch.observe(part);
+  onCleanup(() => watch.disconnect());
+}
+
 /** What the thumb reaches for. */
 function Dock() {
   soundState.hold();
@@ -289,11 +339,7 @@ function Dock() {
   let dock!: HTMLDivElement;
   // a message lies right above it
   onMount(() => {
-    const watch = new ResizeObserver(() =>
-      document.body.style.setProperty("--dock", `${innerHeight - dock.getBoundingClientRect().top}px`),
-    );
-    watch.observe(dock);
-    onCleanup(() => watch.disconnect());
+    if (live() || !wide()) reach(dock);
   });
   return (
     <div class="dock" classList={{ live: live() }} ref={dock}>

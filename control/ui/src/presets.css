@@ -98,14 +98,3 @@
   align-items: center;
   gap: 16px;
 }
-
-@media (width >= 700px) {
-  .presets {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .preset .strip {
-    --high: 64px;
-    --gap: 9px;
-  }
-}

@@ -38,7 +38,8 @@ const start = (next: Partial<Search>) =>
     setFilter({ ...nothing, ...next });
     setFeed("search");
   });
-export const showCreator = (who: Creator) => setTrail([...trail(), who]);
+/** Shows somebody, over what led there, or in place of that when the list beside it did. */
+export const showCreator = (who: Creator, first = false) => setTrail(first ? [who] : [...trail(), who]);
 export const showNamed = (what: "makes" | "tags", name: string) => start({ [what]: [name] });
 
 /** The pages of a list, each tone once: one with A1 and A2 models is found twice. */

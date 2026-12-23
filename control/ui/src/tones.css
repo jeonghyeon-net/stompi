@@ -99,6 +99,12 @@
   aspect-ratio: 1;
 }
 
+/* The one that is open beside the list */
+.card[aria-current="true"] .shot {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .card .shot,
 .card .photo {
   border-radius: var(--radius);
@@ -427,11 +433,6 @@
   border: 0;
 }
 
-.get.spinner {
-  border-color: var(--line);
-  border-top-color: var(--text);
-}
-
 .get.ready {
   border: 0;
   background: var(--text);
@@ -510,7 +511,7 @@
 
 @media (width >= 600px) {
   .grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   }
 
   .spot .card:first-child {
@@ -520,5 +521,47 @@
   .spot .card:first-child .shot {
     flex: 1;
     aspect-ratio: auto;
+  }
+}
+
+/* The list, and what was opened from it at the right */
+@media (width >= 700px) {
+  .tones {
+    --beside: clamp(360px, 52%, 640px);
+  }
+
+  .tones.both > :is(header, main, .wanted) {
+    margin-right: var(--beside);
+  }
+
+  .tones > main > :is(.search, .missing) {
+    max-width: 640px;
+  }
+
+  .tones .rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    column-gap: 24px;
+  }
+
+  .over .grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  .over .spot .card:first-child {
+    grid-area: auto;
+  }
+
+  .gallery {
+    height: min(46vh, 380px);
+  }
+
+  .description,
+  .tones p.dim {
+    max-width: 38rem;
+  }
+
+  .tones .credit {
+    max-width: none;
   }
 }

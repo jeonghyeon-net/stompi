@@ -1,16 +1,33 @@
-import { createEffect, createRoot, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Strip } from "./gear";
 import { Icon } from "./icons";
 import { setTab } from "./layers";
 import { called, face, faces } from "./look";
 import { type Action, Away, askOf, Missing, name, PedalSheet, Search } from "./parts";
-import { createSorting, news } from "./sorting";
-import { act, library, linger, presetName, rig, rigState, say, settle, throttle, toast } from "./state";
+import { createSorting, news, until } from "./sorting";
+import {
+  act,
+  library,
+  linger,
+  parting,
+  partNow,
+  partWith,
+  presetName,
+  rig,
+  rigState,
+  say,
+  settle,
+  throttle,
+  toast,
+} from "./state";
 import { drop, kept, put } from "./store";
 import { chain, limit } from "./turn";
 import "./presets.css";
 
-const names = () => library()?.presets ?? [];
+const parted = (place: number) => `preset ${place}`;
+const names = createRoot(() =>
+  createMemo(() => (library()?.presets ?? []).map((name, place) => (parting().includes(parted(place)) ? "" : name))),
+);
 const begun = "new board";
 let emptied = false; // since then
 /** The preset that was left for a new board: the pedal still tells that it plays. */
@@ -45,6 +62,7 @@ const [saving, setSaving] = createSignal(false);
 export const save = () => setSaving(true);
 
 async function keep(place: number, text: string) {
+  await partNow(); // it may be the place of the one that goes
   const kept = await act(() => rig.save({ place, name: text }));
   if (kept) leave();
   return kept;
@@ -168,7 +186,14 @@ function copy(place: number) {
   });
 }
 
-function menu(place: number) {
+function remove(place: number) {
+  const known = library()?.presets[place];
+  partWith([parted(place)], `“${presetName(place)}” is deleted.`, async () => {
+    if (await act(() => rig.delete({ place }))) await until(library, () => library()?.presets[place] !== known);
+  });
+}
+
+function menu(place: number, at?: DOMRect) {
   const title = presetName(place);
   const same = () => names()[place];
   const actions: Action[] = [
@@ -182,16 +207,10 @@ function menu(place: number) {
       label: "Delete",
       icon: "trash",
       danger: true,
-      run: () =>
-        askOf(
-          same,
-          `Delete “${title}”?`,
-          [{ label: "Delete", danger: true, run: () => act(() => rig.delete({ place })) }],
-          "It cannot be brought back.",
-        ),
+      run: () => remove(place),
     },
   ];
-  askOf(same, title, actions);
+  askOf(same, title, actions, undefined, { at });
 }
 
 /** Saves the board: over the preset it came from, or at another place. */
@@ -269,7 +288,7 @@ export function Presets() {
   let page!: HTMLElement;
   let list!: HTMLDivElement;
   const shown = () => places().filter((place) => names()[place].toLowerCase().includes(words().toLowerCase().trim()));
-  const across = () => (innerWidth < 700 ? 1 : 2);
+  const across = () => 1;
   const wide = () => (list.firstElementChild?.clientWidth ?? 0) + gap;
   const high = () => (list.firstElementChild?.clientHeight ?? 0) + gap;
   const at = (index: number) => ({ x: (index % across()) * wide(), y: Math.floor(index / across()) * high() });
@@ -282,9 +301,11 @@ export function Presets() {
     },
     drop: async (from, to) => {
       const all = shown();
+      await partNow();
       if (await act(() => rig.movePreset({ from: all[from], to: all[to] }))) await news(library);
     },
     page: () => page,
+    menu,
   });
   onMount(() => page.scrollTo(0, seenTo));
   onCleanup(() => {
@@ -296,7 +317,7 @@ export function Presets() {
     return `translate(${now.x - home.x}px, ${now.y - home.y}px)`;
   };
   return (
-    <section class="page">
+    <section class="page listing">
       <header>
         <h1>Presets</h1>
         <Show when={rigState()}>

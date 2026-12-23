@@ -1,12 +1,13 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Bar, Choice, isRow, Knob } from "./controls";
-import { light } from "./gear";
+import { fitting, light } from "./gear";
 import type { Block, Kind } from "./gen/rig_pb";
 import { Icon } from "./icons";
-import { bound, PageOver } from "./layers";
-import { called, Look, plays } from "./look";
+import { bound, PageOver, wide as roomy } from "./layers";
+import { called, face, Look, plays } from "./look";
 import { Curve, Faders, Loop, Microphone, Tone } from "./machines";
+import { blockMenu, moreMenu } from "./menu";
 import {
   bands,
   foot,
@@ -16,193 +17,145 @@ import {
   orders,
   parameters,
   parametricEqualizer,
-  response,
-  responseReverb,
   speakerCabinet,
   titles,
 } from "./names";
 import { Files } from "./pack";
 import { bare } from "./packs";
-import { type Action, Away, ask, forget } from "./parts";
+import { Away, ask, forget } from "./parts";
 import { Bypassed } from "./pedal";
-import { act, kind, library, rig, rigState, say, soundState } from "./state";
-import { coming, kept, remove } from "./store";
-import { chain, flip, type Hold, knob, stepping, syncing, turn, value } from "./turn";
+import { act, kind, library, rig, rigState, soundState } from "./state";
+import { coming, duplicate, remove, setPicking } from "./store";
+import { chain, flip, type Hold, knob, limit, stepping, syncing, value } from "./turn";
 import "./editor.css";
 
 /** The sizes of knobs: the largest that fit are taken. A page that scrolls anyway does not have to save room. */
 const sizes = {
-  usual: { fitting: [96, 80, 72, 60, 56, 52], scrolling: 72 },
-  wide: { fitting: [156, 140, 126, 112], scrolling: 112 },
+  page: { fitting: [96, 80, 72, 60, 56, 52], scrolling: 72 },
+  panel: { fitting: [156, 140, 126, 112, 96, 84, 72, 60, 52], scrolling: 72 },
 };
-const upright = matchMedia("(width >= 700px) and (orientation: portrait)");
 
-/** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
-export function Editor(properties: {
-  block: Block;
-  close: () => void;
-  choose: (id: number) => void;
-  swap: () => void;
-  copy: () => void;
-  become: (kind: string) => void;
-}) {
-  const [listing, setListing] = createSignal(false);
-  onCleanup(forget); // a question about a block that is gone
-  const about = () => kind(properties.block.kind);
-  const silent = () => !!about()?.files && !!library() && !plays(properties.block);
-  const place = () => chain.findIndex((block) => block.id === properties.block.id);
-  let page!: HTMLElement;
-  let strip!: HTMLDivElement;
-  /** Knobs as large as there is room for. */
+const about = (block: Block) => kind(block.kind);
+/** Whether it plays a file, and has none. */
+const silent = (block: Block) => !!about(block)?.files && !!library() && !plays(block);
+
+/** Begins every block at its top, with knobs as large as there is room for. */
+function settle(page: () => HTMLElement, block: () => Block) {
   const fit = () =>
     requestAnimationFrame(() => {
       const fits = (size: number) => {
-        page.style.setProperty("--knob", `${size}px`);
-        return page.scrollHeight <= page.clientHeight;
+        page().style.setProperty("--knob", `${size}px`);
+        return page().scrollHeight <= page().clientHeight;
       };
-      const { fitting, scrolling } = sizes[innerWidth >= 700 ? "wide" : "usual"];
+      const { fitting, scrolling } = sizes[roomy() ? "panel" : "page"];
       if (!fitting.some(fits)) fits(scrolling);
     });
   onMount(() => {
     const watch = new ResizeObserver(fit);
-    watch.observe(page);
+    watch.observe(page());
     onCleanup(() => watch.disconnect());
   });
   createEffect(
     on(
-      () => properties.block.id,
-      (_, before) => {
-        page.scrollTop = 0;
+      () => block().id,
+      () => {
+        page().scrollTop = 0;
         fit();
-        const mine = strip.children[place()] as HTMLElement | undefined;
-        const left = (mine?.offsetLeft ?? 0) - strip.offsetLeft + ((mine?.offsetWidth ?? 0) - strip.clientWidth) / 2;
-        strip.scrollTo({ left, behavior: before ? "smooth" : "instant" });
       },
     ),
   );
-  const reset = () => {
-    const { block } = properties;
-    const { values } = kept(block);
-    about()?.params.forEach(({ defaultValue }, index) => void turn(block, index, defaultValue));
-    say(`${called(block)} is back to its first settings.`, () =>
-      values.forEach((value, index) => void turn(block, index, value)),
-    );
-  };
-  const more = () => {
-    const other = { [response]: responseReverb, [responseReverb]: response }[properties.block.kind];
-    const actions: Action[] = [
-      ...(other && properties.block.file
-        ? [
-            {
-              label: other === response ? "Play it as a cabinet" : "Play it as a reverb",
-              icon: "swap",
-              run: () => properties.become(other),
-            },
-          ]
-        : []),
-      { label: "Duplicate", icon: "copy", run: properties.copy },
-      { label: "Back to the first settings", icon: "undo", run: reset },
-    ];
-    ask(called(properties.block), actions, about()?.about);
-  };
+}
+
+/** The name of a block, and what can be done with it. Where there is room, words say what the signs mean. */
+function Named(properties: { block: Block; removed?: () => void }) {
+  const quiet = () => silent(properties.block);
+  const more = () => ask(called(properties.block), moreMenu(properties.block), about(properties.block)?.about);
+  const Do = (properties: { icon: string; title: string; run: () => void }) => (
+    <button
+      type="button"
+      class={roomy() ? "pill" : "tool"}
+      aria-label={roomy() ? undefined : properties.title}
+      onClick={() => properties.run()}
+    >
+      <Icon name={properties.icon} />
+      <Show when={roomy()}>
+        <span>{properties.title}</span>
+      </Show>
+    </button>
+  );
+  return (
+    <div class="named">
+      <button
+        type="button"
+        class="pill stomp"
+        aria-label="On"
+        aria-pressed={properties.block.on}
+        onClick={() => flip(properties.block)}
+      >
+        <i class="lamp" classList={{ out: !properties.block.on }} />
+        {properties.block.on ? "On" : "Off"}
+      </button>
+      {/* An empty one has a larger button below, and a panel has one with words */}
+      <Dynamic
+        component={quiet() || roomy() ? "div" : "button"}
+        type={quiet() || roomy() ? undefined : "button"}
+        class="name"
+        classList={{ silent: quiet() }}
+        aria-label={quiet() || roomy() ? undefined : `Replace ${called(properties.block)}`}
+        onClick={() => quiet() || roomy() || setPicking({ replace: properties.block })}
+      >
+        <Title text={called(properties.block)} />
+        <Show when={!roomy()}>
+          <Icon name="swap" />
+        </Show>
+      </Dynamic>
+      <Show when={roomy()}>
+        <Show when={!quiet()}>
+          <Do icon="swap" title="Replace" run={() => setPicking({ replace: properties.block })} />
+        </Show>
+        <Do icon="copy" title="Duplicate" run={() => duplicate(properties.block)} />
+      </Show>
+      <Do
+        icon="trash"
+        title="Remove"
+        run={() => {
+          properties.removed?.();
+          remove(properties.block);
+        }}
+      />
+      <Show when={roomy()}>
+        <button type="button" class="tool" aria-label="More" onClick={more}>
+          <Icon name="more" />
+        </button>
+      </Show>
+    </div>
+  );
+}
+
+/** What sets the sound of a block, or gives it one. */
+function Sound(properties: { block: Block }) {
+  const [listing, setListing] = createSignal(false);
+  onCleanup(forget); // a question about a block that is gone
   return (
     <>
-      <PageOver
-        class={`editor ${properties.block.on ? "" : "off"}`}
-        style={{ "--light": light(properties.block.kind) }}
-        title={called(properties.block)}
-        back={() => properties.close()}
-        to="the board"
-        end={
-          <button type="button" class="tool" aria-label="More" onClick={more}>
-            <Icon name="more" />
+      <Show when={silent(properties.block)}>
+        <div class="toneless">
+          <p>
+            {properties.block.file && `“${bare(properties.block.file)}” is not on the pedal any more. `}
+            Without a tone it changes nothing.
+          </p>
+          <button type="button" class="wide strong" onClick={() => setPicking({ replace: properties.block })}>
+            Choose a tone
           </button>
-        }
-        page={(main) => {
-          page = main;
-        }}
-        foot={
-          <footer>
-            <div class="neighbors" ref={strip}>
-              <For each={chain}>
-                {(block) => (
-                  <button
-                    type="button"
-                    class="outlined"
-                    aria-label={called(block)}
-                    aria-current={block.id === properties.block.id}
-                    onClick={() => properties.choose(block.id)}
-                  >
-                    <Look block={block} />
-                  </button>
-                )}
-              </For>
-            </div>
-          </footer>
-        }
-      >
-        <Show when={rigState()} fallback={<Away />}>
-          <div class="portrait" classList={{ coming: coming()?.replace === properties.block.id }}>
-            <Look block={properties.block} />
-            <div class="named">
-              <button
-                type="button"
-                class="pill stomp"
-                aria-label="On"
-                aria-pressed={properties.block.on}
-                onClick={() => flip(properties.block)}
-              >
-                <i class="lamp" classList={{ out: !properties.block.on }} />
-                {properties.block.on ? "On" : "Off"}
-              </button>
-              {/* An empty one has a larger button below */}
-              <Dynamic
-                component={silent() ? "div" : "button"}
-                type={silent() ? undefined : "button"}
-                class="name"
-                classList={{ silent: silent() }}
-                aria-label={silent() ? undefined : `Replace ${called(properties.block)}`}
-                onClick={() => silent() || properties.swap()}
-              >
-                <Title text={called(properties.block)} />
-                <Icon name="swap" />
-              </Dynamic>
-              <button
-                type="button"
-                class="tool"
-                aria-label="Remove"
-                onClick={() => {
-                  properties.close();
-                  remove(properties.block);
-                }}
-              >
-                <Icon name="trash" />
-              </button>
-            </div>
-            <Show when={soundState()?.bypass}>
-              <Bypassed />
-            </Show>
-          </div>
-          <Show when={silent()}>
-            <div class="toneless">
-              <p>
-                {properties.block.file && `“${bare(properties.block.file)}” is not on the pedal any more. `}
-                Without a tone it changes nothing.
-              </p>
-              <button type="button" class="wide strong" onClick={() => properties.swap()}>
-                Choose a tone
-              </button>
-            </div>
+        </div>
+      </Show>
+      <Show when={!silent(properties.block) && about(properties.block)} keyed>
+        {(kind) => (
+          <Show when={properties.block.id} keyed>
+            <Controls block={properties.block} kind={kind} list={() => setListing(true)} />
           </Show>
-          <Show when={!silent() && about()} keyed>
-            {(kind) => (
-              <Show when={properties.block.id} keyed>
-                <Controls block={properties.block} kind={kind} list={() => setListing(true)} />
-              </Show>
-            )}
-          </Show>
-        </Show>
-      </PageOver>
+        )}
+      </Show>
       <Show when={listing() && plays(properties.block)?.pack}>
         {(pack) => (
           <Files
@@ -217,6 +170,125 @@ export function Editor(properties: {
         )}
       </Show>
     </>
+  );
+}
+
+const loading = (block: Block) => coming()?.replace === block.id;
+
+/** The controls of the chosen block, under the board. */
+export function Panel(properties: { block: Block; there: (panel: HTMLElement) => void }) {
+  let page!: HTMLDivElement;
+  let whole!: HTMLElement;
+  onMount(() => properties.there(whole));
+  settle(
+    () => page,
+    () => properties.block,
+  );
+  return (
+    <section
+      ref={whole}
+      class="panel"
+      classList={{ off: !properties.block.on, coming: loading(properties.block) }}
+      style={{ "--light": light(properties.block.kind) }}
+      aria-label={called(properties.block)}
+    >
+      <Look block={properties.block} />
+      <Named block={properties.block} />
+      <div class="sound" ref={page}>
+        <Sound block={properties.block} />
+      </div>
+    </section>
+  );
+}
+
+/** One block, on the whole page: its sound in large controls, and the rest of the chain at the thumb. */
+export function Editor(properties: { block: Block; close: () => void; choose: (id: number) => void }) {
+  let page!: HTMLElement;
+  let strip!: HTMLDivElement;
+  settle(
+    () => page,
+    () => properties.block,
+  );
+  createEffect(
+    on(
+      () => properties.block.id,
+      (id, before) => {
+        const mine = strip.children[chain.findIndex((block) => block.id === id)] as HTMLElement | undefined;
+        const left = (mine?.offsetLeft ?? 0) - strip.offsetLeft + ((mine?.offsetWidth ?? 0) - strip.clientWidth) / 2;
+        strip.scrollTo({ left, behavior: before ? "smooth" : "instant" });
+      },
+    ),
+  );
+  const line = createMemo(() => fitting(chain.map(face), 42, 46, 48));
+  return (
+    <PageOver
+      class={`editor ${properties.block.on ? "" : "off"}`}
+      style={{ "--light": light(properties.block.kind) }}
+      title={called(properties.block)}
+      back={() => properties.close()}
+      to="the board"
+      end={
+        <button
+          type="button"
+          class="tool"
+          aria-label="More"
+          onClick={() =>
+            ask(
+              called(properties.block),
+              [
+                { label: "Duplicate", icon: "copy", run: () => duplicate(properties.block) },
+                ...moreMenu(properties.block),
+              ],
+              about(properties.block)?.about,
+            )
+          }
+        >
+          <Icon name="more" />
+        </button>
+      }
+      page={(main) => {
+        page = main;
+      }}
+      foot={
+        <footer>
+          <div class="neighbors" ref={strip} style={{ "--cable": `${line().cable}px`, "--high": `${line().high}px` }}>
+            <For each={chain}>
+              {(block, place) => (
+                <button
+                  type="button"
+                  class="outlined"
+                  aria-label={called(block)}
+                  aria-current={block.id === properties.block.id}
+                  style={{
+                    "--down": `${line().pieces[place()]?.down ?? 0}px`,
+                    "--tall": `${line().pieces[place()]?.high ?? 0}px`,
+                  }}
+                  onClick={() => properties.choose(block.id)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    const at = event.currentTarget.getBoundingClientRect();
+                    ask(called(block), blockMenu(block), undefined, { at });
+                  }}
+                >
+                  <Look block={block} />
+                </button>
+              )}
+            </For>
+          </div>
+        </footer>
+      }
+    >
+      <Show when={rigState()} fallback={<Away />}>
+        <div class="portrait" classList={{ coming: loading(properties.block) }}>
+          <Look block={properties.block} />
+          <Named block={properties.block} removed={properties.close} />
+          <Show when={soundState()?.bypass}>
+            <Bypassed />
+          </Show>
+        </div>
+        <Sound block={properties.block} />
+      </Show>
+    </PageOver>
   );
 }
 
@@ -322,11 +394,41 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     return rest.length ? [...filled, rest] : filled;
   }, []);
 
-  const [broad, setBroad] = createSignal(upright.matches);
-  const measure = () => setBroad(upright.matches);
-  upright.addEventListener("change", measure);
-  onCleanup(() => upright.removeEventListener("change", measure));
-  /** Where each stands: how much of a row it takes, in twelfths, and whether it has no other beside it. */
+  const machine = microphone || loop || curve || faders.length > 0;
+  const [room, setRoom] = createSignal(0);
+  onMount(() => {
+    const page = all.parentElement as HTMLElement;
+    const watch = new ResizeObserver(() => setRoom(page.clientWidth));
+    watch.observe(page);
+    onCleanup(() => watch.disconnect());
+  });
+  /** Whether what it has besides knobs stands beside them. */
+  const split = () => roomy() && machine && room() > 700;
+  /** How many knobs a row has room for. */
+  const most = () => (roomy() ? limit(Math.floor((room() / (split() ? 2 : 1) + 8) / 140), 3, 8) : 3);
+  /** How many columns the rows of knobs have in common, whether they have one more or less. */
+  const columns = createMemo(() => {
+    const counts = groups().map((names) => names.filter((name) => !wide(name)).length);
+    const common = (one: number, other: number) => {
+      const [high, low] = [Math.max(one, other), Math.min(one, other)];
+      return Array.from({ length: low }, (_, index) => high * (index + 1)).find((sum) => sum % low === 0) ?? high;
+    };
+    return counts.filter(Boolean).reduce((sum, count) => {
+      const lines = Math.ceil(count / most());
+      const least = Math.floor(count / lines);
+      return common(sum, count % lines ? common(least, least + 1) : least);
+    }, 12);
+  });
+  /** How many the fullest row has. One that takes a whole row wants some room. */
+  const full = () =>
+    Math.max(
+      kind.files ? 3 : 2,
+      ...groups().map((names) => {
+        const count = names.filter((name) => !wide(name)).length;
+        return Math.ceil(count / Math.ceil(count / most()) || 0);
+      }),
+    );
+  /** Where each stands: how many of the columns it takes, and whether it has no other beside it. */
   const spots = createMemo(
     () =>
       new Map(
@@ -336,11 +438,11 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
           const rows = names.filter(wide);
           const top = rows.filter((name) => names.indexOf(name) < first);
           // the lines are as full as each other, so that no place is empty
-          const lines = Math.ceil(cells.length / (broad() ? 4 : 3));
+          const lines = Math.ceil(cells.length / most());
           const [least, more] = [Math.floor(cells.length / lines), cells.length % lines];
-          const across = (place: number) => 12 / (place < more * (least + 1) ? least + 1 : least);
+          const across = (place: number) => columns() / (place < more * (least + 1) ? least + 1 : least);
           const alone = cells.length === 1;
-          const row = (name: string) => [name, { span: 12, alone: true }] as const;
+          const row = (name: string) => [name, { span: columns(), alone: true }] as const;
           return [
             ...top.map(row),
             ...cells.map((name, place) => [name, { span: across(place), alone }] as const),
@@ -369,57 +471,63 @@ function Controls(properties: { block: Block; kind: Kind; list: () => void }) {
     );
   };
   return (
-    <div class="controls" ref={all}>
+    <div class="controls" classList={{ split: split() }} style={{ "--columns": columns(), "--full": full() }} ref={all}>
       <Show when={kind.files}>
         <Tone block={properties.block} list={() => properties.list()} />
       </Show>
-      <Show when={microphone}>
-        <Microphone
-          hold={hold}
-          pair={pair}
-          second={other()}
-          choose={setSecond}
-          dome={domed.includes(Math.round(value(properties.block, index(parameters.speakers))))}
-        />
-      </Show>
-      <Show when={loop}>
-        <Loop hold={hold(parameters.loop)} block={id} slow={value(properties.block, index(parameters.speed)) > 0.5} />
-      </Show>
-      <Show when={kind.name === graphicEqualizer}>
-        <Sliders />
-      </Show>
-      <Show when={curve}>
-        <Curve hold={hold} band={band()} choose={setBand} />
-        <div class="bands">
-          <For each={bands}>
-            {({ frequency }, index) => (
-              <button type="button" class="option" aria-pressed={band() === index()} onClick={() => setBand(index())}>
-                {hold(frequency).range.title}
-              </button>
+      <div class="machine">
+        <Show when={microphone}>
+          <Microphone
+            hold={hold}
+            pair={pair}
+            second={other()}
+            choose={setSecond}
+            dome={domed.includes(Math.round(value(properties.block, index(parameters.speakers))))}
+          />
+        </Show>
+        <Show when={loop}>
+          <Loop hold={hold(parameters.loop)} block={id} slow={value(properties.block, index(parameters.speed)) > 0.5} />
+        </Show>
+        <Show when={kind.name === graphicEqualizer}>
+          <Sliders />
+        </Show>
+        <Show when={curve}>
+          <Curve hold={hold} band={band()} choose={setBand} />
+          <div class="bands">
+            <For each={bands}>
+              {({ frequency }, index) => (
+                <button type="button" class="option" aria-pressed={band() === index()} onClick={() => setBand(index())}>
+                  {hold(frequency).range.title}
+                </button>
+              )}
+            </For>
+          </div>
+          <For each={ofBand()}>
+            {({ title, name }) => (
+              <div class="slot" style={{ "grid-column": `span ${columns() / ofBand().length}` }}>
+                <Knob hold={hold(name)} title={title} />
+              </div>
             )}
           </For>
-        </div>
-        <For each={ofBand()}>
-          {({ title, name }) => (
-            <div class="slot" style={{ "grid-column": `span ${12 / ofBand().length}` }}>
-              <Knob hold={hold(name)} title={title} />
+        </Show>
+      </div>
+      <div class="knobs">
+        <For each={[...spots().keys()]}>
+          {(name) => (
+            <div
+              class="slot"
+              classList={{ idle: !works().includes(name) }}
+              style={{ "grid-column": `span ${spots().get(name)?.span}` }}
+            >
+              <Control name={name} />
             </div>
           )}
         </For>
-      </Show>
-      <For each={[...spots().keys()]}>
-        {(name) => (
-          <div
-            class="slot"
-            classList={{ idle: !works().includes(name) }}
-            style={{ "grid-column": `span ${spots().get(name)?.span}` }}
-          >
-            <Control name={name} />
-          </div>
-        )}
-      </For>
+      </div>
       <Show when={faders.length && kind.name !== graphicEqualizer}>
-        <Sliders />
+        <div class="machine">
+          <Sliders />
+        </div>
       </Show>
     </div>
   );

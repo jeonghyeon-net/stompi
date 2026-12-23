@@ -7,12 +7,13 @@ import {
   For,
   type JSX,
   on,
+  onMount,
   Show,
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Gear } from "./gear";
 import { Icon } from "./icons";
-import { bound, Sheet } from "./layers";
+import { bound, Sheet, stand } from "./layers";
 import { rigState, unknown } from "./state";
 
 /** A line of a list. What is in it opens something, and what stands after that does more. */
@@ -54,21 +55,67 @@ export type Action = {
   danger?: boolean;
   icon?: string;
 };
-type Question = { title: string; text?: string; actions: Action[]; name?: string; here?: boolean; of?: () => unknown };
+type Question = { title: string; text?: string; actions: Action[]; name?: string; of?: () => unknown } & Asking;
+/** Whether it is about nothing in the pedal, and where the menu of something stands, if it is one. */
+type Asking = { here?: boolean; at?: DOMRect };
 const [question, setQuestion] = createSignal<Question>();
 export const forget = () => void setQuestion();
 
-/** Asks what to do, in a sheet. What is here does not need the pedal. */
-export const ask = (title: string, actions: Action[], text?: string, here?: boolean) =>
-  void setQuestion({ title, text, actions, here });
+/** Asks what to do. */
+export const ask = (title: string, actions: Action[], text?: string, asking: Asking = {}) =>
+  void setQuestion({ title, text, actions, ...asking });
 
 /** Asks the same, until what it is about changes. */
-export const askOf = (of: () => unknown, title: string, actions: Action[], text?: string) =>
-  void setQuestion({ title, text, actions, of });
+export const askOf = (of: () => unknown, title: string, actions: Action[], text?: string, asking: Asking = {}) =>
+  void setQuestion({ title, text, actions, of, ...asking });
 
 /** Asks for a name, in a sheet that stays until the pedal has it. */
 export const name = (title: string, value: string, label: string, run: (name: string) => Promise<boolean>) =>
   void setQuestion({ title, name: value, actions: [{ label, run }] });
+
+const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
+/** What can be done, one below the other. The arrows of a keyboard go from one to the next. */
+const Actions = (properties: { of: Action[]; choose?: (action: Action) => void }) => (
+  // biome-ignore lint/a11y/noStaticElementInteractions: the buttons in it are what is pressed
+  <div
+    class="box"
+    onKeyDown={(event) => {
+      const by = steps[event.key];
+      if (!by) return;
+      event.preventDefault();
+      const all = [...event.currentTarget.querySelectorAll("button")];
+      const now = all.indexOf(document.activeElement as HTMLButtonElement);
+      all.at((now + by) % all.length)?.focus();
+    }}
+  >
+    <For each={properties.of}>
+      {(action) => (
+        <Row
+          picture={action.icon && <Icon name={action.icon} />}
+          title={action.label}
+          danger={action.danger}
+          open={() => properties.choose?.(action)}
+        />
+      )}
+    </For>
+  </div>
+);
+
+/** The menu of something that a finger still holds: it looks like the one that comes when the finger lets go. */
+export function Menu(properties: { title: string; actions: Action[]; at: DOMRect }) {
+  let panel!: HTMLDivElement;
+  onMount(() => stand(panel, () => properties.at));
+  return (
+    <div class="scrim menu small held" inert>
+      <div class="sheet" ref={panel}>
+        <div class="top">
+          <h2>{bound(properties.title)}</h2>
+        </div>
+        <Actions of={properties.actions} />
+      </div>
+    </div>
+  );
+}
 
 export function Questions() {
   const [text, setText] = createSignal("");
@@ -95,26 +142,13 @@ export function Questions() {
         );
         const typed = asked.name !== undefined;
         return (
-          <PedalSheet title={asked.title} close={forget} here={asked.here}>
+          <PedalSheet title={asked.title} close={forget} here={asked.here} at={asked.at}>
             <Show when={asked.text}>
               <p class="dim">{asked.text}</p>
             </Show>
             <Show
               when={typed || asked.actions.length === 1}
-              fallback={
-                <div class="box">
-                  <For each={asked.actions}>
-                    {(action) => (
-                      <Row
-                        picture={action.icon && <Icon name={action.icon} />}
-                        title={action.label}
-                        danger={action.danger}
-                        open={() => choose(asked, action)}
-                      />
-                    )}
-                  </For>
-                </div>
-              }
+              fallback={<Actions of={asked.actions} choose={(action) => choose(asked, action)} />}
             >
               <form
                 class="ask"
@@ -264,7 +298,13 @@ export function PedalSheet(properties: ComponentProps<typeof Sheet> & { here?: b
   const there = () => properties.here || !!rigState();
   const met = createMemo((before) => before || there(), false);
   return (
-    <Sheet title={properties.title} close={properties.close} full={properties.full && there()}>
+    <Sheet
+      title={properties.title}
+      close={properties.close}
+      full={properties.full && there()}
+      side={properties.side}
+      at={properties.at}
+    >
       <Show when={met()}>
         <div class="inside" hidden={!there()}>
           {properties.children}

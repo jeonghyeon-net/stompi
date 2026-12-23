@@ -218,24 +218,59 @@ export function Gear(properties: Face & { value?: (name: string) => number | und
   );
 }
 
+/**
+ * Hangs gear on a cable that is one straight line: each by its jacks, or by its middle where its picture shows none. It
+ * is as high as tall, or as wide as wide, and tells how far below the top each begins and where the cable goes.
+ */
+export function hang(gear: Face[], wide: number, tall: number) {
+  const all = gear.map((face) => {
+    const { width, height, jack = height / 2 } = front(face);
+    const high = Math.min(tall, (wide * height) / width);
+    return { high, over: (high * jack) / height };
+  });
+  const cable = Math.max(0, ...all.map(({ over }) => over));
+  const under = Math.max(0, ...all.map(({ high, over }) => high - over));
+  return { cable, high: cable + under, pieces: all.map(({ high, over }) => ({ high, down: cable - over })) };
+}
+
+/** The same, as large as a height lets it be. */
+export function fitting(gear: Face[], wide: number, tall: number, room: number) {
+  let line = hang(gear, wide, tall);
+  for (let tries = 0; tries < 12 && line.high > room + 0.5; tries++) {
+    tall *= room / line.high;
+    line = hang(gear, wide, tall);
+  }
+  return line;
+}
+
 const widest = 1.5; // times its height, in a row
 
-/** The gear of a chain in a row, all as high, on a cable that glows for the one that plays. */
+/** The gear of a chain in a row, on the cable. It is lit for the one that plays. */
 export function Strip(properties: { gear: Face[]; lit?: boolean }) {
-  const wide = () =>
-    properties.gear.reduce((sum, face) => {
-      const { width, height } = front(face);
-      return sum + Math.min(widest, width / height);
-    }, 0);
+  const line = createMemo(() => hang(properties.gear, widest, 1));
+  const ratio = (face: Face) => {
+    const { width, height } = front(face);
+    return width / height;
+  };
+  const wide = () => properties.gear.reduce((sum, face) => sum + Math.min(widest, ratio(face)), 0);
   return (
     <div
       class="strip"
       aria-hidden="true"
       classList={{ lit: properties.lit, bare: !properties.gear.length }}
-      style={{ "--wide": wide(), "--gaps": properties.gear.length - 1, "--widest": widest }}
+      style={{
+        "--wide": wide(),
+        "--gaps": properties.gear.length - 1,
+        "--share": line().high || 1,
+        "--cable": line().cable,
+      }}
     >
       <For each={properties.gear} fallback={<small>Nothing on it</small>}>
-        {(face) => <Gear {...face} />}
+        {(face, place) => (
+          <span class="hung" style={{ "--down": line().pieces[place()].down, "--part": line().pieces[place()].high }}>
+            <Gear {...face} />
+          </span>
+        )}
       </For>
     </div>
   );

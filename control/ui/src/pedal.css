@@ -13,9 +13,47 @@
   }
 }
 
+.unit {
+  display: contents;
+}
+
+/* The pedal, and beside it what it says */
 @media (width >= 700px) {
+  .pedal > main {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 16px 32px;
+    width: 100%;
+    max-width: 1080px;
+  }
+
+  .unit {
+    grid-row: span 2;
+    display: grid;
+    align-content: start;
+    gap: 12px;
+  }
+
+  .pedal .credit {
+    grid-column: 1 / -1;
+    align-self: end;
+  }
+
   .device {
+    width: 100%;
     max-height: 320px;
+    margin: 0 auto;
+  }
+
+  .alone > main {
+    grid-template: 1fr auto / 1fr;
+    max-width: none;
+  }
+
+  .alone .unit {
+    grid-row: auto;
+    align-content: center;
   }
 }
 

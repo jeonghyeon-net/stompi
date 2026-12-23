@@ -27,13 +27,14 @@ export const Name = (properties: { who: Creator }) => (
   </>
 );
 /** Somebody in a list, and the way to what they made. */
-export const Who = (properties: { who: Creator; line: string }) => (
+export const Who = (properties: { who: Creator; line: string; first?: boolean; current?: boolean }) => (
   <Row
     picture={<Face of={properties.who.avatar_url} />}
     title={<Name who={properties.who} />}
     lines={[properties.line]}
     end={<Icon name="next" />}
-    open={() => showCreator(properties.who)}
+    current={properties.current}
+    open={() => showCreator(properties.who, properties.first)}
   />
 );
 
@@ -110,7 +111,7 @@ function Signing() {
       <Show when={problem()}>
         <Failed text={problem()} again={ask} />
       </Show>
-      <Show when={!problem() && code()} fallback={!problem() && <div class="spinner" />}>
+      <Show when={!problem() && code()} fallback={!problem() && <p class="waiting">Loading…</p>}>
         {(code) => (
           <>
             <p class="dim">Open TONE3000 in the browser and check that it shows this code. Then come back here.</p>
@@ -133,7 +134,7 @@ function Account() {
       <Show
         when={!user.error && user()}
         fallback={
-          <Show when={user.error} fallback={<div class="spinner" />}>
+          <Show when={user.error} fallback={<p class="waiting">Loading…</p>}>
             <Failed text={user.error.message} again={refetch} />
           </Show>
         }
@@ -145,7 +146,7 @@ function Account() {
         class="wide danger"
         onClick={() => {
           setAccount(false);
-          ask("Sign out of TONE3000?", [{ label: "Sign out", danger: true, run: signOut }], undefined, true);
+          ask("Sign out of TONE3000?", [{ label: "Sign out", danger: true, run: signOut }], undefined, { here: true });
         }}
       >
         Sign out

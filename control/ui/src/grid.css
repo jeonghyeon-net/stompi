@@ -41,6 +41,22 @@
   flex: none;
   width: calc(100% - 8px);
   height: var(--tall);
+  margin-top: var(--down); /* so that its jacks are on the cable */
+}
+
+/* As far as the longest gear of the row reaches */
+.rest {
+  flex: none;
+  height: var(--rest);
+}
+
+/* The one that is set below the board */
+.tile[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  inset: -4px 1px 2px;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius);
 }
 
 .tile > .short,
@@ -82,17 +98,33 @@
   transition: none;
 }
 
-.tile.loose .gear {
-  filter: drop-shadow(0 14px 14px #000a);
-}
-
-.tile.loose .gear.off {
-  filter: grayscale(0.8) brightness(0.5) drop-shadow(0 14px 14px #000a);
-}
-
 /* It would lie on the names below. */
-.tile.loose .short {
+.tile.loose :is(.short, .lamp) {
   opacity: 0;
+}
+
+/* Where a block goes to be removed: all below the chain, over the buttons */
+.bin {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 4;
+  height: var(--dock);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 2px dashed var(--track);
+  border-radius: var(--bend);
+  background: var(--bar);
+  color: var(--soft);
+  font-size: var(--strong);
+  font-weight: 600;
+}
+
+.bin.over {
+  border-color: var(--danger);
+  background: #351a19;
+  color: var(--danger);
 }
 
 /* On its way, while the pedal takes its time. */
@@ -107,15 +139,12 @@
   height: 7px;
   border-radius: 50%;
   background: var(--on);
-  box-shadow: 0 0 6px rgb(123 226 123 / 0.7);
 }
 
 :is(.tile.off .lamp, .lamp.out) {
   background: var(--lamp-off);
-  box-shadow: none;
 }
 
-/* Above the shadow of the gear */
 .tile > .lamp {
   position: relative;
   flex: none;

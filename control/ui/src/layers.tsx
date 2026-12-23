@@ -1,6 +1,7 @@
-import { createSignal, type JSX, onCleanup, onMount } from "solid-js";
+import { createEffect, createSignal, type JSX, onCleanup, onMount, untrack } from "solid-js";
 import { Icon } from "./icons";
 import { hush } from "./state";
+import { limit } from "./turn";
 
 export type Tab = "board" | "presets" | "tones" | "pedal";
 export const [tab, setTab] = createSignal<Tab>("board");
@@ -8,6 +9,16 @@ export const [tuning, setTuning] = createSignal(false);
 export const [live, setLive] = createSignal(false); // the blocks are foot switches
 /** The networks are asked for, and who waits to know whether the pedal is in one. */
 export const [joining, setJoining] = createSignal<{ done?: (joined: boolean) => void }>();
+
+const matches = (query: string) => {
+  const media = matchMedia(query);
+  const [now, set] = createSignal(media.matches);
+  media.addEventListener("change", () => set(media.matches));
+  return now;
+};
+/** Room for the board and more beside it, and for the presets beside both: the same numbers as in the styles. */
+export const wide = matches("(width >= 700px)");
+export const broad = matches("(width >= 1200px)");
 
 type Layer = { close: () => void; element?: () => HTMLElement };
 const layers: Layer[] = [];
@@ -25,6 +36,9 @@ function cover() {
         covered.add(other);
       }
 }
+
+/** Whether something lies over the pages. */
+export const covering = () => layers.length > 0;
 
 let resting = 0;
 /** What was under a page gets no taps for a moment: a second tap was still meant for that page. */
@@ -84,13 +98,50 @@ export function farewell(gone: () => HTMLElement) {
   });
 }
 
+/** What was pressed last, and where it is: a small panel opens beside it. */
+let pressed: { element: Element; box: DOMRect } | undefined;
+const press = ({ target }: Event) => {
+  const element = target instanceof Element && target.closest("button, a, label, [role=slider]");
+  pressed = element ? { element, box: element.getBoundingClientRect() } : undefined;
+};
+addEventListener("pointerdown", press, true);
+addEventListener("keydown", press, true);
+
+const margin = 12;
+/** Keeps a panel beside a place on the screen: under it, over it, or next to it. */
+export function stand(panel: HTMLElement, at: () => DOMRect | undefined) {
+  const put = () => {
+    const [box, width, height] = [at(), panel.offsetWidth, panel.offsetHeight];
+    const [right, bottom] = [innerWidth - width - margin, innerHeight - height - margin];
+    let [left, top] = [right / 2, bottom / 2];
+    if (box?.width === 0)
+      [left, top] = [box.left, box.top]; // a mouse
+    else if (box) {
+      const [under, over] = [box.bottom + 8, box.top - 8 - height];
+      left = box.left + (box.width - width) / 2;
+      top = under <= bottom ? under : over;
+      if (top < margin) {
+        left = box.right + 8 <= right ? box.right + 8 : box.left - 8 - width;
+        top = box.top;
+      }
+    }
+    panel.style.left = `${limit(left, margin, Math.max(margin, right))}px`;
+    panel.style.top = `${limit(top, margin, Math.max(margin, bottom))}px`;
+  };
+  put();
+  const watch = new ResizeObserver(put);
+  watch.observe(panel);
+  watch.observe(document.body);
+  onCleanup(() => watch.disconnect());
+}
+
 /** A name begins no line with a dash, and none begins with the number of a model. */
 export const bound = <Text,>(text: Text) =>
   typeof text === "string" ? text.replaceAll(" - ", "\u00a0- ").replace(/\b-(?=\d)/g, "\u2060-\u2060") : text;
 
 /**
- * A page over the others: the way back, its name once the large one is under the bar, and what else can be done. The
- * large one has the class headline.
+ * A page over the others, or beside them where there is room: the way back, its name once the large one is under the
+ * bar, and what else can be done. The large one has the class headline.
  */
 export function PageOver(properties: {
   title: string;
@@ -98,6 +149,7 @@ export function PageOver(properties: {
   style?: JSX.CSSProperties;
   back: () => void;
   to?: string; // where back leads
+  last?: boolean; // the only one, which back closes
   end?: JSX.Element; // of the bar
   page?: (page: HTMLElement) => void;
   foot?: JSX.Element;
@@ -107,11 +159,10 @@ export function PageOver(properties: {
   const [past, setPast] = createSignal(false); // and is wholly behind it
   let whole!: HTMLElement;
   let bar!: HTMLElement;
-  layer(
-    () => properties.back(),
-    () => whole,
-  );
-  farewell(() => whole);
+  const beside = untrack(wide);
+  layer(() => properties.back(), beside ? undefined : () => whole);
+  if (!beside) farewell(() => whole);
+  const closes = () => wide() && properties.last;
   return (
     <section
       class={`page over opened ${properties.class}`}
@@ -125,10 +176,10 @@ export function PageOver(properties: {
         <button
           type="button"
           class="tool"
-          aria-label={properties.to ? `Back to ${properties.to}` : "Back"}
+          aria-label={closes() ? "Close" : properties.to ? `Back to ${properties.to}` : "Back"}
           onClick={() => properties.back()}
         >
-          <Icon name="back" />
+          <Icon name={closes() ? "close" : "back"} />
         </button>
         <span class="title short">{bound(properties.title)}</span>
         {properties.end}
@@ -149,13 +200,32 @@ export function PageOver(properties: {
   );
 }
 
-/** A panel from below: pull it down to close it. */
-export function Sheet(properties: { title: string; close: () => void; children: JSX.Element; full?: boolean }) {
+/**
+ * A panel from below: pull it down to close it. Where there is room, a long one stands at the right edge, and a short
+ * one beside what opened it. With a place of its own it is a menu on every screen.
+ */
+export function Sheet(properties: {
+  title: string;
+  close: () => void;
+  children: JSX.Element;
+  full?: boolean;
+  side?: boolean; // at the right edge, though it may be short
+  at?: DOMRect;
+}) {
   const [pulled, setPulled] = createSignal(0);
   let whole!: HTMLDivElement;
   let panel!: HTMLDivElement;
   let start: number | undefined;
+  const from = pressed;
+  const place = () => {
+    if (properties.at || !from?.element.isConnected) return properties.at ?? from?.box;
+    return from.element.getBoundingClientRect();
+  };
+  const small = () => !!properties.at || (wide() && !properties.full && !properties.side);
   const leave = () => properties.close();
+  const opened = performance.now();
+  /** Not with what is left of the press that opened it, nor with the second of two clicks. */
+  const once = (event: MouseEvent) => event.detail < 2 && event.timeStamp - opened > 40 && leave();
   hush(); // it would lie on the title
   const end = () => {
     start = undefined;
@@ -168,9 +238,23 @@ export function Sheet(properties: { title: string; close: () => void; children: 
     () => panel,
   );
   farewell(() => whole);
+  createEffect(() => {
+    if (small()) stand(panel, place);
+    else panel.style.left = panel.style.top = "";
+  });
   return (
-    <div class="scrim" ref={whole}>
-      <button type="button" class="back" tabindex="-1" aria-label="Close" onClick={leave} />
+    <div class="scrim" classList={{ menu: !!properties.at, small: small(), side: wide() && !small() }} ref={whole}>
+      <button
+        type="button"
+        class="back"
+        tabindex="-1"
+        aria-label="Close"
+        onClick={once}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          leave();
+        }}
+      />
       <div
         ref={panel}
         class="sheet"
@@ -184,6 +268,7 @@ export function Sheet(properties: { title: string; close: () => void; children: 
         <div
           class="top"
           onPointerDown={(event) => {
+            if (wide() || properties.at) return;
             start = event.clientY;
             if (!(event.target as Element).closest("button")) event.currentTarget.setPointerCapture(event.pointerId);
           }}

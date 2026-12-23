@@ -236,6 +236,36 @@ export const keys =
     event.preventDefault();
   };
 
+let wheel: { over?: Element | null; time: number } = { time: 0 };
+addEventListener(
+  "wheel",
+  ({ target, timeStamp }) => {
+    const goes = timeStamp - wheel.time < 250; // it still belongs to what it began over
+    wheel = {
+      over: goes ? wheel.over : target instanceof Element ? target.closest("[role=slider]") : undefined,
+      time: timeStamp,
+    };
+  },
+  { capture: true, passive: true },
+);
+/** Turns something with the wheel of a mouse. One that began to scroll the page goes on to do that. */
+export function wheeling(hold: Hold) {
+  let sum = 0;
+  return {
+    passive: false,
+    handleEvent: (event: Event) => {
+      if (!(event instanceof WheelEvent) || wheel.over !== event.currentTarget || event.ctrlKey) return;
+      event.preventDefault();
+      const by = -(event.deltaY || event.deltaX) * (event.deltaMode ? 30 : 1); // up is more
+      if (!hold.next) return move(hold, by / (event.shiftKey ? 20000 : 4000));
+      sum += by;
+      if (Math.abs(sum) < 60) return;
+      hold.next(sum);
+      sum = 0;
+    },
+  };
+}
+
 type Touch = PointerEvent & { currentTarget: HTMLElement };
 /** Where a finger is in a field, in points of the screen, and how large that is. */
 export type Finger = { x: number; y: number; width: number; height: number };
@@ -289,7 +319,8 @@ const travel = 220; // points of a drag that turn a knob all the way
 /**
  * Makes an element a slider, or a knob: drag it, slowly for fine steps, or tap it to set it precisely. A slider
  * turns sideways, and a drag up or down scrolls the page. A knob turns up and to the right, but only sideways from
- * beside its drawing. A touch alone changes nothing.
+ * beside its drawing. A touch alone changes nothing. With a mouse the wheel turns it too, a click only chooses it, for
+ * the wheel and the keys, and two clicks set it precisely: but one opens a list.
  */
 export function slide(hold: Hold, round = false) {
   const range = hold.range;
@@ -335,7 +366,8 @@ export function slide(hold: Hold, round = false) {
     state = "";
   };
   const up = (event: Touch) => {
-    if (state === "touched") setAsked(hold.exact ?? hold);
+    const lists = !!(hold.exact ?? hold).range.choices.length;
+    if (state === "touched" && (event.pointerType !== "mouse" || lists)) setAsked(hold.exact ?? hold);
     leave(event);
   };
   // the page took the touch, to scroll
@@ -350,6 +382,8 @@ export function slide(hold: Hold, round = false) {
     onPointerMove: drag,
     onPointerUp: up,
     onPointerCancel: cancel,
+    onDblClick: () => setAsked(hold.exact ?? hold),
     onKeyDown: keys(hold),
+    "on:wheel": wheeling(hold),
   };
 }

@@ -88,19 +88,21 @@ export function Pedal() {
     />
   );
   return (
-    <section class="page">
+    <section class="page pedal" classList={{ alone: !rigState() }}>
       <header>
         <h1>Pedal</h1>
       </header>
       <main>
-        <Device />
-        <div class="state">
-          <h2>{rigState() ? "StomPi" : away().title}</h2>
-          <Show when={rigState()} fallback={<p class="dim">{away().text}</p>}>
-            <p>
-              <i class="dot ok" /> Connected
-            </p>
-          </Show>
+        <div class="unit">
+          <Device />
+          <div class="state">
+            <h2>{rigState() ? "StomPi" : away().title}</h2>
+            <Show when={rigState()} fallback={<p class="dim">{away().text}</p>}>
+              <p>
+                <i class="dot ok" /> Connected
+              </p>
+            </Show>
+          </div>
         </div>
         <Show when={rigState()}>
           <dl class="numbers vitals">
@@ -218,7 +220,7 @@ function Networks(properties: { done?: (joined: boolean) => void }) {
   };
   const known = () => [...new Set([wifiState()?.name ?? "", ...networks()])].filter(Boolean);
   return (
-    <PedalSheet title={properties.done ? "The pedal needs Wi-Fi" : "Wi-Fi"} close={() => setJoining()}>
+    <PedalSheet title={properties.done ? "The pedal needs Wi-Fi" : "Wi-Fi"} close={() => setJoining()} side>
       <p class="dim">
         {properties.done
           ? "It gets the tone from the internet by itself, as soon as it is in a network."
@@ -330,8 +332,8 @@ function Log(properties: { report?: DebugReport; read: () => void }) {
   const text = () => properties.report?.log ?? "";
   const copy = async () => (await act(() => navigator.clipboard.writeText(text()))) && say("Copied.");
   return (
-    <PedalSheet title="Log" close={() => setSheet()} full={text().split("\n").length > 20}>
-      <Show when={properties.report} fallback={<div class="spinner" />}>
+    <PedalSheet title="Log" close={() => setSheet()} side full={text().split("\n").length > 20}>
+      <Show when={properties.report} fallback={<p class="waiting">Reading the log…</p>}>
         <pre class="log">{text() || "Nothing happened yet."}</pre>
         <div class="pair">
           <button type="button" class="wide" onClick={properties.read}>

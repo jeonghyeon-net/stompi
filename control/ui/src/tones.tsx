@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from
 import { Accounts, Me, short, Who } from "./account";
 import { chosen, Filters } from "./filters";
 import { Icon } from "./icons";
-import { setTab, tab } from "./layers";
+import { setTab, tab, wide } from "./layers";
 import { Saved } from "./library";
 import { Closed, Maker } from "./maker";
 import { Match } from "./match";
@@ -34,8 +34,18 @@ export function Tones() {
     setFiltering(false);
     setMatching(false);
   });
+  let list!: HTMLElement;
+  // the tone that was opened stays in sight while the list makes room for it
+  createEffect(
+    on(
+      () => trail()[0],
+      () =>
+        wide() && queueMicrotask(() => list.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest" })),
+      { defer: true },
+    ),
+  );
   return (
-    <section class="page tones" hidden={tab() !== "tones"}>
+    <section class="page tones" classList={{ both: wide() && trail().length > 0 }} hidden={tab() !== "tones"}>
       <header>
         <h1 class="ways">
           <button type="button" aria-pressed={store()} onClick={() => setStore(true)}>
@@ -53,7 +63,7 @@ export function Tones() {
           <Chip choose={() => setTab("board")}>Cancel</Chip>
         </div>
       </Show>
-      <main hidden={!store()}>
+      <main hidden={!store()} ref={list}>
         <Browse />
       </main>
       <Show when={!store()}>
@@ -187,7 +197,9 @@ function Browse() {
             foot={!signedIn() && <Closed />}
             icon={signedIn() && !chosen().length && !filter().query ? icons[feed()] : "search"}
           >
-            {(tone: Tone) => <Card tone={tone} open={() => open(tone.id, tone)} />}
+            {(tone: Tone) => (
+              <Card tone={tone} current={wide() && trail()[0] === tone.id} open={() => open(tone.id, tone, true)} />
+            )}
           </Pages>
         </Show>
       </Show>
@@ -219,11 +231,18 @@ const Creators = (properties: { named: string }) => (
       key={`${properties.named} ${creatorSort()}`}
       still={!store()}
       load={(page) => creators(properties.named, creatorSort(), page)}
-      class="long"
+      class="long rows"
       bone={<BoneRow />}
       empty={properties.named ? "Nobody has that name." : "There is nobody here yet."}
     >
-      {(who: Creator) => <Who who={who} line={`${who.tones_count} tones · ${short(who.downloads_count)} downloads`} />}
+      {(who: Creator) => (
+        <Who
+          who={who}
+          line={`${who.tones_count} tones · ${short(who.downloads_count)} downloads`}
+          first
+          current={wide() && trail()[0] === who}
+        />
+      )}
     </Pages>
   </>
 );

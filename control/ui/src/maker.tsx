@@ -6,7 +6,7 @@ import { Order, sorts } from "./order";
 import { Pages } from "./pages";
 import { Chosen, Failed, Missing } from "./parts";
 import { filter, nothing, toggle, unseen } from "./search";
-import { back, open, waiting } from "./store";
+import { back, open, trail, waiting } from "./store";
 import { Bone, Card } from "./tone";
 import { type Creator, reach, search, signedIn, silence, type Tone } from "./tone3000";
 
@@ -35,7 +35,7 @@ export function Maker(properties: { who: Creator }) {
     sort: "downloads-all-time",
   });
   return (
-    <PageOver class="maker" title={called(who)} back={back}>
+    <PageOver class="maker" title={called(who)} back={back} last={trail().length < 2}>
       <About who={who} />
       <Show when={signedIn()} fallback={<Closed />}>
         <Order of={ordered} now={wanted().sort} set={(sort) => setWanted({ ...wanted(), sort })} />

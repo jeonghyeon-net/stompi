@@ -96,12 +96,17 @@
   text-wrap: balance;
 }
 
-.editor .controls {
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+:is(.editor, .panel) .controls {
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   align-content: start;
 }
 
-.editor .controls > * {
+.machine,
+.knobs {
+  display: contents;
+}
+
+:is(.editor, .panel) :is(.controls, .machine, .knobs) > * {
   grid-column: 1 / -1;
 }
 
@@ -119,7 +124,7 @@
   visibility: hidden;
 }
 
-.editor.off .controls {
+.off .controls {
   opacity: 0.75;
 }
 
@@ -152,26 +157,36 @@
 .neighbors {
   display: flex;
   justify-content: safe center;
-  gap: 4px;
   padding: 0 var(--edge);
   overflow: auto hidden;
   scrollbar-width: none;
 }
 
+/* On one cable, as on the board */
 .neighbors button {
-  flex: none;
-  width: 52px;
+  position: relative;
+  flex: 1 0 56px;
+  max-width: 72px;
   height: var(--press);
   display: grid;
-  place-items: center;
+  justify-items: center;
+  align-content: start;
+  padding-top: calc((var(--press) - var(--high)) / 2 + var(--down));
   border-radius: var(--radius);
-  transition: background-color var(--quick);
+}
+
+.neighbors button::before {
+  content: "";
+  position: absolute;
+  inset: calc((var(--press) - var(--high)) / 2 + var(--cable) - 1px) 0 auto;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0.55;
 }
 
 .neighbors .gear {
   width: 42px;
-  height: 44px;
-  place-items: center;
+  height: var(--tall);
 }
 
 @media (width < 360px) {
@@ -180,33 +195,103 @@
   }
 }
 
-/* A tablet */
-@media (width >= 700px) {
-  .portrait {
-    --high: 41vh;
+/* Under the board: the picture and the name of a block, and all that sets it */
+.panel {
+  min-height: 0;
+  display: grid;
+  grid-template: "named" auto "sound" minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 0 var(--edge) var(--bottom);
+  border-top: 1px solid var(--line);
+  background: var(--bar);
+}
+
+.panel.coming .sound {
+  opacity: 0.4;
+}
+
+.panel > .gear {
+  display: none;
+}
+
+.panel .named {
+  gap: 8px;
+}
+
+.panel .name {
+  padding: 0 4px;
+}
+
+.panel .named .tool {
+  margin: 0;
+}
+
+.panel .sound {
+  grid-area: sound;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--edge));
+  padding: 0 var(--edge) 16px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.panel .controls {
+  max-width: 1400px;
+  margin-inline: auto;
+}
+
+/* Few knobs do not lie far from each other. */
+.panel .controls:not(.split) {
+  max-width: calc(var(--full) * 200px);
+}
+
+.panel .split {
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.split > :is(.machine, .knobs):not(:empty) {
+  grid-column: auto;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+}
+
+.panel .toneless {
+  max-width: 30rem;
+  margin: auto;
+}
+
+@container board (width >= 940px) {
+  .panel {
+    grid-template: "gear named" auto "gear sound" minmax(0, 1fr) / 200px minmax(0, 1fr);
+    column-gap: 24px;
+  }
+
+  .panel > .gear {
+    grid-area: gear;
+    display: grid;
+    place-items: center;
+    margin: 16px 0;
+  }
+
+  .panel .sound {
+    margin-left: 0;
+    padding-left: 0;
+  }
+
+  .panel .controls:not(.split) {
+    margin-inline: 0;
   }
 }
 
-/* On its side it has the gear beside what sets it. */
-@media (width >= 700px) and (orientation: landscape) {
-  .editor main {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-    gap: 24px;
-    padding-top: calc(var(--press) + var(--top));
+/* Words only where they fit */
+@container board (width < 720px) {
+  .panel .pill:not(.stomp) {
+    padding: 0 12px;
   }
 
-  .editor main > .missing {
-    grid-column: 1 / -1;
-  }
-
-  .editor main > .portrait {
-    position: sticky;
-    top: 0;
-  }
-
-  .portrait .front {
-    width: min(100cqw, calc(100cqh * var(--ratio)));
+  .panel .pill:not(.stomp) .icon {
+    display: none;
   }
 }

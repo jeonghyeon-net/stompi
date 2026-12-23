@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { Board, clearBoard } from "./board";
 import { Asked } from "./controls";
 import { Icon } from "./icons";
-import { farewell, live, setJoining, setTab, setTuning, type Tab, tab, tuning } from "./layers";
+import { broad, farewell, live, setJoining, setTab, setTuning, type Tab, tab, tuning, wide } from "./layers";
 import { forget, Missing, Questions } from "./parts";
 import { Network, Pedal } from "./pedal";
 import { Presets, Saving } from "./presets";
@@ -59,7 +59,11 @@ function clear() {
 const Safe = (properties: { page: Tab; children: JSX.Element }) => (
   <ErrorBoundary
     fallback={(problem, again) => (
-      <section class="page" hidden={tab() !== properties.page}>
+      <section
+        class="page"
+        classList={{ listing: properties.page === "presets" }}
+        hidden={properties.page === "tones" && tab() !== "tones"}
+      >
         <Missing icon="restart" title="This page stopped" text="The pedal plays on.">
           <button
             type="button"
@@ -101,17 +105,23 @@ const Over = (properties: { children: JSX.Element }) => (
   </ErrorBoundary>
 );
 
+const shows = (name: Tab) => tab() === name || (broad() && name === "board" && playing());
+/** Where there is room, the presets stand beside the board, and always so where there is more. */
+const playing = () => tab() === "board" || (wide() && tab() === "presets");
+const listed = () =>
+  wide() ? playing() && (broad() || tab() === "presets") && !live() && !!rigState() : tab() === "presets";
+
 const App = () => (
   <>
+    <Show when={listed()}>
+      <Safe page="presets">
+        <Presets />
+      </Safe>
+    </Show>
     <Switch>
-      <Match when={tab() === "board"}>
+      <Match when={playing()}>
         <Safe page="board">
           <Board />
-        </Safe>
-      </Match>
-      <Match when={tab() === "presets"}>
-        <Safe page="presets">
-          <Presets />
         </Safe>
       </Match>
       <Match when={tab() === "pedal"}>
@@ -125,9 +135,9 @@ const App = () => (
     </Safe>
     <Show when={!live()}>
       <nav>
-        <For each={tabs}>
+        <For each={tabs.filter(([name]) => name !== "presets" || !broad())}>
           {([name, title]) => (
-            <button type="button" aria-current={tab() === name ? "page" : undefined} onClick={() => setTab(name)}>
+            <button type="button" aria-current={shows(name) ? "page" : undefined} onClick={() => setTab(name)}>
               <Icon name={name} />
               {title}
               <Show when={name === "pedal" && !rigState()}>

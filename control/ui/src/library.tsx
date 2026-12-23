@@ -80,7 +80,7 @@ export function Saved() {
           {list(elsewhere())} {elsewhere().length > 1 ? "narrow" : "narrows"} only what you see under Explore.
         </p>
       </Show>
-      <div class="long">
+      <div class="long rows">
         <For
           each={shown()}
           fallback={
