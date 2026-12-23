@@ -14,7 +14,7 @@ func init() {
 			toneKnob(9000),
 			spreadKnob(0),
 			percentKnob("mix", "Mix", 0, 100),
-			{Name: "wait", Title: "Wait", Unit: "ms", Max: 500},
+			{Name: "wait", Title: "Wait", Unit: "ms", Max: 800},
 			percentKnob("human", "Human", 0, 0),
 		}})
 }
@@ -76,9 +76,9 @@ func (v *vibrato) ProcessStereo(left, right, knobs []float32, context *Context) 
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &v.sides[s]
 			at := phase + float32(s)*smoothed[5]/200
-			side.at.to(1+swing*(1+signal.Sine(at)), count)
+			side.at.to(3+swing*(1+signal.Sine(at)), count)
 			apart := smoothed[5] / 100
-			side.other.to(1+swing*(1-signal.Sine(at)), count)
+			side.other.to(3+swing*(1-signal.Sine(at)), count)
 			side.second.to(0.5*apart, count)
 			// the pitch is a quarter of a turn from the delay
 			flat := 0.5 + 0.5*signal.Sine(at+0.25)
@@ -88,9 +88,9 @@ func (v *vibrato) ProcessStereo(left, right, knobs []float32, context *Context) 
 			for i, dry := range samples {
 				side.line.Write(dry)
 				second := side.second.next()
-				y := (1 - second) * side.line.Read(side.at.next())
+				y := (1 - second) * side.line.ReadClean(side.at.next())
 				if second > 0 {
-					y += second * side.line.Read(side.other.next())
+					y += second * side.line.ReadClean(side.other.next())
 				}
 				// half of a sound and its allpass is its low pass
 				y = 0.5 * (y + side.low.Process(y, side.tone.next())) * side.level.next()

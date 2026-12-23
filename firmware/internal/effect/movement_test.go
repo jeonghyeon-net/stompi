@@ -87,7 +87,7 @@ func TestMovementBends(t *testing.T) {
 // A held note begins to sway when the knob says, and each note anew.
 func TestVibratoWaits(t *testing.T) {
 	kind := Find("vibrato")
-	for _, test := range []struct{ wait, still, full float32 }{{0, 0, 0}, {200, 0.2, 0.7}, {500, 0.45, 1.3}} {
+	for _, test := range []struct{ wait, still, full float32 }{{0, 0, 0}, {200, 0.2, 0.7}, {800, 0.7, 1.75}} {
 		vibrato, knobs := newVibrato(), kind.Defaults()
 		knobs[knob(t, kind, "wait")] = test.wait
 		note := strum(2, 220)

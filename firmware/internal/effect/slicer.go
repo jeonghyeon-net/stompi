@@ -82,6 +82,12 @@ func (z *slicer) ProcessStereo(left, right, knobs []float32, context *Context) {
 			depth := smoothed[4] / 100
 			side.gain.to((1+0.3*depth)*(1-depth*(1-side.edge[1])), count)
 			side.thin.to(0.007*smoothed[7]*depth*(1-side.edge[1]), count)
+			if smoothed[7] < 0.01 {
+				for i, v := range samples {
+					samples[i] = v * side.gain.next()
+				}
+				continue
+			}
 			for i, v := range samples {
 				_, high := side.low.Process(v)
 				samples[i] = v*side.gain.next() + high*side.thin.next()

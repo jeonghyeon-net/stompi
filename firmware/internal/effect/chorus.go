@@ -14,12 +14,12 @@ func init() {
 			sweepRate(0.05, 10, 1.4),
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 60),
-			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 4, Log: true},
+			{Name: "delay", Title: "Delay", Unit: "ms", Min: 1, Max: 30, Default: 5, Log: true},
 			toneKnob(12000),
 			lowCutKnob(25),
-			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 80},
+			{Name: "feedback", Title: "Feedback", Unit: "%", Min: -95, Max: 95, Default: 50},
 			spreadKnob(50),
-			percentKnob("mix", "Mix", 0, 65),
+			percentKnob("mix", "Mix", 0, 60),
 		}})
 }
 
@@ -61,34 +61,34 @@ func (c *chorus) ProcessStereo(left, right, knobs []float32, context *Context) {
 		delay := c.delay.span(knobs[3] * Rate / 1000)
 		// no more than a good semitone each way, however fast
 		depth := smoothed[2] / 100
-		swing := (depth + beyond(depth, 0.6)) * min(0.003*Rate, 0.006*Rate/c.oscillator.frequency.Value, 0.7*delay)
+		swing := depth * (0.3 + 1.7*depth) * min(0.003*Rate, 0.006*Rate/c.oscillator.frequency.Value, 0.7*delay)
 		dry, wet := equal(smoothed[8] / 100)
 		// voices that sway as one add up, and so does what is fed back
 		one := max(1-smoothed[7]/30, 0)
 		back := smoothed[6] / 125 * (1.1 + 0.15*one)
 		level := 1 - min(1.5*smoothed[8]/100, 1)*(1-0.85*float32(math.Sqrt(float64(1-back*back))))
-		dry, wet = level*dry, 1.2*level*wet*(1-0.15*one)
+		dry, wet = level*dry, level*wet*(1.1-0.17*one)
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &c.sides[s]
 			delay := delay * (1 + float32(s)*smoothed[7]/100)
 			turn := swing * signal.Sine(phase+float32(s)*smoothed[7]/200)
 			side.at[0].to(delay+turn, count)
 			// the farther they spread, the more the second voice goes its own way
-			second := swing * signal.Sine(phase+float32(s)*smoothed[7]/200+smoothed[7]/200)
+			second := swing * signal.Sine(phase+float32(s)*smoothed[7]/200+min(smoothed[7]/100, 0.5))
 			side.at[1].to(delay*(1+smoothed[7]/80)+second, count)
 			side.split[0].Tune(smoothed[5])
 			side.split[1].Tune(smoothed[5])
 			side.low.Tune(smoothed[4])
-			side.feedback.to(smoothed[6]/170, count) // the voices add up to twice the sound
+			side.feedback.to(smoothed[6]/200, count) // the voices add up to twice the sound
 			side.mix.to(dry, wet, count)
 			for i, v := range samples {
 				_, high := side.split[0].Process(v)
 				_, high = side.split[1].Process(high)
 				low := v - high
-				y, _ := side.low.Process(side.line.Read(side.at[0].next()) + 0.6*side.line.Read(side.at[1].next()))
+				y, _ := side.low.Process(side.line.Read(side.at[0].next()) + 0.9*side.line.Read(side.at[1].next()))
 				side.line.Write(high + side.feedback.next()*signal.Tanh(side.block.Process(y)))
 				_, sparkle := side.bright.Process(y)
-				samples[i] = low + side.mix.next(high, y+0.7*sparkle)
+				samples[i] = low + side.mix.next(high, y+0.3*sparkle)
 			}
 		}
 		left, right = left[count:], right[count:]

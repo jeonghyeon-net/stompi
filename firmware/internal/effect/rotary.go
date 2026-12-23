@@ -18,7 +18,7 @@ func init() {
 			{Name: "balance", Title: "Drum / horn", Unit: "%", Min: -100, Max: 100},
 			{Name: "distance", Title: "Distance", Unit: "cm", Min: 25, Max: 100, Default: 30, Log: true},
 			spreadKnob(35),
-			percentKnob("drive", "Drive", 0, 40),
+			percentKnob("drive", "Drive", 0, 15),
 		}})
 }
 
@@ -75,7 +75,7 @@ func (t *rotary) ProcessStereo(left, right, knobs []float32, _ *Context) {
 		smoothed := t.knobs.span(knobs)
 		frequency := [3]float32{smoothed[1], smoothed[2], 0}[choice(knobs[0], 3)]
 		push := smoothed[7] / 100
-		drive := signal.Gain(push * (48 - 14*push))
+		drive := signal.Gain(36 * float32(math.Pow(float64(push), 0.4)))
 		level := 1.18 * makeup(drive)
 		for i := range t.rotors {
 			rotor := &t.rotors[i]

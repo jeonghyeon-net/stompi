@@ -40,6 +40,19 @@ func (d *Delay) Read(frames float32) float32 {
 	return ((c3*part+c2)*part+c1)*part + y1
 }
 
+// ReadClean is Read by a curve through six frames, for a sound that is heard on its own,
+// with images 10 to 20 dB below those of Read. It reads 3 frames ago or more.
+func (d *Delay) ReadClean(frames float32) float32 {
+	frames = min(max(frames, 3), float32(d.mask-4))
+	whole := int(frames)
+	part := frames - float32(whole)
+	at := func(frame int) float32 { return d.buffer[(d.at-whole-frame)&d.mask] }
+	a, b, c := part+2, part+1, part-1
+	e, f := part-2, part-3
+	near, far := a*b*part, c*e*f
+	return part*far*(a*at(-1)/24-b*at(-2)/120) + a*b*e*f*(part*at(1)-c*at(0))/12 + near*c*(e*at(3)/120-f*at(2)/24)
+}
+
 // Follow takes the past of another line of the same length.
 func (d *Delay) Follow(other *Delay) {
 	copy(d.buffer, other.buffer)

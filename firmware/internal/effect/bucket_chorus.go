@@ -11,8 +11,8 @@ func init() {
 			sweepSync,
 			percentKnob("depth", "Depth", 0, 70),
 			switchKnob("mode", "Mode", 0, "chorus", "vibrato"),
-			{Name: "drive", Title: "Preamp", Unit: "dB", Max: 30, Default: 18},
-			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 800, Max: 12000, Default: 1000, Log: true},
+			{Name: "drive", Title: "Preamp", Unit: "dB", Max: 30, Default: 11},
+			{Name: "tone", Title: "Tone", Unit: "Hz", Min: 800, Max: 12000, Default: 1800, Log: true},
 			spreadKnob(15).with("mode", 0),
 		}})
 }
@@ -71,12 +71,12 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &c.sides[s]
 			spread := smoothed[6] / 100 * (1 - smoothed[3])
-			side.at.to(delay*(1+spread*(1.5*float32(s)-0.65)), count)
+			side.at.to(delay*(1+spread*(1.2*float32(s)-0.35)), count)
 			side.in.Tune(tone, 0.6)
 			side.out.Tune(1.3*tone, 0.8)
 			side.preamp.to(drive, makeup(drive), count)
-			voice := 0.9 + spread*(0.8-3.1*float32(s))
-			side.mix.to((1-smoothed[3])*(0.8+spread*(0.8*float32(s)-0.5)), (0.95+0.4*smoothed[3])*voice, count)
+			voice, level := 1+spread*(1-3.4*float32(s)), 1.12-0.3*spread
+			side.mix.to((1-smoothed[3])*(0.7+spread*(0.9*float32(s)-0.5)), (0.95+0.4*smoothed[3])*voice, count)
 			side.lows.to(1-smoothed[3], count)
 			side.dark.Tune(min(smoothed[5]*signal.Exp2(smoothed[4]/15), 20000))
 			var doubled [2 * span]float32
@@ -95,7 +95,7 @@ func (c *bucketChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 				low, _, _ = side.out.Process(side.line.Read(side.at.next()))
 				lows, _ := side.cut.Process(low)
 				v, _ = side.dark.Process(v)
-				samples[i] = 1.15 * side.mix.next(v, low-side.lows.next()*lows)
+				samples[i] = level * side.mix.next(v, low-side.lows.next()*lows)
 			}
 		}
 		left, right = left[count:], right[count:]

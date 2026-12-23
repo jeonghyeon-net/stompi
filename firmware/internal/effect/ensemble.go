@@ -28,6 +28,7 @@ type ensemble struct {
 	knobs      eased
 	swing      creep              // of the slow one, in frames
 	bow        [2]signal.Envelope // quick and slow
+	shiver     slide
 	sides      [2]struct {
 		line  *signal.Delay
 		at    [3]slide
@@ -45,6 +46,7 @@ func newEnsemble() *ensemble {
 		ensemble.sides[s].split.Tune(220)
 		ensemble.sides[s].silk.Tune(2500)
 	}
+	ensemble.shiver.now = 1
 	ensemble.bow[0].Times(0.001, 0.06)
 	ensemble.bow[1].Times(0.25, 0.8)
 	return ensemble
@@ -58,24 +60,26 @@ func (e *ensemble) ProcessStereo(left, right, knobs []float32, context *Context)
 		fast := e.fast.Next(smoothed[3] * float32(count))
 		depth, shimmer, spread := knobs[2]/100, smoothed[4]/100, smoothed[6]/100
 		slowly := e.swing.span(1 + 0.003*Rate*depth*(0.3+1.95*depth*depth)*max(0.45, min(1, 0.6/e.oscillator.frequency.Value)))
-		quickly := 0.0005 * Rate * (1.2*shimmer + 1.8*beyond(shimmer, 0.65))
+		quickly := 0.0005 * Rate * shimmer * (1.5 + 0.4*shimmer)
 		delay := max(0.0042*Rate, slowly+quickly+4)
 		dry, wet := equal(smoothed[7] / 100)
 		var bowed [span]float32
+		// the hand on the bow shivers, too
+		e.shiver.to(1+0.35*shimmer*signal.Sine(fast), count)
 		for i, v := range left[:count] {
 			loud := max(v, -v, right[i], -right[i])
 			quick, slow := e.bow[0].Next(loud), e.bow[1].Next(loud)
-			bowed[i] = min(2.4*(slow+1e-5)/(quick+1e-5), 3.5, 1+1500*quick) // but not the noise
+			bowed[i] = min(2.4*(slow+1e-5)/(quick+1e-5), 3.5, 1+1500*quick) * e.shiver.next() // but not the noise
 		}
 		for s, samples := range [2][]float32{left[:count], right[:count]} {
 			side := &e.sides[s]
 			for i := range side.at {
-				at := (float32(i)/3 + 0.5*float32(s)) * spread
-				side.at[i].to(delay*(1+float32(s)*spread/1.5+0.2*spread*float32(i))+slowly*signal.Sine(phase+at)+quickly*signal.Sine(fast+at), count)
+				at := float32(i)/3 + 0.5*float32(s)*spread
+				side.at[i].to(delay*(1+float32(s)*spread/1.5+0.4*spread*float32(i))+slowly*signal.Sine(phase+at)+quickly*signal.Sine(fast+at), count)
 			}
 			side.low.Tune(smoothed[5])
-			// alike they add up to more
-			side.mix.to(dry, wet*(0.6+0.4*spread), count)
+			// close together they add up to more
+			side.mix.to(dry, wet*(0.8+0.2*spread), count)
 			// copies are quicker
 			line, at, split, tone, mix := side.line, side.at, side.split, side.low, side.mix
 			for i, value := range samples {

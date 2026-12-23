@@ -207,7 +207,7 @@ func bent(phase, at float32) float32 {
 }
 
 // beyond is what the end of a knob adds, from 0 to 1, to one that is as it was at
-// its default.
+// its default. With a normal of more than a half the knob would first turn backwards.
 func beyond(value, normal float32) float32 { return value * (value - normal) / (1 - normal) }
 
 // blend blends dry and wet, with mix from 0 to 1.

@@ -1,6 +1,7 @@
 package effect
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -281,6 +282,57 @@ func TestSlicerPattern(t *testing.T) {
 	}
 }
 
+// Whoever turns a knob on and on hears something new at each step: in one output, the
+// sound never comes back to one that it had two or more steps before. A rate never
+// comes back to where it was in its turn, so that it is left out.
+func TestModulationKnobsOnlyGoOn(t *testing.T) {
+	for _, kind := range Kinds() {
+		if kind.Group != "modulation" {
+			continue
+		}
+		t.Run(kind.Name, func(t *testing.T) {
+			t.Parallel()
+			for _, p := range kind.Parameters {
+				if p.Unit == "Hz" && p.Name != "tone" && p.Name != "cut" || len(p.Choices) > 0 || p.Name == "ramp" {
+					continue
+				}
+				var steps [11]picture
+				for i := range steps {
+					value := p.Min + (p.Max-p.Min)*float32(i)/10
+					if p.Log {
+						value = p.Min * float32(math.Pow(float64(p.Max/p.Min), float64(i)/10))
+					}
+					knobs := maps.Clone(setups[kind.Name+"."+p.Name])
+					if knobs == nil {
+						knobs = map[string]float32{}
+					}
+					knobs[p.Name] = value
+					left, _ := sidesOf(t, kind.Name, testSound, testSound, Frames, knobs)
+					steps[i] = listen(left)
+				}
+				var gone [len(steps)]float64
+				for first := range steps {
+					var most float64
+					for i := first + 1; i < len(steps); i++ {
+						now := apart(steps[first], steps[i])
+						if first == 0 {
+							gone[i] = now
+						}
+						if now < 0.6*most {
+							t.Errorf("%s: at step %d it is only %.1f dB from step %d, after %.1f dB", p.Name, i, now, first, most)
+						}
+						most = max(most, now)
+					}
+				}
+				if gone[3] < 0.5 {
+					t.Errorf("%s: three steps move the sound by only %.1f dB", p.Name, gone[3])
+				}
+				t.Logf("%-12s from the start %.1f dB", p.Name, gone[1:])
+			}
+		})
+	}
+}
+
 // measured are the knobs that TestModulationBends, TestJetNotches and TestHum look after.
 var measured = map[string]bool{"chorus rate": true, "chorus depth": true, "ensemble rate": true, "ensemble fast": true,
 	"ensemble shimmer": true, "vibrato depth": true, "jet mix": true,
@@ -329,6 +381,17 @@ func TestModulationBends(t *testing.T) {
 		if average-low < 6 || high-average < 12 || high-low < 25 {
 			t.Errorf("%s bends the pitch by %.1f, %.1f and %.1f cents only", at, low, average, high)
 		}
+		if p.Unit != "%" {
+			continue
+		}
+		var bends [11]float64
+		for i := range bends {
+			bends[i] = bentBy(t, name, parameter, float32(10*i))
+			if i > 0 && bends[i] < bends[i-1]+1 {
+				t.Errorf("%s bends the pitch by %.1f cents at %d %%, and by %.1f at %d %%", at, bends[i], 10*i, bends[i-1], 10*i-10)
+			}
+		}
+		t.Logf("%-16s %.1f cents", at, bends)
 	}
 }
 
