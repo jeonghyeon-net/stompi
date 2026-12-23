@@ -88,11 +88,12 @@ func (d *dimension) ProcessStereo(left, right, knobs []float32, _ *Context) {
 			player.line.Glide(voice, from, player.at)
 		}
 		dry, wet := equal(smoothed[4] / 100)
+		level := 1 - 0.2*smoothed[4]/100 // the lows of the players add up
 		for s := range d.sides {
 			side := &d.sides[s]
 			side.split.Tune(smoothed[2])
 			side.low.Tune(smoothed[1])
-			side.mix.to(dry, mode[6]*wet, count)
+			side.mix.to(level*dry, level*mode[6]*wet, count)
 		}
 		d.crowd.to(0.5*mode[5], count)
 		other := 1 - 0.006*smoothed[3]

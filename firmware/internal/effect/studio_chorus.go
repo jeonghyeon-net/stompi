@@ -16,8 +16,8 @@ func init() {
 			percentKnob("depth", "Depth", 0, 60),
 			percentKnob("center", "Center", 0, 45),
 			percentKnob("sides", "Sides", 0, 65),
-			percentKnob("gloss", "Gloss", 0, 38),
-			percentKnob("dry", "Dry", 0, 25),
+			percentKnob("gloss", "Gloss", 0, 40),
+			percentKnob("dry", "Dry", 0, 31),
 		}})
 }
 
