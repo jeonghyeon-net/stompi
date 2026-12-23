@@ -37,7 +37,7 @@ func TestFeedbackDrive(t *testing.T) {
 		if *table {
 			t.Logf("an eighth of a second after the string: %.1f dB", rest)
 		}
-		if rest > -52 {
+		if rest > -53 {
 			t.Errorf("an eighth of a second after the string it is still at %.1f dB", rest)
 		}
 		part := out[from : from+Rate/10]

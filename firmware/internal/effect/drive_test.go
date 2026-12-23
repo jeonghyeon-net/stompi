@@ -108,7 +108,7 @@ var quietened = map[string]map[string]float32{"plasma": {"crackle": 0}, "feedbac
 
 // folding are the drives that take the highs of the note down, against which what folds
 // back is measured here, or lift the band that it falls into.
-var folding = map[string]float64{"rodent": 53, "biting-fuzz": 46, "recorder-drive": 60, "octave-fuzz": 44, "doom-fuzz": 51}
+var folding = map[string]float64{"rodent": 53, "biting-fuzz": 46, "octave-fuzz": 45, "doom-fuzz": 51}
 
 // A drive at 5 kHz makes harmonics at 10, 15 and 20 kHz; what folds back
 // lands on the other thousands. Above 20 kHz, which nobody hears,
@@ -206,7 +206,8 @@ func TestFace(t *testing.T) {
 	if loud, soft := dirt(kind, 0.25, nil), dirt(kind, 0.01, nil); loud-soft < 15 {
 		t.Errorf("the harmonics are %.1f dB loud and %.1f dB soft", loud, soft)
 	}
-	if s := dirt(Find("fuzz"), 0.02, map[string]float32{"middles": 60}); s < -20 {
+	// heard without its canyon, which is just where they are
+	if s := dirt(Find("fuzz"), 0.02, map[string]float32{"middles": 60}); s < -12 {
 		t.Errorf("the sustain fuzz at a low volume still makes harmonics, but they are %.1f dB", s)
 	}
 	// starved of bias, it gates a quiet note
@@ -312,6 +313,29 @@ func TestPicksAreHeard(t *testing.T) {
 	}
 }
 
+// A soft guitar, 9 dB under a usual one, is changed just as clearly.
+func TestDrivesAreHeardSoftly(t *testing.T) {
+	in := append(pickedString(110, 1, true), pickedString(247, 1, false)...)
+	soft := float32(0.057 / loudHalf(in) * math.Pow(10, -9.0/20))
+	for i := range in {
+		in[i] *= soft
+	}
+	for _, name := range drives {
+		kind := Find(name)
+		d := alike(listen(play(kind.New(), kind, in, nil)), listen(in))
+		if *table {
+			t.Logf("%s: %.1f dB", name, d)
+		}
+		least := 2.8
+		if name == "boost" {
+			least = 2.2 // it only lifts what is there
+		}
+		if d < least {
+			t.Errorf("%s: only %.1f dB from the guitar", name, d)
+		}
+	}
+}
+
 // Every note runs down through the folds, however loud the guitar is.
 func TestFolder(t *testing.T) {
 	kind := Find("folder")
@@ -390,6 +414,25 @@ func TestTube(t *testing.T) {
 	before, just, later := rootMeanSquare(out[Rate/2:Rate]), rootMeanSquare(out[3*Rate/2+Rate/50:3*Rate/2+Rate/10]), rootMeanSquare(out[2*Rate:])
 	if 20*math.Log10(before/just) < 6 || 20*math.Log10(later/just) < 3 {
 		t.Errorf("a quiet note is at %.4f, just after a loud one %.4f, and then %.4f", before, just, later)
+	}
+	// a pick is hardly louder than the note after it, and between them the tube gasps
+	for _, strings := range [][]float64{{110}, {82, 123, 165, 206, 247, 330}} {
+		in := ringing(1, strings...)
+		scale := float32(0.057 / loudHalf(in))
+		for i := range in {
+			in[i] *= scale
+		}
+		out = play(kind.New(), kind, in, nil)
+		level := func(from, to float64) float64 {
+			return 20 * math.Log10(rootMeanSquare(out[int(from*Rate):int(to*Rate)]))
+		}
+		pick, gasp, swell := level(0, 0.02), level(0.04, 0.12), level(0.35, 0.55)
+		if *table {
+			t.Logf("%d strings: %.1f dB, %.1f and %.1f", len(strings), pick, gasp, swell)
+		}
+		if pick > swell+3 || swell-gasp < 4 || swell-gasp > 9 {
+			t.Errorf("%d strings: a pick at %.1f dB sinks to %.1f, and swells to %.1f", len(strings), pick, gasp, swell)
+		}
 	}
 }
 

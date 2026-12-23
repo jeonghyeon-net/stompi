@@ -64,5 +64,5 @@ func (t *tube) Process(samples, knobs []float32, _ *Context) {
 		samples[i] *= supply
 	}
 	filtered(samples, &t.body, &t.top, &t.tone)
-	t.join(samples, knobs, -16.2-0.1*knobs[1]-0.055*(70-knobs[2]))
+	t.join(samples, knobs, -16.2-0.1*knobs[1]+0.045*(70-knobs[2]))
 }

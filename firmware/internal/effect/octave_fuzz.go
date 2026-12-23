@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "octave-fuzz", Title: "Octave Fuzz", Group: "drive",
 		About:      "The note itself is gone: a ringing fuzz an octave above it",
 		New:        newOctaveFuzz,
-		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 55), percentKnob("octave", "Octave", 0, 100), percentKnob("tone", "Tone", 0, 72))})
+		Parameters: driveParameters(percentKnob("fuzz", "Fuzz", 0, 55), percentKnob("octave", "Octave", 0, 100), percentKnob("tone", "Tone", 0, 70))})
 }
 
 // octaveFuzz takes all but the lowest note away and folds it over with a rectifier,
@@ -16,7 +16,7 @@ type octaveFuzz struct {
 	drive
 	coupling, dull signal.OnePole
 	lowest         lowest
-	tone           section
+	tone, edge     section
 	gain, gain2    signal.Smooth
 	first, last    signal.Bend
 	between        signal.OnePole
@@ -24,11 +24,12 @@ type octaveFuzz struct {
 }
 
 func newOctaveFuzz() Block {
-	return &octaveFuzz{coupling: pole(60, 1), lowest: newLowest(), dull: pole(5000, 4)}
+	return &octaveFuzz{coupling: pole(60, 1), lowest: newLowest(), dull: pole(8000, 4)}
 }
 
 func (o *octaveFuzz) Process(samples, knobs []float32, _ *Context) {
-	o.tone.aim(signal.LowPass, turned(knobs[2], 900, 12000), 0.6, 0)
+	o.tone.aim(signal.LowPass, turned(knobs[2], 600, 9000), 0.7071, 0)
+	o.edge.aim(signal.HighShelf, 1800, 0.7071, 10)
 	o.part(samples, knobs)
 	o.coupling.HighPass(samples)
 	o.lowest.process(samples)
@@ -42,6 +43,6 @@ func (o *octaveFuzz) Process(samples, knobs []float32, _ *Context) {
 	o.gain2.Scale(values, turned(knobs[0], 6, 120))
 	o.last.Process(values)
 	o.down(samples, values)
-	filtered(samples, &o.tone)
+	filtered(samples, &o.tone, &o.edge)
 	o.join(samples, knobs, -20.8)
 }
