@@ -16,7 +16,7 @@ func init() {
 			percentKnob("depth", "Depth", 0, 60),
 			percentKnob("center", "Center", 0, 45),
 			percentKnob("sides", "Sides", 0, 65),
-			percentKnob("gloss", "Gloss", 0, 35),
+			percentKnob("gloss", "Gloss", 0, 38),
 			percentKnob("dry", "Dry", 0, 25),
 		}})
 }
@@ -66,7 +66,7 @@ func (c *studioChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 		rate, depth := c.oscillator.frequency.Value, smoothed[2]/100
 		// at most some 60 cents each way, however fast
 		swing := depth * min(0.0085, 0.009/rate) * Rate
-		center, sides, dry := 2.2*smoothed[3]/100, 1.5*smoothed[4]/100, 0.01*smoothed[6]*(0.6+0.029*smoothed[6])
+		center, sides, dry := 0.01*smoothed[3]*(0.7+0.034*smoothed[3]), 0.01*smoothed[4]*(0.6+0.014*smoothed[4]), 0.01*smoothed[6]*(0.6+0.029*smoothed[6])
 		gloss := 0.01 * smoothed[5] * (4 + 0.02*smoothed[5])
 		powers := [2]float32{0.3 + dry*dry, 0.3 + dry*dry}
 		for v := range c.voices {
@@ -86,7 +86,7 @@ func (c *studioChorus) ProcessStereo(left, right, knobs []float32, context *Cont
 		}
 		// as loud whichever of them one hears
 		for s, power := range powers {
-			level := 1.65 / float32(math.Sqrt(float64(power*(1+0.12*gloss*gloss))))
+			level := (1.35 + 0.15*(center+sides)) / float32(math.Sqrt(float64(power*(1+0.12*gloss*gloss))))
 			for v := range c.voices {
 				c.voices[v].gain[s].to(level*c.voices[v].now[s], count)
 			}
