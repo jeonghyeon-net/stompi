@@ -41,17 +41,23 @@ const searching = () => signedIn() && feed() === "search";
 /** What narrows the search now, and how to take each away. */
 export const chosen = () => {
   const now = filter();
-  const all: { title: string; drop: Partial<Query> }[] = [
+  const all: { by: keyof Query; title: string; drop: Partial<Query> }[] = [
     ...(Object.keys(one) as One[])
       .filter((key) => now[key])
-      .map((key) => ({ title: one[key].find(([name]) => name === now[key])?.[1] ?? "", drop: { [key]: "" } })),
+      .map((key) => ({ by: key, title: one[key].find(([name]) => name === now[key])?.[1] ?? "", drop: { [key]: "" } })),
     ...(["gears", "sizes", "makes", "tags"] as Many[]).flatMap((key) =>
-      now[key].map((item) => ({ title: titles[key]?.[item] ?? item, drop: { [key]: toggle(now[key], item) } })),
+      now[key].map((item) => ({
+        by: key,
+        title: titles[key]?.[item] ?? item,
+        drop: { [key]: toggle(now[key], item) },
+      })),
     ),
-    ...(now.calibrated && searching() ? [{ title: "Calibrated", drop: { calibrated: false } }] : []),
-    ...(now.verified ? [{ title: "Verified", drop: { verified: false } }] : []),
+    ...(now.calibrated && searching()
+      ? [{ by: "calibrated" as const, title: "Calibrated", drop: { calibrated: false } }]
+      : []),
+    ...(now.verified ? [{ by: "verified" as const, title: "Verified", drop: { verified: false } }] : []),
   ];
-  return all.map(({ title, drop }) => ({ title, drop: () => change(drop) }));
+  return all.map((one) => ({ ...one, drop: () => change(one.drop) }));
 };
 
 const Part = (properties: { title: string; children: JSX.Element }) => (

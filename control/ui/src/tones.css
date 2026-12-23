@@ -173,7 +173,7 @@
 }
 
 .spot .card:first-child b {
-  font-size: var(--title);
+  font-size: var(--strong);
   font-weight: 600;
 }
 
@@ -458,7 +458,7 @@
 }
 
 .description.short {
-  --lines: 6;
+  --lines: 4;
 }
 
 .part {
@@ -494,6 +494,17 @@
 
   .matching i {
     display: none;
+  }
+
+  /* All of them in sight */
+  .feeds {
+    gap: 0 4px;
+    justify-content: safe space-between;
+  }
+
+  .feeds .chip {
+    padding: 0 7px;
+    font-size: var(--tiny);
   }
 }
 

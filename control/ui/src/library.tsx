@@ -1,14 +1,15 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { Star } from "./favorites";
-import { gears } from "./filters";
+import { chosen } from "./filters";
+import type { File } from "./gen/rig_pb";
 import { pictured } from "./look";
 import { captured } from "./names";
-import { amount, Files, things, type, used } from "./pack";
+import { amount, Files, things, type } from "./pack";
 import { type Pack, packs, player } from "./packs";
 import { Away, Chip, Chosen, Missing, Photo, Row, Search } from "./parts";
-import { change, filter, toggle } from "./search";
+import { change, filter } from "./search";
 import { library } from "./state";
-import { play, waiting } from "./store";
+import { formatOf, play, waiting } from "./store";
 
 const folders: Record<string, string> = { "": "All", models: "Models", impulses: "Impulse responses" };
 
@@ -16,6 +17,19 @@ const folders: Record<string, string> = { "": "All", models: "Models", impulses:
 const wanted = ({ source, group }: Pack) =>
   !filter().gears.length ||
   filter().gears.some((gear) => (source ? source.gear === gear : captured[group]?.gears.includes(gear)));
+
+/** What the pedal knows of its files. The rest is known only on TONE3000. */
+const known = ["gears", "format", "architecture", "sizes"];
+/** Whether a file is of the kind that is looked for. */
+const fits = (file: File) => {
+  const { format, architecture, sizes } = filter();
+  return (
+    (!format || formatOf(file) === format) &&
+    (!architecture || file.source?.architecture === architecture) &&
+    (!sizes.length || sizes.includes(file.source?.size ?? ""))
+  );
+};
+const list = (words: string[]) => [words.slice(0, -1).join(", "), words.at(-1)].filter(Boolean).join(" and ");
 
 /** The tones on the pedal: what is looked for is the same as on TONE3000. */
 export function Saved() {
@@ -28,6 +42,7 @@ export function Saved() {
       (pack) =>
         (!folder() || pack.folder === folder()) &&
         wanted(pack) &&
+        pack.files.some(fits) &&
         (`${pack.title} ${pack.source?.creator}`.toLowerCase().includes(text) ||
           pack.files.some((file) => file.name.toLowerCase().includes(text))),
     );
@@ -36,7 +51,7 @@ export function Saved() {
   const pack = () => packs().find((pack) => pack.key === opened());
   createEffect(() => opened() && !pack() && setOpened());
   const files = () => shown().flatMap((pack) => pack.files);
-  const size = (of: { size: number }[]) => amount(of.reduce((sum, file) => sum + file.size, 0));
+  const elsewhere = () => chosen().flatMap(({ by, title }) => (known.includes(by) ? [] : [`“${title}”`]));
   const choose = (pack: Pack) => {
     if (waiting() && pack.files.length === 1) play(pack.files[0]);
     else setOpened(pack.key);
@@ -47,18 +62,24 @@ export function Saved() {
       <div class="chips scrolling">
         <For each={Object.entries(folders)}>
           {([name, title]) => (
-            <Chip on={folder() === name} choose={() => setFolder(name)}>
+            <Chip
+              on={folder() === name}
+              choose={() => {
+                setFolder(name);
+                change({ format: "" }); // it says the same
+              }}
+            >
               {title}
             </Chip>
           )}
         </For>
       </div>
-      <Chosen
-        of={filter().gears.map((gear) => ({
-          title: gears[gear],
-          drop: () => change({ gears: toggle(filter().gears, gear) }),
-        }))}
-      />
+      <Chosen of={chosen().filter(({ by }) => known.includes(by))} />
+      <Show when={elsewhere().length}>
+        <p class="dim">
+          {list(elsewhere())} {elsewhere().length > 1 ? "narrow" : "narrows"} only what you see under Explore.
+        </p>
+      </Show>
       <div class="long">
         <For
           each={shown()}
@@ -88,14 +109,7 @@ export function Saved() {
               picture={<Photo kind={player(pack.files[0])} {...pictured(pack)} />}
               title={pack.title}
               lines={[
-                [pack.source?.creator, gears[pack.source?.gear ?? ""]].filter(Boolean).join(" · ") || "Your own file",
-                [
-                  pack.files.length > 1 ? things(pack) : type(pack.files[0]),
-                  size(pack.files),
-                  used(pack.files.flatMap((file) => file.presets)),
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
+                `${pack.source?.creator || "Your own file"} · ${pack.files.length > 1 ? things(pack) : type(pack.files[0])}`,
               ]}
               open={() => choose(pack)}
             >
@@ -106,7 +120,8 @@ export function Saved() {
       </div>
       <Show when={files().length}>
         <p class="dim center credit">
-          {files().length === 1 ? "1 file" : `${files().length} files`}, {size(files())} on the pedal’s card
+          {files().length === 1 ? "1 file" : `${files().length} files`},{" "}
+          {amount(files().reduce((sum, file) => sum + file.size, 0))} on the pedal’s card
           <Show when={library()?.total}>, {amount(Number(library()?.free))} free</Show>
         </p>
       </Show>

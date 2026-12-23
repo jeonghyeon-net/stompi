@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { Accounts, Me, short, Who } from "./account";
 import { chosen, Filters } from "./filters";
 import { Icon } from "./icons";
@@ -29,6 +29,11 @@ const creatorSorts = {
 const sort = () => filter().sort || (filter().query ? "" : "trending");
 
 export function Tones() {
+  createEffect(() => {
+    if (tab() === "tones") return;
+    setFiltering(false);
+    setMatching(false);
+  });
   return (
     <section class="page tones" hidden={tab() !== "tones"}>
       <header>
@@ -106,9 +111,14 @@ function Browse() {
       setTyped();
     }, 500);
   };
-  const show = (name: string) => {
+  const forget = () => {
     clearTimeout(timer);
     setTyped();
+  };
+  // another search began or ended: these words were not for it
+  createEffect(on([waiting, createMemo(() => filter().query)], forget, { defer: true }));
+  const show = (name: string) => {
+    forget();
     setSomebody("");
     setFeed(name);
   };
@@ -136,7 +146,7 @@ function Browse() {
           </button>
         </Show>
       </Search>
-      <div class="chips scrolling" ref={feedsRow}>
+      <div class="chips scrolling feeds" ref={feedsRow}>
         <For each={Object.entries(feeds)}>
           {([name, title]) => (
             <Chip on={feed() === name} choose={() => show(name)}>
