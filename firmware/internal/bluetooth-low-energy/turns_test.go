@@ -553,7 +553,7 @@ func (c *chip) command(code uint16, data []byte) error {
 	c.Lock()
 	defer c.Unlock()
 	switch {
-	case c.refuseAll, code == setAdvertisingKind && c.on:
+	case c.refuseAll, code == setAdvertisingKind && c.on, code == setAdvertising && data[0] == 0 && !c.on:
 		c.refusals++
 		return errors.New("command disallowed")
 	case code == setAdvertising:
@@ -602,7 +602,7 @@ func TestAdvertisingFollowsThePhones(t *testing.T) {
 		anna.call(t, "anna", "/hidden")
 		time.Sleep(pocket + 10*time.Minute)
 		chip.Lock()
-		if chip.refusals < 30 || chip.refusals > 100 {
+		if chip.refusals < 60 || chip.refusals > 200 {
 			t.Error("tried too seldom or too often:", chip.refusals)
 		}
 		chip.refuseAll = false

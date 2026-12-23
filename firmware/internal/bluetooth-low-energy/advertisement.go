@@ -120,11 +120,12 @@ func (a advertisement) tell(command func(code uint16, data []byte) error) error 
 		how[4] = visible
 	}
 	const off, on = 0, 1
+	// The chip takes a new kind only while it is silent. If it already is, it refuses this.
+	_ = command(setAdvertising, []byte{off})
 	for _, step := range []struct {
 		code uint16
 		data []byte
 	}{
-		{setAdvertising, []byte{off}}, // the chip takes a new kind only then
 		{setAdvertisingKind, how},
 		{setAdvertisement, padded(first)},
 		{setAdvertisingAnswer, padded(answer)},
