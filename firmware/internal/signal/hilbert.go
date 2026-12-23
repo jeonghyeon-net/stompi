@@ -6,7 +6,7 @@ import "math"
 // frequency from about 20 Hz up: two chains of allpass filters by Olli
 // Niemitalo, https://yehar.com/blog/?p=368
 type Hilbert struct {
-	first, second [4]quarter
+	first, second [5][2]float32 // the last two frames before and after each filter
 	delay         float32
 }
 
@@ -15,22 +15,23 @@ var quarters = [2][4]float32{
 	{0.4021921162426 * 0.4021921162426, 0.8561710882420 * 0.8561710882420, 0.9722909545651 * 0.9722909545651, 0.9952884791278 * 0.9952884791278},
 }
 
-// quarter is the allpass (k - 1/z²) / (1 - k/z²).
-type quarter struct{ x1, x2, y1, y2 float32 }
-
-func (q *quarter) process(sample, coefficient float32) float32 {
-	y := coefficient*(sample+q.y2) - q.x2
-	q.x1, q.x2, q.y1, q.y2 = sample, q.x1, y, q.y1
-	return y
+// quarter runs a sample through a chain of the allpasses (k - 1/z²) / (1 - k/z²).
+func quarter(last *[5][2]float32, coefficients *[4]float32, sample float32) float32 {
+	a := coefficients[0]*(sample+last[1][1]) - last[0][1]
+	b := coefficients[1]*(a+last[2][1]) - last[1][1]
+	c := coefficients[2]*(b+last[3][1]) - last[2][1]
+	d := coefficients[3]*(c+last[4][1]) - last[3][1]
+	last[0][0], last[0][1] = sample, last[0][0]
+	last[1][0], last[1][1] = a, last[1][0]
+	last[2][0], last[2][1] = b, last[2][0]
+	last[3][0], last[3][1] = c, last[3][0]
+	last[4][0], last[4][1] = d, last[4][0]
+	return d
 }
 
 // Process returns the cosine and the sine part of a frame.
 func (h *Hilbert) Process(sample float32) (cosine, sine float32) {
-	first, second := sample, sample
-	for i := range h.first {
-		first = h.first[i].process(first, quarters[0][i])
-		second = h.second[i].process(second, quarters[1][i])
-	}
+	first, second := quarter(&h.first, &quarters[0], sample), quarter(&h.second, &quarters[1], sample)
 	cosine, h.delay = h.delay, first
 	return cosine, -second
 }
