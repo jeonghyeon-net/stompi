@@ -104,9 +104,14 @@ export function Pedal() {
         </Show>
         <Show when={rigState()}>
           <dl class="numbers vitals">
-            <Vital title="Power" good="Fine up to 85%" value={`${Math.round(100 * power())}%`} bad={power() > 0.85} />
             <Vital
-              title="Highest load"
+              title="Power set aside"
+              good="Fine up to 85%"
+              value={`${Math.round(100 * power())}%`}
+              bad={power() > 0.85}
+            />
+            <Vital
+              title="Most power used"
               good="Fine up to 80%"
               value={report() && `${Math.round(100 * (report()?.mostLoad ?? 0))}%`}
               bad={(report()?.mostLoad ?? 0) > 0.8}

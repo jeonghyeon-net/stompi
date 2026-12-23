@@ -408,6 +408,7 @@ export function Scene(properties: { block: Block; kind: Kind }) {
         <button
           type="button"
           class="another"
+          aria-label="Second microphone"
           style={{
             left: `${free().x * cover().by + cover().left}px`,
             top: `${free().y * cover().by + cover().top}px`,
@@ -418,7 +419,7 @@ export function Scene(properties: { block: Block; kind: Kind }) {
           <i>
             <Icon name="plus" />
           </i>
-          Second microphone
+          <span>Second microphone</span>
         </button>
       </Show>
       <Show when={held()}>

@@ -283,9 +283,13 @@
 }
 
 .panel .loop {
-  width: min(168px, 46%);
+  width: min(168px, 46%, 36cqh);
   height: auto;
   aspect-ratio: 1;
+}
+
+.panel .filled:has(> .machine > .looper) {
+  grid-template-rows: minmax(max-content, 1fr);
 }
 
 .panel .looper .side {

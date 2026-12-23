@@ -397,10 +397,18 @@
   position: relative;
   height: auto;
   min-height: 150px;
+  container: scene / size;
   margin: 0;
   padding: 0;
   border-radius: var(--radius);
   touch-action: none;
+}
+
+/* So low that the words would lie on others */
+@container scene (height < 180px) {
+  .another > span {
+    display: none;
+  }
 }
 
 .panel .microphones button {

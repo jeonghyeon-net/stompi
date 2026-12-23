@@ -17,7 +17,7 @@ import "./grid.css";
 const margin = 8; // around the chain
 /** The part of the page for the chain, at most, where the controls of a block are below it. They need some height. */
 const part = (width: number, height: number) =>
-  height > width || height < 660 ? 0.4 : limit(1 - 524 / height, 0.44, 0.5);
+  height > width ? limit(1 - 580 / height, 0.34, 0.4) : height < 660 ? 0.4 : limit(1 - 524 / height, 0.44, 0.5);
 const beneath = 40; // points under it, for a message
 const small = { wide: 32, tall: 28 }; // the gear of the whole chain at most
 
