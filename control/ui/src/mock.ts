@@ -244,6 +244,8 @@ type Rules = { files?: string; params: { name: string; needs?: { knob: string; c
 const works: Record<string, (name: string, knobs: Knobs) => boolean> = {
   "tape-loop": (name, knobs) =>
     /^(mix|record)$/.test(name) || (!knobs("record") && (name !== "time" || !knobs("bars"))),
+  shifter: (name, knobs) => name !== "second" || knobs("level") > 0,
+  gated: (name, knobs) => name !== "pitch" || knobs("squeal") > 0,
   ring: (name, knobs) => !/^(rate|sync)$/.test(name) || knobs("depth") > 0,
   stereo: (name, knobs) =>
     !/^(width|source)$/.test(name) || (mode("stereo") && (name === "source" || [0, 4].includes(knobs("source")))),
