@@ -123,7 +123,10 @@ func (c *network) curves(knobs []float64) []signal.Curve {
 		}
 	}
 	up, down := math.Sqrt(slope*most), math.Sqrt(slope)
-	curves[len(curves)-1] = signal.Fraction([3]float64{gain, gain * (1 + up), gain * up}, [3]float64{1, 1 + down, down})
+	curves[len(curves)-1] = signal.Curve{float32(gain)}
+	if slope > 0 {
+		curves[len(curves)-1] = signal.Fraction([3]float64{gain, gain * (1 + up), gain * up}, [3]float64{1, 1 + down, down})
+	}
 	return curves
 }
 
@@ -187,7 +190,7 @@ func (n *numbers) roots(states, border int) []complex128 {
 	}
 	var out []complex128
 	for _, z := range at {
-		if s := middling * (z - 1) / (z + 1); cmplx.Abs(s) < 1 { // a capacitor in the way, or several
+		if s := middling * (z - 1) / (z + 1); border > 0 && cmplx.Abs(s) < 1 { // a capacitor in the way, or several
 			out = append(out, 0)
 		} else if cmplx.Abs(s) < far {
 			out = append(out, s)

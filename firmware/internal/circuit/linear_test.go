@@ -76,7 +76,7 @@ func TestFilter(t *testing.T) {
 	compare := func(when string) {
 		for i, decibels := range want {
 			hertz := 30 * math.Pow(16000./30, float64(i)/27)
-			if got := answer(f.sections, hertz); math.Abs(got-decibels) > 0.05 {
+			if got := answer(f.sections, hertz); !(math.Abs(got-decibels) < 0.05) {
 				t.Errorf("%s: %.2f dB at %.0f Hz, and not %.2f", when, got, hertz, decibels)
 			}
 		}
@@ -101,7 +101,7 @@ func TestFilter(t *testing.T) {
 		}
 	}
 	compare("after three turns")
-	if least < 0.09 || most > 0.11 {
+	if !(least > 0.09 && most < 0.11) {
 		t.Errorf("%.3f to %.3f from a steady 0.1 while the knobs turn", least, most)
 	}
 	if count := testing.AllocsPerRun(10, func() { f.Process(block, 0.5, 1) }); count > 0 {
@@ -117,6 +117,8 @@ func TestFilterCuts(t *testing.T) {
 		{"nothing but resistors", "IN a\nR1 a b 1k\nR2 b 0 1k\nOUT b", func(complex128) complex128 { return 0.5 }},
 		{"lows", "IN a\nC1 a b 100n\nR1 b 0 10k\nE1 c 0 b 0 1\nC2 c d 100n\nR2 d 0 10k\nE2 e 0 d 0 1\nC3 e f 100n\nR3 f 0 10k\nOUT f",
 			func(s complex128) complex128 { return cmplx.Pow(s*1e-3/(1+s*1e-3), 3) }},
+		{"what a large capacitor at the output leaves", "IN a\nR1 a b 1k\nC1 b 0 10n\nE1 c 0 b 0 1\nC2 c d 10u\nR2 d 0 100k\nOUT d",
+			func(s complex128) complex128 { return s / (1 + s) / (1 + s*1e-5) }},
 		{"highs", "IN a\nL1 a b 10m\nR1 b 0 100\nC1 b 0 1u\nOUT b", func(s complex128) complex128 { return 1 / (1 + s*1e-4 + s*s*1e-8) }},
 	} {
 		var sections []*signal.Section
@@ -127,7 +129,7 @@ func TestFilterCuts(t *testing.T) {
 		}
 		for _, hertz := range []float64{20, 100, 500, 2000, 8000, 14000} {
 			want := 20 * math.Log10(cmplx.Abs(test.answer(complex(0, 2*math.Pi*hertz))))
-			if got := answer(sections, hertz); math.Abs(got-want) > 0.2 {
+			if got := answer(sections, hertz); !(math.Abs(got-want) < 0.2) {
 				t.Errorf("%s: %.2f dB at %.0f Hz, and not %.2f", test.name, got, hertz, want)
 			}
 		}

@@ -34,7 +34,7 @@ func TestVoice(t *testing.T) {
 		play(moved, .5, .9)
 		play(there, .5, .9)
 		after, want := play(moved, .1, .9), play(there, .1, .9)
-		if math.Abs(after/want-1) > 1e-3 || after < 1.2*before {
+		if !(math.Abs(after/want-1) < 1e-3) || after < 1.2*before {
 			t.Errorf("%d times: level %.4f before the knob turned and %.4f after, but %.4f is right", times, before, after, want)
 		}
 	}
