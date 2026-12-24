@@ -96,10 +96,10 @@ const late = 3 // frames that signal.Twice takes
 // blocks are pieces of a sound that fit where they are kept at twice the rate.
 func blocks(samples []float32) iter.Seq[[]float32] { return slices.Chunk(samples, 64) }
 
+const most = 1000 // volts, more than any device has
+
 // heal puts silence where a sound is no number, or more volts than any device has. What
 // remembers would otherwise keep it.
-const most = 1000
-
 func heal(samples []float32) {
 	for i, v := range samples {
 		if !(v > -most && v < most) {

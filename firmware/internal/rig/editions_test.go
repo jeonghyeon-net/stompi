@@ -112,11 +112,32 @@ func TestTurnedKnobsOfOldPresets(t *testing.T) {
 			t.Errorf("the pedal moves %v", target)
 		}
 	}
-	for kind, knobs := range turned {
-		for name := range knobs {
-			if !slices.ContainsFunc(effect.Find(kind).Parameters, func(parameter effect.Parameter) bool { return parameter.Name == name }) {
-				t.Errorf("%s has no %s", kind, name)
+	for _, kinds := range turned {
+		for kind, knobs := range kinds {
+			for name := range knobs {
+				if !slices.ContainsFunc(effect.Find(kind).Parameters, func(parameter effect.Parameter) bool { return parameter.Name == name }) {
+					t.Errorf("%s has no %s", kind, name)
+				}
 			}
+		}
+	}
+}
+
+// Only what was turned since a preset was saved is turned, and what the player has set stays.
+func TestEachEditionTurnsItsOwnKnobs(t *testing.T) {
+	preset := &proto.Preset{Edition: 3, Chain: []*proto.Block{
+		{Id: 1, Kind: "noise-gate", Values: []float32{-45, 4, 0.3, 50, 200, 40}},
+		{Id: 2, Kind: "analog", Values: []float32{340, 0, 82, 68, 40, 1500, 24, 0.6, 55}},
+		{Id: 3, Kind: "analog", Values: []float32{340, 0, 82, 68, 100, 8000, 0, 0.6, 55}},
+	}}
+	renew(preset)
+	for i, want := range [][]float32{
+		{-45, 4, 0.3, 50, 200, 40},
+		{340, 0, 82, 68, 20, 5000, 10, 0.6, 55},
+		{340, 0, 82, 68, 100, 5000, 0, 0.6, 55},
+	} {
+		if values := preset.Chain[i].Values; !slices.Equal(values, want) {
+			t.Errorf("%s has %v, not %v", preset.Chain[i].Kind, values, want)
 		}
 	}
 }

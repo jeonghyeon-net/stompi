@@ -9,11 +9,11 @@ import (
 )
 
 // edition is how the knobs turn now.
-const edition = 3
+const edition = 4
 
-// turned are the knobs that turn another way since the third edition, or another part
-// of their way: what to turn each to for what it did.
-var turned = map[string]map[string]func(float32) float32{
+// turned are the knobs that turn another way since an edition, or another part of their
+// way: what to turn each to for what it did.
+var turned = [edition + 1]map[string]map[string]func(float32) float32{3: {
 	"feedback-drive": {"tone": from(0, 80)},
 	"sub-fuzz":       {"tone": from(0, 75)},
 	"pulse-fuzz":     {"tone": from(0, 80)},
@@ -24,6 +24,22 @@ var turned = map[string]map[string]func(float32) float32{
 	"swell":          {"sensitivity": wider},
 	"noise-gate":     {"range": over},
 	"expander":       {"range": over},
+}, 4: {
+	"analog": {
+		"low":   moved(40, 20),
+		"high":  func(value float32) float32 { return min(moved(1500, 5000)(value), 5000) },
+		"drive": func(value float32) float32 { return max(0, value-12) / 24 * 20 },
+	},
+}}
+
+// moved is for a knob that nobody has turned if it stands where it stood at first.
+func moved(before, now float32) func(float32) float32 {
+	return func(value float32) float32 {
+		if value == before {
+			return now
+		}
+		return value
+	}
 }
 
 // from is for a knob in percent that has only a part of its old way.
@@ -66,11 +82,13 @@ func renew(preset *proto.Preset) {
 			return value
 		}
 		name := kind.Parameters[place].Name
-		if now := turned[kind.Name][name]; now != nil {
-			return now(value)
-		}
 		if name == "blend" && before < 1 {
-			return 100 - value
+			value = 100 - value
+		}
+		for _, since := range turned[before+1:] {
+			if now := since[kind.Name][name]; now != nil {
+				value = now(value)
+			}
 		}
 		return value
 	}

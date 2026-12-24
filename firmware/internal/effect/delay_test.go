@@ -578,7 +578,7 @@ func TestDelaysInMono(t *testing.T) {
 func TestDelaysDoNotAlias(t *testing.T) {
 	for name, set := range map[string]map[string]float32{
 		"tape":     {"heads": 0, "drive": 24, "wow": 0, "flutter": 0, "age": 0},
-		"analog":   {"drive": 30, "depth": 0},
+		"analog":   {"drive": 20, "depth": 0},
 		"crystals": {"high": 10000, "direction": 1},
 	} {
 		in := sine(4100, 0.5, 2*Rate)
