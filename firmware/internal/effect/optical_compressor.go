@@ -23,9 +23,9 @@ func init() {
 
 // opticalCompressor is a tube leveller of the sixties. A panel that glows with the sound
 // behind the gain lights a photocell, which draws that sound to ground behind a resistor of
-// 68 k. The cell, and what the reduction knob does to the panel, are fitted to recordings of
-// a real one, "SignalTrain LA2A" by Hawley (CC BY 4.0). Ours are the warmth, which is the
-// tubes behind it as they were at 0, the makeup that goes with the reduction, and the mix.
+// 68 k. The cell, and what the reduction knob does to the panel, are fitted to recordings of a
+// reissue, by S. Hawley for SignalTrain (CC BY 4.0). Ours are the warmth, which is the tubes
+// behind it as they were at 0, the makeup that goes with the reduction, and the mix.
 type opticalCompressor struct {
 	cell                                      *board.Cell
 	lows                                      [2]signal.OnePole // before the reduction knob
@@ -60,11 +60,12 @@ func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
 	drive /= sqrt(flat * sqrt(flat))
 	makeup := knobs[4] - 11.8 - 4*reduction + (31.5-2.5*flat)*reduction*reduction
 	if choice(knobs[1], 2) == 1 {
-		// 2.7 k between the two, as in the original, where one hardly hears it: the rest is ours
+		// 2.7 k between the two, as in the original, where one hardly hears it, and three times
+		// the light, which is ours
 		joint, drive = 0.04, 3*drive
 		makeup += min(38*reduction, 8.5) + 7*reduction*reduction*reduction
 	}
-	bend, makeup, late := knobs[3]*sqrt(sqrt(knobs[3]))/240, signal.Gain(makeup), pace(60)
+	bend, makeup, late := 0.085*sqrt(knobs[3])+0.468e-6*knobs[3]*knobs[3]*knobs[3], signal.Gain(makeup), pace(60)
 	if o.late == 0 {
 		o.late = makeup
 	}

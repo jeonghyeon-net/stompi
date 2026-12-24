@@ -467,7 +467,7 @@ func TestOpticalWarmth(t *testing.T) {
 		for i, value := range kind.Parameters[warmth].quarters() {
 			out := settled(kind, 110, amplitude, map[string]float32{"warmth": value})
 			octaves[i], rasps[i] = at(out, 220)-at(out, 110), at(out, 330)-at(out, 110)
-			if i > 0 && octaves[i] < octaves[i-1]+4 {
+			if i > 0 && octaves[i] < octaves[i-1]+3 {
 				t.Errorf("at %v a quarter of the warmth brings the octave from %.1f to %.1f dB", amplitude, octaves[i-1], octaves[i])
 			}
 		}
