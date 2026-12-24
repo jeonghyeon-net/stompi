@@ -108,6 +108,25 @@ func TestWaveRestartsBetweenFrames(t *testing.T) {
 	}
 }
 
+// A pulse whose width sweeps has tones close around its harmonics, and none between them.
+func TestWaveKeepsCleanWhileItsWidthMoves(t *testing.T) {
+	const period = 213
+	wave := Wave{Corners: Pulse(0.5)}
+	out, hertz := []float32{0}, []float32{period * float32(Rate) / turnOfBins}
+	frame := 0
+	all := levels(func() float32 {
+		wave.Corners[1].At = 0.5 + 0.3*float32(math.Sin(2*math.Pi*float64(frame)/turnOfBins))
+		frame++
+		wave.Process(out, hertz)
+		return out[0]
+	})
+	for bin := 1; kilohertz(bin) < 10; bin++ {
+		if beside := bin % period; beside > 70 && beside < period-70 && all[bin]-all[period] > -80 {
+			t.Errorf("a false tone of %.1f dB at %.2f kHz", all[bin]-all[period], kilohertz(bin))
+		}
+	}
+}
+
 // Another tempo changes how fast a sweep goes, never where it is.
 func TestWaveGoesOnAtAnotherTempo(t *testing.T) {
 	wave := Wave{Corners: Slope(0.5)}
