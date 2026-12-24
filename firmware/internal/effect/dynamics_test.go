@@ -340,6 +340,22 @@ func TestLimiterLows(t *testing.T) {
 	}
 }
 
+// A short stop does not take the drive away, only rest does.
+func TestLimiterRest(t *testing.T) {
+	in := sine(220, 0.12, 2*Rate)
+	for i := Rate; i < len(in); i++ {
+		in[i] *= 0.05
+	}
+	out := play(Find("limiter").New(), Find("limiter"), in, nil)
+	level := func(seconds float64) float64 {
+		from := int(seconds * Rate)
+		return 20 * math.Log10(rootMeanSquare(out[from:from+Rate/10])/rootMeanSquare(out[Rate/2:Rate]))
+	}
+	if short, long := level(1.12), level(1.8); short < -1 || long > -20 {
+		t.Errorf("after 0.12 s it stands at %.1f dB, after 0.8 s at %.1f", short, long)
+	}
+}
+
 // With the crossovers anywhere and no cut, the three bands add up flat.
 func TestMultiBandFlat(t *testing.T) {
 	kind := Find("multi-band-compressor")

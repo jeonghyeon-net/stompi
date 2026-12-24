@@ -23,20 +23,20 @@ const ahead = 16
 // may be left out, which makes a short release growl, and that it looks ahead only a quarter
 // as far.
 type limiter struct {
-	drive, ceiling, top, clean ease
-	player                     player
-	peaks, lows                least
-	low                        [2]float32
-	loudest                    float32
-	count                      int
-	peak, bottom, free         float32
-	drives                     [MaxFrames]float32
-	delay                      [2][ahead]float32
-	at                         [2]int
+	drive, push, ceiling, top, clean ease
+	player                           player
+	peaks, lows                      least
+	low                              [2]float32
+	loudest                          float32
+	count                            int
+	peak, bottom, free               float32
+	drives                           [MaxFrames]float32
+	delay                            [2][ahead]float32
+	at                               [2]int
 }
 
 func newLimiter() *limiter {
-	return &limiter{peaks: newLeast(ahead/piece + 1), lows: newLeast(12), peak: 1, bottom: 1, free: 1}
+	return &limiter{player: player{wait: Rate / 4, deep: 16}, peaks: newLeast(ahead/piece + 1), lows: newLeast(12), peak: 1, bottom: 1, free: 1}
 }
 
 // piece is how many frames are looked at in one go. Every block has some of them.
@@ -47,13 +47,14 @@ func (l *limiter) gains(gains, left, right, knobs []float32) {
 		quick = 10.0 / ahead
 		slow  = 10.0 / 512
 	)
-	drive, ceiling, release := signal.Gain(knobs[0]), signal.Gain(knobs[1]), 1000/(knobs[2]*Rate)
+	ceiling, release := signal.Gain(knobs[1]), 1000/(knobs[2]*Rate)
 	for from := 0; from < len(gains); from += piece {
 		to := min(from+piece, len(gains))
 		for i := from; i < to; i++ {
 			gains[i] = l.top.next(l.ceiling.next(ceiling)) // twice, as the lows follow it late
+			drive := signal.Gain(l.push.next(l.drive.next(knobs[0])))
 			// the drive is ours to let go when nobody plays
-			l.drives[i] = (1 + (l.drive.next(drive)-1)*l.player.next(sane(left[i]), sane(right[i]))) / gains[i]
+			l.drives[i] = (1 + (drive-1)*l.player.next(sane(left[i]), sane(right[i]))) / gains[i]
 		}
 		l.look(left[from:to], right[from:to], l.drives[from:to])
 		for i := from; i < to; i++ {

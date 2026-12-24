@@ -99,6 +99,8 @@ type player struct {
 	resting        bool
 	open, share    float32
 	alert          float32 // by how many dB less it may fall to be at rest
+	rested, wait   int     // how many frames it is at rest, and how many it waits before it lets go
+	deep           float32 // how many dB further a note may die away before it is let go
 }
 
 // glance is how many frames pass between two looks at the level.
@@ -127,8 +129,10 @@ func (p *player) look(left, right float32) {
 		p.playing = max(level, p.playing-30.0*glance/Rate)
 		p.resting, p.floor = level < p.playing-18+p.alert, level
 	}
-	open, pace := min(max((level+80)/16, 0), 1), float32(slow)
-	if p.resting {
+	open, pace := min(max((level+80+p.deep)/16, 0), 1), float32(slow)
+	if p.rested += glance; !p.resting {
+		p.rested = 0
+	} else if p.rested > p.wait {
 		open = 0
 	}
 	if open > p.open {
