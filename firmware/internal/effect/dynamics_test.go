@@ -35,6 +35,8 @@ func init() {
 	}
 	setup("multi-band-compressor", "attack", map[string]float32{"ratio": 20})
 	setup("tilt", "pivot", map[string]float32{"tilt": 10})
+	setup("limiter", "drive", map[string]float32{"ceiling": -10})
+	measured["limiter lows"] = true // TestLimiterLows
 	setup("limiter", "release", map[string]float32{"drive": 18})
 	setup("transient", "length", map[string]float32{"attack": -100})
 	setup("exciter", "frequency", map[string]float32{"highs": 100})
@@ -219,12 +221,24 @@ func TestLimiterCeiling(t *testing.T) {
 	if out = play(kind.New(), kind, in, with(kind, map[string]float32{"ceiling": kind.Parameters[1].Max})); 20*math.Log10(peak(out)) > -0.99 {
 		t.Errorf("it reaches %.2f dB, though the pedal ends at -1", 20*math.Log10(peak(out)))
 	}
-	// it says it is late by a frame less than it looks ahead
 	click := make([]float32, 256)
 	click[100] = 0.01
 	out = play(kind.New(), kind, click, nil)
-	if out[100+ahead-1] == 0 || out[100] != 0 {
+	if out[100+ahead] == 0 || peak(out[:100+ahead]) != 0 {
 		t.Error("the delay is wrong")
+	}
+}
+
+// Clean lows is what the original has: a low note stays one, which the peaks alone would bend.
+func TestLimiterLows(t *testing.T) {
+	for _, test := range []struct {
+		lows, release float32
+		least, most   float64 // dB
+	}{{1, 10, -200, -50}, {1, 50, -200, -60}, {0, 0.5, -18, -10}} {
+		out := settled(Find("limiter"), 82, 0.1, map[string]float32{"drive": 25.5, "ceiling": -1, "release": test.release, "lows": test.lows})
+		if got := at(out, 246) - at(out, 82); got < test.least || got > test.most {
+			t.Errorf("%+v: the third harmonic stands at %.1f dB of the note", test, got)
+		}
 	}
 }
 
@@ -727,6 +741,21 @@ func TestSwitchOfTimes(t *testing.T) {
 						}
 					}
 				}
+			}
+		}
+	}
+}
+
+// They play on after a frame that is no number.
+func TestLevellersRecover(t *testing.T) {
+	for _, name := range []string{"compressor", "limiter", "noise-gate", "expander"} {
+		for _, bad := range []float32{float32(math.NaN()), float32(math.Inf(1))} {
+			kind, in := Find(name), sine(220, 0.1, 2*Rate)
+			clean := play(kind.New(), kind, in, nil)
+			in[Rate/2] = bad
+			got, want := peak(play(kind.New(), kind, in, nil)[3*Rate/2:]), peak(clean[3*Rate/2:])
+			if math.Abs(got-want) > 0.1*want {
+				t.Errorf("%s after %v: %v, not %v", name, bad, got, want)
 			}
 		}
 	}
