@@ -1,6 +1,10 @@
 package circuit
 
-import "math"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/shared"
+)
 
 // A device is a part that bends. It has ports: exact gives what flows through each, and how that rises with each
 // voltage, a row for each port.
@@ -41,6 +45,15 @@ type curve struct {
 	pieces     [512][3]real
 }
 
+// curves are there once for all circuits, so that the pedal's first memory holds those of a big amplifier.
+var curves shared.Things[[5]float64, curve]
+
+// curveOf is newCurve for a function that what tells from others.
+func curveOf(what [3]float64, low, high float64, f func(float64) float64) *curve {
+	c, _ := curves.Get([5]float64{what[0], what[1], what[2], low, high}, func() (*curve, error) { return newCurve(low, high, f), nil })
+	return c
+}
+
 func newCurve(low, high float64, f func(float64) float64) *curve {
 	c := &curve{low: real(low), scale: real(float64(len(curve{}.pieces)) / (high - low))}
 	step := (high - low) / float64(len(c.pieces))
@@ -75,6 +88,11 @@ func exponential(x real) real {
 	return p * real(math.Float64frombits(uint64(i-200+1023)<<52))
 }
 
+// powers is a power of the square of a root.
+func powers(power float64) *curve {
+	return curveOf([3]float64{power}, 0, 1, func(root float64) float64 { return math.Pow(root, 2*power) })
+}
+
 // grid is what flows into a grid above its cathode.
 type grid struct{ ohms, bend, offset float64 }
 
@@ -84,22 +102,22 @@ func (g grid) exact(volts float64) (flow, slope float64) {
 }
 
 func (g grid) curve() *curve {
-	return newCurve(-1, 7, func(volts float64) float64 { flow, _ := g.exact(volts); return flow })
+	return curveOf([3]float64{g.ohms, g.bend, g.offset}, -1, 7, func(volts float64) float64 { flow, _ := g.exact(volts); return flow })
 }
 
 // A triode after Koren. Its ports are grid and plate, both to the cathode.
 type triode struct {
 	mu, power, divide, bend, knee float64
 	grid
-	single        [5]real
+	single        [6]real
 	powers, grids *curve
 }
 
 func newTriode(p *part) *triode {
 	v := p.values
 	t := &triode{mu: v[0], power: v[1], divide: v[2], bend: v[3], knee: v[4], grid: grid{p.value(5, 2000), p.value(6, .05), p.value(7, 0)}}
-	t.single = [5]real{real(t.knee), real(t.bend), real(1 / t.mu), real(1 / (24 * t.bend)), real(t.power)}
-	t.powers = newCurve(0, 1, func(root float64) float64 { return 2 * math.Pow(root*root*24, t.power) / t.divide })
+	t.single = [6]real{real(t.knee), real(t.bend), real(1 / t.mu), real(1 / (24 * t.bend)), real(t.power), real(2 * math.Pow(24, t.power) / t.divide)}
+	t.powers = powers(t.power)
 	t.grids = t.grid.curve()
 	return t
 }
@@ -126,7 +144,7 @@ func (t *triode) fast(g, p real) (gridFlow, flow, byGrid, throughGrid, through r
 	s, r := softCurve.at(k[1] * (k[2] + g*d))
 	s = max(s, 1e-12)
 	flow, _ = t.powers.at(root(p * s * k[3]))
-	flow = max(flow, 0)
+	flow = max(flow*k[5], 0)
 	by := k[4] * flow / max(p*s, 1e-9)
 	x := p * r * d * k[1]
 	return gridFlow, flow, byGrid, by * x, by*(s-x*g*p*d*d) + 1e-10
@@ -136,17 +154,16 @@ func (t *triode) fast(g, p real) (gridFlow, flow, byGrid, throughGrid, through r
 type pentode struct {
 	mu, power, divide, divideScreen, bend, knee float64
 	grid
-	single                        [6]real
-	powers, screens, knees, grids *curve
+	single               [8]real
+	powers, knees, grids *curve
 }
 
 func newPentode(p *part) *pentode {
 	v := p.values
 	t := &pentode{mu: v[0], power: v[1], divide: v[2], divideScreen: v[3], bend: v[4], knee: v[5], grid: grid{p.value(6, 1000), p.value(7, .05), p.value(8, 0)}}
-	t.single = [6]real{real(t.bend), real(1 / t.mu), real(1 / (100 * t.bend)), real(t.power), real(t.knee / t.divide), real(t.knee * t.knee)}
-	t.powers = newCurve(0, 1, func(root float64) float64 { return 2 * math.Pow(root*root*100, t.power) })
-	t.screens = newCurve(0, 1, func(root float64) float64 { return math.Pow(root*root*100, t.power) / t.divideScreen })
-	t.knees = newCurve(0, 1, func(root float64) float64 { return math.Atan(root*root*1000/t.knee) / t.divide })
+	t.single = [8]real{real(t.bend), real(1 / t.mu), real(1 / (100 * t.bend)), real(t.power), real(t.knee / t.divide), real(t.knee * t.knee), real(2 * math.Pow(100, t.power)), real(math.Pow(100, t.power) / t.divideScreen)}
+	t.powers = powers(t.power)
+	t.knees = curveOf([3]float64{t.knee, t.divide}, 0, 1, func(root float64) float64 { return math.Atan(root*root*1000/t.knee) / t.divide })
 	t.grids = t.grid.curve()
 	return t
 }
@@ -182,7 +199,7 @@ func (t *pentode) fast(g, s, p real) (gridFlow, screenFlow, flow, byGrid, screen
 	x, r := softCurve.at(k[0] * (k[1] + g*d))
 	x = max(x, 1e-12)
 	c, _ := t.powers.at(root(s * x * k[2]))
-	c = max(c, 0)
+	c = max(c*k[6], 0)
 	by := k[3] * c / max(s*x, 1e-9)
 	knee, _ := t.knees.at(root(max(p, 0) * 1e-3))
 	kneeSlope := real(0)
@@ -190,8 +207,8 @@ func (t *pentode) fast(g, s, p real) (gridFlow, screenFlow, flow, byGrid, screen
 		kneeSlope = k[4] / (k[5] + p*p)
 	}
 	o := max(g+s*k[1], 0)
-	screenFlow, _ = t.screens.at(root(o * 1e-2))
-	screenFlow = max(screenFlow, 0)
+	screenFlow, _ = t.powers.at(root(o * 1e-2))
+	screenFlow = max(screenFlow*k[7], 0)
 	screenByGrid = k[3] * screenFlow / max(o, 1e-6)
 	return gridFlow, screenFlow, c * knee, byGrid, screenByGrid, screenByGrid*k[1] + 1e-10,
 		by * r * k[0] * knee, by * (x - r*k[0]*g*d) * knee, c*kneeSlope + 1e-10
@@ -323,6 +340,75 @@ func flowOf[T real](k *[15]T, x, y, forward, backward, emitter, collector T) (fl
 	c, cY = c-r*k[8]-leakC, cY-rSlope*k[8]-leakCSlope
 	b, bX, bY := f*k[7]+r*k[8]+leakE+leakC, fSlope*k[7]+leakESlope+1e-12, rSlope*k[8]+leakCSlope
 	return k[13] * (b + c), -k[13] * c, bX + cX, bY + cY, -cX, 1e-12 - cY
+}
+
+// A field is a transistor that a gate opens, for J with a gate that conducts above .6 V, for M with a diode from source
+// to drain. Its ports are gate and drain, both to the source; source and drain may change places.
+type field struct {
+	sign, slope, threshold, rise float64
+	junction                     bool
+	single                       [4]real
+}
+
+const open = 1e-14 // amperes, of the gate's junction and the body's diode
+
+func newField(p *part) *field {
+	v := p.values
+	t := &field{v[0], v[1], v[2], p.value(3, .01), p.kind == 'J', [4]real{}}
+	if t.junction {
+		t.slope /= t.threshold * t.threshold
+	}
+	t.single = [4]real{real(t.sign), real(t.slope), real(t.threshold), real(t.rise)}
+	return t
+}
+
+func (t *field) exact(volts, flows, slopes []float64) {
+	k := [4]float64{t.sign, t.slope, t.threshold, t.rise}
+	flows[0], flows[1], slopes[0], slopes[1], slopes[2], slopes[3] = fieldOf(&k, t.junction, volts[0], volts[1], func(x float64) (float64, float64) {
+		e := open * math.Exp(min(x/thermal, 40))
+		return e - open + e*max(x/thermal-40, 0), e / thermal
+	})
+}
+
+func (t *field) fast(gate, drain real) (flowG, flowD, gg, gd, dg, dd real) {
+	return fieldOf(&t.single, t.junction, gate, drain, func(x real) (real, real) {
+		e := open * exponential(min(x*(1/thermal), 40))
+		return e - open + e*max(x*(1/thermal)-40, 0), e * (1 / thermal)
+	})
+}
+
+func fieldOf[T float32 | float64](k *[4]T, junction bool, gate, drain T, diode func(T) (T, T)) (flowG, flowD, gg, gd, dg, dd T) {
+	gate, drain = k[0]*gate, k[0]*drain
+	over, along, turned := gate-k[2], drain, drain < 0
+	if turned {
+		over, along = over-drain, -drain
+	}
+	var flow, byGate, through T
+	if over > 0 {
+		long := 1 + k[3]*along
+		if along < over {
+			flow, byGate = k[1]*along*(2*over-along), 2*k[1]*along*long
+			through = 2*k[1]*(over-along)*long + flow*k[3]
+		} else {
+			flow, byGate = k[1]*over*over, 2*k[1]*over*long
+			through = flow * k[3]
+		}
+		flow *= long
+	}
+	if turned {
+		flow, byGate, through = -flow, -byGate, byGate+through
+	}
+	flowD, dg, dd = flow, byGate, through+1e-12
+	if junction {
+		source, bySource := diode(gate)
+		far, byFar := diode(gate - drain)
+		flowG, gg, gd = source+far, bySource+byFar+1e-12, -byFar
+		flowD, dg, dd = flowD-far, dg-byFar, dd+byFar
+	} else {
+		body, byBody := diode(-drain)
+		flowD, dd, gg = flowD-body, dd+byBody, 1e-12
+	}
+	return k[0] * flowG, k[0] * flowD, gg, gd, dg, dd
 }
 
 // The amplifier is linear in the network, and its ports add what bends it: how the slew rate holds the inner

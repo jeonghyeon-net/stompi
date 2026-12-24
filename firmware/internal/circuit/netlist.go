@@ -13,8 +13,9 @@ type part struct {
 	name   string
 	nodes  []int
 	values []float64
-	knob   int  // that turns it, or -1
-	moves  bool // a resistor that Process moves
+	knob   int       // that turns it, or -1
+	moves  bool      // a resistor that Process moves
+	places []float64 // of a switch
 }
 
 // A netlist is a circuit as text, one part a line. Volts, ohms, farads and henries, with p n u m k M:
@@ -23,6 +24,7 @@ type part struct {
 //	OUT node [node]
 //	R1 a b 10k [moves]                     moves: Process gets its conductance
 //	C1 a b 47n
+//	R2 a b 10k|47k|1000M voice             a switch, for R and C: a knob that takes one of these values
 //	L1 a b 2.6
 //	K1 L1 L2 0.99                          couples two coils to a transformer
 //	V1 plus minus 9
@@ -32,6 +34,8 @@ type part struct {
 //	D1 anode cathode Is n
 //	Q1 collector base emitter 1 Is Bf Br [Early leak]  -1 for PNP
 //	G1 collector base emitter 1 Is Bf Br [Nf Nr Ise Ne Isc Nc Vaf Var Ikf Ikr]
+//	J1 drain gate source 1 Idss Vp [lambda]             -1 for a P channel, Vp is below 0 for both
+//	M1 drain gate source 1 K threshold [lambda]
 //	E1 plus minus plus minus gain          the volts between the last two, so many times, between the first two
 //	T1 plate grid cathode mu ex kg1 kp kvb [ohms bend offset]             the last three are of the grid that conducts
 //	P1 plate screen grid cathode mu ex kg1 kg2 kp kvb [ohms bend offset]
@@ -50,7 +54,7 @@ type coupling struct {
 
 const thermal = 8.617333e-5 * 300.15 // volts, of a junction at 27 degrees
 
-var pins = map[byte]int{'I': 1, 'R': 2, 'C': 2, 'L': 2, 'V': 2, 'W': 3, 'O': 3, 'D': 2, 'Q': 3, 'G': 3, 'E': 4, 'T': 3, 'P': 4}
+var pins = map[byte]int{'I': 1, 'R': 2, 'C': 2, 'L': 2, 'V': 2, 'W': 3, 'O': 3, 'D': 2, 'Q': 3, 'G': 3, 'J': 3, 'M': 3, 'E': 4, 'T': 3, 'P': 4}
 
 func number(text string) (float64, bool) {
 	scale := 1.0
@@ -101,11 +105,20 @@ func parse(text string) *netlist {
 		for _, word := range words {
 			value, ok := number(word)
 			switch {
+			case strings.Contains(word, "|"):
+				for word := range strings.SplitSeq(word, "|") {
+					value, ok := number(word)
+					if !ok {
+						panic(fmt.Sprintf("what is %s in %s?", word, line))
+					}
+					p.places = append(p.places, value)
+				}
+				value = p.places[0]
 			case ok:
 			case word == "moves":
 				p.moves = true
 				continue
-			case p.kind == 'W':
+			case p.kind == 'W' || p.places != nil:
 				for p.knob = 0; p.knob < len(n.knobs) && n.knobs[p.knob] != word; p.knob++ {
 				}
 				if p.knob == len(n.knobs) {
@@ -129,6 +142,14 @@ func (p *part) value(at int, usual float64) float64 {
 		return p.values[at]
 	}
 	return usual
+}
+
+// size is the first value, for a switch that of its place.
+func (p *part) size(knobs []float64) float64 {
+	if p.places == nil {
+		return p.values[0]
+	}
+	return p.places[int(math.Round(min(max(knobs[p.knob], 0), 1)*float64(len(p.places)-1)))]
 }
 
 // fraction is how much of a pot lies between b and the wiper.

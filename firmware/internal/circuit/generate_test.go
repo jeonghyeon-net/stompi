@@ -1,6 +1,7 @@
 package circuit
 
 import (
+	"crypto/sha256"
 	"flag"
 	"fmt"
 	"go/format"
@@ -12,30 +13,56 @@ import (
 	"testing"
 )
 
-//go:generate go test -run ^TestGenerate$ -generate .
+//go:generate go test -tags generate -run ^TestGenerate$ -generate .
 
 var generate = flag.Bool("generate", false, "write the code of all netlists")
 
-// TestGenerate writes NAME_generated.go for each NAME.net.
+// TestGenerate writes NAME_generated.go for each NAME.net, unless it is there from the same netlist and package. The
+// tag leaves out what was written before, which may not fit the package any more.
 func TestGenerate(t *testing.T) {
 	if !*generate {
 		t.Skip("only for go generate")
 	}
-	files, _ := filepath.Glob("*.net")
-	for _, file := range files {
-		name := strings.TrimSuffix(file, ".net")
-		text, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		source, err := format.Source([]byte(write(name, string(text))))
-		if err != nil {
-			t.Fatal(name, err)
-		}
-		if err := os.WriteFile(name+"_generated.go", source, 0o644); err != nil {
-			t.Fatal(err)
+	hash := sha256.New()
+	own, _ := filepath.Glob("*.go")
+	for _, file := range own {
+		if !strings.HasSuffix(file, "_generated.go") {
+			hash.Write(read(t, file))
 		}
 	}
+	old, _ := filepath.Glob("*_generated.go")
+	for _, file := range old {
+		if _, err := os.Stat(strings.TrimSuffix(file, "_generated.go") + ".net"); err != nil {
+			os.Remove(file)
+		}
+	}
+	files, _ := filepath.Glob("*.net")
+	for _, file := range files {
+		text := read(t, file)
+		head := fmt.Sprintf("// Code generated from %s by go generate. DO NOT EDIT.\n// %x\n", file, sha256.Sum256(hash.Sum(text)))
+		t.Run(file, func(t *testing.T) {
+			t.Parallel()
+			name := strings.TrimSuffix(file, ".net")
+			if old, _ := os.ReadFile(name + "_generated.go"); strings.HasPrefix(string(old), head) {
+				return
+			}
+			source, err := format.Source([]byte(head + write(name, string(text))))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(name+"_generated.go", source, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func read(t *testing.T, file string) []byte {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 // strum is what circuits are looked at with: low and high strings, soft at first, then harder and harder.
@@ -97,10 +124,25 @@ func study(text string) *look {
 		states, volts, flows := slices.Clone(e.states), slices.Clone(e.volts), slices.Clone(e.flows)
 		for _, v := range strum(e.rate, .03) {
 			l.output = max(l.output, math.Abs(e.step(v)))
-			raise(l.states, e.states, states)
+			for i, v := range e.states {
+				l.states[i] = max(l.states[i], math.Abs(v-states[i])*4/float64(times))
+			}
 			raise(l.volts, e.volts, volts)
 			raise(l.flows, e.flows, flows)
 			raise(l.slopes, c.slopes, nil)
+		}
+		// states grow with the pace of the steps: all paces are compared in the states of four times
+		pace := float64(times) / 4
+		for row := range len(states) + len(volts) + 1 {
+			cells := e.row(row)
+			for column := range states {
+				cells[column] *= pace
+			}
+			if row < len(states) {
+				for column := range cells {
+					cells[column] /= pace
+				}
+			}
 		}
 		l.cells = append(l.cells, e.numbers)
 	}
@@ -109,6 +151,7 @@ func study(text string) *look {
 	}
 	try(settings(len(c.knobs))[0], 2, 1)
 	try(settings(len(c.knobs))[0], 4*finer, 1)
+	try(settings(len(c.knobs))[0], 4*finer*finer, 1)
 	if len(c.movers) > 0 {
 		try(settings(len(c.knobs))[0], 4, 10)
 		try(settings(len(c.knobs))[0], 4, .1)
@@ -304,7 +347,7 @@ func write(name, text string) string {
 		line("v%d += d%d", p, p)
 		still = append(still, fmt.Sprintf("size(d%d) < %g", p, c.ports[p].enough))
 	}
-	line("if %s {\nbreak\n}\nif turn >= turns && !c.pieced {\nreturn c.again(input)\n}\nif turn == patient {\nc.Late++", strings.Join(still, " && "))
+	line("if %s {\nif turn > brisk && c.depth == 0 {\nc.calm = calm\n}\nbreak\n}\nif turn >= turns && c.depth == 0 || turn == patient {\nif c.depth < len(c.sets)-1 {\nc.calm = calm\nreturn c.again(input)\n}\nc.Late++", strings.Join(still, " && "))
 	for p := range ports {
 		line("v%d, q%d, d%d = c.volts[%d], c.flows[%d], 0", p, p, p, p, p)
 	}
@@ -340,8 +383,8 @@ func write(name, text string) string {
 		line("%s = %s", strings.Join(left, ", "), strings.Join(right, ", "))
 	}
 	line("return float32(out)\n}")
-	head := fmt.Sprintf("// Code generated from %s.net by go generate. DO NOT EDIT.\n\npackage circuit\n\nfunc init() {\ncode[%q] = &written{step_%s, []uint16{%s}}\n}\n\nfunc step_%s(c *Circuit, input float32) float32 {\nin := real(input)\n",
-		name, name, identifier(name), strings.Join(places, ", "), identifier(name))
+	head := fmt.Sprintf("\n//go:build !generate\n\npackage circuit\n\nfunc init() {\ncode[%q] = &written{step_%s, []uint16{%s}}\n}\n\nfunc step_%s(c *Circuit, input float32) float32 {\nin := real(input)\n",
+		name, identifier(name), strings.Join(places, ", "), identifier(name))
 	return head + strings.Replace(out.String(), "NUMBERS", fmt.Sprint(base+len(places)), 1)
 }
 
@@ -375,7 +418,7 @@ func slopesOf(u unit) []string {
 		places = [][2]int{{0, 0}, {1, 0}, {1, 1}}
 	case *pentode:
 		places = [][2]int{{0, 0}, {1, 0}, {1, 1}, {2, 0}, {2, 1}, {2, 2}}
-	case *transistor, *gummel:
+	case *transistor, *gummel, *field:
 		places = [][2]int{{0, 0}, {0, 1}, {1, 0}, {1, 1}}
 	default:
 		places = [][2]int{{0, 0}}

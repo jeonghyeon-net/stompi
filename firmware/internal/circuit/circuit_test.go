@@ -1,0 +1,136 @@
+package circuit
+
+import (
+	"math"
+	"testing"
+)
+
+// exactly holds what an exact calculation of each design, knobs in the middle, gives every 2 ms for the input of
+// chord: the same netlist at 64 times the rate, by a program that shares nothing with this package.
+var exactly = map[string][]float64{
+	"overdrive":   {-0.28327, 0.425017, -0.32336, -0.450122, 0.338377, -0.335015, 0.385489, 0.194031, -0.389819, 0.0411881, 0.115636, -0.0665537, 0.361848, 0.171608, -0.32795, 0.202554, -0.248454, -0.117688, 0.473262, -0.289028, 0.192094},
+	"fuzz":        {0.237059, 0.162308, -0.115666, -0.136324, -0.0912787, -0.060931, 0.240288, 0.159221, -0.145526, -0.0974877, -0.0653856, -0.0292435, 0.191512, 0.128804, 0.0849996, -0.159961, -0.10724, -0.0718213, 0.235891, 0.155899, -0.158552},
+	"tweed":       {0.760964, 13.5102, -18.1906, -16.0224, 0.545315, -11.8792, 17.847, 9.11575, -14.5792, -6.37221, -9.90625, 5.86137, 17.9665, 9.28875, -3.93181, -13.5487, -10.58, -7.83496, 18.8631, 1.82046, -0.394895},
+	"black-panel": {-4.95909, -12.4356, 16.8225, 22.6769, -17.1623, -11.4863, -21.081, -3.48372, 24.294, 21.3759, 17.8229, -23.2094, -23.2889, -4.64433, 22.7475, 21.1659, -3.55834, -7.47453, -23.551, 0.871792, 23.4129},
+}
+
+func chord(seconds float64) float64 {
+	wave := func(hertz, turn float64) float64 { return math.Sin(2*math.Pi*hertz*seconds + turn) }
+	return .1 * min(1, seconds/.002) * (wave(82.4, 0) + .5*wave(207.7, 1) + .3*wave(1318, 0))
+}
+
+func middle(name string) []float32 {
+	text, err := designs.ReadFile(name + ".net")
+	if err != nil {
+		panic(err)
+	}
+	knobs := make([]float32, len(parse(string(text)).knobs))
+	for i := range knobs {
+		knobs[i] = .5
+	}
+	return knobs
+}
+
+// apart is how far values are from what they should be, in dB of it.
+func apart(got, want []float64) float64 {
+	wrong, all := 0.0, 0.0
+	for i, v := range want {
+		wrong += (got[i] - v) * (got[i] - v)
+		all += v * v
+	}
+	return 10 * math.Log10(wrong/all)
+}
+
+func TestExactly(t *testing.T) {
+	const times = 4
+	for name, want := range exactly {
+		text, _ := designs.ReadFile(name + ".net")
+		for form, written := range map[string]*written{"written": code[name], "slow": nil} {
+			c := build(string(text), written, times, middle(name))
+			var got []float64
+			for i := 0; len(got) < len(want); i++ {
+				sample := []float32{float32(chord(float64(i) / (times * rate)))}
+				c.Process(sample)
+				if i > 0 && i%(times*96) == 0 {
+					got = append(got, float64(sample[0]))
+				}
+			}
+			if far := apart(got, want); far > -60 || c.Late > 0 {
+				t.Errorf("%s, %s: %.0f dB from the exact calculation, %d steps late", name, form, far, c.Late)
+			} else {
+				t.Logf("%s, %s: %.0f dB", name, form, far)
+			}
+		}
+	}
+}
+
+func TestTurn(t *testing.T) {
+	for name := range code {
+		c := New(name, 4, middle(name))
+		knobs := middle(name)
+		for i := range knobs {
+			knobs[i] = .8
+		}
+		there := New(name, 4, knobs)
+		block := make([]float32, 128)
+		play := func(c *Circuit, from int) []float64 {
+			var out []float64
+			for start := from; start < from+rate; start += len(block) {
+				for i := range block {
+					block[i] = float32(chord(float64(start+i) / (4 * rate)))
+				}
+				c.Process(block)
+				for _, v := range block {
+					out = append(out, float64(v))
+				}
+			}
+			return out
+		}
+		c.Turn(knobs)
+		if count := testing.AllocsPerRun(1, func() { c.Process(block[:16]) }); count > 0 {
+			t.Errorf("%s: %g allocations", name, count)
+		}
+		c.Settle()
+		// what is left of the way decays with the circuit's largest capacitors
+		for range 12 {
+			play(c, 0)
+			play(there, 0)
+		}
+		if far := apart(play(c, 0), play(there, 0)); far > -60 {
+			t.Errorf("%s: %.0f dB from one that began there", name, far)
+		}
+	}
+}
+
+func TestNotANumber(t *testing.T) {
+	for name := range code {
+		c := New(name, 4, middle(name))
+		block := []float32{.1, float32(math.NaN()), .1}
+		c.Process(block)
+		clear(block)
+		c.Process(block)
+		for _, v := range block {
+			if size(real(v)) > 1e-4 {
+				t.Errorf("%s: %g after a value that is no number", name, v)
+			}
+		}
+	}
+}
+
+func BenchmarkProcess(b *testing.B) {
+	for name := range code {
+		b.Run(name, func(b *testing.B) {
+			const times = 4
+			c := New(name, times, middle(name))
+			input, block := make([]float32, times*rate/2), make([]float32, times*rate/2)
+			for i := range input {
+				input[i] = float32(chord(float64(i) / (times * rate)))
+			}
+			for b.Loop() {
+				copy(block, input)
+				c.Process(block)
+			}
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/float64(len(block)/times), "ns/frame")
+		})
+	}
+}

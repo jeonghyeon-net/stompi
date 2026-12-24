@@ -103,6 +103,13 @@ func newNetwork(n *netlist) *network {
 		case 'G':
 			t := newGummel(p)
 			add(t, joined(t.sign, 1/t.double[1], p.values[1], v[1], v[2]), joined(t.sign, 1/t.double[2], p.values[1], v[1], v[0]))
+		case 'J', 'M':
+			t := newField(p)
+			gate := between(kind{"", .002}, v[1], v[2])
+			if t.junction {
+				gate = joined(t.sign, thermal, open, v[1], v[2])
+			}
+			add(t, gate, between(kind{"", .01}, v[0], v[2]))
 		case 'O':
 			output, inner := c.unknowns, c.unknowns+1
 			c.unknowns += 2
@@ -136,7 +143,7 @@ func newNetwork(n *netlist) *network {
 
 // within returns a small capacitor's voltage as a sum of those at the ports of one device.
 func (c *network) within(p *part) []term {
-	if p.values[0] > 1e-9 {
+	if p.values[0] > 1e-9 || p.places != nil {
 		return nil
 	}
 	for _, unit := range c.units {
@@ -202,7 +209,7 @@ func (c *network) solve(rate float64, knobs []float64) *numbers {
 		v := p.nodes
 		switch p.kind {
 		case 'R':
-			conduct(v[0], v[1], 1/p.values[0])
+			conduct(v[0], v[1], 1/p.size(knobs))
 		case 'W':
 			low := p.fraction(knobs)
 			conduct(v[0], v[1], 1/max(p.values[0]*(1-low), 1))
@@ -239,7 +246,7 @@ func (c *network) solve(rate float64, knobs []float64) *numbers {
 			add(-1-i, c.unknowns+s, 1)
 		case c.parts[i].kind == 'C':
 			p := &c.parts[i]
-			conduct(p.nodes[0], p.nodes[1], 2*rate*p.values[0])
+			conduct(p.nodes[0], p.nodes[1], 2*rate*p.size(knobs))
 			add(p.nodes[0], c.unknowns+s, 1)
 			add(p.nodes[1], c.unknowns+s, -1)
 		default:
@@ -272,9 +279,9 @@ func (c *network) solve(rate float64, knobs []float64) *numbers {
 		case i < 0:
 			sum(s, term{-1 - i, 4 * rate})
 		case c.parts[i].kind == 'C':
-			sum(s, ends(c.parts[i].nodes[0], c.parts[i].nodes[1], 4*rate*c.parts[i].values[0])...)
+			sum(s, ends(c.parts[i].nodes[0], c.parts[i].nodes[1], 4*rate*c.parts[i].size(knobs))...)
 		default:
-			sum(s, term{c.rows[i], 4 * rate * c.parts[i].values[0]})
+			sum(s, term{c.rows[i], 4 * rate * c.parts[i].size(knobs)})
 			for _, k := range c.couplings {
 				if k.first == i {
 					sum(s, term{c.rows[k.second], 4 * rate * k.mutual})
@@ -463,7 +470,7 @@ func (c *network) rest(rate float64, knobs []float64) *rest {
 		case i < 0:
 			r.states[s] = 2 * rate * at(-1-i)
 		case c.parts[i].kind == 'C':
-			r.states[s] = 2 * rate * c.parts[i].values[0] * (at(c.parts[i].nodes[0]) - at(c.parts[i].nodes[1]))
+			r.states[s] = 2 * rate * c.parts[i].size(knobs) * (at(c.parts[i].nodes[0]) - at(c.parts[i].nodes[1]))
 		default:
 			r.states[s] = 2 * rate * c.parts[i].values[0] * at(c.rows[i])
 			for _, k := range c.couplings {
