@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 
@@ -33,10 +34,21 @@ func TestPlay(t *testing.T) {
 	type about struct {
 		Name, Group, Files string
 		Parameters         []Parameter
+		Setups             map[string]map[string]float32 // for a knob, where others must stand
+		Unheard            []string                      // knobs that these sounds do not show
 	}
 	var all []about
 	for _, kind := range Kinds() {
-		all = append(all, about{kind.Name, kind.Group, kind.Files, kind.Parameters})
+		now := about{kind.Name, kind.Group, kind.Files, kind.Parameters, map[string]map[string]float32{}, nil}
+		for _, parameter := range kind.Parameters {
+			if values, ok := setups[kind.Name+"."+parameter.Name]; ok {
+				now.Setups[parameter.Name] = values
+			}
+			if slices.Contains(unheard, kind.Name+" "+parameter.Name) {
+				now.Unheard = append(now.Unheard, parameter.Name)
+			}
+		}
+		all = append(all, now)
 	}
 	data, err := json.Marshal(all)
 	check(t, err)
