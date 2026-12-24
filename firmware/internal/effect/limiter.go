@@ -9,8 +9,8 @@ func init() {
 		Parameters: []Parameter{
 			{Name: "drive", Title: "Drive", Unit: "dB", Min: 0, Max: 36, Default: 28},
 			{Name: "ceiling", Title: "Ceiling", Unit: "dB", Min: -30, Max: -1, Default: -19},
-			{Name: "release", Title: "Release", Unit: "ms", Min: 0.5, Max: 1000, Default: 0.5, Log: true},
-			switchKnob("lows", "Clean lows", 0, "Off", "On"),
+			{Name: "release", Title: "Release", Unit: "ms", Min: 0.5, Max: 1000, Default: 10, Log: true},
+			switchKnob("lows", "Clean lows", 1, "Off", "On"),
 		}})
 }
 
@@ -19,20 +19,20 @@ const ahead = 16
 
 // limiter is the open one of F. Adriaensen and R. Gareus (GPL-3.0-or-later). One gain is what
 // the peaks need. The other is what the lows need, held for longer than their waves, so that
-// it does not bend them. The lower of the two counts. Two things are adapted: the second one
-// may be left out, and is as it comes, which makes a short release growl, and the original
-// looks ahead four times as far.
+// it does not bend them. The lower of the two counts. Two things are ours: that the second one
+// may be left out, which makes a short release growl, and that it looks ahead only a quarter
+// as far.
 type limiter struct {
-	drive, ceiling, clean ease
-	player                player
-	peaks, lows           least
-	low                   [2]float32
-	loudest               float32
-	count                 int
-	peak, bottom, free    float32
-	drives                [MaxFrames]float32
-	delay                 [2][ahead]float32
-	at                    [2]int
+	drive, ceiling, top, clean ease
+	player                     player
+	peaks, lows                least
+	low                        [2]float32
+	loudest                    float32
+	count                      int
+	peak, bottom, free         float32
+	drives                     [MaxFrames]float32
+	delay                      [2][ahead]float32
+	at                         [2]int
 }
 
 func newLimiter() *limiter {
@@ -51,7 +51,7 @@ func (l *limiter) gains(gains, left, right, knobs []float32) {
 	for from := 0; from < len(gains); from += piece {
 		to := min(from+piece, len(gains))
 		for i := from; i < to; i++ {
-			gains[i] = l.ceiling.next(ceiling)
+			gains[i] = l.top.next(l.ceiling.next(ceiling)) // twice, as the lows follow it late
 			// the drive is ours to let go when nobody plays
 			l.drives[i] = (1 + (l.drive.next(drive)-1)*l.player.next(sane(left[i]), sane(right[i]))) / gains[i]
 		}

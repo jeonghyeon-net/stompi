@@ -36,6 +36,7 @@ func init() {
 	setup("multi-band-compressor", "attack", map[string]float32{"ratio": 20})
 	setup("tilt", "pivot", map[string]float32{"tilt": 10})
 	setup("limiter", "drive", map[string]float32{"ceiling": -10})
+	setup("limiter", "lows", map[string]float32{"release": 0.5})
 	measured["limiter lows"] = true // TestLimiterLows
 	setup("limiter", "release", map[string]float32{"drive": 18})
 	setup("transient", "length", map[string]float32{"attack": -100})
@@ -59,6 +60,97 @@ func init() {
 	neutral["optical-compressor"] = true // TestLevellers hears it
 }
 
+// feel is what a player feels of a kind: how its gain moves after a pick and after a chord, and
+// how a long note fades.
+type feel struct {
+	gains [2][8]float64 // dB against their mean, from step to step
+	fades [4]float64    // dB against the note after a tenth of a second
+}
+
+// feelOf plays strings that are struck after 0.3 s, one after another, each with harmonics
+// that die the sooner the higher they are. The long note dies as slowly as that of a guitar.
+func feelOf(kind *Kind) (feel feel) {
+	strike := func(amplitude, seconds float64, dies func(harmonic float64) float64, strings ...float64) []float32 {
+		in := make([]float32, int((0.3+seconds)*Rate))
+		for i, frequency := range strings {
+			for n := range in {
+				if now := float64(n)/Rate - 0.3 - 0.012*float64(i); now > 0 {
+					for h := 1.0; h <= 12; h++ {
+						in[n] += float32(math.Sin(2*math.Pi*frequency*h*now) * math.Exp(-now*dies(h)) / h * min(now/0.002, 1))
+					}
+				}
+			}
+		}
+		scale := float32(amplitude / peak(in))
+		for i := range in {
+			in[i] *= scale
+		}
+		return in
+	}
+	late := 0
+	if kind.Name == "limiter" {
+		late = ahead
+	}
+	power := func(samples []float32, from, to float64) float64 {
+		level := rootMeanSquare(samples[int((0.3+from)*Rate):int((0.3+to)*Rate)])
+		return 20 * math.Log10(max(level, 1e-3)) // nothing is felt below -60 dB
+	}
+	steps := [9]float64{0, 0.01, 0.02, 0.04, 0.08, 0.16, 0.32, 0.64, 1.28}
+	soon := func(harmonic float64) float64 { return 1 + 0.4*harmonic }
+	for i, in := range [][]float32{strike(0.24, 1.5, soon, 110), strike(0.4, 1.5, soon, 82.41, 123.47, 164.81, 207.65, 246.94, 329.63)} {
+		out, middle := play(kind.New(), kind, in, nil)[late:], 0.0
+		for j := range feel.gains[i] {
+			feel.gains[i][j] = power(out, steps[j], steps[j+1]) - power(in, steps[j], steps[j+1])
+			middle += feel.gains[i][j] / 8
+		}
+		for j := range feel.gains[i] {
+			feel.gains[i][j] -= middle
+		}
+	}
+	out := play(kind.New(), kind, strike(0.12, 4.2, func(harmonic float64) float64 { return 0.8 * math.Sqrt(harmonic) }, 110), nil)
+	for i, seconds := range [4]float64{0.5, 1, 2, 4} {
+		feel.fades[i] = power(out, seconds, seconds+0.05) - power(out, 0.1, 0.15)
+	}
+	return feel
+}
+
+// from is how far apart two kinds are to the fingers, in dB, where they are farthest.
+func (t feel) from(other feel) (apart float64) {
+	for i := range t.gains {
+		for j, gain := range t.gains[i] {
+			apart = max(apart, math.Abs(gain-other.gains[i][j]))
+		}
+	}
+	for i, fade := range t.fades {
+		apart = max(apart, math.Abs(fade-other.fades[i]))
+	}
+	return apart
+}
+
+// Every two kinds of dynamics are plainly two to the fingers, as they come. A measure of bands
+// hardly tells one that lets a pick out from one that holds it down, so it does not judge them.
+func TestDynamicsTouch(t *testing.T) {
+	kinds := slices.DeleteFunc(Kinds(), func(kind *Kind) bool { return kind.Group != "dynamics" })
+	feels := make([]feel, len(kinds))
+	for i, kind := range kinds {
+		feels[i] = feelOf(kind)
+		if *table {
+			t.Logf("%-22s pick %5.1f, chord %5.1f, long note %5.1f", kind.Name, feels[i].gains[0], feels[i].gains[1], feels[i].fades)
+		}
+		for j := range i {
+			if d := feels[i].from(feels[j]); d < 3 {
+				t.Errorf("%s feels like %s: %.1f dB apart", kind.Name, kinds[j].Name, d)
+			}
+		}
+	}
+}
+
+// toldByTouch is whether TestDynamicsTouch tells two kinds apart.
+func toldByTouch(first, second string) bool {
+	a, b := Find(first), Find(second)
+	return a != nil && b != nil && a.Group == "dynamics" && b.Group == "dynamics"
+}
+
 // levellers are the kinds that change how loud the sound is over time.
 var levellers = []string{"compressor", "optical-compressor", "transistor-compressor", "multi-band-compressor", "limiter", "sustainer", "transient", "upward-compressor", "swell"}
 
@@ -74,7 +166,7 @@ func TestLevellers(t *testing.T) {
 			if *table {
 				t.Logf("%.1f dB between %s and %s", d, names[i], names[j])
 			}
-			if d < 2.5 {
+			if d < 2.5 && !toldByTouch(names[i], names[j]) {
 				t.Errorf("%s sounds like %s: %.1f dB apart", names[i], names[j], d)
 			}
 		}
@@ -231,6 +323,12 @@ func TestLimiterCeiling(t *testing.T) {
 
 // Clean lows is what the original has: a low note stays one, which the peaks alone would bend.
 func TestLimiterLows(t *testing.T) {
+	for _, amplitude := range []float64{0.04, 0.12, 0.4} {
+		out := settled(Find("limiter"), 82, amplitude, nil)
+		if got := at(out, 246) - at(out, 82); got > -40 {
+			t.Errorf("as it comes, at %v: the third harmonic stands at %.1f dB of the note", amplitude, got)
+		}
+	}
 	for _, test := range []struct {
 		lows, release float32
 		least, most   float64 // dB

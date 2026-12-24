@@ -271,7 +271,7 @@ func TestEveryKnobIsHeard(t *testing.T) {
 }
 
 // faithful are the kinds that stand on the circuit or the program of an original.
-var faithful = map[string]bool{"analog": true}
+var faithful = map[string]bool{"analog": true, "compressor": true, "limiter": true}
 
 // No two kinds may sound alike as they come, nor like nothing at all. Those that are
 // faithful must be 3 dB apart within a group and 5 dB across.
@@ -291,7 +291,7 @@ func TestEveryKindHasItsOwnSound(t *testing.T) {
 			now.character = characterOf(kind, plain(kind))
 		}
 		for _, other := range all {
-			if d := now.alike(other.sound); d < 2.5*min(subtle(kind.Name), subtle(other.Name)) {
+			if d := now.alike(other.sound); d < 2.5*min(subtle(kind.Name), subtle(other.Name)) && !toldByTouch(kind.Name, other.Name) {
 				t.Errorf("%s sounds like %s: %.1f dB apart", kind.Name, other.Name, d)
 			}
 			both := faithful[kind.Name] && faithful[other.Name]
