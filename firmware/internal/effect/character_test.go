@@ -271,7 +271,7 @@ func TestEveryKnobIsHeard(t *testing.T) {
 }
 
 // faithful are the kinds that stand on the circuit or the program of an original.
-var faithful = map[string]bool{}
+var faithful = map[string]bool{"analog": true}
 
 // No two kinds may sound alike as they come, nor like nothing at all. Those that are
 // faithful must be 3 dB apart within a group and 5 dB across.
