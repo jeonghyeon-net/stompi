@@ -270,7 +270,8 @@ func (h *Head) Play(l *Track, out []float32) {
 		h.holding = max(0, min(h.holding+way, settled))
 		sound := h.smooth(l, speed, pace)
 		if h.holding > 0 {
-			part := max(0, float32(h.holding-settled/2)*(2.0/settled))
+			// what smooth remembers is old when it begins again: its first two frames do not count
+			part := max(0, min(float32(h.holding-settled/2)*(1.0/(settled/2-2)), 1))
 			sound += part * (h.stairs(l, speed, pace) - sound)
 		}
 		out[i] = sound
