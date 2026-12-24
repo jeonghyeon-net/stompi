@@ -1,6 +1,10 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "limiter", Title: "Limiter", Group: "dynamics",
@@ -30,13 +34,13 @@ type limiter struct {
 	loudest                          float32
 	count                            int
 	peak, bottom, free               float32
-	drives                           [MaxFrames]float32
+	last, height                     float32 // the drive and the ceiling, a frame ago
 	delay                            [2][ahead]float32
 	at                               [2]int
 }
 
 func newLimiter() *limiter {
-	return &limiter{player: player{wait: Rate / 4, deep: 16}, peaks: newLeast(ahead/piece + 1), lows: newLeast(12), peak: 1, bottom: 1, free: 1}
+	return &limiter{player: player{wait: Rate / 4, deep: 16}, peaks: newLeast(ahead/piece + 1), lows: newLeast(12), peak: 1, bottom: 1, free: 1, last: 1, height: 1}
 }
 
 // piece is how many frames are looked at in one go. Every block has some of them.
@@ -50,40 +54,50 @@ func (l *limiter) gains(gains, left, right, knobs []float32) {
 	ceiling, release := signal.Gain(knobs[1]), 1000/(knobs[2]*Rate)
 	for from := 0; from < len(gains); from += piece {
 		to := min(from+piece, len(gains))
+		l.look(left[from:to], right[from:to])
 		for i := from; i < to; i++ {
-			gains[i] = l.top.next(l.ceiling.next(ceiling)) // twice, as the lows follow it late
+			// The gain is the drive, or less where the ceiling asks for it. What is held is how
+			// loud the guitar is, so that turning the two is no new peak at every wave.
 			drive := signal.Gain(l.push.next(l.drive.next(knobs[0])))
-			// the drive is ours to let go when nobody plays
-			l.drives[i] = (1 + (drive-1)*l.player.next(sane(left[i]), sane(right[i]))) / gains[i]
-		}
-		l.look(left[from:to], right[from:to], l.drives[from:to])
-		for i := from; i < to; i++ {
-			l.peak += quick * (l.peaks.now - l.peak)
-			l.bottom += slow * (l.lows.now - l.bottom)
+			drive = 1 + (drive-1)*l.player.next(sane(left[i]), sane(right[i])) // ours, for rest
+			ceiling := l.top.next(l.ceiling.next(ceiling))
+			peak, bottom := min(drive, ceiling*l.peaks.now), min(drive, ceiling*l.lows.now)
+			// what holds the gain, the drive or the ceiling, takes it along as it is turned
+			more, higher := drive/l.last, ceiling/l.height
+			for _, gain := range [...]*float32{&l.peak, &l.bottom, &l.free} {
+				if *gain > 0.98*l.last {
+					*gain *= more
+				} else {
+					*gain *= higher
+				}
+			}
+			l.last, l.height = drive, ceiling
+			l.peak += quick * (peak - l.peak)
+			l.bottom += slow * (bottom - l.bottom)
 			need, pace := blend(l.peak, min(l.peak, l.bottom), l.clean.next(knobs[3])), release
 			if need < l.free {
 				pace = quick
 			}
 			l.free += pace * (need - l.free)
-			gains[i] *= l.free
+			gains[i] = l.free
 		}
 	}
 }
 
-// look finds the gains that a piece needs.
-func (l *limiter) look(left, right, drives []float32) {
-	const dull = 6.28 * 500 / Rate
-	loud := float32(0)
-	for i := range drives {
-		a, b := sane(left[i])*drives[i], sane(right[i])*drives[i]
+// look finds how much a piece can be raised.
+func (l *limiter) look(left, right []float32) {
+	const dull, silence = 6.28 * 500 / Rate, 1e-6
+	loud := float32(silence)
+	for i := range left {
+		a, b := sane(left[i]), sane(right[i])
 		loud = max(loud, louder(a, b))
 		l.low[0] += dull * (a - l.low[0])
 		l.low[1] += dull * (b - l.low[1])
 		l.loudest = max(l.loudest, louder(l.low[0], l.low[1]))
 	}
-	l.peaks.add(1 / max(loud, 1))
+	l.peaks.add(1 / loud)
 	if l.count++; l.count == 8 {
-		l.lows.add(1 / max(l.loudest, 1))
+		l.lows.add(1 / max(l.loudest, silence))
 		l.count, l.loudest = 0, 0
 	}
 }
@@ -91,8 +105,7 @@ func (l *limiter) look(left, right, drives []float32) {
 func (l *limiter) voice(side int, samples, gains, _ []float32) {
 	delay, at := &l.delay[side], l.at[side]
 	for i, v := range samples {
-		samples[i] = delay[at] * gains[i]
-		delay[at] = v * l.drives[i]
+		samples[i], delay[at] = delay[at]*gains[i], sane(v)
 		at = (at + 1) % ahead
 	}
 	l.at[side] = at
@@ -114,9 +127,9 @@ type least struct {
 }
 
 func newLeast(count int) least {
-	l := least{now: 1, values: make([]float32, count), left: count}
+	l := least{now: math.MaxFloat32, values: make([]float32, count), left: count}
 	for i := range l.values {
-		l.values[i] = 1
+		l.values[i] = l.now
 	}
 	return l
 }
