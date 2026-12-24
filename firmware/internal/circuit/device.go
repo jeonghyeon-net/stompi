@@ -20,6 +20,7 @@ type kind struct {
 var (
 	gridPort  = kind{"limitGrid", 0.04}
 	platePort = kind{"limitPlate", 2}
+	kneePort  = kind{"limitKnee", 2}
 	freePort  = kind{"", 0.04}
 )
 
@@ -28,6 +29,15 @@ func limitGrid(volts, move precise) precise { return min(move, max(2, -volts/2))
 
 // limitPlate keeps a plate from leaping through the bend near its cathode.
 func limitPlate(volts, move precise) precise { return max(move, min(-20, -.75*volts)) }
+
+// limitKnee has the plate of a pentode, which below its cathode conducts nothing, come to its knee from there: that is
+// a bend from under which the steps always end. A coil brings it there each time that the other tube takes all.
+func limitKnee(volts, move precise) precise {
+	if next := volts + move; volts <= 0 && next > 1 || volts > 1 && next < 1 {
+		return 1 - volts
+	}
+	return move
+}
 
 func soft(x float64) float64 {
 	if x > 40 {

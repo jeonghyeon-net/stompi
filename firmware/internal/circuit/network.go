@@ -83,7 +83,7 @@ func newNetwork(n *netlist) *network {
 		case 'T':
 			add(newTriode(p), between(gridPort, v[1], v[2]), between(platePort, v[0], v[2]))
 		case 'P':
-			add(newPentode(p), between(gridPort, v[2], v[3]), between(platePort, v[1], v[3]), between(platePort, v[0], v[3]))
+			add(newPentode(p), between(gridPort, v[2], v[3]), between(platePort, v[1], v[3]), between(kneePort, v[0], v[3]))
 		case 'D':
 			d := newDiode(p)
 			if slices.ContainsFunc(c.units, func(unit unit) bool {
@@ -403,6 +403,8 @@ func (c *network) newton(n *numbers, from []float64, conductance float64, volts,
 					move = float64(limitGrid(precise(volts[i]), precise(move)))
 				case "limitPlate":
 					move = float64(limitPlate(precise(volts[i]), precise(move)))
+				case "limitKnee":
+					move = float64(limitKnee(precise(volts[i]), precise(move)))
 				}
 				still = still && math.Abs(move) < 1e-7*max(1, c.ports[i].enough)
 			}

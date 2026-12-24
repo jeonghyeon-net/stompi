@@ -181,3 +181,39 @@ func TestSources(t *testing.T) {
 		t.Errorf("%g V for a volt", out)
 	}
 }
+
+// TestKnee drives two pentodes hard into a loudspeaker, whose coils take each plate below its cathode while the other
+// tube conducts. Every step has to end soon, also there.
+func TestKnee(t *testing.T) {
+	c := newNetwork(parse(`
+		IN in
+		V1 supply 0 360
+		V2 low 0 -20
+		E1 grid1 low in 0 40
+		E2 grid2 low in 0 -40
+		R1 grid1 stopper1 1.5k
+		R2 grid2 stopper2 1.5k
+		P1 plate1 supply stopper1 0 13.218 1.3336 1345.6 2839 32.589 17.632 1.5k .1
+		P2 plate2 supply stopper2 0 13.218 1.3336 1345.6 2839 32.589 17.632 1.5k .1
+		L1 plate1 supply 17.225
+		L2 supply plate2 17.225
+		L3 loudspeaker 0 .069
+		K1 L1 L2 .9998
+		K2 L1 L3 .9998
+		K3 L2 L3 .9998
+		R3 loudspeaker coil 6.5
+		L4 coil cone .8m
+		R4 coil cone 22
+		L5 cone 0 9.9m
+		R5 cone 0 81
+		C1 cone 0 209u
+		OUT loudspeaker`))
+	e, most, least := newExact(c, 4*rate, nil), 0, 0.0
+	for i := range 4 * rate / 10 {
+		e.step(chord(float64(i)/(4*rate)) * 20)
+		most, least = max(most, e.turns), min(least, e.volts[5])
+	}
+	if most > 30 || least > -10 {
+		t.Errorf("%d turns, and a plate at %.0f V", most, least)
+	}
+}
