@@ -31,13 +31,14 @@ const (
 	followerLongest = 206
 	followerSeen    = 100 // of how many frames that repeat speak
 	followerEnough  = 25
+	followerLow     = 48 // the period of a string so low, 125 Hz
 )
 
 // NewFollower makes a follower.
 func NewFollower() *Follower {
 	follower := &Follower{calm: followerRate}
-	follower.low[0].Tune(1300, 0.541)
-	follower.low[1].Tune(1300, 1.307)
+	follower.low[0].Tune(2000, 0.541)
+	follower.low[1].Tune(2000, 1.307)
 	for period := range follower.keep {
 		follower.keep[period] = float32(math.Exp(-1 / max(0.5*float64(period), 24)))
 	}
@@ -67,7 +68,7 @@ func (f *Follower) hear(sample float32) {
 	}
 	f.level += 0.2 * (sample*sample - f.level)
 	f.loudest = max(0.99997*f.loudest, f.level)
-	if f.most *= 0.99; f.level > 2*f.most {
+	if f.most *= 0.996; f.level > 2*f.most {
 		f.since = 0
 		clear(f.products[:])
 		clear(f.squares[:])
@@ -79,7 +80,7 @@ func (f *Follower) hear(sample float32) {
 	if f.since++; f.since > 8 {
 		agree(&f.products[0], &f.squares[0], &f.keep[0], &f.alike[0], &f.past[f.at], min(f.since, followerPeriods)/4)
 	}
-	if f.at%2 > 0 {
+	if f.at%4 > 0 {
 		return
 	}
 	best, most, same, still := f.weigh()
@@ -94,7 +95,7 @@ func (f *Follower) hear(sample float32) {
 			f.agreed = 0
 		}
 		f.candidate = best
-		if f.agreed >= 3 && (f.heard == 0 || f.since < 180 || f.doubted > 30) {
+		if f.agreed >= 2 && (f.heard == 0 || f.since < 180 || f.doubted > 15) {
 			f.heard, f.doubted = best, 0
 		}
 	}
@@ -107,7 +108,7 @@ func (f *Follower) hear(sample float32) {
 	if !closeTo(period, f.calm, 0.03) {
 		f.calm = period
 	}
-	f.calm += 0.2 * (period - f.calm)
+	f.calm += 0.36 * (period - f.calm)
 }
 
 // weigh returns the period for which most speaks, and the one heard so far.
@@ -116,13 +117,16 @@ func (f *Follower) weigh() (best, most, same, still float32) {
 		return 0, 0, 0, 0
 	}
 	alike := f.alike[:max(min(f.since-2, followerLongest), 5)]
-	before, now := alike[3], alike[4]
-	for i, after := range alike[5:] {
-		top := now >= 0.5 && now >= before && now > after
-		if before, now = now, after; !top {
+	for period, last := 3, len(alike)-1; period < last; period++ {
+		for period < last && alike[period+1] < alike[period] {
+			period++
+		}
+		for period < last && alike[period+1] >= alike[period] {
+			period++
+		}
+		if period == last || alike[period] < 0.5 {
 			continue
 		}
-		period := i + 4
 		part := f.top(period)
 		speaks := -float32(min(f.since-period, followerSeen)) * (math.Ln2*Log2(max(1-f.between(period, part), 0)+0.2) + 0.2*Log2(float32(period)/8))
 		at := float32(period) + part
@@ -133,7 +137,44 @@ func (f *Follower) weigh() (best, most, same, still float32) {
 			best, most = at, speaks
 		}
 	}
+	if whole := f.whole(best); whole > 0 {
+		best = whole
+	}
+	if still > 0 && f.whole(same) > 0 {
+		still = 0
+	}
+	if closeTo(best, f.heard, 0.06) {
+		same, still = best, most
+	}
 	return best, most, same, still
+}
+
+// whole returns the period of which another is only a half or a third, or 0. The second
+// or third partial of a low string may be by far the loudest: its period repeats well,
+// but the whole one five times better.
+func (f *Follower) whole(period float32) float32 {
+	nearest := int(period + 0.5)
+	if nearest < 4 {
+		return 0
+	}
+	rest := 1 - f.between(nearest, period-float32(nearest))
+	for count := float32(2); count < 4; count++ {
+		from, to := int(count*period*0.96), int(count*period*1.04)+2
+		if to >= min(f.since-18, followerLongest) {
+			return 0
+		}
+		if from < followerLow {
+			continue
+		}
+		at := from + loudest(f.alike[from:to])
+		if f.alike[at] < 0.98 || f.alike[at] < max(f.alike[at-1], f.alike[at+1]) {
+			continue
+		}
+		if part := f.top(at); rest+0.003 > 5*(1.003-f.between(at, part)) {
+			return float32(at) + part
+		}
+	}
+	return 0
 }
 
 // exact measures a period over as many as last 10 ms.

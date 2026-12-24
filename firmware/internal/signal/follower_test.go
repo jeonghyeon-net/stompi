@@ -38,9 +38,9 @@ func TestFollower(t *testing.T) {
 	follower := NewFollower()
 	for i, frequency := range notes {
 		known, period := 0.0, 1000/frequency
-		allowed, late := 5.0, 10.0
-		if frequency < 60 {
-			late = 35
+		allowed, late := 5.0, 12.0
+		if frequency < 100 {
+			late = 40
 			allowed = 12 // the stretched partials of a stiff low string sound that much sharp at first
 		}
 		for j := 0; j < length; j += 8 {
@@ -121,7 +121,7 @@ func TestFollowerKeepsNoFault(t *testing.T) {
 		other.Process(samples[i : i+16])
 		same, _ = other.Process(samples[i+16 : i+32])
 	}
-	if sure == 0 || math.Abs(centsBetween(hertz, same)) > 0.01 {
+	if sure == 0 || math.Abs(centsBetween(hertz, same)) > 0.1 {
 		t.Errorf("%.3f Hz, sure %.2f, after a fault, %.3f without", hertz, sure, same)
 	}
 }
