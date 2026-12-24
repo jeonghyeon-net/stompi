@@ -1,21 +1,27 @@
-IN i
-R81 i x81 6.5k
-L81 x81 j 2.6
-C81 i j 110p
-R82 i j 250k
-R83 i x83 250k
-C83 x83 j 22n
-C84 j 0 500p
-C1 j b1 2.2u
-V9 v 0 -9
-Q1 c1 b1 0 -1 1u 80 5 0 5u
-Q2 c2 c1 e2 -1 1u 120 5 0 5u
-R1 v c1 33k
-R2 v x 330
-R3 x c2 8.2k
-Rf b1 e2 100k
-Wk e2 k 0 1k fuzz
-C2 k 0 20u
-C3 x o 10n
-Rv o 0 500k
-OUT o
+IN guitar
+
+# the pickup, of which the fuzz takes current
+R1 guitar coil 6.5k
+L1 coil jack 2.6
+C1 guitar jack 110p
+R2 guitar jack 250k
+R3 guitar tone 250k
+C2 tone jack 22n
+C3 jack 0 500p
+
+# two transistors in a loop
+C4 jack base1 2.2u
+V1 supply 0 -9
+Q1 collector1 base1 0 -1 1u 80 5 0 5u
+Q2 collector2 collector1 emitter2 -1 1u 120 5 0 5u
+R4 supply collector1 33k
+R5 supply divider 330
+R6 divider collector2 8.2k
+R7 base1 emitter2 100k
+W1 emitter2 bypass 0 1k fuzz
+C5 bypass 0 20u
+
+# the volume, all up
+C6 divider out 10n
+R8 out 0 500k
+OUT out

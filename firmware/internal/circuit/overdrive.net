@@ -1,14 +1,20 @@
-IN i
-Ri i 0 510k
-Vr r 0 4.5
-C1 i p 1u
-Rp p r 10k
-C3 g m 47n
-R4 g r 4.7k
-R6 m f 51k
-Wd o o f 500k drive .15
-Cf m o 51p
-D1 m o 2.52n 1.752
-D2 o m 2.52n 1.752
-O1 o p m 0.5 8.5 1e5 3M
-OUT o
+IN guitar
+
+# the guitar, biased to half the supply
+R1 guitar 0 510k
+V1 half 0 4.5
+C1 guitar plus 1u
+R2 plus half 10k
+
+# what the gain works against
+C2 hollow minus 47n
+R3 hollow half 4.7k
+R4 minus gain 51k
+W1 out out gain 500k drive .15
+C3 minus out 51p
+D1 minus out 2.52n 1.752
+D2 out minus 2.52n 1.752
+
+# the amplifier
+O1 out plus minus 0.5 8.5 1e5 3M
+OUT out

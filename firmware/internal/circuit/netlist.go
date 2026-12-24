@@ -32,13 +32,13 @@ type part struct {
 //	                                       middle: what lies between b and the wiper at half a turn, 0.5 or 0.15 for audio
 //	O1 out plus minus low high gain bandwidth slew     an amplifier with its rails, hertz and volts a microsecond
 //	D1 anode cathode Is n
-//	Q1 collector base emitter 1 Is Bf Br [Early leak]  -1 for PNP
-//	G1 collector base emitter 1 Is Bf Br [Nf Nr Ise Ne Isc Nc Vaf Var Ikf Ikr]
-//	J1 drain gate source 1 Idss Vp [lambda]             -1 for a P channel, Vp is below 0 for both
-//	M1 drain gate source 1 K threshold [lambda]
+//	Q1 collector base emitter 1 flow forward backward [Early leak]    -1 for PNP
+//	G1 collector base emitter 1 flow forward backward [and ten more]  see charge
+//	J1 drain gate source 1 flow pinch [rise]                          -1 for a P channel, pinch is below 0 for both
+//	M1 drain gate source 1 slope threshold [rise]
 //	E1 plus minus plus minus gain          the volts between the last two, so many times, between the first two
-//	T1 plate grid cathode mu ex kg1 kp kvb [ohms bend offset]             the last three are of the grid that conducts
-//	P1 plate screen grid cathode mu ex kg1 kg2 kp kvb [ohms bend offset]
+//	T1 plate grid cathode mu power divide bend knee [ohms bend offset]     after Koren, then the grid that conducts
+//	P1 plate screen grid cathode mu power divide divide bend knee [ohms bend offset]
 type netlist struct {
 	parts     []part
 	nodes     int
@@ -56,11 +56,13 @@ const thermal = 8.617333e-5 * 300.15 // volts, of a junction at 27 degrees
 
 var pins = map[byte]int{'I': 1, 'R': 2, 'C': 2, 'L': 2, 'V': 2, 'W': 3, 'O': 3, 'D': 2, 'Q': 3, 'G': 3, 'J': 3, 'M': 3, 'E': 4, 'T': 3, 'P': 4}
 
+var scales = map[byte]float64{'f': 1e-15, 'p': 1e-12, 'n': 1e-9, 'u': 1e-6, 'm': 1e-3, 'k': 1e3, 'M': 1e6}
+
 func number(text string) (float64, bool) {
 	scale := 1.0
 	if text != "" {
-		if at := strings.IndexByte("fpnumkM", text[len(text)-1]); at >= 0 {
-			scale, text = math.Pow(1000, float64([]int{-5, -4, -3, -2, -1, 1, 2}[at])), text[:len(text)-1]
+		if s, ok := scales[text[len(text)-1]]; ok {
+			scale, text = s, text[:len(text)-1]
 		}
 	}
 	value, err := strconv.ParseFloat(text, 64)
@@ -162,6 +164,7 @@ func (p *part) fraction(knobs []float64) float64 {
 	if middle == 0.5 {
 		return turn
 	}
-	bend := math.Pow(1/middle-1, 2)
+	bend := 1/middle - 1
+	bend *= bend
 	return (math.Pow(bend, turn) - 1) / (bend - 1)
 }

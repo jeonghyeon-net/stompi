@@ -1,10 +1,3 @@
-// Package circuit plays circuits that are netlists: the exact physics of amplifiers and pedals, in volts.
-//
-// Whatever is linear is worked out beforehand, for each place of the knobs, into the numbers of a step: the voltage
-// at each port of a tube, a transistor or a diode is a sum over the states of capacitors and coils and the flows of
-// all ports. A step finds the voltages at which the devices agree with that, by Newton's method, all as distances
-// from the state of rest, so that small ones keep their digits. The code of the step is written from the netlist, see
-// generate_test.go; without it a circuit plays all the same, but far too slowly for the pedal.
 package circuit
 
 import (
@@ -25,7 +18,7 @@ const (
 	patient = 16 // in a piece
 	calm    = 2  // steps in pieces after a leap
 	finer   = 8  // steps in place of one that did not settle
-	stride  = 64 // steps between two pieces of the way to new numbers
+	stretch = 64 // steps between two pieces of the way to new numbers
 	pieces  = 16 // of that way
 )
 
@@ -40,7 +33,13 @@ type written struct {
 
 var code = map[string]*written{}
 
-// A Circuit is one voice of a design.
+// A Circuit is one voice of a design, a netlist: the exact physics of an amplifier or a pedal, in volts.
+//
+// Whatever is linear is worked out beforehand, for each place of the knobs, into the numbers of a step: the voltage
+// at each port of a tube, a transistor or a diode is a sum over the states of capacitors and coils and the flows of
+// all ports. A step finds the voltages at which the devices agree with that, by Newton's method, all as distances
+// from the state of rest, so that small ones keep their digits. The code of the step is written from the netlist, see
+// generate_test.go; without it a circuit plays all the same, but far too slowly for the pedal.
 type Circuit struct {
 	Late uint64 // steps that did not settle, not even in pieces
 
@@ -56,7 +55,7 @@ type Circuit struct {
 	pentodes    []*pentode
 	diodes      []*diode
 	transistors []*transistor
-	gummels     []*gummel
+	charges     []*charge
 	fields      []*field
 	slews       []*slew
 	beyonds     []*beyond
@@ -65,7 +64,7 @@ type Circuit struct {
 	*network
 	*written
 	times       int
-	rests       [3]*rest
+	rests       [3]*stillness
 	slow        *exact
 	next, way   []real
 	left, steps int
@@ -93,8 +92,8 @@ func build(text string, written *written, times int, knobs []float32) *Circuit {
 			c.diodes = append(c.diodes, d)
 		case *transistor:
 			c.transistors = append(c.transistors, d)
-		case *gummel:
-			c.gummels = append(c.gummels, d)
+		case *charge:
+			c.charges = append(c.charges, d)
 		case *field:
 			c.fields = append(c.fields, d)
 		case *slew:
@@ -140,7 +139,7 @@ func (c *Circuit) gather(knobs []float64) (sets [3][]real) {
 
 // set works out the numbers of the step: the voltages and flows at rest, the small capacitors, and the cells that
 // the code asks for. The column of ones becomes what keeps the circuit from staying at the rest where it began.
-func (c *Circuit) set(rate float64, r *rest, knobs []float64) []real {
+func (c *Circuit) set(rate float64, r *stillness, knobs []float64) []real {
 	n := c.solve(rate, knobs)
 	states, ports := len(c.network.states), len(c.ports)
 	own := append(append(append([]float64(nil), r.states...), r.volts...), r.output)
@@ -184,7 +183,7 @@ func fast(device device, v [3]real) (q [3]real) {
 		q[0], _ = d.fast(v[0])
 	case *transistor:
 		q[0], q[1], _, _, _, _ = d.fast(v[0], v[1])
-	case *gummel:
+	case *charge:
 		q[0], q[1], _, _, _, _ = d.fast(v[0], v[1])
 	case *field:
 		q[0], q[1], _, _, _, _ = d.fast(v[0], v[1])
@@ -227,7 +226,7 @@ func (c *Circuit) Process(samples []float32) {
 	for len(samples) > 0 {
 		if c.steps == 0 {
 			c.glide()
-			c.steps = stride
+			c.steps = stretch
 		}
 		some := samples[:min(c.steps, len(samples))]
 		for i, v := range some {

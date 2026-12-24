@@ -101,7 +101,7 @@ func newNetwork(n *netlist) *network {
 			t := newTransistor(p)
 			add(t, joined(t.sign, thermal, t.flow, v[1], v[2]), joined(t.sign, thermal, t.flow, v[1], v[0]))
 		case 'G':
-			t := newGummel(p)
+			t := newCharge(p)
 			add(t, joined(t.sign, 1/t.double[1], p.values[1], v[1], v[2]), joined(t.sign, 1/t.double[2], p.values[1], v[1], v[0]))
 		case 'J', 'M':
 			t := newField(p)
@@ -430,16 +430,16 @@ func (j *junction) limit(volts, move real) real {
 	return sign * (now - was)
 }
 
-// rest is the state of rest: all states at a rate, the ports' voltages and flows, and the output.
-type rest struct {
+// A stillness is the state of rest: all states at a rate, the ports' voltages and flows, and the output.
+type stillness struct {
 	states, volts, flows, smalls []float64
 	output                       float64
 }
 
-func (c *network) rest(rate float64, knobs []float64) *rest {
+func (c *network) rest(rate float64, knobs []float64) *stillness {
 	n := c.solve(0, knobs)
 	states, ports := len(c.states), len(c.ports)
-	r := &rest{make([]float64, states), make([]float64, ports), make([]float64, ports), make([]float64, len(c.smalls)), 0}
+	r := &stillness{make([]float64, states), make([]float64, ports), make([]float64, ports), make([]float64, len(c.smalls)), 0}
 	from := make([]float64, ports+len(c.smalls))
 	const steps = 50
 	for step := range steps {

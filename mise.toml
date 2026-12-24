@@ -24,7 +24,18 @@ run = [
   "buf generate",
 ]
 
+[tasks.circuits]
+description = "Go code from the netlists that changed; image.sh does it too"
+dir = "firmware"
+run = "go generate ./internal/circuit"
+
+[tasks.test]
+depends = ["circuits"]
+dir = "firmware"
+run = "go test ./..."
+
 [tasks.profile]
+depends = ["circuits"]
 description = "What the compiler should make fast in the pedal's program, from a run of all effects"
 dir = "firmware"
 env = { GOTMPDIR = "/tmp" }
@@ -41,6 +52,7 @@ run = [
 ]
 
 [tasks.lint]
+depends = ["circuits"]
 run = [
   "test -z \"$(gofmt -l firmware)\" || { gofmt -l firmware; exit 1; }",
   # golangci-lint runs go, which must be TamaGo's for the pedal

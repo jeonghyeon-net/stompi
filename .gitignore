@@ -1,4 +1,5 @@
 /.github/build/
+/firmware/internal/circuit/*_generated.go
 /control/ui/dist/
 /control/ui/node_modules/
 .DS_Store

@@ -2,8 +2,7 @@ package circuit
 
 import (
 	"math"
-
-	"github.com/jeonghyeon-net/stompi/firmware/internal/shared"
+	"sync"
 )
 
 // A device is a part that bends. It has ports: exact gives what flows through each, and how that rises with each
@@ -46,12 +45,16 @@ type curve struct {
 }
 
 // curves are there once for all circuits, so that the pedal's first memory holds those of a big amplifier.
-var curves shared.Things[[5]float64, curve]
+var curves sync.Map
 
 // curveOf is newCurve for a function that what tells from others.
 func curveOf(what [3]float64, low, high float64, f func(float64) float64) *curve {
-	c, _ := curves.Get([5]float64{what[0], what[1], what[2], low, high}, func() (*curve, error) { return newCurve(low, high, f), nil })
-	return c
+	key := [5]float64{what[0], what[1], what[2], low, high}
+	if known, ok := curves.Load(key); ok {
+		return known.(*curve)
+	}
+	known, _ := curves.LoadOrStore(key, newCurve(low, high, f))
+	return known.(*curve)
 }
 
 func newCurve(low, high float64, f func(float64) float64) *curve {
@@ -118,7 +121,7 @@ func newTriode(p *part) *triode {
 	t := &triode{mu: v[0], power: v[1], divide: v[2], bend: v[3], knee: v[4], grid: grid{p.value(5, 2000), p.value(6, .05), p.value(7, 0)}}
 	t.single = [6]real{real(t.knee), real(t.bend), real(1 / t.mu), real(1 / (24 * t.bend)), real(t.power), real(2 * math.Pow(24, t.power) / t.divide)}
 	t.powers = powers(t.power)
-	t.grids = t.grid.curve()
+	t.grids = t.curve()
 	return t
 }
 
@@ -164,7 +167,7 @@ func newPentode(p *part) *pentode {
 	t.single = [8]real{real(t.bend), real(1 / t.mu), real(1 / (100 * t.bend)), real(t.power), real(t.knee / t.divide), real(t.knee * t.knee), real(2 * math.Pow(100, t.power)), real(math.Pow(100, t.power) / t.divideScreen)}
 	t.powers = powers(t.power)
 	t.knees = curveOf([3]float64{t.knee, t.divide}, 0, 1, func(root float64) float64 { return math.Atan(root*root*1000/t.knee) / t.divide })
-	t.grids = t.grid.curve()
+	t.grids = t.curve()
 	return t
 }
 
@@ -286,15 +289,17 @@ func (t *transistor) fast(x, y real) (flowE, flowC, ee, ec, ce, cc real) {
 	return k[0] * (through + f*k[5]), k[0] * (r*k[6] - through + leak - k[3]), by + fSlope*k[5] + 1e-12, back, -by, rSlope*k[6] - back + leak*k[1] + 1e-12
 }
 
-// A gummel is a transistor after Gummel and Poon, for those that were measured. Its ports are a transistor's.
-type gummel struct {
+// A charge is a transistor after Gummel and Poon, for those that were measured. Its ports are a transistor's. What may
+// follow in its line: the factors of both junctions; leak and factor of the emitter, then of the collector; for each
+// direction the Early voltage, then the current at which the amplification falls.
+type charge struct {
 	sign   float64
 	double [15]float64
 	single [15]real
 }
 
-func newGummel(p *part) *gummel {
-	t := &gummel{sign: p.values[0]}
+func newCharge(p *part) *charge {
+	t := &charge{sign: p.values[0]}
 	forward, backward := p.value(4, 1)*thermal, p.value(5, 1)*thermal
 	emitter, collector := p.value(7, 2)*thermal, p.value(9, 2)*thermal
 	t.double = [15]float64{p.values[1], 1 / forward, 1 / backward, p.value(6, 0), 1 / emitter, p.value(8, 0), 1 / collector,
@@ -305,14 +310,14 @@ func newGummel(p *part) *gummel {
 	return t
 }
 
-func (t *gummel) exact(volts, flows, slopes []float64) {
+func (t *charge) exact(volts, flows, slopes []float64) {
 	k := &t.double
 	x, y := t.sign*volts[0], t.sign*volts[1]
 	e := func(x float64) float64 { return math.Exp(min(x, 80)) }
 	flows[0], flows[1], slopes[0], slopes[1], slopes[2], slopes[3] = flowOf(k, x, y, e(x*k[1]), e(y*k[2]), e(x*k[4]), e(y*k[6]))
 }
 
-func (t *gummel) fast(x, y real) (flowE, flowC, ee, ec, ce, cc real) {
+func (t *charge) fast(x, y real) (flowE, flowC, ee, ec, ce, cc real) {
 	k := &t.single
 	x, y = k[13]*x, k[13]*y
 	return flowOf(k, x, y, exponential(x*k[1]), exponential(y*k[2]), exponential(x*k[4]), exponential(y*k[6]))

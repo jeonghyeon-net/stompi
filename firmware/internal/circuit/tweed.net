@@ -1,59 +1,75 @@
-IN in
-Rsrc in j 10k
-Rj j 0 1M
-R68 j g1 34k
-Vb2 b2 0 250
-Vb3 b3 0 300
-Vb4 b4 0 360
-T1 p1 g1 k1 47.125 1.1952 1218.6 230.71 4501.5 2k .05
-CqT1 g1 p1 1.7p
-CrT1 g1 k1 1.7p
-Rp1 b2 p1 100k
-Rk1 k1 0 820
-Ck1 k1 0 25u
-T1b p1b 0 k1 47.125 1.1952 1218.6 230.71 4501.5 2k .05
-Rp1b b2 p1b 100k
-Cc1 p1 w 0.1u
-Cc1b p1b wb 0.1u
-Wv line w 0 1M volume .15
-RVba line wb 999000.0
-RVbb wb 0 1000.0
-Ct1 w t1 500p
-Ct2 t2 0 5000p
-Wt t1 line t2 1M tone
-T2 p2 line k2 109.59 1.2043 921.21 566.64 10406 2k .05
-CqT2 line p2 1.7p
-CrT2 line k2 1.7p
-Rp2 b2 p2 100k
-Rk2 k2 0 1.5k
-Ck2 k2 0 25u
-Cc2 p2 g3 0.02u
-Rg3 g3 kk 1M
-T3 p3 g3 k3 109.59 1.2043 921.21 566.64 10406 2k .05
-CqT3 g3 p3 1.7p
-CrT3 g3 k3 1.7p
-Rp3 b2 p3 56k
-Rk3 k3 kk 1.5k
-Rkk kk 0 56k
-Cca p3 ga 0.1u
-Ccb k3 gb 0.1u
-Rga ga 0 220k
-Rgb gb 0 220k
-Rgsa0 ga gga0 1.5k
-Rsca0 b3 sa0 1
-Pa0 pa sa0 gga0 kp 13.218 1.3336 1345.6 2839 32.589 17.632 1.5k .1
-Rgsb0 gb ggb0 1.5k
-Rscb0 b3 sb0 1
-Pb0 pb sb0 ggb0 kp 13.218 1.3336 1345.6 2839 32.589 17.632 1.5k .1
-Rload spk 0 8
-Rkkx kp 0 250
-Ckk kp 0 25u
-OUT spk
-Lpa pa xa 17.225
-Rpa xa b4 1
-Lpb xb pb 17.225
-Rpb b4 xb 1
-Lse spk 0 0.069
-K1 Lpa Lpb .9998
-K2 Lpa Lse .9998
-K3 Lpb Lse .9998
+IN guitar
+
+# the inputs
+R1 guitar jack 10k
+R2 jack 0 1M
+R3 jack grid1 34k
+
+# the supply, stiff
+V1 supply1 0 250
+V2 supply2 0 300
+V3 supply3 0 360
+
+# the first tube, and its other half at rest
+T1 plate1 grid1 cathode1 47.125 1.1952 1218.6 230.71 4501.5 2k .05
+C1 grid1 plate1 1.7p
+C2 grid1 cathode1 1.7p
+R4 supply1 plate1 100k
+R5 cathode1 0 820
+C3 cathode1 0 25u
+T2 other-plate 0 cathode1 47.125 1.1952 1218.6 230.71 4501.5 2k .05
+R6 supply1 other-plate 100k
+C4 plate1 mixed 0.1u
+C5 other-plate other-wiper 0.1u
+
+# volume and tone
+W1 line mixed 0 1M volume .15
+R7 line other-wiper 999k
+R8 other-wiper 0 1k
+C6 mixed tone-high 500p
+C7 tone-low 0 5000p
+W2 tone-high line tone-low 1M tone
+
+# the second tube and the phase inverter
+T3 plate2 line cathode2 109.59 1.2043 921.21 566.64 10406 2k .05
+C8 line plate2 1.7p
+C9 line cathode2 1.7p
+R9 supply1 plate2 100k
+R10 cathode2 0 1.5k
+C10 cathode2 0 25u
+C11 plate2 grid3 0.02u
+R11 grid3 tail 1M
+T4 plate3 grid3 cathode3 109.59 1.2043 921.21 566.64 10406 2k .05
+C12 grid3 plate3 1.7p
+C13 grid3 cathode3 1.7p
+R12 supply1 plate3 56k
+R13 cathode3 tail 1.5k
+R14 tail 0 56k
+C14 plate3 drive1 0.1u
+C15 cathode3 drive2 0.1u
+R15 drive1 0 220k
+R16 drive2 0 220k
+
+# two power tubes with one cathode resistor
+R17 drive1 power-grid1 1.5k
+R18 supply2 screen1 1
+P1 power-plate1 screen1 power-grid1 power-cathode 13.218 1.3336 1345.6 2839 32.589 17.632 1.5k .1
+R19 drive2 power-grid2 1.5k
+R20 supply2 screen2 1
+P2 power-plate2 screen2 power-grid2 power-cathode 13.218 1.3336 1345.6 2839 32.589 17.632 1.5k .1
+
+# the loudspeaker
+R21 loudspeaker 0 8
+R22 power-cathode 0 250
+C16 power-cathode 0 25u
+OUT loudspeaker
+
+# the transformer
+L1 power-plate1 winding1 17.225
+R23 winding1 supply3 1
+L2 winding2 power-plate2 17.225
+R24 supply3 winding2 1
+L3 loudspeaker 0 0.069
+K1 L1 L2 .9998
+K2 L1 L3 .9998
+K3 L2 L3 .9998

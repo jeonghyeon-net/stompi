@@ -13,6 +13,7 @@ mkdir -p "$card/licenses"
 cp LICENSE "$card/licenses/stompi.txt"
 cd firmware
 
+go generate ./internal/circuit
 go tool raspi5 build -ldflags "-X main.version=${VERSION:-development}" -o "$card" ./cmd/entrypoint
 gzip -9nc "$card/kernel_2712.img" >"$build/stompi.update"
 # Updates need the names that boot.go describes.
