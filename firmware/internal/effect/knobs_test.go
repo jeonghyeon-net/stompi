@@ -99,12 +99,16 @@ func TestLevelIsInDecibels(t *testing.T) {
 				return 20 * math.Log10(rootMeanSquare(out[len(out)/2:]))
 			}
 			least, whole := kind.Parameters[at].Min+1, kind.Parameters[at].Max-kind.Parameters[at].Min-1 // the very least may be silence
+			above := 0.5
+			if kind.Name == "analog" {
+				above = 1 // its expander makes quiet repeats quieter still, as in the original
+			}
 			quietest := loud(least)
 			for i := range 4 {
 				turned := whole * float32(i+1) / 4
 				roof := [4]float64{0.5, 0.5, 1.1, 3.5}[i]
-				if got := loud(least+turned) - quietest; got > float64(turned)+0.5 || got < float64(turned)-roof {
-					t.Errorf("%g dB more are %.1f dB", turned, got)
+				if got := loud(least+turned) - quietest; got > float64(turned)+above || got < float64(turned)-roof {
+					t.Errorf("%g dB more are %.2f dB", turned, got)
 				}
 			}
 		})
