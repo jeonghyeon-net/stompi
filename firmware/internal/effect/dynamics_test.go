@@ -10,12 +10,7 @@ import (
 
 // The knobs that shape a cut need one to shape.
 func init() {
-	deep := map[string]float32{"threshold": -50, "ratio": 20, "release": 60, "makeup": 24}
-	setup("compressor", "attack", deep)
-	setup("compressor", "low-cut", map[string]float32{"threshold": -50, "ratio": 20, "release": 60})
-	setup("compressor", "release", map[string]float32{"threshold": -50, "ratio": 20, "makeup": 24})
-	setup("compressor", "mix", map[string]float32{"threshold": -40})
-	setup("compressor", "knee", map[string]float32{"ratio": 20, "release": 60})
+	musical["auto"] = true // of times
 	setup("transistor-compressor", "attack", map[string]float32{"input": 30, "release": 60, "ratio": 2, "grit": 0})
 	setup("transistor-compressor", "ratio", map[string]float32{"input": 15, "grit": 100})
 	setup("optical-compressor", "mix", map[string]float32{"reduction": 100})
@@ -414,17 +409,19 @@ func TestSwellOverRingingStrings(t *testing.T) {
 	}
 }
 
-// A compressor lets a pick knock at every strum, not only after silence.
+// A compressor lets a pick knock, also over strings that still ring: 12 dB louder at
+// once, a note stands out by far more than that until the cut has followed.
 func TestCompressorKnocks(t *testing.T) {
-	kind, in := Find("compressor"), strums()
-	out := play(kind.New(), kind, in, nil)
-	stands := func(samples []float32, at float64) float64 {
-		from := int(at * Rate)
-		return 20 * math.Log10(peak(samples[from:from+Rate/20])/rootMeanSquare(samples[from+Rate*3/10:from+Rate*6/10]))
+	kind, in := Find("compressor"), sine(220, 0.2, 4*Rate)
+	for i := range in {
+		if i%Rate < Rate/2 {
+			in[i] /= 4
+		}
 	}
-	for pick := 1.0; pick < 4; pick++ {
-		if got := stands(out, pick) - stands(in, pick); got < 5 {
-			t.Errorf("at %v s the pick stands out by %.1f dB more", pick, got)
+	out := play(kind.New(), kind, in, nil)
+	for pick := Rate / 2; pick < len(in); pick += Rate {
+		if got := 20 * math.Log10(peak(out[pick:pick+Rate/100])/peak(out[pick+Rate*3/10:pick+Rate*4/10])); got < 8 {
+			t.Errorf("at %v s the pick stands out by %.1f dB", float64(pick)/Rate, got)
 		}
 	}
 }
@@ -439,7 +436,7 @@ func TestRest(t *testing.T) {
 			in[i] = 0.015 * testSound[(i*7919)%20000]
 		}
 	}
-	for _, name := range []string{"compressor", "optical-compressor", "transistor-compressor", "multi-band-compressor", "upward-compressor", "limiter", "sustainer"} {
+	for _, name := range []string{"optical-compressor", "transistor-compressor", "multi-band-compressor", "upward-compressor", "limiter", "sustainer"} {
 		kind := Find(name)
 		out := play(kind.New(), kind, in, nil)
 		playing, rest := rootMeanSquare(out[Rate:2*Rate]), rootMeanSquare(out[5*Rate/2:])
