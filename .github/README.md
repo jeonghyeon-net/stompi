@@ -42,13 +42,15 @@ The Pisound has two knobs: **GAIN** sets how loud your guitar goes in, and **VOL
 
 ## What it does
 
-- 108 effects of its own: 17 drives and fuzzes, 8 amps and a speaker cabinet with a microphone to place, 13 delays, 14 reverbs, 17 modulations, 10 pitch effects and synths, 10 filters, 9 for dynamics, 4 equalizers, a looper and more.
+- 176 effects of its own: 30 drives and fuzzes, 27 amps and a speaker cabinet with two microphones to place, 20 delays, 20 reverbs, 23 modulations, 17 pitch effects and synths, 15 filters, 12 for dynamics, 5 equalizers, a looper and more.
 - Models of real amps and pedals from [TONE3000](https://www.tone3000.com), in every format of Neural Amp Modeler (A1, A2 and custom), AIDA-X and Proteus, and impulse responses of cabinets and rooms, up to 30 seconds long.
-- Up to 16 blocks in any order, and 128 presets.
-- 1.3 ms from the converter to the converter, 0.7 ms more for each further core that a big rig takes.
+- Up to 48 blocks in any order, and 128 presets with up to 8 scenes each.
+- Three ways to play with your feet: switches that turn blocks on and off, choose scenes or load presets.
+- About 2.2 ms from the input to the output, and up to 3.9 ms when a big rig takes more cores (calculated, not measured with a cable).
 - A tuner that finds any string by itself.
-- A looper for both hands on the guitar: it counts in or waits for your first note, closes the loop by itself after the bars you want, and plays on when you change the preset. Loops up to two minutes, with undo. A foot switch, a phone or the pedal's button works it.
 - Tap tempo: delays and modulation can follow it.
+- A looper for both hands on the guitar: it counts in or waits for your first note, closes the loop by itself after the bars you want, and plays on when you change the preset. Loops up to two minutes, with undo. A foot switch, a phone or the pedal's button works it.
+- Several pedals side by side: each has its own name, and the app switches between them. Write a fresh card for each pedal instead of copying one that has been used.
 
 ## How much it can take
 
@@ -68,7 +70,7 @@ Measured on a Raspberry Pi 5 with 1 GB of memory, the smallest one. The percenta
 | Reverb response of 30 seconds, stereo | 3.5 % | 6 |
 | Built-in effect, on average | 0.7 % | 16 |
 
-- A chain has room for 16 blocks. The numbers are for different models, the hardest case.
+- These were measured when a chain had room for 16 blocks. It has room for 48 now, and new numbers follow. They are for different models, the hardest case.
 - A model behind a stereo effect plays twice, once for each side, and counts twice. Put models before chorus, delay and reverb.
 - Long reverb responses also need memory: 6 blocks of 30 seconds fit when they play the same file, 3 when each plays another one. With 2 GB of memory it should be 8 and 6 (calculated, not measured).
 
