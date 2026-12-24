@@ -96,15 +96,24 @@ type look struct {
 	cells                        []*numbers
 }
 
-// settings are places of the knobs: the middle, each at its ends, and all at their ends.
-func settings(knobs int) [][]float64 {
-	all := func(value float64) []float64 { return slices.Repeat([]float64{value}, knobs) }
+// settings are places of the knobs: the middle, all at their ends, and each at its ends or in all places of a switch.
+func (c *network) settings() [][]float64 {
+	all := func(value float64) []float64 { return slices.Repeat([]float64{value}, len(c.knobs)) }
 	out := [][]float64{all(.5)}
-	if knobs > 0 {
+	if len(c.knobs) > 0 {
 		out = append(out, all(0), all(1))
 	}
-	for i := range knobs {
-		for _, value := range []float64{0, 1} {
+	for i := range c.knobs {
+		values := []float64{0, 1}
+		for _, p := range c.parts {
+			for place := range p.places {
+				if p.knob == i {
+					values = append(values, float64(place)/float64(max(len(p.places)-1, 1)))
+				}
+			}
+		}
+		slices.Sort(values)
+		for _, value := range slices.Compact(values) {
 			one := all(.5)
 			one[i] = value
 			out = append(out, one)
@@ -155,15 +164,15 @@ func study(text string) *look {
 		}
 		l.cells = append(l.cells, e.numbers)
 	}
-	for _, knobs := range settings(len(c.knobs)) {
+	for _, knobs := range c.settings() {
 		try(knobs, 4, 1)
 	}
-	try(settings(len(c.knobs))[0], 2, 1)
-	try(settings(len(c.knobs))[0], 4*finer, 1)
-	try(settings(len(c.knobs))[0], 4*finer*finer, 1)
+	try(c.settings()[0], 2, 1)
+	try(c.settings()[0], 4*finer, 1)
+	try(c.settings()[0], 4*finer*finer, 1)
 	if len(c.movers) > 0 {
-		try(settings(len(c.knobs))[0], 4, 10)
-		try(settings(len(c.knobs))[0], 4, .1)
+		try(c.settings()[0], 4, 10)
+		try(c.settings()[0], 4, .1)
 	}
 	return l
 }
@@ -403,8 +412,8 @@ func identifier(name string) string { return strings.ReplaceAll(name, "-", "_") 
 func moved(l *look, row int) float64 {
 	states, ports := len(l.network.states), len(l.ports)
 	least, most := math.Inf(1), math.Inf(-1)
-	rest := l.rest(4*rate, settings(len(l.knobs))[0])
-	for _, n := range l.cells[:len(settings(len(l.knobs)))] {
+	rest := l.rest(4*rate, l.settings()[0])
+	for _, n := range l.cells[:len(l.settings())] {
 		cells := n.row(row)
 		value := cells[n.columns-1]
 		for s, v := range rest.states {

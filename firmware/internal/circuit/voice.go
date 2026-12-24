@@ -18,6 +18,8 @@ type Voice struct {
 	volts   [256]float32
 	places  []float32 // of the knobs, that the numbers are for or worked out for
 	busy    atomic.Bool
+	moves   [8][]float32
+	moving  bool
 }
 
 // NewVoice takes a design, NAME.net, and 2 or 4 steps a frame.
@@ -53,6 +55,7 @@ func (v *Voice) Process(samples []float32, places ...float32) {
 			v.busy.Store(false)
 		}
 	}
+	first := 0
 	for part := range slices.Chunk(samples, len(v.volts)/v.times) {
 		volts := v.volts[:v.times*len(part)]
 		if v.times == 4 {
@@ -63,7 +66,8 @@ func (v *Voice) Process(samples []float32, places ...float32) {
 		for i := range volts {
 			volts[i] *= Volts
 		}
-		v.circuit.Process(volts)
+		v.play(volts, first)
+		first += len(part)
 		for i := range volts {
 			volts[i] *= 1 / Volts
 		}
@@ -73,11 +77,26 @@ func (v *Voice) Process(samples []float32, places ...float32) {
 			v.twice.Down(part, volts)
 		}
 	}
+	v.moves, v.moving = [8][]float32{}, false
 }
 
-// Move sets the conductance of the resistor that moves with this number, for the next samples.
-func (v *Voice) Move(number int, conductance float32) {
-	if v.circuit != nil {
-		v.circuit.Move(number, conductance)
+// Move takes the conductances of the resistor that moves with this number, one for each frame of the next Process.
+func (v *Voice) Move(number int, conductances []float32) {
+	v.moves[number], v.moving = conductances, true
+}
+
+// play steps through volts, of which some are for each frame, and moves what moves.
+func (v *Voice) play(volts []float32, first int) {
+	if !v.moving {
+		v.circuit.Process(volts)
+		return
+	}
+	for frame := range len(volts) / v.times {
+		for number, conductances := range v.moves {
+			if conductances != nil {
+				v.circuit.Move(number, conductances[first+frame])
+			}
+		}
+		v.circuit.Process(volts[frame*v.times:][:v.times])
 	}
 }

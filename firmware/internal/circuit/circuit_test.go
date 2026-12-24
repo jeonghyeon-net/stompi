@@ -2,6 +2,7 @@ package circuit
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -132,5 +133,31 @@ func BenchmarkProcess(b *testing.B) {
 			}
 			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/float64(len(block)/times), "ns/frame")
 		})
+	}
+}
+
+// TestMove turns the resistor of a gain a hundredfold up and down, five times a second, as a photocell may.
+func TestMove(t *testing.T) {
+	want := []float64{
+		-0.238315, 0.323895, -0.158481, 0.0114957, 0.228105, -0.317651, 0.286783, -0.283564, -0.0302383, -0.179132, -0.409277,
+		0.278828, -0.369127, 0.201125, -0.269117, -0.407832, 0.333337, -0.374826, 0.289033, -0.224417, 0.225691,
+	}
+	text, _ := designs.ReadFile("overdrive.net")
+	moving := strings.Replace(string(text), "gain 51k", "gain 51k moves", 1)
+	c := build(moving, nil, 4, middle("overdrive"))
+	var got []float64
+	for i := 0; len(got) < len(want); i++ {
+		seconds := float64(i) / (4 * rate)
+		c.Move(0, float32(1/(5e3*math.Pow(100, .5-.5*math.Cos(2*math.Pi*5*seconds)))))
+		sample := []float32{float32(chord(seconds))}
+		c.Process(sample)
+		if i > 0 && i%960 == 0 {
+			got = append(got, float64(sample[0]))
+		}
+	}
+	if far := apart(got, want); far > -60 {
+		t.Errorf("%.0f dB from the exact calculation", far)
+	} else {
+		t.Logf("%.0f dB", far)
 	}
 }
