@@ -28,6 +28,9 @@ class Pedal {
 
   /// It says nothing to a phone that connects, or only nothing that the phone understands.
   bool mute = false, dumb = false;
+
+  /// Nothing passes any more on the connections that it has, and nobody is told.
+  void freeze() => line?.frozen = true;
   int calling = 0, connections = 0; // phones that began to connect, and that did
 
   /// A phone that it knows uses it.
@@ -92,7 +95,7 @@ class Line {
   final Completer<void> end = Completer();
   final Stopwatch age = Stopwatch()..start();
   Stopwatch away = Stopwatch(); // since the app left the screen
-  bool met = false;
+  bool met = false, frozen = false, heard = false;
 
   bool get hidden => away.isRunning;
   set hidden(bool hidden) => hidden ? away.start() : away = Stopwatch();
@@ -198,13 +201,30 @@ class Wire implements Link {
   String get id => line.pedal.key;
 
   @override
+  bool Function() get spoke => () {
+    final before = line.heard;
+    line.heard = false;
+    return before;
+  };
+
+  @override
+  void ask() => line.heard = !line.frozen;
+
+  @override
   Future<void> tell(String path, String secret) async {
     await Future.delayed(const Duration(milliseconds: 5));
+    if (line.frozen) return;
     if (line.pedal.trusted.contains(secret)) line.hidden = path == '/hidden';
   }
 
   @override
   Future<void> forward(HttpRequest request, String secret, void Function(bool) met) async {
+    if (line.frozen) {
+      await line.end.future;
+      request.response.statusCode = HttpStatus.serviceUnavailable;
+      return request.response.close().then((_) {});
+    }
+    line.heard = true;
     final status = line.pedal.answer(secret, request.uri.path, line);
     met(status != HttpStatus.unauthorized);
     request.response.statusCode = status;
@@ -403,6 +423,17 @@ void main() {
     expect((off['name'], off['here'], off['known']), ('Stage', false, true));
     expect(await phone.choose(stage), HttpStatus.conflict);
     expect(studio.taken, true, reason: 'the one that works stays');
+  });
+
+  test('gives up a connection on which nothing passes, though nobody tells of an end', () async {
+    final phone = await Phone.start([stage], kept: await friend());
+    await until(() async => await phone.connected() == stage.id);
+    phone._page?.cancel(); // it has nothing to say for a while
+    await seconds(3 * Pedals.lost);
+    expect(stage.connections, 2, reason: 'a quiet connection is a good one'); // one is that of friend
+    stage.freeze();
+    await until(() async => stage.connections == 3, most: 2 * Pedals.lost);
+    await until(() async => await phone.call('/stompi.Rig/Follow') == HttpStatus.ok);
   });
 
   test('waits for a pedal that starts again', () async {

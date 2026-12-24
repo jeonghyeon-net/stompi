@@ -7,12 +7,15 @@ import 'package:http2/http2.dart';
 /// A connection to the pedal: HTTP/2 and TLS over two streams of bytes.
 /// firmware/internal/bluetooth-low-energy is the other end.
 class Link {
-  Link._(this._http, this.id);
+  Link._(this._http, this.id, this.spoke);
 
   final ClientTransportConnection _http;
 
   /// Belongs to this pedal, no other one can have it.
   final String id;
+
+  /// Whether the pedal said anything since this was called last.
+  final bool Function() spoke;
 
   /// Connects, and shows the [proof] that the pedal knows this phone, if it does.
   static Future<Link> open(
@@ -24,7 +27,11 @@ class Link {
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final near = Socket.connect(server.address, server.port);
     final far = await server.first;
-    incoming.listen(far.add, onDone: far.destroy);
+    var heard = false;
+    incoming.listen((data) {
+      heard = true;
+      far.add(data);
+    }, onDone: far.destroy);
     far.asyncMap(send).listen(null, onError: (_) => far.destroy());
     final secure =
         await SecureSocket.secure(
@@ -39,8 +46,19 @@ class Link {
             throw TimeoutException('no answer');
           },
         );
-    return Link._(ClientTransportConnection.viaSocket(secure), base64.encode(secure.peerCertificate!.sha1));
+    return Link._(
+      ClientTransportConnection.viaSocket(secure),
+      base64.encode(secure.peerCertificate!.sha1),
+      () {
+        final before = heard;
+        heard = false;
+        return before;
+      },
+    );
   }
+
+  /// Has the pedal say something, if it is still there.
+  void ask() => _http.ping().ignore();
 
   /// Tells the pedal something of the app itself: turns.go knows what.
   Future<void> tell(String path, String secret) => _http
@@ -58,7 +76,9 @@ class Link {
   /// Passes a call of the screens on to the pedal, and its answer back. Tells
   /// [met] whether the pedal knows this phone.
   Future<void> forward(HttpRequest request, String secret, void Function(bool) met) async {
-    final response = request.response..bufferOutput = false;
+    final response = request.response
+      ..bufferOutput = false
+      ..statusCode = HttpStatus.serviceUnavailable; // until the pedal says otherwise
     final body = [await for (final part in request) ...part];
     final stream = _http.makeRequest([
       Header.ascii(':method', request.method),

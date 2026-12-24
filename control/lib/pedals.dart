@@ -112,6 +112,10 @@ class Pedals {
   /// it may still hold a connection of this one, which it has not noticed the end of.
   static const dead = 8;
 
+  /// Seconds of silence after which the pedal is asked whether it is still there, and
+  /// after which it is not: the phone does not always tell that a connection is dead.
+  static const silence = 3, lost = 8;
+
   /// Seconds for which the list is kept up to date after the page looked at it,
   /// and after which a scan that hears nothing starts anew.
   static const glance = 10, deaf = 20;
@@ -146,7 +150,8 @@ class Pedals {
   String? _current; // connected or connecting
   Link? _link;
   bool? _met; // the pedal knows this phone, once it answered
-  Completer<void> _leave = Completer();
+  Completer<void> _leave = Completer(), _death = Completer();
+  int _quiet = 0; // seconds since the pedal said something
   Future<void> _told = Future.value(); // the pedal knows whether the app is on the screen
 
   /// Runs until the timer is cancelled. A test has shorter seconds.
@@ -160,6 +165,7 @@ class Pedals {
       _searched = 0;
     }
     _hidden = shown ? null : _now;
+    _quiet = 0;
     _yielded = false;
     _tell();
   }
@@ -193,7 +199,14 @@ class Pedals {
         },
       );
     }
+    if (_link case final link? when _hidden == null) _check(link);
     _decide();
+  }
+
+  void _check(Link link) {
+    _quiet = link.spoke() ? 0 : _quiet + 1;
+    if (_quiet == silence) link.ask();
+    if (_quiet >= lost && !_death.isCompleted) _death.complete();
   }
 
   void _hear(Sighting pedal) {
@@ -263,14 +276,15 @@ class Pedals {
   Future<void> _visit(Sighting pedal) async {
     _current = pedal.id;
     _closed.remove(pedal.id);
-    final leave = _leave = Completer();
+    final leave = _leave = Completer(), death = _death = Completer();
+    _quiet = 0;
     Connection? connection;
     try {
       await _scan?.cancel().catchError((_) {});
       _scan = null;
       if (leave.isCompleted) return;
       connection = _radio.connect(pedal.address);
-      final over = Future.any([connection.end, leave.future]);
+      final over = Future.any([connection.end, leave.future, death.future]);
       Future<Step> unlessOver<Step>(Future<Step> step) =>
           Future.any([step, over.then((_) => throw const SocketException.closed())]);
       await unlessOver(connection.ready);
