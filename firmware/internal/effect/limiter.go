@@ -19,8 +19,9 @@ const ahead = 16
 
 // limiter is the open one of F. Adriaensen and R. Gareus (GPL-3.0-or-later). One gain is what
 // the peaks need. The other is what the lows need, held for longer than their waves, so that
-// it does not bend them. The lower of the two counts. The original has no switch to leave the
-// second one out, which makes a short release growl, and it looks ahead four times as far.
+// it does not bend them. The lower of the two counts. Two things are adapted: the second one
+// may be left out, and is as it comes, which makes a short release growl, and the original
+// looks ahead four times as far.
 type limiter struct {
 	drive, ceiling, clean ease
 	player                player
