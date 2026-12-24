@@ -367,7 +367,9 @@ func write(name, text string) string {
 		}
 		line("v%d += d%d", p, p)
 		settled := fmt.Sprintf("size(d%d) < %g", p, c.ports[p].enough)
-		if c.ports[p].share > 0 {
+		if j := c.ports[p].junction; j != nil && j.sign != 0 { // blocked
+			settled += fmt.Sprintf("+%g*max(%g*(v%d+k[%d]), 0)", c.ports[p].share, -j.sign, p, p)
+		} else if j == nil && c.ports[p].share > 0 {
 			settled += fmt.Sprintf("+%g*size(v%d+k[%d])", c.ports[p].share, p, p)
 		}
 		still = append(still, settled)

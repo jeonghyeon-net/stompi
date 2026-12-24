@@ -42,6 +42,9 @@ func apart(got, want []float64) float64 {
 	return 10 * math.Log10(wrong/all)
 }
 
+// TestExactly wants -60 dB. Written, the tubes come to -91 and -94, the overdrive to -74, which are the errors of 4 steps
+// a frame, and the fuzz to -87: it had -93 while its transistors settled as finely where they are blocked as where they
+// conduct, for a quarter more time. The hiss of a guitar is far above both.
 func TestExactly(t *testing.T) {
 	const times = 4
 	for name, want := range exactly {
@@ -56,7 +59,7 @@ func TestExactly(t *testing.T) {
 					got = append(got, float64(sample[0]))
 				}
 			}
-			if far := apart(got, want); far > -60 || c.Late > 0 {
+			if far := apart(got, want); !(far < -60) || c.Late > 0 {
 				t.Errorf("%s, %s: %.0f dB from the exact calculation, %d steps late", name, form, far, c.Late)
 			} else {
 				t.Logf("%s, %s: %.0f dB", name, form, far)
@@ -97,7 +100,7 @@ func TestTurn(t *testing.T) {
 			play(c, 0)
 			play(there, 0)
 		}
-		if far := apart(play(c, 0), play(there, 0)); far > -60 {
+		if far := apart(play(c, 0), play(there, 0)); !(far < -60) {
 			t.Errorf("%s: %.0f dB from one that began there", name, far)
 		}
 	}
@@ -111,7 +114,7 @@ func TestNotANumber(t *testing.T) {
 		clear(block)
 		c.Process(block)
 		for _, v := range block {
-			if size(precise(v)) > 1e-4 {
+			if !(size(precise(v)) < 1e-4) {
 				t.Errorf("%s: %g after a value that is no number", name, v)
 			}
 		}
@@ -155,7 +158,7 @@ func TestMove(t *testing.T) {
 			got = append(got, float64(sample[0]))
 		}
 	}
-	if far := apart(got, want); far > -60 {
+	if far := apart(got, want); !(far < -60) {
 		t.Errorf("%.0f dB from the exact calculation", far)
 	} else {
 		t.Logf("%.0f dB", far)
@@ -174,10 +177,10 @@ func TestSources(t *testing.T) {
 		R4 out 0 10k
 		OUT out`))
 	e := newExact(n, 4*rate, nil)
-	if top := e.output; math.Abs(top-2/1.1) > 1e-6 { // R4 takes its part through E1
+	if top := e.output; !(math.Abs(top-2/1.1) < 1e-6) { // R4 takes its part through E1
 		t.Errorf("%g V at rest", top)
 	}
-	if out := e.step(1); math.Abs(out-1.5/1.1) > 1e-6 {
+	if out := e.step(1); !(math.Abs(out-1.5/1.1) < 1e-6) {
 		t.Errorf("%g V for a volt", out)
 	}
 }

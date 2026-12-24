@@ -69,7 +69,7 @@ func newNetwork(n *netlist) *network {
 			c.ports = append(c.ports, ports...)
 		}
 		joined := func(sign, volts, flow float64, plus, minus int) port {
-			port := between(kind{enough: volts / 10}, plus, minus)
+			port := between(kind{"", volts / 10, 0.05}, plus, minus)
 			port.junction = &junction{precise(sign), precise(volts), precise(volts * math.Log(volts/(math.Sqrt2*flow)))}
 			return port
 		}
