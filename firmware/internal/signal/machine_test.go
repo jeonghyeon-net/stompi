@@ -68,7 +68,7 @@ func TestMachineByTheBit(t *testing.T) {
 					case Store:
 						lines[o.Line][at] = sum
 					case Keep:
-						sum = short((sum*keep*2 + 1<<15) >> 16)
+						sum = (sum*keep*2)>>16 - sum>>63
 					}
 				}
 				for _, line := range []int{p.Left, p.Right} {
@@ -206,15 +206,17 @@ func TestMachineTurns(t *testing.T) {
 }
 
 func TestMachineFallsSilent(t *testing.T) {
-	for name, program := range programs {
-		machine, in := NewMachine(program()), make([]float32, 40*Rate)
-		machine.Turn(Turns{Stretch: 1, Decay: 8})
+	names := []string{"Gated", "Reversed", "Returning", "Blooming", "Blooming"}
+	for i, turns := range []Turns{{Stretch: 1, Decay: 8}, {Stretch: 1, Decay: 8}, {Stretch: 1, Decay: 8}, {Stretch: 0.25, Decay: 24}, {Stretch: 1, Decay: 24}} {
+		name := names[i]
+		machine, in := NewMachine(programs[name]()), make([]float32, 40*Rate)
+		machine.Turn(turns)
 		copy(in, hiss(Rate))
 		in[Rate/2] = float32(math.NaN())
 		left, right := playMachine(machine, in, 64, nil)
 		for i := 39 * Rate; i < len(in); i++ {
 			if !(left[i]*left[i]+right[i]*right[i] < 1e-7) {
-				t.Errorf("%s still sounds after 38 s", name)
+				t.Errorf("%s still sounds after 38 s with %+v", name, turns)
 				break
 			}
 		}

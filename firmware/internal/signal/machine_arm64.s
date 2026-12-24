@@ -92,7 +92,9 @@ next:
 	RET
 
 keep:
-	WORD $0x6e65b400 // SQRDMULH V5.H8, V0.H8, V0.H8
+	VUSHR $15, V0.H8, V6.H8
+	WORD  $0x4e65b400       // SQDMULH V5.H8, V0.H8, V0.H8
+	VADD  V6.H8, V0.H8, V0.H8 // towards zero, or a quiet tail would never end
 	SUBS $1, R3
 	BNE  operation
 	RET
