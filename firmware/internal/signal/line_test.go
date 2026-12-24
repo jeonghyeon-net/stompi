@@ -56,7 +56,13 @@ func TestTrackReads(t *testing.T) {
 				}
 			}
 			from := int(seconds*Rate) + 100
-			t.Logf("%5.0f Hz, %.4f s: %.1f dB", hertz, seconds, less(out[from:len(in)-32], want[from:len(in)-32]))
+			most := -70.0
+			if hertz > 8000 {
+				most = -30
+			}
+			if apart := less(out[from:len(in)-32], want[from:len(in)-32]); apart > most {
+				t.Errorf("%.0f Hz, %.4f s ago: error of %.1f dB", hertz, seconds, apart)
+			}
 		}
 	}
 }
@@ -91,10 +97,126 @@ func TestHeadHolds(t *testing.T) {
 			turn := cmplx.Exp(complex(0, -2*math.Pi*hertz/float64(clock)))
 			x := math.Pi * hertz / float64(clock)
 			want := 0.9 / (1 - 0.1*turn) * cmplx.Exp(complex(0, -2*x*1024.5)) * complex(math.Sin(x)/x, 0)
-			t.Logf("clock %6.0f, %5.0f Hz: %.2f dB, %.2f wanted, error %.1f; image %.1f", clock, hertz, 20*math.Log10(cmplx.Abs(got)), 20*math.Log10(cmplx.Abs(want)), 20*math.Log10(cmplx.Abs(got-want)), 20*math.Log10(cmplx.Abs(spun(end, math.Abs(float64(clock)-hertz)))))
+			// Above the rate the delay of what is left behind is not quite right, so only the size counts.
+			if apart := decibels(cmplx.Abs(got) / cmplx.Abs(want)); math.Abs(apart) > 0.07 {
+				t.Errorf("clock %.0f, %.0f Hz: %.2f dB apart", clock, hertz, apart)
+			}
+			if apart := decibels(cmplx.Abs(got - want)); clock < Rate && apart > -69 {
+				t.Errorf("clock %.0f, %.0f Hz: error of %.1f dB", clock, hertz, apart)
+			}
+			if image := math.Abs(float64(clock) - hertz); clock <= 25e3 {
+				y := math.Pi * image / float64(clock)
+				level := decibels(cmplx.Abs(spun(end, image)) / (0.9 / cmplx.Abs(1-0.1*turn) * math.Sin(y) / y))
+				if math.Abs(level) > 1 && image < 18000 {
+					t.Errorf("clock %.0f, %.0f Hz: image %.2f dB apart", clock, hertz, level)
+				}
+			}
 		}
 	}
 }
+
+// passed is what a head at a distance should hear of a wave, if the line moves by speed in each
+// frame and always did by the first.
+func passed(speed []float32, distance, hertz float64) (want []float32, ago []float64) {
+	way := make([]float64, len(speed)+1)
+	for i, v := range speed {
+		way[i+1] = way[i] + float64(v)/Rate
+	}
+	want, ago = make([]float32, len(speed)), make([]float64, len(speed))
+	from := 0
+	for i := range speed {
+		// Where the line stood, counted from the end of the first frame.
+		target := way[i+1] - way[1] - distance
+		place := target / way[1]
+		if target > 0 {
+			for way[from+2]-way[1] <= target {
+				from++
+			}
+			place = float64(from) + (target-way[from+1]+way[1])/(way[from+2]-way[from+1])
+		}
+		want[i], ago[i] = float32(math.Sin(2*math.Pi*hertz*place/Rate)), float64(i)-place
+	}
+	return want, ago
+}
+
+func swept(frames int, low, high, times float64) []float32 {
+	clock := make([]float32, frames)
+	for i := range clock {
+		part := 0.5 - 0.5*math.Cos(2*math.Pi*times*float64(i)/Rate)
+		clock[i] = float32(low * math.Pow(high/low, part))
+	}
+	return clock
+}
+
+func TestHeadFollowsClock(t *testing.T) {
+	leap := swept(Rate/2, 40e3, 40e3, 0)
+	for i := range leap[Rate/4:] {
+		leap[Rate/4+i] = 125e3
+	}
+	for name, clock := range map[string][]float32{
+		"over an octave and a half, 5 times a second": swept(Rate/2, 60e3, 200e3, 5),
+		"from end to end twice a second":              swept(Rate/2, 40e3, 500e3, 2),
+		"back and forth 14 times":                     swept(Rate/2, 85e3, 256e3, 14),
+		"at a leap within a frame":                    leap,
+	} {
+		want, _ := passed(clock, 512, 1000)
+		out := played(tone(Rate/2, 1000), clock, 32, &Head{Distance: 512}, 0.2)
+		// The wave begins at the first frame, and before it there was silence.
+		if apart := less(out[2000:], want[2000:]); apart > -62 {
+			t.Errorf("%s: error of %.1f dB", name, apart)
+		}
+	}
+}
+
+func TestLeapFoldsNothingBack(t *testing.T) {
+	clock := steady(Rate, 10e3)
+	for i := range clock[Rate/2:] {
+		clock[Rate/2+i] = 125e3
+	}
+	// 3 kHz become 37.5 kHz, which nobody hears and which must not come back as 10.5.
+	out := played(tone(Rate, 3000), clock, 32, &Head{Distance: 2048}, 0.3)
+	heard := out[Rate/2+100 : Rate/2+700]
+	var most float32
+	for _, v := range heard {
+		most = max(most, v, -v)
+	}
+	if level := decibels(float64(most)); level > -65 {
+		t.Errorf("%.1f dB of a wave above hearing", level)
+	}
+	// 500 Hz become 6250 without a step.
+	out = played(tone(Rate, 500), clock, 32, &Head{Distance: 2048}, 0.3)
+	want, _ := passed(clock, 2048, 500)
+	if apart := less(out[Rate/2-1000:Rate/2+700], want[Rate/2-1000:Rate/2+700]); apart > -50 {
+		t.Errorf("error of %.1f dB round the leap", apart)
+	}
+}
+
+func TestBlocksDoNotCount(t *testing.T) {
+	in, clock := tone(Rate/2, 700), swept(Rate/2, 8e3, 125e3, 3)
+	head := Head{Distance: 1024, Holds: true, Left: 0.1, Grain: 1.0 / 2048}
+	first := head
+	want := played(in, clock, 32, &first, 0.3)
+	for _, block := range []int{1, 16, 256} {
+		again := head
+		if apart := less(played(in, clock, block, &again, 0.3), want); apart > -100 {
+			t.Errorf("blocks of %d: %.1f dB apart", block, apart)
+		}
+	}
+}
+
+func TestTrackForgetsWhatIsNoNumber(t *testing.T) {
+	bad := []float32{float32(math.NaN()), float32(math.Inf(1)), float32(math.Inf(-1)), 0}
+	in, clock := tone(Rate/4, 440), steady(Rate/4, 50e3)
+	copy(in[1000:], bad)
+	copy(clock[2000:], bad)
+	for i, v := range played(in, clock, 16, &Head{Distance: 512, Holds: true}, 0.1) {
+		if v-v != 0 || v > 2 || v < -2 {
+			t.Fatalf("frame %d is %v", i, v)
+		}
+	}
+}
+
+func decibels(ratio float64) float64 { return 20 * math.Log10(ratio) }
 
 func BenchmarkTrack(b *testing.B) {
 	in := tone(Rate, 440)
@@ -110,6 +232,15 @@ func BenchmarkTrack(b *testing.B) {
 			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/32, "ns/frame")
 		})
 	}
+	b.Run("leap", func(b *testing.B) { // a line written slowly, and heard 12.5 times as fast
+		track := NewTrack(0.7)
+		sum := float32(0)
+		for i := range b.N * 32 {
+			sum += track.at(float64(track.start-20000+i%1000), 12.5)
+		}
+		b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/32, "ns/frame")
+		b.ReportMetric(float64(sum), "sum")
+	})
 	b.Run("direct", func(b *testing.B) {
 		sway, out := make([]float32, 32), make([]float32, 32)
 		track := NewTrack(0.7)

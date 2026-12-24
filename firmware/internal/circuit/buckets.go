@@ -1,7 +1,12 @@
-// Package circuit has the parts of analog devices, in volts.
 package circuit
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"iter"
+	"math"
+	"slices"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 // Chip is a bucket brigade as its maker's data sheet draws it.
 type Chip struct {
@@ -10,6 +15,7 @@ type Chip struct {
 	Second, Third float32 // of the curve, against the square and the cube of the volts
 	Window        float32 // volts to each side that fit in a bucket
 	Left          float32 // of a charge, by all its transfers together
+	Noise         float32 // volts, 0 for none
 }
 
 // The chips of 1024 and 4096 stages at 15 volts, and of 1024 at 5 volts.
@@ -19,8 +25,8 @@ var (
 	Buckets5V   = Chip{Stages: 1024, Gain: 1.26, Second: 0.02, Third: 0.06, Window: 0.7, Left: 0.13}
 )
 
-// Buckets is a chip with its clock, without the filters round it. A loop may play a block
-// before it records it, as signal.Track says.
+// Buckets is a chip with its clock, without the filters round it. A block begins with Roll, and
+// then it is recorded and played in either order, as signal.Track says.
 type Buckets struct {
 	chip  Chip
 	track *signal.Track
@@ -29,6 +35,7 @@ type Buckets struct {
 	last  float32
 	was   float32 // the area under the curve at the last frame
 	apart [2 * 64]float32
+	noise noise
 }
 
 // NewBuckets makes a chip whose clock is never slower than so many hertz. It stands at another now.
@@ -41,18 +48,23 @@ func NewBuckets(chip Chip, slowest, clock float32) *Buckets {
 	}
 }
 
-// Play begins a block with the clock of each frame in hertz and leaves what comes out.
-func (b *Buckets) Play(out, clock []float32) {
-	b.track.Roll(clock)
-	b.head.Play(b.track, out)
+// Beside makes the same chip with a clock of its own, which hears what this one records.
+func (b *Buckets) Beside(clock float32) *Buckets {
+	return &Buckets{chip: b.chip, track: b.track.Beside(clock), head: signal.Head{Distance: b.head.Distance, Holds: true, Left: b.chip.Left}}
 }
+
+// Roll begins a block with the clock of each frame in hertz.
+func (b *Buckets) Roll(clock []float32) { b.track.Roll(clock) }
+
+// Play leaves what comes out.
+func (b *Buckets) Play(out []float32) { b.head.Play(b.track, out) }
 
 // Record bends the block as the buckets do and puts it in. What the curve takes away is its
 // mean on the way from frame to frame, which folds less back.
 func (b *Buckets) Record(samples []float32) {
-	for part := samples; len(part) > 0; {
-		block := part[:min(len(part), len(b.apart)/2)]
-		part = part[len(block):]
+	heal(samples)
+	b.noise.add(samples, b.chip.Noise)
+	for block := range blocks(samples) {
 		apart := b.apart[:2*len(block)]
 		b.twice.Up(apart, block)
 		for i, v := range apart {
@@ -68,7 +80,40 @@ func (b *Buckets) Record(samples []float32) {
 		}
 		b.twice.Down(block, apart)
 	}
-	b.track.Write(samples, 3) // which is what Twice takes
+	b.track.Write(samples, late)
+}
+
+const late = 3 // frames that signal.Twice takes
+
+// blocks are pieces of a sound that fit where they are kept at twice the rate.
+func blocks(samples []float32) iter.Seq[[]float32] { return slices.Chunk(samples, 64) }
+
+// heal puts silence where a sound is no number, or more volts than any device has. What
+// remembers would otherwise keep it.
+func heal(samples []float32) {
+	for i, v := range samples {
+		if !(v > -1000 && v < 1000) {
+			samples[i] = 0
+		}
+	}
+}
+
+// noise is a hiss that sounds the same each time.
+type noise uint32
+
+func (n *noise) add(samples []float32, volts float32) {
+	if volts == 0 {
+		return
+	}
+	for i := range samples {
+		samples[i] += volts * 1.7320508 * n.next()
+	}
+}
+
+// next is a number from -1 to 1.
+func (n *noise) next() float32 {
+	*n = *n*1664525 + 1013904223
+	return float32(int32(*n)) * (1.0 / (1 << 31))
 }
 
 // bend is how far the curve lies from a straight line, and area is what lies between them.
@@ -100,10 +145,15 @@ func NewCompander(unity, rail, seconds float32) *Compander {
 
 const rest = 7e-4 // of unity: the current that the rectifier takes without a sound
 
-// Compress halves the decibels. The gain follows what comes out.
+// Compress halves the decibels. The gain follows what comes out, so that both are found at
+// once: at the first stroke after silence it falls a thousandfold within a few frames.
 func (c *Compander) Compress(samples []float32) {
+	heal(samples)
 	for i, v := range samples {
-		v = max(-c.Rail, min(v*c.Unity/c.level, c.Rail))
+		half := 0.5 * c.pace
+		level := c.level + half*(rest*c.Unity-c.level)
+		level = 0.5 * (level + float32(math.Sqrt(float64(level*level+4*half*c.Unity*max(v, -v)))))
+		v = max(-c.Rail, min(v*c.Unity/level, c.Rail))
 		c.level += c.pace * (max(v, -v) + rest*c.Unity - c.level)
 		samples[i] = v
 	}
@@ -111,6 +161,7 @@ func (c *Compander) Compress(samples []float32) {
 
 // Expand doubles them. The gain follows what goes in.
 func (c *Compander) Expand(samples []float32) {
+	heal(samples)
 	for i, v := range samples {
 		c.level += c.pace * (max(v, -v) + rest*c.Unity - c.level)
 		samples[i] = max(-c.Rail, min(v*c.level/c.Unity, c.Rail))

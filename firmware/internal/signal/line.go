@@ -10,12 +10,17 @@ import (
 // written and read in either order, so that a loop can hear what comes out before it knows
 // what goes in, if the delay is longer than the block by 4 frames.
 type Track struct {
-	samples []float32
+	*ring
 	speeds  []float32 // how far the line moves in each frame
 	slowest float32
 	start   int // the block's first frame, counted from the beginning
 	frames  int // of the block
-	written int
+}
+
+type ring struct {
+	samples []float32 // whose first frames stand behind the end once more
+	size    int
+	written int // counted as start is
 }
 
 // NewTrack makes one that holds so many seconds.
@@ -24,18 +29,22 @@ func NewTrack(seconds float32) *Track {
 	for size < int(seconds*Rate)+2*widest {
 		size *= 2
 	}
-	return &Track{samples: gentle.Make[float32](size)}
+	return &Track{ring: &ring{gentle.Make[float32](size + 2*reach), size, size}, start: size}
 }
 
 // NewClocked makes a line that has moved at a speed until now, and holds so many seconds.
 func NewClocked(seconds, speed float32) *Track {
-	line := NewTrack(seconds)
-	line.speeds = gentle.Make[float32](len(line.samples))
-	for i := range line.speeds {
-		line.speeds[i] = speed * (1.0 / Rate)
+	return NewTrack(seconds).Beside(speed)
+}
+
+// Beside makes a track with a clock of its own that hears what is written in this one.
+func (l *Track) Beside(speed float32) *Track {
+	beside := &Track{ring: l.ring, start: l.start, frames: l.frames, speeds: gentle.Make[float32](l.size)}
+	for i := range beside.speeds {
+		beside.speeds[i] = speed * (1.0 / Rate)
 	}
-	line.slowest = line.speeds[0] * 1e-3
-	return line
+	beside.slowest = beside.speeds[0] * 1e-3
+	return beside
 }
 
 // Next begins a block.
@@ -55,13 +64,22 @@ func (l *Track) Roll(speed []float32) {
 	}
 }
 
+// Speed is how fast the line moves in a frame of the block, in the unit that Roll was given.
+func (l *Track) Speed(frame int) float32 {
+	return Rate * l.speeds[(l.start+frame)&(len(l.speeds)-1)]
+}
+
 // Write puts the block in, which has come so many frames late on its way here.
 func (l *Track) Write(in []float32, late int) {
 	for i, v := range in {
 		if v-v != 0 {
 			v = 0
 		}
-		l.samples[(l.start+i-late)&(len(l.samples)-1)] = v
+		at := (l.start + i - late) & (l.size - 1)
+		l.samples[at] = v
+		if at < 2*reach {
+			l.samples[l.size+at] = v
+		}
 	}
 	l.written = l.start + len(in) - late
 }
@@ -89,10 +107,16 @@ const (
 	widest = 16  // times as fast as it was written is a sound read without folding back
 )
 
-// between is what a frame counts at each distance, from -reach to reach. The error is least
-// for all sounds up to 11.5 kHz, below -75 dB up to 9.
-// climb is the way from 0 to 1 at a step that has as little above the rate as that.
-var between, climb = func() (between, climb [2*reach*fine + 2]float32) {
+// row is what the 8 frames round a place count, and rows are those of all places from a frame to
+// the next.
+type (
+	row  [2 * reach]float32
+	rows [fine + 1]row
+)
+
+// between reads a place between frames. The error is least for all sounds up to 11.5 kHz, below
+// -75 dB up to 9. climb is the way from 0 to 1 at a step that has as little above the rate as that.
+var between, climb = func() (between, climb rows) {
 	const band = 11500.0 / (Rate / 2)
 	alike := func(frames float64) float64 {
 		if frames == 0 {
@@ -100,39 +124,50 @@ var between, climb = func() (between, climb [2*reach*fine + 2]float32) {
 		}
 		return math.Sin(math.Pi*band*frames) / (math.Pi * band * frames)
 	}
-	for place := range fine {
-		var rows [2 * reach][2*reach + 1]float64
-		for i := range rows {
-			for j := range rows {
-				rows[i][j] = alike(float64(i - j))
+	for place := range between {
+		var all [2 * reach][2*reach + 1]float64
+		for i := range all {
+			for j := range all {
+				all[i][j] = alike(float64(i - j))
 			}
-			rows[i][i] += 1e-9
-			rows[i][2*reach] = alike(float64(i-reach) + float64(place)/fine)
+			all[i][i] += 1e-9
+			all[i][2*reach] = alike(float64(i-reach) + float64(place)/fine)
 		}
-		for i := range rows { // Gauss and Jordan
-			for j := range rows {
-				if part := rows[j][i] / rows[i][i]; j != i {
+		for i := range all { // Gauss and Jordan
+			for j := range all {
+				if part := all[j][i] / all[i][i]; j != i {
 					for k := i; k <= 2*reach; k++ {
-						rows[j][k] -= part * rows[i][k]
+						all[j][k] -= part * all[i][k]
 					}
 				}
 			}
 		}
-		for i := range rows {
-			between[i*fine+place] = float32(rows[i][2*reach] / rows[i][i])
+		for i := range all {
+			between[place][i] = float32(all[i][2*reach] / all[i][i])
 		}
 	}
-	sum := 0.0
-	for i := range 2 * reach * fine {
-		climb[i] = float32(sum)
-		sum += float64(between[i]+between[i+1]) / (2 * fine)
+	sum := float32(0)
+	for i := range 2 * reach {
+		for place := range fine {
+			climb[place][i] = sum
+			sum += (between[place][i] + between[place+1][i]) / (2 * fine)
+		}
+		climb[fine][i] = sum
 	}
-	for i := range climb {
-		climb[i] /= float32(sum)
+	for place := range climb {
+		for i := range climb[place] {
+			climb[place][i] /= sum
+		}
 	}
-	climb[2*reach*fine], climb[2*reach*fine+1] = 1, 1
 	return between, climb
 }()
+
+// at finds the rows before and behind a part of the way from a frame to the next.
+func (r *rows) at(part float32) (before, behind *row, rest float32) {
+	part *= fine
+	place := min(uint(part), fine-1)
+	return &r[place], &r[place+1], part - float32(place)
+}
 
 // at is the sound at a place between frames, for one who goes through it so many times as fast
 // as it was written: what would come out above half the rate is left out.
@@ -140,32 +175,47 @@ func (l *Track) at(place float64, fast float32) float32 {
 	if fast > 1.02 {
 		return l.squeezed(place, min(fast, widest))
 	}
-	place = max(min(place, float64(l.written-1-reach)), float64(l.written-len(l.samples)+reach))
-	whole := int(math.Floor(place))
-	part := (1 - float32(place-float64(whole))) * fine
-	row := int(part)
-	part -= float32(row)
-	mask, sum := len(l.samples)-1, float32(0)
-	for i := range 2 * reach {
-		from := between[row+i*fine : row+i*fine+2]
-		sum += (from[0] + part*(from[1]-from[0])) * l.samples[(whole+1-reach+i)&mask]
-	}
-	return sum
+	place = max(min(place, float64(l.written-1-reach)), float64(l.written-l.size+reach))
+	whole := int(place)
+	before, behind, rest := between.at(1 - float32(place-float64(whole)))
+	past := (*row)(l.samples[(whole+1-reach)&(l.size-1):])
+	return past[0]*(before[0]+rest*(behind[0]-before[0])) +
+		past[1]*(before[1]+rest*(behind[1]-before[1])) +
+		past[2]*(before[2]+rest*(behind[2]-before[2])) +
+		past[3]*(before[3]+rest*(behind[3]-before[3])) +
+		past[4]*(before[4]+rest*(behind[4]-before[4])) +
+		past[5]*(before[5]+rest*(behind[5]-before[5])) +
+		past[6]*(before[6]+rest*(behind[6]-before[6])) +
+		past[7]*(before[7]+rest*(behind[7]-before[7]))
 }
 
+// along is between as one curve, for steps that are not whole frames: values, and the way to the
+// next one in 65536 parts.
+var along = func() (along [2 * reach * fine][2]float32) {
+	for i := range along {
+		from := between[i%fine][i/fine]
+		along[i] = [2]float32{from, (between[i%fine+1][i/fine] - from) / (1 << 16)}
+	}
+	return along
+}()
+
 func (l *Track) squeezed(place float64, fast float32) float32 {
-	side := reach * fast
-	place = max(min(place, float64(l.written-1)-float64(side)), float64(l.written-len(l.samples))+float64(side))
-	first := int(math.Ceil(place - float64(side)))
-	step, mask := fine/fast, len(l.samples)-1
-	at, sum := float32(float64(first)-place)*step+reach*fine, float32(0)
-	for ; at < 2*reach*fine; at += step {
-		index := int(max(at, 0))
-		from := between[index : index+2]
-		sum += (from[0] + (at-float32(index))*(from[1]-from[0])) * l.samples[first&mask]
+	const whole = 1 << 16 // of a step of the curve, so that all is counted in whole numbers
+	side := float64(reach * fast)
+	place = max(min(place, float64(l.written-1)-side), float64(l.written-l.size)+side)
+	first := int(place-side) + 1
+	step := uint32(fine * whole / fast)
+	at := uint32(max(0, (float32(float64(first)-place)+reach*fast)*(fine*whole/fast)))
+	sum, all, mask := float32(0), float32(0), l.size-1
+	samples := l.samples[:mask+1]
+	for ; at < 2*reach*fine*whole; at += step {
+		i := at / whole % (2 * reach * fine)
+		part := along[i][0] + float32(int32(at%whole))*along[i][1]
+		sum += part * samples[first&mask]
+		all += part
 		first++
 	}
-	return sum / fast
+	return sum / all
 }
 
 // Head hears a line that has a clock where a sound is after the line has moved a distance: a
@@ -225,7 +275,7 @@ func (h *Head) Play(l *Track, out []float32) {
 // place finds the frame that is so far away, and how many times as fast as then the line moves now.
 func (h *Head) place(l *Track, distance float64, speed float32) (place float64, fast float32) {
 	mask := len(l.speeds) - 1
-	first := l.start - len(l.samples) + 2*reach*widest
+	first := l.start - l.size + 2*reach*widest
 	for h.walked < distance && h.from > first {
 		h.walked += float64(l.speeds[h.from&mask])
 		h.from--
@@ -259,17 +309,15 @@ func (h *Head) stairs(l *Track, speed float32) float32 {
 		value += h.Left * (h.value - value)
 		step := value - h.value
 		h.value = value
-		since := h.phase / speed * fine
-		row := int(since)
-		since -= float32(row)
-		for i := range h.missing {
-			from := climb[row+i*fine : row+i*fine+2]
-			h.missing[(h.at+i)%len(h.missing)] += step * (from[0] + since*(from[1]-from[0]) - 1)
+		before, behind, rest := climb.at(min(h.phase/speed, 1))
+		for i := range before {
+			h.missing[(h.at+i)&(2*reach-1)] += step * (before[i] + rest*(behind[i]-before[i]) - 1)
 		}
 	}
-	sound := h.value + h.missing[h.at]
-	h.missing[h.at] = 0
-	h.at = (h.at + 1) % len(h.missing)
+	at := h.at & (2*reach - 1)
+	sound := h.value + h.missing[at]
+	h.missing[at] = 0
+	h.at++
 	return sound
 }
 
