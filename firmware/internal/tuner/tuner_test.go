@@ -455,6 +455,15 @@ func TestTuner(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	time.Sleep(50 * time.Millisecond)
+	set(t, tuner, &proto.TunerSettings{Reference: 432})
+	time.Sleep(50 * time.Millisecond)
+	for i := 0; i < 8192; i += 64 {
+		tuner.Listen(samples[i : i+64])
+	}
+	time.Sleep(100 * time.Millisecond)
+	if now := tuner.state.Get(); now.Note != 45 || math.Abs(float64(now.Cents)-31.8) > 0.5 {
+		t.Errorf("at a reference of 432 Hz it tells %v", now)
+	}
 	stop()
 	all = append(all, tuner.state.Get())
 	if len(all) < 3 || len(all) > 25 {
