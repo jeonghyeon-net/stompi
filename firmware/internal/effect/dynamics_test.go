@@ -11,6 +11,7 @@ import (
 // The knobs that shape a cut need one to shape.
 func init() {
 	musical["automatic"] = true // of times
+	setup("compressor", "release", map[string]float32{"threshold": -50})
 	setup("transistor-compressor", "attack", map[string]float32{"input": 30, "release": 60, "ratio": 2, "grit": 0})
 	setup("transistor-compressor", "ratio", map[string]float32{"input": 15, "grit": 100})
 	setup("optical-compressor", "mix", map[string]float32{"reduction": 100})
@@ -436,7 +437,7 @@ func TestRest(t *testing.T) {
 			in[i] = 0.015 * testSound[(i*7919)%20000]
 		}
 	}
-	for _, name := range []string{"optical-compressor", "transistor-compressor", "multi-band-compressor", "upward-compressor", "limiter", "sustainer"} {
+	for _, name := range []string{"compressor", "optical-compressor", "transistor-compressor", "multi-band-compressor", "upward-compressor", "limiter", "sustainer"} {
 		kind := Find(name)
 		out := play(kind.New(), kind, in, nil)
 		playing, rest := rootMeanSquare(out[Rate:2*Rate]), rootMeanSquare(out[5*Rate/2:])
@@ -686,6 +687,47 @@ func TestDynamicsAllocations(t *testing.T) {
 			}
 		}); allocations != 0 {
 			t.Errorf("%s allocates %v times a block", name, allocations)
+		}
+	}
+}
+
+// A switch that changes how the gain comes back is no bang under a note that is held.
+func TestSwitchOfTimes(t *testing.T) {
+	for name, knob := range map[string]string{"compressor": "automatic"} {
+		kind := Find(name)
+		place := slices.IndexFunc(kind.Parameters, func(p Parameter) bool { return p.Name == knob })
+		for _, release := range []float32{100, 1200} {
+			for _, amplitude := range []float64{0.04, 0.12, 0.4, 1} {
+				for _, frequency := range []float64{82, 110, 440} {
+					// how loud every hundredth of a second is, from one to the other after two seconds
+					levels := func(from, to float32) (levels []float64) {
+						out := play(kind.New(), kind, sine(frequency, amplitude, 5*Rate), func(frame int, knobs []float32) {
+							knobs[slices.IndexFunc(kind.Parameters, func(p Parameter) bool { return p.Name == "release" })] = release
+							knobs[place] = from
+							if frame >= 2*Rate {
+								knobs[place] = to
+							}
+						})
+						for at := 2 * Rate; at < len(out); at += Rate / 100 {
+							levels = append(levels, 20*math.Log10(peak(out[at-Rate/50:at])))
+						}
+						return levels
+					}
+					off, on := levels(0, 0), levels(1, 1)
+					for i, turned := range [][]float64{levels(0, 1), levels(1, 0)} {
+						worst := -200.0
+						for j, v := range turned {
+							worst = max(worst, v-max(off[j], on[j]))
+						}
+						if *table {
+							t.Logf("%s, %v ms, %v at %v Hz, to %d: %.2f dB louder", name, release, amplitude, frequency, 1-i, worst)
+						}
+						if worst > 1.5 {
+							t.Errorf("%s, %v ms, %v at %v Hz: turned to %d it is %.1f dB louder than either", name, release, amplitude, frequency, 1-i, worst)
+						}
+					}
+				}
+			}
 		}
 	}
 }

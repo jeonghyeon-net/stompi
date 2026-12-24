@@ -80,7 +80,13 @@ func (d *Detector) Set(dynamics Dynamics) {
 	g := Tan(math.Pi * min(dynamics.Key.Corner/d.rate, 0.49))
 	d.corner, d.low, d.high = g/(1+g), dynamics.Key.Low, dynamics.Key.High
 	d.attack = d.part(dynamics.Attack / (1 + dynamics.Share))
+	one := d.share == 0
 	d.release, d.slow, d.share = d.part(dynamics.Release), d.part(dynamics.Slow), dynamics.Share/(1+dynamics.Share)
+	if one != (d.share == 0) { // both go on with the whole charge, shared as under a sound that stays
+		whole, first, second := d.first+d.second, (1-d.share)/d.release, d.share/d.slow
+		d.second = whole * second / (first + second)
+		d.first = whole - d.second
+	}
 	d.up, d.down = 2*most, 0
 	if dynamics.Down > 0 {
 		d.release, d.down = 0, dynamics.Down/d.rate

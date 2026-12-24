@@ -11,13 +11,13 @@ func init() {
 		About: "Lets the pick knock and holds the note down behind it",
 		New:   func() Block { return linked(&compressor{}) },
 		Parameters: []Parameter{
-			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -60, Max: -20, Default: -50},
-			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 10, Log: true},
-			{Name: "knee", Title: "Knee", Unit: "dB", Min: 0, Max: 60, Default: 0},
+			{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -60, Max: -20, Default: -43},
+			{Name: "ratio", Title: "Ratio", Min: 1, Max: 10, Default: 10, Log: true},
+			percentKnob("knee", "Knee", 0, 0),
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.1, Max: 30, Default: 30, Log: true},
 			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 100, Max: 1200, Default: 100, Log: true}.with("automatic", 0),
 			{Name: "low-cut", Title: "Detector low cut", Unit: "Hz", Min: 60, Max: 4000, Default: 60, Log: true, OffLeast: true},
-			{Name: "makeup", Title: "Makeup", Unit: "dB", Min: 0, Max: 24, Default: 15},
+			{Name: "makeup", Title: "Makeup", Unit: "dB", Min: 0, Max: 24, Default: 12},
 			percentKnob("mix", "Mix", 0, 100),
 			switchKnob("automatic", "Automatic release", 0, "Off", "On"),
 		}})
@@ -59,12 +59,12 @@ func (m marks) at(knob float32) float32 {
 }
 
 func (c *compressor) turn(ratio, knee, attack, release, automatic float32) {
-	drive := busDrive.at(max(ratio, 2))
-	bent := float64(min(max(2-signal.Log2(ratio), 0), 1)) // diodes load the lowest ratio
+	drive, width := busDrive.at(max(ratio, 2)), 6*sqrt(knee) // up to 60 dB, half of it in the first quarter
+	bent := float64(min(max(2-signal.Log2(ratio), 0), 1))    // diodes load the lowest ratio
 	dynamics := signal.Dynamics{
 		Threshold: decibels(busThreshold.at(max(ratio, 2))),
 		Law: func(level float32) float32 {
-			cut := drive * (signal.Gain(overshoot(level, 1, knee)) - 1)
+			cut := drive * (signal.Gain(overshoot(level, 1, width)) - 1)
 			if cut > 0 && bent > 0 {
 				cut = min(cut, 600)
 				cut -= float32(bent * 0.998 * math.Log1p(math.Exp(float64(cut-13.03)/1.345)))
@@ -100,7 +100,7 @@ func (c *compressor) gains(gains, left, right, knobs []float32) {
 	}
 }
 
-// voice ends at 15 V, where the amplifiers of the console do: 18 dB of gain stand before it.
+// voice ends at 15 V, which is assumed from the supply of the console's amplifiers: 18 dB of gain stand before it.
 func (c *compressor) voice(_ int, samples, gains, _ []float32) {
 	const rail = 1.5
 	for i := range samples {
