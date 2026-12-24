@@ -141,3 +141,27 @@ func TestEachEditionTurnsItsOwnKnobs(t *testing.T) {
 		}
 	}
 }
+
+// The compressor has other ranges since the fifth edition: what lies outside comes to their
+// ends when the block is made, and what nobody has turned stands where it does now.
+func TestCompressorOfOldPresets(t *testing.T) {
+	preset := &proto.Preset{Edition: 4, Chain: []*proto.Block{
+		{Id: 1, Kind: "compressor", Values: []float32{-42, 8, 3, 45, 200, 400, 12.5, 100}},
+		{Id: 2, Kind: "compressor", Values: []float32{-10, 20, 60, 500, 5000, 150, 36, 40}},
+		{Id: 3, Kind: "compressor", Values: []float32{-50, 1, 30, 1, 10, 4000, 10, 0}},
+	}}
+	renew(preset)
+	kind := effect.Find("compressor")
+	for i, want := range [][]float32{
+		{-42, 8, 0, 30, 200, 60, 12, 100, 0},
+		{-20, 10, 100, 30, 1200, 150, 23, 40, 0},
+		{-50, 1, 25, 1, 100, 4000, 8, 0, 0},
+	} {
+		slot := effect.NewSlot(1, kind, kind.New(), true, preset.Chain[i].Values)
+		for place, value := range want {
+			if got := slot.Get(place); got != value {
+				t.Errorf("%s of the %d. compressor is %v, not %v", kind.Parameters[place].Name, i+1, got, value)
+			}
+		}
+	}
+}
