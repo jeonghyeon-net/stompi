@@ -3,7 +3,7 @@ package effect
 import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 
 func init() {
-	parameters := echoKnobs(290, 58, 58, cutKnobs(250, guitarHigh,
+	parameters := echoKnobs(290, 58, 58, cutKnobs(250, 7300,
 		switchKnob("wave", "Wave", 0, "triangle", "square", "random", "touch"),
 		Parameter{Name: "rate", Title: "Rate", Unit: "Hz", Min: 0.1, Max: 10, Default: 0.7, Log: true}.with("wave", 0, 1, 2),
 		percentKnob("depth", "Depth", 0, 65),

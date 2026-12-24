@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "reverse", Title: "Reverse Delay", Group: "delay",
 		About:      "Phrases that rush back at you backwards",
 		New:        newReverse,
-		Parameters: echoKnobs(750, 30, 68, cutKnobs(guitarLow, guitarHigh, percentKnob("swell", "Swell", 0, 25))...)})
+		Parameters: echoKnobs(750, 30, 68, cutKnobs(87, 6100, percentKnob("swell", "Swell", 0, 25))...)})
 }
 
 // reverse plays each stretch of the sound backwards once it is over. Two heads

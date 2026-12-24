@@ -6,7 +6,7 @@ func init() {
 	register(&Kind{Name: "ping-pong", Title: "Ping-Pong Delay", Group: "delay",
 		About:      "Repeats that bounce near and far, from side to side",
 		New:        func() Block { return wide(newPingPong()) },
-		Parameters: echoKnobs(230, 72, 56, cutKnobs(120, guitarHigh, percentKnob("width", "Width", 0, 100))...)})
+		Parameters: echoKnobs(230, 72, 56, cutKnobs(120, 6100, percentKnob("width", "Width", 0, 100))...)})
 }
 
 // pingPong repeats on the left and then on the right. Width is how far apart they are:

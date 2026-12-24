@@ -10,7 +10,7 @@ func init() {
 	register(&Kind{Name: "multi-tap", Title: "Multi-Tap Delay", Group: "delay",
 		About: "A drummer's rhythm of high and low taps instead of one repeat",
 		New:   func() Block { return wide(newMultiTap()) },
-		Parameters: echoKnobs(1100, 50, 61, cutKnobs(guitarLow, guitarHigh,
+		Parameters: echoKnobs(1100, 50, 61, cutKnobs(87, 6400,
 			switchKnob("pattern", "Pattern", 4, "even", "clave", "gallop", "triplets", "bounce", "rush"),
 			Parameter{Name: "shape", Title: "Shape", Unit: "%", Min: -100, Max: 100, Default: 25},
 		)...)})
