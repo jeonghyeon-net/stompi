@@ -2,6 +2,7 @@ package circuit
 
 import (
 	"math"
+	"math/cmplx"
 	"slices"
 )
 
@@ -19,7 +20,7 @@ type port struct {
 }
 
 // A junction is a port whose flow rises exponentially, with a sign of 0 both ways.
-type junction struct{ sign, volts, critical real }
+type junction struct{ sign, volts, critical precise }
 
 // unit is a device in its place.
 type unit struct {
@@ -69,7 +70,7 @@ func newNetwork(n *netlist) *network {
 		}
 		joined := func(sign, volts, flow float64, plus, minus int) port {
 			port := between(kind{"", volts / 10}, plus, minus)
-			port.junction = &junction{real(sign), real(volts), real(volts * math.Log(volts/(math.Sqrt2*flow)))}
+			port.junction = &junction{precise(sign), precise(volts), precise(volts * math.Log(volts/(math.Sqrt2*flow)))}
 			return port
 		}
 		switch v := p.nodes; p.kind {
@@ -118,10 +119,10 @@ func newNetwork(n *netlist) *network {
 			c.states = append(c.states, -1-inner)
 			if rate := p.value(4, 0) * 1e6; rate > 0 {
 				differ := append(ends(v[1], v[2], 1), term{inner, -1 / p.values[2]})
-				add(&slew{rate, bandwidth, real(bandwidth / rate)}, port{kind: kind{"", rate / bandwidth / 10}, sense: differ, inject: []term{{inner, bandwidth}}})
+				add(&slew{rate, bandwidth, precise(bandwidth / rate)}, port{kind: kind{"", rate / bandwidth / 10}, sense: differ, inject: []term{{inner, bandwidth}}})
 			}
-			add(&beyond{half, real(1.3 * half)}, port{kind: freePort, sense: []term{{inner, 1}}, inject: []term{{inner, bandwidth}}})
-			add(&rails{half, real(1 / half)}, port{kind: freePort, sense: []term{{inner, 1}}, inject: []term{{output, 1}}})
+			add(&beyond{half, precise(1.3 * half)}, port{kind: freePort, sense: []term{{inner, 1}}, inject: []term{{inner, bandwidth}}})
+			add(&rails{half, precise(1 / half)}, port{kind: freePort, sense: []term{{inner, 1}}, inject: []term{{output, 1}}})
 		}
 	}
 	for i := range n.parts {
@@ -306,11 +307,11 @@ func (c *network) solve(rate float64, knobs []float64) *numbers {
 }
 
 // eliminate solves count equations, whose right sides stand in the columns behind.
-func eliminate(cells []float64, count, width int) {
+func eliminate[number float64 | complex128](cells []number, count, width int) {
 	for c := range count {
 		best := c
 		for r := c + 1; r < count; r++ {
-			if math.Abs(cells[r*width+c]) > math.Abs(cells[best*width+c]) {
+			if much(cells[r*width+c]) > much(cells[best*width+c]) {
 				best = r
 			}
 		}
@@ -334,6 +335,13 @@ func eliminate(cells []float64, count, width int) {
 			}
 		}
 	}
+}
+
+func much[number float64 | complex128](x number) float64 {
+	if turning, ok := any(x).(complex128); ok {
+		return cmplx.Abs(turning)
+	}
+	return math.Abs(any(x).(float64))
 }
 
 // newton finds the voltages and flows at the ports for what comes from elsewhere, exactly. It starts at volts, which
@@ -387,14 +395,14 @@ func (c *network) newton(n *numbers, from []float64, conductance float64, volts,
 		for i := range count {
 			move := cells[i*width+count]
 			if j := c.ports[i].junction; j != nil {
-				move = float64(j.limit(real(volts[i]), real(move)))
+				move = float64(j.limit(precise(volts[i]), precise(move)))
 				still = still && math.Abs(move) < 1e-7
 			} else {
 				switch c.ports[i].limit {
 				case "limitGrid":
-					move = float64(limitGrid(real(volts[i]), real(move)))
+					move = float64(limitGrid(precise(volts[i]), precise(move)))
 				case "limitPlate":
-					move = float64(limitPlate(real(volts[i]), real(move)))
+					move = float64(limitPlate(precise(volts[i]), precise(move)))
 				}
 				still = still && math.Abs(move) < 1e-7*max(1, c.ports[i].enough)
 			}
@@ -410,7 +418,7 @@ func (c *network) newton(n *numbers, from []float64, conductance float64, volts,
 }
 
 // limit keeps a junction from leaping up its exponential, as SPICE does.
-func (j *junction) limit(volts, move real) real {
+func (j *junction) limit(volts, move precise) precise {
 	sign := j.sign
 	if sign == 0 {
 		sign = 1
@@ -424,9 +432,9 @@ func (j *junction) limit(volts, move real) real {
 		return move
 	}
 	if was <= 0 {
-		now = j.volts * real(math.Log(float64(max(now, j.volts)/j.volts)))
+		now = j.volts * precise(math.Log(float64(max(now, j.volts)/j.volts)))
 	} else if share := 1 + (now-was)/j.volts; share > 0 {
-		now = was + j.volts*real(math.Log(float64(share)))
+		now = was + j.volts*precise(math.Log(float64(share)))
 	} else {
 		now = j.critical
 	}

@@ -47,7 +47,7 @@ func TestExactly(t *testing.T) {
 	for name, want := range exactly {
 		text, _ := designs.ReadFile(name + ".net")
 		for form, written := range map[string]*written{"written": code[name], "slow": nil} {
-			c := build(string(text), written, times, middle(name))
+			c := build(newNetwork(parse(string(text))), written, times, middle(name))
 			var got []float64
 			for i := 0; len(got) < len(want); i++ {
 				sample := []float32{float32(chord(float64(i) / (times * rate)))}
@@ -111,7 +111,7 @@ func TestNotANumber(t *testing.T) {
 		clear(block)
 		c.Process(block)
 		for _, v := range block {
-			if size(real(v)) > 1e-4 {
+			if size(precise(v)) > 1e-4 {
 				t.Errorf("%s: %g after a value that is no number", name, v)
 			}
 		}
@@ -144,7 +144,7 @@ func TestMove(t *testing.T) {
 	}
 	text, _ := designs.ReadFile("overdrive.net")
 	moving := strings.Replace(string(text), "gain 51k", "gain 51k moves", 1)
-	c := build(moving, nil, 4, middle("overdrive"))
+	c := build(newNetwork(parse(moving)), nil, 4, middle("overdrive"))
 	var got []float64
 	for i := 0; len(got) < len(want); i++ {
 		seconds := float64(i) / (4 * rate)

@@ -43,11 +43,11 @@ var code = map[string]*written{}
 type Circuit struct {
 	Late uint64 // steps that did not settle, not even in pieces
 
-	states, past       [64]real // then those of the small capacitors
-	volts, last, flows [32]real // the flows are of the last step that settled
-	moves              [8]real
-	numbers            []real
-	sets               [3][]real // of a step, of a piece of one, and of a piece of that
+	states, past       [64]precise // then those of the small capacitors
+	volts, last, flows [32]precise // the flows are of the last step that settled
+	moves              [8]precise
+	numbers            []precise
+	sets               [3][]precise // of a step, of a piece of one, and of a piece of that
 	depth, calm        int
 	from               float32 // the sample before
 
@@ -66,22 +66,26 @@ type Circuit struct {
 	times       int
 	rests       [3]*stillness
 	slow        *exact
-	next, way   []real
+	next, way   []precise
 	left, steps int
-	turned      atomic.Pointer[[3][]real]
+	turned      atomic.Pointer[[3][]precise]
 }
 
 // New returns a circuit at rest. times is how often it steps for each frame.
 func New(name string, times int, knobs []float32) *Circuit {
+	return build(design(name), code[name], times, knobs)
+}
+
+func design(name string) *network {
 	text, err := designs.ReadFile(name + ".net")
 	if err != nil {
 		panic(err)
 	}
-	return build(string(text), code[name], times, knobs)
+	return newNetwork(parse(string(text)))
 }
 
-func build(text string, written *written, times int, knobs []float32) *Circuit {
-	c := &Circuit{network: newNetwork(parse(text)), written: written, times: times}
+func build(network *network, written *written, times int, knobs []float32) *Circuit {
+	c := &Circuit{network: network, written: written, times: times}
 	for _, unit := range c.units {
 		switch d := unit.device.(type) {
 		case *triode:
@@ -113,7 +117,7 @@ func build(text string, written *written, times int, knobs []float32) *Circuit {
 		c.rests[i] = c.rest(c.pace(i), where)
 	}
 	c.sets = c.gather(where)
-	c.numbers = c.sets[0]
+	c.numbers, c.way = c.sets[0], make([]precise, len(c.sets[0]))
 	return c
 }
 
@@ -130,7 +134,7 @@ func (c *Circuit) pace(depth int) float64 {
 	return float64(rate*c.times) * math.Pow(finer, float64(depth))
 }
 
-func (c *Circuit) gather(knobs []float64) (sets [3][]real) {
+func (c *Circuit) gather(knobs []float64) (sets [3][]precise) {
 	for i := range sets {
 		sets[i] = c.set(c.pace(i), c.rests[i], knobs)
 	}
@@ -139,7 +143,7 @@ func (c *Circuit) gather(knobs []float64) (sets [3][]real) {
 
 // set works out the numbers of the step: the voltages and flows at rest, the small capacitors, and the cells that
 // the code asks for. The column of ones becomes what keeps the circuit from staying at the rest where it began.
-func (c *Circuit) set(rate float64, r *stillness, knobs []float64) []real {
+func (c *Circuit) set(rate float64, r *stillness, knobs []float64) []precise {
 	n := c.solve(rate, knobs)
 	states, ports := len(c.network.states), len(c.ports)
 	own := append(append(append([]float64(nil), r.states...), r.volts...), r.output)
@@ -153,27 +157,27 @@ func (c *Circuit) set(rate float64, r *stillness, knobs []float64) []real {
 		}
 		row[n.columns-1] -= value
 	}
-	numbers := make([]real, 0, 2*ports+len(c.smalls)+len(c.places))
+	numbers := make([]precise, 0, 2*ports+len(c.smalls)+len(c.places))
 	for _, v := range r.volts {
-		numbers = append(numbers, real(v))
+		numbers = append(numbers, precise(v))
 	}
 	for _, unit := range c.units {
-		var v [3]real
+		var v [3]precise
 		copy(v[:], numbers[unit.first:][:unit.ports])
 		q := fast(unit.device, v)
 		numbers = append(numbers, q[:unit.ports]...)
 	}
 	for _, small := range c.smalls {
-		numbers = append(numbers, real(2*rate*small.farads))
+		numbers = append(numbers, precise(2*rate*small.farads))
 	}
 	for _, place := range c.places {
-		numbers = append(numbers, real(n.cells[place]))
+		numbers = append(numbers, precise(n.cells[place]))
 	}
 	return numbers
 }
 
 // fast is what the code takes for the flows of a device.
-func fast(device device, v [3]real) (q [3]real) {
+func fast(device device, v [3]precise) (q [3]precise) {
 	switch d := device.(type) {
 	case *triode:
 		q[0], q[1], _, _, _ = d.fast(v[0], v[1])
@@ -212,7 +216,7 @@ func (c *Circuit) Turn(knobs []float32) {
 func (c *Circuit) Move(number int, conductance float32) {
 	mover := c.movers[number]
 	mover.more = float64(conductance) - mover.start
-	c.moves[number] = real(mover.more)
+	c.moves[number] = precise(mover.more)
 }
 
 // Process plays samples in volts, at times the rate of the pedal.
@@ -267,7 +271,7 @@ func (c *Circuit) again(to float32) (out float32) {
 
 // hasten takes the states to steps that come so many times as often. A state is what a capacitor conducts in a step
 // times its voltage, which grows with the pace, plus its flow, which does not; in the state before the flow was less.
-func (c *Circuit) hasten(times real) {
+func (c *Circuit) hasten(times precise) {
 	for i, now := range c.states {
 		volts, flow := (now+c.past[i])/2*times, (now-c.past[i])/2
 		c.states[i], c.past[i] = volts+flow, volts-flow
@@ -280,9 +284,6 @@ func (c *Circuit) glide() {
 		next := c.turned.Swap(nil)
 		if next == nil {
 			return
-		}
-		if c.way == nil {
-			c.way = make([]real, len(c.numbers))
 		}
 		c.next, c.sets[1], c.sets[2], c.left = next[0], next[1], next[2], pieces
 		for i, v := range c.next {
@@ -300,16 +301,16 @@ func (c *Circuit) glide() {
 
 // Settle takes the circuit back to rest.
 func (c *Circuit) Settle() {
-	c.states, c.past, c.volts, c.last, c.flows, c.from = [64]real{}, [64]real{}, [32]real{}, [32]real{}, [32]real{}, 0
+	c.states, c.past, c.volts, c.last, c.flows, c.from = [64]precise{}, [64]precise{}, [32]precise{}, [32]precise{}, [32]precise{}, 0
 }
 
-// real is the number of the step: with 32 bits the noise of an amplification of 100 000 in one loop can be heard, and
+// precise is the number of the step: with 32 bits the noise of an amplification of 100 000 in one loop can be heard, and
 // one number at a time 64 bits take no longer.
-type real = float64
+type precise = float64
 
-func size(x real) real { return max(x, -x) }
+func size(x precise) precise { return max(x, -x) }
 
 // limit keeps the junction of a port from leaping.
-func (c *Circuit) limit(port int, volts, move real) real {
+func (c *Circuit) limit(port int, volts, move precise) precise {
 	return c.ports[port].junction.limit(volts, move)
 }

@@ -26,16 +26,34 @@ type Voice struct {
 func NewVoice(name string, times int) *Voice { return &Voice{name: name, times: times} }
 
 // turners has a goroutine that works out the numbers for knobs, one circuit after the other, since that takes a while.
-var turners = sync.OnceValue(func() chan *Voice {
-	turned := make(chan *Voice, 64)
+var turners = sync.OnceValue(func() chan interface{ turn() } {
+	turned := make(chan interface{ turn() }, 64)
 	go func() {
 		for v := range turned {
-			v.circuit.Turn(v.places)
-			v.busy.Store(false)
+			v.turn()
 		}
 	}()
 	return turned
 })
+
+// ask has a circuit turned to new places, unless it still is at work.
+func ask(circuit interface{ turn() }, places, wanted []float32, busy *atomic.Bool) {
+	if slices.Equal(places, wanted) || !busy.CompareAndSwap(false, true) {
+		return
+	}
+	copy(places, wanted)
+	select {
+	case turners() <- circuit:
+	default:
+		places[0] = -1 // asks again in the next block
+		busy.Store(false)
+	}
+}
+
+func (v *Voice) turn() {
+	v.circuit.Turn(v.places)
+	v.busy.Store(false)
+}
 
 // Process plays samples as volts at the input of the circuit, and leaves what comes out as samples. The places of the
 // knobs are from 0 to 1, in the order in which the netlist names them. The first call makes the circuit, before the
@@ -46,15 +64,7 @@ func (v *Voice) Process(samples []float32, places ...float32) {
 		v.places = slices.Clone(places)
 		v.circuit = New(v.name, v.times, v.places)
 	}
-	if !slices.Equal(v.places, places) && v.busy.CompareAndSwap(false, true) {
-		copy(v.places, places)
-		select {
-		case turners() <- v:
-		default:
-			v.places[0] = -1 // asks again in the next block
-			v.busy.Store(false)
-		}
-	}
+	ask(v, v.places, places, &v.busy)
 	first := 0
 	for part := range slices.Chunk(samples, len(v.volts)/v.times) {
 		volts := v.volts[:v.times*len(part)]

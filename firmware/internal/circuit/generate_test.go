@@ -55,6 +55,9 @@ func TestGenerate(t *testing.T) {
 			if old, _ := os.ReadFile(name + "_generated.go"); strings.HasPrefix(string(old), head) {
 				return
 			}
+			if len(newNetwork(parse(string(text))).ports) == 0 { // a Filter plays it
+				return
+			}
 			source, err := format.Source([]byte(head + write(name, string(text))))
 			if err != nil {
 				t.Fatal(err)
@@ -229,9 +232,9 @@ func write(name, text string) string {
 	}
 	plus := func(terms []string) string { return strings.Join(terms, " + ") }
 
-	line("k := (*[NUMBERS]real)(c.numbers)\ns := &c.states")
+	line("k := (*[NUMBERS]precise)(c.numbers)\ns := &c.states")
 	for p := range ports {
-		line("p%d := real(%s)", p, plus(sum(states+p, l.volts[p], false)))
+		line("p%d := precise(%s)", p, plus(sum(states+p, l.volts[p], false)))
 		if c.ports[p].junction == nil {
 			line("v%d := 2*c.volts[%d] - c.last[%d]\nc.last[%d] = c.volts[%d]", p, p, p, p, p)
 		} else {
@@ -264,7 +267,7 @@ func write(name, text string) string {
 			}
 		}
 	}
-	line("var %s real", strings.Join(variables, ", "))
+	line("var %s precise", strings.Join(variables, ", "))
 	line("for turn := 1; ; turn++ {")
 	counts := map[string]int{}
 	for _, unit := range c.units {
@@ -335,7 +338,7 @@ func write(name, text string) string {
 					}
 				}
 			}
-			line("m%dx%d := real(%s)", row, column, text)
+			line("m%dx%d := precise(%s)", row, column, text)
 		}
 	}
 	for at, pivot := range order.pivots {
@@ -381,7 +384,7 @@ func write(name, text string) string {
 			line("q%d += %s", p, strings.TrimPrefix(text, " + "))
 		}
 	}
-	line("out := real(%s)", plus(sum(states+ports, l.output, true)))
+	line("out := precise(%s)", plus(sum(states+ports, l.output, true)))
 	for p := range ports {
 		line("c.volts[%d], c.flows[%d] = v%d, q%d", p, p, p, p)
 	}
@@ -401,7 +404,7 @@ func write(name, text string) string {
 		line("%s = %s", strings.Join(left, ", "), strings.Join(right, ", "))
 	}
 	line("return float32(out)\n}")
-	head := fmt.Sprintf("\n//go:build !generate\n\npackage circuit\n\nfunc init() {\ncode[%q] = &written{step_%s, []uint16{%s}}\n}\n\nfunc step_%s(c *Circuit, input float32) float32 {\nin := real(input)\n",
+	head := fmt.Sprintf("\n//go:build !generate\n\npackage circuit\n\nfunc init() {\ncode[%q] = &written{step_%s, []uint16{%s}}\n}\n\nfunc step_%s(c *Circuit, input float32) float32 {\nin := precise(input)\n",
 		name, identifier(name), strings.Join(places, ", "), identifier(name))
 	return head + strings.Replace(out.String(), "NUMBERS", fmt.Sprint(base+len(places)), 1)
 }

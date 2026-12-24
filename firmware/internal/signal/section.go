@@ -1,6 +1,8 @@
 package signal
 
-import "math"
+import (
+	"math"
+)
 
 // Shape is what a Section does to the sound around its frequency.
 type Shape int
@@ -67,6 +69,15 @@ func Ratio(above, below [3]float32) Curve {
 	k := below[1] * frequency / below[0]
 	low, band, high := above[0]/below[0], above[1]*frequency/below[0], above[2]/below[2]
 	return mixed(Tan(min(frequency/(2*Rate), 1.5)), k, high, band-k*high, low-high)
+}
+
+// Fraction returns the curve of one polynomial over another, each given by its constant, its slope and its curve against
+// the tangent of half the angle of a frame.
+func Fraction(above, below [3]float64) Curve {
+	frequency := math.Sqrt(below[0] / below[2])
+	k := below[1] * frequency / below[0]
+	low, band, high := above[0]/below[0], above[1]*frequency/below[0], above[2]/below[2]
+	return mixed(float32(frequency), float32(k), float32(high), float32(band-k*high), float32(low-high))
 }
 
 // mixed is the curve of a filter whose input, band and low pass are added up.
