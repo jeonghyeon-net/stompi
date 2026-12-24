@@ -130,7 +130,8 @@ func (s *Shifter) from(frames float32) float32 {
 func (s *Shifter) read(ratio float32) float32 {
 	drift := 1 - ratio
 	s.head += drift
-	if s.Fresh && s.heard != s.onsets {
+	// a long fade is broken off for a pick, a short one is not: that sounds worse than to be late
+	if s.Fresh && s.heard != s.onsets && (s.step == 0 || 1-s.part > Rate/80*s.step) {
 		s.heard, s.spent = s.onsets, false
 		s.refresh(drift)
 	}
@@ -353,7 +354,6 @@ type picks struct {
 	whole      float32 // the power of everything
 	lately     float32 // and the most that it was, forgotten in a while
 	since      int     // frames since a string was last hit
-	gap        int     // and since that counted as a pick
 	onsets     int     // how many there were
 }
 
@@ -364,13 +364,11 @@ func (p *picks) next(sample float32) {
 	p.whole += 0.003 * (sample*sample - p.whole)
 	p.lately = max(p.whole, p.lately*(1-0.0003))
 	p.since++
-	p.gap++
 	if p.fast > 4*p.slow+1e-9 && p.fast > 0.0035*p.whole {
-		p.since = 0
-		if p.gap > Rate/25 || p.onsets == 0 {
-			p.gap = 0
+		if p.since > Rate/40 || p.onsets == 0 {
 			p.onsets++
 		}
+		p.since = 0
 	}
 	pace := float32(0.0003)
 	if p.fast > p.slow {
