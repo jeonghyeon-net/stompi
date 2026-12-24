@@ -69,7 +69,7 @@ func newNetwork(n *netlist) *network {
 			c.ports = append(c.ports, ports...)
 		}
 		joined := func(sign, volts, flow float64, plus, minus int) port {
-			port := between(kind{"", volts / 10}, plus, minus)
+			port := between(kind{enough: volts / 10}, plus, minus)
 			port.junction = &junction{precise(sign), precise(volts), precise(volts * math.Log(volts/(math.Sqrt2*flow)))}
 			return port
 		}
@@ -106,11 +106,11 @@ func newNetwork(n *netlist) *network {
 			add(t, joined(t.sign, 1/t.double[1], p.values[1], v[1], v[2]), joined(t.sign, 1/t.double[2], p.values[1], v[1], v[0]))
 		case 'J', 'M':
 			t := newField(p)
-			gate := between(kind{"", .002}, v[1], v[2])
+			gate := between(kind{enough: .002}, v[1], v[2])
 			if t.junction {
 				gate = joined(t.sign, thermal, open, v[1], v[2])
 			}
-			add(t, gate, between(kind{"", .01}, v[0], v[2]))
+			add(t, gate, between(kind{enough: .01}, v[0], v[2]))
 		case 'O':
 			output, inner := c.unknowns, c.unknowns+1
 			c.unknowns += 2
@@ -119,7 +119,7 @@ func newNetwork(n *netlist) *network {
 			c.states = append(c.states, -1-inner)
 			if rate := p.value(4, 0) * 1e6; rate > 0 {
 				differ := append(ends(v[1], v[2], 1), term{inner, -1 / p.values[2]})
-				add(&slew{rate, bandwidth, precise(bandwidth / rate)}, port{kind: kind{"", rate / bandwidth / 10}, sense: differ, inject: []term{{inner, bandwidth}}})
+				add(&slew{rate, bandwidth, precise(bandwidth / rate)}, port{kind: kind{enough: rate / bandwidth / 10}, sense: differ, inject: []term{{inner, bandwidth}}})
 			}
 			add(&beyond{half, precise(1.3 * half)}, port{kind: freePort, sense: []term{{inner, 1}}, inject: []term{{inner, bandwidth}}})
 			add(&rails{half, precise(1 / half)}, port{kind: freePort, sense: []term{{inner, 1}}, inject: []term{{output, 1}}})

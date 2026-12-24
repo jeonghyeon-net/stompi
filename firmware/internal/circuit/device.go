@@ -11,17 +11,18 @@ type device interface {
 	exact(volts, flows, slopes []float64)
 }
 
-// How far a port may go in one turn of Newton's method, and how near the last turn has to come.
+// How far a port may go in one turn of Newton's method, and how small the last move has to be: volts, and a share of the
+// port's own. What bends sharply near 0 is almost straight further out, and there each turn more would be for nothing.
 type kind struct {
-	limit  string
-	enough float64
+	limit         string
+	enough, share float64
 }
 
 var (
-	gridPort  = kind{"limitGrid", 0.04}
-	platePort = kind{"limitPlate", 2}
-	kneePort  = kind{"limitKnee", 2}
-	freePort  = kind{"", 0.04}
+	gridPort  = kind{"limitGrid", 0.02, 0.015}
+	platePort = kind{"limitPlate", 1, 0.02}
+	kneePort  = kind{"limitKnee", 1, 0.12}
+	freePort  = kind{enough: 0.04}
 )
 
 // limitGrid lets a grid go down at will, but up only little by little: there its flow and that of the plate rise steeply.

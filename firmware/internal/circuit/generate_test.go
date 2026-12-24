@@ -366,7 +366,11 @@ func write(name, text string) string {
 			line("d%d = %s(v%d+k[%d], d%d)", p, limit, p, p, p)
 		}
 		line("v%d += d%d", p, p)
-		still = append(still, fmt.Sprintf("size(d%d) < %g", p, c.ports[p].enough))
+		settled := fmt.Sprintf("size(d%d) < %g", p, c.ports[p].enough)
+		if c.ports[p].share > 0 {
+			settled += fmt.Sprintf("+%g*size(v%d+k[%d])", c.ports[p].share, p, p)
+		}
+		still = append(still, settled)
 	}
 	line("if %s {\nif turn > brisk && c.depth == 0 {\nc.calm = calm\n}\nbreak\n}\nif turn >= turns && c.depth == 0 || turn == patient {\nif c.depth < len(c.sets)-1 {\nc.calm = calm\nreturn c.again(input)\n}\nc.Late++", strings.Join(still, " && "))
 	for p := range ports {
