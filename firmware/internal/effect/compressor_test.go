@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// The cut that Thompson and others measured on the original for DAFx26 (CC BY 4.0), whose
+// The cut that Thompson and others measured on the original (CC BY 4.0), whose
 // ratio of 4:1 begins at -23 dB, and whose bursts of 1 kHz stand at -6 dB.
 func TestCompressorCurve(t *testing.T) {
 	for ratio, measured := range map[float32][6]float64{

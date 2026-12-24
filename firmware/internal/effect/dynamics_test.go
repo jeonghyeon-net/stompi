@@ -10,7 +10,7 @@ import (
 
 // The knobs that shape a cut need one to shape.
 func init() {
-	musical["auto"] = true // of times
+	musical["automatic"] = true // of times
 	setup("transistor-compressor", "attack", map[string]float32{"input": 30, "release": 60, "ratio": 2, "grit": 0})
 	setup("transistor-compressor", "ratio", map[string]float32{"input": 15, "grit": 100})
 	setup("optical-compressor", "mix", map[string]float32{"reduction": 100})

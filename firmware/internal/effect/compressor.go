@@ -15,18 +15,19 @@ func init() {
 			{Name: "ratio", Title: "Ratio", Min: 1, Max: 20, Default: 10, Log: true},
 			{Name: "knee", Title: "Knee", Unit: "dB", Min: 0, Max: 60, Default: 0},
 			{Name: "attack", Title: "Attack", Unit: "ms", Min: 0.1, Max: 30, Default: 30, Log: true},
-			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 100, Max: 1200, Default: 100, Log: true}.with("auto", 0),
+			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 100, Max: 1200, Default: 100, Log: true}.with("automatic", 0),
 			{Name: "low-cut", Title: "Detector low cut", Unit: "Hz", Min: 60, Max: 4000, Default: 60, Log: true, OffLeast: true},
 			{Name: "makeup", Title: "Makeup", Unit: "dB", Min: 0, Max: 36, Default: 15},
 			percentKnob("mix", "Mix", 0, 100),
-			switchKnob("auto", "Automatic release", 0, "Off", "On"),
+			switchKnob("automatic", "Automatic release", 0, "Off", "On"),
 		}})
 }
 
 // compressor is the one on the bus of a mixing console: it hears the louder side behind
-// its own gain, and a capacitor holds the cut. Its numbers are fitted to the control
-// voltages that Thompson and others measured for DAFx26 (CC BY 4.0). The original has
-// switches where these knobs go on between the marks; knee, low cut and mix are ours.
+// its own gain, and a capacitor holds the cut. Its numbers are fitted to control voltages
+// from "Evaluating Dynamic Range Compressor Models Using Control-Voltage Measurements"
+// by Thompson and others (2026, CC BY 4.0). The original has switches where these knobs go
+// on between the marks; knee, low cut and mix are ours.
 type compressor struct {
 	low          [2]signal.StateVariable
 	frequency    glide
@@ -77,8 +78,9 @@ func (c *compressor) turn(ratio, knee, attack, release, automatic float32) {
 	}
 	if c.detector == nil {
 		c.detector = signal.NewDetector(Rate, dynamics)
+	} else {
+		c.detector.Set(dynamics)
 	}
-	c.detector.Set(dynamics)
 }
 
 func (c *compressor) gains(gains, left, right, knobs []float32) {
