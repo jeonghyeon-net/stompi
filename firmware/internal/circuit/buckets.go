@@ -16,6 +16,7 @@ type Chip struct {
 	Window        float32 // volts to each side that fit in a bucket
 	Left          float32 // of a charge, by all its transfers together
 	Noise         float32 // volts, 0 for none
+	Slowest       float32 // hertz of a clock below which the chip gets longer instead, or 0
 }
 
 // The chips of 1024 and 4096 stages at 15 volts, and of 1024 at 5 volts.
@@ -44,13 +45,17 @@ func NewBuckets(chip Chip, slowest, clock float32) *Buckets {
 	return &Buckets{
 		chip:  chip,
 		track: signal.NewClocked(length/slowest, clock),
-		head:  signal.Head{Distance: length, Holds: true, Left: chip.Left},
+		head:  chip.head(),
 	}
 }
 
 // Beside makes the same chip with a clock of its own, which hears what this one records.
 func (b *Buckets) Beside(clock float32) *Buckets {
-	return &Buckets{chip: b.chip, track: b.track.Beside(clock), head: signal.Head{Distance: b.head.Distance, Holds: true, Left: b.chip.Left}}
+	return &Buckets{chip: b.chip, track: b.track.Beside(clock), head: b.chip.head()}
+}
+
+func (chip Chip) head() signal.Head {
+	return signal.Head{Distance: float32(chip.Stages) / 2, Holds: true, Left: chip.Left, Slowest: chip.Slowest}
 }
 
 // Roll begins a block with the clock of each frame in hertz.

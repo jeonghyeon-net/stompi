@@ -171,6 +171,22 @@ func TestPartsTakeNoMemory(t *testing.T) {
 	}
 }
 
+// Below its slowest clock a chip sounds as a longer one does.
+func TestBucketsGrowLonger(t *testing.T) {
+	grown, long := Buckets1024, Buckets1024
+	grown.Slowest, long.Stages = 8000, 4096
+	in := tone(28800, 1500, 1)
+	out, want := through(NewBuckets(grown, 1000, 2000), in, steady(28800, 2000), 32), through(NewBuckets(long, 4000, 8000), in, steady(28800, 8000), 32)
+	apart, all := 0.0, 0.0
+	for i := 19200; i < len(out); i++ {
+		apart += float64((out[i] - want[i]) * (out[i] - want[i]))
+		all += float64(want[i] * want[i])
+	}
+	if level := 0.5 * decibels(apart/all); level > -60 {
+		t.Errorf("%.1f dB apart", level)
+	}
+}
+
 func BenchmarkBuckets(b *testing.B) {
 	in := make([]float32, 32)
 	for i := range in {

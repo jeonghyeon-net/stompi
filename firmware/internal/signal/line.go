@@ -227,6 +227,8 @@ type Head struct {
 	Holds bool
 	Left  float32 // what each value leaves of itself to the next one
 	Grain float32 // the step between two values that a converter tells apart, or 0
+	// Slowest is the speed below which the line has more values instead of slower ones, or 0.
+	Slowest float32
 
 	from    int     // a frame that was written before the place where the head is
 	walked  float64 // how far the line has moved since: exact, as the speeds are short numbers
@@ -250,23 +252,24 @@ func (h *Head) Play(l *Track, out []float32) {
 	}
 	for i := range out {
 		speed := l.speeds[(l.start+i)&mask]
+		pace := max(speed, h.Slowest*(1.0/Rate))
 		h.walked += float64(speed)
 		if !h.Holds {
 			out[i] = l.at(h.place(l, float64(h.Distance), speed))
 			continue
 		}
 		way := -1
-		if speed < 1 {
+		if pace < 1 {
 			way = 1
 		}
 		h.holding = max(0, min(h.holding+way, settled))
 		sound := float32(0)
 		if h.holding < settled {
-			sound = h.smooth(l, speed)
+			sound = h.smooth(l, speed, pace)
 		}
 		if h.holding > 0 {
 			part := max(0, float32(h.holding-settled/2)*(2.0/settled))
-			sound += part * (h.stairs(l, speed) - sound)
+			sound += part * (h.stairs(l, speed, pace) - sound)
 		}
 		out[i] = sound
 	}
@@ -291,25 +294,25 @@ func (h *Head) place(l *Track, distance float64, speed float32) (place float64, 
 
 // smooth is what is left of values that follow each other faster than the frames: each is
 // held for its time, and leaves a part to the next.
-func (h *Head) smooth(l *Track, speed float32) float32 {
+func (h *Head) smooth(l *Track, speed, pace float32) float32 {
 	kept := 1 - h.Left
-	place, fast := h.place(l, float64(h.Distance+0.5+h.Left/kept-speed), speed)
+	place, fast := h.place(l, float64(h.Distance+(0.5+h.Left/kept-pace)*speed/pace), speed)
 	next := h.round(l.at(place, fast))
-	loss := (1.0/24 + 0.5*h.Left/(kept*kept)) / max(1, speed*speed)
+	loss := (1.0/24 + 0.5*h.Left/(kept*kept)) / max(1, pace*pace)
 	sound := h.past[0] + loss*(next-2*h.past[0]+h.past[1])
 	h.past = [2]float32{next, h.past[0]}
 	return sound
 }
 
-func (h *Head) stairs(l *Track, speed float32) float32 {
-	for h.phase += speed; h.phase >= 1; {
+func (h *Head) stairs(l *Track, speed, pace float32) float32 {
+	for h.phase += pace; h.phase >= 1; {
 		h.phase--
-		place, _ := h.place(l, float64(h.Distance-reach*speed+h.phase), speed)
+		place, _ := h.place(l, float64(h.Distance+(h.phase-reach*pace)*speed/pace), speed)
 		value := h.round(l.at(place, 1))
 		value += h.Left * (h.value - value)
 		step := value - h.value
 		h.value = value
-		before, behind, rest := climb.at(min(h.phase/speed, 1))
+		before, behind, rest := climb.at(min(h.phase/pace, 1))
 		for i := range before {
 			h.missing[(h.at+i)&(2*reach-1)] += step * (before[i] + rest*(behind[i]-before[i]) - 1)
 		}
