@@ -147,8 +147,8 @@ func TestEveryKindStandsClearInOneJack(t *testing.T) {
 				t.Logf("%-10s %-22s %4.1f dB from the guitar, %4.1f from %s, into %v", kind.Group, kind.Name, dry, sibling, closest, amp)
 			}
 			least := standing[kind.Group][i]
-			if kind.Name == "compressor" {
-				least.guitar = 2.5 // these bands do not see that it lets the picks out
+			if kind.Name == "compressor" || kind.Name == "optical-compressor" {
+				least.guitar = 2.5 // these bands do not see how a gain moves, TestOpticalTouch does
 			}
 			if least.guitar == 0 || dry < least.guitar || sibling < least.sibling {
 				t.Errorf("%s into %v is %.1f dB from the guitar, and %.1f from %s", kind.Name, amp, dry, sibling, closest)

@@ -1,11 +1,16 @@
 package effect
 
-import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+import (
+	"math"
+
+	board "github.com/jeonghyeon-net/stompi/firmware/internal/circuit"
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
+)
 
 func init() {
 	register(&Kind{Name: "optical-compressor", Title: "Optical Compressor", Group: "dynamics",
-		About: "Dark, thick and slow, warmed by tubes and lit by a lamp",
-		New:   func() Block { return linked(&opticalCompressor{}) },
+		About: "Holds every note as a hand on the volume would, slowly and unheard, warmed by tubes",
+		New:   func() Block { return linked(newOpticalCompressor()) },
 		Parameters: []Parameter{
 			percentKnob("reduction", "Peak reduction", 0, 70),
 			switchKnob("mode", "Mode", 0, "compress", "limit"),
@@ -16,104 +21,85 @@ func init() {
 		}})
 }
 
-// opticalCompressor levels the sound as a lamp that shines on a photo resistor
-// does. The cell lets go of half its cut in some 60 ms, and of the rest over
-// seconds, the slower the longer it was lit. It hears its own output, so its
-// ratio rises gently with the level. As a limiter it hears what comes in and
-// clamps down at once to nearly one level, and every pick presses it further for
-// a quarter of a second, however hard it is, so that the sound pumps back up.
-// With emphasis it presses the highs first. A tube stage with more second
-// harmonic than third follows, and a transformer that swells the lows and
-// softens the highs, the more the deeper the reduction.
+// opticalCompressor is a tube leveller of the sixties. A panel that glows with the sound
+// behind the gain lights a photocell, which draws that sound to ground behind a resistor of
+// 68 k. The cell, and what the reduction knob does to the panel, are fitted to recordings of
+// a real one, "SignalTrain LA2A" by Hawley (CC BY 4.0). Ours are the warmth, which is the
+// tubes behind it as they were at 0, the makeup that goes with the reduction, and the mix.
 type opticalCompressor struct {
-	low                           [2]signal.OnePole
-	lit                           float32 // what the lamp asks for, in dB
-	fast, slow, cut               float32 // the two parts of the cut and what they make, in dB
-	threshold, slope, cell, press ease
-	emphasis, drive, gain, blend  ease
-	dull, swell                   ease
-	drives, blends, dulls, swells [MaxFrames]float32
-	doubled                       [2 * MaxFrames]float32
-	player                        player
-	pump                          pump
-	tube                          [2]struct {
-		over   signal.Twice
-		offset signal.OffsetBlocker
-		bottom signal.OnePole
-		top    signal.OnePole
+	cell                                      *board.Cell
+	lows                                      [2]signal.OnePole // before the reduction knob
+	highs                                     [2]signal.OnePole // of the tube that feeds the panel
+	conducts                                  float32           // the cell and the gain knob beside it, against 68 k
+	drive, joint, flat, warmth, makeup, blend ease
+	late                                      float32 // the makeup, which waits for the cell
+	player                                    player
+	drives, rests, blends                     [MaxFrames]float32
+}
+
+const gainKnob = 0.68 // conducts that much against 68 k
+
+func newOpticalCompressor() *opticalCompressor {
+	o := &opticalCompressor{player: player{wait: Rate / 4, deep: 16}, conducts: gainKnob, cell: board.NewCell(Rate, board.Photocell{
+		Law:    func(light float32) float32 { return float32(62250 * math.Exp(-1/math.Sqrt(float64(light)))) },
+		Middle: 1, Rise: 0.0458, Fall: 0.02117, Bend: 0.5784, Share: 0.1935, SlowRise: 0.0792, SlowFall: 0.2864,
+	})}
+	for i := range o.lows {
+		o.lows[i].Tune(1800)
+		o.highs[i].Tune(4450)
 	}
+	return o
 }
 
 func (o *opticalCompressor) gains(gains, left, right, knobs []float32) {
 	reduction := knobs[0] / 100
-	slope, threshold := reduction*(0.4+4.5*reduction*reduction), -8-60*reduction
-	attack, release, charge := pace(16-15*reduction), pace(60), pace(250)
-	cell, dull, swell := 1.06-0.8*reduction, 0.5+0.5*reduction, 0.15+1.5*reduction
-	back, press := float32(1), float32(0)
-	// what it takes away is made up for
-	gain := reduction*(48*reduction-9.5) - 13.2
+	joint, drive := float32(0), max(0.85*signal.Exp2(7.6*(reduction-0.65)), 0.78*reduction)
+	// a resistor of up to 1 M in the way of the lows, before a knob of 100 k. That the highs press
+	// more for it, by as much as the lows press less, is ours: the original has the knob for that.
+	flat := 1 / (1 + knobs[2]*knobs[2]/1000)
+	drive /= sqrt(flat * sqrt(flat))
+	makeup := knobs[4] - 11.8 - 4*reduction + (31.5-2.5*flat)*reduction*reduction
 	if choice(knobs[1], 2) == 1 {
-		slope, threshold, attack, release = 0.88, -12-44*reduction, pace(2), pace(100)
-		cell, dull, swell = 0, 0.2, 0.6
-		back, press = 0, 30*reduction*reduction
-		gain = reduction*(12.7+reduction*(37.8-17*reduction)) - 13.6
+		// 2.7 k between the two, as in the original, where one hardly hears it: the rest is ours
+		joint, drive = 0.04, 3*drive
+		makeup += min(38*reduction, 8.5) + 7*reduction*reduction*reduction
 	}
-	gain = signal.Gain(knobs[4] + gain)
-	o.low[0].Tune(1000)
-	o.low[1].Tune(1000)
+	bend, makeup, late := knobs[3]*sqrt(sqrt(knobs[3]))/240, signal.Gain(makeup), pace(60)
+	if o.late == 0 {
+		o.late = makeup
+	}
 	for i := range gains {
-		a, _ := o.low[0].Process(left[i])
-		b, _ := o.low[1].Process(right[i])
-		e := o.emphasis.next(knobs[2] / 100)
-		heard := decibels(louder(left[i]+e*(2*left[i]-3*a), right[i]+e*(2*right[i]-3*b))) - back*o.cut
-		lit := max(o.slope.next(slope)*(heard-o.threshold.next(threshold)), 0)
-		o.lit = max(lit, o.lit+release*(lit-o.lit))
-		o.fast += attack * (o.lit - o.fast)
-		if o.lit > o.slow {
-			o.slow += charge * (o.lit - o.slow)
-		} else {
-			o.slow += (o.lit - o.slow) / (Rate * (0.5 + 0.1*o.slow))
-		}
-		o.cut = o.fast + o.cell.next(cell)*(o.slow-o.fast)
-		cut := o.cut
-		if press := o.press.next(press); press > 0.01 {
-			_, pressed := o.pump.next(left[i], right[i], 1, charge)
-			cut += press * pressed * (0.6 + 0.4*o.pump.slow) // less in a fast line
-		}
-		turned, w := fromDecibels(-cut), o.drive.next(knobs[3]/100)
-		gains[i] = turned * o.gain.next(gain)
-		o.drives[i], o.blends[i] = w, o.blend.next(knobs[5]/100)*o.player.next(left[i], right[i])
-		o.swells[i] = o.swell.next(swell) * w
-		o.dulls[i] = 1 - (1-o.dull.next(dull)*w)*(1-e*(1-turned))
+		o.late += late * (makeup - o.late)
+		flat := o.flat.next(flat)
+		a, b := sane(left[i]), sane(right[i])
+		light := max(o.hear(0, a, flat), o.hear(1, b, flat))
+		joint := o.joint.next(joint)
+		through := 1 / (1 + (1+joint)*o.conducts)
+		o.conducts = gainKnob + o.cell.Next(o.drive.next(drive)*light*(1+joint*o.conducts)*through)
+		gains[i] = (1 + (1+joint)*gainKnob) / (1 + (1+joint)*o.conducts) * min(o.makeup.next(makeup), o.late)
+		warm := o.warmth.next(bend)
+		o.drives[i], o.rests[i] = 0.19*(1+11*warm), 0.136+0.46*warm
+		o.blends[i] = o.blend.next(knobs[5]/100) * min(4*o.player.next(a, b), 1) // at once, or picks lose their front
 	}
 }
 
-func (o *opticalCompressor) voice(side int, samples, gains, _ []float32) {
-	tube := &o.tube[side]
-	tube.bottom.Tune(220 / 2) // at twice the rate
-	tube.top.Tune((1500 - 1150*o.emphasis.Value) / 2)
-	// blended at twice the rate, where the dry sound is as late as the wet
-	tube.over.Up(o.doubled[:], samples)
-	for i := range samples {
-		w, wet, dull, swell := o.drives[i], o.blends[i], o.dulls[i], o.swells[i]
-		drive := 0.1 + 4*w*w
-		in, out := gains[i]*drive, 1/drive
-		pair := o.doubled[2*i : 2*i+2]
-		for j, dry := range pair {
-			warm := glow(dry*in) * out
-			bottom, _ := tube.bottom.Process(warm)
-			_, top := tube.top.Process(warm)
-			pair[j] = blend(dry, roof(warm+swell*bottom-dull*top), wet)
-		}
-	}
-	tube.over.Down(samples, o.doubled[:])
-	for i, y := range samples {
-		samples[i] = tube.offset.Process(y)
+// hear gives how loud the panel hears a side.
+func (o *opticalCompressor) hear(side int, sample, flat float32) float32 {
+	low, high := o.lows[side].Process(sample)
+	low, high = o.highs[side].Process(high + flat*low)
+	return louder(low+1.4*high, 0)
+}
+
+func (o *opticalCompressor) voice(_ int, samples, gains, _ []float32) {
+	for i, dry := range samples {
+		dry = sane(dry)
+		samples[i] = blend(dry, tubes(dry*gains[i], o.drives[i], o.rests[i]), o.blends[i])
 	}
 }
 
-// glow bends the top of a wave sooner than its bottom, with a slope of 1 at 0.
-func glow(sample float32) float32 {
-	const bias, rest = 0.5, 0.46211716 // tanh of the bias
-	return (signal.Tanh(sample+bias) - rest) / (1 - rest*rest)
+// tubes bends a sound as the measured 0.2, 0.5 and 0.9% at 0, 9 and 16 dBu. The further from
+// the middle it rests, the more of the bend is an octave, and the less a rasp.
+func tubes(sample, drive, rest float32) float32 {
+	middle := signal.Tanh(rest)
+	return (signal.Tanh(drive*sample+rest) - middle) / ((1 - middle*middle) * drive)
 }

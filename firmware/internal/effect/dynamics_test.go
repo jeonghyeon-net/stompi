@@ -15,7 +15,9 @@ func init() {
 	setup("transistor-compressor", "attack", map[string]float32{"input": 30, "release": 60, "ratio": 2, "grit": 0})
 	setup("transistor-compressor", "ratio", map[string]float32{"input": 15, "grit": 100})
 	setup("optical-compressor", "mix", map[string]float32{"reduction": 100})
-	setup("optical-compressor", "warmth", map[string]float32{"gain": 20})
+	measured["optical-compressor warmth"] = true // TestOpticalWarmth
+	setup("optical-compressor", "emphasis", map[string]float32{"reduction": 85})
+	setup("optical-compressor", "mode", map[string]float32{"reduction": 85})
 	setup("sustainer", "attack", map[string]float32{"sustain": 100, "release": 60})
 	setup("sustainer", "release", map[string]float32{"sustain": 100})
 	setup("noise-gate", "hysteresis", map[string]float32{"threshold": -28, "release": 10})
@@ -150,6 +152,22 @@ func TestDynamicsTouch(t *testing.T) {
 			if d < 2 {
 				t.Errorf("%s feels like %s: %.1f dB apart", kind.Name, kinds[j].Name, d)
 			}
+		}
+	}
+}
+
+// The leveller is plainly there, as it comes and with much emphasis on the highs, though the
+// bands do not see how it moves.
+func TestOpticalTouch(t *testing.T) {
+	untouched := feelOf(&Kind{Name: "nothing", New: func() Block { return nothing{} }})
+	for _, emphasis := range []float32{0, 100} {
+		kind := *Find("optical-compressor")
+		kind.Parameters = slices.Clone(kind.Parameters)
+		kind.Parameters[kind.index("emphasis")].Default = emphasis
+		feel := feelOf(&kind)
+		t.Logf("emphasis %v: pick %5.1f, chord %5.1f, long note %5.1f against %5.1f", emphasis, feel.gains[0], feel.gains[1], feel.fades, untouched.fades)
+		if d := feel.from(untouched); d < 2 {
+			t.Errorf("with an emphasis of %v it is only %.1f dB from the guitar", emphasis, d)
 		}
 	}
 }
@@ -376,38 +394,6 @@ func TestMultiBandFlat(t *testing.T) {
 	}
 }
 
-// The optical cell lets go of its first half soon and of the rest slowly, the
-// slower the longer it was lit.
-func TestOpticalRelease(t *testing.T) {
-	kind := Find("optical-compressor")
-	left := func(lit float64) (soon, later float64) {
-		in := sine(1000, 0.5, int((lit+1)*Rate))
-		for i := int(lit * Rate); i < len(in); i++ {
-			in[i] = 0
-		}
-		block, at := kind.New(), int(lit*Rate)
-		optical := block.(*link).leveller.(*opticalCompressor)
-		var full float64
-		play(block, kind, in, func(frame int, _ []float32) {
-			cut := float64(optical.fast + optical.slow)
-			switch {
-			case frame <= at:
-				full = cut
-			case frame <= at+Rate/5:
-				soon = cut / full
-			default:
-				later = cut / full
-			}
-		})
-		return soon, later
-	}
-	short, _ := left(0.2)
-	soon, later := left(3)
-	if soon < 0.35 || soon > 0.6 || later < 0.2 || later > soon-0.05 || short > soon-0.05 {
-		t.Errorf("after 0.2 s %.2f of the cut is left, after 1 s %.2f; of a short note %.2f", soon, later, short)
-	}
-}
-
 // However hard a compressor is played, more guitar never makes less sound.
 func TestHarderIsNotQuieter(t *testing.T) {
 	alternating := strums()
@@ -450,6 +436,43 @@ func TestHarderIsNotQuieter(t *testing.T) {
 			if got := body(strum) - body(strum-1); got < 0 {
 				t.Errorf("%s, choice %v: a strum 12 dB harder comes out %.1f dB louder", test.name, test.mode, got)
 			}
+		}
+	}
+}
+
+// The cell lets go of the most of a loud note at once and of the rest slowly, and in the end of all.
+func TestOpticalRelease(t *testing.T) {
+	in := sine(1000, 0.12, 5*Rate)
+	for i := 2 * Rate; i < len(in); i++ {
+		in[i] *= 0.2 // less would be rest
+	}
+	out := play(Find("optical-compressor").New(), Find("optical-compressor"), in, nil)
+	level := func(seconds float64) float64 {
+		from := int((2 + seconds) * Rate)
+		return 20 * math.Log10(rootMeanSquare(out[from:from+Rate/100]))
+	}
+	for _, want := range []struct{ seconds, least, most float64 }{{0.02, 4, 6}, {0.05, 2.8, 4.2}, {0.2, 0.9, 1.8}, {0.5, 0.1, 0.5}, {1.5, -0.1, 0.1}} {
+		if left := level(2.9) - level(want.seconds); left < want.least || left > want.most {
+			t.Errorf("%v s after a loud note it still takes %.1f dB, not %v to %v", want.seconds, left, want.least, want.most)
+		}
+	}
+}
+
+// Warmth brings an octave up, quarter by quarter, and no rasp with it.
+func TestOpticalWarmth(t *testing.T) {
+	kind := Find("optical-compressor")
+	warmth := kind.index("warmth")
+	for _, amplitude := range []float64{0.04, 0.12, 0.4} {
+		var octaves, rasps [5]float64
+		for i, value := range kind.Parameters[warmth].quarters() {
+			out := settled(kind, 110, amplitude, map[string]float32{"warmth": value})
+			octaves[i], rasps[i] = at(out, 220)-at(out, 110), at(out, 330)-at(out, 110)
+			if i > 0 && octaves[i] < octaves[i-1]+4 {
+				t.Errorf("at %v a quarter of the warmth brings the octave from %.1f to %.1f dB", amplitude, octaves[i-1], octaves[i])
+			}
+		}
+		if octaves[4] < -26 || slices.Max(rasps[:]) > rasps[0]+1 {
+			t.Errorf("at %v the octaves are %.1f dB, the rasps %.1f", amplitude, octaves, rasps)
 		}
 	}
 }
@@ -871,7 +894,7 @@ func TestSwitchOfTimes(t *testing.T) {
 
 // They play on after a frame that is no number.
 func TestLevellersRecover(t *testing.T) {
-	for _, name := range []string{"compressor", "limiter", "noise-gate", "expander"} {
+	for _, name := range []string{"compressor", "optical-compressor", "limiter", "noise-gate", "expander"} {
 		for _, bad := range []float32{float32(math.NaN()), float32(math.Inf(1))} {
 			kind, in := Find(name), sine(220, 0.1, 2*Rate)
 			clean := play(kind.New(), kind, in, nil)
@@ -879,6 +902,60 @@ func TestLevellersRecover(t *testing.T) {
 			got, want := peak(play(kind.New(), kind, in, nil)[3*Rate/2:]), peak(clean[3*Rate/2:])
 			if math.Abs(got-want) > 0.1*want {
 				t.Errorf("%s after %v: %v, not %v", name, bad, got, want)
+			}
+		}
+	}
+}
+
+// However fast a knob is turned under a held note, and wherever the others stand, it is never
+// louder than where the knob comes by.
+func TestTurningIsNoBang(t *testing.T) {
+	for _, name := range []string{"compressor", "optical-compressor", "limiter"} {
+		kind := Find(name)
+		for place, parameter := range kind.Parameters {
+			for _, others := range []float32{-1, 0, 1} { // as they come, or all at one end
+				for _, amplitude := range []float64{0.04, 0.4} {
+					in := sine(110, amplitude, 3*Rate)
+					levels := func(turn func(seconds float64) float32) (levels []float64) {
+						out := play(kind.New(), kind, in, func(frame int, knobs []float32) {
+							for i, p := range kind.Parameters {
+								if others >= 0 && p.Name != "gain" && p.Name != "makeup" {
+									knobs[i] = p.Min + others*(p.Max-p.Min)
+								}
+							}
+							knobs[place] = turn(float64(frame)/Rate - 1.5)
+						})
+						for at := Rate; at <= len(out); at += Rate / 100 {
+							levels = append(levels, 20*math.Log10(peak(out[at-Rate/50:at])+1e-6))
+						}
+						return levels
+					}
+					way := parameter.quarters()
+					if len(parameter.Choices) > 0 {
+						way = [5]float32{0, 0, 0, 1, 1}
+					}
+					still := make([]float64, 5)
+					for i, value := range way {
+						still[i] = slices.Max(levels(func(float64) float32 { return value }))
+					}
+					for _, seconds := range []float64{0.01, 0.5} {
+						for _, down := range []bool{false, true} {
+							worst := slices.Max(levels(func(now float64) float32 {
+								part := min(max(now/seconds, 0), 1)
+								if down {
+									part = 1 - part
+								}
+								return way[int(math.Round(4*part))]
+							})) - slices.Max(still)
+							if *table {
+								t.Logf("%-20s %-10s others %2v, %4v, %4v s, down %-5v: %5.2f dB louder", name, parameter.Name, others, amplitude, seconds, down, worst)
+							}
+							if worst > 1.5 {
+								t.Errorf("%s: %s turned in %v s, down %v, at %v with the others at %v: %.1f dB louder", name, parameter.Name, seconds, down, amplitude, others, worst)
+							}
+						}
+					}
+				}
 			}
 		}
 	}
