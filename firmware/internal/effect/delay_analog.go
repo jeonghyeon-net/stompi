@@ -9,8 +9,8 @@ import (
 )
 
 func init() {
-	parameters := echoKnobs(340, 82, 50, cutKnobs(20, 5000,
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Min: -13, Max: 20, Default: 6},
+	parameters := echoKnobs(340, 75, 50, cutKnobs(20, 5000,
+		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Min: -13, Max: 20, Default: 4},
 		sweepRate(0.1, 8, 0.95),
 		percentKnob("depth", "Depth", 0, 50),
 	)...)
@@ -26,15 +26,16 @@ func init() {
 // repeats goes through the same first amplifier, so Drive is for both.
 type analog struct {
 	rest
-	eased      eased
-	turned     [4]float32 // the knobs that the filters stand at
-	goal, at   float32    // frames of the delay
-	clock      float32
-	oscillator oscillator
-	bias       float32 // volts on the diode that sways the clock
-	usual      float32 // its capacitor's mean
-	silent     int     // frames since the last sound came in
-	loud       float32
+	eased    eased
+	turned   [5]float32 // the knobs that the filters stand at
+	goal, at float32    // frames of the delay
+	clock    float32
+	phase    float64 // of the sway
+	bias     float32 // volts on the diode that sways the clock
+	usual    float32 // its capacitor's mean, which goes to swayed as the bias does
+	swayed   float32
+	silent   int // frames since the last sound came in
+	loud     float32
 
 	chips       *board.Buckets
 	press, open *board.Compander
@@ -44,9 +45,13 @@ type analog struct {
 	before                             [2]signal.Section
 	behind                             [3]signal.Section
 	rails                              [3]rail
+	twice                              signal.Twice
+	mixer                              mixer
+	restraint                          restraint
 }
 
 const (
+	behindhand  = 3      // frames that signal.Twice takes
 	volts       = 1.25   // of a full scale
 	buckets     = 4096   // that a sound passes in both chips: every second one is empty
 	slowest     = 7447.0 // hertz of the clock: 0.55 s, where the pedal ends. From there the chips get longer
@@ -57,11 +62,12 @@ const (
 
 func newAnalog() Block {
 	a := &analog{
-		chips: board.NewBuckets(board.Chip{Stages: 2 * buckets, Gain: 1, Third: 0.006, Window: 2.45, Left: 0.26, Slowest: slowest},
+		chips: board.NewBuckets(board.Chip{Stages: 2 * buckets, Gain: 1, Third: 0.006, Window: 2.45, Left: 0.225, Slowest: slowest},
 			buckets/(longestDelay+0.2), buckets/0.34),
 		press: board.NewCompander(shut, 3.4, 0.01),
 		open:  board.NewCompander(opens, 6.2, 0.01),
 	}
+	a.restraint.press = 1
 	a.block.Tune(294.1 / (2 * math.Pi))
 	for i, curve := range []signal.Curve{
 		poles([3]float32{0, 1 / 12.0, 0}, 12, 30672.7),
@@ -70,7 +76,7 @@ func newAnalog() Block {
 		a.before[i].Set(curve)
 	}
 	for i, curve := range []signal.Curve{
-		poles([3]float32{0, 1 / 31.9, 0}, 31.9, 47558.7),
+		poles([3]float32{0, 1 / 38.6, 0}, 38.6, 47558.7),
 		pair(1/1.345, 7335, 21961.6),
 		pair(1, 19032.7, 13485.1),
 	} {
@@ -108,6 +114,7 @@ func (a *analog) Process(samples, knobs []float32, context *Context) {
 
 func (a *analog) span(samples []float32, knobs *[12]float32, time float32) {
 	var space [3][span]float32
+	var doubled [2 * span]float32
 	clock, wet, back := space[0][:len(samples)], space[1][:len(samples)], space[2][:len(samples)]
 	a.turn(knobs)
 	a.sway(clock, knobs[7], knobs[8]/100, time)
@@ -126,30 +133,39 @@ func (a *analog) span(samples []float32, knobs *[12]float32, time float32) {
 	signal.Filter(wet, &a.last)
 	a.rails[0].hold(wet)
 
+	came, stayed := float32(0), float32(0)
 	for i, v := range samples {
 		samples[i] = v * volts
 	}
 	signal.Filter(samples, &a.first)
 	a.rails[1].hold(samples)
 	for i, v := range samples {
+		came += v * v
 		back[i] -= v
 	}
 	signal.Filter(back, &a.join)
 	for i, v := range samples {
 		back[i] = 2 * (v + back[i])
 	}
-	a.rails[2].hold(back)
+	apart := doubled[:2*len(back)]
+	a.twice.Up(apart, back)
+	a.rails[2].hold(apart)
+	a.twice.Down(back, apart)
 	a.block.HighPass(back)
 	a.press.Compress(back)
 	signal.Filter(back, &a.before[0], &a.before[1])
 	a.chips.Record(back)
 
-	// The amplifier turns both upside down, which is made good here.
+	// The amplifier turns both upside down, which is made good here. Repeats that pile up or
+	// sing get no louder than the guitar was, though the circuit itself is as loud as it can be.
 	part := knobs[3] / 100
+	a.mixer.to((part-1)/volts, -part*a.restraint.press/volts, len(samples))
 	for i, v := range wet {
 		a.loud = max(a.loud, v, -v)
-		samples[i] = (-1 / volts) * (samples[i] + part*(v-samples[i]))
+		stayed += v * v
+		samples[i] = a.mixer.next(samples[i], v)
 	}
+	a.restraint.follow(came, stayed, a.in > 0.002, len(samples))
 }
 
 // turn sets the filters that depend on knobs.
@@ -159,15 +175,21 @@ func (a *analog) turn(knobs *[12]float32) {
 		// down to a loss of 60 dB in 10 s, so that nothing rings on for ever
 		gain = min(gain, 1.2+late*(0.75*signal.Exp2(-9.966*a.at/(10*Rate))-1.2))
 	}
-	now := [4]float32{gain, knobs[4], knobs[5], knobs[6]}
+	now := [5]float32{gain, knobs[4], knobs[5], knobs[6], knobs[8]}
 	if now == a.turned {
 		return
 	}
 	set := func(section *signal.Section, curve signal.Curve) { section.Move(curve, span) }
-	if a.turned == [4]float32{} {
+	if a.turned == [5]float32{} {
 		set = (*signal.Section).Set
 	}
 	a.turned = now
+
+	// below the end they fade by themselves
+	most := min(gain, 1)
+	most *= most
+	most *= most
+	a.restraint.most = 2 / (most * most)
 
 	part := enough * min(gain, 1)
 	if gain > 1 {
@@ -181,26 +203,37 @@ func (a *analog) turn(knobs *[12]float32) {
 	level := signal.Gain(knobs[6])
 	small := 27e-12 * 100e3 * level
 	set(&a.first, signal.Ratio([3]float32{0, -0.01 * level}, [3]float32{1, 0.01 + small, 0.01 * small}))
-	set(&a.low, signal.HighPass.At(passing(knobs[4], 20), 0.707, 0))
-	set(&a.high, signal.LowPass.At(passing(knobs[5], 5000), 0.707, 0))
+	a.swayed = swayed(knobs[8] / 100)
+	low, high := signal.Curve{1}, signal.Curve{1}
+	if knobs[4] > 20.1 {
+		low = signal.HighPass.At(knobs[4], 0.707, 0)
+	}
+	if knobs[5] < 4990 {
+		high = signal.LowPass.At(knobs[5], 0.707, 0)
+	}
+	set(&a.low, low)
+	set(&a.high, high)
 }
 
 // sway finds the clock of each frame. A turned Time takes some 100 ms, as a hand does, and
 // never plays what is in the chips more than three times as fast as it went in.
 func (a *analog) sway(clock []float32, rate, depth, time float32) {
-	bias := depth * (1.605 + 0.845*signal.Triangle(a.oscillator.span(rate, len(clock))+0.25))
+	frames := float32(len(clock))
 	if a.clock == 0 {
-		a.goal, a.at, a.bias, a.usual = time, time, depth*1.605, swayed(depth)
+		a.goal, a.at, a.bias, a.usual = time, time, depth*1.605, a.swayed
 		a.clock = buckets * Rate / time
 	}
-	frames := float32(len(clock))
+	half := 0.5 * float64(rate*frames/Rate)
+	a.phase += half
+	bias := depth * (1.605 + 0.845*signal.Triangle(float32(a.phase)+0.25))
+	_, a.phase = math.Modf(a.phase + half)
 	a.goal += 0.0004 * frames * (time - a.goal)
 	a.at += min(max(0.0004*(a.goal-a.at), -1.1), 1.1) * frames
 	// the resistance before the capacitor is most with the knob in the middle
-	pace := frames / Rate / (2.2e-6 * (7.5e3 + 100e3*depth*(1-depth)))
+	pace := frames / (Rate*2.2e-6*(7.5e3+100e3*depth*(1-depth)) + 0.5*frames)
 	a.bias += pace * (bias - a.bias)
-	a.usual += pace * (swayed(depth) - a.usual)
-	to := buckets * Rate / a.at * a.usual / capacitor(a.bias)
+	a.usual += pace * (a.swayed - a.usual)
+	to := buckets * Rate / (a.at - behindhand) * a.usual / capacitor(a.bias)
 	step := (to - a.clock) / frames
 	for i := range clock {
 		a.clock += step
@@ -214,9 +247,9 @@ func capacitor(bias float32) float32 {
 	return 250 + diode/(1+diode/500)
 }
 
-// swayed is its mean over a whole sway.
+// swayed is its mean over a whole sway, after Gauss.
 func swayed(depth float32) float32 {
-	return (capacitor(0.76*depth) + 4*capacitor(1.605*depth) + capacitor(2.45*depth)) / 6
+	return (5*capacitor(0.95047*depth) + 8*capacitor(1.605*depth) + 5*capacitor(2.25953*depth)) / 18
 }
 
 // rail holds a sound within the volts that an amplifier gives. What it cuts off is its mean on
