@@ -304,7 +304,11 @@ func write(name, text string) string {
 		line("v%d += d%d", p, p)
 		still = append(still, fmt.Sprintf("size(d%d) < %g", p, c.ports[p].enough))
 	}
-	line("if %s {\nbreak\n}\nif turn == turns {\nif !c.pieced {\nreturn c.again(input)\n}\nc.Late++\nbreak\n}\n}", strings.Join(still, " && "))
+	line("if %s {\nbreak\n}\nif turn >= turns && !c.pieced {\nreturn c.again(input)\n}\nif turn == patient {\nc.Late++", strings.Join(still, " && "))
+	for p := range ports {
+		line("v%d, q%d, d%d = c.volts[%d], c.flows[%d], 0", p, p, p, p, p)
+	}
+	line("break\n}\n}")
 	for _, a := range c.units {
 		for p := a.first; p < a.first+a.ports; p++ {
 			text := ""
@@ -318,7 +322,7 @@ func write(name, text string) string {
 	}
 	line("out := real(%s)", plus(sum(states+ports, l.output, true)))
 	for p := range ports {
-		line("c.volts[%d] = v%d", p, p)
+		line("c.volts[%d], c.flows[%d] = v%d, q%d", p, p, p, p)
 	}
 	line("copy(c.past[:%d], s[:])", states+len(c.smalls))
 	for i, small := range c.smalls {

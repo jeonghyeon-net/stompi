@@ -18,11 +18,12 @@ const (
 	// Line is how much louder devices for a studio get a guitar, and how much quieter it comes back.
 	Line = 7.943
 
-	rate   = 48000
-	turns  = 8  // of Newton's method in a step, at most
-	finer  = 8  // steps in place of one that did not settle
-	stride = 64 // steps between two pieces of the way to new numbers
-	pieces = 16 // of that way
+	rate    = 48000
+	turns   = 8  // of Newton's method in a step, at most
+	patient = 16 // in a piece
+	finer   = 8  // steps in place of one that did not settle
+	stride  = 64 // steps between two pieces of the way to new numbers
+	pieces  = 16 // of that way
 )
 
 //go:embed *.net
@@ -40,12 +41,12 @@ var code = map[string]*written{}
 type Circuit struct {
 	Late uint64 // steps that did not settle, not even in pieces
 
-	states, past  [64]real // then those of the small capacitors
-	volts, last   [32]real
-	moves         [8]real
-	numbers, fine []real // of a step, and of a piece of one
-	in            float32
-	pieced        bool
+	states, past       [64]real // then those of the small capacitors
+	volts, last, flows [32]real // the flows are of the last step that settled
+	moves              [8]real
+	numbers, fine      []real // of a step, and of a piece of one
+	in                 float32
+	pieced             bool
 
 	triodes     []*triode
 	pentodes    []*pentode
@@ -220,7 +221,7 @@ func (c *Circuit) Process(samples []float32) {
 }
 
 // again takes a step in pieces. It is for one that does not settle, as when a circuit leaps from one state to another
-// faster than a step.
+// faster than a step. A piece that does not settle either keeps the flows of the one before.
 func (c *Circuit) again(in float32) (out float32) {
 	c.pieced = true
 	c.numbers, c.fine = c.fine, c.numbers
@@ -269,7 +270,7 @@ func (c *Circuit) glide() {
 
 // Settle takes the circuit back to rest.
 func (c *Circuit) Settle() {
-	c.states, c.past, c.volts, c.last, c.in = [64]real{}, [64]real{}, [32]real{}, [32]real{}, 0
+	c.states, c.past, c.volts, c.last, c.flows, c.in = [64]real{}, [64]real{}, [32]real{}, [32]real{}, [32]real{}, 0
 }
 
 // real is the number of the step: with 32 bits the noise of an amplification of 100 000 in one loop can be heard, and
