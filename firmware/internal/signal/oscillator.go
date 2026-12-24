@@ -1,6 +1,9 @@
 package signal
 
-import "math"
+import (
+	"math"
+	"math/cmplx"
+)
 
 // Oscillator is a slow oscillator for modulation. Its phase runs from 0 to 1.
 type Oscillator struct{ Phase float32 }
@@ -59,67 +62,37 @@ func (e *Envelope) Next(sample float32) float32 {
 	return e.Level
 }
 
-// Steps takes the harmonics above what a rate can hold out of a wave with
-// jumps and bends, whose exact moments must be known: it lays the difference
-// between a jump and a jump without them over the frames around it. The wave
-// comes StepsLate frames late.
+// Steps lets a wave with jumps and bends, whose exact moments must be known,
+// through the analog filter that would stand before a converter: flat to 17 kHz
+// and 80 dB down from 36 kHz. Between them the wave is straight, so the
+// filter's answer is known without a table of it. It is StepsLate frames late, as any filter.
 type Steps struct {
-	frames [2 * StepsLate]float32
-	at     int
+	rings [3]complex64
+	left  int // frames until nothing of them is heard
 }
 
-// StepsLate is half the length of a jump without high harmonics.
-const StepsLate = 8
+// StepsLate is how many frames the filter of Steps takes.
+const StepsLate = 1.793912
 
-const stepsMask = 2*StepsLate - 1
+const stepParts = 256 // places between two frames for which the rings are known
 
-const stepParts = 128 // places of a jump between two frames that are known
+var (
+	// an elliptic filter of sixth order: its poles, by frames, and what a jump and a bend leave in them
+	stepPoles   = [3]complex128{-1.00896315 + 0.690015529i, -0.665226929 + 1.79383568i, -0.220063026 + 2.33985633i}
+	stepParcels = [3]complex128{0.35429781 - 1.32519541i, -0.60563766 + 0.54901547i, 0.25114821 - 0.04217048i}
 
-type corrections [stepParts + 1][2 * StepsLate]struct{ jump, bend float32 }
+	jumpRings, bendRings, stepTurns = ringing()
+)
 
-// The jump is the integral of a sine cardinal in a window of Kaiser: up to 18 kHz it loses 0.1 dB, and
-// what would come back below 15 kHz is 80 dB down. The bend is the integral of that.
-var stepCorrections = correct()
-
-func correct() (all corrections) {
-	const fine, reach = 4 * stepParts, StepsLate
-	bessel := func(x float64) float64 {
-		sum, term := 1.0, 1.0
-		for k := 1.0; term > 1e-12*sum; k++ {
-			term *= x * x / (4 * k * k)
-			sum += term
-		}
-		return sum
-	}
-	pulse := func(i int) float64 {
-		x := float64(i)/fine - reach
-		if x == 0 {
-			return 1
-		}
-		return math.Sin(math.Pi*x) / (math.Pi * x) * bessel(5.5*math.Sqrt(1-x*x/(reach*reach))) / bessel(5.5)
-	}
-	const length = 2 * reach * fine
-	jump, bend := make([]float64, length+1), make([]float64, length+1)
-	for i := range length {
-		jump[i+1] = jump[i] + (pulse(i)+pulse(i+1))/2
-	}
-	for i := range jump {
-		jump[i] /= jump[length]
-	}
-	for i := range length {
-		bend[i+1] = bend[i] + (jump[i]+jump[i+1])/2/fine
-	}
-	for part := range all {
-		for frame := range all[part] {
-			i := (frame*stepParts + part) * fine / stepParts
-			up, slant := jump[i], bend[i]
-			if frame >= reach { // behind it
-				up, slant = up-1, slant-(float64(i)/fine-reach)
-			}
-			all[part][frame].jump, all[part][frame].bend = float32(up), float32(slant)
+func ringing() (jumps, bends [stepParts + 1][3]complex64, turns [3]complex64) {
+	for k, pole := range stepPoles {
+		turns[k] = complex64(cmplx.Exp(pole))
+		for part := range jumps {
+			ring := 2 * stepParcels[k] / pole * cmplx.Exp(pole*complex(float64(part)/stepParts, 0))
+			jumps[part][k], bends[part][k] = complex64(ring), complex64(ring/pole)
 		}
 	}
-	return all
+	return jumps, bends, turns
 }
 
 // Add tells of a jump, and of a bend as how much more the wave changes in a
@@ -127,21 +100,28 @@ func correct() (all corrections) {
 func (s *Steps) Add(ago, jump, bend float32) {
 	place := min(max(ago, 0), 1) * stepParts
 	part := min(int(place), stepParts-1)
-	place -= float32(part)
-	first, second := &stepCorrections[part], &stepCorrections[part+1]
-	for i := range first {
-		near, far := jump*first[i].jump+bend*first[i].bend, jump*second[i].jump+bend*second[i].bend
-		s.frames[(s.at+i)&stepsMask] += near + place*(far-near)
+	far := place - float32(part)
+	jumpFar, bendFar := complex(jump*far, 0), complex(bend*far, 0)
+	jumpNear, bendNear := complex(jump, 0)-jumpFar, complex(bend, 0)-bendFar
+	s.left = 96
+	for k := range s.rings {
+		s.rings[k] += jumpNear*jumpRings[part][k] + jumpFar*jumpRings[part+1][k] + bendNear*bendRings[part][k] + bendFar*bendRings[part+1][k]
 	}
 }
 
-// Next takes a frame of the wave as it is and returns the one of StepsLate
-// frames before without what is too high.
-func (s *Steps) Next(plain float32) float32 {
-	at := s.at & stepsMask
-	s.frames[(at+StepsLate)&stepsMask] += plain
-	frame := s.frames[at]
-	s.frames[at], s.at = 0, at+1
+// Next takes a frame of the wave as it is, and how much it changes in a frame there.
+func (s *Steps) Next(plain, slope float32) float32 {
+	frame := plain - slope*StepsLate
+	if s.left == 0 {
+		return frame
+	}
+	if s.left--; s.left == 0 {
+		s.rings = [3]complex64{}
+	}
+	frame += real(s.rings[0]) + real(s.rings[1]) + real(s.rings[2])
+	for k := range s.rings {
+		s.rings[k] *= stepTurns[k]
+	}
 	return frame
 }
 
@@ -184,9 +164,10 @@ func Drawn(pieces int, curve func(phase float32) float32) []Corner {
 // Process fills a block at a frequency for each frame.
 func (w *Wave) Process(out, hertz []float32) {
 	for i, frequency := range hertz {
-		w.run(pace(frequency), 0)
-		corner := &w.Corners[w.piece]
-		out[i] = w.Next(corner.Value + corner.Slope*(float32(w.phase)/period-corner.At))
+		step := pace(frequency)
+		w.run(step, 0)
+		value, slope := w.plain()
+		out[i] = w.Next(value, slope*(step/period))
 	}
 }
 
@@ -204,8 +185,8 @@ func (w *Wave) Restart(after, phase, hertz float32) float32 {
 	fresh, other := w.plain()
 	w.Add(1-after, fresh-value, (other-slope)*(step/period))
 	w.run(step-before, 0)
-	value, _ = w.plain()
-	return w.Next(value)
+	value, slope = w.plain()
+	return w.Next(value, slope*(step/period))
 }
 
 // Set puts the wave at a phase from 0 to 1, with a click if it sounds.

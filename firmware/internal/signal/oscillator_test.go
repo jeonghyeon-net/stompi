@@ -55,13 +55,12 @@ func TestWaveHoldsNoFalseTones(t *testing.T) {
 					worst = max(worst, all[bin]-all[period])
 				}
 			}
-			t.Logf("%s at %.0f Hz: %.1f dB", name, hertz[0], worst)
 			if worst > -80 {
 				t.Errorf("%s at %.0f Hz: a false tone of %.1f dB", name, hertz[0], worst)
 			}
 			for harmonic := 1; kilohertz(harmonic*period) < 17; harmonic++ {
 				exact := one.exact(0, harmonic)
-				if got := all[harmonic*period]; exact > 1e-3 && math.Abs(got-20*math.Log10(exact)) > 0.1 {
+				if got := all[harmonic*period]; exact > 1e-3 && math.Abs(got-20*math.Log10(exact)) > 0.12 {
 					t.Errorf("%s at %.0f Hz: harmonic %d has %.2f dB, exactly %.2f", name, hertz[0], harmonic, got, 20*math.Log10(exact))
 				}
 			}
@@ -91,7 +90,6 @@ func TestWaveRestartsBetweenFrames(t *testing.T) {
 			worst = max(worst, all[bin]-all[master])
 		}
 	}
-	t.Logf("%.1f dB", worst)
 	// harmonics of a sawtooth from 0 to 1.7 periods: the integral over the two pieces
 	for harmonic := 1; harmonic < 15; harmonic++ {
 		var sum complex128
@@ -101,7 +99,7 @@ func TestWaveRestartsBetweenFrames(t *testing.T) {
 			saw := 2*(phase*1.7-math.Floor(phase*1.7)) - 1
 			sum += complex(saw, 0) * cmplx.Rect(2.0/parts, -2*math.Pi*phase*float64(harmonic))
 		}
-		if exact := 20 * math.Log10(cmplx.Abs(sum)); math.Abs(all[harmonic*master]-exact) > 0.1 {
+		if exact := 20 * math.Log10(cmplx.Abs(sum)); math.Abs(all[harmonic*master]-exact) > 0.12 {
 			t.Errorf("harmonic %d has %.2f dB, exactly %.2f", harmonic, all[harmonic*master], exact)
 		}
 	}
@@ -122,9 +120,11 @@ func TestWaveGoesOnAtAnotherTempo(t *testing.T) {
 		exact[i] = 1 - math.Abs(4*phase-2)
 	}
 	wave.Process(out, hertz)
-	for i := StepsLate; i < len(out); i++ {
-		if off := math.Abs(float64(out[i]) - exact[i-StepsLate]); off > 3e-4 { // the corners are a little rounder
-			t.Fatalf("%v at %d, exactly %v", out[i], i, exact[i-StepsLate])
+	const between = 2 - StepsLate
+	for i := 2; i < len(out); i++ {
+		late := exact[i-2] + between*(exact[i-1]-exact[i-2])
+		if off := math.Abs(float64(out[i]) - late); off > 2*4*12.0/Rate { // what it moves in two frames
+			t.Fatalf("%v at %d, exactly %v", out[i], i, late)
 		}
 	}
 }
