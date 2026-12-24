@@ -17,7 +17,7 @@ const (
 	brisk   = 5  // turns after which it was no leap
 	patient = 16 // in a piece
 	calm    = 2  // steps in pieces after a leap
-	finer   = 8  // steps in place of one that did not settle
+	finer   = 4  // steps in place of one that did not settle, or in which a diode leaps
 	stretch = 64 // steps between two pieces of the way to new numbers
 	pieces  = 16 // of that way
 )
@@ -49,7 +49,8 @@ type Circuit struct {
 	numbers            []precise
 	sets               [3][]precise // of a step, of a piece of one, and of a piece of that
 	depth, calm        int
-	from               float32 // the sample before
+	from, heard        float32 // the sample before, as it came and as it went
+	area               float32 // that the sound had in the pieces of a step, above a straight line
 
 	triodes     []*triode
 	pentodes    []*pentode
@@ -240,7 +241,9 @@ func (c *Circuit) Process(samples []float32) {
 			} else {
 				some[i] = c.step(c, v)
 			}
-			c.from = v
+			c.from, c.heard = v, some[i]
+			some[i] += c.area
+			c.area = 0
 		}
 		c.steps -= len(some)
 		samples = samples[len(some):]
@@ -252,9 +255,11 @@ func (c *Circuit) Process(samples []float32) {
 }
 
 // again takes a step in pieces, and a piece in smaller ones. It is for one that does not settle, as when a circuit
-// leaps from one state to another faster than a step, and for some steps after it, as a long one would overshoot.
+// leaps from one state to another faster than a step, and for some steps after it, as a long one would overshoot. It is
+// also for a step in which a diode or the limit of an amplifier leaps: a corner that falls between two steps comes too
+// early or too late, and that folds high notes back into the sound.
 func (c *Circuit) again(to float32) (out float32) {
-	from := c.from
+	from, area := c.from, -c.heard*(1-1./finer)/2
 	c.depth++
 	c.numbers = c.sets[c.depth]
 	c.hasten(finer)
@@ -262,11 +267,22 @@ func (c *Circuit) again(to float32) (out float32) {
 		next := from + (to-from)*float32(i+1)/finer
 		out = c.step(c, next)
 		c.from = next
+		if i < finer-1 {
+			area += out / finer
+		}
 	}
 	c.hasten(1. / finer)
 	c.depth--
 	c.numbers = c.sets[c.depth]
+	if c.depth == 0 {
+		c.area = area - out*(1-1./finer)/2
+	}
 	return out
+}
+
+// bend is how far a voltage is on its way through what bends, both ways. Outside it all is almost straight.
+func bend(volts, from, to, back precise) precise {
+	return min(max(volts, from), to) + max(min(volts, -back), -to)
 }
 
 // hasten takes the states to steps that come so many times as often. A state is what a capacitor conducts in a step
@@ -302,6 +318,7 @@ func (c *Circuit) glide() {
 // Settle takes the circuit back to rest.
 func (c *Circuit) Settle() {
 	c.states, c.past, c.volts, c.last, c.flows, c.from = [64]precise{}, [64]precise{}, [32]precise{}, [32]precise{}, [32]precise{}, 0
+	c.heard, c.area = 0, 0
 }
 
 // precise is the number of the step: with 32 bits the noise of an amplification of 100 000 in one loop can be heard, and

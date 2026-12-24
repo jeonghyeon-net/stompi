@@ -374,6 +374,28 @@ func write(name, text string) string {
 		}
 		still = append(still, settled)
 	}
+	var leaps []string
+	for _, unit := range c.units {
+		p, from, to, far := unit.first, 0., 1e3, 0.
+		switch d := unit.device.(type) {
+		case *diode:
+			j := c.ports[p].junction
+			// it conducts e^4 times less there than what it is joined to
+			from, far = max(j.volts*(math.Log(j.volts/(l.most(states+p, states+p)*j.flow))-4), 0), j.volts
+		case *rails:
+			from, to, far = .75*d.half, 1.25*d.half, .05*d.half
+		default:
+			continue
+		}
+		back := from
+		if j := c.ports[p].junction; j != nil && j.sign != 0 {
+			back = to
+		}
+		leaps = append(leaps, fmt.Sprintf("size(bend(v%d+k[%d], %.4g, %g, %.4g)-bend(c.volts[%d]+k[%d], %.4g, %g, %.4g)) > %.4g", p, p, from, to, back, p, p, from, to, back, far))
+	}
+	if leaps != nil {
+		line("if turn > 1 && c.depth == 0 && (%s) {\nreturn c.again(input)\n}", strings.Join(leaps, " || "))
+	}
 	line("if %s {\nif turn > brisk && c.depth == 0 {\nc.calm = calm\n}\nbreak\n}\nif turn >= turns && c.depth == 0 || turn == patient {\nif c.depth < len(c.sets)-1 {\nc.calm = calm\nreturn c.again(input)\n}\nc.Late++", strings.Join(still, " && "))
 	for p := range ports {
 		line("v%d, q%d, d%d = c.volts[%d], c.flows[%d], 0", p, p, p, p, p)

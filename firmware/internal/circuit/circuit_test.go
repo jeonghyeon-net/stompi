@@ -2,8 +2,11 @@ package circuit
 
 import (
 	"math"
+	"math/cmplx"
 	"strings"
 	"testing"
+
+	"github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 )
 
 // exactly holds what an exact calculation of each design, knobs in the middle, gives every 2 ms for the input of
@@ -102,6 +105,41 @@ func TestTurn(t *testing.T) {
 		}
 		if far := apart(play(c, 0), play(there, 0)); !(far < -60) {
 			t.Errorf("%s: %.0f dB from one that began there", name, far)
+		}
+	}
+}
+
+// TestLeaps wants a high note to fold back little where diodes clip it: 71 dB below it, and 51 without steps in pieces.
+// A low pass stands in for the treble that every pedal takes off behind its diodes.
+func TestLeaps(t *testing.T) {
+	c := New("overdrive", 4, []float32{.65})
+	var quad signal.Quad
+	sound, block, quadrupled := make([]float64, 0, rate/5), make([]float32, 32), make([]float32, 4*32)
+	for low := float32(0); len(sound) < cap(sound); {
+		for i := range block {
+			block[i] = .5 * float32(math.Sin(2*math.Pi*5000/rate*float64(len(sound)+i)))
+		}
+		quad.Up(quadrupled, block)
+		c.Process(quadrupled)
+		for i, v := range quadrupled {
+			low += .025 * (v - low)
+			quadrupled[i] = low
+		}
+		quad.Down(block, quadrupled)
+		for _, v := range block {
+			sound = append(sound, float64(v))
+		}
+	}
+	level := func(hertz float64) float64 {
+		var sum complex128
+		for i, v := range sound[len(sound)/2:] {
+			sum += complex(v, 0) * cmplx.Rect(1, 2*math.Pi*hertz/rate*float64(i))
+		}
+		return 20 * math.Log10(cmplx.Abs(sum))
+	}
+	for hertz := 1000.; hertz < 20000; hertz += 1000 {
+		if under := level(5000) - level(hertz); math.Mod(hertz, 5000) != 0 && !(under > 65) {
+			t.Errorf("%.0f Hz is %.0f dB below a note of 5000 Hz, and no part of it", hertz, under)
 		}
 	}
 }

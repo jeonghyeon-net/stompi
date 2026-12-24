@@ -20,7 +20,7 @@ type port struct {
 }
 
 // A junction is a port whose flow rises exponentially, with a sign of 0 both ways.
-type junction struct{ sign, volts, critical precise }
+type junction struct{ sign, volts, critical, flow precise }
 
 // unit is a device in its place.
 type unit struct {
@@ -70,7 +70,7 @@ func newNetwork(n *netlist) *network {
 		}
 		joined := func(sign, volts, flow float64, plus, minus int) port {
 			port := between(kind{"", volts / 10, 0.05}, plus, minus)
-			port.junction = &junction{precise(sign), precise(volts), precise(volts * math.Log(volts/(math.Sqrt2*flow)))}
+			port.junction = &junction{precise(sign), precise(volts), precise(volts * math.Log(volts/(math.Sqrt2*flow))), precise(flow)}
 			return port
 		}
 		switch v := p.nodes; p.kind {
