@@ -458,20 +458,24 @@ func TestOpticalRelease(t *testing.T) {
 	}
 }
 
-// Warmth brings an octave up, quarter by quarter, and no rasp with it.
+// Warmth brings an octave up and gives the lows body, quarter by quarter, with hardly a rasp.
 func TestOpticalWarmth(t *testing.T) {
 	kind := Find("optical-compressor")
 	warmth := kind.index("warmth")
 	for _, amplitude := range []float64{0.04, 0.12, 0.4} {
-		var octaves, rasps [5]float64
+		var octaves, rasps, bodies [5]float64
 		for i, value := range kind.Parameters[warmth].quarters() {
 			out := settled(kind, 110, amplitude, map[string]float32{"warmth": value})
+			bodies[i] = at(settled(kind, 60, amplitude, map[string]float32{"warmth": value}), 60) - at(settled(kind, 1000, amplitude, map[string]float32{"warmth": value}), 1000)
+			if i > 0 && bodies[i] < bodies[i-1]+0.5 {
+				t.Errorf("at %v a quarter of the warmth brings the lows from %.1f to %.1f dB", amplitude, bodies[i-1], bodies[i])
+			}
 			octaves[i], rasps[i] = at(out, 220)-at(out, 110), at(out, 330)-at(out, 110)
-			if i > 0 && octaves[i] < octaves[i-1]+3 {
+			if i > 0 && octaves[i] < octaves[i-1]+1.5 {
 				t.Errorf("at %v a quarter of the warmth brings the octave from %.1f to %.1f dB", amplitude, octaves[i-1], octaves[i])
 			}
 		}
-		if octaves[4] < -26 || slices.Max(rasps[:]) > rasps[0]+1 {
+		if octaves[4] < -18 || slices.Max(rasps[:]) > rasps[0]+4 {
 			t.Errorf("at %v the octaves are %.1f dB, the rasps %.1f", amplitude, octaves, rasps)
 		}
 	}

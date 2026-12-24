@@ -9,7 +9,7 @@ import (
 )
 
 // edition is how the knobs turn now.
-const edition = 5
+const edition = 6
 
 // turned are the knobs that turn another way since an edition, or another part of their
 // way: what to turn each to for what it did.
@@ -36,6 +36,8 @@ var turned = [edition + 1]map[string]map[string]func(float32) float32{3: {
 		"low-cut": moved(400, 60),
 		"makeup":  func(value float32) float32 { return min(moved(12.5, 15)(value)*0.8, 23) },
 	},
+}, 6: {
+	"optical-compressor": {"warmth": func(value float32) float32 { return value / 2 }}, // it bends more than twice as much
 }}
 
 // moved is for a knob that nobody has turned if it stands where it stood at first.
