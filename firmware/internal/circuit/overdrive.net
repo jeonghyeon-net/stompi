@@ -1,0 +1,14 @@
+IN i
+Ri i 0 510k
+Vr r 0 4.5
+C1 i p 1u
+Rp p r 10k
+C3 g m 47n
+R4 g r 4.7k
+R6 m f 51k
+Wd o o f 500k drive .15
+Cf m o 51p
+D1 m o 2.52n 1.752
+D2 o m 2.52n 1.752
+O1 o p m 0.5 8.5 1e5 3M
+OUT o

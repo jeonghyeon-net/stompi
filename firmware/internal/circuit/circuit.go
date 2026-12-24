@@ -1,0 +1,284 @@
+// Package circuit plays circuits that are netlists: the exact physics of amplifiers and pedals, in volts.
+//
+// Whatever is linear is worked out beforehand, for each place of the knobs, into the numbers of a step: the voltage
+// at each port of a tube, a transistor or a diode is a sum over the states of capacitors and coils and the flows of
+// all ports. A step finds the voltages at which the devices agree with that, by Newton's method, all as distances
+// from the state of rest, so that small ones keep their digits. The code of the step is written from the netlist, see
+// generate_test.go; without it a circuit plays all the same, but far too slowly for the pedal.
+package circuit
+
+import (
+	"embed"
+	"sync/atomic"
+)
+
+const (
+	// Volts is what a sample of 1 is at the jack.
+	Volts = 1.25
+	// Line is how much louder devices for a studio get a guitar, and how much quieter it comes back.
+	Line = 7.943
+
+	rate   = 48000
+	turns  = 8  // of Newton's method in a step, at most
+	finer  = 8  // steps in place of one that did not settle
+	stride = 64 // steps between two pieces of the way to new numbers
+	pieces = 16 // of that way
+)
+
+//go:embed *.net
+var designs embed.FS
+
+// written is the code of a step, and where in the cells its numbers are.
+type written struct {
+	step   func(c *Circuit, in float32) float32
+	places []uint16
+}
+
+var code = map[string]*written{}
+
+// A Circuit is one voice of a design.
+type Circuit struct {
+	Late uint64 // steps that did not settle, not even in pieces
+
+	states, past  [64]real // then those of the small capacitors
+	volts, last   [32]real
+	moves         [8]real
+	numbers, fine []real // of a step, and of a piece of one
+	in            float32
+	pieced        bool
+
+	triodes     []*triode
+	pentodes    []*pentode
+	diodes      []*diode
+	transistors []*transistor
+	gummels     []*gummel
+	slews       []*slew
+	beyonds     []*beyond
+	rails       []*rails
+
+	*network
+	*written
+	times              int
+	rested, restedFine *rest
+	slow               *exact
+	next, way          []real
+	left, steps        int
+	turned             atomic.Pointer[[2][]real]
+}
+
+// New returns a circuit at rest. times is how often it steps for each frame.
+func New(name string, times int, knobs []float32) *Circuit {
+	text, err := designs.ReadFile(name + ".net")
+	if err != nil {
+		panic(err)
+	}
+	return build(string(text), code[name], times, knobs)
+}
+
+func build(text string, written *written, times int, knobs []float32) *Circuit {
+	c := &Circuit{network: newNetwork(parse(text)), written: written, times: times}
+	for _, unit := range c.units {
+		switch d := unit.device.(type) {
+		case *triode:
+			c.triodes = append(c.triodes, d)
+		case *pentode:
+			c.pentodes = append(c.pentodes, d)
+		case *diode:
+			c.diodes = append(c.diodes, d)
+		case *transistor:
+			c.transistors = append(c.transistors, d)
+		case *gummel:
+			c.gummels = append(c.gummels, d)
+		case *slew:
+			c.slews = append(c.slews, d)
+		case *beyond:
+			c.beyonds = append(c.beyonds, d)
+		case *rails:
+			c.rails = append(c.rails, d)
+		}
+	}
+	where := double(knobs)
+	if written == nil {
+		c.slow = newExact(c.network, float64(rate*times), where)
+		return c
+	}
+	c.rested, c.restedFine = c.rest(float64(rate*times), where), c.rest(float64(rate*times*finer), where)
+	c.numbers, c.fine = c.gather(c.rested, 1, where), c.gather(c.restedFine, finer, where)
+	return c
+}
+
+func double(values []float32) []float64 {
+	out := make([]float64, len(values))
+	for i, v := range values {
+		out[i] = float64(v)
+	}
+	return out
+}
+
+// gather works out the numbers of the step: the voltages and flows at rest, the small capacitors, and the cells that
+// the code asks for. The column of ones becomes what keeps the circuit from staying at the rest where it began.
+func (c *Circuit) gather(r *rest, finer int, knobs []float64) []real {
+	rate := float64(rate * c.times * finer)
+	n := c.solve(rate, knobs)
+	states, ports := len(c.network.states), len(c.ports)
+	own := append(append(append([]float64(nil), r.states...), r.volts...), r.output)
+	for i, value := range own {
+		row := n.row(i)
+		for s, v := range r.states {
+			row[n.columns-1] += row[s] * v
+		}
+		for p, v := range r.flows {
+			row[n.columns-1] += row[states+p] * v
+		}
+		row[n.columns-1] -= value
+	}
+	numbers := make([]real, 0, 2*ports+len(c.smalls)+len(c.places))
+	for _, v := range r.volts {
+		numbers = append(numbers, real(v))
+	}
+	for _, unit := range c.units {
+		var v [3]real
+		copy(v[:], numbers[unit.first:][:unit.ports])
+		q := fast(unit.device, v)
+		numbers = append(numbers, q[:unit.ports]...)
+	}
+	for _, small := range c.smalls {
+		numbers = append(numbers, real(2*rate*small.farads))
+	}
+	for _, place := range c.places {
+		numbers = append(numbers, real(n.cells[place]))
+	}
+	return numbers
+}
+
+// fast is what the code takes for the flows of a device.
+func fast(device device, v [3]real) (q [3]real) {
+	switch d := device.(type) {
+	case *triode:
+		q[0], q[1], _, _, _ = d.fast(v[0], v[1])
+	case *pentode:
+		q[0], q[1], q[2], _, _, _, _, _, _ = d.fast(v[0], v[1], v[2])
+	case *diode:
+		q[0], _ = d.fast(v[0])
+	case *transistor:
+		q[0], q[1], _, _, _, _ = d.fast(v[0], v[1])
+	case *gummel:
+		q[0], q[1], _, _, _, _ = d.fast(v[0], v[1])
+	case *slew:
+		q[0], _ = d.fast(v[0])
+	case *beyond:
+		q[0], _ = d.fast(v[0])
+	case *rails:
+		q[0], _ = d.fast(v[0])
+	}
+	return q
+}
+
+// Turn works out the numbers for another place of the knobs. That takes up to some milliseconds, so it is not for the
+// audio loop. Process goes there within 1024 steps.
+func (c *Circuit) Turn(knobs []float32) {
+	if c.written == nil {
+		c.slow.numbers = c.solve(c.slow.rate, double(knobs))
+		return
+	}
+	where := double(knobs)
+	c.turned.Store(&[2][]real{c.gather(c.rested, 1, where), c.gather(c.restedFine, finer, where)})
+}
+
+// Move sets the conductance of the resistor that moves with this number.
+func (c *Circuit) Move(number int, conductance float32) {
+	mover := c.movers[number]
+	mover.more = float64(conductance) - mover.start
+	c.moves[number] = real(mover.more)
+}
+
+// Process plays samples in volts, at times the rate of the pedal.
+func (c *Circuit) Process(samples []float32) {
+	if c.slow != nil {
+		for i, v := range samples {
+			samples[i] = float32(c.slow.step(float64(v)))
+		}
+		return
+	}
+	for len(samples) > 0 {
+		if c.steps == 0 {
+			c.glide()
+			c.steps = stride
+		}
+		some := samples[:min(c.steps, len(samples))]
+		for i, v := range some {
+			some[i] = c.step(c, v)
+			c.in = v
+		}
+		c.steps -= len(some)
+		samples = samples[len(some):]
+		if last := some[len(some)-1]; last-last != 0 {
+			clear(some)
+			c.Settle()
+		}
+	}
+}
+
+// again takes a step in pieces. It is for one that does not settle, as when a circuit leaps from one state to another
+// faster than a step.
+func (c *Circuit) again(in float32) (out float32) {
+	c.pieced = true
+	c.numbers, c.fine = c.fine, c.numbers
+	c.pace(finer)
+	for i := range finer {
+		out = c.step(c, c.in+(in-c.in)*float32(i+1)/finer)
+	}
+	c.pace(1. / finer)
+	c.numbers, c.fine = c.fine, c.numbers
+	c.pieced = false
+	return out
+}
+
+// pace takes the states to steps that come so many times as often. A state is what a capacitor conducts in a step
+// times its voltage, which grows with the pace, plus its flow, which does not; in the state before the flow was less.
+func (c *Circuit) pace(times real) {
+	for i, now := range c.states {
+		volts, flow := (now+c.past[i])/2*times, (now-c.past[i])/2
+		c.states[i], c.past[i] = volts+flow, volts-flow
+	}
+}
+
+// glide goes a piece of the way to new numbers.
+func (c *Circuit) glide() {
+	if c.left == 0 {
+		next := c.turned.Swap(nil)
+		if next == nil {
+			return
+		}
+		if c.way == nil {
+			c.way = make([]real, len(c.numbers))
+		}
+		c.next, c.fine, c.left = next[0], next[1], pieces
+		for i, v := range c.next {
+			c.way[i] = (v - c.numbers[i]) / pieces
+		}
+	}
+	if c.left--; c.left == 0 {
+		copy(c.numbers, c.next)
+		return
+	}
+	for i, v := range c.way {
+		c.numbers[i] += v
+	}
+}
+
+// Settle takes the circuit back to rest.
+func (c *Circuit) Settle() {
+	c.states, c.past, c.volts, c.last, c.in = [64]real{}, [64]real{}, [32]real{}, [32]real{}, 0
+}
+
+// real is the number of the step: with 32 bits the noise of an amplification of 100 000 in one loop can be heard, and
+// one number at a time 64 bits take no longer.
+type real = float64
+
+func size(x real) real { return max(x, -x) }
+
+// limit keeps the junction of a port from leaping.
+func (c *Circuit) limit(port int, volts, move real) real {
+	return c.ports[port].junction.limit(volts, move)
+}

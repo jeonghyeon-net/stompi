@@ -1,0 +1,88 @@
+IN in
+Rsrc in j 10k
+Rj j 0 1M
+R68 j g1 34k
+Vb1 b1 0 265
+Vb2 b2 0 325
+Vb4 b4 0 420
+Vb3 b3 0 415
+Rp1 b1 p1 100k
+T1 p1 g1 k1 109.59 1.2043 921.21 566.64 10406 2k .05
+CqT1 g1 p1 1.7p
+CrT1 g1 k1 1.7p
+Rk1 k1 0 1.5k
+Ck1 k1 0 25u
+Ct p1 t1 250p
+Rsl p1 s1 100k
+Cb s1 b01 0.1u
+Cm s1 m1 0.047u
+Wt t1 w b01 250k treble .15
+Wb b01 b01 m1 250k bass .15
+Rmi m1 0 6800
+Wv w v 0 1M volume .15
+Cbr w v 47p
+Rp2 b1 p2 100k
+T2 p2 v k2 109.59 1.2043 921.21 566.64 10406 2k .05
+CqT2 v p2 1.7p
+CrT2 v k2 1.7p
+Rk2 k2 0 820
+Ck2 k2 0 25u
+T2n p2n 0 k2 109.59 1.2043 921.21 566.64 10406 2k .05
+Rp2n b1 p2n 100k
+Cc2 p2 c2 0.02u
+Rrv c2 rv 1M
+R33 c2 g3 3.3M
+C10 c2 g3 10p
+R220 g3 0 220k
+R390 g3 0 470k
+Rp3 b1 p3 100k
+T3 p3 g3 k3 109.59 1.2043 921.21 566.64 10406 2k .05
+CqT3 g3 p3 1.7p
+CrT3 g3 k3 1.7p
+Rk3 k3 0 820
+Ck3 k3 0 25u
+T3n p3n 0 k3 109.59 1.2043 921.21 566.64 10406 2k .05
+Rp3n b1 p3n 100k
+Cc3 p3 mx 0.1u
+Rint mx 0 50000.0
+Rmx mx pin 220k
+Rnm pin nn 220k
+Cnm nn pn 0.047u
+Rpn pn 0 38k
+Cpi pin pg 0.001u
+R1a pg tl 1M
+R1b pg2 tl 1M
+R470 pk tl 470
+R22 tl fb 22k
+Cg2 pg2 fb 0.1u
+R100 fb 0 47
+T5 pp1 pg pk 116.18 1.1487 213.59 178.19 6675.6 2k .05
+CqT5 pg pp1 1.7p
+CrT5 pg pk 1.7p
+T6 pp2 pg2 pk 116.18 1.1487 213.59 178.19 6675.6 2k .05
+CqT6 pg2 pp2 1.7p
+CrT6 pg2 pk 1.7p
+Rpp1 b2 pp1 82k
+Rpp2 b2 pp2 100k
+Cca pp1 ga 0.1u
+Ccb pp2 gb 0.1u
+Vbi bi 0 -35
+Rga ga bi 220k
+Rgb gb bi 220k
+Rnf spk fb 820
+Rgsa0 ga gga0 1.5k
+Rsca0 b3 sa0 470
+Pa0 pa sa0 gga0 0 13.218 1.3336 1345.6 2839 32.589 17.632 1.5k .1
+Rgsb0 gb ggb0 1.5k
+Rscb0 b3 sb0 470
+Pb0 pb sb0 ggb0 0 13.218 1.3336 1345.6 2839 32.589 17.632 1.5k .1
+Rload spk 0 8
+OUT spk
+Lpa pa xa 17.225
+Rpa xa b4 1
+Lpb xb pb 17.225
+Rpb b4 xb 1
+Lse spk 0 0.069
+K1 Lpa Lpb .9998
+K2 Lpa Lse .9998
+K3 Lpb Lse .9998
