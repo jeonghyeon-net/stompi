@@ -28,9 +28,10 @@ type part struct {
 //	L1 a b 2.6
 //	K1 L1 L2 0.99                          couples two coils to a transformer
 //	V1 plus minus 9
+//	I1 from to 1m
 //	W1 a wiper b 100k 0.5 [middle]         a pot; the wiper is at a for 1. A name in place of the 0.5 makes it a knob.
 //	                                       middle: what lies between b and the wiper at half a turn, 0.5 or 0.15 for audio
-//	O1 out plus minus low high gain bandwidth slew     an amplifier with its rails, hertz and volts a microsecond
+//	O1 out plus minus low high gain [bandwidth slew]   an amplifier with its rails, hertz (3M) and volts a microsecond
 //	D1 anode cathode Is n
 //	Q1 collector base emitter 1 flow forward backward [Early leak]    -1 for PNP
 //	G1 collector base emitter 1 flow forward backward [and ten more]  see charge
@@ -54,7 +55,7 @@ type coupling struct {
 
 const thermal = 8.617333e-5 * 300.15 // volts, of a junction at 27 degrees
 
-var pins = map[byte]int{'I': 1, 'R': 2, 'C': 2, 'L': 2, 'V': 2, 'W': 3, 'O': 3, 'D': 2, 'Q': 3, 'G': 3, 'J': 3, 'M': 3, 'E': 4, 'T': 3, 'P': 4}
+var pins = map[byte]int{'N': 1, 'I': 2, 'R': 2, 'C': 2, 'L': 2, 'V': 2, 'W': 3, 'O': 3, 'D': 2, 'Q': 3, 'G': 3, 'J': 3, 'M': 3, 'E': 4, 'T': 3, 'P': 4}
 
 var scales = map[byte]float64{'f': 1e-15, 'p': 1e-12, 'n': 1e-9, 'u': 1e-6, 'm': 1e-3, 'k': 1e3, 'M': 1e6}
 
@@ -85,6 +86,10 @@ func parse(text string) *netlist {
 		}
 		p := part{kind: words[0][0], name: words[0], knob: -1}
 		switch p.kind {
+		case 'I':
+			if p.name == "IN" {
+				p.kind = 'N'
+			}
 		case 'O':
 			if p.name == "OUT" {
 				n.out = [2]int{node(words[1]), -1}

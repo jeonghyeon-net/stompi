@@ -56,7 +56,7 @@ func newNetwork(n *netlist) *network {
 	c := &network{netlist: n, unknowns: n.nodes, rows: map[int]int{}}
 	for i := range n.parts {
 		p := &n.parts[i]
-		if p.kind == 'I' || p.kind == 'V' || p.kind == 'L' || p.kind == 'E' {
+		if p.kind == 'N' || p.kind == 'V' || p.kind == 'L' || p.kind == 'E' {
 			c.rows[i] = c.unknowns
 			c.unknowns++
 		}
@@ -114,7 +114,7 @@ func newNetwork(n *netlist) *network {
 			output, inner := c.unknowns, c.unknowns+1
 			c.unknowns += 2
 			c.rows[i] = output
-			half, bandwidth := (p.values[1]-p.values[0])/2, 2*math.Pi*p.values[3]
+			half, bandwidth := (p.values[1]-p.values[0])/2, 2*math.Pi*p.value(3, 3e6)
 			c.states = append(c.states, -1-inner)
 			if rate := p.value(4, 0) * 1e6; rate > 0 {
 				differ := append(ends(v[1], v[2], 1), term{inner, -1 / p.values[2]})
@@ -125,7 +125,7 @@ func newNetwork(n *netlist) *network {
 		}
 	}
 	for i := range n.parts {
-		if p := &n.parts[i]; p.kind == 'I' {
+		if p := &n.parts[i]; p.kind == 'N' {
 			c.input = c.rows[i]
 		} else if p.kind == 'L' {
 			c.states = append(c.states, i)
@@ -215,6 +215,9 @@ func (c *network) solve(rate float64, knobs []float64) *numbers {
 			conduct(v[0], v[1], 1/max(p.values[0]*(1-low), 1))
 			conduct(v[1], v[2], 1/max(p.values[0]*low, 1))
 		case 'I':
+			add(v[0], width-1, -p.values[0])
+			add(v[1], width-1, p.values[0])
+		case 'N':
 			drive(v[0], -1, c.rows[i])
 			add(c.rows[i], width-2, 1)
 		case 'V':
@@ -225,7 +228,7 @@ func (c *network) solve(rate float64, knobs []float64) *numbers {
 			add(c.rows[i], v[2], -p.values[0])
 			add(c.rows[i], v[3], p.values[0])
 		case 'O':
-			output, inner, bandwidth := c.rows[i], c.rows[i]+1, 2*math.Pi*p.values[3]
+			output, inner, bandwidth := c.rows[i], c.rows[i]+1, 2*math.Pi*p.value(3, 3e6)
 			add(v[0], output, 1)
 			add(output, v[0], 1)
 			add(output, inner, -1)

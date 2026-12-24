@@ -161,3 +161,23 @@ func TestMove(t *testing.T) {
 		t.Logf("%.0f dB", far)
 	}
 }
+
+func TestSources(t *testing.T) {
+	// 2 mA through 1k, half of that three times, plus three times half the guitar
+	n := newNetwork(parse(`
+		IN guitar
+		I1 0 top 2m
+		R1 top 0 1k
+		R2 guitar half 1k
+		R3 half 0 1k
+		E1 out top half 0 3
+		R4 out 0 10k
+		OUT out`))
+	e := newExact(n, 4*rate, nil)
+	if top := e.output; math.Abs(top-2/1.1) > 1e-6 { // R4 takes its part through E1
+		t.Errorf("%g V at rest", top)
+	}
+	if out := e.step(1); math.Abs(out-1.5/1.1) > 1e-6 {
+		t.Errorf("%g V for a volt", out)
+	}
+}
