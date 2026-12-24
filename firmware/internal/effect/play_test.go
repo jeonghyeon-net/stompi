@@ -18,7 +18,7 @@ var toPlay = flag.String("play", "", "a folder whose list.json tells which sound
 // order is a sound for a kind. Sounds are 32-bit floats, and what comes out has the
 // left side and then, of a kind that makes stereo, the right one.
 type order struct {
-	Kind    string
+	Kind    string             // none is an empty chain: what the test itself costs
 	Knobs   map[string]float32 // the others are at their defaults
 	Turned  string             // a knob that goes all its way during the sound
 	In, Out string
@@ -59,24 +59,29 @@ func (o order) play(t *testing.T) {
 	left := make([]float32, len(data)/4)
 	_, err = binary.Decode(data, binary.LittleEndian, left)
 	check(t, err)
-	kind := Find(o.Kind)
-	knobs := kind.Defaults()
-	for name, value := range o.Knobs {
-		knobs[kind.index(name)] = value
+	var chain Chain
+	var turn func(at int)
+	if o.Kind != "" {
+		kind := Find(o.Kind)
+		knobs := kind.Defaults()
+		for name, value := range o.Knobs {
+			knobs[kind.index(name)] = value
+		}
+		slot := NewSlot(1, kind, kind.New(), true, knobs)
+		chain.Slots = []*Slot{slot}
+		if o.Turned != "" {
+			turned := kind.index(o.Turned)
+			turn = func(at int) {
+				if parameter := kind.Parameters[turned]; at == 0 {
+					slot.Set(turned, parameter.Min)
+				} else {
+					slot.Move(turned, parameter.Max, time.Duration(len(left))*time.Second/Rate)
+				}
+			}
+		}
 	}
-	slot := NewSlot(1, kind, kind.New(), true, knobs)
 	right := make([]float32, len(left))
-	if send(&Chain{Slots: []*Slot{slot}}, left, right, o.Frames, func(at int) {
-		if o.Turned == "" {
-			return
-		}
-		turned := kind.index(o.Turned)
-		if parameter := kind.Parameters[turned]; at == 0 {
-			slot.Set(turned, parameter.Min)
-		} else {
-			slot.Move(turned, parameter.Max, time.Duration(len(left))*time.Second/Rate)
-		}
-	}) {
+	if send(&chain, left, right, o.Frames, turn) {
 		left = append(left, right...)
 	}
 	data, err = binary.Append(nil, binary.LittleEndian, left)
