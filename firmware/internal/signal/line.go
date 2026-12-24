@@ -56,11 +56,12 @@ func (l *Track) Next(frames int) {
 // Roll begins a block in which the line moves at a speed, in any unit a second.
 func (l *Track) Roll(speed []float32) {
 	l.Next(len(speed))
+	speeds, start, slowest := l.speeds, l.start, l.slowest
 	for i, v := range speed {
-		if v *= 1.0 / Rate; !(v > l.slowest) || v > math.MaxFloat32 {
-			v = l.slowest
+		if v *= 1.0 / Rate; !(v > slowest) || v > math.MaxFloat32 {
+			v = slowest
 		}
-		l.speeds[(l.start+i)&(len(l.speeds)-1)] = v
+		speeds[(start+i)&(len(speeds)-1)] = v
 	}
 }
 
@@ -258,15 +259,16 @@ func (h *Head) Play(l *Track, out []float32) {
 			out[i] = l.at(h.place(l, float64(h.Distance), speed))
 			continue
 		}
+		if pace < 1 && h.holding == settled {
+			out[i] = h.stairs(l, speed, pace)
+			continue
+		}
 		way := -1
 		if pace < 1 {
 			way = 1
 		}
 		h.holding = max(0, min(h.holding+way, settled))
-		sound := float32(0)
-		if h.holding < settled {
-			sound = h.smooth(l, speed, pace)
-		}
+		sound := h.smooth(l, speed, pace)
 		if h.holding > 0 {
 			part := max(0, float32(h.holding-settled/2)*(2.0/settled))
 			sound += part * (h.stairs(l, speed, pace) - sound)

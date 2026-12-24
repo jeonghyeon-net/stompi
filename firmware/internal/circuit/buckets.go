@@ -34,7 +34,6 @@ type Buckets struct {
 	head  signal.Head
 	twice signal.Twice
 	last  float32
-	was   float32 // the area under the curve at the last frame
 	apart [2 * 64]float32
 	noise noise
 }
@@ -72,17 +71,21 @@ func (b *Buckets) Record(samples []float32) {
 	for block := range blocks(samples) {
 		apart := b.apart[:2*len(block)]
 		b.twice.Up(apart, block)
+		last, window := b.last, b.chip.Window
 		for i, v := range apart {
-			area, way := b.area(v), v-b.last
-			bent := float32(0)
-			if way*way > 1e-4 {
-				bent = (area - b.was) / way
-			} else {
-				bent = b.bend(v - 0.5*way)
+			way, middle := v-last, 0.5*(v+last)
+			bent := -middle * middle * (b.chip.Second + middle*b.chip.Third)
+			if v > window || v < -window || last > window || last < -window {
+				if way*way > 1e-4 {
+					bent = (b.area(v) - b.area(last)) / way
+				} else {
+					bent = b.bend(middle)
+				}
 			}
-			b.last, b.was = v, area
+			last = v
 			apart[i] = b.chip.Gain * (v + bent)
 		}
+		b.last = last
 		b.twice.Down(block, apart)
 	}
 	b.track.Write(samples, late)
@@ -95,9 +98,11 @@ func blocks(samples []float32) iter.Seq[[]float32] { return slices.Chunk(samples
 
 // heal puts silence where a sound is no number, or more volts than any device has. What
 // remembers would otherwise keep it.
+const most = 1000
+
 func heal(samples []float32) {
 	for i, v := range samples {
-		if !(v > -1000 && v < 1000) {
+		if !(v > -most && v < most) {
 			samples[i] = 0
 		}
 	}
@@ -139,36 +144,41 @@ func (b *Buckets) area(v float32) float32 {
 type Compander struct {
 	Unity float32 // the mean, in volts, at which it changes nothing
 	Rail  float32 // volts to each side that its amplifier gives
+	Leak  float32 // volts that a resistor beside its capacitor takes from the level of Expand
 	pace  float32
 	level float32
 }
 
 // NewCompander makes one whose capacitor takes so many seconds.
 func NewCompander(unity, rail, seconds float32) *Compander {
-	return &Compander{Unity: unity, Rail: rail, pace: 1 / (seconds * signal.Rate), level: unity * rest}
+	return &Compander{Unity: unity, Rail: rail, pace: 1 / (seconds * signal.Rate), level: rest}
 }
 
-const rest = 7e-4 // of unity: the current that the rectifier takes without a sound
+const rest = 4.9e-4 // volts: the current that the rectifier takes without a sound
 
 // Compress halves the decibels. The gain follows what comes out, so that both are found at
 // once: at the first stroke after silence it falls a thousandfold within a few frames.
 func (c *Compander) Compress(samples []float32) {
-	heal(samples)
+	half := 0.5 * c.pace
 	for i, v := range samples {
-		half := 0.5 * c.pace
-		level := c.level + half*(rest*c.Unity-c.level)
+		if !(v > -most && v < most) {
+			v = 0
+		}
+		level := c.level + half*(rest-c.level)
 		level = 0.5 * (level + float32(math.Sqrt(float64(level*level+4*half*c.Unity*max(v, -v)))))
 		v = max(-c.Rail, min(v*c.Unity/level, c.Rail))
-		c.level += c.pace * (max(v, -v) + rest*c.Unity - c.level)
+		c.level += c.pace * (max(v, -v) + rest - c.level)
 		samples[i] = v
 	}
 }
 
 // Expand doubles them. The gain follows what goes in.
 func (c *Compander) Expand(samples []float32) {
-	heal(samples)
 	for i, v := range samples {
-		c.level += c.pace * (max(v, -v) + rest*c.Unity - c.level)
-		samples[i] = max(-c.Rail, min(v*c.level/c.Unity, c.Rail))
+		if !(v > -most && v < most) {
+			v = 0
+		}
+		c.level += c.pace * (max(v, -v) + rest - c.level)
+		samples[i] = max(-c.Rail, min(v*max(c.level-c.Leak, 0)/c.Unity, c.Rail))
 	}
 }
