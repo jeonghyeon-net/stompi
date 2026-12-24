@@ -39,6 +39,7 @@ func loopWith(in []float32, set map[string]float32, steps ...press) []float32 {
 	for i := range out {
 		out[i] -= in[i]
 	}
+	numbers(out)
 	return out[:frame]
 }
 

@@ -61,6 +61,7 @@ func oneJack(in []float32, names ...string) []float32 {
 	for at := 0; at+Frames <= len(in); at += Frames {
 		chain.Process(left[at:at+Frames], right[at:at+Frames], &Context{Tempo: 120})
 	}
+	numbers(left)
 	return left
 }
 

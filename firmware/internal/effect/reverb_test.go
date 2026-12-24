@@ -27,6 +27,7 @@ func tailOf(name string, in []float32, set map[string]float32) (left, right []fl
 	for n := 0; n+Frames <= len(left); n += Frames {
 		stereo.ProcessStereo(left[n:n+Frames], right[n:n+Frames], knobs, &Context{Tempo: 120})
 	}
+	numbers(left, right)
 	return left, right
 }
 
@@ -41,7 +42,7 @@ func energy(samples []float32, from, to float64) (sum float64) {
 	for _, v := range samples[int(from*Rate):int(to*Rate)] {
 		sum += float64(v) * float64(v)
 	}
-	return sum
+	return number(sum)
 }
 
 // around returns what a sound has near a frequency.

@@ -107,7 +107,7 @@ type mean struct{ sum, count float64 }
 
 func (m *mean) add(value float64) { m.sum += value; m.count++ }
 
-func (m *mean) value() float64 { return m.sum / max(m.count, 1) }
+func (m *mean) value() float64 { return number(m.sum / max(m.count, 1)) }
 
 // through plays the test sound through a new block of a kind: chords and single
 // notes, loud and quiet, with a gap at the end in which it rings on. What comes

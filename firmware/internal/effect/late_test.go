@@ -35,6 +35,7 @@ func late(slot *Slot, sound []float32) float64 {
 	for at := 0; at+Frames <= len(left); at += Frames {
 		chain.Process(left[at:at+Frames], right[at:at+Frames], &Context{Tempo: 120})
 	}
+	numbers(left)
 	begin := func(samples []float32) float64 {
 		most := float32(peak(samples[start : start+Rate/20]))
 		for i, v := range samples {

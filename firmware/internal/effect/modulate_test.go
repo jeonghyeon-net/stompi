@@ -75,6 +75,7 @@ func runBlock(t *testing.T, kind *Kind, block Block, in []float32, tempo float32
 	for n := 0; n+Frames <= len(out); n += Frames {
 		block.Process(out[n:n+Frames], knobs, &context)
 	}
+	numbers(out)
 	return out
 }
 
@@ -106,6 +107,7 @@ func period(samples []float32) float64 {
 // roughness is the largest third difference of a sound: a click stands out in it,
 // while a low sine and a slow sweep make little of it.
 func roughness(samples []float32) float64 {
+	numbers(samples)
 	var most float64
 	for i := 3; i < len(samples); i++ {
 		d := float64(samples[i] - 3*samples[i-1] + 3*samples[i-2] - samples[i-3])

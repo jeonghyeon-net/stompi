@@ -43,6 +43,13 @@ func guitar(seconds float64, notes ...float64) []float32 {
 // play sends a sound through a block in blocks of Frames; turn may
 // change the knobs before each.
 func play(block Block, kind *Kind, in []float32, turn func(frame int, knobs []float32)) []float32 {
+	out := unguarded(block, kind, in, turn)
+	numbers(out)
+	return out
+}
+
+// unguarded is play for what may be no number.
+func unguarded(block Block, kind *Kind, in []float32, turn func(frame int, knobs []float32)) []float32 {
 	out := make([]float32, len(in))
 	copy(out, in)
 	knobs := kind.Defaults()
@@ -65,6 +72,48 @@ func peak(samples []float32) (most float64) {
 		most = max(most, math.Abs(float64(v)))
 	}
 	return most
+}
+
+// number stops a test that measures what is no number: every comparison with
+// NaN is false, so that it would pass, and infinity passes where more is better.
+func number(v float64) float64 {
+	if v != v {
+		panic("a block plays what is no number")
+	}
+	return v
+}
+
+// numbers does so for all that a block plays.
+func numbers(sides ...[]float32) {
+	for _, side := range sides {
+		if math.IsInf(peak(side), 0) {
+			number(math.NaN())
+		}
+	}
+}
+
+// Whatever its knobs, and after noise as loud as another block may send, a kind
+// plays numbers.
+func TestEveryKindPlaysNumbers(t *testing.T) {
+	random := rand.New(rand.NewPCG(5, 6))
+	in := guitar(0.4, 82.4, 329.6)
+	for i := range in[:Rate/10] {
+		in[i] = 32*random.Float32() - 16
+	}
+	for _, kind := range Kinds() {
+		t.Run(kind.Name, func(t *testing.T) {
+			try := func(values map[string]float32) {
+				if p := peak(unguarded(kind.New(), kind, in, with(kind, values))); math.IsInf(p, 0) {
+					t.Errorf("plays what is no number, with %v", values)
+				}
+			}
+			try(nil)
+			for _, parameter := range kind.Parameters {
+				try(map[string]float32{parameter.Name: parameter.Min})
+				try(map[string]float32{parameter.Name: parameter.Max})
+			}
+		})
+	}
 }
 
 // tail is how long a block may ring once the sound stops: a delay with its

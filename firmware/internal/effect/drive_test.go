@@ -24,7 +24,7 @@ func at(samples []float32, frequency float64) float64 {
 		real += float64(v) * math.Cos(2*math.Pi*frequency*float64(i)/Rate)
 		imaginary += float64(v) * math.Sin(2*math.Pi*frequency*float64(i)/Rate)
 	}
-	return 20 * math.Log10(2*math.Hypot(real, imaginary)/float64(len(samples))+1e-15)
+	return number(20 * math.Log10(2*math.Hypot(real, imaginary)/float64(len(samples))+1e-15))
 }
 
 // with returns the knobs of a kind at their defaults but those named.

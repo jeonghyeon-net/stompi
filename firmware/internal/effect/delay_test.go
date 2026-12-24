@@ -28,6 +28,7 @@ func playWith(kind *Kind, block Block, in []float32, tempo float32, set map[stri
 	for n := 0; n+Frames <= len(out); n += Frames {
 		block.Process(out[n:n+Frames], knobs, &context)
 	}
+	numbers(out)
 	return out
 }
 
@@ -607,6 +608,7 @@ func TestDelaysInMono(t *testing.T) {
 		for n := 0; n+Frames <= len(left); n += Frames {
 			widened.ProcessStereo(left[n:n+Frames], right[n:n+Frames], knobs, &Context{Tempo: 120})
 		}
+		numbers(left, right)
 		var sides, sum, leftSum, rightSum float64
 		for i := range left {
 			a, b := float64(left[i]), float64(right[i])

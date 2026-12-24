@@ -33,6 +33,7 @@ func (p *session) to(frame int) {
 		p.looper.hear(left, p.context.Frame)
 		p.looper.ProcessStereo(left, right, p.knobs, &p.context)
 		p.looper.addClick(left, right)
+		numbers(left)
 		for _, v := range left {
 			p.out = append(p.out, v-p.in[len(p.out)])
 		}

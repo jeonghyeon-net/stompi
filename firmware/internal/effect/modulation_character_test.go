@@ -171,6 +171,7 @@ func sidesOf(t *testing.T, name string, left, right []float32, size int, set map
 		to := min(at+size, len(left))
 		stereo.ProcessStereo(left[at:to], right[at:to], knobs, &Context{Tempo: 120})
 	}
+	numbers(left, right)
 	return left, right
 }
 
@@ -182,7 +183,7 @@ func toneIn(samples []float32, frequency float64) float64 {
 		real += float64(v) * c
 		imaginary += float64(v) * s
 	}
-	return 2 * math.Hypot(real, imaginary) / float64(len(samples))
+	return number(2 * math.Hypot(real, imaginary) / float64(len(samples)))
 }
 
 // The modulation widens a mono sound, but keeps the sides of a stereo one

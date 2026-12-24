@@ -210,6 +210,7 @@ func both(block Block, kind *Kind, left, right []float32, values map[string]floa
 	for n := 0; n+Frames <= len(left); n += Frames {
 		block.(Stereo).ProcessStereo(left[n:n+Frames], right[n:n+Frames], knobs, &context)
 	}
+	numbers(left, right)
 	return left, right
 }
 
@@ -903,7 +904,7 @@ func TestLevellersRecover(t *testing.T) {
 			kind, in := Find(name), sine(220, 0.1, 2*Rate)
 			clean := play(kind.New(), kind, in, nil)
 			in[Rate/2] = bad
-			got, want := peak(play(kind.New(), kind, in, nil)[3*Rate/2:]), peak(clean[3*Rate/2:])
+			got, want := peak(unguarded(kind.New(), kind, in, nil)[3*Rate/2:]), peak(clean[3*Rate/2:])
 			if math.Abs(got-want) > 0.1*want {
 				t.Errorf("%s after %v: %v, not %v", name, bad, got, want)
 			}
