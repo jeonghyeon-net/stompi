@@ -7,7 +7,7 @@ import 'package:http2/http2.dart';
 /// A connection to the pedal: HTTP/2 and TLS over two streams of bytes.
 /// firmware/internal/bluetooth-low-energy is the other end.
 class Link {
-  Link._(this._http, this.id, this.spoke);
+  Link(this._http, this.id, this.spoke);
 
   final ClientTransportConnection _http;
 
@@ -46,15 +46,11 @@ class Link {
             throw TimeoutException('no answer');
           },
         );
-    return Link._(
-      ClientTransportConnection.viaSocket(secure),
-      base64.encode(secure.peerCertificate!.sha1),
-      () {
-        final before = heard;
-        heard = false;
-        return before;
-      },
-    );
+    return Link(ClientTransportConnection.viaSocket(secure), base64.encode(secure.peerCertificate!.sha1), () {
+      final before = heard;
+      heard = false;
+      return before;
+    });
   }
 
   /// Has the pedal say something, if it is still there.
@@ -79,6 +75,7 @@ class Link {
     final response = request.response
       ..bufferOutput = false
       ..statusCode = HttpStatus.serviceUnavailable; // until the pedal says otherwise
+    IOSink page = response;
     final body = [await for (final part in request) ...part];
     final stream = _http.makeRequest([
       Header.ascii(':method', request.method),
@@ -97,7 +94,7 @@ class Link {
     stream.sendData(body, endStream: true);
     await for (final message in stream.incomingMessages) {
       if (message is DataStreamMessage) {
-        response.add(message.bytes);
+        page.add(message.bytes);
       } else if (message is HeadersStreamMessage) {
         for (final header in message.headers) {
           final name = ascii.decode(header.name), value = ascii.decode(header.value);
@@ -108,8 +105,18 @@ class Link {
             response.headers.set(name, value);
           }
         }
+        if (request.headers.contentType?.subType.startsWith('connect+') ?? false) {
+          // An answer without an end. A response tells only at the next message that the page
+          // has left, and until then the pedal would keep the call.
+          response
+            ..persistentConnection = false
+            ..headers.chunkedTransferEncoding = false;
+          final socket = page = await response.detachSocket();
+          socket.listen(null, onError: (_) {}, onDone: stream.terminate);
+          socket.done.ignore();
+        }
       }
     }
-    await response.close();
+    await page.close();
   }
 }
