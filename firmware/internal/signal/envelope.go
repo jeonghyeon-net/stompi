@@ -1,6 +1,9 @@
 package signal
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // Dynamics is what makes one compressor, gate or follower another than the
 // next. All levels are decibels, all times seconds, and what is left out does
@@ -45,6 +48,10 @@ type Detector struct {
 	hold, left                                         int32
 	first, second, control, held                       float32
 	level, below, nextLevel, nextBelow                 float32
+
+	// calm holds, for each piece of the gain's table, the greatest square of a frame that asks for
+	// no more control than there is, so that most frames need no answer of the Law.
+	calm [256]float32
 }
 
 // NewDetector makes a detector for so many frames a second.
@@ -82,6 +89,37 @@ func (d *Detector) Set(dynamics Dynamics) {
 		d.up = dynamics.Up/d.rate + d.down
 	}
 	d.hold = int32(dynamics.Hold * d.rate)
+	d.left = min(d.left, d.hold)
+	d.settle()
+}
+
+// settle fills calm, unless something else than the size of a frame counts too.
+func (d *Detector) settle() {
+	d.calm = [256]float32{}
+	if !d.even || d.hold > 0 || d.stay > 0 || d.down > 0 || !slices.IsSorted(d.law.values[:]) {
+		return
+	}
+	// the gain at a control or at any greater one, the loudest that the detector can hear
+	gain, piece := float32(math.Inf(-1)), 256
+	for i := 255; i >= 0; i-- {
+		gain = max(gain, d.gain.values[i], d.gain.values[i+1])
+		if !d.back {
+			gain = 0
+		}
+		control := float32(i) / d.gain.steps
+		for piece >= 0 && d.law.values[piece] > control {
+			piece--
+		}
+		if piece < 0 {
+			return
+		}
+		place := float32(piece)
+		if piece < 256 {
+			place += (control - d.law.values[piece]) / (d.law.values[piece+1] - d.law.values[piece])
+		}
+		size := Gain(d.law.from + place/d.law.steps + d.threshold - gain - doubt)
+		d.calm[i] = size * size
+	}
 }
 
 // part is how much of a way is done in one frame.
@@ -98,6 +136,11 @@ func (d *Detector) Process(decibels, key []float32) {
 		}
 		first, second := d.first-d.first*d.release-d.down, d.second-d.second*d.slow
 		drained := first + second
+		if sample*sample < d.calm[min(max(int(drained*d.gain.steps), 0), 255)] {
+			d.first, d.second, d.control = first, second, drained
+			decibels[i], _ = d.gain.at(drained)
+			continue
+		}
 		threshold, held := d.threshold, float32(0)
 		if d.open {
 			threshold -= d.stay
@@ -126,7 +169,11 @@ func (d *Detector) Process(decibels, key []float32) {
 				flow, steep = min(max(flow, 0), d.up), 0
 			}
 			wrong := drained + flow - control
-			control += wrong / (1 - d.attack*steep*bend)
+			if flow == 0 {
+				control = drained
+			} else {
+				control += wrong / (1 - d.attack*steep*bend)
+			}
 			if !d.back || turn == turns || max(wrong, -wrong) < closeEnough*d.most {
 				break
 			}
@@ -151,6 +198,7 @@ const (
 	closeEnough   = 1e-3 // before the last correction, which squares it
 	decibelsOfTwo = 3.0103
 	quiet         = 1e-20
+	doubt         = 0.01 // decibels, more than Log2 and the tables are wrong by
 )
 
 // hear filters a frame behind a gain and takes it into the level. It returns the level in decibels,

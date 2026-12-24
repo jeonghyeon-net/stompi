@@ -3,6 +3,7 @@ package signal
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -147,6 +148,33 @@ func TestDetectorSettlesWithinTheFrame(t *testing.T) {
 			wanted := min(max(one.Law(float32(20*math.Log10(float64(sample)))+gain[0]-one.Threshold), 0), one.Most)
 			if wrong := drained + d.attack*max(wanted-drained, 0) - d.control; math.Abs(float64(wrong)) > 0.003*float64(one.Most) {
 				t.Fatalf("%s: frame %d is off by %v of %v", name, frame, wrong, one.Most)
+			}
+		}
+	}
+}
+
+// The frames that need no answer of the Law come out to the bit as if it had been asked.
+func TestDetectorSkipsNothing(t *testing.T) {
+	random := rand.New(rand.NewPCG(3, 4))
+	key := make([]float32, 4*Rate)
+	for i := range key {
+		size := math.Pow(10, 2*math.Sin(float64(i)/7000)-2)
+		key[i] = float32(size * (math.Sin(2*math.Pi*196*float64(i)/Rate) + 0.3*random.NormFloat64()))
+	}
+	for name, one := range dynamics {
+		for _, most := range []float32{one.Most, one.Most / 10} {
+			one.Most = most
+			quick, asked := NewDetector(Rate, one.Dynamics), NewDetector(Rate, one.Dynamics)
+			skips := quick.calm[255] > 0
+			asked.calm = [256]float32{}
+			first, second := make([]float32, len(key)), make([]float32, len(key))
+			quick.Process(first, key)
+			asked.Process(second, key)
+			if *quick != *asked && !skips || !slices.Equal(first, second) {
+				t.Errorf("%s, at most %v: another result", name, most)
+			}
+			if skips != (one.Rise == 0 && one.Hold == 0 && one.Down == 0 && one.Key == (Edge{})) {
+				t.Errorf("%s: skips is %v", name, skips)
 			}
 		}
 	}
