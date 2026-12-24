@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"math"
-	"runtime"
 	"slices"
 	"testing"
 
@@ -120,19 +119,10 @@ func through(kind *Kind, knobs []float32) sound {
 
 // heard plays a sound through a chain that is on.
 func heard(chain *Chain, samples []float32) sound {
-	runtime.LockOSThread() // another thread may keep denormals, by which a sound can differ
-	defer runtime.UnlockOSThread()
-	signal.FlushDenormals() // as the pedal does
-	for _, slot := range chain.Slots {
-		slot.level = 1
-	}
-	n := len(samples)
 	both := append(slices.Clone(samples), samples...)
-	for at := 0; at < n; at += Frames {
-		to := min(at+Frames, n)
-		if left, right := both[at:to], both[n+at:n+to]; !chain.Process(left, right, &Context{Tempo: 120}) {
-			copy(right, left)
-		}
+	left, right := both[:len(samples)], both[len(samples):]
+	if !send(chain, left, right, Frames, nil) {
+		copy(right, left)
 	}
 	return hear(both)
 }
@@ -280,32 +270,128 @@ func TestEveryKnobIsHeard(t *testing.T) {
 	}
 }
 
-// No two kinds may sound alike as they come, nor like nothing at all.
+// faithful are the kinds that stand on the circuit or the program of an original.
+var faithful = map[string]bool{}
+
+// No two kinds may sound alike as they come, nor like nothing at all. Those that are
+// faithful must be 3 dB apart within a group and 5 dB across.
 func TestEveryKindHasItsOwnSound(t *testing.T) {
 	type own struct {
-		name string
+		*Kind
 		sound
+		character
 	}
-	all := []own{{"nothing", hear(append(slices.Clone(testSound), testSound...))}}
-	for _, kind := range Kinds() {
-		if kind.Files == "" && !neutral[kind.Name] {
-			all = append(all, own{kind.Name, through(kind, plain(kind))})
+	var all []own
+	for _, kind := range append(Kinds(), &Kind{Name: "nothing", New: func() Block { return nothing{} }}) {
+		if kind.Files != "" || neutral[kind.Name] {
+			continue
 		}
-	}
-	for first := range all {
-		least, closest := math.Inf(1), ""
-		for b := range all {
-			if d := all[first].alike(all[b].sound); first != b && d < least {
-				least, closest = d, all[b].name
+		now := own{Kind: kind, sound: through(kind, plain(kind))}
+		if faithful[kind.Name] || *table {
+			now.character = characterOf(kind, plain(kind))
+		}
+		for _, other := range all {
+			if d := now.alike(other.sound); d < 2.5*min(subtle(kind.Name), subtle(other.Name)) {
+				t.Errorf("%s sounds like %s: %.1f dB apart", kind.Name, other.Name, d)
+			}
+			both := faithful[kind.Name] && faithful[other.Name]
+			if !both && !*table {
+				continue
+			}
+			limit := 3.0
+			if kind.Group != other.Group {
+				limit = 5
+			}
+			bands, rest := now.bands(other.character), now.character.apart(other.character)
+			if max(bands, rest) >= limit {
+				continue
+			}
+			t.Logf("%s and %s are %.1f dB apart by bands and %.1f by harmonics, decay and pick", kind.Name, other.Name, bands, rest)
+			if both {
+				t.Error("both are faithful, and too much alike")
 			}
 		}
-		if *table {
-			t.Logf("%-14s %5.1f dB from %s", all[first].name, least, closest)
+		all = append(all, now)
+	}
+}
+
+// nothing is a block that leaves the sound as it is.
+type nothing struct{}
+
+func (nothing) Process(_, _ []float32, _ *Context) {}
+
+// character is how a kind sounds to a guitar at 50 and at 500 mV, and what bands of the
+// ear do not tell: the harmonics of steady notes, how a note dies, and how far its pick
+// stands out, in dB.
+type character struct {
+	levels           [2]sound
+	harmonics, decay []float64
+	pick             float64
+}
+
+func characterOf(kind *Kind, knobs []float32) (c character) {
+	played := func(samples []float32) []float32 {
+		left, right := slices.Clone(samples), slices.Clone(samples)
+		if send(&Chain{Slots: []*Slot{NewSlot(1, kind, kind.New(), true, knobs)}}, left, right, Frames, nil) {
+			for i, v := range right {
+				left[i] = (left[i] + v) / 2
+			}
 		}
-		if least < 2.5*min(subtle(all[first].name), subtle(closest)) {
-			t.Errorf("%s sounds like %s: %.1f dB apart", all[first].name, closest, least)
+		return left
+	}
+	loudest := float32(peak(testSound))
+	for i, level := range []float32{0.04, 0.4} {
+		samples := slices.Clone(testSound)
+		for at := range samples {
+			samples[at] *= level / loudest
+		}
+		c.levels[i] = heard(&Chain{Slots: []*Slot{NewSlot(1, kind, kind.New(), true, knobs)}}, samples)
+		for _, frequency := range []float64{110, 220} {
+			c.harmonics = append(c.harmonics, harmonicsBelow(played(sine(frequency, float64(level), Rate))[Rate/2:], frequency)...)
 		}
 	}
+	silent := Rate / 4
+	note := played(append(make([]float32, silent), guitar(1, 110)...))[silent:]
+	power := func(from, frames int) float64 {
+		return 20 * math.Log10(rootMeanSquare(note[from:from+frames])+1e-4)
+	}
+	const moment = Rate / 20
+	body := power(moment, moment)
+	for _, later := range []int{3, 6, 10, 14} {
+		c.decay = append(c.decay, max(power(later*moment, moment)-body, -40))
+	}
+	c.pick = 20*math.Log10(peak(note[:moment/2])+1e-4) - body
+	return c
+}
+
+// harmonicsBelow returns the levels of the first seven harmonics against the loudest.
+func harmonicsBelow(samples []float32, frequency float64) []float64 {
+	levels := make([]float64, 7)
+	for i := range levels {
+		levels[i] = at(samples, frequency*float64(i+1))
+	}
+	loudest := slices.Max(levels)
+	for i, v := range levels {
+		levels[i] = max(v-loudest, -60)
+	}
+	return levels
+}
+
+// bands is how far two kinds are apart to the ear once they are equally loud.
+func (c character) bands(other character) float64 {
+	return (c.levels[0].alike(other.levels[0]) + c.levels[1].alike(other.levels[1])) / 2
+}
+
+// apart is the mean of what harmonics, decay and pick differ by.
+func (c character) apart(other character) float64 {
+	between := func(first, second []float64) float64 {
+		var all mean
+		for i, v := range first {
+			all.add(math.Abs(v - second[i]))
+		}
+		return all.value()
+	}
+	return (between(c.harmonics, other.harmonics) + between(c.decay, other.decay) + math.Abs(c.pick-other.pick)) / 3
 }
 
 // musical are the choices of notes, times, plain waves and vowels, which are as far
