@@ -5,7 +5,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	parameters := echoKnobs(375, 88, 58,
 		Parameter{Name: "filter", Title: "Filter", Unit: "Hz", Min: 70, Max: 5000, Default: 450, Log: true},
-		Parameter{Name: "high", Title: "High cut", Unit: "Hz", Min: 700, Max: 9000, Default: 7000, Log: true},
+		highCutKnob("high", 700, guitarHigh, 5600),
 		percentKnob("splash", "Splash", 0, 82),
 		Parameter{Name: "throw", Title: "Throw", Unit: "ms", Min: 30, Max: 1000, Default: 220, Log: true},
 		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Max: 36, Default: 14},
@@ -78,7 +78,7 @@ func (d *dubEcho) Process(samples, knobs []float32, context *Context) {
 	filter := d.least.next(knobs[4])
 	d.first.Tune(filter)
 	d.steep.Tune(filter, 1.3)
-	d.high.Tune(d.most.next(knobs[5]), 0.8)
+	d.high.Tune(d.most.next(loosened(knobs[5], guitarHigh, 22000)), 0.8)
 	driven := d.preamplifier.drive(samples, signal.Gain(knobs[8]))
 	loaded := signal.Gain(0.2*knobs[8] - 2.6)
 	splash := 0.0075 * knobs[6]

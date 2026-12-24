@@ -5,7 +5,7 @@ import "github.com/jeonghyeon-net/stompi/firmware/internal/signal"
 func init() {
 	register(&Kind{Name: "ducking", Title: "Ducking Delay", Group: "delay",
 		About: "Waits while you play, then floods the gap with repeats",
-		New:   newDucking, Parameters: echoKnobs(310, 80, 60, cutKnobs(80, 7000,
+		New:   newDucking, Parameters: echoKnobs(310, 80, 60, cutKnobs(95, 5600,
 			percentKnob("duck", "Duck", 0, 58),
 			Parameter{Name: "threshold", Title: "Threshold", Unit: "dB", Min: -17, Default: -4},
 			Parameter{Name: "release", Title: "Release", Unit: "ms", Min: 50, Max: 6000, Default: 80, Log: true},

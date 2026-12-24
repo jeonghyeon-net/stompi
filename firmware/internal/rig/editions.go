@@ -37,8 +37,39 @@ var turned = [edition + 1]map[string]map[string]func(float32) float32{3: {
 		"makeup":  func(value float32) float32 { return min(moved(12.5, 15)(value)*0.8, 23) },
 	},
 }, 6: {
-	"optical-compressor": {"warmth": func(value float32) float32 { return value / 2 }}, // it bends more than twice as much
+	"optical-compressor":      {"warmth": func(value float32) float32 { return value / 2 }}, // it bends more than twice as much
+	"delay":                   {"low": lowLoosened, "high": highLoosened},
+	"ducking":                 {"low": lowLoosened, "high": highLoosened},
+	"multi-tap":               {"low": lowLoosened, "high": highLoosened},
+	"tape":                    {"low": lowLoosened, "high": highLoosened},
+	"crystals":                {"low": lowLoosened, "high": highLoosened},
+	"ping-pong":               {"low": lowLoosened, "high": highLoosened},
+	"dual":                    {"low": lowLoosened, "high": highLoosened},
+	"reverse":                 {"low": lowLoosened, "high": highLoosened},
+	"dream":                   {"low": lowLoosened, "high": highLoosened},
+	"rack-delay":              {"low": lowLoosened, "high": highLoosened},
+	"low-fidelity-delay":      {"low": lowLoosened, "high": highLoosened},
+	"dub-echo":                {"high": highLoosened},
+	"raindrops":               {"high": highLoosened},
+	"impulse-response-reverb": {"high": highLoosened},
 }}
+
+// lowLoosened and highLoosened are for the cuts that let go in the last octave before a guitar
+// ends: where their knob stands now to cut at the same frequency.
+var lowLoosened, highLoosened = loosened(60, 10), loosened(8000, 22000)
+
+func loosened(end, off float64) func(float32) float32 {
+	way := math.Log2(off / end)
+	return func(value float32) float32 {
+		inside := -math.Log2(float64(value)/end) * math.Copysign(1, way)
+		if inside >= 1 {
+			return value
+		}
+		way := math.Abs(way)
+		near := min((math.Sqrt(1+4*way*(1-inside))-1)/(2*way), 1)
+		return float32(end * math.Pow(2, math.Copysign(1-near, end-off)))
+	}
+}
 
 // moved is for a knob that nobody has turned if it stands where it stood at first.
 func moved(before, now float32) func(float32) float32 {

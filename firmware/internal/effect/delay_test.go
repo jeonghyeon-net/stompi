@@ -147,7 +147,7 @@ func TestDelayFeedbackStaysBounded(t *testing.T) {
 			t.Parallel()
 			kind := Find(name)
 			for _, milliseconds := range []float32{20, 150, 2000} {
-				set := map[string]float32{"time": milliseconds, "feedback": 200, "mix": 100, "low": 20, "high": 20000, "resonance": 20}
+				set := map[string]float32{"time": milliseconds, "feedback": 200, "mix": 100, "low": guitarLow, "high": guitarHigh, "resonance": 20}
 				knobs := kind.Defaults()
 				for i, parameter := range kind.Parameters {
 					if v, ok := set[parameter.Name]; ok {
@@ -459,7 +459,7 @@ func TestDelayPatterns(t *testing.T) {
 	} {
 		test.set["mix"] = 100
 		if i := knobIndex(Find(test.name), "high"); i >= 0 {
-			test.set["low"], test.set["high"] = 20, 20000
+			test.set["low"], test.set["high"] = guitarLow, guitarHigh
 		}
 		kind := Find(test.name)
 		knobs := kind.Defaults()
@@ -498,7 +498,7 @@ func TestDelaysHighAndLow(t *testing.T) {
 		{"dual", map[string]float32{"time": 300, "sync-right": noteIndex("1/8"), "feedback": 80, "cross": 100}, []int{300, 550}, []int{250, 550}},
 		{"multi-tap", map[string]float32{"time": 600, "pattern": 0, "shape": 0, "feedback": 0}, []int{200, 400, 600}, []int{100, 300, 500}},
 	} {
-		test.set["mix"], test.set["low"], test.set["high"] = 100, 20, 20000
+		test.set["mix"], test.set["low"], test.set["high"] = 100, guitarLow, guitarHigh
 		out := playWith(Find(test.name), Find(test.name).New(), click(1), 120, test.set)
 		for frequency, want := range map[float64][]int{4000: test.high, 150: test.low} {
 			heard := around(out, frequency, 1)
@@ -536,7 +536,7 @@ func TestCrystalsPitch(t *testing.T) {
 	in := sine(440, 0.3, 2*Rate)
 	for _, direction := range []float32{0, 1} {
 		for pitch, want := range []float64{880, 660, 660, 220, 880} {
-			set := map[string]float32{"pitch": float32(pitch), "direction": direction, "feedback": 0, "mix": 100, "grain": 300, "low": 20, "high": 10000}
+			set := map[string]float32{"pitch": float32(pitch), "direction": direction, "feedback": 0, "mix": 100, "grain": 300, "low": guitarLow, "high": 7500}
 			out := playWith(Find("crystals"), newCrystalsLeft{newCrystals()}, in, 120, set)
 			if frequency := loudestTone(out[Rate:]); math.Abs(frequency-want) > 8 {
 				t.Errorf("pitch %d, direction %v: 440 Hz comes back at %.0f Hz, want %.0f", pitch, direction, frequency, want)
@@ -557,7 +557,7 @@ func TestTimeBendsPitch(t *testing.T) {
 	in := sine(440, 0.1, 3*Rate)
 	for name, bends := range map[string]bool{"delay": false, "tape": true, "analog": true} {
 		kind := Find(name)
-		set := map[string]float32{"feedback": 0, "mix": 100, "wow": 0, "flutter": 0, "depth": 0, "low": 20}
+		set := map[string]float32{"feedback": 0, "mix": 100, "wow": 0, "flutter": 0, "depth": 0, "low": guitarLow}
 		knobs := kind.Defaults()
 		for i, parameter := range kind.Parameters {
 			if v, ok := set[parameter.Name]; ok {
@@ -628,7 +628,7 @@ func TestDelaysDoNotAlias(t *testing.T) {
 	for name, set := range map[string]map[string]float32{
 		"tape":     {"heads": 0, "drive": 24, "wow": 0, "flutter": 0, "age": 0},
 		"analog":   {"drive": 20, "depth": 0},
-		"crystals": {"high": 10000, "direction": 1},
+		"crystals": {"high": 7500, "direction": 1},
 	} {
 		in := sine(4100, 0.5, 2*Rate)
 		kind := Find(name)

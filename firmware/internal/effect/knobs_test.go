@@ -144,8 +144,9 @@ func TestOffIsOff(t *testing.T) {
 	for _, kind := range Kinds() {
 		for _, parameter := range kind.Parameters {
 			lowCut := (parameter.Title == "Low cut" || parameter.Title == "Clean lows") && parameter.Unit == "Hz"
-			highCut := parameter.Title == "High cut" && parameter.Unit == "Hz" && parameter.Max >= 12000
-			if lowCut && !parameter.OffLeast || highCut != parameter.OffMost {
+			highCut := parameter.Title == "High cut" && parameter.Unit == "Hz" && parameter.Max >= guitarHigh
+			closed := kind.Group == "reverb" && parameter.Max == guitarHigh // some have nothing above it by nature
+			if lowCut && !parameter.OffLeast || highCut != parameter.OffMost && !closed {
 				t.Errorf("%s: %s from %g to %g Hz: is it off at an end?", kind.Name, parameter.Title, parameter.Min, parameter.Max)
 			}
 		}
@@ -153,6 +154,7 @@ func TestOffIsOff(t *testing.T) {
 	for name, knobs := range map[string]map[string]float32{
 		"boost":                {"gain": 0, "voicing": 0},
 		"parametric-equalizer": {"cut1": 40, "gain1": 0, "gain2": 0, "gain3": 0, "gain4": 0, "cut2": 16000, "level": 0},
+		"delay":                {"low": guitarLow, "high": guitarHigh, "feedback": 0, "mix": 100},
 	} {
 		kind := Find(name)
 		for _, frequency := range []float64{41, 12000} {

@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	parameters := echoKnobs(340, 82, 50, cutKnobs(20, 5000,
+	parameters := echoKnobs(340, 82, 50, cutKnobs(guitarLow, 5000,
 		Parameter{Name: "drive", Title: "Level", Unit: "dB", Min: -13, Max: 20},
 		sweepRate(0.1, 8, 0.95),
 		percentKnob("depth", "Depth", 0, 55),
@@ -223,7 +223,7 @@ func (a *analog) turn(knobs *[12]float32) {
 	set(&a.first, signal.Ratio([3]float32{0, -0.01 * level}, [3]float32{1, 0.01 + small, 0.01 * small}))
 	a.swayed = swayed(min(turnedDepth(knobs[8]), 1))
 	low, high := signal.Curve{1}, signal.Curve{1}
-	if knobs[4] > 20.1 {
+	if knobs[4] > guitarLow+0.1 {
 		low = signal.HighPass.At(knobs[4], 0.707, 0)
 	}
 	if knobs[5] < 4990 {

@@ -20,8 +20,8 @@ func echoKnobs(milliseconds, feedback, mix float32, own ...Parameter) []Paramete
 
 func cutKnobs(low, high float32, own ...Parameter) []Parameter {
 	return append([]Parameter{
-		lowCutKnob("low", 20, 1500, low),
-		highCutKnob("high", 500, 20000, high),
+		lowCutKnob("low", guitarLow, 1500, low),
+		highCutKnob("high", 500, guitarHigh, high),
 	}, own...)
 }
 
@@ -233,8 +233,8 @@ type cuts struct {
 }
 
 func (f *cuts) tune(low, high float32) {
-	f.low.Tune(f.least.next(low), 0.707)
-	f.high.Tune(f.most.next(high), 0.707)
+	f.low.Tune(f.least.next(loosened(low, guitarLow, 10)), 0.707)
+	f.high.Tune(f.most.next(loosened(high, guitarHigh, 22000)), 0.707)
 }
 
 func (f *cuts) cut(sample float32) float32 {

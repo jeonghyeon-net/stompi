@@ -1,6 +1,7 @@
 package rig
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -162,6 +163,28 @@ func TestCompressorOfOldPresets(t *testing.T) {
 			if got := slot.Get(place); got != value {
 				t.Errorf("%s of the %d. compressor is %v, not %v", kind.Parameters[place].Name, i+1, got, value)
 			}
+		}
+	}
+}
+
+// A cut near the end of its knob lets go since the fifth edition: the knob moves to where it cuts
+// at the frequency it had.
+func TestLooseCutsOfOldPresets(t *testing.T) {
+	preset := &proto.Preset{Edition: 4, Chain: []*proto.Block{{Id: 1, Kind: "tape", Values: []float32{480, 0, 78, 65, 100, 7000}}}}
+	for _, cut := range [][2]float64{{100, 7000}, {20, 20000}, {60, 9000}, {400, 3000}} {
+		preset.Edition = 4
+		preset.Chain[0].Values[4], preset.Chain[0].Values[5] = float32(cut[0]), float32(cut[1])
+		renew(preset)
+		low, high := float64(preset.Chain[0].Values[4]), float64(preset.Chain[0].Values[5])
+		if low < 60 || high > 8000 {
+			t.Errorf("%v Hz: the knobs are turned to %.0f and %.0f", cut, low, high)
+		}
+		near := max(1-math.Log2(low/60), 0)
+		low *= math.Exp2(near * near * math.Log2(10./60))
+		near = max(1-math.Log2(8000/high), 0)
+		high *= math.Exp2(near * near * math.Log2(22000./8000))
+		if math.Abs(low/cut[0]-1) > 0.01 || math.Abs(high/cut[1]-1) > 0.01 {
+			t.Errorf("%v Hz are %.0f and %.0f Hz now", cut, low, high)
 		}
 	}
 }

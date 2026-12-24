@@ -17,6 +17,10 @@ func frequencyKnob(name, title string, least, most, normal float32) Parameter {
 	return Parameter{Name: name, Title: title, Unit: "Hz", Min: least, Max: most, Default: normal, Log: true}
 }
 
+// guitarLow and guitarHigh are where a guitar ends, in Hz: the cuts of delays, reverbs and
+// modulation are off there.
+const guitarLow, guitarHigh = 60, 8000
+
 // lowCutKnob and highCutKnob are cuts that are off at one end.
 func lowCutKnob(name string, least, most, normal float32) Parameter {
 	knob := frequencyKnob(name, "Low cut", least, most, normal)
@@ -39,6 +43,13 @@ func passing(frequency, end float32) float32 {
 		return 10
 	}
 	return 22000
+}
+
+// loosened is where a cut is that lets go in the last octave of its knob, so that nothing jumps
+// at the end where it is off.
+func loosened(frequency, end, off float32) float32 {
+	near := max(1-max(signal.Log2(frequency/end), signal.Log2(end/frequency)), 0)
+	return frequency * signal.Exp2(near*near*signal.Log2(off/end))
 }
 
 func timeKnob(name, title string, least, most, normal float32) Parameter {
