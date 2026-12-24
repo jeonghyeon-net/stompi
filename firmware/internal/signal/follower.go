@@ -166,7 +166,7 @@ func (f *Follower) whole(period float32) float32 {
 		if from < followerLow {
 			continue
 		}
-		at := from + loudest(f.alike[from:to])
+		at := from + highest(f.alike[from:to])
 		if f.alike[at] < 0.98 || f.alike[at] < max(f.alike[at-1], f.alike[at+1]) {
 			continue
 		}

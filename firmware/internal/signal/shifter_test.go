@@ -134,7 +134,7 @@ func TestShifterPlaysBackwards(t *testing.T) {
 	in[piece-1000] = 1
 	out := shifted(Splice{Near: 100, Far: 100 + 2*piece, Jumps: []float32{-2 * piece}, Fade: 480}, in, -1, 16)
 	// after the first piece it is where it began and meets the click on its way back
-	loud := loudest(out[piece:])
+	loud := highest(out[piece:])
 	if want := (1000 - 100) / 2 * 1; loud < want-10 || loud > want+10+480 {
 		t.Errorf("the click comes %d frames after the start of the piece, not %d", loud, want)
 	}

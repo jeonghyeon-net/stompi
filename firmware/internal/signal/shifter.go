@@ -248,12 +248,12 @@ func (s *Shifter) search(at, ahead, least, most int) (back, alike float32) {
 	index := (s.at+1-end)/shifterEvery + size/shifterEvery
 	all := room[:min(most/shifterEvery-least/shifterEvery+1, len(room))]
 	likeness(all, s.small, index, least/shifterEvery, shifterCompared/shifterEvery, 2)
-	best := (least/shifterEvery + loudest(all)) * shifterEvery
+	best := (least/shifterEvery + highest(all)) * shifterEvery
 	// then between frames around it
 	from := min(max(best-shifterEvery, least), most-2*shifterEvery)
 	around := room[:2*shifterEvery+1]
 	likeness(around, s.frames, s.at+size+1-end, from, shifterCompared, 4)
-	place := loudest(around)
+	place := highest(around)
 	back = float32(from + place)
 	if place > 0 && place < 2*shifterEvery {
 		before, top, after := around[place-1], around[place], around[place+1]
@@ -283,7 +283,7 @@ func likeness(out, sound []float32, end, least, span, step int) {
 	}
 }
 
-func loudest(samples []float32) (at int) {
+func highest(samples []float32) (at int) {
 	for i, v := range samples {
 		if v > samples[at] {
 			at = i
