@@ -90,7 +90,8 @@ class Link {
         if (request.headers.value('accept-encoding') case final value?)
           Header.ascii('accept-encoding', value),
     ]);
-    unawaited(response.done.whenComplete(stream.terminate).catchError((_) {}));
+    final endless = request.headers.contentType?.subType.startsWith('connect+') ?? false;
+    if (!endless) unawaited(response.done.whenComplete(stream.terminate).catchError((_) {}));
     stream.sendData(body, endStream: true);
     await for (final message in stream.incomingMessages) {
       if (message is DataStreamMessage) {
@@ -105,9 +106,9 @@ class Link {
             response.headers.set(name, value);
           }
         }
-        if (request.headers.contentType?.subType.startsWith('connect+') ?? false) {
-          // An answer without an end. A response tells only at the next message that the page
-          // has left, and until then the pedal would keep the call.
+        if (endless) {
+          // A response tells only at the next message that the page has left, and until then
+          // the pedal would keep the call.
           response
             ..persistentConnection = false
             ..headers.chunkedTransferEncoding = false;

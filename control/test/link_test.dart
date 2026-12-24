@@ -15,7 +15,7 @@ void main() {
     ServerTransportConnection.viaSocket(await pedal.first).incomingStreams.listen((call) {
       call.onTerminated = (_) => ended.complete();
       call.sendHeaders([Header.ascii(':status', '200')]);
-      call.sendData(utf8.encode('the state'));
+      Timer(const Duration(milliseconds: 200), () => call.sendData(utf8.encode('the state')));
     });
     final link = Link(ClientTransportConnection.viaSocket(await near), 'id', () => true);
     final page = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
