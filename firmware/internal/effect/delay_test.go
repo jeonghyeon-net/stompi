@@ -385,6 +385,55 @@ func TestDelaysSing(t *testing.T) {
 	}
 }
 
+// Repeats that pile up are held where they go round, not only where they are heard: turned
+// down, no delay gets louder than one that is left alone, and none grows when nobody plays.
+func TestDelaysStayHeld(t *testing.T) {
+	const turned, window = 10 * Rate, Rate / 4
+	in := make([]float32, 0, 15*Rate)
+	for len(in) < cap(in) {
+		in = append(in, guitar(1, 110, 165)...)
+	}
+	for _, kind := range Kinds() {
+		index := knobIndex(kind, "feedback")
+		if kind.Group != "delay" || index < 0 || slices.Contains([]string{"prism-delay", "reverse", "rack-delay"}, kind.Name) {
+			continue // the loops of these three open by 2 to 4 dB
+		}
+		t.Run(kind.Name, func(t *testing.T) {
+			t.Parallel()
+			most := kind.Parameters[index].Max
+			with := func(in []float32, after float32) []float32 {
+				return play(kind.New(), kind, in, func(at int, knobs []float32) {
+					if knobs[index] = most; at >= turned {
+						knobs[index] = after
+					}
+				})
+			}
+			alone := with(in, most)
+			for _, after := range []float32{0.7 * most, 0.4 * most, 0} {
+				out := with(in, after)
+				for at := turned; at+window <= len(out); at += window {
+					if louder := 20 * math.Log10(rootMeanSquare(out[at:at+window])/rootMeanSquare(alone[at:at+window])); louder > 1.5 {
+						t.Errorf("turned down to %.0f, it is %.1f dB louder %.2f s later", after, louder, float64(at-turned)/Rate)
+						break
+					}
+				}
+			}
+			stopped := slices.Clone(in)
+			clear(stopped[turned:])
+			out := with(stopped, most)
+			before := 0.0
+			for at := turned - 4*Rate; at < turned; at += Rate {
+				before = max(before, rootMeanSquare(out[at:at+Rate]))
+			}
+			for at := turned; at+Rate <= len(out); at += Rate {
+				if louder := 20 * math.Log10(rootMeanSquare(out[at:at+Rate])/before); louder > 1.5 {
+					t.Errorf("%d s after the last note it is %.1f dB louder", (at-turned)/Rate, louder)
+				}
+			}
+		})
+	}
+}
+
 // echoAt returns the frames at which a click comes back, louder than a
 // third of the loudest.
 func echoAt(samples []float32) (at []int) {

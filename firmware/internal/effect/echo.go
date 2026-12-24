@@ -83,9 +83,14 @@ func (e *echo) asleep(left, right, knobs []float32, context *Context) bool {
 	// near the end of the feedback they pile up for ever
 	high := min(e.gain, 1)
 	high *= high
-	if e.restraint.most = 2 / (1 + 2*high*high); e.allowed > 0 {
-		e.restraint.most = min(e.allowed, e.restraint.most)
+	most := 2 / (1 + 2*high*high)
+	if e.allowed > 0 {
+		most = min(e.allowed, most)
 	}
+	if e.started && most > e.restraint.most { // what has piled up is still there
+		most = e.restraint.most + float32(len(left))/(2*Rate)*(most-e.restraint.most)
+	}
+	e.restraint.most = most
 	if !e.started {
 		e.started, e.restraint.press = true, 1
 		e.feedback.Value, e.wet.Value, e.dry.Value = e.gain, e.wetTo, e.dryTo

@@ -9,14 +9,14 @@ import (
 
 func init() {
 	parameters := echoKnobs(340, 82, 50, cutKnobs(20, 5000,
-		Parameter{Name: "drive", Title: "Drive", Unit: "dB", Min: -13, Max: 20},
+		Parameter{Name: "drive", Title: "Level", Unit: "dB", Min: -13, Max: 20},
 		sweepRate(0.1, 8, 0.95),
-		percentKnob("depth", "Depth", 0, 50),
+		percentKnob("depth", "Depth", 0, 55),
 	)...)
 	parameters[2].Max = 120                                // past 100 it sings on its own
 	parameters[5].Max, parameters[5].OffMost = 5000, false // the chips have nothing above
 	register(&Kind{Name: "analog", Title: "Analog Delay", Group: "delay",
-		About: "Dark, thick repeats that sink into a warm haze",
+		About: "Dark, thick repeats that sink into a warm haze, and overdrive at a high Level",
 		New:   newAnalog, Parameters: parameters})
 }
 
@@ -45,15 +45,17 @@ type analog struct {
 	rails                                     [2]rail
 	mixer                                     mixer
 	restraint                                 restraint
+	held                                      slide   // the gain that is left of the loop
+	round                                     float32 // what the knob makes of a sound that goes round
+	usually                                   float32 // the power of the repeats, over a round
 	space                                     [3][span]float32
 }
 
 const (
 	volts       = 1.25   // of a full scale
 	buckets     = 4096   // that a sound passes in both chips: every second one is empty
-	slowest     = 7447.0 // hertz of the clock: 0.55 s, where the pedal ends. From there the chips get longer
+	slowest     = 10e3   // hertz of the clock: 0.41 s, where its drawing ends. From there the chips get longer
 	enough      = 0.7155 // the part of the feedback knob's resistor at which a sound just stays
-	pedalDepth  = 75     // of Depth, where that of the pedal ends
 	opens, shut = 0.509, 0.906
 )
 
@@ -64,7 +66,7 @@ func newAnalog() Block {
 		press: board.NewCompander(shut, 3.4, 0.01),
 		open:  board.NewCompander(opens, 6.2, 0.01),
 	}
-	a.open.Leak, a.restraint.press = 0.0063, 1
+	a.open.Leak, a.held.now = 0.0063, 1
 	a.block.Set(poles([3]float32{0, 1 / 294.1}, 294.1, 5e5))
 	for i, curve := range []signal.Curve{
 		poles([3]float32{0, 1 / 12.0, 0}, 12, 30672.7),
@@ -98,9 +100,6 @@ func (a *analog) Process(samples, knobs []float32, context *Context) {
 	if a.asleep(samples) {
 		return
 	}
-	if a.silent += len(samples); a.in > 0.002 {
-		a.silent = 0
-	}
 	a.loud = 0
 	time := max(noteTime(knobs[0], knobs[1], context), 0.02*Rate)
 	for at := 0; at < len(samples); at += span {
@@ -112,7 +111,7 @@ func (a *analog) Process(samples, knobs []float32, context *Context) {
 func (a *analog) span(samples []float32, knobs *[12]float32, time float32) {
 	clock, wet, back := a.space[0][:len(samples)], a.space[1][:len(samples)], a.space[2][:len(samples)]
 	a.turn(knobs)
-	a.sway(clock, knobs[7], knobs[8]/pedalDepth, time)
+	a.sway(clock, knobs[7], turnedDepth(knobs[8]), time)
 
 	a.chips.Roll(clock)
 	a.chips.Play(wet)
@@ -122,18 +121,24 @@ func (a *analog) span(samples []float32, knobs *[12]float32, time float32) {
 	signal.Filter(back, &a.feed)
 	signal.Filter(wet, &a.last)
 
-	came, stayed := float32(0), float32(0)
+	came, stayed, in := float32(0), float32(0), float32(0)
 	for i, v := range samples {
 		if samples[i] = v * volts; !(v > -64 && v < 64) {
 			samples[i] = 0 // no number, or no sound
 		}
+		in = max(in, samples[i], -samples[i])
+	}
+	if a.silent += len(samples); in > 0.002*volts {
+		a.silent = 0
 	}
 	signal.Filter(samples, &a.first)
 	a.rails[0].hold(samples)
+	held := a.held
 	for i, v := range samples {
 		came += v * v
-		back[i] -= v
+		back[i] = back[i]*held.next() - v
 	}
+	a.held = held
 	signal.Filter(back, &a.join)
 	for i, v := range samples {
 		back[i] = 2 * (v + back[i])
@@ -144,12 +149,11 @@ func (a *analog) span(samples []float32, knobs *[12]float32, time float32) {
 	signal.Filter(back, &a.before[0], &a.before[1])
 	a.chips.Record(back)
 
-	// The amplifier turns both upside down, which is made good here. Repeats that pile up or
-	// sing get no louder than the guitar was, though the circuit itself is as loud as it can be.
-	// The mix is the circuit's, but as loud in the middle as at its ends.
+	// The amplifier turns both upside down, which is made good here. The mix is the circuit's,
+	// but as loud in the middle as at its ends.
 	part := knobs[3] / 100
 	gain := -1 / (volts * sqrt(part*part+(1-part)*(1-part)))
-	a.mixer.to(gain*(1-part), gain*part*a.restraint.press, len(samples))
+	a.mixer.to(gain*(1-part), gain*part, len(samples))
 	dry, repeats, loud := a.mixer.dry, a.mixer.wet, a.loud
 	for i, v := range wet {
 		loud = max(loud, v, -v)
@@ -157,7 +161,26 @@ func (a *analog) span(samples []float32, knobs *[12]float32, time float32) {
 		samples[i] = samples[i]*dry.next() + v*repeats.next()
 	}
 	a.mixer, a.loud = mixer{dry, repeats}, loud
-	a.restraint.follow(came, stayed, a.in > 0.002, len(samples))
+	a.hold(came, stayed, in > 0.002*volts, len(samples))
+}
+
+// hold keeps repeats that pile up or sing about as loud as the guitar was, though the circuit
+// itself is as loud as it can be, and lets them grow no more when nobody plays. They are held on
+// their way back, once a round, so that nothing louder than what one hears is left in the chips.
+func (a *analog) hold(came, stayed float32, playing bool, frames int) {
+	piled := &a.restraint
+	piled.follow(came, stayed, playing, frames)
+	most := piled.most * piled.came
+	if a.silent < Rate/20+int(a.at) { // what comes out is still of the playing
+		a.usually += float32(frames) / max(a.at, 0.3*Rate) * (piled.stayed - a.usually)
+	} else if a.round > 1 {
+		most = min(most, a.usually/(a.round*a.round))
+	}
+	gain := float32(1)
+	if piled.stayed > most {
+		gain = sqrt(most / piled.stayed)
+	}
+	a.held.to(gain, frames)
 }
 
 // turn sets the filters that depend on knobs.
@@ -183,7 +206,8 @@ func (a *analog) turn(knobs *[12]float32) {
 	most := min(gain, 1)
 	most *= most
 	most *= most
-	a.restraint.most = 1.7 / (most * most)
+	a.round = max(1, 2*gain-1)
+	a.restraint.most = 1.15 / (most * most * a.round)
 
 	part := enough * min(gain, 1)
 	if gain > 1 {
@@ -197,7 +221,7 @@ func (a *analog) turn(knobs *[12]float32) {
 	level := signal.Gain(knobs[6])
 	small := 27e-12 * 100e3 * level
 	set(&a.first, signal.Ratio([3]float32{0, -0.01 * level}, [3]float32{1, 0.01 + small, 0.01 * small}))
-	a.swayed = swayed(min(knobs[8]/pedalDepth, 1))
+	a.swayed = swayed(min(turnedDepth(knobs[8]), 1))
 	low, high := signal.Curve{1}, signal.Curve{1}
 	if knobs[4] > 20.1 {
 		low = signal.HighPass.At(knobs[4], 0.707, 0)
@@ -209,10 +233,17 @@ func (a *analog) turn(knobs *[12]float32) {
 	set(&a.high, high)
 }
 
+// turnedDepth is how far the pedal's own knob is turned, which is at its end at 75. The first
+// part of the way is slower, as an ear hears it.
+func turnedDepth(percent float32) float32 {
+	part := percent / 75
+	return part * sqrt(sqrt(part))
+}
+
 // sway finds the clock of each frame. A turned Time takes some 100 ms, as a hand does, and
 // never plays what is in the chips more than three times as fast as it went in.
 func (a *analog) sway(clock []float32, rate, depth, time float32) {
-	wider := max(1, 1+9*(depth-1)) // four times as far at the end
+	wider := max(1, 1+6.93*(depth-1)) // four times as far at the end
 	depth = min(depth, 1)
 	frames := float32(len(clock))
 	if a.clock == 0 {
